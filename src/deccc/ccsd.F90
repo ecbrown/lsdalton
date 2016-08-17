@@ -70,7 +70,7 @@ module ccsd_module
          & precondition_singles, precondition_doubles,get_aot1fock, get_fock_matrix_for_dec, &
          & gett1transformation, fullmolecular_get_aot1fock,calculate_E2_and_permute, &
          & get_max_batch_sizes,mo_work_dist, get_mo_ccsd_residual, &
-         & wrapper_get_ccsd_batch_sizes, &
+         & wrapper_get_ccsd_batch_sizes, precondition_doubles_unrest, &
          & RN_RESIDUAL_INT_DRIVEN, RN_YET_ANOTHER_RES, get_min_mem_req
     private
 
@@ -99,6 +99,168 @@ module ccsd_module
 
 contains
 
+!> divide the input (omega2) tensor by the fock matrix element differences (and
+!a frequency if given) where the input tensor has the order vvoo or vovo as
+!secified by the order argument. prec is allocated inside!
+subroutine precondition_doubles_unrest(prec,omega2,ppfock,qqfock,ppfockb,qqfockb,loc,freq,bg)
+
+   implicit none
+   ! input tensor
+   type(tensor), intent(in) :: omega2
+   ! occ occ fock and virt virt fock ALPHA matrices
+   type(tensor), intent(inout) :: ppfock, qqfock
+   ! occ occ fock and virt virt fock BETA matrices
+   type(tensor), intent(inout) :: ppfockb, qqfockb
+   !> is are we only using one node
+   logical, intent(in) :: loc
+   !> optional frequency input for preconditioning
+   real(realk), intent(in), optional :: freq
+   !> allocate tensor prec on background buffer
+   logical, intent(in), optional :: bg
+
+   !> the preconditioned tensor
+   type(tensor), intent(inout) :: prec
+
+   !> internal variables
+   integer, dimension(4) :: dims
+   integer :: a,i,b,j, no, nv, nob,nvb
+   real(realk) :: time_prec
+   real(realk), pointer :: h(:), ho(:), hv(:), p(:,:,:,:), r(:,:,:,:), o(:,:), v(:,:)
+   real(realk), pointer :: hob(:), hvb(:), ob(:,:), vb(:,:)
+
+   call time_start_phase(PHASE_WORK, twall = time_prec)
+   if(tensor_get_mode(omega2)/=4)then
+      call lsquit("ERROR(precondition_doubles_unrest): wrong mode of omega2",DECinfo%output)
+   endif
+
+   !make sure all data is local
+   if(loc)then
+     if(.not.  tensor_is_Dense(omega2).or..not.tensor_is_Dense(ppfock).or..not.tensor_is_Dense(qqfock))then
+        call lsquit("ERROR(precondition_doubles_unrest): if loc, all tensors must be dense",DECinfo%output)
+     endif
+
+     if(.not. tensor_is_initialized(prec)) call tensor_init(prec,dims,bg=bg)
+
+     ! Get the pointers to the chunks of data in the tensors
+     ho  => tensor_get_data_ptr(ppfock)
+     hv  => tensor_get_data_ptr(qqfock)
+     hob => tensor_get_data_ptr(ppfockb)
+     hvb => tensor_get_data_ptr(qqfockb)
+
+     dims = tensor_get_dims(omega2)
+     nv  = dims(1)
+     no  = dims(2)
+     nvb = dims(3)
+     nob = dims(4)
+
+     h => tensor_get_data_ptr(omega2)
+     r(1:nv,1:no,1:nvb,1:nob) => h
+     h => tensor_get_data_ptr(prec)
+     p(1:nv,1:no,1:nvb,1:nob) => h
+
+     if(tensor_get_mode(ppfock) == 2.and.tensor_get_mode(qqfock)==2)then
+
+       o(1:no,1:no) => ho
+       v(1:nv,1:nv) => hv
+       ob(1:nob,1:nob) => hob
+       vb(1:nvb,1:nvb) => hvb
+
+
+       if(present(freq))then
+         !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,nob,nvb,r,o,v,ob,vb,freq) &
+         !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+         do j=1,nob
+           do b=1,nvb
+             do i=1,no
+               do a=1,nv
+
+                 !p(a,i,b,j) = r(a,i,b,j) /  ( o(i,i) - v(a,a) +  ob(j,j) - vb(b,b) + freq)
+                 p(a,i,b,j) = r(a,i,b,j) /  ( - o(i,i) + v(a,a) - ob(j,j) + vb(b,b) + freq)
+
+               end do
+             end do
+           end do
+         end do
+         !$OMP END PARALLEL DO
+       else
+         !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,nob,nvb,r,o,v,ob,vb) &
+         !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+         do j=1,nob
+           do b=1,nvb
+             do i=1,no
+               do a=1,nv
+
+                 !p(a,i,b,j) = r(a,i,b,j) /  ( o(i,i) - v(a,a) +  ob(j,j) - vb(b,b) )
+                 p(a,i,b,j) = r(a,i,b,j) /  ( - o(i,i) + v(a,a) - ob(j,j) + vb(b,b) )
+
+               end do
+             end do
+           end do
+         end do
+         !$OMP END PARALLEL DO
+       endif
+
+       else if(tensor_get_mode(ppfock) == 1.and.tensor_get_mode(qqfock)==1)then
+
+       if(present(freq))then
+         !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,nob,nvb,r,ho,hv,hob,hvb,freq) &
+         !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+         do j=1,nob
+           do b=1,nvb
+             do i=1,no
+               do a=1,nv
+
+                 !p(a,i,b,j) = r(a,i,b,j) /  ( ho(i) - hv(a) +  hob(j) - hvb(b) + freq)
+                 p(a,i,b,j) = r(a,i,b,j) /  ( - ho(i) + hv(a) - hob(j) + hvb(b) + freq)
+
+               end do
+             end do
+           end do
+         end do
+         !$OMP END PARALLEL DO
+       else
+         !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(NONE) SHARED(p,no,nv,nob,nvb,r,ho,hv,hob,hvb) &
+         !$OMP PRIVATE(i,j,a,b) SCHEDULE(STATIC)
+         do j=1,nob
+           do b=1,nvb
+             do i=1,no
+               do a=1,nv
+
+                 !p(a,i,b,j) = r(a,i,b,j) /  ( ho(i) - hv(a) +  hob(j) - hvb(b) )
+                 p(a,i,b,j) = r(a,i,b,j) /  ( - ho(i) + hv(a) - hob(j) + hvb(b) )
+
+               end do
+             end do
+           end do
+         end do
+         !$OMP END PARALLEL DO
+       endif
+
+     else
+       call lsquit("ERROR(precondition_doubles_unrest):wrong number of modes&
+            & in pp or qqfock vovo",DECinfo%output)
+
+     endif
+
+   else
+      !make sure all data is in the correct for this routine, that is omega2 is
+      !TT_TiledDistributedTensor and ppfock%addr_p_arr and qqfock%addr_p_arr are associated
+      if(.not. tensor_is_initialized(prec))then
+         call tensor_minit(prec,dims,Ttype=TT_TiledDistributedTensor,tdim=tensor_get_tdim(omega2),&
+            &fo=tensor_get_offset(omega2),bg=bg)
+      endif
+
+      call precondition_doubles_unrest_parallel(omega2,ppfock,qqfock,ppfockb,qqfockb,prec,freq=freq)
+
+   endif
+
+   if(DECinfo%PL>2)then
+      call time_start_phase(PHASE_WORK, ttot = time_prec, &
+         &labelttot = 'PREC: PRECONDITION DOUBLES:', output = DECinfo%output)
+   else
+      call time_start_phase(PHASE_WORK)
+   endif
+end subroutine precondition_doubles_unrest
 
 !> divide the input (omega2) tensor by the fock matrix element differences (and
 !a frequency if given) where the input tensor has the order vvoo or vovo as
@@ -3110,7 +3272,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !free local part
 #ifdef VAR_MPI
      if(.not.local)then
-        if(scheme==4.or.scheme==3) call tensor_free(govovlocal)
+        if((scheme==4.or.scheme==3).and.(ccmodel > MODEL_CC2)) call tensor_free(govovlocal)
         govov => govovinp
      endif
 #endif
@@ -4100,19 +4262,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     ! For MO-CCSD part
     ntot    = nocc + nvir
     nbas    = MyFragment%nbasis
-    mo_ccsd = .true.
-    if (DECinfo%NO_MO_CCSD.or.((ntot)>MAX_ORB_MOCCSD)) mo_ccsd = .false.
+    mo_ccsd = DECinfo%MO_CCSD
 
     if (DECinfo%force_scheme) then
-      scheme=DECinfo%en_mem
-      if (scheme<5) then
-        DECinfo%NO_MO_CCSD = .true.
-        mo_ccsd            = .false.
-      else if (scheme>=5) then 
-        mo_ccsd            = .true.
-        if (DECinfo%NO_MO_CCSD) call lsquit('ERROR(CCSD): Inconsistent input, CCSD schemes &
-           & 5 and 6 require the MO based algorithm. (Remove NO_MO_CCSD keyword)', DECinfo%output)
-      end if
+       if (DECinfo%en_mem<5) then
+          mo_ccsd            = .false.
+          if (DECinfo%MO_CCSD) call lsquit('ERROR(CCSD): Inconsistent input, CCSD schemes &
+             & < 5 require the AO based algorithm. (Remove MO_CCSD keyword)', DECinfo%output)
+       else if (DECinfo%en_mem>=5) then 
+          DECinfo%MO_CCSD    = .true.
+          mo_ccsd            = .true.
+       end if
     end if
 
         

@@ -33,6 +33,8 @@ use molecule_typetype, only: moleculeinfo
 use molecule_type, only: copy_molecule
 use optimlocMOD, only: optimloc
 use screen_mod, only: screen_free, screen_init
+use files, only: lsopen,lsclose
+use matrix_operations, only:mat_write_to_disk
 private
 public :: Get_Energy, Get_Gradient, get_num_grad
 !
@@ -58,7 +60,7 @@ contains
     Real(realk) :: Eerr ! For DEC: Estimated intrinsic energy error
     Real(realk), allocatable :: eival(:)
 !    Real(realk), pointer :: ExcitE(:)
-    Integer :: NAtoms,i,lupri,luerr,nbast
+    Integer :: NAtoms,i,lupri,luerr,nbast,lun
     Real(realk) :: DUMMY(1,1),ExcitE,fac
     Logical :: do_decomp,integraltransformGC
 
@@ -177,26 +179,32 @@ contains
        ! Add a Grimme correction to the energy
        ! E = E + ls%setting%EDISP
 
+
        !
-       ! We check whether it is a dec-calculation with local orbitals
-       !lcm basis
-       if (config%decomp%cfg_lcm) then
-          ! get orbitals
+       ! get canonical orbitals
+       if (config%doDEC.or.config%decomp%cfg_lcm) then
           allocate(eival(nbast))
           call mat_diag_f(F(1),S,eival,C)
           deallocate(eival)
+          ! write CMO orbitals
+          lun = -1
+          CALL LSOPEN(lun,'cmo_orbitals.u','unknown','UNFORMATTED')
+          call mat_write_to_disk(lun,C,.true.)
+          call LSclose(LUN,'KEEP')
+       end if
 
-         ! localize orbitals
+       ! We check whether it is a dec-calculation with local orbitals
+       !lcm basis
+       if (config%decomp%cfg_lcm) then
           call leastchange_lcm(config%decomp,C,config%decomp%nocc,ls)
        endif
-
-       if (config%decomp%cfg_mlo) &
-      & call optimloc(C,config%decomp%nocc,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+       if (config%decomp%cfg_mlo) call optimloc(C,config%decomp%nocc, &
+       & config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
 
        If (config%doDEC.AND.(.NOT.config%noDecEnergy)) then
 #ifdef VAR_DEC
           ! Get dec energy
-          call get_total_CCenergy_from_inputs(ls,F(1),D(1),C,E(1),Eerr)
+          call get_total_CCenergy_from_inputs(ls,config,F(1),D(1),C,E(1),Eerr)
 #else
           call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
@@ -241,7 +249,7 @@ contains
       If (config%doDEC) then
          ! Gradient from DEC (currently only MP2)
 #ifdef VAR_DEC
-         Call get_mp2gradient_and_energy_from_inputs(ls,F,D,C,Natoms,gradient,E,Eerr)
+         Call get_mp2gradient_and_energy_from_inputs(ls,config,F,D,C,Natoms,gradient,E,Eerr)
 #else
           call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif

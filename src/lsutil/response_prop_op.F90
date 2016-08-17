@@ -91,7 +91,7 @@ Contains
   subroutine NTOinputitem_set_default_config(NTOinput)
     implicit none
     type(NTOinputItem),intent(inout) :: NTOinput
-    NTOinput%nosave = .false.
+    NTOinput%store = .false.
     NTOinput%plt = .false.
     NTOinput%PL = 1
     NTOinput%thres = 0.01_realk

@@ -31,6 +31,7 @@ module decmpi_module
   use array4_simple_operations
   use array2_simple_operations
   use CABS_operations
+  use configurationType
 
   private
 #ifdef VAR_MPI
@@ -57,7 +58,8 @@ module decmpi_module
        & get_slaves_to_simple_par_mp2_res,&
        & get_slaves_ccsd_multipliers_parallel,&
        & check_job, &
-       & mpi_communicate_MyFragment_f12
+       & mpi_communicate_MyFragment_f12,&
+       & get_slaves_full_canon_unrest_mp2
 #else
 public :: check_job
 #endif
@@ -745,9 +747,14 @@ contains
     integer :: natoms2, dummy
     integer :: Co_addr(infpar%nodtot)
     integer :: Cv_addr(infpar%nodtot)
+      integer :: Cob_addr(infpar%nodtot)
+      integer :: Cvb_addr(infpar%nodtot)
     integer :: fock_addr(infpar%nodtot)
     integer :: oofock_addr(infpar%nodtot)
     integer :: vvfock_addr(infpar%nodtot)
+      integer :: fockb_addr(infpar%nodtot)
+      integer :: oofockb_addr(infpar%nodtot)
+      integer :: vvfockb_addr(infpar%nodtot)
 
     master = 0
     use_bg = DECinfo%EarlyBackgroundBuffer.AND.DECinfo%AllocFullInfoTensorOnBG
@@ -767,6 +774,10 @@ contains
     call ls_mpibcast(MyMolecule%nMO,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nauxbasis,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nocc,master,MPI_COMM_LSDALTON)
+    if(DECinfo%UNREST)then
+      call ls_mpibcast(MyMolecule%nocca,master,MPI_COMM_LSDALTON)
+      call ls_mpibcast(MyMolecule%noccb,master,MPI_COMM_LSDALTON)
+    endif
     call ls_mpibcast(MyMolecule%ncore,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nval,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
@@ -808,17 +819,32 @@ contains
        if(.not.MyMolecule%mem_distributed)then
           call tensor_init(MyMolecule%Co,[MyMolecule%nbasis,MyMolecule%nocc],bg=use_bg)
           call tensor_init(MyMolecule%Cv,[MyMolecule%nbasis,MyMolecule%nvirt],bg=use_bg)
+          if(DECinfo%UNREST) then
+            call tensor_init(MyMolecule%Cob,[MyMolecule%nbasis,MyMolecule%noccb],bg=use_bg)
+            call tensor_init(MyMolecule%Cvb,[MyMolecule%nbasis,MyMolecule%nbasis-MyMolecule%noccb],bg=use_bg)
+          endif
           if(.not. DECinfo%noaofock) then
              call tensor_init(MyMolecule%fock,[MyMolecule%nbasis,MyMolecule%nbasis],bg=use_bg)
+             if(DECinfo%UNREST) then
+               call tensor_init(MyMolecule%fockb,[MyMolecule%nbasis,MyMolecule%nbasis],bg=use_bg)
+             endif
           end if
           call tensor_init(MyMolecule%oofock,[MyMolecule%nocc,MyMolecule%nocc],bg=use_bg)
           call tensor_init(MyMolecule%vvfock,[MyMolecule%nvirt,MyMolecule%nvirt],bg=use_bg)
+          if(DECinfo%UNREST) then
+            call tensor_init(MyMolecule%oofockb,[MyMolecule%noccb,MyMolecule%noccb],bg=use_bg)
+            call tensor_init(MyMolecule%vvfockb,[MyMolecule%nbasis-MyMolecule%noccb,&
+                                              &MyMolecule%nbasis-MyMolecule%noccb],bg=use_bg)
+          endif
        endif
 
-       call mem_alloc(MyMolecule%carmomocc,3,MyMolecule%nocc)
-       call mem_alloc(MyMolecule%carmomvirt,3,MyMolecule%nvirt)
-       call mem_alloc(MyMolecule%AtomCenters,3,MyMolecule%natoms)
-       call mem_alloc(MyMolecule%PhantomAtom,MyMolecule%natoms)
+       !DIMA: no carmom in unrest so far
+       if(.not.DECinfo%UNREST) then
+         call mem_alloc(MyMolecule%carmomocc,3,MyMolecule%nocc)
+         call mem_alloc(MyMolecule%carmomvirt,3,MyMolecule%nvirt)
+         call mem_alloc(MyMolecule%AtomCenters,3,MyMolecule%natoms)
+         call mem_alloc(MyMolecule%PhantomAtom,MyMolecule%natoms)
+       endif
        IF(DECinfo%F12)THEN          
              IF(assohjccAO)THEN
                 call mem_alloc(MyMolecule%hJccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
@@ -833,11 +859,8 @@ contains
              call mem_alloc(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO)
              call mem_alloc(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
              call mem_alloc(MyMolecule%Frs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
-             !HACK NOT MyMolecule%nvirt,MyMolecule%nCabsMO
              call mem_alloc(MyMolecule%Fac,MyMolecule%nvirt,MyMolecule%nCabsAO)
-             !Warning MyMolecule%Frm is allocated with noccfull ?????
              call mem_alloc(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc)
-             !HACK NOT MyMolecule%nCabsMO,MyMolecule%nbasis
              call mem_alloc(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis)
        ENDIF
        call mem_alloc(MyMolecule%SubSystemIndex,MyMolecule%nAtoms)
@@ -876,30 +899,52 @@ contains
        !master get adresses
        call tensor_identify(MyMolecule%Co)
        call tensor_identify(MyMolecule%Cv)
+       if(DECinfo%UNREST) then
+         call tensor_identify(MyMolecule%Cob)
+         call tensor_identify(MyMolecule%Cvb)
+       endif
        if(.not. DECinfo%noaofock) then
           call tensor_identify(MyMolecule%fock)
+          if(DECinfo%UNREST) then
+            call tensor_identify(MyMolecule%fockb)
+          endif
        endif
        call tensor_identify(MyMolecule%oofock)
        call tensor_identify(MyMolecule%vvfock)
-
+       if(DECinfo%UNREST) then
+         call tensor_identify(MyMolecule%oofockb)
+         call tensor_identify(MyMolecule%vvfockb)
+       endif
 
     else
 
        call tensor_bcast_data(MyMolecule%Co)
        call tensor_bcast_data(MyMolecule%Cv)
+       if(DECinfo%UNREST) then
+         call tensor_bcast_data(MyMolecule%Cob)
+         call tensor_bcast_data(MyMolecule%Cvb)
+       endif
        if(.not. DECinfo%noaofock) then
           call tensor_bcast_data(MyMolecule%fock)
+          if(DECinfo%UNREST) then
+            call tensor_bcast_data(MyMolecule%fockb)
+          endif
        endif
        call tensor_bcast_data(MyMolecule%oofock)
        call tensor_bcast_data(MyMolecule%vvfock)
+       if(DECinfo%UNREST) then
+         call tensor_bcast_data(MyMolecule%oofockb)
+         call tensor_bcast_data(MyMolecule%vvfockb)
+       endif
 
     endif
     call tensor_buffer_finalize()
-
-    call ls_mpibcast(MyMolecule%carmomocc,3,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-    call ls_mpibcast(MyMolecule%carmomvirt,3,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
-    call ls_mpibcast(MyMolecule%AtomCenters,3,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
-    call ls_mpibcast(MyMolecule%PhantomAtom,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
+    if(.not.DECinfo%UNREST) then
+      call ls_mpibcast(MyMolecule%carmomocc,3,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
+      call ls_mpibcast(MyMolecule%carmomvirt,3,MyMolecule%nvirt,master,MPI_COMM_LSDALTON)
+      call ls_mpibcast(MyMolecule%AtomCenters,3,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
+      call ls_mpibcast(MyMolecule%PhantomAtom,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
+    endif
     IF(DECinfo%F12)THEN
           IF(assohjccAO)THEN
              call ls_mpibcast(MyMolecule%hJccAO,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
@@ -913,11 +958,8 @@ contains
           call ls_mpibcast(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%Frs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          !HACK NOT MyMolecule%nvirt,MyMolecule%nCabsMO
           call ls_mpibcast(MyMolecule%Fac,MyMolecule%nvirt,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          !Warning MyMolecule%Frm is allocated with noccfull ?????
           call ls_mpibcast(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-          !HACK NOT MyMolecule%nCabsMO,MyMolecule%nbasis
           call ls_mpibcast(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
     ENDIF
     call ls_mpibcast(MyMolecule%SubSystemIndex,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
@@ -2499,6 +2541,7 @@ contains
 
   end subroutine mpi_communicate_moccsd_data
 
+
   !> \brief Copy DEC setting structure to buffer (master)
   !> or read from buffer (slave)
   !> \author Kasper Kristensen
@@ -2535,6 +2578,7 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%SinglesEW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
+    call ls_mpi_buffer(DECitem%ccresp%save_vectors,Master)
 
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)
@@ -2548,10 +2592,19 @@ contains
     call ls_mpi_buffer(DECitem%lofex%nvir,Master)
     call ls_mpi_buffer(DECitem%lofex%hack,Master)
     call ls_mpi_buffer(DECitem%lofex%list,Master)
+    call ls_mpi_buffer(DECitem%lofex%list_thres,Master)
+    call ls_mpi_buffer(DECitem%lofex%list_step,Master)
+    call ls_mpi_buffer(DECitem%lofex%use_ccs,Master)
+    call ls_mpi_buffer(DECitem%lofex%plot_ntos,Master)
+    call ls_mpi_buffer(DECitem%lofex%save_ao_vectors,Master)
+    call ls_mpi_buffer(DECitem%lofex%nmacroit,Master)
+    call ls_mpi_buffer(DECitem%lofex%track_roots,Master)
+    call ls_mpi_buffer(DECitem%lofex%conv,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)
     call ls_mpi_buffer(DECitem%DECNP,Master)
+    call ls_mpi_buffer(DECitem%UNREST,Master)
     call ls_mpi_buffer(DECitem%frozencore,Master)
     call ls_mpi_buffer(DECitem%full_molecular_cc,Master)
     call ls_mpi_buffer(DECitem%use_canonical,Master)
@@ -2574,6 +2627,7 @@ contains
     call ls_mpi_buffer(DECitem%memory_defined,Master)
     call ls_mpi_buffer(DECitem%fullmolecule_memory,Master)    
     call ls_mpi_buffer(DECitem%bg_memory,Master)
+    call ls_mpi_buffer(DECitem%gpu_memory,Master)
     call ls_mpi_buffer(DECitem%EarlyBackgroundBuffer,Master)
     call ls_mpi_buffer(DECitem%AllocFullInfoTensorOnBG,Master)
     call ls_mpi_buffer(DECitem%MemNotInBackgroundBuffer,Master)
@@ -2603,7 +2657,7 @@ contains
     call ls_mpi_buffer(DECitem%CCSD_NO_DEBUG_COMM,Master)
     call ls_mpi_buffer(DECitem%spawn_comm_proc,Master)
     call ls_mpi_buffer(DECitem%CCSDpreventcanonical,Master)
-    call ls_mpi_buffer(DECitem%NO_MO_CCSD,Master)
+    call ls_mpi_buffer(DECitem%MO_CCSD,Master)
     call ls_mpi_buffer(DECitem%CCDhack,Master)
     call ls_mpi_buffer(DECitem%noPNOtrafo,Master)
     call ls_mpi_buffer(DECitem%noPNOtrunc,Master)
@@ -2616,7 +2670,7 @@ contains
     call ls_mpi_buffer(DECitem%PNOoverlapthr,Master)
     call ls_mpi_buffer(DECitem%PNOtriangular,Master)
     call ls_mpi_buffer(DECitem%pno_S_on_the_fly,Master)
-    call ls_mpi_buffer(DECitem%CCSDmultipliers,Master)
+    call ls_mpi_buffer(DECitem%CCmultipliers,Master)
     call ls_mpi_buffer(DECitem%simple_multipler_residual,Master)
     call ls_mpi_buffer(DECitem%CRASHCALC,Master)
     call ls_mpi_buffer(DECitem%CRASHESTI,Master)
@@ -2650,6 +2704,7 @@ contains
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsV1,Master)
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsX1,Master)
     call ls_mpi_buffer(DECitem%F12CCSD,Master)
+    call ls_mpi_buffer(DECitem%RIF12,Master)
 
     call ls_mpi_buffer(DECitem%PureHydrogenDebug,Master)
     call ls_mpi_buffer(DECitem%StressTest,Master)
@@ -2663,15 +2718,21 @@ contains
     call ls_mpi_buffer(DECitem%NAFthreshold,Master)
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)
     call ls_mpi_buffer(DECitem%RIMP2PDMTENSOR,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2ForcePDMCalpha,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_DoNotUseGPU,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_GPUDataRatio,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_lowdin,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_Laplace,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_ForceLaplace,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_nLaplace,Master)
-    call ls_mpi_buffer(DECinfo%MinimaxLaplace,Master)
-    call ls_mpi_buffer(DECinfo%RIMP2_deactivateopenmp,Master)
+    call ls_mpi_buffer(DECitem%RIMP2ForcePDMCalpha,Master)
+    call ls_mpi_buffer(DECitem%RIMP2_DoNotUseGPU,Master)
+    call ls_mpi_buffer(DECitem%RIMP2_GPUDataRatio,Master)
+    call ls_mpi_buffer(DECitem%RIMP2_lowdin,Master)
+    call ls_mpi_buffer(DECitem%RIMP2_Laplace,Master)
+    call ls_mpi_buffer(DECitem%RIMP2_ForceLaplace,Master)
+    call ls_mpi_buffer(DECitem%RIMP2_nLaplace,Master)
+    call ls_mpi_buffer(DECitem%MinimaxLaplace,Master)
+    call ls_mpi_buffer(DECitem%RIMP2_deactivateopenmp,Master)
+    call ls_mpi_buffer(DECitem%DecEnergyOnly,Master)
+    call ls_mpi_buffer(DECitem%ScaledOppositeSpin,Master)
+    call ls_mpi_buffer(DECitem%SpinComponentsScaled,Master)
+    call ls_mpi_buffer(DECitem%SOS_COS,Master)
+    call ls_mpi_buffer(DECitem%SCS_COS,Master)
+    call ls_mpi_buffer(DECitem%SCS_CSS,Master)
     call ls_mpi_buffer(DECitem%DFTreference,Master)
     call ls_mpi_buffer(DECitem%mpisplit,Master)
     call ls_mpi_buffer(DECitem%rimpisplit,Master)
@@ -2719,6 +2780,8 @@ contains
     call ls_mpi_buffer(DECitem%Frag_red2_thr,Master)
     call ls_mpi_buffer(DECitem%Frag_red_occ,Master)
     call ls_mpi_buffer(DECitem%Frag_red_virt,Master)
+    call ls_mpi_buffer(DECitem%NoOccReduction,Master)
+    call ls_mpi_buffer(DECitem%NoVirReduction,Master)
     call ls_mpi_buffer(DECitem%fragopt_exp_model,Master)
     call ls_mpi_buffer(DECitem%fragopt_red_model,Master)
     call ls_mpi_buffer(DECitem%AFOC,Master)
@@ -3047,6 +3110,39 @@ contains
 
   end subroutine get_slaves_to_simple_par_mp2_res
 
+  !> Communicate data for full_canonical_unrest_mp2 to the slaves
+  !>
+  !> Author:  Dmytro Bykov
+  !> Date:    May 2016
+  subroutine get_slaves_full_canon_unrest_mp2(MyMolecule,& !Fragment info
+                                                 &MyLsitem,&   !Integral info
+                                                 &config,&     !General  info
+                                                 &mp2_energy)  !OUTPUT: MP2 energy
+
+     implicit none
+ 
+     type(fullmolecule),  intent(inout) :: MyMolecule
+     type(lsitem),        intent(inout) :: mylsitem
+     type(configItem),    intent(inout) :: config
+     real(realk),         intent(inout) :: mp2_energy
+
+     logical :: master
+
+     master = (infpar%lg_mynum == infpar%master)
+
+     if(master) call ls_mpibcast(FULL_CANONICAL_UNREST_MP2,infpar%master,infpar%lg_comm)
+
+     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+     call ls_mpi_buffer(mp2_energy,infpar%master)
+     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+
+     ! Full molecule bcasting
+     ! **********************
+     call mpi_bcast_fullmolecule(MyMolecule)
+
+  end subroutine get_slaves_full_canon_unrest_mp2
+
   !> Communicate data for ccsd residual to the slaves
   !>
   !> Author:  Dmytro Bykov
@@ -3202,6 +3298,7 @@ contains
      call lsmpi_poke()
 
   end subroutine check_job
+
 
 end module decmpi_module
 

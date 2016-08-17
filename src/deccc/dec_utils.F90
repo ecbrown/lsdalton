@@ -133,8 +133,7 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
-     & transform_rsp_eigenvecs, read_masterwalltimerestart, &
-     & write_masterwalltimerestart
+     & read_masterwalltimerestart, write_masterwalltimerestart
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -1996,13 +1995,7 @@ end function max_batch_dimension
     end if
 
     ! delete dalton input
-#ifdef VAR_MPI
-    ! Quick fix such that lsitem is never handled for global master                                
-    ! as this will destroy the overall MPI framework.
-    if(infpar%mynum/=infpar%master) call ls_free(fragment%mylsitem)
-#else
     call ls_free(fragment%mylsitem)
-#endif
 
     ! Internal control of whether basis info is set or not
     fragment%BasisInfoIsSet=.false.
@@ -2680,7 +2673,7 @@ end function max_batch_dimension
     type(lsitem), intent(inout) :: MyLsitem
     type(matrix) :: h
     real(realk) :: Enuc,hD, FD, fac
-    integer :: nbasis
+    integer :: nbasis,i,j,k
 
 
     ! One electron matrix
@@ -2700,7 +2693,11 @@ end function max_batch_dimension
 
     ! Since F=h+G(D) one "h" is already included and the HF energy is found from:
     ! Ehf = Tr(hD) + Tr(FD) + Enuc
-    Ehf = hd + FD + Enuc
+    if(DECinfo%unrest)then
+      Ehf = hd/2E0_realk + FD/2E0_realk + Enuc
+    else
+      Ehf = hd + FD + Enuc
+    endif
 
   end function get_HF_energy
 
@@ -2716,7 +2713,7 @@ end function max_batch_dimension
     !> HF energy
     real(realk) :: Ehf
     !> Full molecule structure
-    type(fullmolecule),intent(in) :: MyMolecule
+    type(fullmolecule),intent(inout) :: MyMolecule
     !> LSDALTON INFO
     type(lsitem), intent(inout) :: MyLsitem
     !> HF Density matrix
@@ -2744,8 +2741,6 @@ end function max_batch_dimension
 
     ! Init Fock matrix in matrix form
     call mat_init(F,MyMolecule%nbasis,MyMolecule%nbasis)
-
-
 
     if(DECinfo%DFTreference) then
       !Needs the fock matrix from the KS density
@@ -2775,7 +2770,7 @@ end function max_batch_dimension
           call tensor_gather(MyMolecule%fock,fock)
 #endif
        else
-          fock => tensor_get_data_ptr(MyMolecule%fock)
+          fock  => tensor_get_data_ptr(MyMolecule%fock)
        endif
 
        call mat_set_from_full(fock, 1E0_realk, F)
@@ -2784,6 +2779,11 @@ end function max_batch_dimension
           call mem_dealloc( fock )
        endif
 
+    endif
+
+    if(DECinfo%unrest)then
+      call tensor_convert(MyMolecule%fock,F%elms)
+      call tensor_convert(MyMolecule%fockb,F%elmsb)
     endif
 
     ! Get HF energy
@@ -4308,7 +4308,7 @@ end function max_batch_dimension
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
   subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2, &
-        & Eskip_est,E_AFOC,doSOS)
+        & Eskip_est,E_AFOC,Ecos,Ecss,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4325,16 +4325,21 @@ end function max_batch_dimension
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
     real(realk),intent(in) :: E_AFOC
+    !> Energy of the component with opposite-spin 
+    real(realk),intent(in) :: Ecos
+    !> Energy of the component with same-spin 
+    real(realk),intent(in) :: Ecss
+    !> SOS cont
     logical,intent(in),optional :: doSOS
     integer :: lupri
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4344,7 +4349,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,Eskip_est,E_AFOC,lupri,doSOS)
+       & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4361,14 +4366,19 @@ end function max_batch_dimension
     real(realk),intent(in) :: Eskip_est
     !> Atomic Fragment Optimization Correction
     real(realk),intent(in) :: E_AFOC
+    !> Energy of the component with opposite-spin 
+    real(realk),intent(in) :: Ecos
+    !> Energy of the component with same-spin 
+    real(realk),intent(in) :: Ecss
     !> Logical unit number to print to
     integer,intent(in) :: lupri
     !> SOS cont
     logical,intent(in),optional :: doSOS
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
-    real(realk) :: Ectmp
-
+    real(realk) :: Ectmp,Esos,Escs
+    character(len=10) :: myword
+    
     if(DECinfo%F12singles) then
        Ectmp = Ecorr + EF12sing
     else
@@ -4427,7 +4437,8 @@ end function max_batch_dimension
        else          
           call print_energy('Total RIMP2 energy', Ehf+Ectmp,lupri)
        endif
-
+    case(MODEL_SOSRIMP2)
+       call print_energy('Total SOS-RIMP2 energy', Ehf+Ectmp,lupri)
     case(MODEL_LSTHCRIMP2)
        call print_energy('Total LS-THC-RIMP2 energy', Ehf+Ectmp,lupri)
 
@@ -4443,9 +4454,16 @@ end function max_batch_dimension
     case(MODEL_RICC2)
        call print_energy('Total RI-CC2 energy', Ehf+Ectmp,lupri)
 
+    case(MODEL_RICCS)
+       call print_energy('Total RI-CCS energy', Ehf+Ectmp,lupri)
+
     case(MODEL_CCSD)
        if (DECinfo%F12) then
-          call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
+          if(DECinfo%RIF12) then
+               call print_energy('Total CCSD-RIF12 energy', Ehf+Ectmp,lupri)
+          else
+               call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
+           endif
        else          
           call print_energy('Total CCSD energy', Ehf+Ectmp,lupri)
        endif
@@ -4472,7 +4490,8 @@ end function max_batch_dimension
           endif
        endif
     case default
-       print *, 'ERROR(print_total_energy) Unknown Energy DECinfo%ccmodel',DECinfo%ccmodel
+       print *, 'ERROR(print_total_energy) Unknown Energy DECinfo%ccmodel', &
+          & DECinfo%cc_models(DECinfo%ccmodel)
        call lsquit('Unknown Energy DECinfo%ccmodel',DECinfo%output)
     end select
 
@@ -4501,9 +4520,74 @@ end function max_batch_dimension
     write(lupri,*)
     call ls_flshfo(lupri)
 
+    if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)then
+       if(.NOT.DECinfo%F12) then
+          if(DECinfo%ScaledOppositeSpin)THEN
+             call model_string_from_MODEL(DECinfo%ccmodel,myword)
+             write(lupri,'(5X,A)') 'The scaled opposite spin SOS energies: '
+             Esos = DECinfo%SOS_COS*Ecos
+             call print_energy('SOS Correlation energy',Esos,lupri)
+             call print_energy('Total SOS-RIMP2 energy', Ehf+Esos,lupri)
+             write(lupri,*)
+             write(lupri,*)
+             call ls_flshfo(lupri)
+          endif
+          IF(DECinfo%SpinComponentsScaled) then       
+             call model_string_from_MODEL(DECinfo%ccmodel,myword)
+             write(lupri,'(5X,A)') 'The spin component scaled SCS energies: '
+             Escs = DECinfo%SCS_COS*Ecos + DECinfo%SCS_CSS*Ecss
+             call print_energy('SCS Correlation energy',Escs,lupri)
+             call print_energy('Total SCS-RIMP2 energy', Ehf+Escs,lupri)
+             write(lupri,*)
+             write(lupri,*)
+             call ls_flshfo(lupri)
+          ENDIF
+       endif
+    endif
 
   end subroutine print_total_energy_summary_lupri
 
+  subroutine model_string_from_MODEL(modelnumber,myword)
+    implicit none    
+    !> FragModel number
+    integer,intent(inout) :: modelnumber
+    !> string ID 
+    character(len=10),intent(inout) :: myword
+
+    !MODIFY FOR NEW MODEL
+    SELECT CASE(modelnumber)
+    CASE(MODEL_NONE)
+       myword = '          '
+    CASE(MODEL_MP2)
+       myword = 'MP2       '
+    CASE(MODEL_CC2)
+       myword = 'CC2       '
+    CASE(MODEL_CCSD)
+       myword = 'CCSD      '
+    CASE(MODEL_CCSDpT)
+       myword = 'CCSDpT    '
+    CASE(MODEL_RPA)
+       myword = 'RPA       '
+    CASE(MODEL_RIMP2)
+       myword = 'RIMP2     '
+    CASE(MODEL_SOSRIMP2)
+       myword = 'SOSRIMP2  '
+    CASE(MODEL_SOSEX)
+       myword = 'SOSEX     '
+    CASE(MODEL_LSTHCRIMP2)
+       myword = 'LSTHCRIMP2'
+    CASE(MODEL_MP3)
+       myword = 'MP3       '
+    CASE(MODEL_LAOMP2)
+       myword = 'LAOMP2    '
+    CASE(MODEL_RICC2)
+       myword = 'RICC2     '
+    case default
+       print *, 'Model not found: ', modelnumber
+       call lsquit('Requested model not found!',-1)
+    end SELECT
+
+  end subroutine model_string_from_MODEL
 
   subroutine print_energy(text,energy,lupri)
      implicit none
@@ -4894,6 +4978,29 @@ end function max_batch_dimension
        write(DECinfo%output,*)
 
     case(MODEL_RIMP2)
+       if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
+                  & 'Opposite Spin (Coulomb type) occupied single energies','AF_SOS_RI_MP2_OCC')
+          endif
+          if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+             call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
+                  & DistanceTable, 'Opposite Spin (Coulomb type) occupied pair energies',&
+                  & 'PF_SOS_RI_MP2_OCC')
+          endif
+       endif
+       if(DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
+                  & 'Same Spin (Exchange type) occupied single energies','AF_SOS_RI_MP2_OCC')
+          endif
+          if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+             call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
+                  & DistanceTable, 'Same Spin (Exchange type) occupied pair energies',&
+                  & 'PF_SOS_RI_MP2_OCC')
+          endif
+       endif
+
        if(.not.DECinfo%onlyvirtpart) then  
           call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCRIMP2),dofrag,&
                & 'RI-MP2 occupied single energies','AF_RI_MP2_OCC')
@@ -4933,6 +5040,45 @@ end function max_batch_dimension
           write(DECinfo%output,'(4X,a,a,a,g20.10)') &
                &'RI-MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_LAGRIMP2)
        end if
+       write(DECinfo%output,*)
+       if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+                  & 'Opposite Spin     ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_COS)
+          endif
+       endif
+       if(DECinfo%SpinComponentsScaled)THEN
+          if(.not.DECinfo%onlyvirtpart) then  
+             write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+                  & 'Same Spin         ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_CSS)
+          endif
+       endif
+    case(MODEL_SOSRIMP2)
+       if(.not.DECinfo%onlyvirtpart) then  
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCSOSRIMP2),dofrag,&
+               & 'SOS-RI-MP2 occupied single energies','AF_SOSRI_MP2_OCC')
+       endif
+       if(.not. DECinfo%onlyoccpart) then  
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTSOSRIMP2),dofrag,&
+               & 'SOS-RI-MP2 virtual single energies','AF_SOSRI_MP2_VIR')
+       endif
+       if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCSOSRIMP2),dofrag,&
+               & DistanceTable, 'SOS-RI-MP2 occupied pair energies','PF_SOSRI_MP2_OCC')
+       endif
+       if((.not. DECinfo%onlyoccpart).and.print_pair) then  
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTSOSRIMP2),dofrag,&
+               & DistanceTable, 'SOS-RI-MP2 virtual pair energies','PF_SOSRI_MP2_VIR')          
+       endif
+       write(DECinfo%output,*)
+       if(.not.DECinfo%onlyvirtpart) then  
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+               & 'SOS-RI-MP2 occupied ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_OCCSOSRIMP2)
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') &
+               & 'SOS-RI-MP2 virtual ',CorrEnergyString(1:iCorrLen),' : ', energies(FRAGMODEL_VIRTSOSRIMP2)
+       endif
        write(DECinfo%output,*)
 
     case(MODEL_LSTHCRIMP2)
@@ -5000,12 +5146,11 @@ end function max_batch_dimension
              & DistanceTable, 'RIMP2f12 occupied pair energies','PF_MP2F12f12_OCC')
           
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2 CORRECTION TO ENERGY:    ', energies(FRAGMODEL_OCCRIMP2)  
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_RIMP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2 CORRECTION TO ENERGY:   ', energies(FRAGMODEL_OCCRIMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_RIMP2f12)
           write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2-F12 CORRECTION ENERGY:  ', &
              & energies(FRAGMODEL_OCCRIMP2) + energies(FRAGMODEL_RIMP2f12)
           write(DECinfo%output,*)       
-
 
        case(MODEL_MP2)
           call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_MP2f12),dofrag,&
@@ -5014,23 +5159,43 @@ end function max_batch_dimension
              & DistanceTable, 'MP2f12 occupied pair energies','PF_MP2F12f12_OCC')
          
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'MP2 CORRECTION TO ENERGY:      ', energies(FRAGMODEL_OCCMP2)  
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY:  ', energies(FRAGMODEL_MP2f12)
-          write(DECinfo%output,'(4X,a,f20.10)') 'MP2-F12 CORRELATION ENERGY:    ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'MP2 CORRECTION TO ENERGY:     ', energies(FRAGMODEL_OCCMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_MP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'MP2-F12 CORRELATION ENERGY:   ', &
              & energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_MP2f12)
           write(DECinfo%output,*)       
 
        case(MODEL_CCSD)
-          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
+
+          if(DECinfo%RIF12) then 
+
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
+             & 'RICCSDF12 occupied single energies','AF_RICCSDf12_OCC')
+             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
+             & DistanceTable, 'RICCSDf12 occupied pair energies','PF_RICCSDf12_OCC')
+
+             write(DECinfo%output,*)   
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:                 ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_RICCSDF12)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRELATION ENERGY:         ', &
+             & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_RICCSDF12)
+             write(DECinfo%output,*)       
+
+
+          else
+
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
              & 'CCSDF12 occupied single energies','AF_CCSDf12_OCC')
-          if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
+             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
              & DistanceTable, 'CCSDf12 occupied pair energies','PF_CCSDf12_OCC')
 
-          write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'CCSD CORRECTION TO ENERGY:     ', energies(FRAGMODEL_OCCCCSD)
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_CCSDf12)
-          write(DECinfo%output,'(4X,a,f20.10)') 'CCSD-F12 CORRELATION ENERGY:   ', &
+             write(DECinfo%output,*)   
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:            ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'CCSD(2)_/F12 CORRECTION TO CCSD ENERGY:   ', energies(FRAGMODEL_CCSDf12)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD(2)_/F12 CORRELATION ENERGY:      ', &
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDf12)
+
+         endif
 
        end select
 
@@ -5609,6 +5774,8 @@ end function max_batch_dimension
 
     case(MODEL_RIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCRIMP2)
+    case(MODEL_SOSRIMP2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCSOSRIMP2)
     case(MODEL_LSTHCRIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCLSTHCRIMP2)
     case(MODEL_LAOMP2)
@@ -5662,7 +5829,9 @@ end function max_batch_dimension
 
     case(MODEL_RIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTRIMP2)
-
+       
+    case(MODEL_SOSRIMP2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTSOSRIMP2)
     case(MODEL_LSTHCRIMP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTLSTHCRIMP2)
 
@@ -5729,6 +5898,9 @@ end function max_batch_dimension
        ! Energy error = difference between occ and virt energies
        dE_est1 = max(energies(FRAGMODEL_LAGRIMP2),energies(FRAGMODEL_OCCRIMP2),energies(FRAGMODEL_VIRTRIMP2)) &
             & - min(energies(FRAGMODEL_LAGRIMP2),energies(FRAGMODEL_OCCRIMP2),energies(FRAGMODEL_VIRTRIMP2))
+
+    case(MODEL_SOSRIMP2)
+       dE_est1 = abs(energies(FRAGMODEL_OCCSOSRIMP2) - energies(FRAGMODEL_VIRTSOSRIMP2))
 
     case(MODEL_LSTHCRIMP2)
        ! Energy error = difference between occ and virt energies
@@ -6475,187 +6647,6 @@ end function max_batch_dimension
 
   end subroutine partition_MO_coeff_into_two_matrices
 
-  !> \brief:  Transform TDSCF eigenvectors to mixed orbital space used in lofex
-  !> \author: Pablo Baudin
-  !> \date:   Jan 2016
-  subroutine transform_rsp_eigenvecs(nb,no,nv,D,S,C,ix,exc)
-
-     implicit none
-
-     !> number of orbitals
-     integer, intent(in) :: nb,no,nv
-     !> AO density, overlap, and MO coefficient matrices
-     type(matrix), intent(in) :: D, S, C
-     !> excitation of interest
-     integer, intent(in) :: ix
-     !> TDHF excitation
-     real(realk), intent(inout) :: exc
-
-     real(realk), pointer :: eival(:)
-     type(matrix), pointer :: eivec(:)
-     type(matrix) :: tempm1, tempm2
-
-     real(realk) :: norm, xvec, yvec
-     integer :: funit, i, a, k, p, q
-     logical :: file_exists
-     character(25) :: filename
-
-     filename = "rsp_eigenvecs"
-     inquire(file=filename,exist=file_exists)
-     if (file_exists) then
-
-        call mem_alloc(eival,ix)
-        call mem_alloc(eivec,ix)
-
-        ! Read AO eigenvectors from disk
-        call lsopen(funit,filename,'unknown','unformatted')
-        rewind(funit)
-        do i=1,ix ! from rsp_eigenvecs
-           read(funit) k, eival(i)
-           call mat_init(eivec(i),nb,nb)
-           call mat_read_from_disk(funit,eivec(i),.true.)
-        enddo
-        call lsclose(funit,'KEEP') 
-
-        ! write MO vector to disk
-        ! ***********************
-        funit = -1
-        filename = "exc_vec_tdscf.restart"
-        call lsopen(funit,filename,'unknown','unformatted')
-        rewind(funit)
-        write(funit) ix, nv, no
-        write(funit) eival
-
-        ! save eigenvalue for starting guess
-        DECinfo%lofex%exci = eival(ix)
-
-        ! transform vectors to local basis
-        call mat_init(tempm1,nb,nb)
-        call mat_init(tempm2,nv,no)
-        do k=1,ix
-           call rm_redundancies_vector('N',D,S,eivec(k))
-
-           ! X_mo = C^T S X_ao S C
-           ! ********************* 
-           call special_AO_to_MO(S,C,eivec(k),tempm1,.false.)
-           call mat_free(eivec(k))
-
-           ! Get transition density matrix
-           ! *****************************
-           do i=1,no
-              do a=1,nv
-                 q = a + no
-                 xvec = tempm1%elms(i + (q-1)*nb)
-                 yvec = tempm1%elms(q + (i-1)*nb)
-                 norm = (xvec + yvec)/dabs(xvec + yvec)
-                 tempm2%elms(a + (i-1)*nv) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
-              end do
-           end do
-
-           ! Write vector to file
-           write(funit) tempm2%elms
-
-        end do
-        call lsclose(funit,'KEEP')
-        call mat_free(tempm1)
-        call mat_free(tempm2)
-
-        exc=eival(ix)
-        call mem_dealloc(eival)
-        call mem_dealloc(eivec)
-
-     else
-        call lsquit("LOFEX: requires rsp_eigenvecs file to be on disk from TDHF",DECinfo%output)
-     end if
-
-
-  end subroutine transform_rsp_eigenvecs
-
-  ! This is a copy of util_scriptPx from rsp_utilities 
-  ! to avoid dependency problems
-  !*******************
-  !** Projecting PXQ^T + QXP^T
-  !*******************************
-  !If trans = T or t scriptPT is made:
-  !scriptP^T(X) = P^T X Q + Q^T X P in orbitalbase
-  !If trans = N or n scriptP is made:
-  !scriptP(X) = P X Q^T + Q X P^T in orbitalbase
-  subroutine rm_redundancies_vector(trans,D,S,X)
-     implicit none
-     character, intent(in) :: trans
-     type(Matrix), intent(in) :: D,S
-     type(Matrix), intent(inout) :: x
-     double precision :: norm
-     type(Matrix) :: P, Q, scr1,scr2,scr3
-
-     call mat_init(P,d%nrow,D%ncol)
-     call mat_init(Q,D%nrow,D%ncol)
-     call mat_init(scr1,D%nrow,D%ncol)
-     call mat_init(scr2,D%nrow,D%ncol)
-     call mat_init(scr3,D%nrow,D%ncol)
-     call mat_mul(D,S,'n','n',1E0_realk,0E0_realk,P)    
-     call mat_add_identity(1.0E0_realk,-1.0E0_realk,P,Q)  !Q = I-P
-     if (trans == 'T' .or. trans == 't') then
-        !** scr2 = P^TXQ
-        call mat_mul(P,x,'t','n',1E0_realk,0E0_realk,scr1)
-        call mat_mul(scr1,Q,'n','n',1E0_realk,0E0_realk,scr2)
-        !** scr3 = Q^TXP
-        call mat_mul(Q,X,'t','n',1E0_realk,0E0_realk,scr1)
-        call mat_mul(scr1,P,'n','n',1E0_realk,0E0_realk,scr3)
-        !** X = P^TXQ + Q^TXP
-        call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
-     elseif (trans == 'N' .or. trans == 'n') then
-        !** scr2 = PXQ^T
-        call mat_mul(P,x,'n','n',1E0_realk,0E0_realk,scr1)
-        call mat_mul(scr1,Q,'n','t',1E0_realk,0E0_realk,scr2)
-        !** scr3 = QXP^T
-        call mat_mul(Q,X,'n','n',1E0_realk,0E0_realk,scr1)
-        call mat_mul(scr1,P,'n','t',1E0_realk,0E0_realk,scr3)
-        !** X = PXQ^T + QXP^T
-        call mat_add(1E0_realk,scr2,1E0_realk,scr3,X)
-     else
-        WRITE(6,*) 'unknown transformation in rm_redundancies_vector',trans
-        STOP 'unknown transformation in rm_redundancies_vector'
-     endif
-     call mat_free(P)
-     call mat_free(Q)
-     call mat_free(scr1)
-     call mat_free(scr2)
-     call mat_free(scr3)
-
-  end subroutine rm_redundancies_vector
-
-  ! This is a copy of util_AO_to_MO from rsp_utilities 
-  ! to avoid dependency problems
-  subroutine special_AO_to_MO(S,C,X_ao,X_mo,cov)
-     ! if covariant
-     !Transform from the AO covariant basis to the MO basis
-     !X_mo = C^T X_ao C
-     ! else contravariant
-     !Transform from the AO contravariant basis to the MO basis
-     !X_mo = C^T S X_ao S C
-     implicit none
-     logical :: cov
-     type(Matrix), intent(in) :: S,X_ao,C
-     type(Matrix), intent(inout) :: X_mo  !output
-     type(Matrix) :: X,SC
-     integer :: ndim
-
-     call mat_init(X,S%nrow,S%ncol)
-     call mat_init(SC,S%nrow,S%ncol)
-     ndim = S%nrow
-     if (cov) then
-        call mat_assign(SC,C)
-     else
-        call mat_mul(S,C,'n','n',1E0_realk,0E0_realk,SC)
-     endif
-     call mat_mul(X_ao,SC,'n','n',1E0_realk,0E0_realk,X)
-     call mat_mul(SC,X,'t','n',1E0_realk,0E0_realk,X_mo)
-
-     call mat_free(X)
-     call mat_free(SC)
-
-  end subroutine special_AO_to_MO
 
   !> \brief Write the master wall time to restart file
   !> \author Thomas Kjaergaard

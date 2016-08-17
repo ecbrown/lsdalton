@@ -24,11 +24,9 @@ f_hf.add(from_string = 'POLARIZABILITY',
       rel_tolerance = 1.0e-7)
 
 # Equilibrium PCM formulation
-shutil.copyfile('@eq_pcmsolver.inp', '@pcmsolver.inp')
-test.run(['static_alpha_hf.dal', 'dynamic_alpha_hf.dal'], ['H2O.mol'], {'out': f_hf}, args = '-put @pcmsolver.inp')
+test.run(['static_alpha_hf.dal', 'dynamic_alpha_hf.dal'], ['H2O.mol'], ['eq_pcmsolver.pcm'], {'out': f_hf})
 # Nonequilibrium PCM formulation
-shutil.copyfile('@noneq_pcmsolver.inp', '@pcmsolver.inp')
-test.run(['dynamic_alpha_hf_neq.dal'], ['H2O.mol'], {'out': f_hf}, args = '-put @pcmsolver.inp')
+test.run(['dynamic_alpha_hf.dal'], ['H2O.mol'], ['noneq_pcmsolver.pcm'], {'out': f_hf})
 
 f_hfOPA = Filter()
 f_hfOPA.add(string = 'Nuclear repulsion:',
@@ -44,8 +42,7 @@ f_hfOPA.add(from_string = 'ONE-PHOTON ABSORPTION',
       ignore_sign = True,
       abs_tolerance = 1.0e-4)
 # Nonequilibrium PCM formulation
-shutil.copyfile('@noneq_pcmsolver.inp', '@pcmsolver.inp')
-test.run(['opa_hf.dal'], ['H2O.mol'], {'out': f_hfOPA}, args = '-put @pcmsolver.inp')
+test.run(['opa_hf.dal'], ['H2O.mol'], ['noneq_pcmsolver.pcm'], {'out': f_hfOPA})
 
 f_lda = Filter()
 f_lda.add(string = 'Nuclear repulsion:',
@@ -61,11 +58,9 @@ f_lda.add(from_string = 'POLARIZABILITY',
       ignore_below = 1.0e-7,
       rel_tolerance = 1.0e-7)
 # Equilibrium PCM formulation
-shutil.copyfile('@eq_pcmsolver.inp', '@pcmsolver.inp')
-test.run(['static_alpha_lda.dal', 'dynamic_alpha_lda.dal'], ['H2O.mol'], {'out': f_lda}, args = '-put @pcmsolver.inp')
+test.run(['static_alpha_lda.dal', 'dynamic_alpha_lda.dal'], ['H2O.mol'], ['eq_pcmsolver.pcm'], {'out': f_lda})
 # Nonequilibrium PCM formulation
-shutil.copyfile('@noneq_pcmsolver.inp', '@pcmsolver.inp')
-test.run(['dynamic_alpha_lda_neq.dal'], ['H2O.mol'], {'out': f_lda}, args = '-put @pcmsolver.inp')
+test.run(['dynamic_alpha_lda.dal'], ['H2O.mol'], ['noneq_pcmsolver.pcm'], {'out': f_lda})
 
 f_ldaOPA = Filter()
 f_ldaOPA.add(string = 'Nuclear repulsion:',
@@ -81,7 +76,6 @@ f_ldaOPA.add(from_string = 'ONE-PHOTON ABSORPTION',
       ignore_sign = True,
       abs_tolerance = 1.0e-4)
 # Nonequilibrium PCM formulation
-shutil.copyfile('@noneq_pcmsolver.inp', '@pcmsolver.inp')
-test.run(['opa_lda.dal'], ['H2O.mol'], {'out': f_ldaOPA}, args = '-put @pcmsolver.inp')
+test.run(['opa_lda.dal'], ['H2O.mol'], ['noneq_pcmsolver.pcm'], {'out': f_ldaOPA})
 
 sys.exit(test.return_code)

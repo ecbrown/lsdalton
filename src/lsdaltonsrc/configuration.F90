@@ -578,7 +578,16 @@ DO
                                  config%decomp%cfg_hessian_nvec = 1
             CASE('.STAB MAXIT'); READ(LUCMD,*) config%decomp%cfg_check_maxit
             CASE('.START');      READ(LUCMD,*) config%opt%cfg_start_guess 
-                                 STARTGUESS = .TRUE.
+               STARTGUESS = .TRUE.
+               if (config%opt%cfg_start_guess=='H1DIAG'.OR.&
+                    & config%opt%cfg_start_guess=='ATOMS'.OR.&
+                    & config%opt%cfg_start_guess=='TRILEVEL') then
+                  !correct keyword starting
+               else
+                  WRITE(config%LUPRI,*) 'Unknown Keyword in starting guess.'
+                  WRITE(config%LUPRI,*) 'Choose: H1DIAG,ATOMS or TRILEVEL'
+                  CALL lsQUIT('Unknown Keyword in starting guess',config%lupri)
+               endif
             CASE('.DENSELEVEL2');
                !Use Dense Matrix type in level 2 of Trilevel
                config%opt%DENSELEVEL2=.TRUE.
@@ -591,6 +600,7 @@ DO
                                  config%opt%cfg_unres=.true.
                                  config%soeoinp%cfg_unres=.true.
                                  config%response%RSPsolverinput%cfg_unres = .true.
+                                 DECinfo%UNREST = .true.
             CASE('.UNSAFE');     config%solver%cfg_arh_crop_safe = .false.
             CASE('.VanLenthe');  config%opt%CFG_density_method =  config%opt%CFG_F2D_ROOTHAAN !Diagonalization
                                  config%av%CFG_averaging = config%av%CFG_AVG_van_lenthe
@@ -902,16 +912,10 @@ if(config%solver%do_dft.OR.config%integral%ADMM_EXCHANGE)THEN
       CAMbeta  = trim(adjustl(CAMbeta))
       CAMmu    = trim(adjustl(CAMmu))
       IF (USEXCFUN) THEN
-         !IF (config%integral%DFT%DFTfuncObject().EQ.'CAMB3LYP') THEN
-         write(Func,'(A8)') 'CAMCOMPX'
-         !ELSE
-         !  CALL LSQUIT('Todo: fix admm camcompx for camb3lyp with',-1)
-         !  !Simen fix admm for non default
-         !  write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
-         !               & ' CAM_ALPHA=',config%integral%CAMalpha,&
-         !               & ' CAM_BETA=',config%integral%CAMbeta,&
-         !               & ' RANGESEP_MU=',config%integral%CAMmu
-         !ENDIF
+         write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
+                      & ' CAM_ALPHA=',config%integral%CAMalpha,&
+                      & ' CAM_BETA=',config%integral%CAMbeta,&
+                      & ' RANGESEP_MU=',config%integral%CAMmu
       ELSE
          write(Func,'(A15,A18,A6,A18,A4,A18)') 'Camcompx alpha=',CAMalpha,&
            & ' beta=',CAMbeta,' mu=',CAMmu
@@ -1091,18 +1095,23 @@ subroutine DEC_meaningful_input(config)
      endif
      ! DEC and response do not go together right now...
      ! Except with LoFEx which requires NTOs from **RESPONS
-     if(config%response%tasks%doResponse .and. (.not. DECinfo%do_lofex)) then
-        call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONS!',-1)
+     if(config%response%tasks%doResponse .and. (.not. DECinfo%CCexci)) then
+        call lsquit('Error in input: **DEC or **CC cannot be used together with **RESPONSE!',-1)
      end if
 
-     ! Check local cc excitation energy input
+     ! Check consistency of lofex input
      if (DECinfo%do_Lofex) then
-        if (.not. config%response%tasks%getNTOs) then
-           call lsquit("*LOFEX requires .NTO under **RESPONSE",config%lupri)
-        end if
-        if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
-           call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
-              & config%lupri)
+        if (DECinfo%lofex%use_ccs) then
+           if (config%response%tasks%doResponse) then
+              write(DECinfo%output,*) "   "
+              write(DECinfo%output,*) "WARNING: Because of .USE_CCS keyword, the SCF response&
+                 & calculation will be ignored by LoFEx" 
+           end if
+        else 
+           if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
+              call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
+                 & config%lupri)
+           end if
         end if
      end if
 
@@ -1148,7 +1157,10 @@ subroutine DEC_meaningful_input(config)
      OrbLocCheck: if( (.not. config%decomp%cfg_mlo) .or. (.not. config%decomp%cfg_lcv) &
           &  .or. (.not. config%decomp%cfg_lcm) ) then
         !Either .LCM or .PSM/.PFM/... keyword was not used 
-        IF(.NOT.DECinfo%use_canonical)THEN
+        !IF(DECinfo%use_canonical.or.DECinfo%do_lofex)THEN
+        IF(DECinfo%use_canonical)THEN
+           !No reason to Localize when Using canonical Orbitals or lofex
+        else
            ! Turn on LCM scheme
            IF(.NOT.config%decomp%cfg_lcv)THEN
               WRITE(config%lupri,'(4X,A)')'Warning **DEC and **CC enforces the use of the .LCM keyword'
@@ -1170,8 +1182,6 @@ subroutine DEC_meaningful_input(config)
               !orbital localization already turned on by keywords.
               !Use user specified input!
            ENDIF
-        else
-           !No reason to Localize when Using canonical Orbitals
         endif
         ! For the release we only include DEC-MP2, DEC-RI-MP2 ???
 !        NotAcceptedModel = DECinfo%ccmodel/=MODEL_MP2 .AND. DECinfo%ccmodel/=MODEL_RIMP2
@@ -2309,8 +2319,8 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                 exit
              end if
              select case(word)
-             case('.NOSAVE')
-                config%response%NTOinput%nosave = .true.
+             case('.STORE')
+                config%response%NTOinput%store = .true.
              case('.PRINT')
                 read(LUCMD,*) config%response%NTOinput%PL
              case('.PLT')
@@ -3439,12 +3449,6 @@ WRITE(lupri,'(4X,A,I3,A)')'This is an MPI calculation using ',infpar%nodtot,' pr
 #else
 !no MPI
 WRITE(lupri,'(4X,A)')'This is a serial calculation (no MPI)'
-#endif
-
-! OpenACC sanity check.
-! for the time being, OpenACC can only be used if .DEVELOPER is set in **GENERAL readin.
-#ifdef VAR_OPENACC
-if (.not. developer) call lsquit("INPUT ERROR: OpenACC parallelization is currently not supported.",lupri)
 #endif
 
 config%av%diis_history_size = config%av%cfg_settings(config%av%CFG_SET_type)%max_history_size

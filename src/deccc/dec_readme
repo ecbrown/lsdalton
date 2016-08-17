@@ -103,19 +103,20 @@ Level 7
 cc_driver, cc_debug_routines
 
 Level 6
-rpa,snoop_tools
+rpa, snoop_tools, cc_response_solver
 
 Level 5
-pno_ccsd, ccsd, dec_atom, ccsdpt, mp2_gradient, f12_integrals, rif12_integrals, cc_response_tools
+pno_ccsd, ccsd, dec_atom, ccsdpt, mp2_gradient, f12_integrals, 
+rif12_integrals, cc_response_tools
 
 Level 4
 full_mp3, ricc2
 
 Level 3
-full_mp2
+full_mp2, ccsd_left_trans
 
 Level 2 
-fullmolecule, mp2, cc_integrals, crop_tools, rimp2, ri_util
+fullmolecule, mp2, cc_integrals, crop_tools, rimp2, ri_util, lofex_tools
 
 Level 1
 ccorbital, ccarray2_simple, ccarray3_simple, ccarray4_simple,  decmpi, dec_utils

@@ -65,14 +65,6 @@ contains
        already_called=.true.
     end if
 
-#ifdef VAR_MPI
-    ! Number of workers = Number of nodes minus master itself
-    nworkers = infpar%nodtot -1
-    if(nworkers<1.and..not.fullcalc) then
-       call lsquit('DEC calculations using MPI require at least two MPI processes!',-1)
-    end if
-#endif
-
     ! Just to be sure, we set the default values before
     ! applying input values.
     call dec_set_default_config(output)
@@ -152,7 +144,9 @@ contains
 
        case('.SNOOPRESTART')
           DECinfo%SNOOPrestart=.true.
-          ! Also restart HF for full molecule by default when using SNOOP restart
+          ! Turn on also HF restart
+          ! For SNOOP, this will only read true HF info (fock matrix, density, MOs)
+          ! but NOT DECinfo, such as carmom.restart and DEC orbitals.
           DECinfo%HFrestart=.true.
 
        case('.SNOOPONESUB')
@@ -179,36 +173,39 @@ contains
        case('.MP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
        case('.RIMP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
+       case('.SOSRIMP2') 
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles = .false.   !Not used
+          doRI = .TRUE. !we need an Aux basis 
+          DECinfo%RIMP2_Laplace = .true. !We need laplace transform
 !       case('.LAOMP2') 
           !Keyword to calculate the Laplace Transfomed AO based MP2 energy
 !          call find_model_number_from_input(word, DECinfo%ccModel)
 !          DECinfo%use_singles = .false.  
-!          DECinfo%NO_MO_CCSD  = .true.
        case('.LSTHCRIMP2') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
+       case('.RICCS')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .TRUE. !we need an Aux basis 
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-          DECinfo%NO_MO_CCSD  = .true.
           doRI = .TRUE. !we need an Aux basis 
        case('.CCD') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%CCDhack=.true.
           DECinfo%use_singles=.true. 
           DECinfo%solver_par=.true.
-          DECinfo%NO_MO_CCSD  = .true.
        case('.CCSD')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true.; DECinfo%solver_par=.true.
@@ -226,7 +223,6 @@ contains
        case('.MP3') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
-          DECinfo%NO_MO_CCSD  = .true.
 
        ! CC SOLVER INFO
        ! ==============
@@ -306,6 +302,10 @@ contains
 
        case('.BG_MEMORY') 
           read(input,*) DECinfo%bg_memory           
+
+       case('.GPU_MEMORY') 
+          !GPU device memory in GB.  
+          read(input,*) DECinfo%gpu_memory           
 
        case('.EARLYBACKGROUNDBUFFER')
           DECinfo%EarlyBackgroundBuffer  = .true.
@@ -446,7 +446,6 @@ contains
           ! Orbital list used in the expanion: (see define_frag_expansion for details)
           read(input,*) DECinfo%Frag_Exp_Scheme
           DECinfo%use_abs_overlap = (DECinfo%Frag_Exp_Scheme==3)
-
        case('.FRAG_REDOCC_SCHEME')
           ! Occupied orbital list used in the expanion: (see define_frag_reduction for details)
           read(input,*) DECinfo%Frag_RedOcc_Scheme
@@ -521,6 +520,13 @@ contains
           ! DECinfo%AuxReductionThresh=0.1 the actual threshold used in 
           ! the code is DECinfo%FOT*0.1 = 1e-5 (for FOT=1e-4) 
           read(input,*) DECinfo%AuxReductionThresh
+       case('.NOOCCREDUCTION') 
+          ! Do not reduce occupied space in fragment reduction
+          DECinfo%NoOccReduction=.true.
+       case('.NOVIRREDUCTION') 
+          ! Do not reduce virtual space in fragment reduction
+          DECinfo%NoVirReduction=.true.
+
 
        !KEYWORDS FOR CANONICAL FULL MOLECULAR MP2
        !**************************
@@ -560,17 +566,32 @@ contains
        case('.RIMP2_FORCELAPLACE')
           DECinfo%RIMP2_ForceLaplace  = .true.
        case('.RIMP2_MINIMAX')
-          !The Minimax quadrature algorithm was courteously provided by 
-          !Seiichiro Ten-no. This algorithm was published in 
-          !"Minimax approximation for the decomposition of energy denominators in 
-          !Laplace transformed Møller–Plesset perturbation theories" 
-          !J.Chem.Phys., 129, 044112 (2008)
-          !Author of the Minimax quadrature algorithm: Akio Takatsuka (2007)   
+          !Use the Minimax quardature algorithm which was courteously provided 
+          !by Seiichiro Ten-no. This algorithm was published in 
+          !"Minimax approximation for the decomposition of energy denominators 
+          !in Laplace transformed Møller–Plesset perturbation theories" 
+          !> J.Chem.Phys., 129, 044112 (2008)
+          !> Author of the Minimax quardature algorithm: Akio Takatsuka (2007)
           DECinfo%MinimaxLaplace      = .true.
        case('.RIMP2_NLAPLACE')
           read(input,*) DECinfo%RIMP2_nLaplace
        case('.RIMP2_NOOMP')
           DECinfo%RIMP2_deactivateopenmp = .true.
+       case('.SOS')
+          !Add printout of scaled opposite spin (SOS) energy
+          DECinfo%ScaledOppositeSpin = .TRUE.
+       case('.SCS') 
+          !Add printout of spin component scaled (SCS) energy
+          DECinfo%SpinComponentsScaled = .TRUE.
+       case('.SOS_COS') 
+          !scaling factor for opposite-spin component in SOS (Coulomb term)
+          READ(input,*) DECinfo%SOS_COS
+       case('.SCS_COS') 
+          !scaling factor for opposite-spin component in SCS (Coulomb term)
+          READ(input,*) DECinfo%SCS_COS
+       case('.SCS_CSS') 
+          !scaling factor for same-spin component in SCS (Exchange term)
+          READ(input,*) DECinfo%SCS_CSS          
 
        !KEYWORDS FOR INTEGRAL INFO
        !**************************
@@ -624,10 +645,10 @@ contains
        ! *******************************
        case('.CCSDDYNAMIC_LOAD');         DECinfo%dyn_load             = .true.   ! use dynamic load in ccsd, this is mpi one-sided and not recommended on all systems
        case('.CCSDNODYNAMIC_LOAD');       DECinfo%dyn_load             = .false.  ! prevent dynamic load
-       case('.CCSDMULTIPLIERS');          DECinfo%CCSDmultipliers      = .true.      ! solve the ccsd jacobian left equations in order to get the ccsd multipliers 
+       case('.CCMULTIPLIERS');            DECinfo%CCmultipliers        = .true.   ! solve the ccsd jacobian left equations in order to get the cc multipliers 
        case('.DEBUG_MULTIPLIERS_DIRECT'); DECinfo%simple_multipler_residual = .false. ! ?
        case('.DEBUG_MULTIPLIERS_SIMPLE'); DECinfo%simple_multipler_residual = .true. ! ?
-       case('.NO_MO_CCSD');               DECinfo%NO_MO_CCSD           = .true.  ! Do not use the MO-direct ccsd residual schemes
+       case('.MO_CCSD');                  DECinfo%MO_CCSD              = .true.  ! Use the MO-direct ccsd residual schemes
        case('.CCSDEXPL');                 DECinfo%ccsd_expl            = .true.  ! ?
        case('.CCSDFORCE_SCHEME');         DECinfo%force_scheme         = .true.  ! Force a specific scheme in ccsd [1-5]
                                           read(input,*) DECinfo%en_mem
@@ -657,6 +678,9 @@ contains
 
        ! KEYWORDS RELATED TO F12
        ! ***********************
+       case('.RIF12')
+          DECinfo%F12=.TRUE.
+          DECinfo%RIF12=.TRUE.
        case('.F12')
           DECinfo%F12=.true.; doF12 = .TRUE.
        case('.F12FRAGOPT')     
@@ -843,6 +867,14 @@ contains
 
     ENDDO
 
+#ifdef VAR_MPI
+    ! Number of workers = Number of nodes minus master itself
+    nworkers = infpar%nodtot -1
+    if(nworkers<1 .and. (.not.fullcalc) .and. (.not. DECinfo%do_lofex) ) then
+       call lsquit('DEC calculations using MPI require at least two MPI processes!',-1)
+    end if
+#endif
+
   END SUBROUTINE config_dec_input
 
 
@@ -922,6 +954,9 @@ contains
         case('.MACRO_MAXIT')
            read(input,*) DECinfo%ccresp%macro_maxit
 
+        case('.SAVE_VECTORS')
+           DECinfo%ccresp%save_vectors = .true.
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -949,7 +984,7 @@ contains
      ! If we are here it's because a LoFEx 
      ! calcualtion will be run
      DECinfo%do_lofex = .true.
-     DECinfo%decco = .true. ! decco is needed by lofex
+     !DECinfo%decco = .true. ! decco is needed by lofex
 
      do ! loop over input keywords
 
@@ -978,11 +1013,22 @@ contains
            read(input,*) DECinfo%lofex%maxit
         case('.NAVAT')
            read(input,*) DECinfo%lofex%navat
-        case('.HACK')
-           DECinfo%lofex%hack = .true.
         case('.LIST')
            read(input,*) myword
            call find_lofex_list_from_input(myword,DECinfo%lofex%list)
+        case('.LIST_THRES')
+           read(input,*) DECinfo%lofex%list_thres 
+        case('.LIST_STEP')
+           read(input,*) DECinfo%lofex%list_step
+        case('.USE_CCS') 
+           DECinfo%lofex%use_ccs = .true.
+        case('.NO_PLOT_NTOS') 
+           DECinfo%lofex%plot_ntos = .false.
+        case('.NMACROIT')
+           read(input,*) DECinfo%lofex%nmacroit
+        case('.NOT_TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .false.
+
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1043,12 +1089,16 @@ contains
        select case(DECinfo%ccmodel) 
        case (MODEL_RICC2)
           call lsquit("RICC2 model is not compatible with DECNP yet",DECinfo%output)
+       case (MODEL_RICCS)
+          call lsquit("RICCS model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_RPA)
           call lsquit("RPA model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_SOSEX)
           call lsquit("SOSEX model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_LSTHCRIMP2)
           call lsquit("LS-THC-RI-MP2 model is not compatible with DECNP yet",DECinfo%output)
+       case (MODEL_SOSRIMP2)
+          call lsquit("SOS-RI-MP2 model is not compatible with DECNP yet",DECinfo%output)
        end select
 
        if (DECinfo%first_order) then
@@ -1118,6 +1168,22 @@ contains
           call lsquit('Reduced pairs not implemented for PNOs!',-1)
        end if
     end if
+
+    ! UNREST limitations
+    if(DECinfo%unrest)then
+
+      ! Only for dense matrices for now
+      if(matrix_type/=mtype_unres_dense) then
+         call lsquit('UNRESTRICTED is only implemented for dense matrices!',-1)
+      end if
+
+      if(Decinfo%distribute_fullmolecule)then
+         print*,"WARNING: memory distribution for the molecule type in an UNRESTRICTED&
+            & calculation is currently not implemented -> falling back to standart"
+         Decinfo%distribute_fullmolecule = .false.
+      endif
+
+    endif
 
     ! SNOOP - currently limited in several ways
     if(DECinfo%SNOOP) then
@@ -1200,16 +1266,40 @@ contains
       if (DECinfo%use_canonical) then
          call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
       end if
-      if (DECinfo%ccmodel /= MODEL_RICC2) then
-         call lsquit('*LOFEX only implemented for RICC2 model',DECinfo%output)
+      if(matrix_type/=mtype_dense) then
+         call lsquit('LOFEX is only implemented for dense matrices!',-1)
       end if
+
+      select case(DECinfo%ccmodel)
+      case(MODEL_RICC2,MODEL_CCSD)
+         !everything is fine
+      case(MODEL_RICCS)
+         ! print warning for developer choice only
+         write(DECinfo%output,*) "WARNING: This choice of model for LoFEx can only&
+           & be relevant for developers"
+         print *, "WARNING: This choice of model for LoFEx can only&
+           & be relevant for developers"
+      case default
+         call lsquit('*LOFEX not implemented for selected model',DECinfo%output)
+      end select
 
       ! check if absolute orbitals is required based on the requested list
       DECinfo%use_abs_overlap=((DECinfo%lofex%list==1))
 
+      ! use DECCO with LOFEX except with list 5 (ATOMIC EXTENT)
+      DEcinfo%decco = ((DECinfo%lofex%list/=5))
+
       ! Avoid distribution of full molecule quantities
       DECinfo%force_distribution      = .true.
       DECinfo%distribute_fullmolecule = .false.
+
+      if (DECinfo%lofex%nmacroit>1) DECinfo%lofex%save_ao_vectors = .true.
+      if (DECinfo%lofex%nmacroit<1) then
+         call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)
+      end if
+
+      if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
+
     end if LoFEx
 
 
@@ -1316,10 +1406,10 @@ contains
                & partitioning scheme is used!',DECinfo%output)
        end if
 
-       !Make sure, that if first order is specified, we calculate the CCSD
+       !Make sure, that if first order is specified, we calculate the CC
        !multipliers
        if( DECinfo%ccmodel == MODEL_CCSD)then
-          DECinfo%CCSDmultipliers = .true.
+          DECinfo%CCmultipliers = .true.
        endif
 
     end if MP2gradientCalculation
@@ -1500,7 +1590,7 @@ contains
        end if
     end if
 
-    ! RICC2 
+    ! RICC2
     if (DECinfo%ccmodel==MODEL_RICC2) then
        if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
           call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
@@ -1510,6 +1600,27 @@ contains
              & .CCSDPREVENTCANONICAL',-1)
        end if
     end if
+
+    ! RICCS
+    if (DECinfo%ccmodel==MODEL_RICCS) then
+       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
+          call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
+       end if
+       if (DECinfo%CCSDpreventcanonical) then
+          call lsquit('RICCS requires (pseudo)-canonical orbitals remove&
+             & .CCSDPREVENTCANONICAL',-1)
+       end if
+      if (.not. DECinfo%CCexci) then
+         call lsquit('RICCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
+      end if
+    end if
+
+    IF(DECinfo%DecEnergyOnly)THEN
+       IF(.NOT.DECinfo%ScaledOppositeSpin)THEN
+          !write(lupri,'(4X,A)') 'Warning keyword .DECENERGYONLY '    
+          call lsquit('keyword .DECENERGYONLY currently only works with .SOS',-1)
+       ENDIF
+    ENDIF
 
     IF(DECinfo%EarlyBackgroundBuffer)THEN
        IF(.NOT.DECinfo%use_bg_buffer)THEN
@@ -1611,13 +1722,19 @@ contains
     write(lupri,*) 'CCResp%P_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
     write(lupri,*) 'CCresp%MacroThr ',         DECinfo%ccresp%MacroThr
     write(lupri,*) 'CCresp%Macro_maxit ',      DECinfo%ccresp%Macro_maxit
+    write(lupri,*) 'CCresp%save_vectors ',     DECinfo%ccresp%save_vectors
 
     write(lupri,*) 'do_LoFEx',    DECinfo%do_lofex
     write(lupri,*) 'lofex%thres', DECinfo%lofex%thres
     write(lupri,*) 'lofex%maxit', DECinfo%lofex%maxit
     write(lupri,*) 'lofex%navat', DECinfo%lofex%navat
-    write(lupri,*) 'lofex%hack',  DECinfo%lofex%hack
     write(lupri,*) 'lofex%list',  DECinfo%lofex%list
+    write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
+    write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
+    write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
+    write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
+    write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
+    write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
@@ -1706,6 +1823,8 @@ contains
     write(lupri,*) 'Frag_Red_Virt ', DECinfo%frag_red_virt
     write(lupri,*) 'fragopt_exp_model ', DECitem%fragopt_exp_model
     write(lupri,*) 'fragopt_red_model ', DECitem%fragopt_red_model
+    write(lupri,*) 'NoOccReduction ', DECinfo%NoOccReduction
+    write(lupri,*) 'NoVirReduction ', DECinfo%NoVirReduction
     write(lupri,*) 'No_Pairs ', DECitem%no_pairs
     write(lupri,*) 'pair_distance_threshold ', DECitem%pair_distance_threshold
     write(lupri,*) 'PairMinDist ', DECitem%PairMinDist
@@ -1775,6 +1894,7 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
+    case('.RICCS');   modelnumber = MODEL_RICCS
     case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed
@@ -1782,6 +1902,7 @@ contains
     case('.RPA');     modelnumber = MODEL_RPA
     case('.SOSEX');   modelnumber = MODEL_SOSEX
     case('.RIMP2');   modelnumber = MODEL_RIMP2
+    case('.SOSRIMP2');   modelnumber = MODEL_SOSRIMP2
     case('.LSTHCRIMP2'); modelnumber = MODEL_LSTHCRIMP2
     case('.MP3');     modelnumber = MODEL_MP3
     case default
@@ -1790,6 +1911,7 @@ contains
        write(DECinfo%output,*)'Models supported are:'
        write(DECinfo%output,*)'.MP2'
        write(DECinfo%output,*)'.CC2'
+       write(DECinfo%output,*)'.RICCS'
        write(DECinfo%output,*)'.RICC2'
        write(DECinfo%output,*)'.CCSD'
        write(DECinfo%output,*)'.CCD'
@@ -1818,14 +1940,20 @@ contains
 
     case('OVERLAP');     listnumber = 1
     case('DISTANCE');    listnumber = 2
-    case('LOWDIST');     listnumber = 3
+    case('LOWDIST1');    listnumber = 3
+    case('LOWDIST2');    listnumber = 4
+    case('ATOMIC_EXTENT');    listnumber = 5
+    case('CCSHACK');    listnumber = 6
     case default
        print *, 'LoFEx list not found: ', myword
        write(DECinfo%output,*)'LoFEx list not found: ', myword
        write(DECinfo%output,*)'Supported list are:'
        write(DECinfo%output,*)'OVERLAP'
        write(DECinfo%output,*)'DISTANCE'
-       write(DECinfo%output,*)'LOWDIST'
+       write(DECinfo%output,*)'LOWDIST1'
+       write(DECinfo%output,*)'LOWDIST2'
+       write(DECinfo%output,*)'ATOMIC_EXTENT'
+       write(DECinfo%output,*)'CCSHACK'
        call lsquit('Requested LoFEx list not found!',-1)
     end SELECT
 

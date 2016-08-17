@@ -8,6 +8,7 @@ module dec_tools_module
   use memory_handling
   use files
   use BUILDAOBATCH  
+  use tensor_interface_module
 #ifdef VAR_MPI
   use infpar_module
 #endif
@@ -19,7 +20,8 @@ module dec_tools_module
        & solve_nonsymmetric_eigenvalue_problem_unitoverlap,&
        & init_batch_info,free_batch_info,int_sort,&
        & real_inv_sort_with_tracking,&
-       & integer_inv_sort_with_tracking,GetSortedList
+       & integer_inv_sort_with_tracking,GetSortedList,&
+       & set_default_local_argument,tensor_sync_replicated_wrap
 
   contains
 
@@ -462,6 +464,39 @@ module dec_tools_module
   end subroutine GetSortedList
 
 
+  !> \brief Set local argument to default value:
+  !>        TRUE:  For Non-MPI and MPI with 1 node 
+  !>        FALSE: MPI with 2 or more nodes
+  !> \author Kasper Kristensen
+  !> \date April 2016
+  function set_default_local_argument() result(local)
+    logical :: local
+
+      local   = .true.
+#ifdef VAR_MPI
+      local = (infpar%lg_nodtot==1)
+#endif
+
+  end function set_default_local_argument
+
+
+  !> \brief Small wrapper for tensor_sync_replicated which takes "local" argument.
+  !>        (Does nothing without MPI)
+  !> \author Kasper Kristensen
+  !> \date April 2016
+  subroutine tensor_sync_replicated_wrap(local,t)
+    !> Is the tensor stored locally?
+    logical,intent(in) :: local
+    !> Tensor to synchronize 
+    type(tensor),intent(inout) :: t
+
+#ifdef VAR_MPI
+    if(.not. local) then
+       call tensor_sync_replicated(t)
+    end if
+#endif
+
+  end subroutine tensor_sync_replicated_wrap
 
 
 end module dec_tools_module

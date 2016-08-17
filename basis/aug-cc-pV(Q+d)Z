@@ -154,8 +154,8 @@ $ G-TYPE FUNCTIONS
      0.46100000  1.00000000  0.00000000
      0.21200000  0.00000000  1.00000000
 a 15
-$ PHOSPHORUS   (16s,11p,4d,2f,1g) -> [6s,5p,4d,2f,1g]                           
-$ PHOSPHORUS   Diffuse (1s,1p,1d,1f,1g)                                         
+$ PHOSPHOROUS   (16s,11p,4d,2f,1g) -> [6s,5p,4d,2f,1g]                           
+$ PHOSPHOROUS   Diffuse (1s,1p,1d,1f,1g)                                         
 $ S-TYPE FUNCTIONS
    17    7    0
    615200.00000  0.00002475 -0.00000672  0.00000185  0.00000000  0.00000000  0.00000000

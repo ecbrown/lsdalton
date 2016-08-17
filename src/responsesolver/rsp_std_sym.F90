@@ -1355,23 +1355,23 @@ end subroutine get_start_vectors
        call get_1st_rsp_trials(molcfg,howmany,Bvec_tmp)
     endif
 !
-! Stinne May 2008: Possibility to restart exci calculation from file rsp_eigenvecs!
+! Stinne May 2008: Possibility to restart exci calculation from file scf_rsp_eigenvecs_ao.restart!
 !
     if (molcfg%solver%rsp_restart_exci) then
-       INQUIRE(file='rsp_eigenvecs',EXIST=fileexists)
+       INQUIRE(file='scf_rsp_eigenvecs_ao.restart',EXIST=fileexists)
        if (.not. fileexists) then
           WRITE(molcfg%LUPRI,'(/A)') &
-          &     'File "rsp_eigenvecs" does not exist! Must be present with .RESTART'
-           CALL lsQUIT('File "rsp_eigenvecs" does not exist!',molcfg%lupri)
+          &     'File "scf_rsp_eigenvecs_ao.restart" does not exist! Must be present with .RESTART'
+           CALL lsQUIT('File "scf_rsp_eigenvecs_ao.restart" does not exist!',molcfg%lupri)
        endif
        lurestart = -1
-       CALL LSOPEN(lurestart,'rsp_eigenvecs','old','UNFORMATTED')
+       CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
        do i = 1, molcfg%solver%rsp_restart_nexci
           read(lurestart) k, eival
           call mat_read_from_disk(lurestart,Bvec_tmp(i),OnMaster)          
        enddo
        call lsCLOSE(lurestart,'DELETE') !Delete so it doesn't conflict with creation of
-    endif                               !new "rsp_eigenvecs" after the calculation is done
+    endif                               !new "scf_rsp_eigenvecs_ao.restart" after the calculation is done
 !
 ! orthogonalize and remove linear tors
 ! Nb_new is updated inside orthonormalize

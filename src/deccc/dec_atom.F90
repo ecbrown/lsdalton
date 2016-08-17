@@ -2054,7 +2054,7 @@ contains
   !> \brief   Get priority list of orbitals ordered based on lowdin weighted distance list
   !> \author: Pablo Baudin
   !> \date:   Dec. 2015
-  subroutine get_lofex_lowdist_list(MyMolecule,full_oidx,full_vidx,track_list,lsit)
+  subroutine get_lofex_lowdist_list(MyMolecule,full_oidx,full_vidx,track_list,lsit,list)
      implicit none
      type(fullmolecule), intent(in) :: MyMolecule
      !> specific orbital index in the full space
@@ -2062,11 +2062,14 @@ contains
      integer, intent(inout) :: track_list(MyMolecule%nMO)
      !> General LS info
      type(lsitem),intent(inout) :: lsit
+     !> actual measure list 
+     real(realk), intent(inout), optional :: list(mymolecule%nMO)
 
      real(realk), pointer :: list_to_sort(:), dist_atom_orb(:,:)
-     real(realk), pointer :: lowdin_charge(:), ShalfC(:,:)
+     real(realk), pointer :: lowdin_charge(:,:), ShalfC(:,:)
+     real(realk) :: tpr
 
-     integer :: no, nv, nx, nb, i, j, ista, iend, natoms
+     integer :: no, nv, nx, nb, i, j, ista, iend, natoms, tmp
 
      no = MyMolecule%nocc
      nv = MyMolecule%nvirt
@@ -2074,7 +2077,7 @@ contains
      nb = MyMolecule%nbasis
      natoms = mymolecule%natoms
 
-     call mem_alloc(lowdin_charge,natoms)
+     call mem_alloc(lowdin_charge,natoms,2)
      call mem_alloc(ShalfC,nb,nx)
 
      ! Get Lowdin matrix S^{1/2} C
@@ -2088,9 +2091,8 @@ contains
         iend = mymolecule%atom_end(i) 
         do j=ista,iend
 
-           lowdin_charge(i) = lowdin_charge(i) &
-              & + ShalfC(j,full_oidx)**2.0e0_realk &
-              & + ShalfC(j,full_vidx)**2.0e0_realk
+           lowdin_charge(i,1) = lowdin_charge(i,1) + ShalfC(j,full_oidx)**2.0e0_realk
+           lowdin_charge(i,2) = lowdin_charge(i,2) + ShalfC(j,full_vidx)**2.0e0_realk
 
         end do
      end do
@@ -2105,21 +2107,70 @@ contains
         & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nx))
 
       
-     call mem_alloc(list_to_sort,nx)
-     list_to_sort = 0.0E0_realk
-     do i=1,nx
-        do j=1,natoms
-           track_list(i) = i
-           list_to_sort(i) = list_to_sort(i) + lowdin_charge(j)/dist_atom_orb(j,i)
+     if (present(list)) then
+        list = huge(0.0E0_realk)
+        do i=1,nx
+           do j=1,natoms
+              track_list(i) = i
+
+              ! avoid division problems
+              if (lowdin_charge(j,1)<1.0e-14_realk) cycle
+              if (lowdin_charge(j,2)<1.0e-14_realk) cycle
+
+              list(i) = min(list(i), &
+                 & dist_atom_orb(j,i)/lowdin_charge(j,1), &
+                 & dist_atom_orb(j,i)/lowdin_charge(j,2))
+           end do
         end do
-     end do
+        call real_inv_sort_with_tracking(list, track_list, nx)
+
+        ! invert track list small --> large
+        do i=1,nx/2
+           tmp = track_list(i)
+           track_list(i) = track_list(nx-i+1)
+           track_list(nx-i+1) = tmp
+
+           tpr = list(i)
+           list(i) = list(nx-i+1)
+           list(nx-i+1) = tpr
+        end do
+
+        ! print list
+        print *, "orbital list"
+        do i=1,nx
+           print *, "orbital ",list(i)
+        end do
+
+     else
+        call mem_alloc(list_to_sort,nx)
+        list_to_sort = huge(0.0E0_realk)
+        do i=1,nx
+           do j=1,natoms
+              track_list(i) = i
+
+              ! avoid division problems
+              if (lowdin_charge(j,1)<1.0e-14_realk) cycle
+              if (lowdin_charge(j,2)<1.0e-14_realk) cycle
+
+              list_to_sort(i) = min(list_to_sort(i), &
+                 & dist_atom_orb(j,i)/lowdin_charge(j,1), &
+                 & dist_atom_orb(j,i)/lowdin_charge(j,2))
+           end do
+        end do
+        call real_inv_sort_with_tracking(list_to_sort, track_list, nx)
+        call mem_dealloc(list_to_sort)
+
+        ! invert track list small --> large
+        do i=1,nx/2
+           tmp = track_list(i)
+           track_list(i) = track_list(nx-i+1)
+           track_list(nx-i+1) = tmp
+        end do
+
+     end if
+
      call mem_dealloc(lowdin_charge)
      call mem_dealloc(dist_atom_orb)
-
-     call real_inv_sort_with_tracking(list_to_sort, track_list, nb)
-
-     !done
-     call mem_dealloc(list_to_sort)
 
   end subroutine get_lofex_lowdist_list
 
@@ -2665,21 +2716,7 @@ contains
     type(decfrag), intent(inout) :: fragment
     integer :: j,idx
 
-    ! lsitem
-#ifdef VAR_MPI
-    ! Quick fix such that lsitem is never constructed for global master
-    ! as this will destroy the overall MPI framework.
-    if(infpar%mynum/=infpar%master) then
-       IF(DECinfo%AtomicExtent)THEN
-          call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
-               & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
-       ELSE
-          call build_ccfragmentlsitem(mylsitem,fragment%mylsitem,fragment,&
-               & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
-               & DECinfo%output,0)
-       ENDIF
-    endif
-#else
+    ! Construct lsitem for fragment
     IF(DECinfo%AtomicExtent)THEN
        call build_AtomSpecfragmentlsitem(mylsitem,fragment%mylsitem,&
             & fragment%atoms_idx,fragment%natoms,DECinfo%output,DECinfo%output)
@@ -2688,7 +2725,7 @@ contains
             & MyMolecule%nbasis,MyMolecule%nauxbasis,MyMolecule%nCabsAO,&
             & DECinfo%output,0)
     ENDIF
-#endif
+
 
     ! Basis info
     call atomic_fragment_basis(fragment,mylsitem,MyMolecule)
@@ -4268,9 +4305,10 @@ contains
        Co => null()
        Cv => null()
 
-       p => tensor_get_data_ptr(MyMolecule%fock)
-       fock(1:nbasis,1:nbasis) => p
-
+       if(.not. DECinfo%noaofock) then
+          p => tensor_get_data_ptr(MyMolecule%fock)
+          fock(1:nbasis,1:nbasis) => p
+       endif
     endif
 
 

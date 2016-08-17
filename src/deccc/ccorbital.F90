@@ -60,44 +60,41 @@ contains
     ! Sanity check for ghost functions - only use occ partitioning scheme
     call orbital_check_phantom(MyMolecule)    
 
+    ! Try to read orbitals from file
+    readfailed =.true.
+    if((DECinfo%DECrestart.or.DECinfo%HFrestart).and.(.not.DECinfo%do_lofex)) then
+       call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
+    end if
 
-    WHATTODO: if(DECinfo%simulate_full) then
+    if (readfailed) then
+       WHATTODO: if(DECinfo%simulate_full) then
 
-       ! Simulate a full calculation by assigning all orbitals to atoms number 1,2,...,N
-       ! where N = DECinfo%simulate_natoms.
-       write(DECinfo%output,*) 'THIS IS A SIMULATED FULL MOLECULAR CALCULATION!'
-       call adjust_orbitals_for_full_simulation(nocc,nvirt,MyMolecule%nbasis,&
-            &OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
+          ! Simulate a full calculation by assigning all orbitals to atoms number 1,2,...,N
+          ! where N = DECinfo%simulate_natoms.
+          write(DECinfo%output,*) 'THIS IS A SIMULATED FULL MOLECULAR CALCULATION!'
+          call adjust_orbitals_for_full_simulation(nocc,nvirt,MyMolecule%nbasis,&
+             & OccOrbitals,UnoccOrbitals,natoms,DECinfo%simulate_natoms)
 
-    elseif(DECinfo%DECCO) then
-       ! Orbital-based DEC
-       call GenerateOrbitals_DECCO(nocc,nvirt,natoms, &
-            & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
-       return
+       elseif(DECinfo%DECCO) then
 
-    else
+          ! Orbital-based DEC
+          call GenerateOrbitals_DECCO(nocc,nvirt,natoms, &
+             & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+          return
 
-       ! Atom-based
-       OrbitalGeneration: if(DECinfo%DECrestart.or.DECinfo%HFrestart) then ! Read DEC orbitals form file
-          call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
+       else
 
-          if (readfailed) then
-             write(DECinfo%output,'(4X,A)') 'File DECorbitals.restart absent, generating DEC orbitals'
-             call GenerateOrbitals_simple(nocc,nvirt,natoms, &
-                  & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
-          else
-             write(DECinfo%output,'(4X,A)') 'DEC orbitals read from file (DECorbitals.restart)'
-          end if
-       else ! Generate DEC orbitals
-
+          ! Atom-based
           write(DECinfo%output,'(4X,A)') 'Generating DEC orbitals using simple Lowdin charge analysis'
-
           call GenerateOrbitals_simple(nocc,nvirt,natoms, &
-               & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
+             & MyMolecule,MyLsitem,DECinfo%simple_orbital_threshold,OccOrbitals,UnoccOrbitals)
 
-       end if OrbitalGeneration
+       end if WHATTODO
 
-    end if WHATTODO
+    else if (DECinfo%DECCO) then
+       return
+    end if
+
 
     ! Set secondary atom for orbitals
     if(.not. DECinfo%simulate_full) then
@@ -1331,7 +1328,7 @@ contains
     no = MyMolecule%nocc
     nv = MyMolecule%nvirt
     nMO = MyMolecule%nMO
-    call mat_init(basis,nb,nb)
+    call mat_init(basis,nb,nMO)
     
     ! Get the basis: The MO coefficients
     ! ******************
@@ -1376,7 +1373,6 @@ contains
     call mat_identity(Identity)
     call mem_alloc(eival,nb)
     call mat_diag_f(S,Identity,eival,Cmat)
-    call mat_free(S)
 
     ! Diagonal matrix with eigenvalues to power 0.5 on the diagonal
     do i=1,nb
@@ -1387,10 +1383,10 @@ contains
     call mem_dealloc(eival)
 
     ! Calculate S^m:  S^m = C eival^m C^T
-    ! C eival^m (using ShalfC as Tmp Mat)
-    call mat_mul(Cmat,Identity, 'n', 'n', 1.0E0_realk, 0.0E0_realk,ShalfC)
+    ! C eival^m (using S as Tmp Mat)
+    call mat_mul(Cmat,Identity, 'n', 'n', 1.0E0_realk, 0.0E0_realk,S)
     ! (C eival^m)*C^T (using Identity as Tmp Mat)
-    call mat_mul(ShalfC,Cmat, 'n', 't', 1.0E0_realk, 0.0E0_realk,Identity)
+    call mat_mul(S,Cmat, 'n', 't', 1.0E0_realk, 0.0E0_realk,Identity)
     call mat_free(Cmat)
 
     ! S^{1/2} C
@@ -1398,6 +1394,7 @@ contains
     ! Identity = (C eival^m)*C^T = S^{1/2}
     call mat_mul(Identity,basis, 'n', 'n', 1.0E0_realk, 0.0E0_realk,ShalfC)
 
+    call mat_free(S)
     call mat_free(Identity)
     call mat_free(basis)
 
@@ -2342,6 +2339,11 @@ contains
     FileName = "DECorbitals.restart"
     funit=-1
     inquire(file=FileName,exist=file_exists)
+    ! Special case for SNOOP: Never read file, it can screw up everything
+    if(DECinfo%snoop) then
+       file_exists = .false.
+    end if
+
 
     if (file_exists) then
        call lsopen(funit,FileName,'OLD','UNFORMATTED')

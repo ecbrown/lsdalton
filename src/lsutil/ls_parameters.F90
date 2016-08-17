@@ -141,6 +141,11 @@ MODULE lsparameters
   integer,parameter :: EARLYBACKGROUNDBUFFER        = 74
   integer,parameter :: CCSD_MULT_PAR                = 75
   integer,parameter :: DEBUGMPIALLOC                = 76
+  integer,parameter :: COMM_RICCS_TRANSFO           = 77
+  integer,parameter :: COMM_RICC2_RESIDUAL          = 78
+  integer,parameter :: LOFEXDRIVER                  = 79
+  integer,parameter :: SOSRIMP2ENERGY               = 80
+  integer,parameter :: FULL_CANONICAL_UNREST_MP2    = 81
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
   integer,parameter :: SymmetricPostprocess=2

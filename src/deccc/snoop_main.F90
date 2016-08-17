@@ -59,6 +59,14 @@ contains
     !> Density matrix for full system
     type(matrix),intent(in) :: D
     real(realk),pointer :: S(:,:)
+    logical :: hfrestart_save,decrestart_save
+
+    ! Turn off any reading of DEC info associated with HF and DEC restart as this
+    ! will destroy SNOOP restarting options!
+    hfrestart_save = DECinfo%HFrestart
+    decrestart_save = DECinfo%DECrestart
+    DECinfo%HFrestart=.false.
+    DECinfo%DECrestart=.false.
 
     ! Overlap matrix
     call mem_alloc(S,MyMoleculeFULL%nbasis,MyMoleculeFULL%nbasis)
@@ -68,6 +76,10 @@ contains
     call snoop_workhorse(Lsfull,config,MyMoleculeFULL,D,S)
 
     call mem_dealloc(S)
+
+    ! Reset HF and DEC restart options
+    DECinfo%HFrestart = hfrestart_save
+    DECinfo%DECrestart = decrestart_save
 
   end subroutine snoop_driver
 
@@ -136,9 +148,12 @@ contains
        file_exist=.false.
     end if
 
-    RestartFull: if(file_exist) then
+    RestartFull: if(file_exist) then ! do nothing
+
        write(DECinfo%output,*) 'SNOOP: Read full molecular energies from file!'
+
     else
+
        ! Restart file did not exist, we calculate full HF and corr energies from scratch
 
        OneSub1: if(onesub .and. DECinfo%SNOOPonesub/=0) then
@@ -147,11 +162,17 @@ contains
 
        else
 
+          ! Calculate F12 singles contribution
+          if(DECinfo%F12 .and. DECinfo%F12singles) then
+             call F12singles_driver(MyMoleculeFULL,lsfull,D)
+          end if
+
+
           ! Perform full calculations
           if(DECinfo%full_molecular_cc) then
              ! Full calculation
              write(DECinfo%output,*) 'SNOOP: Starting full system calculation using full driver'
-             call full_driver(MyMoleculeFULL,lsfull,D,EHFfull,Ecorrfull)
+             call full_driver(MyMoleculeFULL,lsfull,config,D,EHFfull,Ecorrfull)
           else
              ! DEC calculation
              write(DECinfo%output,*) 'SNOOP: Starting full system calculation using DEC driver'
@@ -160,21 +181,19 @@ contains
                   & EHFfull,Ecorrfull,dummy,Eerr,FragEnergiesOcc,AFfull,.false.)
           end if
 
+
+          ! Add F12 singles correction to HF energy
+          if(DECinfo%F12 .and. DECinfo%F12singles) then
+             EHFfull = EHFfull + MyMoleculeFULL%EF12singles
+          endif
+
+          ! Make restart file for full molecular energies
+          this=0
+          call snoop_write_restart_file(this,EHFfull,Ecorrfull)
+
        end if OneSub1
 
     end if RestartFull
-
-
-    ! F12 singles contribution
-    if(DECinfo%F12 .and. DECinfo%F12singles) then
-       ! Add F12 singles correction to HF energy
-       EHFfull = EHFfull + MyMoleculeFULL%EF12singles
-    endif
-
-
-    ! Make restart file for full molecular energies
-    this=0
-    call snoop_write_restart_file(this,EHFfull,Ecorrfull)
 
 
     ! Notation
@@ -234,7 +253,7 @@ contains
        call atoms_start_snoop_wrapper(config,lsiso,Cocciso(this),Cvirtiso(this))
 
        ! Old (and much worse) one-electron start guess
-!       call starting_orbitals_from_h1_split(lsiso,Cocciso(this),Cvirtiso(this))
+       !       call starting_orbitals_from_h1_split(lsiso,Cocciso(this),Cvirtiso(this))
 
        ! SCF optimization for isolated subsystem "this"
        call mat_init(FAOiso,nbasisiso,nbasisiso)
@@ -365,7 +384,7 @@ contains
 
           ! Correlation energy for subsystem
           if(.not. DECinfo%SNOOPjustHF) then
-             call subsystem_correlation_energy(this,MyMoleculeFULL,OccOrbitals,VirtOrbitals,AFfull,&
+             call subsystem_correlation_energy(this,MyMoleculeFULL,config,OccOrbitals,VirtOrbitals,AFfull,&
                   & Coccsnoop,Cvirtsnoop,FAOsnoop,lssnoop,EHFsnoop(this),Ecorrsnoop(this))
           end if
 
@@ -851,7 +870,7 @@ contains
   !> if requested.
   !> \author Kasper Kristensen
   !> \date October 2014
-  subroutine subsystem_correlation_energy(this,MyMoleculeFULL,OccOrbitalsFULL,&
+  subroutine subsystem_correlation_energy(this,MyMoleculeFULL,config,OccOrbitalsFULL,&
        & VirtOrbitalsFULL,AFfull,Cocc,Cvirt,F,lssub,EHF,Ecorr)
     implicit none
 
@@ -871,6 +890,8 @@ contains
     type(matrix),intent(in) :: F
     !> LSitem for subsystem
     type(lsitem), intent(inout) :: lssub
+    !> Config info
+    type(configItem),intent(inout)  :: config
     !> Subsystem HF energy (F12 singles correction is added if requested)
     real(realk),intent(inout) :: EHF
     !> Subsystem correlation energy
@@ -899,7 +920,7 @@ contains
     call collect_MO_coeff_in_one_matrix(Cocc,Cvirt,C)
 
     ! Molecule structure for subsystem
-    call molecule_init_from_inputs(MySubsystem,lssub,F,C,D)
+    call molecule_init_from_inputs(MySubsystem,lssub,config,F,C,D)
     call mat_free(C)
 
     ! F12 singles contribution
@@ -947,7 +968,7 @@ contains
           DECinfo%full_molecular_cc = full_molecular_cc_save 
 
        else
-          call full_driver(MySubsystem,lssub,D,dummyE,Ecorr)
+          call full_driver(MySubsystem,lssub,config,D,dummyE,Ecorr)
        end if
 
     else

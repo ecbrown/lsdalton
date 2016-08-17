@@ -35,7 +35,6 @@ SUBROUTINE LSDALTON
 
 END SUBROUTINE LSDALTON
 
-
 !> \brief Driver for stand-alone f90 linear scaling SCF.
 !> \author \latexonly T. Kj{\ae}rgaard, S. Reine  \endlatexonly
 !> \date 2008-10-26
@@ -145,7 +144,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
   type(LowAccuracyStartType)  :: LAStype
   real(realk) :: ts_pcm, te_pcm
-  integer :: i
+  integer :: i,j,k
 
 #if VAR_LSDEBUG
   print *,       "THIS IS A DEBUG BUILD"
@@ -432,7 +431,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call wannier_get_startguess(H1,F,D,S,E,ls,config)
               call mat_init(Cmo,nbast,nbast)
               call mat_zero(Cmo)
-              allocate(eival(nbast))
+              allocate(eival(nbast*2)) !DIMA: unrestricted! 
               call mat_diag_f(F(1),S,eival,Cmo)
               deallocate(eival)
               !do i=1,nbast
@@ -475,7 +474,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         IF(config%decomp%cfg_lcm .or. config%decomp%cfg_mlo.or.DECinfo%doDEC) then
            ! get orbitals
            call mat_init(Cmo,nbast,nbast)
-           allocate(eival(nbast))
+           allocate(eival(nbast*2)) !DIMA: unrestricted! 
            call mat_diag_f(F(1),S,eival,Cmo)
            deallocate(eival)
 
@@ -504,7 +503,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         endif
 
         !localize orbitals
-        if (config%decomp%cfg_mlo .and. (.not.DECinfo%do_lofex) .and. (.not. config%wannier%do_wannier_scf))  then
+        if (config%decomp%cfg_mlo .and. (.not. config%wannier%do_wannier_scf) .and. (.not.DECinfo%do_lofex))  then
            CALL Print_Memory_info(lupri,'before ORBITAL LOCALIZATION')
            write(ls%lupri,'(4X,a)')'  %LOC%   '
            write(ls%lupri,'(4X,a)')'  %LOC%   ********************************************'
@@ -543,23 +542,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ! set basis to CMO
            call mat_assign(config%decomp%U_inv,Cmo)
            call mat_mul(config%decomp%U_inv,S,'t','n',1E0_realk,0E0_realk,config%decomp%U)
-        endif
-
-        ! Vladimir Rybkin: We free CMO unless we do a dec geometry optimization
-        ! or run dynamics
-        If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics)) then
-           ! Single point DEC calculation using current HF files
-           DECcalculation: IF(DECinfo%doDEC .and. (.not. DECinfo%do_lofex)) then
-#ifdef VAR_DEC
-              call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
-#else
-              call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
-#endif
-           endif DECcalculation
-           ! free Cmo
-           IF(config%decomp%cfg_lcm .or. config%decomp%cfg_mlo.or.DECinfo%doDEC) then
-              call mat_free(Cmo)
-           ENDIF
         endif
         !
         !  Debug integrals
@@ -611,13 +593,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      ENDIF
 #endif
 
-        if (config%InteractionEnergy) then
-           CALL InteractionEnergy(E,config,H1,F,D,S,CMO,ls)
-        endif
-        if(ls%input%dalton%ADMMBASISFILE)then
-           call ADMMbasisOptSub(E,config,H1,F,D,S,CMO,ls)
-        endif
-
         !PROPERTIES SECTION
 
         if (config%opt%cfg_density_method == config%opt%cfg_f2d_direct_dens .or. &
@@ -625,6 +600,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
              & config%decomp%cfg_check_converged_solution .or. config%decomp%cfg_rsp_nexcit > 0) then
            call get_oao_transformed_matrices(config%decomp,F(1),D(1))
         endif
+
 
         IF(config%response%tasks%doDipole.OR.config%response%tasks%doResponse)THEN
            CALL Print_Memory_info(lupri,'before lsdalton_response')
@@ -639,16 +615,38 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #endif
            ENDIF
 
-           ! Calculate excitation energies using local approximations:
-           if (DECinfo%do_lofex) then
+           CALL Print_Memory_info(lupri,'after lsdalton_response')
+        ENDIF
+
+
+        ! Vladimir Rybkin: We free CMO unless we do a dec geometry optimization
+        ! or run dynamics
+        If (.not. (config%optinfo%optimize .or. config%dynamics%do_dynamics)) then
+           ! Single point DEC calculation using current HF files
+           DECcalculation: IF(DECinfo%doDEC) then
 #ifdef VAR_DEC
-              call lofex_driver(ls,config,.false.,D(1),F(1),S)
+              if (DECinfo%do_lofex) then
+                 call lofex_driver(ls,config,F(1),D(1),S)
+              else
+                 call dec_main_prog_input(ls,config,F(1),D(1),CMO,E(1))
+              end if
 #else
               call lsquit('DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
-           end if
-           CALL Print_Memory_info(lupri,'after lsdalton_response')
-        ENDIF
+           endif DECcalculation
+           ! free Cmo
+           IF(config%decomp%cfg_lcm .or. config%decomp%cfg_mlo.or.DECinfo%doDEC) then
+              call mat_free(Cmo)
+           ENDIF
+        endif
+
+        if (config%InteractionEnergy) then
+           CALL InteractionEnergy(E,config,H1,F,D,S,CMO,ls)
+        endif
+        if(ls%input%dalton%ADMMBASISFILE)then
+           call ADMMbasisOptSub(E,config,H1,F,D,S,CMO,ls)
+        endif
+
 
         call config_shutdown(config)
 
@@ -808,9 +806,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call mat_init(S,nbast,nbast)
            CALL II_get_overlap(lupri,luerr,ls%setting,S)
         end if
-        call lofex_driver(ls,config,.true.,D(1),F(1),S)
+        call lofex_driver(ls,config,F(1),D(1),S)
         if(.not. HFDone) call mat_free(S)
      else
+print*,"DIMA: dec main file?"
         call dec_main_prog_file(ls,config)
      end if
 #else

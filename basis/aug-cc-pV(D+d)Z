@@ -84,8 +84,8 @@ $ D-TYPE FUNCTIONS
      0.27500000  0.00000000  1.00000000  0.00000000
      0.84000000  0.00000000  0.00000000  1.00000000
 a 15
-$ PHOSPHORUS   (12s,8p,2d) -> [4s,3p,2d]                                        
-$ PHOSPHORUS   Diffuse (1s,1p,1d)                                               
+$ PHOSPHOROUS   (12s,8p,2d) -> [4s,3p,2d]                                        
+$ PHOSPHOROUS   Diffuse (1s,1p,1d)                                               
 $ S-TYPE FUNCTIONS
    13    5    0
     94840.00000  0.00025551 -0.00006969  0.00001912  0.00000000  0.00000000
