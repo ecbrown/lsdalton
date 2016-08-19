@@ -1889,7 +1889,8 @@ contains
     ! Number of linearly independent orbitals
     M = count(include_orb)
 
-    write(DECinfo%output,*) 'LINEAR DEP. CHECK: M/N', M,N
+
+    write(DECinfo%output,'(1X,a,2i10)') 'LINEAR DEP: M/N ', M,N
 
     ! Only continue if the number of linearly independent orbitals
     ! is different from the number of basis functions
@@ -2048,7 +2049,6 @@ contains
          & MYLSITEM%SETTING,Sac,nAO,N,AOregular,AOdfCABS)
 
     ! MO coefficients in real format (quick and dirty workaround)
-    call mat_init(tmpmat,nAO,nMO)
     call collect_MO_coeff_in_one_matrix_from_real(nAO,Molecule%nocc,Molecule%nvirt,& 
          & Molecule%Co%p%p,Molecule%Cv%p%p,tmpmat)
     call mem_alloc(CMO,nAO,nMO)
@@ -2059,6 +2059,7 @@ contains
     call mem_alloc(Smc,nMO,N)
     call dec_simple_dgemm(nMO,nAO,N,CMO,Sac,Smc,'T','N')
     call mem_dealloc(Sac)
+    call mem_dealloc(CMO)
 
     ! tmp2 = Scm Smc = Smc^T Smc
     call mem_alloc(tmp1,nMO,N)
@@ -2101,10 +2102,12 @@ contains
           include_orb(i) = .false.
        end if
     end do
+    call mem_dealloc(X)
+
     ! Number of linearly independent orbitals
     M = count(include_orb)
 
-    write(DECinfo%output,*) 'CABSMO LINEAR DEP. CHECK: M/N', M,N
+    write(DECinfo%output,'(1X,a,3i10)') 'CABSMO LINEAR DEP: M/N/BEFORE ', M,N, molecule%ncabsMO 
 
 
     ! 4. Find U(N,M) which equals the new cabsMO matrix
