@@ -2045,7 +2045,7 @@ contains
     ! AO,CABSAO overlap matrix
     call mem_alloc(Sac,nAO,N)
     call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,&
-         & MYLSITEM%SETTING,Sac,N,N,AOregular,AOdfCABS)
+         & MYLSITEM%SETTING,Sac,nAO,N,AOregular,AOdfCABS)
 
     ! MO coefficients in real format (quick and dirty workaround)
     call mat_init(tmpmat,nAO,nMO)
