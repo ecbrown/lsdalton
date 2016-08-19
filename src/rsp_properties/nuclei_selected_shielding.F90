@@ -204,16 +204,10 @@ subroutine NMRshieldresponse_RSTNS(ls,molcfg,F,D,S,NMRinput)
   ! Generate G(DX):  The 2-e contribution to sigma vector in RSP
   ! G(DX) = J(DX) + K(DX)
   !call di_GET_GbDs(lupri,luerr,TmpB,TmpA,3,molcfg%setting)  ! G(D0^B)
-  IF(molcfg%setting%scheme%densfit.AND.NMRinput%CalcDFJcont)THEN 
-     CALL LSTIMER('START ',TS2,TE2,LUPRI)
-     call II_get_coulomb_mat(LUPRI,LUERR,molcfg%SETTING,TmpB,TmpA,3)
-     CALL LSTIMER('CalcDFJcont',TS2,TE2,LUPRI)
-  ELSE
-     !otherwise Only do the K part since the DX is anti Symmetric and J(DX)=0
-     call mat_zero(TmpA(1))
-     call mat_zero(TmpA(2))
-     call mat_zero(TmpA(3))
-  ENDIF
+  !Only do the K part since the DX is anti Symmetric and J(DX)=0
+  call mat_zero(TmpA(1))
+  call mat_zero(TmpA(2))
+  call mat_zero(TmpA(3))
   Dsym = .TRUE. !Dsym means SYM or ANTISYM 
   call II_get_exchange_mat(LUPRI,LUERR,molcfg%SETTING,TmpB,3,Dsym,TmpA)
 

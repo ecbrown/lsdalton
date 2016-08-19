@@ -2653,9 +2653,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
              CASE('.SOLVERESPONSESIMULTANT')
                 !Solve the response equations at the same time. 
                 config%response%NMRinput%SolveNMRResponseSimultan = .TRUE.
-             CASE('.NODFJCONT')
-                !Do not calculate the density-fitted magnetic derivate Coulomb 
-                config%response%NMRinput%CalcDFJcont = .FALSE.
              CASE('.PRINTALL')
                 !Print all contributions
                 config%response%NMRinput%PrintAll = .TRUE.
@@ -2680,9 +2677,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
              CASE('.SOLVERESPONSESIMULTANT')
                 !Solve the response equations at the same time. 
                 config%response%NMRinput%SolveNMRResponseSimultan = .TRUE.
-             CASE('.NODFJCONT')
-                !Do not calculate the density-fitted magnetic derivate Coulomb 
-                config%response%NMRinput%CalcDFJcont = .FALSE.
              CASE('.PRINTALL')
                 !Print all contributions
                 config%response%NMRinput%PrintAll = .TRUE.
