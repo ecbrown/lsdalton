@@ -2004,8 +2004,9 @@ contains
     type(fullmolecule), intent(inout) :: molecule
     integer :: M,N,i,j,nocc,nvirt,nAO,nMO
     logical,pointer :: include_orb(:)
-    real(realk),pointer :: Scc(:,:), Smc(:,:), Sac(:,:),CMO(:,:), tmp1(:,:), tmp2(:,:), S(:,:)
-    real(realk),pointer ::  X(:), U(:,:)
+    real(realk),pointer :: Scc(:,:), Smc(:,:), Sac(:,:),CMO(:,:), tmp1(:,:), tmp2(:,:), Sp(:,:)
+    real(realk),pointer ::  X(:), Up(:,:),Upred(:,:),CMOcabsao(:,:),Y(:,:),Ured(:,:)
+    real(realk) :: power
     type(matrix) :: tmpmat
 
     if(matrix_type/=mtype_dense) then
@@ -2018,18 +2019,28 @@ contains
     ! Let N be cabsAO dimension and M be new cabsMO dimension
     !
     ! 1. Overlap between CABSAO and CABSAO where regular MO has been projected out:
-    !    S = Scc - Scm Smc    (c: cabsAO, m: regular MO)
-    ! 2. Diagonalize overlap: X = U^T S U
-    !    where X is diagonal matrix and U is a unitary matrix.
+    !    Sp = Scc - Scm Smc    (c: cabsAO, m: regular MO)
+    !    (the "p" stands for projected CABSAO)
+    ! 2. Diagonalize overlap: X = Up^T Sp Up
+    !    where X is diagonal matrix and Up is a unitary matrix 
     !    All these quantities have dimension N=ncabsAO.
     ! 3. Define submatrix of X containing only those M eigenvalues above the
     !    DECinfo%lindepthr threshold:
     !    X(N,N) --> X(M,M)
     !    where M <= N.
-    ! 4. Similarly, the associated U matrix is determined by keeping the corresponding
+    ! 4. Similarly, the associated reduced U matrix is determined by keeping the corresponding
     !    M columns of the original U matrix:
-    !    U(N,N) --> U(N,M)         
-    !    Then U is the new CabsMO matrix
+    !    Up(N,N) --> Upred(N,M)         
+    ! 5. Upred is expressed in the project CABSAO basis, NOT the actual CABSAO basis.
+    !    The matrix Ured represents Upred expressed in the actual CABSAO basis:
+    !    Ured = Y Upred
+    !    where
+    !    Y_ij = delta_ij - ( C C^T Scc)
+    !    and C is the MO matrix expressed in the CABSAO (not regular AO!) basis! 
+    ! 6. The new CABSMO coefficient matrix is found by orthogonalizing the orbitals 
+    !    described by Ured(N,M)
+    !    CABSMO = Ured Su^{-1/2}
+    !    where Su is the overlap matrix of dimension (M,M) for the orbitals represented by Ured(N,M)
 
 
     ! 1. Overlap between CABSAO and CABSAO where regular MO has been projected out
@@ -2052,13 +2063,27 @@ contains
     call collect_MO_coeff_in_one_matrix_from_real(nAO,Molecule%nocc,Molecule%nvirt,& 
          & Molecule%Co%p%p,Molecule%Cv%p%p,tmpmat)
     call mem_alloc(CMO,nAO,nMO)
-    call mat_set_from_full(CMO, 1E0_realk, tmpmat)
+    call mat_to_full(tmpmat, 1.0_realk, CMO)
     call mat_free(tmpmat)
 
     ! MO,CABSAO overlap matrix: Smc = CMO^T Sac
     call mem_alloc(Smc,nMO,N)
     call dec_simple_dgemm(nMO,nAO,N,CMO,Sac,Smc,'T','N')
     call mem_dealloc(Sac)
+
+    ! For later - store MO coefficients in CABSAO+ basis (which includes regular AO basis)
+    ! CABSAO+ contains all AOs and then the CABS orbitals.
+    call mem_alloc(CMOcabsao,N,nMO)
+    do j=1,nMO
+       ! Copy regular MO-AO coefficients
+       do i=1,nAO
+          CMOcabsao(i,j) = CMO(i,j)
+       end do
+       ! (MO coefficients are zero for non-AO basis functions)
+       do i=nAO+1,N
+          CMOcabsao(i,j) = 0.0_realk
+       end do
+    end do
     call mem_dealloc(CMO)
 
     ! tmp2 = Scm Smc = Smc^T Smc
@@ -2069,26 +2094,26 @@ contains
     call mem_dealloc(tmp1)
     call mem_dealloc(Smc)
 
-    ! S = Scc - Smc Scm  
-    call mem_alloc(S,N,N)
+
+    ! Sp = Scc - Smc Scm  
+    call mem_alloc(Sp,N,N)
     do i=1,N
        do j=1,N
-          S(i,j) = Scc(i,j) - tmp2(i,j)
+          Sp(i,j) = Scc(i,j) - tmp2(i,j)
        end do
     end do
     call mem_dealloc(tmp2)
-    call mem_dealloc(Scc)
 
 
 
-    ! 2. Diagonalize overlap: X = U^T S U
-    ! ***********************************
+    ! 2. Diagonalize overlap: X = Up^T Sp Up
+    ! **************************************
 
     ! Diagonalize S
     call mem_alloc(X,N)  ! Only storing diagonal elements of X
-    call mem_alloc(U,N,N)
-    call solve_eigenvalue_problem_unitoverlap(N,S,X,U)
-    call mem_dealloc(S)
+    call mem_alloc(Up,N,N)
+    call solve_eigenvalue_problem_unitoverlap(N,Sp,X,Up)
+    call mem_dealloc(Sp)
 
 
     ! 3. Find orbitals with eigenvalue above threshold
@@ -2102,32 +2127,95 @@ contains
           include_orb(i) = .false.
        end if
     end do
-    call mem_dealloc(X)
 
     ! Number of linearly independent orbitals
     M = count(include_orb)
 
     write(DECinfo%output,'(1X,a,3i10)') 'CABSMO LINEAR DEP: M/N/BEFORE ', M,N, molecule%ncabsMO 
+    if(M/=molecule%ncabsMO) then
+       write(DECinfo%output,*) 'Eigenvalues of projected CABSAO overlap matrix'
+       do i=1,N
+          write(DECinfo%output,*) i,X(i)
+       end do
+    end if
+    call mem_dealloc(X)
 
 
-    ! 4. Find U(N,M) which equals the new cabsMO matrix
-    ! *************************************************
 
-    ! New CABSMO dimension
-    molecule%ncabsMO = M
-    call mem_dealloc(molecule%CMO_cabs)
-    call mem_alloc(molecule%CMO_cabs,N,M)
+    ! 4. Find reduced Upred(N,M)
+    ! **************************
 
-    ! Set new cabsMO matrix equal to the proper columns of U
+    call mem_alloc(Upred,N,M)
     j=0
     do i=1,N
        if(include_orb(i)) then
           j=j+1
-          molecule%CMO_cabs(:,j) = U(:,i)
+          Upred(:,j) = Up(:,i)
        end if
     end do
-    call mem_dealloc(U)
+    call mem_dealloc(Up)
     call mem_dealloc(include_orb) 
+
+
+
+    ! 5. Find Ured in CABSAO basis (not projected CABSAO basis)
+    ! *********************************************************
+
+    ! tmp1 = C^T Scc
+    call mem_alloc(tmp1,nMO,N)
+    call dec_simple_dgemm(nMO,N,N,CMOcabsao,Scc,tmp1,'T','N')
+
+    ! tmp2 = C (C^T Scc) = C tmp1
+    call mem_alloc(tmp2,N,N)
+    call dec_simple_dgemm(N,nMO,N,CMOcabsao,tmp1,tmp2,'N','N')
+    call mem_dealloc(tmp1)
+    call mem_dealloc(CMOcabsao)
+
+    ! Y_ij = delta_ij - ( C C^T Scc) = delta_ij - tmp2_ij
+    call mem_alloc(Y,N,N)
+    do j=1,N
+       do i=1,N
+          Y(i,j) = -tmp2(i,j)
+       end do
+       Y(j,j) = 1.0_realk + Y(j,j) 
+    end do
+    call mem_dealloc(tmp2)
+
+    ! Ured = Y Upred
+    call mem_alloc(Ured,N,M)
+    call dec_simple_dgemm(N,N,M,Y,Upred,Ured,'N','N')
+    call mem_dealloc(Y)
+    call mem_dealloc(Upred)
+
+
+
+    ! 6. New CABS MO coefficient matrix
+    ! *********************************
+
+    ! Su is the overlap matrix of dimension (M,M) for the orbitals represented by Ured(N,M)
+    ! Su = Ured^T Scc Ured   (tmp1)
+    call mem_alloc(tmp1,M,M)
+    call dec_simple_basis_transform1(N,M,Ured,Scc,tmp1)
+    call mem_dealloc(Scc)
+
+
+    ! Su^{-1/2}   (tmp2)
+    call mem_alloc(tmp2,M,M)
+    power = -0.5_realk
+    call get_power_of_symmetric_matrix(M,power,tmp1,tmp2)
+    call mem_dealloc(tmp1)
+
+    ! CABSMO matrix: CABSMO = Ured    Su^{-1/2}    
+    ! Dimensions:    (N,M)    (N,M)   (M,M)
+
+    ! New CABSMO dimension M
+    molecule%ncabsMO = M
+    call mem_dealloc(molecule%CMO_cabs)
+    call mem_alloc(molecule%CMO_cabs,N,M)
+    call dec_simple_dgemm(N,M,M,Ured,tmp2,molecule%CMO_cabs,'N','N')
+    call mem_dealloc(tmp2)
+    call mem_dealloc(Ured)
+
 
   end subroutine remove_linear_dependencies_cabsmo
 
