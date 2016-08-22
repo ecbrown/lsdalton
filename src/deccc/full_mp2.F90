@@ -14,7 +14,6 @@ use files
   use lsmpi_Bcast
   use lsmpi_module
   use lsmpi_param
-  use decmpi_module, only: mpi_bcast_fullmolecule
   use lsmpi_op
 #endif
   use fundamental
@@ -37,6 +36,9 @@ use files
 
   !  DEC DEPENDENCIES (within deccc directory)   
   !  *****************************************
+#ifdef VAR_MPI
+  use decmpi_module
+#endif
   use dec_tools_module
   use dec_fragment_utils
   use array4_simple_operations
@@ -48,7 +50,6 @@ use files
   use ccintegrals
   use ccsd_module, only: precondition_doubles,precondition_doubles_unrest
   use crop_tools_module
-  use decmpi_module
   use lsmpi_ReductionMod
 
   public :: full_canonical_mp2, &

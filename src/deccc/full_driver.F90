@@ -38,7 +38,6 @@ module full
   use fullrimp2f12 !,only: full_canonical_rimp2_f12
   use fullmp2 
   use full_mp3_module
-  use full_f12contractions
   use fulllaomp2, only: full_canonical_laomp2
   use configurationType
 

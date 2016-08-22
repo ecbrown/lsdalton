@@ -1127,8 +1127,10 @@ subroutine ContractOne4CenterF12IntegralsRIV1a_dec(nBA,nocc,nvirt,nocv,noccfull,
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-  EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
+   EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
 
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,&
+   !$OMP A,B,ALPHA,tmpJ,tmpK) SHARED(Calpha,nocc,noccfull,nvirt,nba,tmp)
    do a=1,nvirt                                                                                 
       do i=1,nocc                                                                               
          do b=1,nvirt                                                                           
@@ -1143,20 +1145,20 @@ subroutine ContractOne4CenterF12IntegralsRIV1a_dec(nBA,nocc,nvirt,nocv,noccfull,
             enddo                                                                               
          enddo                                                                                  
       enddo                                                                                     
-   enddo                                                                                        
-   !$omp end parallel do                                                                        
+   enddo
+   !$OMP END PARALLEL DO
                                                                                                 
-   DO a=1,nvirt                                                                                 
-      DO i=1,nocc                                                                               
-         DO b=1,nvirt                                                                           
-            DO j=1,nocc                                                                         
-               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
-                  print *, "Ref Vaibj1a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
-               endif                                                                            
-            ENDDO                                                                               
-         ENDDO                                                                                  
-      ENDDO                                                                                     
-   ENDDO  
+!   DO a=1,nvirt                                                                                 
+!      DO i=1,nocc                                                                               
+!         DO b=1,nvirt                                                                           
+!            DO j=1,nocc                                                                         
+!               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
+!                  print *, "Ref Vaibj1a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
+!               endif                                                                            
+!            ENDDO                                                                               
+!         ENDDO                                                                                  
+!      ENDDO                                                                                     
+!   ENDDO  
 
 end subroutine ContractOne4CenterF12IntegralsRIV1a_dec
 
@@ -1252,19 +1254,19 @@ subroutine ContractTwo4CenterF12IntegralsRIV2a_dec(nBA,nBA2,offset,nocc,nvirt,no
             ENDDO
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
-   DO a=1,nvirt                                                                                 
-      DO i=1,nocc                                                                               
-         DO b=1,nvirt                                                                           
-            DO j=1,nocc                                                                         
-               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
-                  print *, "Ref Vaibj2a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
-               endif                                                                            
-            ENDDO                                                                               
-         ENDDO                                                                                  
-      ENDDO                                                                                     
-   ENDDO  
+!   DO a=1,nvirt                                                                                 
+!      DO i=1,nocc                                                                               
+!         DO b=1,nvirt                                                                           
+!            DO j=1,nocc                                                                         
+!               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
+!                  print *, "Ref Vaibj2a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
+!               endif                                                                            
+!            ENDDO                                                                               
+!         ENDDO                                                                                  
+!      ENDDO                                                                                     
+!   ENDDO  
 end subroutine ContractTwo4CenterF12IntegralsRIV2a_dec
 
 !> \brief Calculate the energy contribution for two of the V_a-terms denoted EV3A and EV4A 
@@ -1406,17 +1408,17 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
          ENDDO
       ENDDO
 
-   DO a=1,nvirt                                                                                 
-      DO i=1,nocc                                                                               
-         DO b=1,nvirt                                                                           
-            DO j=1,nocc                                                                         
-               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
-                  print *, "Ref Vaibj3a4a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
-               endif                                                                            
-            ENDDO                                                                               
-         ENDDO                                                                                  
-      ENDDO                                                                                     
-   ENDDO  
+!   DO a=1,nvirt                                                                                 
+!      DO i=1,nocc                                                                               
+!         DO b=1,nvirt                                                                           
+!            DO j=1,nocc                                                                         
+!               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
+!                  print *, "Ref Vaibj3a4a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
+!               endif                                                                            
+!            ENDDO                                                                               
+!         ENDDO                                                                                  
+!      ENDDO                                                                                     
+!   ENDDO  
 
 end subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec
 

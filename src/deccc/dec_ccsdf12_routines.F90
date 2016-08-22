@@ -197,7 +197,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
 #ifdef VAR_MPI
  if(wakeslaves .and. master) then
      call ls_mpibcast(DECCCSDF12RHS,infpar%master,infpar%lg_comm) !!!Parameters
-     call mpi_communicate_get_f12_singles_and_doubles(t1,t2,MyFragment)
+!     call mpi_communicate_get_f12_singles_and_doublesReal(t1p,t2p,MyFragment)
   endif
 #endif
 
@@ -239,7 +239,8 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
 
   if(wakeslaves .and. master) then
      call ls_mpibcast(DECRIMP2F12,infpar%master,infpar%lg_comm)
-     call mpi_communicate_MyFragment_f12(MyFragment,Taibj,fragcase,dopair)
+!     call mpi_communicate_MyFragment_f12(MyFragment,Taibj,fragcase,dopair)
+     call lsquit('communicate_MyFragment_f12 TK ',-1)
   endif
 
   if(wakeslaves) then
@@ -1379,9 +1380,9 @@ subroutine get_uia_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
    endif              
    EJK = 0.0E0_realk
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,k,c,alpha,&
-   !$OMP tmpJ,tmpK,tmpR) SHARED(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,& 
-   !$OMP CalphaCii,CalphaCic,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,k,c,alpha,&
+!   !$OMP tmpJ,tmpK,tmpR,EJ,EK) SHARED(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,& 
+!   !$OMP CalphaCii,CalphaCic,tmp)
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk
@@ -1407,7 +1408,7 @@ subroutine get_uia_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*EJ-0.125E0_realk*EK) 
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
    DO i=1,nocc
       DO a=1,nvirt
@@ -1429,8 +1430,8 @@ subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
    integer :: a,b,i,j,alpha
    real(realk) :: tmp(nvirt,nocc)
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,CalphaGia,CalphaDii,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,alpha,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,CalphaGia,CalphaDii,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk
@@ -1448,7 +1449,7 @@ subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
          tmp(a,i) = 0.625E0_realk*EJ - 0.125E0_realk*EK  
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
 #ifdef VAR_MPI
    if(infpar%lg_nodtot.GT.1) then
@@ -1478,8 +1479,8 @@ subroutine get_cia_singles2(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,Fci,Tai)
    integer :: a,b,i,j,c,alpha
    real(realk) :: tmp(nvirt,nocc)
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,CalphaGia,CalphaDii,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,alpha,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,CalphaGia,CalphaDii,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk
@@ -1499,7 +1500,7 @@ subroutine get_cia_singles2(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,Fci,Tai)
          tmp(a,i) = 5.0/8.0*EJ - 1.0/8.0*EK
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
    call daxpy(nocc*nvirt,1.0E0_realk,tmp,1,tai,1)
 end subroutine get_cia_singles2
 
@@ -1519,9 +1520,9 @@ subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,Ca
    integer :: a,b,i,j,k,c,alpha
    real(realk) :: tmp(nvirt,nocc)
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,k,c,alpha,&
-   !$OMP tmpJ,tmpK,tmpR) SHARED(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,& 
-   !$OMP CalphaCii,CalphaCic,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,k,c,alpha,&
+!   !$OMP tmpJ,tmpK,tmpR) SHARED(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,& 
+!   !$OMP CalphaCii,CalphaCic,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk
@@ -1545,7 +1546,7 @@ subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,Ca
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*EJ-0.125E0_realk*EK) 
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
    call daxpy(nocc*nvirt,1.0E0_realk,tmp,1,tai,1)
 end subroutine get_uia_singles
 
@@ -1568,8 +1569,8 @@ subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
       dopair_occ = .TRUE.                                                                                                  
    endif 
 
-   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
+!   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
    do i=1,nocc
       do j=1,nocc
          if(dopair_occ(I,J)) then    
@@ -1587,7 +1588,7 @@ subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
        endif
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
 end subroutine get_vijab_1a_doubles
 !
@@ -1612,8 +1613,8 @@ subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,EJK,dopair
       dopair_occ = .TRUE.                                                                                                  
    endif 
 
-   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
+!   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
    do i=1,nocc
       do j=1,nocc
          if(dopair_occ(I,J)) then    
@@ -1631,7 +1632,7 @@ subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,EJK,dopair
        endif
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
    EJK = 0.0E0_realk
    DO i=1,nocc
       DO j=1,nocc
@@ -1666,8 +1667,8 @@ subroutine get_vijab_2a_doubles(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,do
    else
       dopair_occ = .TRUE.                                                                                                  
    endif 
-   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
+!   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
    do i=1,nocc
       do j=1,nocc
          if(dopair_occ(I,J)) then    
@@ -1695,7 +1696,7 @@ subroutine get_vijab_2a_doubles(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,do
          endif
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
 end subroutine get_vijab_2a_doubles
 !
@@ -1720,8 +1721,8 @@ subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,t
       dopair_occ = .TRUE.                                                                                                  
    endif 
 
-   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
+!   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphad,tmp) 
    do i=1,nocc
       do j=1,nocc
          if(dopair_occ(I,J)) then    
@@ -1749,7 +1750,7 @@ subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,t
          endif
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
    EJK = 0.0E0_realk
    DO i=1,nocc
       DO j=1,nocc
@@ -1790,8 +1791,8 @@ subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,&
    else
       dopair_occ = .TRUE.                                                                                                  
    endif 
-   !$omp parallel do collapse(2) default(none) private(a,b,i,j,m,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphaCai,calphaCac,CalphaGii,CalphaGic,tmp) 
+!   !$omp parallel do collapse(2) default(none) private(a,b,i,j,m,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphaCai,calphaCac,CalphaGii,CalphaGic,tmp) 
    do i=1,nocc
       do j=1,nocc
          if(dopair_occ(I,J)) then    
@@ -1824,7 +1825,7 @@ subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,&
          endif
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
    EJK = 0.0E0_realk
    DO i=1,nocc
       DO j=1,nocc
@@ -1861,8 +1862,8 @@ subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,Calpha
       dopair_occ = .TRUE.                                                                                                  
    endif 
 
-   !$omp parallel do collapse(2) default(none) private(a,b,i,j,m,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphaCai,calphaCac,CalphaGii,CalphaGic,tmp) 
+!   !$omp parallel do collapse(2) default(none) private(a,b,i,j,m,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphaCai,calphaCac,CalphaGii,CalphaGic,tmp) 
    do i=1,nocc
       do j=1,nocc
          if(dopair_occ(I,J)) then    
@@ -1895,7 +1896,7 @@ subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,Calpha
          endif
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
    call daxpy(nvirt*nocc*nvirt*nocc,1.0e0_realk,tmp,1,taibj,1)
 end subroutine get_vijab_3a4a_doubles
 !
@@ -1912,8 +1913,8 @@ subroutine get_Via1c_singles(nba,nocc,nvirt,calphaFia,calphaFii,tai)
    real(realk) :: tmp(nvirt,nocc)
   
 
-   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphav,tmp)
+!   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphav,tmp)
    do i=1,nocc
       do a=1,nvirt
          EJ = 0.0E0_realk
@@ -1931,7 +1932,7 @@ subroutine get_Via1c_singles(nba,nocc,nvirt,calphaFia,calphaFii,tai)
          tmp(a,i) = 0.625E0_realk*EJ - 0.125E0_realk*EK 
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
    call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,tai,1)
 end subroutine get_Via1c_singles
 !
@@ -1959,8 +1960,8 @@ subroutine get_via1c_singles_energy(nba,nocc,nvirt,calphaFia,calphaFii,tai,EJK,t
       dopair_occ = .TRUE.                                       
    endif  
 
-   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
-   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphav,tmp)
+!   !$omp parallel do collapse(2) default(none) private(a,i,j,k,c,alpha,&
+!   !$omp tmpj,tmpk) shared(nba,nocc,nvirt,calphac,calphav,tmp)
    do i=1,nocc
       do a=1,nvirt
          EJ = 0.0E0_realk
@@ -1987,7 +1988,7 @@ subroutine get_via1c_singles_energy(nba,nocc,nvirt,calphaFia,calphaFii,tai,EJK,t
          EJK = EJK + 2.0E0_realk*tmp(a,i)*tai(a,i)
       enddo
    enddo
-   !$omp end parallel do
+!   !$omp end parallel do
 
    call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,test,1)
    !print *,"tai", norm2(tai)
@@ -2007,9 +2008,9 @@ subroutine get_Via2c_singles(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,t
    integer :: a,b,i,j,p,q,alpha
    real(realk) :: tmp(nvirt,nocc)
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,p,q,alpha,beta,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,tmpR,& 
-   !$OMP CalphaGip,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,p,q,alpha,beta,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,tmpR,& 
+!   !$OMP CalphaGip,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EK = 0.0E0_realk
@@ -2033,7 +2034,7 @@ subroutine get_Via2c_singles(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,t
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK)) 
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
     print *, "---------------------------------"
 
@@ -2070,9 +2071,9 @@ subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,Calp
       dopair_occ = .TRUE.                                                                                                         
    endif  
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,p,q,alpha,beta,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,tmpR,& 
-   !$OMP CalphaGip,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,p,q,alpha,beta,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,tmpR,& 
+!   !$OMP CalphaGip,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EK = 0.0E0_realk
@@ -2098,7 +2099,7 @@ subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,Calp
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK)) 
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
    EJK = 0.0E0_realk
    DO i=1,nocc
@@ -2132,9 +2133,9 @@ subroutine get_Via3c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCai, &
    integer :: a,b,i,j,m,c,alpha,beta
    real(realk) :: tmp(nvirt,nocc)
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCai,CalphaCic,CalphaGii,tmpR,& 
-   !$OMP CalphaGic,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCai,CalphaCic,CalphaGii,tmpR,& 
+!   !$OMP CalphaGic,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk 
@@ -2161,7 +2162,7 @@ subroutine get_Via3c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCai, &
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))    
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
    ! print *, "---------------------------------"
    ! do a=1,nvirt
@@ -2205,9 +2206,9 @@ subroutine get_Via3c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
       dopair_occ = .TRUE.                                                                                                         
    endif         
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCai,CalphaCic,CalphaGii,tmpR,& 
-   !$OMP CalphaGic,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCai,CalphaCic,CalphaGii,tmpR,& 
+!   !$OMP CalphaGic,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk 
@@ -2233,7 +2234,7 @@ subroutine get_Via3c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))    
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
    EJK = 0.0E0_realk
    DO i=1,nocc
@@ -2267,9 +2268,9 @@ subroutine get_Via4c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
    integer :: a,b,i,j,m,c,alpha
    real(realk) :: tmp(nvirt,nocc)
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCii,CalphaCac,CalphaGii,tmpR,& 
-   !$OMP CalphaGic,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCii,CalphaCac,CalphaGii,tmpR,& 
+!   !$OMP CalphaGic,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk
@@ -2296,7 +2297,7 @@ subroutine get_Via4c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))   
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
   ! print *, "---------------------------------"
   ! do a=1,nvirt
@@ -2337,9 +2338,9 @@ subroutine get_Via4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
       dopair_occ = .TRUE.                                                                                                         
    endif 
 
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
-   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCii,CalphaCac,CalphaGii,tmpR,& 
-   !$OMP CalphaGic,tmp) 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,i,j,m,c,alpha,&
+!   !$OMP tmpJ,tmpK) SHARED(nBA,nocc,nvirt,ncabs,CalphaCii,CalphaCac,CalphaGii,tmpR,& 
+!   !$OMP CalphaGic,tmp) 
    DO i=1,nocc
       DO a=1,nvirt
          EJ = 0.0E0_realk
@@ -2365,7 +2366,7 @@ subroutine get_Via4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
          tmp(a,i) = -1.0E0_realk*(0.625E0_realk*(EJ) - 0.125E0_realk*(EK))   
       ENDDO
    ENDDO
-   !$OMP END PARALLEL DO
+!   !$OMP END PARALLEL DO
 
    EJK = 0.0E0_realk
    DO i=1,nocc
@@ -3026,12 +3027,16 @@ subroutine mpi_communicate_get_f12_singles_and_doubles_slave()
 
   !> Atomic fragment to be determined (Single or Pair fragment)
    type(decfrag) :: MyFragment
-    type(tensor) :: RHS2
-    type(tensor) :: RHS1
-
+!    type(tensor) :: RHS2
+!    type(tensor) :: RHS1
+   !> t2EOS amplitudes stored in the order T(a,i,b,j)                             
+   real(realk), pointer :: t2p(:,:,:,:)                             
+   !> t1EOS amplitudes stored in the order T(a,i)                                 
+   real(realk), pointer :: t1p(:,:)                                   
 #ifdef VAR_MPI
-   call mpi_communicate_get_f12_singles_and_doubles(RHS1,RHS2,MyFragment)
-   call get_f12_singles_and_doubles(RHS1,RHS2,MyFragment)
+
+!   call mpi_communicate_get_f12_singles_and_doublesReal(RHS1,RHS2,MyFragment)
+!   call get_f12_singles_and_doubles(RHS1,RHS2,MyFragment)
 #endif
 
 end subroutine mpi_communicate_get_f12_singles_and_doubles_slave
