@@ -345,15 +345,6 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
 #endif
    use_bg_buf = .FALSE.
 
-   !Debuggin statements
-   print *, "Before CIA term"
-   print *, "naux"             , nAux
-   print *, "nBA"              , nBA
-   print *, "norm2(CoEOS)"     , norm2(CoEOS)
-   print *, "norm2(CMO_Cabs)"  , norm2(CMO_Cabs)
-   print *, "ncabsMO"          , ncabsMO
-   print *, "ncabsAO"          , ncabsAO
-
    call mem_alloc(ABdecompG,nAux,nAux)
    ABdecompCreateG = .TRUE.
    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
@@ -1012,15 +1003,6 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    !==============================================================
    != Singles Cia term                                           =
    !==============================================================
-
-   !Debuggin statements
-   print *, "Before CIA term"
-   print *, "naux"             , nAux
-   print *, "nBA"              , nBA
-   print *, "norm2(CoAOS)"     , norm2(CoAOS)
-   print *, "norm2(CMO_Cabs)"  , norm2(CMO_Cabs)
-   print *, "ncabsMO"          , ncabsMO
-   print *, "ncabsAO"          , ncabsAO
 
    call mem_alloc(ABdecompG,nAux,nAux)
    ABdecompCreateG = .TRUE.
@@ -2466,6 +2448,7 @@ subroutine get_Cijab_doubles3_energy(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,EJ
       ENDDO                                                                                       
    ENDDO
 
+   EJK = 0.0E0_realk
    DO i=1,nocc
       DO j=1,nocc
          if(dopair_occ(I,J)) then
@@ -2478,6 +2461,7 @@ subroutine get_Cijab_doubles3_energy(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,EJ
       ENDDO
    ENDDO
 
+   print *,"output energy Cijab: ", EJK
 end subroutine get_Cijab_doubles3_energy
 !
 !

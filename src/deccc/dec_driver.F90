@@ -779,6 +779,7 @@ contains
              Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12IterA)
           elseif(DECinfo%RIF12) then
              Ecorr = Ecorr + energies(FRAGMODEL_RICCSDf12)
+             print  *,"Ecorr ", Ecorr
           else
              Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12)
           endif

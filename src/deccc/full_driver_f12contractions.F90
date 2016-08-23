@@ -2053,24 +2053,18 @@ contains
 
     !FIXME for debug purposes
 
-     Viajb = 0.0E0_realk
+    Viajb = 0.0E0_realk
     !Term 1
     DO a=1,nvirt
        DO i=1,nocc
           DO b=1,nvirt
              DO j=1,nocc
                 Viajb(i,a,j,b) = Fiajb(i,a,j,b)
-                if(abs(Viajb(i,a,j,b))>1E-8) then 
-                print *, "a i b j Vaibj1a", a, i, b, j, Viajb(i,a,j,b)
-             endif
              ENDDO
           ENDDO
        ENDDO
     ENDDO
 
-    print *, " ------------------"
-    ! Viajb = 0.0E0_realk
-  
     !Term 2
     DO q=1,nbasis
        DO b=1,nvirt
@@ -2086,22 +2080,6 @@ contains
        ENDDO
     ENDDO
 
-    !Term 2
-    DO a=1,nvirt
-       DO i=1,nocc
-          DO b=1,nvirt
-             DO j=1,nocc
-                if(abs(Viajb(i,a,j,b))>1E-8) then 
-                print *, "a i b j Vaibj2a", a, i, b, j, Viajb(i,a,j,b)
-             endif
-             ENDDO
-          ENDDO
-       ENDDO
-    ENDDO
-
-     print *, " ------------------"
-    ! Viajb = 0.0E0_realk
-   
     !Term 3
     DO c=1,ncabs
        DO b=1,nvirt
@@ -2132,18 +2110,6 @@ contains
        ENDDO
     ENDDO
 
-    !Term 3+4
-    DO a=1,nvirt
-       DO i=1,nocc
-          DO b=1,nvirt
-             DO j=1,nocc
-                if(abs(Viajb(i,a,j,b))>1E-8) then
-                print *, "a i b j Vaibj3a4a", a, i, b, j, Viajb(i,a,j,b)
-             endif
-             ENDDO
-          ENDDO
-       ENDDO
-    ENDDO
   end subroutine ccsdf12_Viajb
 
   subroutine ccsdf12_Viajb_term1(Viajb,Rapbq,Gipjq,Fiajb,Rambc,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)
@@ -2429,18 +2395,6 @@ contains
     Ciajb = 0.0E0_realk
  
     DO i=1,nocc
-       DO a=1,nvirt
-          DO j=1,nocc
-             DO c=1,ncabs
-                if(abs(Givic(i,a,j,c))>1E-10) then
-                   !print *,"i a j c Givic", i,a,j,c, Givic(i,a,j,c)
-                endif
-             ENDDO
-          ENDDO
-       ENDDO
-    ENDDO
-
-    DO i=1,nocc
        DO j=1,nocc
           DO a=1,nvirt
              DO b=1,nvirt
@@ -2451,22 +2405,6 @@ contains
           ENDDO
        ENDDO
     ENDDO
-
-    print*, "norm2(Fvc)", norm2(Fvc)
-    print*, "norm2(Givic)", norm2(Givic)
-
-    DO i=1,nocc
-       DO a=1,nvirt
-          DO j=1,nocc
-             DO b=1,nvirt
-                if(abs(Ciajb(i,a,j,b))>1E-8) then
-                   print *,"i a j b Ciajb", i,a,j,b, Ciajb(i,a,j,b)
-                endif
-             ENDDO
-          ENDDO
-       ENDDO
-    ENDDO
-
 
   end subroutine mp2f12_Ciajb
 

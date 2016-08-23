@@ -83,17 +83,17 @@ contains
 #endif
 
     !FROZENCORE 
-    !if(DECinfo%FrozenCore) then
-    !   nocc = MyMolecule%nval
-    !else
-    !   nocc = MyMolecule%nocc
-    !end if
+    if(DECinfo%FrozenCore) then
+       nocc = MyMolecule%nval
+    else
+       nocc = MyMolecule%nocc
+    end if
 
-    !nvirt = MyMolecule%nvirt
-    !nbasis = MyMolecule%nbasis
+    nvirt = MyMolecule%nvirt
+    nbasis = MyMolecule%nbasis
 
     !noccfull: Always equal to total number of occ orbitals
-    !noccfull = MyMolecule%nocc
+    noccfull = MyMolecule%nocc
 
     !For SNOOP we might want to skip correlated calculation
     DoCorrelatedCalculation: if(DECinfo%SNOOPjustHF) then
@@ -112,8 +112,14 @@ contains
 
           elseif(DECinfo%ccModel==MODEL_RIMP2) then
              call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
+
              Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_ri_f12 the MP2 energy
+
+             !call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc],4)
+             !call tensor_init(Tai,[nvirt,nocc],4)
+
              call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
+
              Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
              write(DECinfo%output,'(/,a)') ' ================================================ '
              write(DECinfo%output,'(a)')   '                 Energy Summary                   '
@@ -129,56 +135,63 @@ contains
              write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
              print *,"END of RIMP2F12"
 
-          elseif(DECinfo%CCModel==MODEL_CCSD) then
+             !call tensor_free(Taibj)
+             !call tensor_free(Tai)
 
+          elseif(DECinfo%CCModel==MODEL_CCSD) then
              if(DECinfo%RIF12) then
                 Ecorr_ccsd = 0.0E0_realk !FIXME: Calc CCSD energy and set to CCSD energy
                 Ecorr_riccsdf12 = 0.0E0_realk
+
+
+                !call tensor_init(Taibj,[nvirt,nocc,nvirt,nocc],4)
+                !call tensor_init(Tai,[nvirt,nocc],4)
+
                 call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
-!                ! Get all AO integrals in regular basis
-!                call mem_alloc(gAO,nbasis,nbasis,nbasis,nbasis)
-!                gAO = 0.0E0_realk
-!                call get_full_AO_integrals(nbasis,nbasis,gao,MyLsitem,'RRRRC')
-!
-!                ! Transform AO integrals to MO integrals (A I | B J)
-!                call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-!                & MyMolecule,'aiai',gAO,AIBJ)
-!                call mem_dealloc(gao)
-!
-!                ! Calculate standard CCSD energy (brainless summation in this test code)
-!                do j=1,nocc
-!                   do b=1,nvirt
-!                      do i=1,nocc
-!                         do a=1,nvirt
-!                            ! Energy = sum_{ijab} ( Tai*Tbj + Taibj) * (ai | bj)
-!                            Ttmp = Tai%elm2(a,i)*Tai%elm2(b,j) + Taibj%elm4(a,i,b,j)
-!                            Gtmp = 2.0E0_realk * AIBJ(a,i,b,j) - AIBJ(b,i,a,j)
-!                            Ecorr_ccsd = Ecorr_ccsd + Ttmp * Gtmp
-!                         end do
-!                      end do
-!                   end do
-!                end do
-!                call mem_dealloc(AIBJ)
-!
-!               call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_riccsdf12,Taibj,Tai)
-!                Ecorr = Ecorr_ccsd + Ecorr_riccsdf12
-                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
-!                nv = tensor_get_dims_idx(Taibj,1)
-!                no = tensor_get_dims_idx(Taibj,2)
-!                h => tensor_get_data_ptr(Taibj)
-!                t2p(1:nv,1:no,1:nv,1:no) => h
-!                h => tensor_get_data_ptr(Tai)
-!                t1p(1:nv,1:no) => h
-                !call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj,Tai)
-                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
+
+                nv = tensor_get_dims_idx(Taibj,1)
+                no = tensor_get_dims_idx(Taibj,2)
+                h => tensor_get_data_ptr(Taibj)
+                t2p(1:nv,1:no,1:nv,1:no) => h
+                h => tensor_get_data_ptr(Tai)
+                t1p(1:nv,1:no) => h
+
+                ! Get all AO integrals in regular basis
+                call mem_alloc(gAO,nbasis,nbasis,nbasis,nbasis)
+                gAO = 0.0E0_realk
+                call get_full_AO_integrals(nbasis,nbasis,gao,MyLsitem,'RRRRC')
+
+                ! Transform AO integrals to MO integrals (A I | B J)
+                call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
+                & MyMolecule,'aiai',gAO,AIBJ)
+                call mem_dealloc(gao)
+
+                ! Calculate standard CCSD energy (brainless summation in this test code)
+                do j=1,nocc
+                   do b=1,nvirt
+                      do i=1,nocc
+                         do a=1,nvirt
+                            ! Energy = sum_{ijab} ( Tai*Tbj + Taibj) * (ai | bj)
+                            Ttmp = t1p(a,i)*t1p(b,j) + t2p(a,i,b,j)
+                            Gtmp = 2.0E0_realk * AIBJ(a,i,b,j) - AIBJ(b,i,a,j)
+                            Ecorr_ccsd = Ecorr_ccsd + Ttmp * Gtmp
+                         end do
+                      end do
+                   end do
+                end do
+                call mem_dealloc(AIBJ)
+
+                call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_riccsdf12,t2p,t1p)
+                Ecorr = Ecorr_ccsd + Ecorr_riccsdf12
+
                 write(DECinfo%output,'(/,a)') ' ================================================ '
                 write(DECinfo%output,'(a)')   '                 Energy Summary                   '
                 write(DECinfo%output,'(a,/)') ' ================================================ '
                 write(*,'(/,a)') ' ================================================ '
                 write(*,'(a)')   '                 Energy Summary                   '
                 write(*,'(a,/)') ' ================================================ '
-                write(*,'(1X,a,f20.10)')               'CCSD CORRECTION TO ENERGY =       ', Ecorr_ccsd
-                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD CORRECTION TO ENERGY =       ', Ecorr_ccsd
+                write(*,'(1X,a,f20.10)')               'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
+                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD CORRECTION TO ENERGY =     ', Ecorr_ccsd
                 write(*,'(1X,a,f20.10)')               'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
                 write(DECinfo%output,'(1X,a,f20.10)')  'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
                 write(*,'(1X,a,f20.10)')               'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr 
@@ -186,6 +199,10 @@ contains
 
                 call tensor_free(Taibj)
                 call tensor_free(Tai)
+                
+                !call mem_dealloc(t2p)
+                !call mem_dealloc(t1p)
+                !call mem_dealloc(h)
 
              else
                 call full_get_ccsdf12_energy(MyMolecule,MyLsitem,D,Ecorr)
@@ -1582,23 +1599,6 @@ contains
     call mem_alloc(Viajb,nocc,nvirt,nocc,nvirt) 
     call ccsdf12_Viajb(Viajb,Rapbq,Gipjq,Fiajb,Rambc,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)
 
-    !> Print for debug purposes
-       
-    do a=1, nvirt
-       do i=1, nocc
-          do b=1, nvirt
-             do j=1, nocc
-                if(abs(Viajb(i,a,j,b))>1E-010) then
-                   tmp = (3.0E0_realk/8.0E0_realk)*Viajb(i,a,j,b) & 
-                   & + (1.0E0_realk/8.0E0_realk)*Viajb(j,a,i,b)                   
-                   print *, "Viajb(i,a,j,b)", a, i, b, j, tmp 
-                endif                                                                            
-             enddo                                                                               
-          enddo                                                                                  
-       enddo                                                                                     
-    enddo 
-
-
     if(DECinfo%F12DEBUG) then
        call mem_alloc(Viajb_term1,nocc,nvirt,nocc,nvirt) 
        call mem_alloc(Viajb_term2,nocc,nvirt,nocc,nvirt) 
@@ -1946,7 +1946,6 @@ contains
 
     if(DECinfo%use_canonical) then
        call submp2f12_EBX(E22,Bijij,Bjiij,Xijij,Xjiij,Fii%elms,nocc)
-
     else
        call submp2f12_EBXfull(E22,Bijij,Bjiij,Xijkl,Fii%elms,nocc)
     endif

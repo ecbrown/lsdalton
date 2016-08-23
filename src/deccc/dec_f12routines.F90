@@ -1303,13 +1303,6 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    EJ3 =  0.0E0_realk
    EK3 =  0.0E0_realk
  
-   print *, "noccfull: ", noccfull
-
-   print *, "norm(CalphaR)",norm2(CalphaR)  
-   print *, "norm(CalphaG)",norm2(CalphaG)
-   print *, "norm(CalphaRcabs)",norm2(CalphaRcabs)  
-   print *, "norm(CalphaGcabs)",norm2(CalphaGcabs)
- 
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,m,c,i,j,alpha,beta,tmpEJ3,&
    !$OMP tmpR3,tmpG13) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,CalphaRcabs,&
    !$OMP CalphaGcabs,CalphaR,CalphaG,Taibj,dopair_occ) REDUCTION(+:EJ3,EK3)
@@ -1345,80 +1338,35 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
    EJK4 = EJK3
 
-  ! DO alpha=1,NBA2
-  !    DO i=1,nocc
-  !       DO m=1,noccfull
-  !           print *, "alpha i m CalphaG", alpha, i, m, CalphaG(alpha,i,m)
-  !       ENDDO
-  !    ENDDO
-  ! ENDDO
-
-  ! DO alpha=1,NBA2
-  !    DO i=1,nocc
-  !       DO c=1,ncabsMO
-  !           print *, "alpha i c CalphaGcabs", alpha, i, c, CalphaGcabs(alpha,i,c)
-  !       ENDDO
-  !    ENDDO
-  ! ENDDO
-
-  ! DO alpha=1,NBA2
-  !    DO a=1,nvirt
-  !       DO m=1,noccfull
-  !           print *, "alpha a m CalphaR", alpha,a+noccfull, m, CalphaR(alpha,a+noccfull,m)
-  !       ENDDO
-  !    ENDDO
-  ! ENDDO
-
-  ! DO alpha=1,NBA2
-  !    DO a=1,nvirt
-  !       DO c=1,ncabsMO
-  !           print *, "alpha a c CalphaRCabs",alpha,a+noccfull,c, CalphaRCabs(alpha,a+noccfull,c)
-  !       ENDDO
-  !    ENDDO
-  ! ENDDO
-
-   DO a=1,nvirt 
-      DO i=1,nocc
-         DO b=1,nvirt 
-            DO j=1,nocc 
-                  tmpEJ3 = 0.0E0_realk
-                  tmpEJ4 = 0.0E0_realk
-                  DO m=1,noccfull
-                     DO c=1,ncabsMO
-                        tmpR3 = 0.0E0_realk
-                        tmpR4 = 0.0E0_realk
-                        DO alpha = 1,NBA2
-                           tmpR3 = tmpR3 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,b+noccfull,c)
-                           tmpR4 = tmpR4 + CalphaR(alpha,b+noccfull,m)*CalphaRcabs(alpha,a+noccfull,c)
-                        ENDDO
-                        tmpG13 = 0.0E0_realk
-                        tmpG23 = 0.0E0_realk
-                        DO beta = 1,NBA
-                           tmpG13 = tmpG13 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
-                           tmpG23 = tmpG23 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
-                        ENDDO
-                        tmpEJ3 = tmpEJ3 + (tmpR3*tmpG13 + tmpR4*tmpG23)
-                        tmpEJ4 = tmpEJ4 + (tmpR3*tmpG23 + tmpR4*tmpG13)
-                     ENDDO
-                  ENDDO
-                     ! print *, "a i b j EK", a,i,b,j, tmpEJ4
-                     tmp(a,i,b,j) = -1.E0_realk*(1.25e0_realk*tmpEJ3 - 0.25e0_realk*tmpEJ4) 
-               ENDDO
-            ENDDO
-         ENDDO
-      ENDDO
-
-!   DO a=1,nvirt                                                                                 
-!      DO i=1,nocc                                                                               
-!         DO b=1,nvirt                                                                           
-!            DO j=1,nocc                                                                         
-!               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
-!                  print *, "Ref Vaibj3a4a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
-!               endif                                                                            
-!            ENDDO                                                                               
-!         ENDDO                                                                                  
-!      ENDDO                                                                                     
-!   ENDDO  
+ !  DO a=1,nvirt 
+ !     DO i=1,nocc
+ !        DO b=1,nvirt 
+ !           DO j=1,nocc 
+ !                 tmpEJ3 = 0.0E0_realk
+ !                 tmpEJ4 = 0.0E0_realk
+ !                 DO m=1,noccfull
+ !                    DO c=1,ncabsMO
+ !                       tmpR3 = 0.0E0_realk
+ !                       tmpR4 = 0.0E0_realk
+ !                       DO alpha = 1,NBA2
+ !                          tmpR3 = tmpR3 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,b+noccfull,c)
+ !                          tmpR4 = tmpR4 + CalphaR(alpha,b+noccfull,m)*CalphaRcabs(alpha,a+noccfull,c)
+ !                       ENDDO
+ !                       tmpG13 = 0.0E0_realk
+ !                       tmpG23 = 0.0E0_realk
+ !                       DO beta = 1,NBA
+ !                          tmpG13 = tmpG13 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
+ !                          tmpG23 = tmpG23 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
+ !                       ENDDO
+ !                       tmpEJ3 = tmpEJ3 + (tmpR3*tmpG13 + tmpR4*tmpG23)
+ !                       tmpEJ4 = tmpEJ4 + (tmpR3*tmpG23 + tmpR4*tmpG13)
+ !                    ENDDO
+ !                 ENDDO
+ !                    tmp(a,i,b,j) = -1.E0_realk*(1.25e0_realk*tmpEJ3 - 0.25e0_realk*tmpEJ4) 
+ !              ENDDO
+ !           ENDDO
+ !        ENDDO
+ !     ENDDO
 
 end subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec
 

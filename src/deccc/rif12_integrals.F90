@@ -1634,7 +1634,6 @@ contains
    lsmpibufferRIF12(24)=EV4a      !we need to perform a MPI reduction at the end 
 #else
 
-      print *, "noccEOS nvirtAOS ncabsMO noccfull", noccEOS,nvirtAOS,ncabsMO, noccAOStot
       call ContractTwo4CenterF12IntegralsRIV3aV4a_dec(NBA,NBA,noccEOS,nvirtAOS,nocvAOS,noccAOStot,ncabsMO,&
       & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,Taibj,EV3a,EV4a,dopair_occ)
       f12_energy = f12_energy  + EV3a + EV4a
@@ -1995,8 +1994,6 @@ contains
 
        !> Setting the CCSD(2)_F12 correction
        Myfragment%energies(FRAGMODEL_RICCSDF12) = E_MP2F12_geminal + E_CCSDF12
-
-       print *, " -------------- E_MP2F12_geminal E_CCSDF12 -------------", E_MP2F12_geminal,E_CCSDF12
 
        if(DECinfo%F12debug .AND. master) then
 
