@@ -27,6 +27,7 @@ MODULE IntegralInterfaceModuleDF
   use integraloutput_type
   use mat3d_mod
   use mat2d_mod
+  use matrix_util, only: mat_get_isym
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &
@@ -94,13 +95,7 @@ contains
           IF(matrix_type .EQ. mtype_unres_dense)&
                &CALL LSQUIT('Density fitting not implemented for unrestricted - spam Simen Reine',lupri)
        ENDIF
-       IF(ndmat.NE. 1) THEN
-          WRITE(*,*)     "The PARI approximation isn't implemented for unrestricted cases yet."
-          WRITE(LUPRI,*) "The PARI approximation isn't implemented for unrestricted cases yet."
-          CALL LSQUIT('For the time being II_get_overlap_df_coulomb_mat is &
-               &not implemted for more than 1 density matrix - spam Simen Reine and Patrik',lupri)
-       ENDIF
-       CALL II_get_overlap_df_coulomb_mat(LUPRI,LUERR,SETTING,D(1),F(1))
+       CALL II_get_overlap_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
     ELSE
        CALL II_get_regular_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
     ENDIF
@@ -1926,7 +1921,7 @@ Real(realk)         :: TSTART,TEND
 Character(80)       :: Filename
 logical :: inc_scheme,do_inc
 integer :: nrow,ncol
-integer :: i,j,natoms
+integer :: i,j,natoms,ISYM
 real(realk) :: tmp_sum
 Real(realk),pointer   :: eigValphaBeta(:), copy_alpBeta(:,:)
 Real(realk)         :: minEigv,maxEigv,conditionNum
@@ -1941,112 +1936,126 @@ IF ((matrix_type .EQ. mtype_unres_dense).AND.SETTING%SCHEME%FMM) &
 do Idmat=1,ndmat
    call LSTIMER('START',TSTART,TEND,LUPRI)
    ndmattmp = 1
-   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
-   IF(nbast.NE.nbasis)THEN
-      call lsquit('ERROR in dimensions in II_get_regular_df_coulomb_mat',-1)
-   ENDIF
 
-   !Calculates the electronic and nuclear multipole moments
-   IF(SETTING%SCHEME%FMM)THEN
-      CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'LHS',1,2,.TRUE.,lupri)
-      CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
-      call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
-        & nbast,nbast,nbast,nbast,&
-        &AODFdefault,AOempty,AORdefault,AORdefault,RegularSpec,ContractedInttype,.TRUE.)
-      CALL ls_freeDmatFromSetting(setting)
-   ENDIF
+   ISYM = mat_get_isym(D(idmat))
+   IF(ISYM.EQ.1.OR.ISYM.EQ.3)THEN 
+      !ISYM=1 means the the matrix D is symmetric
+      !ISYM=3 means the the matrix D is nonsymmetric
 
-   CALL ls_attachDmatToSetting(D(idmat:idmat),1,setting,'RHS',3,4,.TRUE.,lupri)
-
-   !(alpha|rho) - for FMM this is only the non-classical contribution
-   call mat_init(galpha,naux,ndmattmp)
-   call initIntegralOutputDims(setting%Output,naux,1,1,1,ndmattmp)
-   call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,&
-        &          ContractedInttype,SETTING,LUPRI,LUERR)
-   CALL retrieve_Output(lupri,setting,galpha,.FALSE.)
-
-   !Addes the classical contribution
-   IF(SETTING%SCHEME%FMM)THEN
-      IF (ndmattmp.GT.1) CALL LSQUIT('not testet',-1)
-      call ls_jengineClassicalMAT(galpha,AODFdefault,AOempty,AORdefault,AORdefault,&
-           &CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-   ENDIF
-
-   CALL ls_freeDmatFromSetting(setting)
-   call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
-
-   !(alpha|beta)
-   call mat_init(alphabeta,naux,naux)
-   call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
-        &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
-
-!  Either calculate the (alpha|beta) matrix and its cholesky-factorization and write
-!  OR read cholesky-factorization from file
-   IF (io_file_exist(Filename,SETTING%IO)) THEN
-      call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
-   ELSE
-      !build Matrix 
-      call mat_zero(alphabeta)
-      call initIntegralOutputDims(setting%output,naux,1,naux,1,1)
-      call ls_getIntegrals(AODFdefault,AOempty,&
-           &AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-      call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
-      !Make Choleksy-factorization
-      CALL mat_dpotrf(alphabeta)
-      !Save Cholesky-factors to file
-      call io_add_filename(SETTING%IO,Filename,LUPRI)
-      call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
-   ENDIF
-   call LSTIMER('ALBE  ',TSTART,TEND,LUPRI)
-
-   !c_alpha = (alpha|beta)^-1 (beta|rho)
-   call mat_init(calpha,naux,ndmattmp)
-   CALL mat_assign(calpha,galpha)
-
-   !  Solve the system A*X = B, using the Cholesky-factorization if A and overwriting B with X.
-   CALL mat_dpotrs(alphabeta,calpha)
-
-   call mat_free(alphabeta)
-   call mat_free(galpha)
-
-   
-   ! **** Write calpha to file in matrix format for storage (used for gradients)
-   write(Filename,'(A8,I3)') 'LSCALPHA',idmat
-   IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
-      call io_add_filename(SETTING%IO,Filename,LUPRI)
-   ELSE
-      IF(setting%scheme%incremental) THEN
-         call mat_init(calpha_old,naux,1)
-         call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
-         call mat_daxpy(1E0_realk,calpha_old,calpha)
-         call mat_free(calpha_old)
+      !In case ISYM=2 D is antisym and J(D)=0 (sum_CD (AB|CD) D_CD = 0)
+      !In case ISYM=4 D=0 and J(D)=0
+      
+      call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
+      IF(nbast.NE.nbasis)THEN
+         call lsquit('ERROR in dimensions in II_get_regular_df_coulomb_mat',-1)
       ENDIF
-   ENDIF
-   call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
-   ! **** End write
-   
-   call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
-   !Jfit_ab = (ab|rho_fit)
-   IF(SETTING%SCHEME%FMM) THEN
-      CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'LHS',1,2,.TRUE.,lupri)
-      CALL ls_attachDmatToSetting(calpha,ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
-      call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
-        & nbast,nbast,naux,1,&
-        &AORdefault,AORdefault,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
+      
+      !Calculates the electronic and nuclear multipole moments
+      IF(SETTING%SCHEME%FMM)THEN
+         CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'LHS',1,2,.TRUE.,lupri)
+         CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
+         call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
+              & nbast,nbast,nbast,nbast,&
+              &AODFdefault,AOempty,AORdefault,AORdefault,RegularSpec,ContractedInttype,.TRUE.)
+         CALL ls_freeDmatFromSetting(setting)
+      ENDIF
+      
+      CALL ls_attachDmatToSetting(D(idmat:idmat),1,setting,'RHS',3,4,.TRUE.,lupri)
+      
+      !(alpha|rho) - for FMM this is only the non-classical contribution
+      call mat_init(galpha,naux,ndmattmp)
+      call initIntegralOutputDims(setting%Output,naux,1,1,1,ndmattmp)
+      call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,&
+           &          ContractedInttype,SETTING,LUPRI,LUERR)
+      CALL retrieve_Output(lupri,setting,galpha,.FALSE.)
+      
+      !Addes the classical contribution
+      IF(SETTING%SCHEME%FMM)THEN
+         IF (ndmattmp.GT.1) CALL LSQUIT('not testet',-1)
+         call ls_jengineClassicalMAT(galpha,AODFdefault,AOempty,AORdefault,AORdefault,&
+              &CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+      ENDIF
+      
       CALL ls_freeDmatFromSetting(setting)
+      call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
+      
+      !(alpha|beta)
+      call mat_init(alphabeta,naux,naux)
+      call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
+           &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
+      
+      !  Either calculate the (alpha|beta) matrix and its cholesky-factorization and write
+      !  OR read cholesky-factorization from file
+      IF (io_file_exist(Filename,SETTING%IO)) THEN
+         call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+      ELSE
+         !build Matrix 
+         call mat_zero(alphabeta)
+         call initIntegralOutputDims(setting%output,naux,1,naux,1,1)
+         call ls_getIntegrals(AODFdefault,AOempty,&
+              &AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+         call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
+         !Make Choleksy-factorization
+         CALL mat_dpotrf(alphabeta)
+         !Save Cholesky-factors to file
+         call io_add_filename(SETTING%IO,Filename,LUPRI)
+         call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+      ENDIF
+      call LSTIMER('ALBE  ',TSTART,TEND,LUPRI)
+      
+      !c_alpha = (alpha|beta)^-1 (beta|rho)
+      call mat_init(calpha,naux,ndmattmp)
+      CALL mat_assign(calpha,galpha)
+      
+      !  Solve the system A*X = B, using the Cholesky-factorization if A and overwriting B with X.
+      CALL mat_dpotrs(alphabeta,calpha)
+      
+      call mat_free(alphabeta)
+      call mat_free(galpha)
+      
+      
+      ! **** Write calpha to file in matrix format for storage (used for gradients)
+      write(Filename,'(A8,I3)') 'LSCALPHA',idmat
+      IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
+         call io_add_filename(SETTING%IO,Filename,LUPRI)
+      ELSE
+         IF(setting%scheme%incremental) THEN
+            call mat_init(calpha_old,naux,1)
+            call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
+            call mat_daxpy(1E0_realk,calpha_old,calpha)
+            call mat_free(calpha_old)
+         ENDIF
+      ENDIF
+      call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
+      ! **** End write
+      
+      call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
+      !Jfit_ab = (ab|rho_fit)
+      IF(SETTING%SCHEME%FMM) THEN
+         CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'LHS',1,2,.TRUE.,lupri)
+         CALL ls_attachDmatToSetting(calpha,ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
+         call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
+              & nbast,nbast,naux,1,&
+              &AORdefault,AORdefault,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
+         CALL ls_freeDmatFromSetting(setting)
+      ENDIF
+      CALL ls_attachDmatToSetting(calpha,ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
+      call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,1)
+      call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
+           &          SETTING,LUPRI,LUERR)
+      CALL retrieve_Output(lupri,setting,F(idmat),setting%IntegralTransformGC)
+      
+      IF(SETTING%SCHEME%FMM)THEN
+         IF (ndmat.GT.1) CALL LSQUIT('not testet',-1)
+         call ls_jengineClassicalMAT(F(1),AORdefault,AORdefault,AODFdefault,AOempty,&
+              & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+      ENDIF
+      CALL ls_freeDmatFromSetting(setting)
+      call mat_free(calpha)
+      call LSTIMER('FIT-J idmat',TSTART,TEND,LUPRI)
+   ELSE
+      call mat_zero(F(idmat))
    ENDIF
-   CALL ls_attachDmatToSetting(calpha,ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
-   call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,1)
-   call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
-        &          SETTING,LUPRI,LUERR)
-   CALL retrieve_Output(lupri,setting,F(idmat),setting%IntegralTransformGC)
-   IF(SETTING%SCHEME%FMM)THEN
-      IF (ndmat.GT.1) CALL LSQUIT('not testet',-1)
-      call ls_jengineClassicalMAT(F(1),AORdefault,AORdefault,AODFdefault,AOempty,&
-           & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-   ENDIF
-   CALL ls_freeDmatFromSetting(setting)
-   call mat_free(calpha)
 ENDDO
 
 call LSTIMER('FIT-J ',TSTART,TEND,LUPRI)
@@ -2349,173 +2358,197 @@ END SUBROUTINE II_get_df_exchange_mat
 !> \param setting Integral evalualtion settings
 !> \param D the density matrix
 !> \param F the coulomb matrix
-SUBROUTINE II_get_overlap_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F)
+SUBROUTINE II_get_overlap_df_coulomb_mat(LUPRI,LUERR,SETTING,Din,Fin,ndmat)
 IMPLICIT NONE
-TYPE(MATRIX),target   :: D,F
+INTEGER               :: LUPRI,LUERR,NDMAT
+TYPE(MATRIX),target   :: Din(ndmat),Fin(ndmat)
 TYPE(LSSETTING)       :: SETTING
-INTEGER               :: LUPRI,LUERR
 !
-Integer             :: ndmat,nbasis,naux
+Integer             :: nbasis,naux,idmat
 Real(realk),pointer :: g1alphafull(:,:,:,:,:)
 !Real(realk),pointer :: g2alpha(:,:,:,:,:)
 Real(realk),pointer :: calphafull(:,:,:)
 TYPE(matrix),target :: g1alpha,calpha,g2alpha,F2
 Real(realk)         :: TSTART,TEND
-integer             :: oper,natoms
+integer             :: oper,natoms,ndmat2,ISYM
 Logical             :: Coulomb
 Logical             :: Frag
+type(matrix)       :: D(1),F(1)
 type(matrixp)       :: Jmat(1),Dmat(1)
 type(matrix),target :: tmpF,tmpD
 
-!CALL LSHEADER(lupri,'II_get_overlap_df_coulomb_mat')
 CALL LSTIMER('START ',TSTART,TEND,LUPRI)
-!set threshold 
-SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
 oper=OverlapOperator
 Coulomb = oper.EQ.CoulombOperator
-ndmat = 1
-call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
+!FIXME change this loop to proper handling of multiple Densities. 
+do idmat=1,ndmat 
+   !
+   call mat_init(D(1),Din(idmat)%nrow,Din(idmat)%ncol)
+   call mat_init(F(1),Fin(idmat)%nrow,Fin(idmat)%ncol)
+   CALL mat_assign(D(1),Din(idmat))   
+   CALL mat_assign(F(1),Fin(idmat))   
+   ndmat2 = 1
 
-!<alpha|w|rho>
-CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
-CALL ls_attachDmatToSetting(D,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-IF(SETTING%SCHEME%FMM.AND.Coulomb) call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
-     & D%nrow,D%ncol,D%nrow,D%ncol,&
-     & AODFdefault,AOempty,AORdefault,AORdefault,RegularSpec,ContractedInttype,.TRUE.)
-CALL ls_freeDmatFromSetting(setting)
-CALL ls_attachDmatToSetting(D,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-!CALL ls_attachDmatToSetting(Dmat,ndmat,setting,'RHS',3,4,lupri)
-!Jmat,ndmat,
-call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
-call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,RegularSpec,ContractedInttype,&
-     &          SETTING,LUPRI,LUERR)
-call mat_init(g1alpha,naux,1) 
-CALL mat_ZERO(g1alpha)
-CALL retrieve_Output(lupri,setting,g1alpha,.FALSE.)
-IF(SETTING%SCHEME%FMM)THEN
-   call ls_jengineClassicalMAT(g1alpha,AODFdefault,AOempty,AORdefault,AORdefault,&
-        & oper,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-ENDIF
-   
-CALL ls_freeDmatFromSetting(setting)
+   ISYM = mat_get_isym(D(1))
+   IF(ISYM.EQ.1.OR.ISYM.EQ.3)THEN 
+      !ISYM=1 means the the matrix D is symmetric
+      !ISYM=3 means the the matrix D is nonsymmetric
 
-call mem_alloc(g1alphafull,naux,1,1,1,ndmat)
-call mat_to_full(g1alpha,1E0_realk,g1alphafull(:,:,1,1,1))
+      !In case ISYM=2 D is antisym and J(D)=0 (sum_CD (AB|CD) D_CD = 0)
+      !In case ISYM=4 D=0 and J(D)=0
 
-call mat_free(g1alpha)
-call mem_alloc(calphafull,naux,1,ndmat)
-!|rho_fit) = <alpha|w|beta>^-1 <beta|w|rho>
-call linsolv_df(calphafull,g1alphafull,AODFdefault,oper,naux,ndmat,SETTING,LUPRI,LUERR)
-call mem_dealloc(g1alphafull)
-call mat_init(calpha,naux,1)
-CALL mat_set_from_full(calphafull(:,:,1),1E0_realk,calpha)
-call mem_dealloc(calphafull)
-!Calculate multipole moments (lor read from file) if using FMM
-CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
-CALL ls_attachDmatToSetting(calpha,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-IF(SETTING%SCHEME%FMM)call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
-     & D%nrow,D%ncol,calpha%nrow,calpha%ncol,&
-     &AORdefault,AORdefault,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
-CALL ls_freeDmatFromSetting(setting)
-CALL ls_attachDmatToSetting(calpha,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-!Jfit_ab(1) = (ab|rho_fit)
-CALL MAT_ZERO(F)
-!Jmat(1)%p => F
-!Dmat(1)%p => calpha
-!CALL ls_attachDmatToSetting(Dmat,ndmat,setting,'RHS',3,4,lupri)
-!Jmat,ndmat,
-call initIntegralOutputDims(setting%Output,F%nrow,F%ncol,1,1,1)
-call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
-     &          SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,F,.FALSE.)
-IF(SETTING%SCHEME%FMM)THEN
-   call ls_jengineClassicalMat(F,AORdefault,AORdefault,AODFdefault,AOempty,&
-        & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-ENDIF
-CALL ls_freeDmatFromSetting(setting)
-
-if(.NOT.Coulomb) then
-   !(alpha|rho)
-   CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
-   CALL ls_attachDmatToSetting(calpha,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-   IF(SETTING%SCHEME%FMM) call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
-     & D%nrow,D%ncol,calpha%nrow,calpha%ncol,&
-     &AODFdefault,AOempty,AORdefault,AORdefault,RegularSpec,ContractedInttype,.TRUE.)
-   CALL ls_freeDmatFromSetting(setting)
-   CALL ls_attachDmatToSetting(D,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-   !Jmat,ndmat,
-   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
-   call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,ContractedInttype,&
-        &          SETTING,LUPRI,LUERR)
-   call mat_init(g1alpha,naux,1) 
-   call mat_zero(g1alpha) 
-   CALL retrieve_Output(lupri,setting,g1alpha,.FALSE.)
-   IF(SETTING%SCHEME%FMM)THEN
-      call ls_jengineClassicalMat(g1alpha,AODFdefault,AOempty,AORdefault,AORdefault,&
-           & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-   ENDIF
-
-   CALL ls_freeDmatFromSetting(setting)
-   !(alpha|rho_fit)
-   CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
-   CALL ls_attachDmatToSetting(calpha,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-   IF(SETTING%SCHEME%FMM)call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
-        & D%nrow,D%ncol,calpha%nrow,calpha%ncol,&
-        & AODFdefault,AOempty,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
-   CALL ls_freeDmatFromSetting(setting)
-   CALL ls_attachDmatToSetting(calpha,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
-   call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,&
-        & RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-   call mat_init(g2alpha,naux,1)
-   CALL mat_ZERO(g2alpha)
-   CALL retrieve_Output(lupri,setting,g2alpha,.FALSE.)
-   IF(SETTING%SCHEME%FMM)THEN
-      call ls_jengineClassicalMat(g2alpha,AODFdefault,AOempty,AODFdefault,AOempty&
-           & ,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-   ENDIF
-   CALL ls_freeDmatFromSetting(setting)
-   !(alpha|delta_rho)
-   call mat_daxpy(-1E0_realk,g2alpha,g1alpha)
-   call mat_free(g2alpha)
-   !c_alpha = <alpha|w|beta>^-1 (beta|delta_rho)
-   call mem_alloc(g1alphafull,naux,1,1,1,ndmat)
-   call mat_to_full(g1alpha,1E0_realk,g1alphafull(:,:,1,1,1))
-   call mat_free(g1alpha)
-   call mem_alloc(calphafull,naux,1,ndmat)
-   call linsolv_df(calphafull,g1alphafull,AODFdefault,oper,naux,ndmat,SETTING,LUPRI,LUERR)
-   call mem_dealloc(g1alphafull)
-   CALL mat_set_from_full(calphafull(:,:,1),1E0_realk,calpha)
-   call mem_dealloc(calphafull)
-
-   !Jfit_ab(2,3) = <ab|w|delta_rho>
-   CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
-   CALL ls_attachDmatToSetting(calpha,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-   IF(SETTING%SCHEME%FMM.AND.Coulomb)call ls_multipolemoment(LUPRI,LUERR,SETTING,&
-        & nbasis,naux,D%nrow,D%ncol,calpha%nrow,calpha%ncol,&
-        &AORdefault,AORdefault,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
-   CALL ls_freeDmatFromSetting(setting)
-   CALL ls_attachDmatToSetting(calpha,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-   call initIntegralOutputDims(setting%Output,nbasis,nbasis,1,1,1)
-   call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,oper,RegularSpec,ContractedInttype,&
-        &          SETTING,LUPRI,LUERR)
-   call mat_init(F2,nbasis,nbasis)
-   CALL MAT_ZERO(F2)
-   CALL retrieve_Output(lupri,setting,F2,.FALSE.)
-   IF(SETTING%SCHEME%FMM)THEN
-      call ls_jengineClassicalMat(F2,AORdefault,AORdefault,AODFdefault,AOempty,oper,RegularSpec,&
-      &ContractedInttype,SETTING,LUPRI,LUERR)
-   ENDIF
-   CALL ls_freeDmatFromSetting(setting)
-   call mat_daxpy(1E0_realk,F2,F)
-   call mat_free(F2)
-endif
-call mat_free(calpha)
-
-IF(setting%IntegralTransformGC)THEN
-   call AO2GCAO_transform_matrixF(F,setting,lupri)
-ENDIF
-
+      !CALL LSHEADER(lupri,'II_get_overlap_df_coulomb_mat')
+      !set threshold 
+      SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
+      call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
+      
+      !<alpha|w|rho>
+      CALL ls_attachDmatToSetting(D,ndmat2,setting,'LHS',1,2,.TRUE.,lupri)
+      CALL ls_attachDmatToSetting(D,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+      IF(SETTING%SCHEME%FMM.AND.Coulomb) call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
+           & D(1)%nrow,D(1)%ncol,D(1)%nrow,D(1)%ncol,&
+           & AODFdefault,AOempty,AORdefault,AORdefault,RegularSpec,ContractedInttype,.TRUE.)
+      CALL ls_freeDmatFromSetting(setting)
+      CALL ls_attachDmatToSetting(D,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+      !CALL ls_attachDmatToSetting(Dmat,ndmat2,setting,'RHS',3,4,lupri)
+      !Jmat,ndmat2,
+      call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+      call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,RegularSpec,ContractedInttype,&
+           &          SETTING,LUPRI,LUERR)
+      call mat_init(g1alpha,naux,1) 
+      CALL mat_ZERO(g1alpha)
+      CALL retrieve_Output(lupri,setting,g1alpha,.FALSE.)
+      IF(SETTING%SCHEME%FMM)THEN
+         call ls_jengineClassicalMAT(g1alpha,AODFdefault,AOempty,AORdefault,AORdefault,&
+              & oper,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+      ENDIF
+      
+      CALL ls_freeDmatFromSetting(setting)
+      
+      call mem_alloc(g1alphafull,naux,1,1,1,ndmat2)
+      call mat_to_full(g1alpha,1E0_realk,g1alphafull(:,:,1,1,1))
+      
+      call mat_free(g1alpha)
+      call mem_alloc(calphafull,naux,1,ndmat2)
+      !|rho_fit) = <alpha|w|beta>^-1 <beta|w|rho>
+      call linsolv_df(calphafull,g1alphafull,AODFdefault,oper,naux,ndmat2,SETTING,LUPRI,LUERR)
+      call mem_dealloc(g1alphafull)
+      call mat_init(calpha,naux,1)
+      CALL mat_set_from_full(calphafull(:,:,1),1E0_realk,calpha)
+      call mem_dealloc(calphafull)
+      !Calculate multipole moments (lor read from file) if using FMM
+      CALL ls_attachDmatToSetting(D,ndmat2,setting,'LHS',1,2,.TRUE.,lupri)
+      CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+      IF(SETTING%SCHEME%FMM)call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
+           & D(1)%nrow,D(1)%ncol,calpha%nrow,calpha%ncol,&
+           &AORdefault,AORdefault,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
+      CALL ls_freeDmatFromSetting(setting)
+      CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+      !Jfit_ab(1) = (ab|rho_fit)
+      CALL MAT_ZERO(F(1))
+      !Jmat(1)%p => F
+      !Dmat(1)%p => calpha
+      !CALL ls_attachDmatToSetting(Dmat,ndmat2,setting,'RHS',3,4,lupri)
+      !Jmat,ndmat2,
+      call initIntegralOutputDims(setting%Output,F(1)%nrow,F(1)%ncol,1,1,1)
+      call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
+           &          SETTING,LUPRI,LUERR)
+      CALL retrieve_Output(lupri,setting,F,.FALSE.)
+      IF(SETTING%SCHEME%FMM)THEN
+         call ls_jengineClassicalMat(F(1),AORdefault,AORdefault,AODFdefault,AOempty,&
+              & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+      ENDIF
+      CALL ls_freeDmatFromSetting(setting)
+      
+      if(.NOT.Coulomb) then
+         !(alpha|rho)
+         CALL ls_attachDmatToSetting(D,ndmat2,setting,'LHS',1,2,.TRUE.,lupri)
+         CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+         IF(SETTING%SCHEME%FMM) call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
+              & D(1)%nrow,D(1)%ncol,calpha%nrow,calpha%ncol,&
+              &AODFdefault,AOempty,AORdefault,AORdefault,RegularSpec,ContractedInttype,.TRUE.)
+         CALL ls_freeDmatFromSetting(setting)
+         CALL ls_attachDmatToSetting(D,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+         !Jmat,ndmat2,
+         call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+         call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,ContractedInttype,&
+              &          SETTING,LUPRI,LUERR)
+         call mat_init(g1alpha,naux,1) 
+         call mat_zero(g1alpha) 
+         CALL retrieve_Output(lupri,setting,g1alpha,.FALSE.)
+         IF(SETTING%SCHEME%FMM)THEN
+            call ls_jengineClassicalMat(g1alpha,AODFdefault,AOempty,AORdefault,AORdefault,&
+                 & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+         ENDIF
+         
+         CALL ls_freeDmatFromSetting(setting)
+         !(alpha|rho_fit)
+         CALL ls_attachDmatToSetting(D,ndmat2,setting,'LHS',1,2,.TRUE.,lupri)
+         CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+         IF(SETTING%SCHEME%FMM)call ls_multipolemoment(LUPRI,LUERR,SETTING,nbasis,naux,&
+              & D(1)%nrow,D(1)%ncol,calpha%nrow,calpha%ncol,&
+              & AODFdefault,AOempty,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
+         CALL ls_freeDmatFromSetting(setting)
+         CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+         call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+         call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,&
+              & RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+         call mat_init(g2alpha,naux,1)
+         CALL mat_ZERO(g2alpha)
+         CALL retrieve_Output(lupri,setting,g2alpha,.FALSE.)
+         IF(SETTING%SCHEME%FMM)THEN
+            call ls_jengineClassicalMat(g2alpha,AODFdefault,AOempty,AODFdefault,AOempty&
+                 & ,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+         ENDIF
+         CALL ls_freeDmatFromSetting(setting)
+         !(alpha|delta_rho)
+         call mat_daxpy(-1E0_realk,g2alpha,g1alpha)
+         call mat_free(g2alpha)
+         !c_alpha = <alpha|w|beta>^-1 (beta|delta_rho)
+         call mem_alloc(g1alphafull,naux,1,1,1,ndmat2)
+         call mat_to_full(g1alpha,1E0_realk,g1alphafull(:,:,1,1,1))
+         call mat_free(g1alpha)
+         call mem_alloc(calphafull,naux,1,ndmat2)
+         call linsolv_df(calphafull,g1alphafull,AODFdefault,oper,naux,ndmat2,SETTING,LUPRI,LUERR)
+         call mem_dealloc(g1alphafull)
+         CALL mat_set_from_full(calphafull(:,:,1),1E0_realk,calpha)
+         call mem_dealloc(calphafull)
+         
+         !Jfit_ab(2,3) = <ab|w|delta_rho>
+         CALL ls_attachDmatToSetting(D,ndmat2,setting,'LHS',1,2,.TRUE.,lupri)
+         CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+         IF(SETTING%SCHEME%FMM.AND.Coulomb)call ls_multipolemoment(LUPRI,LUERR,SETTING,&
+              & nbasis,naux,D(1)%nrow,D(1)%ncol,calpha%nrow,calpha%ncol,&
+              &AORdefault,AORdefault,AODFdefault,AOempty,RegularSpec,ContractedInttype,.TRUE.)
+         CALL ls_freeDmatFromSetting(setting)
+         CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
+         call initIntegralOutputDims(setting%Output,nbasis,nbasis,1,1,1)
+         call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,oper,RegularSpec,ContractedInttype,&
+              &          SETTING,LUPRI,LUERR)
+         call mat_init(F2,nbasis,nbasis)
+         CALL MAT_ZERO(F2)
+         CALL retrieve_Output(lupri,setting,F2,.FALSE.)
+         IF(SETTING%SCHEME%FMM)THEN
+            call ls_jengineClassicalMat(F2,AORdefault,AORdefault,AODFdefault,AOempty,oper,RegularSpec,&
+                 &ContractedInttype,SETTING,LUPRI,LUERR)
+         ENDIF
+         CALL ls_freeDmatFromSetting(setting)
+         call mat_daxpy(1E0_realk,F2,F(1))
+         call mat_free(F2)
+      endif
+      call mat_free(calpha)
+      
+      IF(setting%IntegralTransformGC)THEN
+         call AO2GCAO_transform_matrixF(F(1),setting,lupri)
+      ENDIF
+      CALL mat_assign(Fin(idmat),F(1))   
+   ELSE
+      CALL MAT_ZERO(Fin(idmat))
+   ENDIF   
+   CALL mat_free(D(1))   
+   CALL mat_free(F(1))   
+   call LSTIMER('FIT-JO idmat',TSTART,TEND,LUPRI)
+ENDDO
 CALL LSTIMER('FIT-JO',TSTART,TEND,LUPRI)
 
 END SUBROUTINE II_get_overlap_df_coulomb_mat
@@ -2535,12 +2568,25 @@ type(matrix)          :: Dmat(1),Jx(3)
 !
 type(matrix)          :: TmpJx(3)
 type(matrix)          :: Dmat_AO(1)
-real(realk),pointer   :: g1alpha(:,:)
+real(realk),pointer   :: g1alpha(:,:),t1alpha(:,:,:),Q1alpha(:,:)
 real(realk),pointer   :: gX1alpha(:,:),cX2alpha(:,:,:)
-real(realk),pointer   :: calpha(:,:,:)
-INTEGER               :: ideriv,i,ndmat,nderiv,nAux,natoms,nbasis,Oper
+!real(realk),pointer   :: calpha(:,:,:)
+real(realk),pointer   :: dalpha(:,:,:),g3alpha(:,:)
+INTEGER               :: ideriv,i,ndmat,nderiv,nAux,natoms,nbasis,Oper,isym,nnz
 logical               :: Coulomb
 real(realk)           :: maxCoor,MagneticThreshold,StandardThreshold
+real(realk)           :: TSTART,TEND,TSTART2,TEND2
+CALL LSTIMER('START',TSTART,TEND,LUPRI)
+CALL LSTIMER('START',TSTART2,TEND2,LUPRI)
+! Important to note that using GIAOs for the fitting functions will violate gauge invariance 
+! since for a given FF there is naturally no complex conjugate 
+! (\mu \nu| P^(B) ) = (\mu \nu| 1/r_12 (R_{PO} x r_{2})| P) 
+! R_{PO} = R_{P} - Origin 
+! while
+! ((\mu \nu)^(B)| P ) = (\mu \nu| 1/r_12 (R_{MN} x r_{1})| P) 
+! do not depend on the gauge origin. 
+
+!so when doing the magnetic derivative the (\mu \nu| P^(B) ) do not contribute
 ndmat = 1
 nderiv= 3
 CALL mat_init(Dmat_AO(1),nbast,nbast)
@@ -2550,8 +2596,6 @@ ELSE
    CALL mat_assign(Dmat_AO(1),Dmat(1))   
 ENDIF
 do ideriv=1,3
-   call mat_init(TmpJx(ideriv),nbast,nbast)
-   call mat_zero(TmpJx(ideriv))
    call mat_zero(Jx(ideriv))
 enddo
 IF(SETTING%SCHEME%FMM)CALL LSQUIT('FMM and df_magderivJ not working',-1)
@@ -2563,89 +2607,129 @@ IF(SETTING%SCHEME%FMM)CALL LSQUIT('FMM and df_magderivJ not working',-1)
 call determine_maxCoor(SETTING%MOLECULE(1)%p,maxCoor)
 MagneticThreshold = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR*(1.0E0_realk/maxCoor)
 StandardThreshold = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
-oper=CoulombOperator
+IF (SETTING%SCHEME%PARI_J) THEN
+   call lsquit('PARI and magderiv not implemented',-1)
+ELSE
+   IF (SETTING%SCHEME%OVERLAP_DF_J) THEN
+      Oper=OverlapOperator
+   ELSE
+      Oper=CoulombOperator
+   ENDIF
+ENDIF
 Coulomb = oper.EQ.CoulombOperator
+
 call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
 
 call mem_alloc(g1alpha,naux,1)
-call mem_alloc(calpha,naux,1,1)
+call mem_alloc(dalpha,naux,1,1)
 call mem_alloc(gX1alpha,naux,3)
 call mem_alloc(cX2alpha,naux,1,3)
 
+CALL LSTIMER('magderivJDF INIT:',TSTART2,TEND2,LUPRI)
 !===================================================
 !Step 1.
-!((ab)^b|rho_fit)  = ((ab)^b|alpha) C^alpha 
+!((ab)^b|rho_fit)  = ((ab)^b|alpha) C^alpha_cd D_cd
 !===================================================
 
-!g1alpha  = (alpha|rho) = (alpha|cd)D_cd
+!g1alpha  = (alpha|w|rho) = (alpha|w|cd)D_cd
 CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
 call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
 SETTING%SCHEME%intTHRESHOLD=StandardThreshold
-call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,RegularSpec,ContractedInttype,&
-     &          SETTING,LUPRI,LUERR)
+call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,RegularSpec,&
+     & ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,g1alpha,.FALSE.)
 CALL ls_freeDmatFromSetting(setting)
+CALL LSTIMER('magderivJDF g1alpha:',TSTART2,TEND2,LUPRI)
 !|rho_fit) = (alpha|beta)^-1 (beta|rho)
-call linsolv_df(calpha,g1alpha,AODFdefault,oper,naux,ndmat,SETTING,LUPRI,LUERR)
+!D^alpha = (alpha|w|beta)^-1 (beta|w|cd)D_cd
 
-!J^b_ab = ((ab)^b|rho_fit)
-CALL ls_attachDmatToSetting(calpha,naux,1,ndmat,setting,'RHS',3,4,lupri)
+call linsolv_df(dalpha,g1alpha,AODFdefault,oper,naux,ndmat,SETTING,LUPRI,LUERR)
+CALL LSTIMER('magderivJDF rhofit:',TSTART2,TEND2,LUPRI)
+
+!print sparsity/locality of Dalpha and compare the 2. 
+!call DetermineSparsity(Dalpha,naux,nnz)
+!Write(lupri,'(4X,A,I8)')'The number of non zero elements in Dalpha=sum_cd C^alpha_cd D_cd:', nnz
+!J^b_ab = ((ab)^b|rho_fit) = ((ab)^b|alpha) <alpha|w|beta>^-1 (beta|w|rho) 
+!J^b_ab = ((ab)^b|alpha) C^alpha_cd D_cd
+!The Fit Dalpha = <alpha|w|beta>^-1 (beta|w|rho) = C^alpha_cd D_cd
+CALL ls_attachDmatToSetting(Dalpha,naux,1,ndmat,setting,'RHS',3,4,lupri)
 call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,3)
 SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
-call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,MagderivLSpec,&
-     & ContractedInttype,SETTING,LUPRI,LUERR)
+call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,&
+     & MagderivLSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,Jx,.FALSE.)
 CALL ls_freeDmatFromSetting(setting)
+CALL LSTIMER('magderivJDF JBab:',TSTART2,TEND2,LUPRI)
 
-!===================================================
-!Step 2.
-!(ab|alpha^b) C^alpha 
-!===================================================
-!J^b_ab = (ab|alpha^b) C^alpha
-CALL ls_attachDmatToSetting(calpha,naux,1,ndmat,setting,'RHS',3,4,lupri)
-call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,3)
-SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
-!call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,MagderivRSpec,&
-!     & ContractedInttype,SETTING,LUPRI,LUERR)
-call ls_get_coulomb_mat(AORdefault,AORdefault,AODFdefault,AOempty,&
-     &CoulombOperator,MagderivRSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
+IF (SETTING%SCHEME%OVERLAP_DF_J) THEN
+   !In case of a overlap DF J there is another contribution
+   !<(ab)^b|w|\bar{rho_fit}>  = <(ab)^b|w|alpha> \bar{C}^alpha_cd D_cd 
+   !<(ab)^b|w|\bar{rho_fit}>  = <(ab)^b|w|alpha> \bar{C}^alpha
 
-do ideriv=1,3
-   call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
-enddo
-CALL ls_freeDmatFromSetting(setting)
+   !determine \bar{C}^gamma 
+   ! = <gamma|w|alpha>^-1 * [(alpha|cd)D_cd - (alpha|beta)C^beta_cd D_cd]
 
-!===================================================
-!Step 3.
-!C^alpha_ab (alpha^b|cd) Dcd = (ab|beta)(beta|alpha)^-1((alpha)^b|cd)D_cd 
-!                            = (ab|beta) G_beta
-!Where G_beta = (beta|alpha)^-1 ((alpha)^b|cd)D_cd 
-!===================================================
+   !g3alpha = (alpha|cd)D_cd 
 
-!g1alpha  = (alpha^b|rho) = (alpha^b|cd)D_cd
-CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-call initIntegralOutputDims(setting%Output,naux,1,1,1,3)
-SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
-call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,MagderivLspec,ContractedInttype,&
-     &          SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,gX1alpha,.FALSE.)
-CALL ls_freeDmatFromSetting(setting)
-!C^alpha_ab = (alpha|beta)^-1 (beta|ab) so
-!C^alpha_ab*g1alpha = g1alpha*(alpha|beta)^-1 (beta|ab)
-!G_alpha = (alpha|beta)^-1 ((beta)^b|rho)
-call linsolv_df(cX2alpha,gX1alpha,AODFdefault,oper,naux,nderiv,SETTING,LUPRI,LUERR)
-call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,nderiv)
-CALL ls_attachDmatToSetting(cX2alpha,nAux,1,nderiv,setting,'RHS',3,4,lupri)
-!J^b_ab =+ (ab|beta) G_beta
-SETTING%SCHEME%intTHRESHOLD=StandardThreshold
-call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-     & ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
-do ideriv=1,nderiv
-   call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
-enddo
-CALL ls_freeDmatFromSetting(setting)
+   !g3alpha  = (alpha|rho) = (alpha|cd)D_cd
+   CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
+   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+   SETTING%SCHEME%intTHRESHOLD=StandardThreshold
+   call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,&
+        & RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   call mem_alloc(g3alpha,naux,1)
+   CALL retrieve_Output(lupri,setting,g3alpha,.FALSE.)
+   CALL ls_freeDmatFromSetting(setting)
+   CALL LSTIMER('magderivJDF g3alpha:',TSTART2,TEND2,LUPRI)
+   !|rho_fit) = (alpha|beta)^-1 (beta|rho)
+   !D^alpha = (alpha|w|beta)^-1 (beta|cd) D_cd
+
+   !t1alpha = (alpha|beta)C^beta_cd D_cd = (alpha|beta) D^beta
+   !Q1alpha  = g3alpha - t1alpha
+   !\bar{C}^gamma  = <gamma|w|alpha>^-1 Q1alpha
+   CALL ls_attachDmatToSetting(Dalpha,naux,1,ndmat,setting,'RHS',3,4,lupri)
+   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+   SETTING%SCHEME%intTHRESHOLD=StandardThreshold
+   call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,&
+        & RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   call mem_alloc(t1alpha,naux,1,1)
+   call LS_DZERO(t1alpha,naux)
+   CALL retrieve_Output(lupri,setting,t1alpha,.FALSE.)
+   CALL ls_freeDmatFromSetting(setting)
+   CALL LSTIMER('magderivJDF t1alphaOverlap:',TSTART2,TEND2,LUPRI)
+   call mem_alloc(Q1alpha,naux,1)
+
+   call DCOPY(naux,g3alpha,1,Q1alpha,1)
+   call mem_dealloc(g3alpha)
+   call DAXPY(naux,-1.0e0_realk,t1alpha,1,Q1alpha,1)
+
+   !|rho_fit) = <alpha|w|beta>^-1 Q1beta
+   !t1alpha = <alpha|w|beta>^-1 Q1beta = \bar{C}^gamma
+   call linsolv_df(t1alpha,Q1alpha,AODFdefault,oper,naux,ndmat,SETTING,LUPRI,LUERR)
+   CALL LSTIMER('magderivJDF rhofitOverlap:',TSTART2,TEND2,LUPRI)
+
+   !print sparsity/locality of t1alpha and display
+
+   !J^b_ab = ((ab)^b|w|rho_fit)
+   CALL ls_attachDmatToSetting(t1alpha,naux,1,ndmat,setting,'RHS',3,4,lupri)
+   call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,3)
+   SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
+   call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,Oper,&
+        & MagderivLSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   do ideriv=1,3
+      call mat_init(TmpJx(ideriv),nbast,nbast)
+      call mat_zero(TmpJx(ideriv))
+   enddo
+   CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
+   do ideriv=1,3
+      call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
+      call mat_free(TmpJx(ideriv))
+   enddo 
+   CALL ls_freeDmatFromSetting(setting)
+   call mem_dealloc(t1alpha)
+   call mem_dealloc(Q1alpha)
+   CALL LSTIMER('magderivJDF JBabOverlap:',TSTART2,TEND2,LUPRI)
+ENDIF
 
 !===================================================
 !Step 4. Zero if Symmetric Density matrix 
@@ -2653,110 +2737,58 @@ CALL ls_freeDmatFromSetting(setting)
 !                            = (ab|beta) G_beta
 !Where G_beta = (beta|alpha)^-1 (alpha|(cd)^b)D_cd 
 !===================================================
-!g1alpha  = (alpha^b|rho) = (alpha^b|cd)D_cd
-CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-call initIntegralOutputDims(setting%Output,naux,1,1,1,nderiv)
-SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
-!call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,oper,MagderivRspec,ContractedInttype,&
-!     &          SETTING,LUPRI,LUERR)
-call ls_get_coulomb_mat(AODFdefault,AOempty,AORdefault,AORdefault,&
-     &CoulombOperator,MagderivRSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,gX1alpha,.FALSE.)
-CALL ls_freeDmatFromSetting(setting)
-!C^alpha_ab = (alpha|beta)^-1 (beta|ab) so
-!C^alpha_ab*g1alpha = g1alpha*(alpha|beta)^-1 (beta|ab)
-!G_alpha = (alpha|beta)^-1 ((beta)^b|rho)
-call linsolv_df(cX2alpha,gX1alpha,AODFdefault,oper,naux,nderiv,SETTING,LUPRI,LUERR)
-CALL ls_attachDmatToSetting(cX2alpha,nAux,1,nderiv,setting,'RHS',3,4,lupri)
-!J^b_ab =+ (ab|beta) G_beta
-call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,nderiv)
-SETTING%SCHEME%intTHRESHOLD=StandardThreshold
-call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-     & ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
-do ideriv=1,nderiv
-   call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
-enddo
-CALL ls_freeDmatFromSetting(setting)
+!gX1alpha = (alpha|(cd)^b)D_cd 
+ISYM = mat_get_isym(Dmat_AO(1))
 
-!===================================================
-!Step 5. 
-!C^alpha_ab [(alpha|(beta)^b)+(alpha^b|beta)] C^beta
-!             = (ab|alpha)(alpha|beta)^-1 [(beta|gamma^b)+(beta^b|gamma)] C^gamma
-!             = (ab|alpha)G_alpha
-!Where G_alpha = (alpha|beta)^-1 [(beta|gamma^b)+(beta^b|gamma)] C^gamma
-!===================================================
+IF(ISYM.NE.1)THEN 
+   WRITE(lupri,*)'WARNING magderiv with non Symmetric matrix'
+   !ISYM=1 means the the matrix Dmat_AO is symmetric
+   !The magderiv on the RHS is zero for symmetric matrix
+   !sum_AB (XY|(AB)^B) D_AB = 0  
+   !which means the contribution to J^b_ab is zero 
+ 
+   !For Asymmetric or nonsymmetric matrix Dmat_AO
+   CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
+   call initIntegralOutputDims(setting%Output,naux,1,1,1,nderiv)
+   SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
+   call ls_get_coulomb_mat(AODFdefault,AOempty,AORdefault,AORdefault,&
+        &CoulombOperator,MagderivRSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   CALL retrieve_Output(lupri,setting,gX1alpha,.FALSE.)
+   CALL ls_freeDmatFromSetting(setting)   
+   CALL LSTIMER('magderivJDF gX1alpha:',TSTART2,TEND2,LUPRI)
+   
+   !cX2alpha = (alpha|beta)^-1 (beta|(cd)^b)D_cd 
+   call linsolv_df(cX2alpha,gX1alpha,AODFdefault,oper,naux,nderiv,SETTING,LUPRI,LUERR)
+   CALL LSTIMER('magderivJDF cX2alpha:',TSTART2,TEND2,LUPRI)
 
-!g1alpha  = [(beta|gamma^b)+(beta^b|gamma)] C^gamma
-CALL ls_attachDmatToSetting(Calpha,naux,1,ndmat,setting,'RHS',3,4,lupri)
-call initIntegralOutputDims(setting%Output,naux,1,1,1,3)
-SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
-!call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,oper,MagderivRspec,ContractedInttype,&
-!     &          SETTING,LUPRI,LUERR)
-call ls_get_coulomb_mat(AODFdefault,AOempty,AODFdefault,AOempty,&
-     &CoulombOperator,MagderivRSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,gX1alpha,.FALSE.)
-call initIntegralOutputDims(setting%Output,naux,1,1,1,3)
-SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
-call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,MagderivLspec,&
-     & ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,cX2alpha,.FALSE.)
-do ideriv=1,nderiv
-   do i=1,naux
-      gX1alpha(i,ideriv) = gX1alpha(i,ideriv) + cX2alpha(i,1,ideriv)
+   !J^b_ab =+ (ab|alpah) cX2alpha =  (ab|alpha) (alpha|beta)^-1 (beta|(cd)^b)D_cd 
+   CALL ls_attachDmatToSetting(cX2alpha,nAux,1,nderiv,setting,'RHS',3,4,lupri)
+   call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,nderiv)
+   SETTING%SCHEME%intTHRESHOLD=StandardThreshold
+   call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
+        & ContractedInttype,SETTING,LUPRI,LUERR)
+   do ideriv=1,3
+      call mat_init(TmpJx(ideriv),nbast,nbast)
+      call mat_zero(TmpJx(ideriv))
    enddo
-enddo
-CALL ls_freeDmatFromSetting(setting)
+   CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
+   do ideriv=1,nderiv
+      call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
+      call mat_free(TmpJx(ideriv))
+   enddo
+   CALL ls_freeDmatFromSetting(setting)
+   CALL LSTIMER('magderivJDF JBab2:',TSTART2,TEND2,LUPRI)
 
-!C^alpha_ab = (alpha|beta)^-1 (beta|ab) so
-!C^alpha_ab*g1alpha = g1alpha*(alpha|beta)^-1 (beta|ab)
-
-!G_alpha = (alpha|beta)^-1 [(beta|gamma^b)+(beta^b|gamma)] C^gamma
-call linsolv_df(cX2alpha,gX1alpha,AODFdefault,oper,naux,nderiv,SETTING,LUPRI,LUERR)
-CALL ls_attachDmatToSetting(cX2alpha,nAux,1,nderiv,setting,'RHS',3,4,lupri)
-!J^b_ab =+ (ab|alpha) G_alpha
-call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,nderiv)
-SETTING%SCHEME%intTHRESHOLD=StandardThreshold
-call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-     & ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
-do ideriv=1,nderiv
-   call mat_daxpy(-1E0_realk,TmpJx(ideriv),Jx(ideriv))
-enddo
-CALL ls_freeDmatFromSetting(setting)
-
-!===================================================
-
-! The Variational terms 
-
-!Step 6.
-!Cbar^alpha_ab (alpha^b|cd) Dcd = [(ab|beta)-C^gamma_ab(gamma|beta)](beta|alpha)^-1((alpha)^b|cd)D_cd 
-!   = [(ab|beta)-C^gamma_ab(gamma|beta)](beta|alpha)^-1((alpha)^b|cd)D_cd 
-!   = [(ab|beta)-(ab|delta)(delta|gamma)^-1 (gamma|beta)](beta|alpha)^-1((alpha)^b|cd)D_cd 
-!   = (ab|beta)(beta|alpha)^-1((alpha)^b|cd)D_cd  -  (ab|delta)(delta|alpha)^-1((alpha)^b|cd)D_cd 
-!   = 0 due to Coulomb operator
-!Step 7.   Zero is Symmetric Density Matrix
-!Cbar^alpha_ab (alpha|(cd^b) Dcd = [(ab|beta)-C^gamma_ab(gamma|beta)](beta|alpha)^-1 (alpha|(cd^b) Dcd
-!   = [(ab|beta)-C^gamma_ab(gamma|beta)](beta|alpha)^-1 (alpha|(cd^b) Dcd
-!   = 0 due to Coulomb operator
-!Step 8. 
-!Cbar^alpha_ab [(alpha|delta^b)+(alpha^b|delta)] C^delta
-![(ab|beta)-C^gamma_ab(gamma|beta)](beta|alpha)^-1 [(alpha|(delta)^b)+(alpha^b|delta)] C^delta
-!   = 0 due to Coulomb operator
-!Step 9.
-!   = 0 due to Coulomb operator
-!Step 10.
-!   = 0 due to Coulomb operator
-!Step 11.
-!   = 0 due to Coulomb operator
-!===================================================
+   IF (SETTING%SCHEME%OVERLAP_DF_J) THEN
+      call lsquit('Error missing term',-1)
+      !add missing term 
+      !J^b_ab =+ [ (ab|beta)-C^gamma_ab (gamma|beta)] <beta|w|alpha>^-1 <alpha|w|(cd)^b> D_cd     
+   ENDIF
+ENDIF
 
 CALL mat_free(Dmat_AO(1))
-do ideriv=1,nderiv
-   call mat_free(TmpJx(ideriv))
-enddo
 call mem_dealloc(g1alpha)
-call mem_dealloc(calpha)
+call mem_dealloc(Dalpha)
 call mem_dealloc(gX1alpha)
 call mem_dealloc(cX2alpha)
 
@@ -2770,7 +2802,24 @@ do ideriv=1,3
    call mat_scal(0.5E0_realk,Jx(Ideriv))
 !   call mat_print(Jx(ideriv),1,Jx(ideriv)%nrow,1,Jx(ideriv)%ncol,lupri)
 enddo
+CALL LSTIMER('magderivJDF',TSTART,TEND,LUPRI)
+
 end SUBROUTINE II_get_df_magderivJ
+
+!!$SUBROUTINE DetermineSparsity(Dalpha,naux,nnz)
+!!$  IMPLICIT NONE
+!!$  Integer,intent(in)            :: naux
+!!$  real(realk),intent(in)        :: Dalpha(naux)
+!!$  Integer,intent(inout)         :: nnz
+!!$  !
+!!$  integer :: I
+!!$  nnz=0
+!!$  DO I=1,naux
+!!$     IF(Dalpha(I).GT.1.0E-10_realk)THEN
+!!$        nnz=nnz+1
+!!$     ENDIF
+!!$  ENDDO
+!!$end SUBROUTINE DetermineSparsity
 
 SUBROUTINE II_get_RI_AlphaCD_3CenterInt(LUPRI,LUERR,FullAlphaCD,SETTING,&
      & nbasisAux,nbasis)

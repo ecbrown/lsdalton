@@ -14,6 +14,7 @@ MODULE TYPEDEF
  use io_type
  use integral_type
  use ao_type
+ use ao_typetype
  use lsmatrix_type
  use matrix_module
  use matrix_operations
@@ -77,8 +78,8 @@ public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
      & init_aoAtomInfo, free_reduced_screen_info, free_aoAtomInfo, &
      & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
      & getNbasis,count_ncore,retrieve_output,typedef_setMolecules,&
-     & print_basic_info, daltoninput_set_default
-
+     & print_basic_info, daltoninput_set_default, TurboMoleReorderMatrix, &
+     & DumpMatrixToDiskGIMIC, DumpDxMatrixToDiskGIMIC
 
 Contains
 subroutine set_integral_comm(setting,comm)
@@ -3558,6 +3559,309 @@ DO I=1,SETTING%MOLECULE(1)%p%nAtoms
    Centers(3,I) = SETTING%MOLECULE(1)%p%ATOM(I)%CENTER(3)
 ENDDO
 end subroutine getAtomicCenters
+
+!> \brief Dump the Density matrix to disk in Turbomole format for Gimic
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine DumpMatrixToDiskGIMIC(ls,D,Filename)
+  implicit none
+  type(lsitem) :: ls
+  type(matrix),intent(in) :: D
+  character(len=7)        :: Filename
+  !
+  real(realk),pointer     :: CAODENS(:,:),TMP(:,:)
+  integer :: dens_lun,i,j
+  !
+  call mem_alloc(TMP,D%nrow,D%ncol)
+  call mat_to_full(D, 1.0E0_realk, TMP)
+  call mem_alloc(CAODENS,D%nrow,D%ncol)
+  !Reorder to Turbomole Format
+  call TurboMoleReorderMatrix(ls%input%BASIS,ls%input%MOLECULE,D%nrow,TMP,CAODENS)
+  call mem_dealloc(TMP)
+  dens_lun=-1
+  call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','FORMATTED')
+  do j=1,D%ncol
+     !Scale off diagonal elements with 2.0
+     do i=1,j-1
+        WRITE(dens_lun,*) 2.0E0_realk*CAODENS(i,j)
+     enddo
+     !Diagonal elements  (Scale up with 2.0)
+     WRITE(dens_lun,*) 2.0E0_realk*CAODENS(j,j)
+     !Scale off diagonal elements with 2.0
+     do i=j+1,D%nrow
+        WRITE(dens_lun,*) 2.0E0_realk*CAODENS(i,j)
+     enddo
+  enddo
+  WRITE(dens_lun,*) "" 
+  call lsclose(dens_lun,'KEEP')
+  call mem_dealloc(CAODENS)
+end subroutine DumpMatrixToDiskGIMIC
+
+!> \brief Dump the perturbed density matrix to disk in Turbomole format for Gimic
+!> \author
+!> \date 2016
+subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
+  implicit none
+  type(lsitem) :: ls
+  type(matrix) :: Dx
+  character(len=8)        :: Filename
+  !
+  TYPE(BASISINFO)    :: BASIS
+  !type(matrix) :: TMP
+  !real(realk),ALLOCATABLE :: TMP(:,:)
+  real(realk),pointer     :: XCAODENS(:,:),TMP(:,:)
+  integer :: dens_lun,i,j, icoor
+  !
+  
+  call mem_alloc(TMP,Dx%nrow,Dx%ncol)
+  call mat_to_full(DX, 1.0E0_realk, TMP)
+  call mem_alloc(XCAODENS,Dx%nrow,Dx%ncol)
+  !ALLOCATE(TMP(Dx%nrow,Dx%ncol))
+  write(*,*) "full"
+  !call mat_to_full(Dx, 1.0E0_realk, TMP)
+  write(*,*) "XCAODENS alloc"
+  write(*,*) Dx%nrow
+  write(*,*) Dx%ncol
+  ! call mem_alloc(XCAODENS,Dx%nrow,Dx%ncol)
+  !enddo
+  !Reorder to Turbomole Format
+  !do icoor=1,3
+  write(*,*) "test1"
+  
+  Write(*,*) "LABELindex", BASIS%BINFO(1)%Labelindex
+  call TurboMoleReorderMatrix(ls%input%BASIS,ls%input%MOLECULE,Dx%nrow,TMP,XCAODENS)
+  
+  !call mem_dealloc(TMP)
+  dens_lun=-1
+  call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','FORMATTED','APPEND')
+  write(*,*) "test2"
+  do j=1,Dx%ncol
+     !Scale off diagonal elements with 2.0
+     do i=1,j-1
+        WRITE(dens_lun,*) -4.0E0_realk*XCAODENS(i,j)
+     enddo
+     !Diagonal elements  (Scale up with 2.0)
+     WRITE(dens_lun,*) -4.0E0_realk*XCAODENS(j,j)
+     !Scale off diagonal elements with 2.0
+     do i=j+1,Dx%nrow
+        WRITE(dens_lun,*) -4.0E0_realk*XCAODENS(i,j)
+     enddo
+  enddo
+  WRITE(dens_lun,*) "" 
+  call lsclose(dens_lun,'KEEP')
+  call mem_dealloc(XCAODENS)
+  DEALLOCATE(TMP)
+end subroutine DumpDxMatrixToDiskGIMIC
+!> \brief Reorder Matrix to Turbomole format for Gimic
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine TurboMoleReorderMatrix(BASIS,MOLECULE,n,MATIN,MATOUT)
+implicit none
+TYPE(MOLECULEINFO) :: MOLECULE
+TYPE(BASISINFO)    :: BASIS
+integer :: n
+real(realk),intent(in) :: MATIN(n,n)
+real(realk),intent(inout) :: MATOUT(n,n)
+!
+integer :: nOrbsAng(maxAOangmom)
+integer :: Offset(maxAOangmom),iiOrb
+integer :: iOrbindex(n),iOrb,nOrbComp
+integer :: MaxAngmom,R,I,ii,icharge,itype1,iang,norb,jj
+!The D functions in dalton and turbomole comes in different order
+!so does F,G,H,.. 
+integer :: Dalton2Turbo(21,3:6)
+!The D ordering 
+integer :: Dalton2TurboD(6)
+DATA Dalton2TurboD /1,4,5,2,6,3/
+!The F ordering 
+integer :: Dalton2TurboF(10)
+DATA Dalton2TurboF /1,4,5,6,10,8,2,7,9,3/
+
+!Fixed/correct order upto F
+!The G ordering 
+integer :: Dalton2TurboG(15)
+!DATA Dalton2TurboG /1,11,15,2,3,7,12,10,14,4,6,13,5,8,9/
+
+
+DATA Dalton2TurboG /1,4,5,10,13,11,6,14,15,8,2,7,12,9,3/
+
+!The H ordering 
+integer :: Dalton2TurboH(21)
+DATA Dalton2TurboH /1,16,21,2,3,11,17,15,20,4,6,7,18,10,19,5,12,14,8,9,13/
+
+!D functions to Turbolmole ordering
+do I=1,6
+   Dalton2Turbo(I,3) = Dalton2TurboD(I)
+enddo
+!F functions to Turbolmole ordering
+do I=1,10
+   Dalton2Turbo(I,4) = Dalton2TurboF(I)
+enddo
+!G functions to Turbolmole ordering
+do I=1,15
+   Dalton2Turbo(I,5) = Dalton2TurboG(I)
+enddo
+!H functions to Turbolmole ordering
+do I=1,21
+   Dalton2Turbo(I,6) = Dalton2TurboH(I)
+enddo
+!ASSUMES NO GCBASIS
+
+!print*,'MAT IN'
+!call ls_output(MATIN,1,n,1,n,n,n,1,6)
+
+!R = Label index is the related to how Basis Info is used/saved 
+R = BASIS%BINFO(REGBASPARAM)%Labelindex
+!Determine number of S orbitals, number of P orbitals, ..
+nOrbsAng = 0 
+IF(R .EQ. 0)THEN
+   !Loop over atoms 
+   DO I=1,MOLECULE%Natoms
+      !If the atom is a Phantom atom it has basis functions but no charge
+      IF(MOLECULE%ATOM(I)%phantom)call lsquit('.GIMIC and phantom atoms not tested ',-1)
+      !Charge of atom
+      ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
+      !Itype is the index in the Basis structure
+      ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         !number of orbital shells for the given angular momentum 
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         !number of orbital coefficients 1 for S, 3 for P, 5/6 for D, ...
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            !Using spherical harmonic basis functions 1,3,5,...
+            nOrbComp = 2*iAng-1
+         ELSE
+            !Using cartesian functions 1,3,6,..
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         !total number of orbitals for this angular momentum  
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ELSE
+   DO I=1,MOLECULE%Natoms
+      IF(MOLECULE%ATOM(I)%phantom)call lsquit('.GIMIC and phantom atoms not tested ',-1)
+      ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         !number of orbital shells for the given angular momentum 
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         !number of orbital coefficients 1 for S, 3 for P, 5/6 for D, ...
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            !Using spherical harmonic basis functions 1,3,5,...
+            nOrbComp = 2*iAng-1
+         ELSE
+            !Using cartesian functions 1,3,6,..
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         !total number of orbitals for this angular momentum  
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ENDIF
+!Determine maximum angular momentum in the basis set. 
+MaxAngmom=0
+do iAng=1,maxAOangmom
+   IF(nOrbsAng(iAng).GT.0)MaxAngmom=iAng
+enddo
+!Turbomole wants all S functions first then P functions, etc
+!so here we determine where the P functions starts, where D functions starts, ...
+Offset(1)=0
+do iAng=2,MaxAngmom
+   Offset(iAng) = Offset(iAng-1) + nOrbsAng(iAng-1)
+enddo
+
+!Determine location in Turbomole array
+ii=0 
+nOrbsAng = 0 
+IF(R .EQ. 0)THEN
+   DO I=1,MOLECULE%Natoms
+      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
+      ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            nOrbComp = 2*iAng-1
+         ELSE
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         !loop over the orbitals and find the corresponding location in Turbmole ordering
+
+         IF(iAng.LT.3)THEN !S,P functions
+            DO iOrb = 1,nOrb*nOrbComp
+               ii = ii + 1 !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+               iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
+            ENDDO
+         ELSEIF(iAng.GT.6)THEN 
+           call lsquit('Option not tested, higher than H functions ',-1)
+         ELSEIF(iAng.GE.3)THEN !D or higher functions
+            IF(.NOT.BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+               DO iiOrb = 1,nOrb
+                  DO iOrb = 1,nOrbComp
+                     !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+                     ii = ii + 1 
+                     iOrbindex(ii) =Offset(iAng)+nOrbsAng(iAng)+Dalton2Turbo(iOrb,iAng)+(iiOrb-1)*nOrbComp
+                  ENDDO
+               ENDDO
+            ELSE               
+               call lsquit('Option not tested',-1)
+            ENDIF
+         ENDIF
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ELSE
+   DO I=1,MOLECULE%Natoms
+      IF(MOLECULE%ATOM(I)%phantom)CYCLE
+      ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
+         IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+            nOrbComp = 2*iAng-1
+         ELSE
+            nOrbComp = iAng*(iAng+1)/2
+         ENDIF
+         nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
+         !loop over the orbitals and find the corresponding location in Turbmole ordering
+
+         IF(iAng.LT.3)THEN !S,P functions
+            DO iOrb = 1,nOrb*nOrbComp
+               ii = ii + 1 !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+               iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
+            ENDDO
+         ELSEIF(iAng.GT.6)THEN 
+           call lsquit('Option not tested, higher than H functions ',-1)
+         ELSEIF(iAng.GE.3)THEN !D or higher functions
+            IF(.NOT.BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
+               DO iiOrb = 1,nOrb
+                  DO iOrb = 1,nOrbComp
+                     !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
+                     ii = ii + 1 
+                     iOrbindex(ii) =Offset(iAng)+nOrbsAng(iAng)+Dalton2Turbo(iOrb,iAng)+(iiOrb-1)*nOrbComp
+                  ENDDO
+               ENDDO
+            ELSE               
+               call lsquit('Option not tested',-1)
+            ENDIF
+         ENDIF
+         nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
+      ENDDO
+   ENDDO
+ENDIF
+
+DO jj=1,n
+   DO ii=1,n
+      MATOUT(iOrbindex(ii),iOrbindex(jj)) = MATIN(ii,jj)
+   ENDDO
+ENDDO
+
+!print*,'MAT OUT'
+!call ls_output(MATOUT,1,n,1,n,n,n,1,6)
+
+end subroutine TurboMoleReorderMatrix
 
 END MODULE TYPEDEF
 

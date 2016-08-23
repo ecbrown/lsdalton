@@ -37,8 +37,8 @@ SUBROUTINE linsolv_df(calpha,rhs,basisType,oper,naux,ndmat,SETTING,LUPRI,LUERR)
 implicit none
 TYPE(LSSETTING)          :: SETTING
 INTEGER                  :: LUPRI,LUERR,naux,ndmat
-real(realk)              :: calpha(naux*ndmat)
-real(realk)              :: rhs(naux*ndmat)
+real(realk),intent(inout):: calpha(naux*ndmat)
+real(realk),intent(in)   :: rhs(naux*ndmat)
 integer                  :: basisType,oper
 TYPE(MATRIX),target      :: alphabeta2
 TYPE(MATRIXP)            :: Intmat(1)

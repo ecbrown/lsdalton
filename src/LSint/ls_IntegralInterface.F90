@@ -1488,18 +1488,31 @@ CASE(MagGradSpec)
    INT_INPUT%sameODs  = .FALSE.
    INT_INPUT%AddToIntegral = .TRUE.
    INT_INPUT%DO_GRADIENT = .TRUE.
-CASE(MagDerivLSpec) 
+CASE(MagDerivLSpec)
    dograd = .false.
    IF(Oper.EQ.OverlapOperator)THEN
-      INT_INPUT%LinComCarmomType=2
-      !magnetic derivative integrals is a special case of integrals
-      !which can be written as a linear combination of carmom integrals
-      INT_INPUT%operator = CarmomOperator
-      INT_INPUT%nCartesianMomentComp = 4
-      INT_INPUT%CMorder = 1
-      INT_INPUT%sameLHSAOs  = .FALSE.
-      INT_INPUT%sameODs  = .FALSE.
-      INT_INPUT%AddToIntegral = .TRUE.
+      IF (getint) THEN  !ls_getIntegrals
+         INT_INPUT%LinComCarmomType=2
+         !magnetic derivative integrals is a special case of integrals
+         !which can be written as a linear combination of carmom integrals
+         INT_INPUT%operator = CarmomOperator
+         INT_INPUT%nCartesianMomentComp = 4
+         INT_INPUT%CMorder = 1
+         INT_INPUT%sameLHSAOs  = .FALSE.
+         INT_INPUT%sameODs  = .FALSE.
+         INT_INPUT%AddToIntegral = .TRUE.
+      ELSE            !ls_get_coulomb_mat,ls_get_exchange_mat1
+         ! we do the derivative on the LHS 
+         INT_INPUT%magderOrderP  = 1
+         INT_INPUT%magderOrderQ  = 0
+         INT_INPUT%NMAGDERIVCOMPP = 3
+         INT_INPUT%NMAGDERIVCOMPQ = 1
+         INT_INPUT%HermiteEcoeff = .FALSE.
+         INT_INPUT%MAGDERIVORDER = 1
+         INT_INPUT%doMagScreen=.TRUE.
+         INT_INPUT%sameODs  = .FALSE.
+         INT_INPUT%AddToIntegral = .TRUE.
+      ENDIF
    ELSE
       ! we do the derivative on the LHS 
       INT_INPUT%magderOrderP  = 1

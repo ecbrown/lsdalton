@@ -268,7 +268,7 @@ LVALUE=0
 MVALUE=0
 NVALUE=0
 DO SHELLANGMOMA=1,BAS%MAXANGMOM
-   KCKTA = SHELLANGMOMA*(SHELLANGMOMA+1)/2
+   KCKTA = SHELLANGMOMA*(SHELLANGMOMA+1)/2 !Cartesian Comp
    IJ=0
    DO I = 1,KCKTA
       DO J = 1,I
@@ -479,7 +479,7 @@ ELSE
    WORKLENGTH2 = maxNactBAST*maxNactBAST+maxNactBAST+2*MIN(myBoxMemRequirement,MXBLLEN*maxNactBAST)
 ENDIF
 IF (NDER.GT. 0) THEN !Used in BLGETGA1
-   maxKCKTA = maxangmom*(maxangmom+1)/2
+   maxKCKTA = maxangmom*(maxangmom+1)/2 
    WORKLENGTH2 = MAX(WORKLENGTH2,(9+4*maxKCKTA)*MXBLLEN+maxNactBAST)
 ENDIF
 IF(WORKLENGTH.EQ.0)THEN
@@ -889,11 +889,16 @@ DO IBL = 1, NBLCNT
          END IF
       END IF
       IF (DOLND) THEN
-         CALL II_BLGETGB1(NVCLEN,NactBAS,IADR,KHKTA,GAO(:,:,1),PA,&
+         IF(Spherical)THEN
+            W26 =  KHKTA
+         ELSE
+            W26 =  KCKTA
+         ENDIF
+         CALL II_BLGETGB1(NVCLEN,NactBAS,IADR,W26,GAO(:,:,1),PA,&
          &              GAO(:,:,NSOB),GAO(:,:,NSOB+1),GAO(:,:,NSOB+2))
          IF (DOGGA) THEN
             DO I = 1, 3
-               CALL II_BLGETGB1(NVCLEN,NactBAS,IADR,KHKTA,GAO(:,:,1+I),PA,&
+               CALL II_BLGETGB1(NVCLEN,NactBAS,IADR,W26,GAO(:,:,1+I),PA,&
                & GAO(:,:,NSOB+2+I),GAO(:,:,NSOB+5+I),GAO(:,:,NSOB+8+I))
             END DO
          END IF

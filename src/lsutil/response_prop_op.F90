@@ -80,7 +80,6 @@ Contains
     implicit none
     type(NMRinputItem),intent(inout)       :: NMRinput
     NMRinput%SolveNMRResponseSimultan = .FALSE.
-    NMRinput%CalcDFJcont = .TRUE.
     NMRinput%PrintAll = .FALSE.
   end subroutine NMRinputitem_set_default_config
 
