@@ -19,7 +19,10 @@ module dec_main_mod
   use Matrix_util!, only: get_AO_gradient
   use configurationType
   use background_buffer_module
-
+#ifdef VAR_MPI
+  use lsmpi_param,only: MPI_COMM_LSDALTON
+  use lsmpi_op
+#endif
   !> F12routines
   !use f12_routines_module
   
@@ -94,11 +97,6 @@ contains
     ! Delete molecule structure
     call molecule_finalize(molecule,.true.)
 
-    ! Deallocate BackGround Buffer
-    IF(mem_is_background_buf_init())THEN
-       call mem_free_background_alloc()
-    ENDIF
-
   end subroutine dec_main_prog_input
 
   subroutine SCFgradError(gradnorm)
@@ -154,10 +152,6 @@ contains
     IF(.NOT.DECinfo%NoDensity)THEN
        call mat_free(D)
     ENDIF
-    ! Deallocate BackGround Buffer
-    IF(mem_is_background_buf_init())THEN
-       call mem_free_background_alloc()
-    ENDIF
 
   end subroutine dec_main_prog_file
 
@@ -184,12 +178,25 @@ contains
     real(realk) :: tcpu1, twall1, tcpu2, twall2, EHF,Ecorr,Eerr,ES2
     real(realk) :: molgrad(3,Molecule%natoms)  
     integer :: funit 
+    integer(kind=8) :: bytes_to_alloc
      
 
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)    
 
     ! Set DEC memory
     call get_memory_for_dec_calculation()
+
+#ifdef VAR_MPI
+    IF(DECinfo%use_bg_buffer)THEN
+       IF(.NOT.mem_is_background_buf_init())THEN
+          !Allocate the Background buffer. We allocate one huge chunk of memory
+          !that we use in a standard fortran77 workarrat fashion to avoid 
+          !defragmentation
+          bytes_to_alloc = int(DECinfo%bg_memory*(1024.0**3), kind=8)
+          call mem_init_background_alloc_all_nodes(MPI_COMM_LSDALTON,bytes_to_alloc)
+       ENDIF
+    ENDIF
+#endif
 
     ! Perform SNOOP calculation and skip DEC calculation
     ! (at some point SNOOP and DEC might be merged)
@@ -291,6 +298,13 @@ contains
          'Job finished   : Date: ',values(3),'/',values(2),'/',values(1), &
          '   Time: ',values(5),':',values(6),':',values(7)
 
+#ifdef VAR_MPI
+    IF(DECinfo%use_bg_buffer)THEN
+       !Deallocate the Background buffer
+       call mem_free_background_alloc_all_nodes(MPI_COMM_LSDALTON)
+    ENDIF
+#endif
+
     write(DECinfo%output,*)
     write(DECinfo%output,*)
     write(DECinfo%output,'(/,4X,a)') '============================================================================='
@@ -301,7 +315,7 @@ contains
     end if
     write(DECinfo%output,'(4X,a,/)') '============================================================================='
     write(DECinfo%output,*)
-    write(DECinfo%output,*)
+    write(DECinfo%output,*)    
 
   end subroutine dec_main_prog
 
