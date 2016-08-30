@@ -3069,31 +3069,31 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
            print *,"NSS", NSS
 
-            h => tensor_get_data_ptr(t1(nSS))
-            t1p(1:nv,1:no) => h
+!            h => tensor_get_data_ptr(t1(nSS))
+!            t1p(1:nv,1:no) => h
 
-   h => tensor_get_data_ptr(t2(nSS))
-   t2p(1:nv,1:no,1:nv,1:no) => h
+!   h => tensor_get_data_ptr(t2(nSS))
+!   t2p(1:nv,1:no,1:nv,1:no) => h
 
-            do a=1, nv
-               do i=1, no
-                  if(abs(t1p(a,i))>1E-10)then
-          !           print *, "t1p(a,i) ...................................", a, i, t1p(a,i)
-                  endif
-               enddo
-            enddo
+!            do a=1, nv
+!               do i=1, no
+!                  if(abs(t1p(a,i))>1E-10)then
+!          !           print *, "t1p(a,i) ...................................", a, i, t1p(a,i)
+!                  endif
+!               enddo
+!            enddo
 
-   do a=1, nv
-      do i=1, no
-         do bi=1, nv
-            do j=1, no
-               if(abs(t2p(a,i,bi,j))>1E-10) then
-           !       print *, "t2p(a,i,b,j)", a, i, bi, j, t2p(a,i,bi,j)
-               endif
-            enddo
-         enddo
-      enddo
-   enddo
+!   do a=1, nv
+!      do i=1, no
+!         do bi=1, nv
+!            do j=1, no
+!               if(abs(t2p(a,i,bi,j))>1E-10) then
+!           !       print *, "t2p(a,i,b,j)", a, i, bi, j, t2p(a,i,bi,j)
+!               endif
+!            enddo
+!         enddo
+!      enddo
+!   enddo
 
 
          ! Check for the convergence

@@ -31,6 +31,6 @@ f.add(string = 'CCSD-RIF12 CORRECTION TO ENERGY',
 
 f.add(string = 'Allocated memory (TOTAL)')
 
-test.run(['fullrimp2f12.dal'], ['H2O.mol'], {'out': f})
+test.run(['fullccsd_noniter_rif12.dal'], ['H2O.mol'], {'out': f})
 
 sys.exit(test.return_code)
