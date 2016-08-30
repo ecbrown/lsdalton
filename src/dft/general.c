@@ -161,7 +161,7 @@ FSYM(dftaddfunc)(const char* line, real *hfweight)
   len=1024;
   /* set the functional code printf function and HF weight setting
      functions to the dalton version that appends the output to the
-     DALTON.OUT file. */
+     LSDALTON.OUT file. */
   for(i=len-1; i>=0 && isspace((integer)line[i]); i--)
     ;
   if(DftConfAddString) free(DftConfAddString);

@@ -739,7 +739,6 @@ contains
         DECinfo%full_molecular_cc = .true.
         DECinfo%do_lofex = .false.
         DECinfo%use_singles=.true. 
-        DECinfo%NO_MO_CCSD  = .true.
         DECinfo%ccmodel = MODEL_RICCS
         DECinfo%ccresp%save_vectors = .false.
         DECinfo%lofex%save_ao_vectors = .true.

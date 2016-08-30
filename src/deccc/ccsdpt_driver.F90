@@ -127,12 +127,6 @@ contains
 
     ! some quit statements
     if (nocc .gt. nvirt) call lsquit('CCSD(T) with nocc .gt. nvirt has not been implemented...',DECinfo%output)
-    if (print_frags .and. DECinfo%pt_hack) call lsquit('print_frags .and. .PT_HACK is not allowed...',DECinfo%output) 
-    if (print_frags .and. DECinfo%pt_single_prec) &
-                     & call lsquit('print_frags .and. .PT_SINGLE_PREC is not allowed...',DECinfo%output)
-#ifndef VAR_REAL_SP
-    if (DECinfo%pt_single_prec) call lsquit('.PT_SINGLE_PREC only works for single prec. builds! re-compile...',DECinfo%output)
-#endif
 
     master = .true.
     nodtotal = 1
@@ -210,41 +204,22 @@ contains
       call tensor_init(C_can_occ  ,occAO , bg=use_bg )
       call tensor_init(C_can_virt ,virtAO, bg=use_bg )
 
-      if (.not. DECinfo%pt_hack) then
+      call get_canonical_integral_transformation_matrices(nocc,nvirt,nbasis,ppfock,qqfock,Co,Cv,&
+                         & C_can_occ%p%p,C_can_virt%p%p,Uocc%p%p,Uvirt%p%p,eivalocc,eivalvirt)
 
-         call get_canonical_integral_transformation_matrices(nocc,nvirt,nbasis,ppfock,qqfock,Co,Cv,&
-                            & C_can_occ%p%p,C_can_virt%p%p,Uocc%p%p,Uvirt%p%p,eivalocc,eivalvirt)
+      if (.not. print_frags) then         
 
-         if (.not. print_frags) then         
+         if (abc) then
 
-            ! PETT: Why is there an if/else statement where you do the same
-            ! thing under both conditions??????????????????????????????????
-            if (abc) then
-   
-               call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
-               !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
-   
-            else
-   
-               call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
-               !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
-   
-            endif
+            call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
+            !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
+
+         else
+
+            call local_can_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
+            !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles], [[2,1]], [[1,1]], 2, 1,bg=use_bg)
 
          endif
-
-      else
-
-         call tensor_random(C_can_occ)
-         call tensor_scale(C_can_occ,1.0E-2_realk)
-         call tensor_random(C_can_virt)
-         call tensor_scale(C_can_virt,1.0E-2_realk)
-         call random_seed()
-         call random_number(eivalocc)
-         call dscal(nocc,-1.0E-2_realk,eivalocc,1)
-         call random_seed()
-         call random_number(eivalvirt)
-         call dscal(nvirt,1.0E-2_realk,eivalvirt,1)
 
       endif
 
@@ -254,13 +229,6 @@ contains
       call tensor_init(C_can_virt ,virtAO, bg=use_bg )
 
     endif
-
-!#ifdef VAR_MPI
-!      call tensor_minit(Uo,[nocc,nocc],2,local=.false.,atype="TDPD")
-!      call tensor_minit(Uv,[nvirt,nvirt],2,local=.false.,atype="TDPD")
-!      call tensor_convert(Uocc%val,Uo)
-!      call tensor_convert(Uvirt%val,Uv)
-!#endif
 
 #ifdef VAR_MPI
     call time_start_phase(PHASE_COMM)
@@ -321,8 +289,6 @@ contains
        call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
        call ls_mpi_buffer(eivalocc,nocc,infpar%master)
        call ls_mpi_buffer(eivalvirt,nvirt,infpar%master)
-       ! Pett: do not do this! there are other possibilities to copy a tensor,
-       ! e.g. allocate it as a DenseReplicatedTensor
        call ls_mpi_buffer(C_can_occ%p%p,nbasis*nocc,infpar%master)
        call ls_mpi_buffer(C_can_virt%p%p,nbasis*nvirt,infpar%master)
        call ls_mpi_buffer(ijk_nbuffs,infpar%master)
@@ -356,20 +322,6 @@ contains
 
     endif
 
-    if (DECinfo%PL .gt. 2) then
-#ifdef VAR_MPI
-       call print_norm(ccsd_doubles," NORM(ccsd)   :",print_=(infpar%lg_mynum==0))
-       call print_norm(vovo," NORM(vovo)   :",print_=(infpar%lg_mynum==0))
-       call print_norm(ovoo," NORM(ovoo)   :",print_=(infpar%lg_mynum==0))
-       call print_norm(vvvo," NORM(vvvo)   :",print_=(infpar%lg_mynum==0))
-#else
-       call print_norm(ccsd_doubles," NORM(ccsd)   :")
-       call print_norm(vovo," NORM(vovo)   :")
-       call print_norm(ovoo," NORM(ovoo)   :")
-       call print_norm(vvvo," NORM(vvvo)   :")
-#endif
-    endif
-
     write(DECinfo%output,*) ''
     write(DECinfo%output,*) ''
     write(DECinfo%output,*) '=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*='
@@ -384,23 +336,6 @@ contains
     ! ********************************
     ! begin actual triples calculation
     ! ********************************
-
-    ! in all comments in the below, we employ the notation of eqs. (14.6.60) [with (i,j,k)/(a,c,d)]
-    ! and (14.6.64).
-
-    ! objective is three-fold:
-    ! 1) calculate triples amplitudes, collect in array3 structures, trip_*** [canonical basis]
-    ! 2) calculate ^{*}T^{a}_{i} and ^{*}T^{ab}_{ij} amplitudes in array2 and array4 structures, 
-    !    ccsdpt_singles and ccsdpt_doubles [canonical basis]
-    ! 3) transform ccsd_doubles, ccsdpt_singles and ccsdpt_doubles into local basis [local basis]
-
-    ! *****************************************************
-    ! ***************** trip generation *******************
-    ! *****************************************************
-
-    !************************************************************!
-    ! here: the main (t) loop: this is where the magic happens! !
-    !************************************************************!
 
 #ifdef VAR_MPI
 
@@ -440,57 +375,22 @@ contains
 
              if (nodtotal .gt. 1) then
 
-                if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-                   call sp_abc_loop_par(nocc,nvirt,ooov%p%p,vovo,vovv,ccsd_doubles,&
-                                   & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-                else
-
-                   call abc_loop_par(nocc,nvirt,ooov%p%p,vovo,vovv,ccsd_doubles,&
-                                   & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-                endif
+                call abc_loop_par(nocc,nvirt,ooov%p%p,vovo,vovv,ccsd_doubles,&
+                                & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
+                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
              else
 
-                if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-                   call sp_abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-                else
-
-                   call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-                endif
+                call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                                & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
              endif
 
           else
 
-             if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-                call sp_abc_loop_par(nocc,nvirt,ooov%p%p,vovo_in,vovv,ccsd_doubles_in,&
-                                & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-             else
-
-                call abc_loop_par(nocc,nvirt,ooov%p%p,vovo_in,vovv,ccsd_doubles_in,&
-                                & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-             endif
+             call abc_loop_par(nocc,nvirt,ooov%p%p,vovo_in,vovv,ccsd_doubles_in,&
+                             & eivalocc,eivalvirt,nodtotal,abc_nbuffs,abc_tile_size,&
+                             & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
           endif
 
@@ -530,57 +430,22 @@ contains
 
              if (nodtotal .gt. 1) then
 
-                if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-                   call sp_ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo,vvvo,ccsd_doubles,&
-                                   & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-                else
-
-                   call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo,vvvo,ccsd_doubles,&
-                                   & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                   & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-                endif
+                call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo,vvvo,ccsd_doubles,&
+                                & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
+                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
              else
 
-                if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-                   call sp_ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-                else
-
-                   call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
-                                   & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-                endif
+                call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                                & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
              endif
 
           else
 
-             if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-                call sp_ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo_in,vvvo,ccsd_doubles_in,&
-                                & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-             else
-
-                call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo_in,vvvo,ccsd_doubles_in,&
-                                & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
-                                & e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-             endif
+             call ijk_loop_par(nocc,nvirt,ovoo%p%p,vovo_in,vvvo,ccsd_doubles_in,&
+                             & eivalocc,eivalvirt,nodtotal,ijk_nbuffs,ijk_tile_size,&
+                             & e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
           endif   
 
@@ -602,19 +467,8 @@ contains
 
        else
 
-          if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-             call sp_abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-          else
-
-             call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-          endif
+          call abc_loop_ser(nocc,nvirt,ooov%p%p,vovo%p%p,vovv%p%p,ccsd_doubles%p%p,&
+                          & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
        endif
 
@@ -628,19 +482,8 @@ contains
    
        else
 
-          if (DECinfo%pt_single_prec) then
-
-#ifdef VAR_REAL_SP
-             call sp_ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-#endif
-
-          else
-
-             call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
-                             & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
-
-          endif
+          call ijk_loop_ser(nocc,nvirt,ovoo%p%p,vovo%p%p,vvvo%p%p,ccsd_doubles%p%p,&
+                          & eivalocc,eivalvirt,e4=e4,e5=e5,t1=ccsd_singles%p%p)
 
        endif
 
@@ -742,19 +585,15 @@ contains
 
     else
 
-       if (.not. DECinfo%pt_hack) then
+       if (abc) then
 
-          if (abc) then
-  
-             !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[1,2]], [[2,2]], 2, 1,bg=use_bg)
-             call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
-   
-          else
-   
-             !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[2,1]], [[2,2]], 2, 1,bg=use_bg)
-             call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
-   
-          endif
+          !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[1,2]], [[2,2]], 2, 1,bg=use_bg)
+          call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,ov=ccsd_singles%p%p)
+
+       else
+
+          !call tensor_transform_basis([Uocc,Uvirt],2, [ccsd_singles],[[2,1]], [[2,2]], 2, 1,bg=use_bg)
+          call can_local_trans(nocc,nvirt,nbasis,Uocc%p%p,Uvirt%p%p,vo=ccsd_singles%p%p)
 
        endif
 
@@ -771,198 +610,6 @@ contains
     if (master) call LSTIMER('CCSDPT_DRIVER (TOTAL)',tcpu,twall,DECinfo%output,FORCEPRINT=.true.)
 
   end subroutine ccsdpt_driver
-
-
-  !> \brief: transform ccsd doubles from local to canonical basis
-  !> \author: Janus Juul Eriksen
-  !> \date: september 2012
-  !> \param: ccsd_t2, no and nv are nocc and nvirt, respectively, and U_occ and U_virt
-  !          are unitary matrices from local --> canonical basis
-  !subroutine ccsdpt_local_can_trans(ccsd_t2_arr,no,nv,U_occ,U_virt)
-
-  !  implicit none
-  !  !> ccsd doubles
-  !  type(tensor), intent(inout) :: ccsd_t2_arr
-  !  !> unitary transformation matrices
-  !  type(array2), intent(inout) :: U_occ, U_virt
-  !  !> integers
-  !  integer, intent(in) :: no, nv
-  !  !> temp array4 structures
-  !  type(array4) :: tmp1, tmp2
-  !  type(array4) :: ccsd_t2
-
-  !  !FIXME: THIS IS A CRAPPY HACK, USING A LOT OF MEMORY
-  !  ccsd_t2       = array4_init(ccsd_t2_arr%dims)
-  !  ccsd_t2%val   = ccsd_t2_arr%elm4
-  !  call deassoc_ptr_arr(ccsd_t2_arr) 
-
-  !  ! (a,i,b,j) are local basis indices and (A,I,B,J) refer to the canonical basis.
-  !  ! we want to carry out the transformation:
-  !  ! T^{AB}_{IJ} = sum_{aibj} U_{aA} U_{iI} U_{bB} U_{jJ} T^{ab}_{ij}
-
-  !  ! 1. Init temporary arrays, dims = aiai
-  !  tmp1 = array4_init_standard([nv,no,nv,no])
-
-  !  ! 2. 1st index: doub_ampl(a,i,b,j) --> tmp1(A,i,b,j)
-  !  call array4_contract1(ccsd_t2,U_virt,tmp1,.true.)
-  !  call array4_free(ccsd_t2)
-
-  !  ! 3. 2nd index: tmp1(A,i,b,j) --> tmp1(i,A,b,j) --> tmp2(I,A,b,j)
-  !  call array4_reorder(tmp1,[2,1,3,4])
-  !  tmp2 = array4_init_standard([no,nv,nv,no])
-  !  call array4_contract1(tmp1,U_occ,tmp2,.true.)
-  !  call array4_free(tmp1)
-
-  !  ! 4. 3rd index: tmp2(I,A,b,j) --> tmp2(j,b,A,I) --> tmp1(J,b,A,I)
-  !  call array4_reorder(tmp2,[4,3,2,1])
-  !  tmp1 = array4_init_standard([no,nv,nv,no])
-  !  call array4_contract1(tmp2,U_occ,tmp1,.true.)
-  !  call array4_free(tmp2)
-
-  !  ! 5. 4th index: tmp1(J,b,A,I) --> tmp1(b,J,A,I) --> doub_ampl(B,J,A,I) = doub_ampl(A,I,B,J)
-  !  call array4_reorder(tmp1,[2,1,3,4])
-  !  ccsd_t2 = array4_init_standard([nv,no,nv,no])
-  !  call array4_contract1(tmp1,U_virt,ccsd_t2,.true.)
-  !  call array4_free(tmp1)
-
-  !  ccsd_t2_arr%dims = ccsd_t2%dims        
-  !  call assoc_ptr_arr(ccsd_t2_arr) 
-  !  ccsd_t2_arr%elm4 = ccsd_t2%val  
-  !  call array4_free(ccsd_t2)
-
-  !end subroutine ccsdpt_local_can_trans
-
-
-  !> \brief: transform ccsd_doubles, ccsdpt_singles and ccsdpt_doubles from canonical to local basis
-  !> \author: Janus Juul Eriksen
-  !> \date: september 2012
-  !> \param: ccsd_t2, ccsdpt_t1, ccsdpt_t2, no and nv are nocc and nvirt, respectively, 
-  !<         and U_occ and U_virt are unitary matrices from canonical --> local basis
-  !subroutine ccsdpt_can_local_trans(ccsd_t2_arr,ccsdpt_t1_arr,ccsdpt_t2_arr,no,nv,U_occ,U_virt)
-
-  !  implicit none
-  !  !> ccsdpt_singles
-  !  type(tensor), intent(inout) :: ccsdpt_t1_arr
-  !  !> ccsd_doubles and ccsdpt_doubles
-  !  type(tensor), intent(inout) :: ccsd_t2_arr, ccsdpt_t2_arr
-  !  !> unitary transformation matrices
-  !  type(array2), intent(inout) :: U_occ, U_virt
-  !  !> integers
-  !  integer, intent(in) :: no, nv
-  !  !> temp array2 and array4 structures
-  !  type(array2) :: tmp0
-  !  type(array4) :: tmp1, tmp2, tmp3, tmp4
-  !  type(array2) :: ccsdpt_t1
-  !  type(array4) :: ccsd_t2, ccsdpt_t2
-
-  !  !FIXME: THIS IS A CRAPPY HACK, USING A LOT OF MEMORY
-  !  ccsdpt_t1     = array2_init(ccsdpt_t1_arr%dims)
-  !  ccsdpt_t1%val = ccsdpt_t1_arr%elm2
-  !  ccsdpt_t2     = array4_init(ccsdpt_t2_arr%dims)
-  !  ccsdpt_t2%val = ccsdpt_t2_arr%elm4
-  !  ccsd_t2       = array4_init(ccsd_t2_arr%dims)
-  !  ccsd_t2%val   = ccsd_t2_arr%elm4
-  !  
-  !  call deassoc_ptr_arr(ccsdpt_t1_arr) 
-  !  call deassoc_ptr_arr(ccsdpt_t2_arr) 
-  !  call deassoc_ptr_arr(ccsd_t2_arr) 
-
-  !  ! (a,i,b,j) are local basis indices and (A,I,B,J) refer to the canonical basis.
-
-  !  ! 1a. init temporary array4s, tmp1 and tmp3
-  !  tmp1 = array4_init_standard([nv,nv,no,no])
-  !  tmp3 = array4_init_standard([nv,nv,no,no])
-  !  ! 1b. init temporary array2, tmp0
-  !  tmp0 = array2_init_plain([nv,no])
-
-  !  ! 2. 1st index:
-  !  ! ccsdpt_t2(A,B,I,J) --> tmp1(a,B,I,J)
-  !  ! ccsd_t2(B,A,J,I) --> tmp3(b,A,J,I)
-  !  call array4_contract1(ccsdpt_t2,U_virt,tmp1,.true.)
-  !  call array4_contract1(ccsd_t2,U_virt,tmp3,.true.)
-  !  ! ccsdpt_t1(A,I) --> tmp0(a,I)
-  !  call array2_matmul(U_virt,ccsdpt_t1,tmp0,'t','n',1.0E0_realk,0.0E0_realk)
-
-  !  ! free ccsdpt_doubles and ccsd_doubles
-  !  call array4_free(ccsdpt_t2)
-  !  call array4_free(ccsd_t2)
-
-  !  ! 3. 2nd index:
-  !  ! tmp1(a,B,I,J) --> tmp1(B,a,I,J) --> tmp2(b,a,I,J)
-  !  ! tmp3(b,A,J,I) --> tmp3(A,b,J,I) --> tmp4(a,b,J,I) 
-  !  ! tmp0(a,I) --> ccsdpt_t1(a,i)
-  !  call array4_reorder(tmp1,[2,1,3,4])
-  !  call array4_reorder(tmp3,[2,1,3,4])
-
-  !  ! init temporary array4s, tmp2 and tmp4
-  !  tmp2 = array4_init_standard([nv,nv,no,no])
-  !  tmp4 = array4_init_standard([nv,nv,no,no])
-
-  !  ! transformation time - ccsdpt_doubles and ccsd_doubles case
-  !  call array4_contract1(tmp1,U_virt,tmp2,.true.)
-  !  call array4_contract1(tmp3,U_virt,tmp4,.true.)
-  !  ! ccsdpt_singles case
-  !  call array2_matmul(tmp0,U_occ,ccsdpt_t1,'n','n',1.0E0_realk,0.0E0_realk)
-
-  !  ! free tmp1 and tmp3
-  !  call array4_free(tmp1)
-  !  call array4_free(tmp3)
-  !  ! free tmp0
-  !  call array2_free(tmp0)
-
-  !  ! 4. 3rd index:
-  !  ! tmp2(b,a,I,J) --> tmp2(J,I,a,b) --> tmp1(j,I,a,b)
-  !  ! tmp4(a,b,J,I) --> tmp4(I,J,b,a) --> tmp3(i,J,b,a)
-  !  call array4_reorder(tmp2,[4,3,2,1])
-  !  call array4_reorder(tmp4,[4,3,2,1])
-
-  !  ! init temporary array4s, tmp1 and tmp3, once again
-  !  tmp1 = array4_init_standard([no,no,nv,nv])
-  !  tmp3 = array4_init_standard([no,no,nv,nv])
-
-  !  ! transformation time
-  !  call array4_contract1(tmp2,U_occ,tmp1,.true.)
-  !  call array4_contract1(tmp4,U_occ,tmp3,.true.)
-
-  !  ! free tmp2 and tmp4
-  !  call array4_free(tmp2)
-  !  call array4_free(tmp4)
-
-  !  ! 5. 4th index:
-  !  ! tmp1(j,I,a,b) --> tmp1(I,j,a,b) --> ccsdpt_doubles(i,j,a,b)
-  !  ! tmp3(i,J,b,a) --> tmp3(J,i,b,a) --> ccsd_doubles(j,i,b,a)
-  !  call array4_reorder(tmp1,[2,1,3,4])
-  !  call array4_reorder(tmp3,[2,1,3,4])
-
-  !  ! init ccsdpt_t2 and ccsd_t2 array4s once again
-  !  ccsdpt_t2 = array4_init_standard([no,no,nv,nv])
-  !  ccsd_t2 = array4_init_standard([no,no,nv,nv])
-
-  !  ! transformation time
-  !  call array4_contract1(tmp1,U_occ,ccsdpt_t2,.true.)
-  !  call array4_contract1(tmp3,U_occ,ccsd_t2,.true.)
-
-  !  ! free tmp1 and tmp3
-  !  call array4_free(tmp1)
-  !  call array4_free(tmp3)
-
-  !  ccsdpt_t1_arr%dims    =  ccsdpt_t1%dims      
-  !  ccsdpt_t2_arr%dims    =  ccsdpt_t2%dims      
-  !  ccsd_t2_arr%dims      =  ccsd_t2%dims        
-
-  !  call assoc_ptr_arr(ccsdpt_t1_arr) 
-  !  call assoc_ptr_arr(ccsdpt_t2_arr) 
-  !  call assoc_ptr_arr(ccsd_t2_arr) 
-
-  !  ccsdpt_t1_arr%elm2 = ccsdpt_t1%val
-  !  ccsdpt_t2_arr%elm4 = ccsdpt_t2%val
-  !  ccsd_t2_arr%elm4   = ccsd_t2%val  
-
-  !  call array2_free(ccsdpt_t1)
-  !  call array4_free(ccsdpt_t2)
-  !  call array4_free(ccsd_t2)
-
-  !end subroutine ccsdpt_can_local_trans
 
 
   !> \brief: calculate E[5] contribution to fragment decnp-ccsd(t) energy correction
@@ -1296,10 +943,6 @@ contains
        energy_res_cou = 0.0E0_realk
        energy_res_exc = 0.0E0_realk
    
-       !TODO: REINTRODUCE OMP
-       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,i_eos,j,a,b,energy_tmp),&
-       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc_eos,nocc_aos,nvirt_aos,MyFragment),&
-       !OMP REDUCTION(+:energy_res_cou),REDUCTION(+:virt_contribs)
        do j=1,nocc_aos
           do i=1,nocc_eos
              i_eos = MyFragment%idxo(i)
@@ -1323,16 +966,9 @@ contains
    
           end do
        end do
-       !OMP END PARALLEL DO
-   
-       !TODO: REMOVE THIS, USE A COPY!!!!!!!
-       ! reorder from (a,b,i,j) to (a,b,j,i)
+
        call tensor_reorder(ccsd_doubles,[1,2,4,3])
    
-       !TODO: REINTRODUCE OMP
-       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(i,i_eos,j,a,b,energy_tmp),&
-       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nocc_eos,nocc_aos,nvirt_aos,MyFragment),&
-       !OMP REDUCTION(+:energy_res_exc),REDUCTION(+:virt_contribs)
        do j=1,nocc_aos
           do i=1,nocc_eos
              i_eos = MyFragment%idxo(i)
@@ -1356,7 +992,6 @@ contains
    
           end do
        end do
-       !OMP END PARALLEL DO
    
        !get total fourth--order energy contribution
        MyFragment%energies(FRAGMODEL_OCCpT4) = energy_res_cou + energy_res_exc
@@ -1394,10 +1029,6 @@ contains
        energy_res_cou = 0.0E0_realk
        energy_res_exc = 0.0E0_realk
    
-       !TODO: REINTRODUCE OMP
-       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(a,a_eos,b,i,j,energy_tmp),&
-       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nvirt_eos,nvirt_aos,nocc_aos,MyFragment),&
-       !OMP REDUCTION(+:energy_res_exc),REDUCTION(+:occ_contribs)
        do b=1,nvirt_aos
           do a=1,nvirt_eos
              a_eos = MyFragment%idxu(a)
@@ -1421,16 +1052,9 @@ contains
    
           end do
        end do
-       !OMP END PARALLEL DO
    
-       !TODO: REMOVE THE TENSOR REORDER, USE A COPY INSTEAD!
-       ! reorder form (j,i,a,b) to (i,j,a,b)
        call tensor_reorder(ccsd_doubles,[2,1,3,4])
    
-       !TODO: REINTRODUCE OMP
-       !OMP PARALLEL DO DEFAULT(NONE),PRIVATE(a,a_eos,b,i,j,energy_tmp),&
-       !OMP SHARED(ccsd_doubles,ccsdpt_doubles,nvirt_eos,nvirt_aos,nocc_aos,MyFragment),&
-       !OMP REDUCTION(+:energy_res_cou),REDUCTION(+:occ_contribs)
        do b=1,nvirt_aos
           do a=1,nvirt_eos
              a_eos = MyFragment%idxu(a)
@@ -1454,7 +1078,6 @@ contains
    
           end do
        end do
-       !OMP END PARALLEL DO
    
        !get total fourth--order energy contribution
        MyFragment%energies(FRAGMODEL_VIRTpT4) = energy_res_cou + energy_res_exc

@@ -190,7 +190,7 @@ contains
       logical :: allconv, use_singles, use_doubles
       logical :: read_file, non_linear, local, bg
 
-      integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs
+      integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs, nprev
       integer(tensor_standard_int) :: type1, type2
 
       ! For timings
@@ -345,19 +345,20 @@ contains
 
       ! LOFEX ONLY: read previous optimized excitation vectors
       ! ------------------------------------------------------
+      nprev=0
       if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
-         call lofex_read_previous_roots(no,nv,nb,b1_prev,Uo,Uv,frag)
+         call lofex_read_previous_roots(no,nv,nb,nprev,b1_prev,Uo,Uv,frag)
       end if
 
 
       ! Call solver
       ! -----------
       if (non_linear) then
-         call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+         call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
             & eival,ccmodel,mylsitem,use_doubles,pl)
       else
-         call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,Co,Cv,xv,yo, &
+         call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev,Co,Cv,xv,yo, &
             & eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem, &
             & use_doubles,pl+1,iter,non_linear=non_linear,singlescomp=singlescomp)
       end if
@@ -383,10 +384,12 @@ contains
 
          if (.not.DECinfo%lofex%track_roots) then
             ! free b1_prev
-            do i=1,size(b1_prev)
+            do i=1,nprev
                call tensor_free(b1_prev(i))
             end do
-            call mem_dealloc(b1_prev)
+            if(nprev>0) then
+               call mem_dealloc(b1_prev)
+            end if
          end if
 
       else
@@ -475,7 +478,7 @@ contains
    !> \brief  Wrapper to Davidson solver for non linear eigenvalue problems
    !> \author Pablo Baudin
    !> \date   Nov. 2015
-   subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+   subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, nprev, &
          & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
          & eival,ccmodel,mylsitem,use_doubles,pl)
 
@@ -489,6 +492,8 @@ contains
       integer, intent(in) :: nexc
       !> Size of davidson subspace
       integer, intent(inout) :: subdim
+      !> Number of previous roots to project out
+      integer, intent(in) :: nprev
       !> (pseudo)-canonical MO coefficients
       !> (in practice these are intent(in))
       type(tensor), intent(inout) :: Co,Cv
@@ -507,7 +512,7 @@ contains
       !> Singles and doubles trial and optimized vectors
       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
       type(tensor),intent(inout) :: bopt1(nexc), bopt2
-      type(tensor),intent(inout) :: b1_prev(:)
+      type(tensor),intent(inout),pointer :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
       real(realk), intent(inout) :: eival(subdim)
       !> coupled cluster model
@@ -565,7 +570,7 @@ contains
 
             ! Solve eigenvalue problem for given freq
             ! ---------------------------------------
-            call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, &
+            call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim, nprev, &
                & Co,Cv,xv,yo,eocc,evir,t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev, &
                & eival,ccmodel,mylsitem,use_doubles,pl,microiter,non_linear=.true.,Refx=Refx)
 
@@ -615,7 +620,7 @@ contains
    ! Notation and implementation is exactly like p. 91 of J. Comp. Phys. 17, 87 (1975), 
    ! except that we may solve for more than one eigenvalue at the same time.
    ! Also the convergence check is different and simply based on the residual.
-   subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,M,Co,Cv,xv,yo,eocc,evir, &
+   subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,M,nprev,Co,Cv,xv,yo,eocc,evir, &
          & t1fock,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,eival,ccmodel,mylsitem,use_doubles, &
          & pl,iter,non_linear,singlescomp,refX)
 
@@ -629,6 +634,8 @@ contains
       integer, intent(in) :: nexc
       !> Size of davidson subspace
       integer, intent(inout) :: M
+      !> Number of previous roots to project out
+      integer, intent(in) :: nprev
       !> (pseudo)-canonical MO coefficients
       !> (in practice these are intent(in))
       type(tensor), intent(inout) :: Co,Cv
@@ -648,7 +655,7 @@ contains
       type(tensor),intent(inout) :: b1(maxnumeival), b2(:)
       type(tensor),intent(inout) :: bopt1(nexc), bopt2
       !> (lofex only), optimized excitation vector from previous iterations
-      type(tensor), intent(in) :: b1_prev(:)
+      type(tensor), intent(in),pointer :: b1_prev(:)
       !> Guess (in) and optimized (out) excitation energies
       real(realk), intent(inout) :: eival(M)
       !> coupled cluster model
@@ -674,7 +681,7 @@ contains
       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:), Sinv(:,:)
       type(tensor), pointer :: Ab1(:),Ab2(:)
       type(tensor) :: q1,zeta1,q2,zeta2,btmp
-      integer :: Mold,p,i,j,ii,oldtarg, newtarg, idx, nprev
+      integer :: Mold,p,i,j,ii,oldtarg, newtarg, idx
       logical, pointer :: conv(:), incl(:)
       logical :: allconv
       integer(tensor_standard_int) :: type1,type2
@@ -684,6 +691,7 @@ contains
       ! For timings
       real(realk) :: dtw, ttot
       character(80) :: tlabel
+
 
       ! Tensor info for singles and doubles
       bg = mem_is_background_buf_init()
@@ -695,10 +703,8 @@ contains
          vs = tensor_get_tdim_idx(t2,1)
       end if
 
-      ! meaninful vector should have norm higher than check_norm
+      ! meaningful vector should have norm higher than check_norm
       check_norm = 1.0e-1
-      nprev = 0
-
 
       if (DECinfo%do_lofex) then
          if (DECinfo%lofex%track_roots) then
@@ -706,7 +712,6 @@ contains
             newtarg = 1
             oldtarg = newtarg
          else
-            nprev = size(b1_prev) ! might be zero
             ! get inverse of the overlap matrix between previous vectors
             call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv,check_norm)
          end if
@@ -1287,7 +1292,7 @@ contains
       !> which vector to consider
       logical, pointer, intent(inout) :: incl(:)
       !> set of previous vectors
-      type(tensor), intent(in) :: B(n)
+      type(tensor), intent(in),pointer :: B(:)
       !> Invert of overlap matrix of previous roots
       real(realk), pointer, intent(inout) :: Sinv(:,:)
       !> criterion for significant norm value
@@ -1828,12 +1833,14 @@ contains
    !           out from the excitation space for the next roots
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine lofex_read_previous_roots(no,nv,nb,b1_prev,Uo,Uv,frag)
+   subroutine lofex_read_previous_roots(no,nv,nb,nprev,b1_prev,Uo,Uv,frag)
 
       implicit none
 
       !> Number of occupied/virtual orbitals in molecule
       integer,intent(in) :: no,nv,nb
+      ! Number of previous roots
+      integer,intent(inout) :: nprev
       !> tensor containing previous excitation vectors
       type(tensor), pointer, intent(inout) :: b1_prev(:)
       !> transformation matrices from local to canonical basis
@@ -1842,7 +1849,7 @@ contains
       type(decfrag), intent(in) :: frag
 
       real(realk), pointer :: vector(:,:)
-      integer :: dim1, dim2, io, fullio, iv, fulliv, nprev, i
+      integer :: dim1, dim2, io, fullio, iv, fulliv, i
       integer :: funit
       logical :: file_exists
       character(40) :: filename
@@ -1907,7 +1914,7 @@ contains
       else
          ! if the file is not on disk that means its the lowest root
          ! and nothing has to be projected out of the space
-         call mem_alloc(b1_prev,0) ! allocate empty array
+         nprev=0
       end if
 
    end subroutine lofex_read_previous_roots

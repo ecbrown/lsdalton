@@ -1214,7 +1214,6 @@ integer :: itype, ang, i, nbast, kmult,R
  R = REGBASIS%Labelindex
  ipos = 1
  do i=1, nAtoms
-    IF(ls%input%MOLECULE%ATOM(i)%phantom)CYCLE
     IF(ls%input%MOLECULE%ATOM(i)%pointcharge)CYCLE
     IF(REGBASIS%labelindex .EQ. 0)THEN
        icharge = INT(ls%input%MOLECULE%ATOM(i)%charge) 
@@ -1228,7 +1227,9 @@ integer :: itype, ang, i, nbast, kmult,R
     kmult = 1
     do ang = 0,nAngmom-1
        norb = REGBASIS%ATOMTYPE(itype)%SHELL(ang+1)%norb
-       call trilevel_set_occ(occ(ipos:nbast),ang,charge)  
+       IF(.NOT. ls%input%MOLECULE%ATOM(i)%phantom) THEN
+          call trilevel_set_occ(occ(ipos:nbast),ang,charge)  
+       END IF
        ipos = ipos + (norb*kmult)
        kmult = kmult + 2
     enddo

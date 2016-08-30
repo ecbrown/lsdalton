@@ -233,7 +233,8 @@ IF(.NOT.INPUT%noOMP)call mem_TurnONThread_Memory()
 !$OMP iODtype,P,PQ,ILHS,IRHS,iPassType,numpasses,Start_RHS,End_RHS,PassQ,screen,&
 !$OMP maxPassesFortypes,TOTmaxpasses,WORKLENGTH,WORK1EST,WORKLENGTH2,WORKLENGTH3,&
 !$OMP OverlapList,maxpasses,doPasses,TS,TE,Myjobs,&
-!$OMP IRHSTMP) SHARED(sharedTUV,Allocations,Input,OD_LHS,OD_RHS,nOverlapOfPassType,PassTypeOverlapIndex,&
+!$OMP IRHSTMP) SHARED(sharedTUV,Allocations,Input,OD_LHS,OD_RHS,nOverlapOfPassType,&
+!$OMP PassTypeOverlapIndex,numnodes,&
 #ifdef VAR_MPI
 !$OMP infpar,&
 #endif

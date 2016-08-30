@@ -3272,7 +3272,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !free local part
 #ifdef VAR_MPI
      if(.not.local)then
-        if(scheme==4.or.scheme==3) call tensor_free(govovlocal)
+        if((scheme==4.or.scheme==3).and.(ccmodel > MODEL_CC2)) call tensor_free(govovlocal)
         govov => govovinp
      endif
 #endif
@@ -4262,19 +4262,17 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     ! For MO-CCSD part
     ntot    = nocc + nvir
     nbas    = MyFragment%nbasis
-    mo_ccsd = .true.
-    if (DECinfo%NO_MO_CCSD.or.((ntot)>MAX_ORB_MOCCSD)) mo_ccsd = .false.
+    mo_ccsd = DECinfo%MO_CCSD
 
     if (DECinfo%force_scheme) then
-      scheme=DECinfo%en_mem
-      if (scheme<5) then
-        DECinfo%NO_MO_CCSD = .true.
-        mo_ccsd            = .false.
-      else if (scheme>=5) then 
-        mo_ccsd            = .true.
-        if (DECinfo%NO_MO_CCSD) call lsquit('ERROR(CCSD): Inconsistent input, CCSD schemes &
-           & 5 and 6 require the MO based algorithm. (Remove NO_MO_CCSD keyword)', DECinfo%output)
-      end if
+       if (DECinfo%en_mem<5) then
+          mo_ccsd            = .false.
+          if (DECinfo%MO_CCSD) call lsquit('ERROR(CCSD): Inconsistent input, CCSD schemes &
+             & < 5 require the AO based algorithm. (Remove MO_CCSD keyword)', DECinfo%output)
+       else if (DECinfo%en_mem>=5) then 
+          DECinfo%MO_CCSD    = .true.
+          mo_ccsd            = .true.
+       end if
     end if
 
         

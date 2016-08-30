@@ -6463,41 +6463,54 @@ logical             :: ADMMexchange,testNelectrons,unres,grid_done
 real(realk)         :: ex2(1),ex3(1),Edft_corr,ts,te,tsfull,tefull,hfweight
 integer             :: nbast,nbast2,AORold,AO3,nelectrons
 character(21)       :: L2file,L3file
-real(realk)         :: GGAXfactor,fac,fac_unrest
+real(realk)         :: GGAXfactor,fac,fac_occ
 real(realk)         :: constrain_factor, largeLambda,smallK,largeK,mixK
 logical             :: isADMMQ,separateX,DODISP
-logical             :: isADMMS, isADMMP,PRINT_EK3,saveDF,printExchangeMetric,unrest
- !
-unrest = matrix_type.EQ.mtype_unres_dense
-fac_unrest = 2E0_realk
-IF (unrest) fac_unrest = 1E0_realk
- !
-nelectrons = setting%molecule(1)%p%nelectrons 
+logical             :: isADMMS, isADMMP,PRINT_EK3,saveDF,printExchangeMetric
+!
+!For closed-shelled systems we have to include a factor 2 for the double occupation of 
+!the orbitals, whereas for unrestricted the factor is one
+fac_occ = 2E0_realk
+IF (matrix_type.EQ.mtype_unres_dense) fac_occ = 1E0_realk
+ 
+!The GGA correction term should mimic the exchange, so we need the proper exchange factor
+GGAXfactor = setting%scheme%exchangeFactor
+IF (setting%scheme%cam) GGAXfactor = 1.0E0_realk !Specified instead by the cam alpha and beta parameters
+
+!---Charged-contrained variables
+!Special treatment for these three charge-constrained ADMM variants
 isADMMQ = setting%scheme%ADMMQ
 isADMMS = setting%scheme%ADMMS
 isADMMP = setting%scheme%ADMMP
+
+!The electron number is used for the charge constrained variants
+nelectrons = setting%molecule(1)%p%nelectrons 
+
+!---Other settings
+!The separate evaluation (meant for debug purposes) of the full basis GGA correction term 
+!can be specified on input - default OFF for DFT. However, for HF this GGA correction 
+!term must be calculated here (as it can not be included in the regular XC evaluation)
+separateX = setting%scheme%admm_separateX.OR.(.NOT.setting%do_dft)
+!separateX = separateX.OR.setting%scheme%cam    !Hack for camb3lyp - for now SR
+
+!Input driven specification the printing of the ADMM energy contributions (meant for debug purposes only) - default OFF
 PRINT_EK3 = setting%scheme%PRINT_EK3
-separateX = setting%scheme%admm_separateX
-separateX = separateX.OR.(.NOT.setting%do_dft) !Hack for HF - for now SR
-separateX = separateX.OR.setting%scheme%cam    !Hack for camb3lyp - for now SR
+
+!Input driven specification the printing the exchange metric error (used for basis set development) -default OFF
 printExchangeMetric = setting%scheme%ADMMexchangeMetric
 
-IF (setting%scheme%cam) THEN
-  GGAXfactor = 1.0E0_realk
-ELSE
-  GGAXfactor = setting%scheme%exchangeFactor
-ENDIF
+!Consistency check for ndmat
 IF(ndmat.GT.1) THEN
    WRITE(*,*)     "The ADMM approximation isn't implemented for ndmat .GT.0 ."
    WRITE(LUPRI,*) "The ADMM approximation isn't implemented for ndmat .GT.0 ."
    call lsquit('II_get_admm_exchange_mat ndmat.GT.1',-1)
 ENDIF
-nbast = F%nrow
-unres = matrix_type .EQ. mtype_unres_dense
 
 CALL lstimer('START',tsfull,tefull,lupri)
 CALL lstimer('START',ts,te,lupri)
 
+!Number of regular (nbast) and auxiliary (nbast2) basis functions
+nbast  = F%nrow
 nbast2 = getNbasis(AOadmm,Contractedinttype,setting%MOLECULE(1)%p,6)
 
 call mat_init(D2(1),nbast2,nbast2)
@@ -6507,20 +6520,17 @@ call mat_init(TMPF,nbast,nbast)
 
 call mat_zero(dXC)
 
+!Specifies the grand-canonical basis (used for .ATOMS (default) and .TRILEVEL start guesses)
 GC3 = setting%IntegralTransformGC
 setting%IntegralTransformGC =.FALSE.
 
-!Select regular basis to either optlevel 2 or 3
-IF (optlevel.EQ.3) THEN
-  AO3 = AORdefault
-ELSEIF (optlevel.EQ.2) THEN
-  AO3 = AOVAL
-ELSE
-  CALL LSQUIT('II_get_admm_exchange_mat:Error in ADMM, unknown optlevel',-1)
-ENDIF
+!Specifies the regular (full) basis set
+AO3 = AORdefault
+IF (optlevel.EQ.2) AO3 = AOVAL !Special case for level 2 in the trilevel scheme
        
+!Calculate the constrin factor for the charge-constrained variants
 constrain_factor = 1.0E0_realk
-IF (isADMMQ .OR. isADMMS .OR. isADMMP) THEN   
+IF (isADMMQ .OR. isADMMS .OR. isADMMP) THEN
    call get_small_lambda(constrain_factor,D,setting,lupri,luerr,nbast2,nbast,AOadmm,AO3,.FALSE.,GC3)
 ENDIF
 setting%scheme%ADMM_CONSTRAIN_FACTOR = constrain_factor
@@ -6530,16 +6540,17 @@ call transform_D3_to_D2(D,D2(1),setting,lupri,luerr,nbast2,&
                   & nbast,AOadmm,AO3,setting%scheme%ADMM1,&
                   & .FALSE.,GC3,constrain_factor)
 
-!Store original AO-index
-AORold  = AORdefault
-
 !****Calculation of Level 2 exchange matrix from level 2 Density matrix starts here
+
+!Store original AO-index before setting it to the admm basis
+AORold  = AORdefault
 
 !ADMM (level 2) AO settings 
 call set_default_AOs(AOadmm,AODFdefault)
 
 CALL lstimer('AUX-IN',ts,te,lupri)
 call mat_zero(k2(1))
+!Orbital-dependent (HF-type) exchange in the auxiliary basis
 call II_get_exchange_mat(LUPRI,LUERR,SETTING,D2,1,Dsym,k2)
 
 
@@ -6548,7 +6559,8 @@ call Transformed_F2_to_F3(TMPF,k2(1),setting,lupri,luerr,nbast2,nbast,&
 fac = 1E0_realk
 IF (isADMMP) fac = constrain_factor**(4.E0_realk)
 call mat_daxpy(fac,TMPF,F)
-IF(ADMMBASISFILE)Econt(3) = mat_dotproduct(TMPF,D)*fac_unrest/2E0_realk
+
+IF(ADMMBASISFILE)Econt(3) = mat_dotproduct(TMPF,D)*fac_occ/2E0_realk
 
 !Prints the exchange-metric error between the regular and ADMM density
 !   int (rho(1,2)-fit(1,2))^2/r_12 dr_1 dr_2
@@ -6566,8 +6578,8 @@ IF (printExchangeMetric) THEN
   call II_get_exchange_mat_mixed(lupri,luerr,setting,D2,1,Dsym,Ftmp,AO3,AOadmm,AO3,AOadmm,coulombOperator)
   IF (GC3) call AO2GCAO_transform_matrixF(Ftmp(1),setting,lupri)
   mixK   = sqrt(fac)*2.d0*mat_trAB(Ftmp(1),D)
-  write(lupri,'(X,A,F18.12)') 'Exchange-metric error:',-(largeK+smallK-mixK)*fac_unrest/2E0_realk
-  write(*,'(X,A,F18.12)') 'Exchange-metric error:',-(largeK+smallK-mixK)*fac_unrest/2E0_realk
+  write(lupri,'(X,A,F18.12)') 'Exchange-metric error:',-(largeK+smallK-mixK)*fac_occ/2E0_realk
+  write(*,'(X,A,F18.12)') 'Exchange-metric error:',-(largeK+smallK-mixK)*fac_occ/2E0_realk
   call mat_free(Ftmp(1))
 ENDIF
 
@@ -6653,8 +6665,8 @@ IF (PRINT_EK3) THEN
    setting%IntegralTransformGC = GC3     !Restore GC transformation to level 3
    var = var + II_get_rho2(LUPRI,LUERR,SETTING,D,D,AO3,AO3,GC3,GC3,nbast,nbast)
    var = var - 2E0_realk * II_get_rho2(LUPRI,LUERR,SETTING,D2(1),D,AOadmm,AO3,.FALSE.,GC3,nbast2,nbast)
-   write(*,*) "Fitting error = ", fac_unrest * var
-   write(lupri,*) "Fitting error = ", fac_unrest * var
+   write(*,*) "Fitting error = ", fac_occ * var
+   write(lupri,*) "Fitting error = ", fac_occ * var
    setting%scheme%densfit = saveDF
 ENDIF
      

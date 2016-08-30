@@ -3891,18 +3891,17 @@ subroutine ccsolver_get_special(ccmodel,mylsitem,no,nv,nb,use_pnos,mo_ccsd,Co,Cv
 
    fragment_job = present(frag)
 
-   mo_ccsd = .true.
-   if (DECinfo%NO_MO_CCSD.or.(no+nv>MAX_ORB_MOCCSD).or.use_pnos.or.(ccmodel==MODEL_MP2) &
-      & .or. (ccmodel==MODEL_RPA).or.(ccmodel==MODEL_SOSEX) ) mo_ccsd = .false.
+
+   mo_ccsd = DECinfo%MO_CCSD
 
    if (DECinfo%force_scheme) then
       if (DECinfo%en_mem<5) then
-         DECinfo%NO_MO_CCSD = .true.
          mo_ccsd            = .false.
+         if (DECinfo%MO_CCSD) call lsquit('ERROR(CCSD): Inconsistent input, CCSD schemes &
+            & < 5 require the AO based algorithm. (Remove MO_CCSD keyword)', DECinfo%output)
       else if (DECinfo%en_mem>=5) then 
+         DECinfo%MO_CCSD    = .true.
          mo_ccsd            = .true.
-         if (DECinfo%NO_MO_CCSD) call lsquit('ERROR(CCSD): Inconsistent input, CCSD schemes &
-            & 5 and 6 require the MO based algorithm. (Remove NO_MO_CCSD keyword)', DECinfo%output)
       end if
    end if
 
