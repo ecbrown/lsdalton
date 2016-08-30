@@ -21,10 +21,12 @@ use background_buffer_module
 use CABS_operations
 use ccintegrals,only:get_ao_fock
 use tensor_interface_module
-use f12ri_util_module,only: GeneralTwo4CenterF12RICoef1112, &
-       & GeneralTwo4CenterF12RICoef1223,F12RIB9,F12RIB9MPI, &
-       & F12RIB8,F12RIB8MPI,F12RIB7,F12RIB7MPI,F12RIB6,F12RIB6MPI,&
-       & F12RIB5,F12RIB5MPI,F12RIB4,F12RIB4MPI
+!use f12ri_util_module,only: GeneralTwo4CenterF12RICoef1112, &
+!       & GeneralTwo4CenterF12RICoef1223,F12RIB9,F12RIB9MPI, &
+!       & F12RIB8,F12RIB8MPI,F12RIB7,F12RIB7MPI,F12RIB6,F12RIB6MPI,&
+!       & F12RIB5,F12RIB5MPI,F12RIB4,F12RIB4MPI
+
+use f12ri_energycontraction_module
 
 use f12_routines_module,only: &
      & ContractOne4CenterF12IntegralsRI_V1,&
@@ -136,7 +138,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    !>   Singles correction
    type(matrix) :: Fic
    type(matrix) :: Fcd
-   real(realk)  :: ES2
+   real(realk)  :: ES2,EJ,EK
    !========================================================
    ! RI variables
    !========================================================
@@ -146,7 +148,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    real(realk),pointer :: CalphaRcabsMO(:),CalphaGcabsAO(:),CalphaX(:),CalphaP(:)
    real(realk),pointer :: CalphaGcabsMO(:),CalphaXcabsAO(:), CalphACcabsT(:), CalphaCoccT(:)
    real(realk),pointer :: UmatTmp(:,:)
-   real(realk),pointer :: CalphaTmp(:),EpsOcc(:),EpsVirt(:)
+   real(realk),pointer :: CalphaTmp(:),EpsOcc(:),EpsVirt(:),CalphaTmp2(:)
    real(realk),pointer :: Cfull(:,:),ABdecompR(:,:),ABdecompG(:,:),ABdecompC(:,:),ABdecompTvirt(:,:)
    real(realk),pointer :: ABdecompF(:,:),Umat(:,:),Rtilde(:,:),ABdecompX(:,:)
    real(realk),pointer :: CalphaMPI(:),CalphaMPI2(:)
@@ -158,7 +160,8 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    !========================================================
  
    integer :: offset, noccfull, nocv,AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI
-   integer,pointer :: nAuxMPI(:)
+   integer :: offsetI,offsetJ,noccpair
+   integer,pointer :: nAuxMPI(:),Kval(:,:),Kvalnoperm(:,:)
    real(realk),pointer :: gmo(:,:,:,:)
    real(realk),pointer :: gao(:,:,:,:)
    real(realk) :: eps,factor
@@ -167,7 +170,7 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    real(realk),pointer :: Cv(:,:)
    integer,parameter :: nTerms = 30
    logical :: ComputeTerm(nTerms)
-   logical :: bg,TensorTiling3C
+   logical :: bg,TensorTiling3C,do1122,doX2,doX3X4
    real(realk) :: RestartBuffer(nTerms)
 #ifdef VAR_MPI
    real(realk) :: lsmpibufferRIF12(nTerms)
@@ -176,6 +179,9 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    if(MyMolecule%mem_distributed)then
       call lsquit("ERROR(full_canonical_rimp2_f12): does not work with PDM type fullmolecule",-1)
    endif
+   do1122 = .FALSE.
+   doX2 = .FALSE.
+   doX3X4=.FALSE.
    E_21C = 0.0E0_realk
    MP2_energy = f12_energy
    f12_energy = 0.0E0_realk
@@ -232,6 +238,40 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    nocv = nvirt + noccfull
    ncabsMO = MyMolecule%ncabsMO
    ncabsAO = MyMolecule%ncabsAO
+
+   !Kval without permutational symmetry
+   call mem_alloc(Kvalnoperm,3,nocc*nocc)
+   noccpair=0
+   DO j=1,nocc
+      DO i=1,nocc
+         noccpair=noccpair+1
+         Kvalnoperm(1,noccpair) = i 
+         Kvalnoperm(2,noccpair) = j
+         Kvalnoperm(3,noccpair) = 1.0E0_realk
+      ENDDO
+   ENDDO
+   !Kval with permutational symmetry
+   noccpair=0
+   DO j=1,nocc
+      noccpair=noccpair+1
+      DO i=j+1,nocc
+         noccpair=noccpair+1
+      ENDDO
+   ENDDO
+   call mem_alloc(Kval,3,noccpair)
+   noccpair=0
+   DO j=1,nocc
+      noccpair=noccpair+1
+      Kval(1,noccpair) = j 
+      Kval(2,noccpair) = j
+      Kval(3,noccpair) = 1.0E0_realk
+      DO i=j+1,nocc
+         noccpair=noccpair+1
+         Kval(1,noccpair) = i 
+         Kval(2,noccpair) = j
+         Kval(3,noccpair) = 2.0E0_realk
+      ENDDO
+   ENDDO
 
    ! ***********************************************************
    !   Setting up InputSubroutineIntegers 
@@ -408,28 +448,25 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       IF(ComputeTerm(2))THEN
 
          call LSTIMER('START FULLRIMP2 F12:EV1',TS2,TE2,DECinfo%output,ForcePrint)
-
          call mem_alloc(ABdecompF,nAux,nAux)
          ABdecompCreateF = .TRUE.
          ! Calculate the Fitting Coefficients (alpha|F|ij)
          intspec(4) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
          intspec(5) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
-         !Unique: CalphaF(NBA,nocc,nocc) Changed to Cfull nocv for CCSDF12 !!!!
+         !Unique: CalphaF(NBA,nocc,nocc)
          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINT, &
-              & wakeslaves,Co,nocc,Cfull,nocv,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
+              & wakeslaves,Co,nocc,Co,nocc,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
               & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
          call mem_dealloc(ABdecompF)
-         ABdecompCreateF = .FALSE.
-         
-         !perform this suborutine on the GPU (async)  - you do not need to wait for the results
-         call ContractOne4CenterF12IntegralsRI_v1(NBA,nocc,nocv,offset,CalphaF,EV1)
+         ABdecompCreateF = .FALSE.         
+         call F12RIUTILSingle(NBA,nocc,nocc,CalphaF,KVAL,noccpair,EJ,EK)
+         !The minus is due to the Valeev factor
+         EV1 = -((5.0E0_realk*0.25E0_realk)*EJ-EK*0.25E0_realk)
          call mem_dealloc(CalphaF)
 
-         !The minus is due to the Valeev factor
          RestartBuffer(2) = EV1
          ComputeTerm(2) = .FALSE.
          call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-
          call LSTIMER('FULLRIMP2 F12:EV1',TS2,TE2,DECinfo%output,ForcePrint)
 
       ELSE
@@ -480,21 +517,21 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
          ABdecompCreateX = .FALSE.
          
          !perform this suborutine on the GPU (async)  - you do not need to wait for the results
-         IF(DECinfo%use_canonical)THEN
-            call ContractOne4CenterF12IntegralsRI_X1can(NBA,nocc,CalphaX,Fii%elms,EX1)
-         ELSE
-            nsize = NBA*nocc*nocc
-            call mem_alloc(CalphaT,nsize)     ! G_ij = C_ik F_kj 
-            M = NBA*nocc         !rows of Output Matrix
-            K = nocc             !summation dimension
-            N = nocc             !columns of Output Matrix
-            !call dgemm('N','N',M,N,K,1.0E0_realk,CalphaX,M,Fmm%elms,K,0.0E0_realk,CalphaT,M)
-            call dgemm('N','N',M,N,K,1.0E0_realk,CalphaX,M,Fkj,K,0.0E0_realk,CalphaT,M)
-            call ContractOne4CenterF12IntegralsRI_X1(NBA,nocc,CalphaX,CalphaT,EX1)
-            call mem_dealloc(CalphaT)
-         ENDIF
+         !IF(DECinfo%use_canonical)THEN
+         !  call ContractOne4CenterF12IntegralsRI_X1can(NBA,nocc,CalphaX,Fii%elms,EX1)
+         !ELSE
+         nsize = NBA*nocc*nocc
+         call mem_alloc(CalphaT,nsize)     ! G_ij = C_ik F_kj 
+         M = NBA*nocc         !rows of Output Matrix
+         K = nocc             !summation dimension
+         N = nocc             !columns of Output Matrix
+         call dgemm('N','N',M,N,K,1.0E0_realk,CalphaX,M,Fkj,K,0.0E0_realk,CalphaT,M)
+         call F12RIUTILSingle2(NBA,nocc,nocc,CalphaX,CalphaT,KVAL,noccpair,EJ,EK)
          !minus is due to the overall minus from equation (41) and (42) due to
          !contribution from the \bar{B}_{ij}^{ij}
+         EX1 = -1.0E0_realk*(0.21875E0_realk*EJ + 0.03125E0_realk*EK)
+         call mem_dealloc(CalphaT)
+         !ENDIF
        
          RestartBuffer(3) = EX1
          ComputeTerm(3) = .FALSE.
@@ -525,22 +562,18 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       !We need CalphaR both for B1 but also other terms
       call mem_alloc(ABdecompR,nAux,nAux)
       ABdecompCreateR = .TRUE.
-      !We need CalphaR(NBA,nocc,nocc) but this is a subset of the CalphaR(NBA,nocc,nbasis) we need later
-      !so we calculate the full CalphaR(NBA,nocc,nbasis)
+      !We need CalphaR(NBA,nocc,nocc) but this is a subset of the CalphaR(NBA,nbasis,nocc) we need later
+      !so we calculate the full CalphaR(NBA,nbasis,nocc)
       intspec(4) = 'C' !Regular Coulomb operator 1/r12
       intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
       !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
-      !Unique: CalphaR(NBA,nocc,nocv)
-
+      !Unique: CalphaR(NBA,nocv,nocc)
       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-      & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
+      & FORCEPRINT,wakeslaves,Cfull,nocv,Co,nocc,&
       & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
       & use_bg_buf,TensorTiling3C)
-
       ABdecompCreateR = .FALSE.
-
    ENDIF
-
 
 #ifdef VAR_MPI 
    IF(wakeslaves)THEN
@@ -591,100 +624,32 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
          !perform this suborutine on the GPU (Async)
          call Build_RobustERImatU(mylsitem,master,nAux,LUPRI,&
               & FORCEPRINT,wakeslaves,mynum,numnodesstd,ABdecompR,'D',Umat)
-
+         
          call LSTIMER('EB1 START',TS2,TE2,DECinfo%output,ForcePrint)
 
+         !Build the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
+         nsize = nBA*nocc*nocc
+         call mem_alloc(CalphaTmp,nsize)
+         !CalphaTmp(NBA,nocc,nocc) = CalphaR(NBA,ncore+1:noccfull,nocc)
+         call extractSub3dim(CalphaR,nBA,nocv,nocc,CalphaTmp,nBA,nocc,nocc,1,NBA,offset+1,offset+nocc,1,nocc)
 #ifdef VAR_MPI
          !Build the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
-         !We need to do:
-         !CalphaD(NBA,nocc,nocc) = -0.5*CalphaD(NBA,nocc,nocc) + Loop_NBA2 Umat(NBA,NBA2)*CalphaR(NBA2,nocc,nocc)
-         !Where NBA is the Auxiliary assigned to this node, while NBA2 can be assigned to another node
-         IF(wakeslaves)THEN
-            IF(TensorTiling3C)THEN
-               call lsquit('TensorTiling3C not implemented',-1)
-            ELSE
-               call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,mynum,&
-                    & AuxMPIstartMy,iAuxMPIextraMy)
-            ENDIF
-            DO inode = 1,numnodes
-               nbuf1 = nAuxMPI(inode)
-               NBA2 = nAuxMPI(inode)
-               nsize = nbuf1*nocc*nocv
-               nbuf1 = NBA2
-               IF(inode.EQ.1)THEN
-                  factor = -0.5E0_realk
-               ELSE
-                  factor = 1.0E0_realk
-               ENDIF
-               IF(TensorTiling3C)THEN
-                  call lsquit('TensorTiling3C not implemented',-1)
-               ELSE
-                  call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,inode-1,&
-                       & AuxMPIstartMPI,iAuxMPIextraMPI)
-               ENDIF
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_alloc(UmatTmp,NBA*i8,NBA2*i8)
-               ELSE
-                  call mem_alloc(UmatTmp,NBA,NBA2)
-               ENDIF
-               Call BuilDUmatTmpRIF12(Umat,nAux,UmatTmp,NBA,NBA2,AuxMPIstartMy,iAuxMPIextraMy,&
-                    & AuxMPIstartMPI,iAuxMPIextraMPI)
-               IF(mynum.EQ.inode-1)THEN
-                  !I Bcast My Own CalphaR (the first NBA*nocc*nocc part )
-                  node = mynum
-                  call ls_mpibcast(CalphaR,nsize,node,infpar%lg_comm)
-                  M = NBA          !rows of Output Matrix
-                  N = nocc*nocc    !columns of Output Matrix
-                  K = NBA          !summation dimension
-                  call dgemm('N','N',M,N,K,1.0E0_realk,UmatTmp,M,CalphaR(1+offset*NBA*nocc),K,factor,CalphaD,M)
-               ELSE
-                  node = inode-1
-                  !recieve
-                  IF(use_bg_buf)THEN
-                     call mem_pseudo_alloc(CalphaMPI,nsize)
-                  ELSE
-                     call mem_alloc(CalphaMPI,nsize)
-                  ENDIF
-                  call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-                  M = NBA          !rows of Output Matrix
-                  N = nocc*nocc    !columns of Output Matrix
-                  K = NBA2          !summation dimension
-                  call dgemm('N','N',M,N,K,1.0E0_realk,UmatTmp,M,CalphaMPI(1+offset*NBA2*nocc),K,factor,CalphaD,M)
-                  IF(use_bg_buf)THEN
-                     call mem_pseudo_dealloc(CalphaMPI)
-                  ELSE
-                     call mem_dealloc(CalphaMPI)
-                  ENDIF
-               ENDIF
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_dealloc(UmatTmp)
-               ELSE
-                  call mem_dealloc(UmatTmp)
-               ENDIF
-            ENDDO
-         ELSE
-            M = NBA          !rows of Output Matrix
-            K = NBA          !summation dimension
-            N = nocc*nocc    !columns of Output Matrix
-            call dgemm('N','N',M,N,K,1.0E0_realk,Umat,M,CalphaR(1+offset*NBA*nocc),K,-0.5E0_realk,CalphaD,M)
-         ENDIF
+         call BuildF12RtildeCoef(Umat,nAux,CalphaTmp,NBA,nocc*nocc,CalphaD,wakeslaves,&
+              & TensorTiling3C,numnodesstd,mynum,numnodes,nAuxMPI,use_bg_buf)
 #else
-         !Build the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
-         !perform this suborutine on the GPU (Async)
-         !note CalphaR is actual of dimensions (NBA,nocc,nbasis) but here we only access
-         !the first part (NBA,nocc,nocc) 
+         !CalphaD(NBA,nocc,nocc) = -0.5*Umat(NBA,NBA)*CalphaTmp(NBA,nocc,nocc)+CalphaD(NBA,nocc,nocc)
          M = NBA          !rows of Output Matrix
          K = NBA          !summation dimension
          N = nocc*nocc    !columns of Output Matrix
-         call dgemm('N','N',M,N,K,1.0E0_realk,Umat,M,CalphaR(1+offset*NBA*nocc),K,-0.5E0_realk,CalphaD,M)
+         call dgemm('N','N',M,N,K,1.0E0_realk,Umat,M,CalphaTmp,K,-0.5E0_realk,CalphaD,M)
 #endif
-         call mem_dealloc(Umat)
-         
+         call mem_dealloc(Umat)         
          !CalphaD is now the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
-         !perform this suborutine on the GPU (Async)
-         call ContractOne4CenterF12IntegralsRobustRI(NBA,offset,nocc,nocv,CalphaD,CalphaR,EB1)
+         call F12RIUTILSingle2(NBA,nocc,nocc,CalphaD,CalphaTmp,Kval,noccpair,EJ,EK)
+         call mem_dealloc(CalphaTmp)
          call mem_dealloc(CalphaD)
-    
+         EB1 = (7.0E0_realk/32.0E0_realk)*EJ + (1.0E0_realk/32.0E0_realk)*EK
+
          call LSTIMER('FULLRIMP2 F12:B1',TS2,TE2,DECinfo%output,ForcePrint)
          
          RestartBuffer(1) = EB1
@@ -727,17 +692,17 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
          ABdecompCreateX = .FALSE.
       ENDIF
       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-      intspec(2) = 'R' !Regular AO basis function on center 3
-      intspec(3) = 'C' !CABS AO basis function on center 4
+      intspec(2) = 'C' !CABS AO basis function on center 4
+      intspec(3) = 'R' !Regular AO basis function on center 3
       intspec(4) = '2' !The f12 Operator
       intspec(5) = '2' !The f12 Operator
-      !Unique: CalphaXcabsAO(NBA,nocc,ncabsAO) 
-      call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Co,nocc,mymolecule%CMO_RI,ncabsAO,&
+      !Unique: CalphaXcabsAO(NBA,ncabsAO,nocc) 
+      call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+           & FORCEPRINT,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
            & mynum,numnodesstd,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,&
            & intspec,use_bg_buf,TensorTiling3C)
-      call ContractOne4CenterF12IntegralsRI_B2B3(nBA,nocc,ncabsAO,CalphaXcabsAO,CalphaX,&
-           & hJir%elms,1.0E0_realk,EB2,EB3)
+      call F12UTIL_B2B3(nBA,CalphaXcabsAO,ncabsAO,nocc,CalphaX,nocc,nocc,&
+           & HJir%elms,Kval,noccpair,EB2,EB3)
       call mem_dealloc(CalphaXcabsAO)
       call mem_dealloc(CalphaX)
       RestartBuffer(4) = EB2
@@ -813,80 +778,31 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
            & intspec,use_bg_buf,TensorTiling3C)
       ABdecompCreateG = .FALSE.
    ENDIF
-
    IF(computeTerm(6).OR.computeTerm(7))THEN
       !Do on GPU (Async) while the CPU starts calculating the next fitting Coef.
 
      call LSTIMER('START FULLRIMP2 F12:V2',TS2,TE2,DECinfo%output,ForcePrint)
-#ifdef VAR_MPI 
-      nsize = NBA*nocv*nocc
-      call mem_alloc(CalphaT,nsize)               ! G_qj = C_qk B_kj 
-      !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*F(nocc,nocc)
-      M = nocv*NBA         !rows of Output Matrix
-      K = nocc             !summation dimension
-      N = nocc             !columns of Output Matrix
-      call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
-      
-      IF(wakeslaves)THEN
-         EV2 = 0.0E0_realk
-         EX2 = 0.0E0_realk
-         DO inode = 1,numnodes
-            nbuf1 = nAuxMPI(inode)
-            NBA2 = nAuxMPI(inode)
-            nsize = nbuf1*nocv*nocc
-            IF(mynum.EQ.inode-1)THEN
-               !I Bcast My Own CalphaG
-               node = mynum
-               IF(size(CalphaG).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 A',-1)
-               call ls_mpibcast(CalphaG,nsize,node,infpar%lg_comm)
-              
-               !call ContractTwo4CenterF12IntegralsRI_V2X2(nBA,nocc,nocv,CalphaR,CalphaG,CalphaG,CalphaT,NBA2,EV2tmp,EX2tmp)
-               call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaG,NBA2,EV2tmp)
-               call ContractTwo4CenterF12IntegralsRI_X2(nBA,nocc,nocv,CalphaG,CalphaT,EX2tmp)
 
-            ELSE
-               node = inode-1
-               !recieve
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_alloc(CalphaMPI,nsize)
-               ELSE
-                  call mem_alloc(CalphaMPI,nsize)
-               ENDIF
-               call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaMPI,NBA2,EV2tmp)
-               call ContractTwo4CenterF12IntegralsRI_X2MPI(nBA,nocc,nocv,CalphaMPI,NBA2,CalphaG,&
-                    & CalphaT,EX2tmp)
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_dealloc(CalphaMPI)
-               ELSE
-                  call mem_dealloc(CalphaMPI)
-               ENDIF
-            ENDIF
-            EV2 = EV2 + EV2tmp
-            EX2 = EX2 + EX2tmp
-         ENDDO
-      ELSE
-         !call ContractTwo4CenterF12IntegralsRI_V2X2(nBA,nocc,nocv,CalphaR,CalphaG,CalphaG,CalphaT,NBA2,EV2,EX2)
-         call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaG,NBA,EV2)
-         call ContractTwo4CenterF12IntegralsRI_X2(nBA,nocc,nocv,CalphaG,CalphaT,EX2)  
-      ENDIF
-      call mem_dealloc(CalphaT)
+     !V2 term 
+     do1122 = .TRUE. 
+     call F12RIUTILCoef1112(nBA,CalphaR,nocv,nocc,CalphaG,nocv,nocc,&
+          & EV2,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,&
+          & noccpair,do1122,doX2)
+     do1122 = .FALSE. 
 
-#else
-
-      nsize = NBA*nocv*nocc
-      call mem_alloc(CalphaT,nsize)               ! G_qj = C_qk B_kj 
-      M = nocv*NBA         !rows of Output Matrix
-      K = nocc             !summation dimension
-      N = nocc             !columns of Output Matrix
-      call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
-      !call ContractTwo4CenterF12IntegralsRI_V2X2(nBA,nocc,nocv,CalphaR,CalphaG,CalphaG,CalphaT,NBA2,EV2,EX2)
-
-      call ContractTwo4CenterF12IntegralsRI_V2(nBA,nocc,nocv,CalphaR,CalphaG,NBA,EV2)
-      call ContractTwo4CenterF12IntegralsRI_X2(nBA,nocc,nocv,CalphaG,CalphaT,EX2)
-      call mem_dealloc(CalphaT)
-
-#endif
+     !X2 term 
+     nsize = NBA*nocv*nocc
+     call mem_alloc(CalphaT,nsize)               ! G_qj = C_qk B_kj 
+     !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*F(nocc,nocc)
+     M = nocv*NBA         !rows of Output Matrix
+     K = nocc             !summation dimension
+     N = nocc             !columns of Output Matrix
+     call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
+     doX2=.TRUE.
+     call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
+          & EX2,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+     doX2=.FALSE.     
+     call mem_dealloc(CalphaT)
 
       call LSTIMER('FULLRIMP2 F12:V2',TS2,TE2,DECinfo%output,ForcePrint)
       RestartBuffer(6) = EV2
@@ -905,7 +821,6 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    ENDIF
 
 #ifdef VAR_MPI 
-
    lsmpibufferRIF12(6)=EV2      !we need to perform a MPI reduction at the end 
    lsmpibufferRIF12(7)=EX2      !we need to perform a MPI reduction at the end    
 #else
@@ -929,13 +844,13 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    nullify(CalphaGcabsMO)
    IF((ComputeTerm(20).OR.ComputeTerm(19)).OR.ComputeTerm(8))THEN
       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-      intspec(2) = 'R' !Regular AO basis function on center 3
-      intspec(3) = 'C' !CABS AO basis function on center 4
+      intspec(2) = 'C' !CABS AO basis function on center 4
+      intspec(3) = 'R' !Regular AO basis function on center 3
       intspec(4) = 'G' !The Gaussian geminal operator g
       intspec(5) = 'G' !The Gaussian geminal operator g
-      !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
-      call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Co,nocc,MyMolecule%CMO_CABS,ncabsMO,& !Changed to Cfull due to CCSD
+      !Unique: CalphaGcabsMO(NBA,ncabsMO,nocc)
+      call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+           & FORCEPRINT,wakeslaves,MyMolecule%CMO_CABS,ncabsMO,Co,nocc,& 
            & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
            & intspec,use_bg_buf,TensorTiling3C)
    ENDIF
@@ -943,13 +858,17 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    IF(DECinfo%F12Ccoupling)THEN 
       IF(ComputeTerm(20))THEN
          call mem_alloc(CalphaTmp,NBA*nocc*nvirt) 
-         !CalphaTmp(NBA,nocc,nvirt) = CalphaGcabsMO(NBA,nocc,ncabsMO)*Fac(nvirt,ncabsMO)^T 
-         M = NBA*nocc     !Rows of Output Matrix  
-         N = nvirt        !Columns of Output Matrix 
-         K = ncabsMO      !summation dimension 
-         call DGEMM('N','T',M,N,K,1.0E0_realk,CalphaGcabsMO,M,Fac%elms,N,0.0E0_realk,CalphaTmp,M) 
-         
+         !CalphaTmp(NBA,nvirt,nocc) = CalphaGcabsMO(NBA,ncabsMO,nocc)*Fac(nvirt,ncabsMO)^T 
+         M = NBA     !Rows of Output Matrix  
+         N = nvirt   !Columns of Output Matrix 
+         K = ncabsMO !summation dimension 
+         do I=1,nocc
+            offsetI = 1+(I-1)*NBA*ncabsMO
+            offsetJ = 1+(I-1)*NBA*nvirt
+            call DGEMM('N','T',M,N,K,1.0E0_realk,CalphaGcabsMO(offsetI),M,Fac%elms,N,0.0E0_realk,CalphaTmp(offsetJ),M) 
+         enddo
          call mem_alloc(EpsOcc,nocc) 
+
          ! FIXME: REINTRODUCE OMP HERE
          !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) & 
          !OMP SHARED(nocc,MyMolecule,EpsOcc,offset) 
@@ -966,53 +885,12 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
          enddo
          !OMP END PARALLEL DO          
 
-      call LSTIMER('START FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
+         call LSTIMER('START FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
 #ifdef VAR_MPI 
-         IF(wakeslaves)THEN
-            E_21C = 0.0E0_realk
-            DO inode = 1,numnodes
-               nbuf1 = nAuxMPI(inode)
-               NBA2 = nAuxMPI(inode)
-               nsize = nbuf1*nocv*nocc
-               nsize2 = nbuf1*nvirt*nocc
-               IF(mynum.EQ.inode-1)THEN
-                  !I Bcast My Own CalphaG
-                  node = mynum            
-                  IF(size(CalphaG).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 B1',-1)
-                  call ls_mpibcast(CalphaG,nsize,node,infpar%lg_comm)   !CalphaTmp(NBA,nocv,nocc)
-                  IF(size(CalphaTmp).NE.nsize2)call lsquit('MPI Bcast error in Full RIMP2F12 B2',-1)
-                  call ls_mpibcast(CalphaTmp,nsize2,node,infpar%lg_comm) !CalphaTmp(NBA,nocc,nvirt)
-                  Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21Ctmp,EpsOcc,EpsVirt,offset) 
-               ELSE
-                  node = inode-1
-                  !recieve
-                  IF(use_bg_buf)THEN
-                     call mem_pseudo_alloc(CalphaMPI,nsize)
-                     call mem_pseudo_alloc(CalphaMPI2,nsize2)
-                  ELSE
-                     call mem_alloc(CalphaMPI,nsize)
-                     call mem_alloc(CalphaMPI2,nsize2)
-                  ENDIF
-                  call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-                  call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
-                  call FullRIMP2F12_CcouplingEnergyContMPI(NBA,nocc,nvirt,nocv,CalphaMPI,&
-                       & CalphaMPI2,NBA2,CalphaG,CalphaTmp,E_21Ctmp,EpsOcc,EpsVirt,offset)
-                  IF(use_bg_buf)THEN
-                     call mem_pseudo_dealloc(CalphaMPI2)
-                     call mem_pseudo_dealloc(CalphaMPI)
-                  ELSE
-                     call mem_dealloc(CalphaMPI)
-                     call mem_dealloc(CalphaMPI2)
-                  ENDIF
-               ENDIF
-               E_21C = E_21C + E_21Ctmp
-            ENDDO
-         ELSE
-            Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21C,EpsOcc,EpsVirt,offset) 
-         ENDIF
+         call FullRIMP2F12_CcouplingEnergyContMPIwrap(E_21C,CalphaTmp,NBA,nvirt*nocc,CalphaG,nocv*nocc,&
+              & numnodes,numnodesstd,mynum,nocc,nvirt,nocv,offset,EpsOcc,EpsVirt,wakeslaves,use_bg_buf,nAuxMPI)
 #else
          Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21C,EpsOcc,EpsVirt,offset) 
-
 #endif      
          call LSTIMER('FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
 
@@ -1043,73 +921,31 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
 
    IF(ComputeTerm(8).OR.ComputeTerm(9))THEN
       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-      intspec(2) = 'R' !Regular AO basis function on center 3
-      intspec(3) = 'C' !CABS AO basis function on center 4
+      intspec(2) = 'C' !CABS AO basis function on center 4
+      intspec(3) = 'R' !Regular AO basis function on center 3
       intspec(4) = 'C' !The Coulomb Operator
       intspec(5) = 'C' !The Coulomb Operator
-      !Unique: CalphaRcabsMO(NBA,nocc,ncabsMO)
-      call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Cfull,nocv,MyMolecule%CMO_CABS,ncabsMO,& !Changed to Cfull due to CCSDF12 !!!
+      !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
+      call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+           & FORCEPRINT,wakeslaves,MyMolecule%CMO_CABS,ncabsMO,Co,nocc,& 
            & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
            & intspec,use_bg_buf,TensorTiling3C)
 
       call LSTIMER('START FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
-#ifdef VAR_MPI 
-      IF(wakeslaves)THEN
-         EV3 = 0.0E0_realk
-         EV4 = 0.0E0_realk
-         DO inode = 1,numnodes
-            nbuf1 = nAuxMPI(inode)
-            NBA2 = nAuxMPI(inode)
-            nsize = nbuf1*nocv*ncabsMO  !CalphaRcabsMO(NBA,nocv,ncabsMO)
-            nsize2 = nbuf1*nocc*nocv    !CalphaR(NBA,nocc,nocv)
-            IF(mynum.EQ.inode-1)THEN
-               !I Bcast My Own CalphaG
-               node = mynum            
-               IF(size(CalphaRcabsMO).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 C1',-1)
-               call ls_mpibcast(CalphaRcabsMO,nsize,node,infpar%lg_comm)   
-               IF(size(CalphaR).NE.nsize2)call lsquit('MPI Bcast error in Full RIMP2F12 C2',-1)
-               call ls_mpibcast(CalphaR,nsize2,node,infpar%lg_comm)        
-
-               call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,offset,&
-                    & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3tmp,EV4tmp)
-            ELSE
-               node = inode-1
-               !recieve
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_alloc(CalphaMPI,nsize)
-                  call mem_pseudo_alloc(CalphaMPI2,nsize2)
-               ELSE
-                  call mem_alloc(CalphaMPI,nsize)
-                  call mem_alloc(CalphaMPI2,nsize2)
-               ENDIF
-               call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-               call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA2,nocc,noccfull,ncabsMO,nocv,offset,&
-                    & CalphaMPI,CalphaGcabsMO,CalphaMPI2,CalphaG,EV3tmp,EV4tmp)
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_dealloc(CalphaMPI2)
-                  call mem_pseudo_dealloc(CalphaMPI)
-               ELSE
-                  call mem_dealloc(CalphaMPI)
-                  call mem_dealloc(CalphaMPI2)
-               ENDIF
-            ENDIF
-            EV3 = EV3 + EV3tmp
-            EV4 = EV4 + EV4tmp         
-         ENDDO
-      ELSE
-         call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,offset,&
-              & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3,EV4)         
-      ENDIF
-#else
-      !Do on GPU (Async)
-      call ContractTwo4CenterF12IntegralsRI_V3V4(NBA,NBA,nocc,noccfull,ncabsMO,nocv,offset,&
-         & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,EV3,EV4)   
-
-#endif
+      nsize = nBA*noccfull*nocc
+      call mem_alloc(CalphaTmp,nsize)
+      call extractSub3dim(CalphaR,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+      nsize = nBA*noccfull*nocc
+      call mem_alloc(CalphaTmp2,nsize)
+      call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp2,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+      call F12RIUTILCoef1234(nBA,CalphaTmp,noccfull,nocc,CalphaRcabsMO,ncabsMO,nocc,&
+           & CalphaTmp2,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,EV3,EV4,0,0,wakeslaves,&
+           & use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,doX3X4)
+      EV3 = EV3/2.0E0_realk
+      EV4 = EV4/2.0E0_realk
+      call mem_dealloc(CalphaTmp)
+      call mem_dealloc(CalphaTmp2)
       call LSTIMER('FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
-
       call mem_dealloc(CalphaRcabsMO)
       RestartBuffer(8) = EV3
       RestartBuffer(9) = EV4
@@ -1146,86 +982,63 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
    != C1C2:     Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj        =
    !=                                                        = 
    !========================================================== 
+   ! Using Laplace transform this should be done like
+   ! Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj 
+   !       = Gcibj*Fac*Taibj + Gcjai*Fcb*Taibj 
+   !       = [Fac*(ci|G|alpha)](alpha|bj)*(ai|gmod|beta)(beta|gmod|bj)
+   !       + second term     
+   ! (beta|gmod|bj) is the modified laplace fitting coefficients
+   ! For now do it stupidly 
 
-if(.NOT. DECinfo%RIF12) then
+   if(.NOT. DECinfo%RIF12) then
 
-   IF(ComputeTerm(10))THEN
-      m = NBA*nocc       
-      k = ncabsMO         ! D_ia = A_ic F_ca
-      n = nvirt           
-      !C(alpha*i,ncabsMO)*F(cabsMO,nvirt)
-      nsize = nBA*nocc*nvirt
-      call mem_alloc(CalphaT, nsize)
-      call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fac%elms,n,0.0E0_realk,CalphaT,m)
-
-      call LSTIMER('START FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
+      IF(ComputeTerm(10))THEN
+         nsize = nBA*nocc*nvirt
+         call mem_alloc(CalphaT, nsize)
+         !CalphaT(NBA,nvirt,nocc)=CalphaGcabsMO(NBA,ncabsMO,nocc)*F(cabsMO,nvirt)
+         m = NBA
+         k = ncabsMO 
+         n = nvirt           
+         DO I=1,nocc
+            OFFSETI=1+(I-1)*NBA*nvirt
+            OFFSETJ=1+(I-1)*NBA*ncabsMO
+            call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO(OFFSETJ),m,&
+                 & Fac%elms,n,0.0E0_realk,CalphaT(OFFSETI),m)
+         ENDDO         
+         call LSTIMER('START FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
 #ifdef VAR_MPI 
-      IF(wakeslaves)THEN
-         EC1C2 = 0.0E0_realk
-         DO inode = 1,numnodes
-            nbuf1 = nAuxMPI(inode)
-            NBA2 = nAuxMPI(inode)
-            nsize = nbuf1*nocc*nocv     !Needed CalphaR(NBA,nvirt,nocc) have CalphaR(NBA,nocc,nocv)
-            IF(mynum.EQ.inode-1)THEN
-               !I Bcast My Own CalphaG
-               node = mynum            
-               IF(size(CalphaR).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 D',-1)
-               call ls_mpibcast(CalphaR,nsize,node,infpar%lg_comm)        
-               call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,&
-                    & CalphaG,CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2tmp)
-            ELSE
-               node = inode-1
-               !recieve
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_alloc(CalphaMPI,nsize)
-               ELSE
-                  call mem_alloc(CalphaMPI,nsize)
-               ENDIF
-               call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,&
-                    & CalphaG,CalphaT,CalphaMPI,nocv,noccfull,NBA2,EC1C2tmp)
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_dealloc(CalphaMPI)
-               ELSE
-                  call mem_dealloc(CalphaMPI)
-               ENDIF
-            ENDIF
-            EC1C2 = EC1C2 + EC1C2tmp
-         ENDDO
-      ELSE
+         call ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap(EC1C2,CalphaR,calphaG,CalphaT,NBA,nocv,nocc,nvirt,&
+              & numnodes,numnodesstd,mynum,offset,wakeslaves,use_bg_buf,nAuxMPI,MyMolecule,noccfull)
+#else
          call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
               & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
+#endif
+         call LSTIMER('FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
+         call mem_dealloc(CalphaT)
+         RestartBuffer(10) = EC1C2
+         ComputeTerm(10) = .FALSE.
+         call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+      ELSE
+         if(master)then
+            EC1C2 = RestartBuffer(10) 
+         else
+            EC1C2 = 0.0E0_realk
+         endif
       ENDIF
-#else
-      call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
-           & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
-#endif
-      call LSTIMER('FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
-      call mem_dealloc(CalphaT)
-      RestartBuffer(10) = EC1C2
-      ComputeTerm(10) = .FALSE.
-      call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-   ELSE
-      if(master)then
-         EC1C2 = RestartBuffer(10) 
-      else
-         EC1C2 = 0.0E0_realk
-      endif
-   ENDIF
-
+      
 #ifdef VAR_MPI
-   lsmpibufferRIF12(10)=EC1C2      !we need to perform a MPI reduction at the end 
+      lsmpibufferRIF12(10)=EC1C2      !we need to perform a MPI reduction at the end 
 #else
-   f12_energy = f12_energy + EC1C2
-   WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
-   WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
+      f12_energy = f12_energy + EC1C2
+      WRITE(DECINFO%OUTPUT,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
+      WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
 #endif
-
-   IF(associated(CalphaR))THEN
-      call mem_dealloc(CalphaR)
-   ENDIF
-
-endif !if(.NOT. DECinfo%RIF12) then
+      
+      IF(associated(CalphaR))THEN
+         call mem_dealloc(CalphaR)
+      ENDIF
+      
+   endif !if(.NOT. DECinfo%RIF12) then
    
    !==========================================================
    !=                                                        =
@@ -1239,83 +1052,40 @@ endif !if(.NOT. DECinfo%RIF12) then
    !Replaced CalphaCocc(NBA,noccfull,nocc) with a subset of CalphaG(NBA,nocv,nocc)
 
    IF(ComputeTerm(11).OR.ComputeTerm(12))THEN
-      !Do on GPU (Async) while the CPU starts calculating the next fitting Coef.
       nsize = NBA*nocv*nocc
       call mem_alloc(CalphaT,nsize)
       M = NBA*nocv         !rows of Output Matrix
       K = nocc             !summation dimension
       N = nocc             !columns of Output Matrix
+      !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*Fkj(nocc,nocc)
       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
       
-      nsize = NBA*nocc*ncabsMO
-      call mem_alloc(CalphaP,nsize)
-      M = NBA       !rows of Output Matrix
-      K = nocc      !summation dimension
-      N = nocc      !columns of Output Matrix
-      !CalphaP(NBA,nocc,cabsMO) = CalphaGcabsMO(NBA,nocc,ncabsMO)*Fkj(nocc,nocc)
-      DO i=1,ncabsMO
-         j=1+(i-1)*NBA*nocc
-         call dgemm('N','N',M,N,K,1.0E0_realk,CalphaGcabsMO(j),M,Fkj,K,0.0E0_realk,CalphaP(j),M)
-      ENDDO
-
-      call LSTIMER('START FULLRIMP2 F12:EX3X4',TS2,TE2,DECinfo%output,ForcePrint)
-#ifdef VAR_MPI 
-      IF(wakeslaves)THEN
-         EX3 = 0.0E0_realk
-         EX4 = 0.0E0_realk
-         DO inode = 1,numnodes
-            nbuf1 = nAuxMPI(inode)
-            NBA2 = nAuxMPI(inode)
-            nsize = nbuf1*nocc*ncabsMO     !CalphaGcabsMO(NBA,nocc,ncabsMO) 
-            nsize2 = nbuf1*nocv*nocc       !CalphaG(NBA,nocv,nocc) 
-            IF(mynum.EQ.inode-1)THEN
-               !I Bcast My Own CalphaG
-               node = mynum            
-               IF(size(CalphaGcabsMO).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 E1',-1)
-               call ls_mpibcast(CalphaGcabsMO,nsize,node,infpar%lg_comm)
-               IF(size(CalphaG).NE.nsize2)call lsquit('MPI Bcast error in Full RIMP2F12 E2',-1)
-               call ls_mpibcast(CalphaG,nsize2,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI_X3X4(NBA,nocc,noccfull,ncabsMO,&
-                    & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3tmp,EX4tmp,nocv)
-            ELSE
-               node = inode-1
-               !recieve
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_alloc(CalphaMPI,nsize) 
-                  call mem_pseudo_alloc(CalphaMPI2,nsize2)
-               ELSE
-                  call mem_alloc(CalphaMPI,nsize)
-                  call mem_alloc(CalphaMPI2,nsize2)
-               ENDIF
-               call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
-               call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
-               call ContractTwo4CenterF12IntegralsRI_X3X4MPI(NBA,nocc,noccfull,ncabsMO,&
-                    & CalphaMPI,CalphaMPI2,NBA2,&
-                    & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3tmp,EX4tmp,nocv)
-               IF(use_bg_buf)THEN
-                  call mem_pseudo_dealloc(CalphaMPI2)
-                  call mem_pseudo_dealloc(CalphaMPI)
-               ELSE
-                  call mem_dealloc(CalphaMPI)
-                  call mem_dealloc(CalphaMPI2)
-               ENDIF
-            ENDIF
-            EX3 = EX3 + EX3tmp
-            EX4 = EX4 + EX4tmp         
-         ENDDO
-      ELSE
-         call ContractTwo4CenterF12IntegralsRI_X3X4(NBA,nocc,noccfull,ncabsMO,&
-              & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3,EX4,nocv)
-      ENDIF
-#else
-      !Do on GPU (Async) while the CPU starts calculating the next fitting Coef.
-      call ContractTwo4CenterF12IntegralsRI_X3X4(NBA,nocc,noccfull,ncabsMO,&
-           & CalphaGcabsMO,CalphaG,CalphaT,CalphaP,EX3,EX4,nocv)
-#endif
-      call LSTIMER('FULLRIMP2 F12:EX3X4',TS2,TE2,DECinfo%output,ForcePrint)
-
+      call mem_alloc(CalphaTmp2,nBA*noccfull*nocc)
+      call extractSub3dim(CalphaT,nBA,nocv,nocc,CalphaTmp2,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
       call mem_dealloc(CalphaT)
+
+      nsize = NBA*ncabsMO*nocc
+      call mem_alloc(CalphaP,nsize)
+      M = NBA*ncabsMO !rows of Output Matrix
+      K = nocc        !summation dimension
+      N = nocc        !columns of Output Matrix
+      !CalphaP(NBA,cabsMO,nocc) = CalphaGcabsMO(NBA,ncabsMO,nocc)*Fkj(nocc,nocc)
+      call dgemm('N','N',M,N,K,1.0E0_realk,CalphaGcabsMO,M,Fkj,K,0.0E0_realk,CalphaP,M)
+
+      call mem_alloc(CalphaTmp,nBA*noccfull*nocc)
+      call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+      doX3X4=.TRUE.
+      call LSTIMER('START FULLRIMP2 F12:EX3X4',TS2,TE2,DECinfo%output,ForcePrint)
+      !Note deactivating permutational symmetry
+      call F12RIUTILCoef1234(nBA,CalphaTmp,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
+           & CalphaTmp2,noccfull,nocc,CalphaP,ncabsMO,nocc,EX3,EX4,0,0,wakeslaves,&
+           & use_bg_buf,numnodesstd,nAuxMPI,mynum,KVALnoperm,nocc*nocc,doX3X4)
+      doX3X4=.FALSE.
+      call LSTIMER('FULLRIMP2 F12:EX3X4',TS2,TE2,DECinfo%output,ForcePrint)
+      call mem_dealloc(CalphaTmp)
+      call mem_dealloc(CalphaTmp2)
       call mem_dealloc(CalphaP)
+
       RestartBuffer(11) = EX3
       RestartBuffer(12) = EX4
       ComputeTerm(11) = .FALSE.
@@ -1349,30 +1119,34 @@ endif !if(.NOT. DECinfo%RIF12) then
    !=================================================================
    IF((ComputeTerm(13).OR.ComputeTerm(14)).OR.ComputeTerm(18))THEN
       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-      intspec(2) = 'R' !Regular AO basis function on center 3
-      intspec(3) = 'C' !Regular AO basis function on center 4
+      intspec(2) = 'C' !Regular AO basis function on center 4
+      intspec(3) = 'R' !Regular AO basis function on center 3
       intspec(4) = 'G' !The f12 Operator
       intspec(5) = 'G' !The f12 Operator   
-      !Unique CalphaGcabsAO(NBA,nocc,ncabsAO) 
-      call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
-           & FORCEPRINT,wakeslaves,Co,nocc,mymolecule%CMO_RI,ncabsAO,&
+      !Unique CalphaGcabsAO(NBA,ncabsAO,nocc) 
+      call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+           & FORCEPRINT,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
            & mynum,numnodesstd,CalphaGcabsAO,NBA,ABdecompG,&
            & ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
-      ENDIF
+   ENDIF
    !==============================================================
    !=  B4: (ir|f12|jt)Kst(ir|f12|js)      (r,s,t=CabsAO)         =
    !==============================================================
-   nsize = nBA*nocc*ncabsAO
+   nsize = nBA*ncabsAO*nocc
    call mem_alloc(CalphaT, nsize)
+
    IF(ComputeTerm(13))THEN
-      m =  nBA*nocc                    ! C_mn = A_mk B_kn
+      !CalphaT(NBA,ncabsAO,nocc) = CalphaGcabsAO(NBA,ncabsAO,nocc)*Krr(ncabsAO,ncabsAO)
+      m =  nBA                    ! C_mn = A_mk B_kn
       k =  ncabsAO
       n =  ncabsAO   
-      !Do on GPU (Async)
-      call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO,m,Krr%elms,k,0.0E0_realk,CalphaT,m)
-      !Do on GPU (Async)
-      call GeneralTwo4CenterF12RICoef1112(nBA,CalphaGcabsAO,nocc,ncabsAO,CalphaT,nocc,ncabsAO,&
-           & EB4,noccfull,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,F12RIB4)
+      do I=1,nocc
+         offsetI = 1+(I-1)*NBA*ncabsAO
+         call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Krr%elms,k,0.0E0_realk,CalphaT(offsetI),m)
+      enddo      
+      call F12RIUTILCoef1112(nBA,CalphaGcabsAO,ncabsAO,nocc,CalphaT,ncabsAO,nocc,&
+           & EB4,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+   
       RestartBuffer(13) = EB4
       ComputeTerm(13) = .FALSE.
       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -1404,16 +1178,22 @@ endif !if(.NOT. DECinfo%RIF12) then
          call mem_dealloc(CalphaT)
          call mem_alloc(CalphaT,nsize)
       ENDIF
-      m =  nBA*nocc                    ! D_jq = C_jp F_qp
-      k =  ncabsAO
+      !CalphaT(nba,ncabsAO,nocc) = CalphaGcabsAO(nba,ncabsAO,nocc)*F(ncabsAO,ncabsAO)
+      m =  nBA
+      k =  ncabsAO   
       n =  ncabsAO
-      !Do on GPU (Async)
-      call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO,m,Frr%elms,k,0.0E0_realk,CalphaT,m)
-      !Do on GPU (Async)
-      call GeneralTwo4CenterF12RICoef1223(nBA,&
-         & CalphaT,nocc,ncabsAO,CalphaG,nocv,nocc,&
-         & CalphaGcabsAO,nocc,ncabsAO,EB5,noccfull,wakeslaves,use_bg_buf,&
-         & numnodesstd,nAuxMPI,mynum,F12RIB5,F12RIB5MPI)      
+      do I=1,nocc
+         offsetI = 1 + (I-1)*nba*ncabsAO
+         call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Frr%elms,k,0.0E0_realk,CalphaT(offsetI),m)
+      enddo
+      nsize = nBA*noccfull*nocc
+      call mem_alloc(CalphaTmp,nsize)
+      call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+      call F12RIUTILCoef1232(nBA,CalphaT,ncabsAO,nocc,CalphaTmp,noccfull,nocc,&
+           & CalphaGcabsAO,ncabsAO,nocc,EB5,0,0,wakeslaves,use_bg_buf,numnodesstd,&
+           & nAuxMPI,mynum,KVAL,noccpair)
+      EB5 = 0.5E0_realk*EB5
+      call mem_dealloc(CalphaTmp)
       RestartBuffer(14) = EB5
       ComputeTerm(14) = .FALSE.
       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -1449,13 +1229,14 @@ endif !if(.NOT. DECinfo%RIF12) then
       m =  nBA
       k =  nocv
       n =  nocv
-      !Do on GPU (Async)
+      !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*Fpp(nocv,nocv)
       do i=1,nocc
          j=1+(i-1)*NBA*nocv
          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaG(j),m,Fpp%elms,k,0.0E0_realk,CalphaT(j),m)
       enddo      
-      call GeneralTwo4CenterF12RICoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
-           & EB6,noccfull,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,F12RIB6)
+      call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
+           & EB6,noccfull,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+      EB6 = -1.0E0_realk*EB6
       RestartBuffer(15) = EB6
       ComputeTerm(15) = .FALSE.
       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -1485,22 +1266,24 @@ endif !if(.NOT. DECinfo%RIF12) then
       IF(nsize.GT.size(CalphaT))THEN
          call mem_dealloc(CalphaT)
          call mem_alloc(CalphaT,nsize)
-      ENDIF
-      
+      ENDIF      
       m =  nBA
       k =  noccfull
       n =  noccfull
       do i=1,nocc
          j=1+(i-1)*NBA*nocv
          l=1+(i-1)*NBA*noccfull
-         !CalphaT(nBA,noccfull,i)=CalphaG(NBA,1:noccfull,i)*Fmm(noccfull,noccfull)
+         !CalphaT(nBA,noccfull,nocc)=CalphaG(NBA,1:noccfull,nocc)*Fmm(noccfull,noccfull)
          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaG(j),m,Fmm%elms,k,0.0E0_realk,CalphaT(l),m)
       enddo
-      
-      call GeneralTwo4CenterF12RICoef1223(nBA,&
-           & CalphaT,noccfull,nocc,CalphaGcabsMO,nocc,ncabsMO,&
-           & CalphaG,nocv,nocc,EB7,offset,wakeslaves,use_bg_buf,&
-           & numnodesstd,nAuxMPI,mynum,F12RIB7,F12RIB7MPI)   
+      nsize = nBA*noccfull*nocc
+      call mem_alloc(CalphaTmp,nsize)
+      call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+      call F12RIUTILCoef1232(nBA,CalphaT,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
+           & CalphaTmp,noccfull,nocc,EB7,0,0,wakeslaves,use_bg_buf,numnodesstd,&
+           & nAuxMPI,mynum,KVAL,noccpair)
+      EB7 = -EB7/2.0E0_realk
+      call mem_dealloc(CalphaTmp)      
       RestartBuffer(17) = EB7
       ComputeTerm(17) = .FALSE.
       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -1531,15 +1314,25 @@ endif !if(.NOT. DECinfo%RIF12) then
          call mem_dealloc(CalphaT)
          call mem_alloc(CalphaT,nsize)
       ENDIF
-      m =  nBA*nocc                    ! D_jm = C_jr F_rm
-      k =  ncabsAO
-      n =  noccfull
-      !NB! Changed T to N, dont think it will matter but...
-      call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO,m,Frm%elms,k,0.0E0_realk,CalphaT,m)
+      !CalphaT(nba,noccfull,nocc) = CalphaGcabsAO(nba,ncabsAO,nocc)*F(ncabsAO,noccfull)
+      m =  nBA
+      k =  ncabsAO   
+      n =  noccfull      
+      do I=1,nocc
+         offsetI = 1 + (I-1)*nba*ncabsAO
+         offsetJ = 1 + (I-1)*nba*noccfull
+         call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Frm%elms,k,0.0E0_realk,CalphaT(offsetJ),m)
+      enddo
       call mem_dealloc(CalphaGcabsAO)
-      call GeneralTwo4CenterF12RICoef1223(nBA,CalphaG,nocv,nocc,CalphaGcabsMO,nocc,ncabsMO,&
-           & CalphaT,nocc,noccfull,EB8,noccfull,wakeslaves,use_bg_buf,numnodesstd,&
-           & nAuxMPI,mynum,F12RIB8,F12RIB8MPI)
+      
+      nsize = nBA*noccfull*nocc
+      call mem_alloc(CalphaTmp,nsize)
+      call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+      call F12RIUTILCoef1232(nBA,CalphaTmp,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
+           & CalphaT,noccfull,nocc,EB8,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,&
+           & mynum,KVAL,noccpair)
+      call mem_dealloc(CalphaTmp)
+
       RestartBuffer(18) = EB8
       ComputeTerm(18) = .FALSE.
       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -1570,13 +1363,19 @@ endif !if(.NOT. DECinfo%RIF12) then
          call mem_dealloc(CalphaT)
          call mem_alloc(CalphaT,nsize)
       ENDIF
-      m =  nBA*nocc                    ! D_jp = C_jc F_cp
+      m =  nBA
       k =  ncabsMO   
-      n =  nocv
-      call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsMO,m,Fcp%elms,k,0.0E0_realk,CalphaT,m)
+      n =  nocv        
+      do I=1,nocc
+         offsetI = 1 + (I-1)*nba*ncabsMO
+         offsetJ = 1 + (I-1)*nba*nocv
+         !CalphaT(nba,nocv,nocc) = CalphaGcabsMO(nba,ncabsMO,nocc)*F(ncabsMO,nocv)
+         call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsMO(offsetI),m,Fcp%elms,k,0.0E0_realk,CalphaT(offsetJ),m)
+      enddo
+      call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
+           & EB9,noccfull,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+      EB9 = -2.0E0_realk*EB9
       call mem_dealloc(CalphaGcabsMO)
-      call GeneralTwo4CenterF12RICoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocc,nocv,&
-           & EB9,noccfull,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,F12RIB9)
       RestartBuffer(19) = EB9
       ComputeTerm(19) = .FALSE.
       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -1606,7 +1405,7 @@ endif !if(.NOT. DECinfo%RIF12) then
    call mem_dealloc(Fkj)
    
    call LSTIMER('FULLRIMP2 F12:Step3',TS2,TE2,DECinfo%output,ForcePrint)
-   CALL LSTIMER('STOP FULL RIMP2F12: ',TS,TE,DECINFO%OUTPUT,FORCEPRINT)
+   CALL LSTIMER('FULL RIMP2F12: ',TS,TE,DECINFO%OUTPUT,FORCEPRINT)
 
     !==============================================================
     !=                                                            =
@@ -1680,7 +1479,6 @@ endif !if(.NOT. DECinfo%RIF12) then
        intspec(4) = 'C' !Regular Coulomb operator 1/r12
        intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
        !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
-       !Unique: CalphaR(NBA,nocv,nvirt)
 
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Cfull,nocv,Cfull,nocv,&
@@ -1696,7 +1494,6 @@ endif !if(.NOT. DECinfo%RIF12) then
        intspec(3) = 'R' !Regular AO basis function on center 4
        intspec(4) = 'G' !The Gaussian geminal operator g
        intspec(5) = 'G' !The Gaussian geminal operator g
-       !Unique: CalphaG(NBA,nocv,nocc)
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Co,nocc,Cfull,nocv,&
        & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,&
@@ -1766,7 +1563,6 @@ endif !if(.NOT. DECinfo%RIF12) then
        intspec(3) = 'C' !CABS AO basis function on center 4
        intspec(4) = 'C' !The Coulomb Operator
        intspec(5) = 'C' !The Coulomb Operator
-       !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
        call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Cfull,nocv,MyMolecule%CMO_CABS,ncabsMO,&
        & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
@@ -1780,7 +1576,6 @@ endif !if(.NOT. DECinfo%RIF12) then
        intspec(3) = 'C' !CABS AO basis function on center 4
        intspec(4) = 'G' !The Gaussian geminal operator g
        intspec(5) = 'G' !The Gaussian geminal operator g
-       !Unique: CalphaGcabsMO(NBA,nocc,ncabsMO)
        call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
        & FORCEPRINT,wakeslaves,Co,nocc,MyMolecule%CMO_CABS,ncabsMO,& 
        & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
@@ -2340,10 +2135,13 @@ endif !if(.NOT. DECinfo%RIF12) then
     call mem_dealloc(Cv)
     call mem_dealloc(Cfull) 
     call mem_dealloc(Co)
+    call mem_dealloc(Kvalnoperm)
+    call mem_dealloc(Kval)
+
     call free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
 
-    WRITE(DECinfo%output,*) "Memory statistics after END full_canonical_ri_f12:"
-    call stats_globalmem(DECinfo%output)
+!    WRITE(DECinfo%output,*) "Memory statistics after END full_canonical_ri_f12:"
+!    call stats_globalmem(DECinfo%output)
 
   end subroutine full_canonical_ri_f12
 
@@ -2440,7 +2238,7 @@ endif !if(.NOT. DECinfo%RIF12) then
     implicit none
     real(realk),intent(inout) :: E
     integer,intent(in) :: NBA,nocc,nvirt,nocv,offset
-    real(realk),intent(in) :: Galpha(NBA,nocv,nocc),Galpha2(NBA,nocc,nvirt)
+    real(realk),intent(in) :: Galpha(NBA,nocv,nocc),Galpha2(NBA,nvirt,nocc)
     real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
     !local variables
     integer :: A,B,J,I,ALPHA
@@ -2449,30 +2247,30 @@ endif !if(.NOT. DECinfo%RIF12) then
     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(A,B,J,I,&
     !$OMP ALPHA,CtmpIAJB,CtmpIBJA,eps,T) SHARED(NBA,nocc,offset,nvirt,Galpha,Galpha2,&
     !$OMP EpsOcc,EpsVirt) REDUCTION(+:TMP)
-    DO B=1,nvirt
-     DO J=1,nocc
-      DO A=1,nvirt
+    DO J=1,nocc
        DO I=1,nocc
-          eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
-          T = 0.0E0_realk
-          DO ALPHA=1,NBA
-             T = T  + (Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,J,B) & 
-                & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,I,A))/eps
+          DO B=1,nvirt
+             DO A=1,nvirt
+                eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
+                T = 0.0E0_realk
+                DO ALPHA=1,NBA
+                   T = T  + (Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,B,J) & 
+                        & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,A,I))/eps
+                ENDDO
+                CtmpIAJB = 0.0E0_realk
+                DO ALPHA=1,NBA
+                   CtmpIAJB = CtmpIAJB + Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,B,J) &
+                        & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,A,I)
+                ENDDO
+                CtmpIBJA = 0.0E0_realk
+                DO ALPHA=1,NBA
+                   CtmpIBJA = CtmpIBJA + Galpha(ALPHA,offset+nocc+A,J)*Galpha2(ALPHA,B,I) & 
+                        & + Galpha(ALPHA,offset+nocc+B,I)*Galpha2(ALPHA,A,J)
+                ENDDO
+                TMP=TMP+(7.0E0_realk*T*CtmpIAJB + 1.0E0_realk*T*CtmpIBJA)
+             ENDDO
           ENDDO
-          CtmpIAJB = 0.0E0_realk
-          DO ALPHA=1,NBA
-             CtmpIAJB = CtmpIAJB + Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,J,B) &
-                & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,I,A)
-          ENDDO
-          CtmpIBJA = 0.0E0_realk
-          DO ALPHA=1,NBA
-             CtmpIBJA = CtmpIBJA + Galpha(ALPHA,offset+nocc+A,J)*Galpha2(ALPHA,I,B) & 
-                & + Galpha(ALPHA,offset+nocc+B,I)*Galpha2(ALPHA,J,A)
-          ENDDO
-          TMP=TMP+(7.0E0_realk*T*CtmpIAJB + 1.0E0_realk*T*CtmpIBJA)
        ENDDO
-      ENDDO
-     ENDDO
     ENDDO
     !$OMP END PARALLEL DO
     E = TMP/32.0E0_realk
@@ -2483,8 +2281,8 @@ endif !if(.NOT. DECinfo%RIF12) then
     implicit none
     real(realk),intent(inout) :: E
     integer,intent(in) :: NBA,nocc,nvirt,nocv,NBA2,offset
-    real(realk),intent(in) :: GalphaMPI(NBA2,nocv,nocc),Galpha2MPI(NBA2,nocc,nvirt)
-    real(realk),intent(in) :: Galpha(NBA,nocv,nocc),Galpha2(NBA,nocc,nvirt)
+    real(realk),intent(in) :: GalphaMPI(NBA2,nocv,nocc),Galpha2MPI(NBA2,nvirt,nocc)
+    real(realk),intent(in) :: Galpha(NBA,nocv,nocc),Galpha2(NBA,nvirt,nocc)
     real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
     !local variables
     integer :: A,B,J,I,ALPHA
@@ -2500,18 +2298,18 @@ endif !if(.NOT. DECinfo%RIF12) then
           eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
           T = 0.0E0_realk
           DO ALPHA=1,NBA2
-             T = T  + (GalphaMPI(ALPHA,offset+nocc+A,I)*Galpha2MPI(ALPHA,J,B) & 
-                & + GalphaMPI(ALPHA,offset+nocc+B,J)*Galpha2MPI(ALPHA,I,A))/eps
+             T = T  + (GalphaMPI(ALPHA,offset+nocc+A,I)*Galpha2MPI(ALPHA,B,J) & 
+                & + GalphaMPI(ALPHA,offset+nocc+B,J)*Galpha2MPI(ALPHA,A,I))/eps
           ENDDO
           CtmpIAJB = 0.0E0_realk
           DO ALPHA=1,NBA
-             CtmpIAJB = CtmpIAJB + Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,J,B) &
-                & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,I,A)
+             CtmpIAJB = CtmpIAJB + Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,B,J) &
+                & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,A,I)
           ENDDO
           CtmpIBJA = 0.0E0_realk
           DO ALPHA=1,NBA
-             CtmpIBJA = CtmpIBJA + Galpha(ALPHA,offset+nocc+A,J)*Galpha2(ALPHA,I,B) &
-                & + Galpha(ALPHA,offset+nocc+B,I)*Galpha2(ALPHA,J,A)
+             CtmpIBJA = CtmpIBJA + Galpha(ALPHA,offset+nocc+A,J)*Galpha2(ALPHA,B,I) &
+                & + Galpha(ALPHA,offset+nocc+B,I)*Galpha2(ALPHA,A,J)
           ENDDO
           TMP=TMP+(7.0E0_realk*T*CtmpIAJB + 1.0E0_realk*T*CtmpIBJA)
        ENDDO
@@ -2674,6 +2472,217 @@ endif !if(.NOT. DECinfo%RIF12) then
     !$OMP END PARALLEL DO
 
   end subroutine BuildFtmpRIMP2F12
+
+#ifdef VAR_MPI
+  !Build the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
+  subroutine BuildF12RtildeCoef(Umat,nAux,CalphaTmp,NBA,ndim2,CalphaD,wakeslaves,&
+       & TensorTiling3C,numnodesstd,mynum,numnodes,nAuxMPI,use_bg_buf)
+    implicit none
+    integer,intent(in) :: nAux,NBA,ndim2,numnodesstd,mynum
+    integer,intent(in) :: nAuxMPI(numnodesstd)
+    real(realk),intent(in) :: Umat(nAux*nAux) 
+    real(realk),intent(inout) :: CalphaTmp(NBA*ndim2) !MPI bcast 
+    real(realk),intent(inout) :: CalphaD(NBA*ndim2) 
+    logical,intent(in) :: wakeslaves,TensorTiling3C,use_bg_buf
+    integer(kind=ls_mpik),intent(in) :: numnodes
+    !local variables 
+    integer(kind=ls_mpik) :: node,nbuf1
+    integer :: inode,NBA2,AuxMPIstartMPI,iAuxMPIextraMPI,AuxMPIstartMy,iAuxMPIextraMy,M,N,K
+    integer(kind=8) :: nsize
+    real(realk) :: factor
+    real(realk),pointer :: UmatTmp(:,:),CalphaMPI(:)
+
+    M = NBA          !rows of Output Matrix
+    N = ndim2    !columns of Output Matrix
+    !We need to do:
+    !CalphaD(NBA,nocc,nocc) = -0.5*CalphaD(NBA,nocc,nocc) + Loop_NBA2 Umat(NBA,NBA2)*CalphaR(NBA2,nocc,nocc)
+    !Where NBA is the Auxiliary assigned to this node, while NBA2 can be assigned to another node
+    IF(wakeslaves)THEN
+       IF(TensorTiling3C)THEN
+          call lsquit('TensorTiling3C not implemented',-1)
+       ELSE
+          call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,mynum,&
+               & AuxMPIstartMy,iAuxMPIextraMy)
+       ENDIF
+       DO inode = 1,numnodes
+          nbuf1 = nAuxMPI(inode)
+          NBA2  = nAuxMPI(inode)
+          nsize = nbuf1*ndim2 !ndim2 = nocc*nocc
+          IF(inode.EQ.1)THEN
+             factor = -0.5E0_realk
+          ELSE
+             factor = 1.0E0_realk
+          ENDIF
+          IF(TensorTiling3C)THEN
+             call lsquit('TensorTiling3C not implemented',-1)
+          ELSE
+             call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,inode-1,&
+                  & AuxMPIstartMPI,iAuxMPIextraMPI)
+          ENDIF
+          IF(use_bg_buf)THEN
+             call mem_pseudo_alloc(UmatTmp,NBA*i8,NBA2*i8)
+          ELSE
+             call mem_alloc(UmatTmp,NBA,NBA2)
+          ENDIF
+          Call BuilDUmatTmpRIF12(Umat,nAux,UmatTmp,NBA,NBA2,AuxMPIstartMy,iAuxMPIextraMy,&
+               & AuxMPIstartMPI,iAuxMPIextraMPI)
+          IF(mynum.EQ.inode-1)THEN
+             !I Bcast My Own CalphaTmp
+             node = mynum
+             call ls_mpibcast(CalphaTmp,nsize,node,infpar%lg_comm)
+             K = NBA          !summation dimension
+             call dgemm('N','N',M,N,K,1.0E0_realk,UmatTmp,M,CalphaTmp,K,factor,CalphaD,M)
+          ELSE
+             node = inode-1
+             !recieve
+             IF(use_bg_buf)THEN
+                call mem_pseudo_alloc(CalphaMPI,nsize)
+             ELSE
+                call mem_alloc(CalphaMPI,nsize)
+             ENDIF
+             call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
+             K = NBA2          !summation dimension
+             call dgemm('N','N',M,N,K,1.0E0_realk,UmatTmp,M,CalphaMPI,K,factor,CalphaD,M)
+             IF(use_bg_buf)THEN
+                call mem_pseudo_dealloc(CalphaMPI)
+             ELSE
+                call mem_dealloc(CalphaMPI)
+             ENDIF
+          ENDIF
+          IF(use_bg_buf)THEN
+             call mem_pseudo_dealloc(UmatTmp)
+          ELSE
+             call mem_dealloc(UmatTmp)
+          ENDIF
+       ENDDO
+    ELSE
+       M = NBA          !rows of Output Matrix
+       K = NBA          !summation dimension
+       N = ndim2        !columns of Output Matrix
+       !CalphaD(NBA,nocc,nocc) = -0.5*Umat(NBA,NBA)*CalphaR(NBA,nocc,nocc)+CalphaD(NBA,nocc,nocc)
+       call dgemm('N','N',M,N,K,1.0E0_realk,Umat,M,CalphaTmp,K,-0.5E0_realk,CalphaD,M)
+    ENDIF
+  end subroutine BuildF12RtildeCoef
+
+  subroutine FullRIMP2F12_CcouplingEnergyContMPIwrap(E_21C,CalphaTmp,NBA,ndimTmp,CalphaG,ndimG,&
+       & numnodes,numnodesstd,mynum,nocc,nvirt,nocv,offset,EpsOcc,EpsVirt,wakeslaves,use_bg_buf,nAuxMPI)
+    implicit none
+    integer,intent(in) :: numnodesstd,mynum,ndimG,ndimTmp,NBA,nocc,nvirt,nocv,offset
+    integer,intent(in) :: nAuxMPI(numnodesstd)
+    integer(kind=ls_mpik),intent(in) :: numnodes
+    real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
+    real(realk),intent(inout) :: CalphaTmp(NBA*ndimTmp) !MPI bcast 
+    real(realk),intent(inout) :: CalphaG(NBA*ndimG)   !MPI bcast 
+    logical,intent(in) :: wakeslaves,use_bg_buf
+    real(realk),intent(inout) :: E_21C
+    !local variables
+    integer(kind=ls_mpik) :: node,nbuf1
+    integer :: inode,NBA2,M,N,K
+    integer(kind=8) :: nsize,nsize2
+    real(realk) :: E_21Ctmp
+    real(realk),pointer :: CalphaMPI(:),CalphaMPI2(:)
+
+    IF(wakeslaves)THEN
+       E_21C = 0.0E0_realk
+       DO inode = 1,numnodes
+          nbuf1 = nAuxMPI(inode)
+          NBA2 = nAuxMPI(inode)
+          nsize = nbuf1*ndimG !ndimG = nocv*nocc
+          nsize2 = nbuf1*ndimTmp !ndimTmp = nvirt*nocc
+          IF(mynum.EQ.inode-1)THEN
+             !I Bcast My Own CalphaG
+             node = mynum            
+             IF(size(CalphaG).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 B1',-1)
+             call ls_mpibcast(CalphaG,nsize,node,infpar%lg_comm)   !CalphaTmp(NBA,nocv,nocc)
+             IF(size(CalphaTmp).NE.nsize2)call lsquit('MPI Bcast error in Full RIMP2F12 B2',-1)
+             call ls_mpibcast(CalphaTmp,nsize2,node,infpar%lg_comm) !CalphaTmp(NBA,nocc,nvirt)
+             Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21Ctmp,EpsOcc,EpsVirt,offset) 
+          ELSE
+             node = inode-1
+             !recieve
+             IF(use_bg_buf)THEN
+                call mem_pseudo_alloc(CalphaMPI,nsize)
+                call mem_pseudo_alloc(CalphaMPI2,nsize2)
+             ELSE
+                call mem_alloc(CalphaMPI,nsize)
+                call mem_alloc(CalphaMPI2,nsize2)
+             ENDIF
+             call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
+             call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
+             call FullRIMP2F12_CcouplingEnergyContMPI(NBA,nocc,nvirt,nocv,CalphaMPI,&
+                  & CalphaMPI2,NBA2,CalphaG,CalphaTmp,E_21Ctmp,EpsOcc,EpsVirt,offset)
+             IF(use_bg_buf)THEN
+                call mem_pseudo_dealloc(CalphaMPI2)
+                call mem_pseudo_dealloc(CalphaMPI)
+             ELSE
+                call mem_dealloc(CalphaMPI)
+                call mem_dealloc(CalphaMPI2)
+             ENDIF
+          ENDIF
+          E_21C = E_21C + E_21Ctmp
+       ENDDO
+    ELSE
+       Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21C,EpsOcc,EpsVirt,offset) 
+    ENDIF
+  end subroutine FullRIMP2F12_CcouplingEnergyContMPIwrap
+
+  subroutine ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap(EC1C2,CalphaR,calphaG,CalphaT,NBA,nocv,nocc,nvirt,&
+       & numnodes,numnodesstd,mynum,offset,wakeslaves,use_bg_buf,nAuxMPI,MyMolecule,noccfull)
+    implicit none
+    type(fullmolecule) :: MyMolecule
+    integer,intent(in) :: numnodesstd,mynum,NBA,nocc,nvirt,nocv,offset
+    integer,intent(in) :: nAuxMPI(numnodesstd),noccfull
+    integer(kind=ls_mpik),intent(in) :: numnodes
+    real(realk),intent(inout) :: CalphaR(NBA*nocv*nocc) !MPI bcast 
+    real(realk),intent(in) :: CalphaG(NBA*nocv*nocc)   
+    real(realk),intent(in) :: CalphaT(NBA*nvirt*nocc)   
+    logical,intent(in) :: wakeslaves,use_bg_buf
+    real(realk),intent(inout) :: EC1C2
+    !local variables
+    integer(kind=ls_mpik) :: node,nbuf1
+    integer :: inode,NBA2,M,N,K
+    integer(kind=8) :: nsize
+    real(realk) :: EC1C2tmp
+    real(realk),pointer :: CalphaMPI(:)
+
+    IF(wakeslaves)THEN
+       EC1C2 = 0.0E0_realk
+       DO inode = 1,numnodes
+          nbuf1 = nAuxMPI(inode)
+          NBA2 = nAuxMPI(inode)
+          nsize = nbuf1*nocc*nocv     !Needed CalphaR(NBA,nvirt,nocc) have CalphaR(NBA,nocc,nocv)
+          IF(mynum.EQ.inode-1)THEN
+             !I Bcast My Own CalphaG
+             node = mynum            
+             IF(size(CalphaR).NE.nsize)call lsquit('MPI Bcast error in Full RIMP2F12 D',-1)
+             call ls_mpibcast(CalphaR,nsize,node,infpar%lg_comm)        
+             call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,&
+                  & CalphaG,CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2tmp)
+          ELSE
+             node = inode-1
+             !recieve
+             IF(use_bg_buf)THEN
+                call mem_pseudo_alloc(CalphaMPI,nsize)
+             ELSE
+                call mem_alloc(CalphaMPI,nsize)
+             ENDIF
+             call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
+             call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,&
+                  & CalphaG,CalphaT,CalphaMPI,nocv,noccfull,NBA2,EC1C2tmp)
+             IF(use_bg_buf)THEN
+                call mem_pseudo_dealloc(CalphaMPI)
+             ELSE
+                call mem_dealloc(CalphaMPI)
+             ENDIF
+          ENDIF
+          EC1C2 = EC1C2 + EC1C2tmp
+       ENDDO
+    ELSE
+       call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
+            & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
+    ENDIF
+  end subroutine ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap
+#endif
 
 end module fullrimp2f12
 

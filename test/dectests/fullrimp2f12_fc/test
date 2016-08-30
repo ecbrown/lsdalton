@@ -20,6 +20,18 @@ f.add(string = 'E: F12 singles',
 f.add(string = 'Total RI-MP2-F12 energy', 
       rel_tolerance = 1.2e-6)
 
+f.add(string = 'RIMP2F12 Energy contribution', 
+      rel_tolerance = 1.2e-6)
+
+f.add(string = 'E21_Vsum', 
+      rel_tolerance = 1.2e-6)
+
+f.add(string = 'E22_Xsum', 
+      rel_tolerance = 1.2e-6)
+
+f.add(string = 'E23_B_sum', 
+      rel_tolerance = 1.2e-6)
+
 f.add(string = 'RIMP2 CORRECTION TO ENERGY',
       rel_tolerance = 1.1e-6)
 

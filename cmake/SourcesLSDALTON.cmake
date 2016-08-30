@@ -242,6 +242,7 @@ set(DEC_SOURCES
     src/deccc/pno_ccsd.F90
     src/deccc/rpa.F90
     src/deccc/f12ri_util.F90
+    src/deccc/f12ri_energycontraction.F90
     src/deccc/f12_integrals.F90
     src/deccc/rif12_integrals.F90
     src/deccc/dec_f12routines.F90

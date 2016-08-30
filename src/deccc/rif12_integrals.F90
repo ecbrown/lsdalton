@@ -60,7 +60,7 @@ module rif12_integrals_module
        & DECF12RIB4,DECF12RIB4MPI,DECF12RIB5,DECF12RIB5MPI,&
        & DECF12RIB6,DECF12RIB6MPI,DECF12RIB7,DECF12RIB7MPI,&
        & DECF12RIB8,DECF12RIB8MPI,DECF12RIB9,DECF12RIB9MPI
-  
+  use f12ri_energycontraction_module
   use ri_util_module
   !#endif 
 
@@ -217,7 +217,7 @@ contains
     !========================================================
     !  MPI related stuff
     !========================================================
-    integer :: nbuf1, inode
+    integer :: nbuf1, inode, offsetI
     integer,pointer :: nAuxMPI(:)
     integer :: AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI
     integer :: numnodesstd,ncabsonly,nbasisfull,nAtomsAuxT,nAuxT
@@ -1228,6 +1228,41 @@ contains
     call BuildKval(dopair_occ,noccEOS,Kval,noccpair,dopair)
     call GeneralTwo4CenterDECF12RICoef1112(nBA,CalphaGcabsAO,noccEOS,ncabsAO,CalphaD,noccEOS,ncabsAO,EB4,&
          & noccEOS,wakeslaves,use_bg_buf,numnodes,nAuxMPI,mynum,Kval,noccpair,DECF12RIB4,DECF12RIB4MPI)
+
+!!$    IF(dopair)THEN
+!!$       call mem_dealloc(CalphaGcabsAO)
+!!$       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+!!$       intspec(2) = 'C' !Regular AO basis function on center 4
+!!$       intspec(3) = 'R' !Regular AO basis function on center 3
+!!$       intspec(4) = 'G' !The f12 Operator
+!!$       intspec(5) = 'G' !The f12 Operator
+!!$       IF(DECinfo%FullCabsAtomicExtent)THEN
+!!$          MyFragment%Mylsitem%setting%sameMol = .FALSE.
+!!$          molecule4 => MyFragment%mylsitem%SETTING%MOLECULE(4)%p
+!!$          MyFragment%mylsitem%SETTING%MOLECULE(4)%p => MyFragment%mylsitem%INPUT%AUXMOLECULE
+!!$       ENDIF
+!!$       call Build_CalphaMO2(MyFragment%MyLsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+!!$            & FORCEPRINT,wakeslaves,CMO_RI,ncabsAO,CoEOS,noccEOS,&
+!!$            & mynum,numnodes,CalphaGcabsAO,NBA,ABdecompG,ABdecompCreateG,intspec,&
+!!$            & use_bg_buf,TensorTiling3C)
+!!$       IF(DECinfo%FullCabsAtomicExtent)THEN
+!!$          MyFragment%mylsitem%SETTING%MOLECULE(4)%p => molecule4
+!!$          MyFragment%Mylsitem%setting%sameMol = SavesameMol
+!!$       ENDIF
+!!$       
+!!$       !CalphaD(alpha,r,i) = K(r,s)*CalphaGcabsAO(alpha,s,i)
+!!$       do I=1,noccEOS
+!!$          offsetI=1+(I-1)*ncabsAO*nBA
+!!$          m =  nBA
+!!$          k =  ncabsAO
+!!$          n =  ncabsAO
+!!$          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,MyFragment%Krs,k,0.0E0_realk,CalphaD(offsetI),m)
+!!$       enddo
+!!$       
+!!$       call F12RIUTILCoef1112(nBA,CalphaGcabsAO,ncabsAO,noccEOS,CalphaD,ncabsAO,noccEOS,&
+!!$            & EB4,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,.FALSE.,.FALSE.)
+!!$    ENDIF
+
 #ifdef VAR_MPI
     lsmpibufferRIF12(13)=EB4      !we need to perform a MPI reduction at the end 
 #else

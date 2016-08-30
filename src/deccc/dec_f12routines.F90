@@ -182,8 +182,8 @@ subroutine ContractOne4CenterF12IntegralsRobustRIB1_dec(nBA,ncore,n,nocvAOS,Rtil
             TMP_IJIJ = 0.0E0_realk
             TMP_JIIJ = 0.0E0_realk
             DO ALPHA = 1,NBA
-               TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,I,I+ncore)*Rtilde(ALPHA,J,J) + Rtilde(ALPHA,I,I)*CalphaR(ALPHA,J,J+ncore)
-               TMP_JIIJ = TMP_JIIJ + CalphaR(ALPHA,I,J+ncore)*Rtilde(ALPHA,J,I) + Rtilde(ALPHA,I,J)*CalphaR(ALPHA,J,I+ncore)
+               TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,I,I+ncore)*Rtilde(ALPHA,J,J) + CalphaR(ALPHA,J,J+ncore)*Rtilde(ALPHA,I,I)
+               TMP_JIIJ = TMP_JIIJ + CalphaR(ALPHA,I,J+ncore)*Rtilde(ALPHA,J,I) + CalphaR(ALPHA,J,I+ncore)*Rtilde(ALPHA,I,J)
             ENDDO
             TMP = TMP + 7.0E0_realk * TMP_IJIJ + TMP_JIIJ
          ENDIF
@@ -357,9 +357,9 @@ subroutine ContractTwo4CenterF12IntegralsRIX2_dec(nBA,nBA2,n1,n2,CalphaC,CalphaG
                   ENDDO
                   DO beta = 1, nBA
                      tmpG1 = tmpG1 + CalphaC(BETA,p,i)*CalphaG(BETA,q,j)
-                     tmpG2 = tmpG2 + CalphaG(BETA,p,i)*CalphaC(BETA,q,j)
-                     tmpG3 = tmpG3 + CalphaG(BETA,p,j)*CalphaC(BETA,q,i)
                      tmpG4 = tmpG4 + CalphaC(BETA,p,j)*CalphaG(BETA,q,i)
+                     tmpG2 = tmpG2 + CalphaC(BETA,q,j)*CalphaG(BETA,p,i)
+                     tmpG3 = tmpG3 + CalphaC(BETA,q,i)*CalphaG(BETA,p,j)
                   ENDDO
                   EJ = EJ + tmpR1*(tmpG1 + tmpG2)
                   EK = EK + tmpR1*(tmpG3 + tmpG4)
@@ -636,6 +636,8 @@ subroutine ContractTwo4CenterF12IntegralsRIX34_dec(nBA,n1,n2,n3,&
                   DO beta = 1,NBA
                      tmpG31 = tmpG31 + CalphaC(beta,m,i)*CalphaP(beta,c,j)
                      tmpG32 = tmpG32 + CalphaG(beta,m,i)*CalphaGcabs(beta,j,c)
+
+
                      tmpG33 = tmpG33 + CalphaG(beta,m,j)*CalphaGcabs(beta,i,c)
                      tmpG34 = tmpG34 + CalphaC(beta,m,j)*CalphaP(beta,c,i)
                   ENDDO
