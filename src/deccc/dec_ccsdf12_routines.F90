@@ -153,7 +153,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
  
    !Pointer workaround
    logical :: TensorTiling3C
-
+   lupri = DECinfo%output
 #ifdef VAR_MPI
     master= (infpar%lg_mynum == infpar%master)
     mynum = infpar%lg_mynum
@@ -864,6 +864,7 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    real(realk),pointer :: h(:), t2p(:,:,:,:), t1p(:,:)
    logical :: TensorTiling3C
    
+   lupri = decinfo%output
 #ifdef VAR_MPI
    master= (infpar%lg_mynum == infpar%master)
    mynum = infpar%lg_mynum
