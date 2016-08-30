@@ -569,9 +569,9 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
       !Unique: CalphaR(NBA,nocv,nocc)
       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-      & FORCEPRINT,wakeslaves,Cfull,nocv,Co,nocc,&
-      & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
-      & use_bg_buf,TensorTiling3C)
+           & FORCEPRINT,wakeslaves,Cfull,nocv,Co,nocc,&
+           & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
+           & use_bg_buf,TensorTiling3C)
       ABdecompCreateR = .FALSE.
    ENDIF
 
@@ -1034,12 +1034,14 @@ subroutine full_canonical_ri_f12(MyMolecule,MyLsitem,Dmat,f12_energy,ccsd_Taibj,
       WRITE(*,'(A50,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
 #endif
       
-      IF(associated(CalphaR))THEN
-         call mem_dealloc(CalphaR)
-      ENDIF
-      
+   else
+      EC1C2 = 0.0E0_realk
    endif !if(.NOT. DECinfo%RIF12) then
    
+   IF(associated(CalphaR))THEN
+      call mem_dealloc(CalphaR)
+   ENDIF
+
    !==========================================================
    !=                                                        =
    != X3:         Step 3  Gimjc*Gimjc                        =

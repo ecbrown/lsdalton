@@ -65,7 +65,6 @@ contains
     IF(SlavesAwake)THEN
 #ifdef VAR_MPI
        Energy  = 0.0E0_realk
-       print*,'Coef112: Init Energy',Energy
        DO inode = 1,numnodes
           nbuf1 = nAuxMPI(inode)
           NBA2 = nAuxMPI(inode)           !dimension of chunk we are working on 
@@ -95,17 +94,14 @@ contains
              ENDIF
           ENDIF
           Energy = Energy + EnergyTmp
-          print*,'Coef112: Energy',Energy,' added ',EnergyTmp
        ENDDO
 #else
        call lsquit('F12RIUTILCoef1112 SlavesAwake=.TRUE. require MPI',-1)
 #endif
     ELSE
-       print*,'1112 '
        call ContractCoeff1112(nBA,Calpha1,ndim12,ndim13,Calpha2,ndim22,ndim23,&
             & Energy,offset1,offset2,Kval,noccpair,do1122,doX2)
     ENDIF
-       print*,'1112 done '
   end subroutine F12RIUTILCoef1112
 
   ! (Calpha1*Calpha2)*(Calpha2*Calpha3)
@@ -403,7 +399,6 @@ contains
     IF(n1.NE.nD1) call lsquit('F12RIB4TERM n1.NE.nD1',-1)
     IF(nocc.NE.nD2) call lsquit('F12RIB4TERM nocc.NE.nD2',-1)
 #endif    
-    print*,'START1112 '
     ED = 0.0E0_realk
     EJ = 0.0E0_realk
     EK = 0.0E0_realk
@@ -512,7 +507,6 @@ contains
     ELSE
        EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
     ENDIF
-    print*,'END1112 '
   end subroutine CONTRACTCOEFF1112
 
   real(realk) function SPECIALDDOT(n1,n2,Rmat,G1mat,offset1,offset2)
