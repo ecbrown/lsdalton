@@ -2132,7 +2132,7 @@ contains
     M = count(include_orb)
 
     write(DECinfo%output,'(1X,a,3i10)') 'CABSMO LINEAR DEP: M/N/BEFORE ', M,N, molecule%ncabsMO 
-    if(M/=molecule%ncabsMO) then
+    if(M/=molecule%ncabsMO .and. DECinfo%PL>1) then
        write(DECinfo%output,*) 'Eigenvalues of projected CABSAO overlap matrix'
        do i=1,N
           write(DECinfo%output,*) i,X(i)
