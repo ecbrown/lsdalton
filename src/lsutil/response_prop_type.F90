@@ -16,7 +16,6 @@ module response_wrapper_type_module
 
   type NMRinputitem
      logical :: SolveNMRResponseSimultan
-     logical :: CalcDFJcont
      logical :: PrintAll
   end type NMRinputitem
 

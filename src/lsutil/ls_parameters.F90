@@ -190,6 +190,8 @@ subroutine param_oper_paramfromString(Oper,Operparam)
      operparam = CoulombOperator
   CASE('Overlap') 
      operparam = OverlapOperator
+  CASE('OVERLAP') 
+     operparam = OverlapOperator
   CASE('Kinetic') 
      operparam = KineticOperator
   CASE('Nucpot ') 

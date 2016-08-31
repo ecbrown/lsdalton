@@ -162,6 +162,8 @@ type ConfigItem
    logical            :: mat_mem_monitor
    !> sparsity info
    logical              :: INFO_SPARSITY
+   !> Produce GIMIC interface files CAODENS, ..
+   logical              :: GIMIC
    !> Data relevant for wannier scf calculations
    type(wannier_config) :: wannier
 end type ConfigItem
