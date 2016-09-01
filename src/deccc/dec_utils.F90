@@ -6215,17 +6215,17 @@ end function max_batch_dimension
   subroutine get_combined_SingleDouble_amplitudes_newarr(t1,t2,u)
      implicit none
      !> Singles amplitudes t1(a,i)
-     type(tensor),intent(in) :: t1
+     type(tensor),intent(inout) :: t1
      !> Doubles amplitudes t2(a,i,b,j)
      type(tensor),intent(inout) :: t2
      !> Combined single+double amplitudes
      type(tensor),intent(inout) :: u
      type(tensor) :: tmp
      integer :: i,j,a,b,nocc,nvirt
-
-     logical :: bg
+     logical :: bg,local
 
      bg = mem_is_background_buf_init()
+     local = set_default_local_argument()
 
      ! Number of occupied/virtual orbitals assuming index ordering given above
      nocc  = tensor_get_dims_idx(t2,2)
@@ -6236,43 +6236,15 @@ end function max_batch_dimension
      if( DECinfo%use_singles )then
 
         ! Make a copy of the T1 amplitudes
+        call tensor_sync_replicated_wrap(local,t1)
         call tensor_init(tmp,t1,bg=bg)
+        call tensor_sync_replicated_wrap(local,tmp)
 
         ! Make an outer product
         call tensor_contract(u,"tau(aibj) += t11(ai)*t12(bj)",t1,tmp)
 
         call tensor_free(tmp)
      endif
-
-     !if( tensor_is_Dense(u)) then
-
-
-     !   if(DECinfo%use_singles)then
-
-     !      do j=1,nocc
-     !         do b=1,nvirt
-     !            do i=1,nocc
-     !               do a=1,nvirt
-     !                  !u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
-     !                  call tensor_set_elm( u,[a,i,b,j], tensor_get_elm(t2,[a,i,b,j]) + &
-     !                     &tensor_get_elm(t1,[a,i])*tensor_get_elm(t1,[b,j]) ) 
-     !               end do
-     !            end do
-     !         end do
-     !      end do
-
-     !   endif
-     !else if( tensor_is_TiledDistributed(t2) )then
-
-
-     !   if(DECinfo%use_singles)then
-     !     !call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
-     !   endif
-
-     !else
-     !   call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
-     !end if
-
 
   end subroutine get_combined_SingleDouble_amplitudes_newarr
 
