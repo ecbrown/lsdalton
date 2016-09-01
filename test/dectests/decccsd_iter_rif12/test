@@ -20,14 +20,14 @@ f.add(string = 'E: F12 singles',
 #f.add(string = 'Total CCSD-RIF12 energy', 
 #      rel_tolerance = 1.1e-6)
 
-f.add(string = 'DEC CCSD CORRECTION TO ENERGY',
-      rel_tolerance = 1.1e-6)
+#f.add(string = 'DEC CCSD CORRECTION TO ENERGY',
+#      rel_tolerance = 1.1e-6)
 
-f.add(string = 'DEC CCSD[F12] CORRECTION TO CCSD ENERGY',
-      rel_tolerance = 1.1e-6)
+#f.add(string = 'DEC CCSD[F12] CORRECTION TO CCSD ENERGY',
+#      rel_tolerance = 1.1e-6)
 
-f.add(string = 'DEC CCSD[F12] CORRELATION ENERGY',
-      rel_tolerance = 1.1e-6)
+#f.add(string = 'DEC CCSD[F12] CORRELATION ENERGY',
+#      rel_tolerance = 1.1e-6)
 
 f.add(string = 'Allocated memory (TOTAL)')
 

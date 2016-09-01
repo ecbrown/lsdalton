@@ -2273,7 +2273,7 @@ contains
              call mem_alloc(Amat,nvirt,nvirt)
              call mem_alloc(Bmat,nvirt,nvirt)
              IF(PermutationalSymmetryIJ)THEN
-                WRITE(DECinfo%output,*)'Occ Contribution iB=',iB,', jB=',jB
+!                WRITE(DECinfo%output,*)'Occ Contribution iB=',iB,', jB=',jB
                 IF(iB.NE.jB)THEN 
                    tmp_mp2_energy = 0.0E0_realk
                    do I=1,nOccBatchDimI
@@ -2283,13 +2283,13 @@ contains
                          call CalcBmat(nvirt,EpsIJ,EpsVirt,Amat,Bmat)
                          tmp_mp2_energy2 = 0.0E0_realk
                          call MP2_EnergyContribution(nvirt,Amat,Bmat,tmp_mp2_energy2)
-                         WRITE(DECinfo%output,*)'E1(',iB,',',jB,')=',tmp_mp2_energy2
+!                         WRITE(DECinfo%output,*)'E1(',iB,',',jB,')=',tmp_mp2_energy2
                          tmp_mp2_energy = tmp_mp2_energy + tmp_mp2_energy2
                       enddo
                    enddo
                    !all these contributions appear twice due to permutational symmetry ( I <-> J )
                    tmp_mp2_energy = 2.0E0_realk*tmp_mp2_energy
-                   WRITE(DECinfo%output,*)'PermutationalSymmetryIJ E(Triangular)',tmp_mp2_energy
+!                   WRITE(DECinfo%output,*)'PermutationalSymmetryIJ E(Triangular)',tmp_mp2_energy
                 ELSE !iB = jB same block 
                    tmp_mp2_energy = 0.0E0_realk
                    do I=1,nOccBatchDimI
@@ -2299,13 +2299,13 @@ contains
                          call CalcBmat(nvirt,EpsIJ,EpsVirt,Amat,Bmat)
                          tmp_mp2_energy2 = 0.0E0_realk
                          call MP2_EnergyContribution(nvirt,Amat,Bmat,tmp_mp2_energy2)
-                         WRITE(DECinfo%output,*)'E2(',iB,',',jB,')=',tmp_mp2_energy2
+!                         WRITE(DECinfo%output,*)'E2(',iB,',',jB,')=',tmp_mp2_energy2
                          tmp_mp2_energy = tmp_mp2_energy + tmp_mp2_energy2
                       enddo
                    enddo
                    !all these contributions appear twice due to permutational symmetry ( I <-> J )
                    tmp_mp2_energy = 2.0E0_realk*tmp_mp2_energy
-                   WRITE(DECinfo%output,*)'PermutationalSymmetryIJ E(Triangular)',tmp_mp2_energy
+!                   WRITE(DECinfo%output,*)'PermutationalSymmetryIJ E(Triangular)',tmp_mp2_energy
                    !all these contributions only appear once since I=J in diagonal (iB,iB) block
                    do I=1,nOccBatchDimI
                       epsIJ = 2.0E0_realk*EpsOcc(I+(iB-1)*nOccBatchDimImax)
@@ -2313,12 +2313,12 @@ contains
                       call CalcBmat(nvirt,EpsIJ,EpsVirt,Amat,Bmat)
                       tmp_mp2_energy2 = 0.0E0_realk
                       call MP2_EnergyContribution(nvirt,Amat,Bmat,tmp_mp2_energy2)
-                      WRITE(DECinfo%output,*)'E3(',iB,',',jB,')=',tmp_mp2_energy2
+ !                     WRITE(DECinfo%output,*)'E3(',iB,',',jB,')=',tmp_mp2_energy2
                       tmp_mp2_energy = tmp_mp2_energy + tmp_mp2_energy2
                    enddo
-                   WRITE(DECinfo%output,*)'PermutationalSymmetryIJ E(Triangular+diagonal)',tmp_mp2_energy
+!                   WRITE(DECinfo%output,*)'PermutationalSymmetryIJ E(Triangular+diagonal)',tmp_mp2_energy
                 ENDIF
-                WRITE(DECinfo%output,*)'canon MP2 energy contribution =',tmp_mp2_energy
+!                WRITE(DECinfo%output,*)'canon MP2 energy contribution =',tmp_mp2_energy
              ELSE
                 tmp_mp2_energy = 0.0E0_realk
                 do I=1,nOccBatchDimI

@@ -14,7 +14,10 @@ module f12ri_energycontraction_module
   public :: F12RIUTILCoef1112,F12RIUTILCoef1232,&
        & F12RIUTILCoef1234, &
        & extractSub3dim, F12RIUTILSingle,F12RIUTILSingle2,&
-       & F12UTIL_B2B3
+       & F12UTIL_B2B3, F12RIUTIL_CCSDF12_V1b,&
+       & F12RIUTIL_CCSDF12_V1a, F12RIUTIL_CCSDF12_V2a,&
+       & F12RIUTIL_CCSDF12_V2b, F12RIUTIL_CCSDF12_V3aV4a,&
+       & F12RIUTIL_CCSDF12_V3bV4b, F12RIUTIL_CCSDF12_C1aC2a
 !,contractcoeff1112v2
 
 !TODO: GPU - UseGPU 
@@ -1151,5 +1154,382 @@ contains
     ENDIF
 
   end subroutine extractSub3dim
+
+!CCSD routines
+
+!> \brief Calculate the energy contribution for one of the V_A-terms denoted EV1A
+!> See Eq. (25) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang and Thomas Kjaergaard
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V1a(nBA,nocc,nvirt,nocv,noccfull,Calpha,Taibj,EJK,Kval,noccpair)
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull
+   real(realk),intent(in)    :: Calpha(nBA,nocc,nocv)
+   real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   real(realk),intent(inout) :: EJK
+
+   !local variables
+   real(realk) :: EJ,EK,EJ1,EK1,tmpEJ,tmpEK,tmpK,tmpJ
+   integer :: I,ALPHA,J,A,B,IJ
+
+   EK = 0.0E0_realk
+   EJ = 0.0E0_realk
+   tmpEJ = 0.0E0_realk
+   !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I,J,IJ,ALPHA,tmpEJ,&
+   !$OMP tmpEK) SHARED(KVAL,Taibj,Calpha,nocc,nvirt,nocv,noccfull,nba,noccpair) REDUCTION(+:EK,EJ)
+   DO ij=1,noccpair
+      I=KVAL(1,ij)
+      J=KVAL(2,ij)
+      DO A=1,nvirt
+         DO B=1,nvirt
+            tmpEJ = 0.0E0_realk
+            tmpEK = 0.0E0_realk
+            DO ALPHA = 1, NBA
+               tmpEJ = tmpEJ + Calpha(ALPHA,I,A+noccfull)*Calpha(ALPHA,J,B+noccfull)
+            ENDDO
+            EJ = EJ + tmpEJ*Taibj(A,I,B,J) 
+            EK = EK + tmpEJ*Taibj(A,J,B,I) 
+         ENDDO
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
+
+ end subroutine F12RIUTIL_CCSDF12_V1a
+
+ !> \brief Calculate the energy contribution for one of the V_B-terms denoted EV1B 
+ !> See Eq. (A11) in the DEC-CCSD(2)_/F12 paper
+ !>
+ !> \author Yang Min Wang
+ !> \date May 2016
+ subroutine F12RIUTIL_CCSDF12_V1b(nBA,offset,nocc,nvirt,nocv,noccfull,Calpha,Tai,EJK,Kval,noccpair)
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,offset
+   real(realk),intent(in)    :: Calpha(nBA,nocc,nocv)
+   real(realk),intent(in)    :: Tai(nvirt,nocc)
+   real(realk),intent(inout) :: EJK
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   !local variables
+   real(realk) :: EJ,EK,tmpEJ,tmpEK
+   integer :: I,ALPHA,J,A,IJ
+   EK = 0.0E0_realk
+   EJ = 0.0E0_realk
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,A,IJ,ALPHA,tmpEJ,&
+   !$OMP tmpEK) SHARED(Kval,Tai,Calpha,nocc,nvirt,noccfull,nba,offset,noccpair) REDUCTION(+:EK,EJ)
+   DO A=1,nvirt
+      DO ij=1,noccpair
+         I=KVAL(1,ij)
+         J=KVAL(2,ij)
+         tmpEJ = 0.0E0_realk
+         tmpEK = 0.0E0_realk
+         DO ALPHA = 1, NBA
+            tmpEJ = tmpEJ + Calpha(ALPHA,I,I+offset)*Calpha(ALPHA,J,A+noccfull)
+            tmpEK = tmpEK + Calpha(ALPHA,I,A+noccfull)*Calpha(ALPHA,J,I+offset)
+         ENDDO
+         EJ = EJ + tmpEJ*Tai(a,j)
+         EK = EK + tmpEK*Tai(a,j)
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
+end subroutine F12RIUTIL_CCSDF12_V1b
+
+!> \brief Calculate the energy contribution for one of the V_a-terms denoted EV2A
+!> See Eq. (26) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull, &
+     & CalphaR,CalphaG,Taibj,EJK,Kval,noccpair)
+   
+   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
+   real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
+   real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+
+   real(realk),intent(inout) :: EJK
+   real(realk)               :: EJ,EK,tmpEJ,tmpEK,tmpJ,tmpK
+   !local variables
+   integer :: q,p,i,j,alpha,a,b,beta,IJ
+   real(realk) :: Lpqij,tmpR
+   real(realk) :: Rpq(nvirt,nvirt) !FIXME ALLOCATE ON HEAP MEMORY
+   
+   EJ =  0.0E0_realk
+   EK =  0.0E0_realk
+   EJK = 0.0E0_realk
+!FIXME OMP
+   DO q=1,nocv 
+      DO p=1,nocv
+         !Rpq(a,b) = CalphaR(alpha,a,p)*CalphaR(alpha,b,q)
+         DO b=1,nvirt 
+            DO a=1,nvirt 
+               tmpR = 0.0E0_realk
+               DO alpha=1,NBA
+                  tmpR = tmpR + CalphaR(alpha,p,a+noccfull)*CalphaR(alpha,q,b+noccfull)
+               ENDDO
+               Rpq(a,b) = tmpR
+            ENDDO
+         ENDDO
+         !Lpq(i,j)
+         DO ij=1,noccpair
+            I=KVAL(1,ij)
+            J=KVAL(2,ij)
+            Lpqij =0.0E0_realk
+            DO beta =1,NBA2
+               Lpqij = Lpqij + CalphaG(beta,i,p)*CalphaG(beta,j,q)
+            ENDDO
+            !Energy =+ Taibj(a,i,b,j)*Lpq(ij)*Rpq(a,b)
+            DO b=1,nvirt 
+               DO a=1,nvirt 
+                  EJ = EJ + Taibj(a,i,b,j)*Lpqij*Rpq(a,b)
+                  EK = EK + Taibj(a,j,b,i)*Lpqij*Rpq(a,b)
+               ENDDO
+            ENDDO
+         ENDDO
+      ENDDO
+   ENDDO
+   EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK 
+ end subroutine F12RIUTIL_CCSDF12_V2a
+
+!> \brief Calculate the energy contribution for one of the V_B-terms denoted EV2B
+!> See Eq. (A12) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,Tai,EJK,Kval,noccpair)
+
+   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
+   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+   real(realk),intent(in)    :: Tai(nvirt,nocc)
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   real(realk),intent(inout) :: EJK
+   real(realk)               :: EJ,EK,tmpEJ,tmpEK
+   !local variable
+   integer :: q,p,i,j,alpha,a,beta,IJ
+   real(realk) :: tmpR1,tmpR2,tmpG,Rpqij
+   real(realk) :: Lpq1(nvirt,nocc),Lpq2(nvirt,nocc) !FIXME ALLOCATE ON HEAP MEMORY
+
+   EJ =  0.0E0_realk
+   EK =  0.0E0_realk
+   EJK = 0.0E0_realk
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,i,j,a,alpha,beta,offest,&
+!   !$OMP tmpR1,tmpR2,tmpG,tmpEJ,tmpEK,ij) SHARED(kval,Tai,CalphaR,CalphaG,nvirt,nocc,&
+!   !$OMP nocv,NBA,NBA2,noccfull,offset,noccpair) REDUCTION(+:EJ,EK)
+   DO p=1,nocv
+      DO q=1,nocv
+         !Lpq(a,i)
+         DO i=1,nocc
+            DO a=1,nvirt
+               tmpR1 = 0.0E0_realk
+               tmpR2 = 0.0E0_realk
+               DO alpha = 1, NBA
+                  tmpR1 = tmpR1 + CalphaR(alpha,i+offset,p)*CalphaR(alpha,a+noccfull,q)
+                  tmpR2 = tmpR2 + CalphaR(alpha,i+offset,q)*CalphaR(alpha,a+noccfull,p)
+               ENDDO
+               Lpq1(a,i) = tmpR1
+               Lpq2(a,i) = tmpR2
+            ENDDO
+         ENDDO
+         DO ij=1,noccpair
+            I=KVAL(1,ij)
+            J=KVAL(2,ij)
+            Rpqij = 0.0E0_realk
+            DO beta = 1, NBA
+               Rpqij = Rpqij + CalphaG(beta,i,p)*CalphaG(beta,j,q)
+            ENDDO
+            DO a=1,nvirt
+               EJ = EJ + Lpq1(a,i)*Rpqij*Tai(a,j)
+               EK = EK + Lpq2(a,i)*Rpqij*Tai(a,j)
+            ENDDO
+         ENDDO
+      ENDDO
+   ENDDO
+!   !$OMP END PARALLEL DO
+   EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK
+ end subroutine F12RIUTIL_CCSDF12_V2b
+!> \brief Calculate the energy contribution for two of the V_a-terms denoted EV3A and EV4A 
+!> See Eqs. (26) and (28) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V3aV4a(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
+      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Taibj,EJK3,EJK4,Kval,noccpair)
+   implicit none
+   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO
+   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,ncabsMO)
+   real(realk),intent(in)    :: CalphaGcabs(nBA,nocc,ncabsMO)
+   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+   real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(inout) :: EJK3,EJK4
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   !local variables
+   integer     :: m,c,i,j,a,b,alpha,beta,IJ
+   real(realk) :: EK3, EJ3, tmpJ, tmpK
+   real(realk) :: Rcmij
+   real(realk) :: Lcm(nvirt,nvirt) !FIXME ALLOCATE ON HEAP MEMORY
+   EJ3 =  0.0E0_realk
+   EK3 =  0.0E0_realk 
+!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,m,c,i,j,alpha,beta,tmpEJ3,&
+!   !$OMP tmpR3,tmpG13) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,CalphaRcabs,&
+!   !$OMP CalphaGcabs,CalphaR,CalphaG,Taibj,dopair_occ) REDUCTION(+:EJ3,EK3)
+   DO c=1,ncabsMO
+      DO m=1,noccfull
+         tmpJ=0.0E0_realk
+         tmpK=0.0E0_realk
+         DO a=1,nvirt 
+            DO b=1,nvirt 
+               Lcm(a,b) = 0.0E0_realk
+               DO alpha = 1,NBA2
+                  Lcm(a,b) = Lcm(a,b) + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,b+noccfull,c)
+               ENDDO
+            ENDDO
+         ENDDO
+         DO ij=1,noccpair
+            I=KVAL(1,ij)
+            J=KVAL(2,ij)
+            Rcmij = 0.0E0_realk
+            DO beta = 1,NBA
+               Rcmij = Rcmij + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
+            ENDDO
+            DO a=1,nvirt 
+               DO b=1,nvirt 
+                  tmpJ = tmpJ + Rcmij*Lcm(a,b)*Taibj(a,i,b,j)
+                  tmpK = tmpK + Rcmij*Lcm(a,b)*Taibj(a,j,b,i)
+               ENDDO
+            ENDDO
+         ENDDO
+         EJ3 = EJ3 + tmpJ
+         EK3 = EK3 + tmpK
+      ENDDO
+   ENDDO
+ !  !$OMP END PARALLEL DO
+   EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
+   EJK4 = EJK3
+
+ end subroutine F12RIUTIL_CCSDF12_V3aV4a
+
+!> \brief Calculate the energy contribution for two of the V_B-terms denoted EV3B and EV4B
+!> See Eqs. (A13)-(A14) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3,EJK4,Kval,noccpair)
+   implicit none
+   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,offset
+   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,ncabsMO)
+   real(realk),intent(in)    :: CalphaGcabs(nBA,nocc,ncabsMO)
+   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+   real(realk),intent(in)    :: Tai(nvirt,nocc)
+   real(realk),intent(inout) :: EJK3,EJK4
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   !local variables
+   integer     :: m,c,i,j,a,alpha,beta,IJ
+   real(realk) :: tmpR3,Rcmji1,Rcmji2
+   real(realk) :: tmpR4
+!   real(realk) :: tmpEJ3, tmpEJ4, tmpEK3, tmpEK4
+   real(realk) :: EK3, EK4, EJ3, EJ4
+   real(realk) :: Lcm1(nvirt,nocc),Lcm2(nvirt,nocc) !FIXME ALLOCATE ON HEAP MEMORY
+   EJ3 =  0.0E0_realk
+   EK3 =  0.0E0_realk
+   EJ4 =  0.0E0_realk
+   EK4 =  0.0E0_realk
+ !  !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,m,c,i,j,alpha,tmpEJ3,tmpEK3,tmpEJ4,tmpEK4,&
+ !  !$OMP tmpR3,tmpG13,tmpG23,tmpR4,beta) SHARED(nBA,nBA2,nocc,nvirt,ncabsMO,noccfull,offset,CalphaRcabs,&
+ !  !$OMP CalphaGcabs,CalphaR,CalphaG,Tai,dopair_occ) REDUCTION(+:EJ3,EK3,EJ4,EK4)
+   DO c=1,ncabsMO
+      DO m=1,noccfull
+         do i=1,nocc
+            DO a=1,nvirt
+               tmpR3 = 0.0E0_realk
+               tmpR4 = 0.0E0_realk
+               DO alpha = 1,NBA2
+                  tmpR3 = tmpR3 + CalphaR(alpha,i+offset,m)*CalphaRcabs(alpha,a+noccfull,c)
+                  tmpR4 = tmpR4 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,i+offset,c)
+               ENDDO
+               Lcm1(a,i) = tmpR3
+               Lcm2(a,i) = tmpR4
+            ENDDO
+         enddo
+         DO ij=1,noccpair
+            I=KVAL(1,ij)
+            J=KVAL(2,ij)
+            !Rcmji
+            Rcmji1 = 0.0E0_realk
+            Rcmji2 = 0.0E0_realk
+            DO beta = 1,NBA
+               Rcmji1 = Rcmji1 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
+               Rcmji2 = Rcmji2 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
+            ENDDO
+            DO a=1,nvirt
+               EJ3 = EJ3 + Lcm1(a,i)*Tai(a,j)*Rcmji1
+               EK3 = EK3 + Lcm2(a,i)*Tai(a,j)*Rcmji1
+               EJ4 = EJ4 + Lcm1(a,i)*Tai(a,j)*Rcmji2
+               EK4 = EK4 + Lcm2(a,i)*Tai(a,j)*Rcmji2
+            ENDDO
+         ENDDO
+      ENDDO
+   ENDDO
+ !  !$OMP END PARALLEL DO
+   EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
+   EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
+ end subroutine F12RIUTIL_CCSDF12_V3bV4b
+
+ !> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
+ !> See Eqs. (A1)-(A2) in the DEC-CCSD(2)_/F12 paper
+ !>
+ !> \author Yang Min Wang
+ !> \date May 2016
+ subroutine F12RIUTIL_CCSDF12_C1aC2a(nBA,nocc,nvirt,nocv,noccfull &
+      & ,CalphaC,CalphaD,Taibj,EJK,Kval,noccpair)
+   
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull
+   real(realk),intent(in)    :: CalphaC(nBA,nocc,nocv)
+   real(realk),intent(in)    :: CalphaD(nBA,nocc,nvirt)
+   real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(inout) :: EJK
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   ! local variables
+   integer :: a,b,i,j,alpha,IJ
+   real(realk) :: tmp,tmpJ,tmpK
+   real(realk) :: EJ,EK
+   EJ =  0.0E0_realk
+   EK =  0.0E0_realk
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,i,j,alpha,&
+   !$OMP tmp,ij) SHARED(KVAL,noccpair,nBA,nvirt,Taibj,&
+   !$OMP CalphaC,CalphaD,noccfull) REDUCTION(+:EJ,EK)
+   DO ij=1,noccpair
+      I=KVAL(1,ij)
+      J=KVAL(2,ij)
+      DO b=1,nvirt
+         DO a=1,nvirt
+            tmp  = 0.0E0_realk
+            DO alpha = 1,nBA
+               tmp = tmp + CalphaC(alpha,i,a+noccfull)*CalphaD(alpha,j,b) + &
+                    & CalphaC(alpha,j,b+noccfull)*CalphaD(alpha,i,a)
+            ENDDO
+            EJ = EJ + tmp*Taibj(a,i,b,j)
+            EK = EK + tmp*Taibj(a,j,b,i)
+         ENDDO
+      ENDDO      
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK = -1.25E0_realk*EJ + 0.25E0_realk*EK
+
+ end subroutine F12RIUTIL_CCSDF12_C1aC2a
 
 end module f12ri_energycontraction_module

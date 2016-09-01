@@ -89,28 +89,41 @@
      for further information.
   
   
-     Who compiled             | yang
-     Host                     | yangs-mbp.st.client.au.dk
-     System                   | Darwin-15.6.0
+     Who compiled             | tkjaer
+     Host                     | localhost.localdomain
+     System                   | Linux-3.16.6-200.fc20.x86_64
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /usr/local/bin/gfortran-6
-     Fortran compiler version | unknown
-     C compiler               | /usr/local/bin/gcc-6
-     C compiler version       | unknown
-     C++ compiler             | /usr/local/bin/g++-6
-     C++ compiler version     | unknown
-     BLAS                     | /usr/lib/libblas.dylib
-     LAPACK                   | /usr/lib/liblapack.dylib
+     Fortran compiler         | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
+                              | ifort
+     Fortran compiler version | ifort (IFORT) 14.0.3 20140422
+     C compiler               | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
+                              | icc
+     C compiler version       | icc (ICC) 14.0.3 20140422
+     C++ compiler             | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
+                              | icpc
+     C++ compiler version     | icpc (ICC) 14.0.3 20140422
+     BLAS                     | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                              | l64/libmkl_intel_lp64.so;/opt/intel/composer_xe_20
+                              | 13_sp1.3.174/mkl/lib/intel64/libmkl_sequential.so;
+                              | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                              | l64/libmkl_core.so;/usr/lib64/libpthread.so;/usr/l
+                              | ib64/libm.so
+     LAPACK                   | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                              | l64/libmkl_lapack95_lp64.a;/opt/intel/composer_xe_
+                              | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
+                              | o
      Static linking           | OFF
-     Last Git revision        | b866ddd30995fdb3c4e3c8daa11896a8daf2bef4
-     Git branch               | YangBranch
-     Configuration time       | 2016-08-23 13:32:46.948102
+     Last Git revision        | af5778cb90384d2d833788f5f7249d84ef35ed8f
+     Git branch               | YangMerge
+     Configuration time       | 2016-09-01 14:51:38.095336
   
 
          Start simulation
+     Date and time (Linux)  : Thu Sep  1 15:20:00 2016
+     Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -131,33 +144,25 @@
              PRINTING THE LSDALTON.INP FILE 
     ---------------------------------------------------
                       
-    **WAVE FUNCTION
+    **GENERAL
+    .NOGCBASIS
+    **WAVE FUNCTIONS
     .HF
     *DENSOPT
     .ARH
     .START
     TRILEVEL
-    .MAXIT
-    100
-    ATOMS
-    .CONVDYN
-    TIGHT
-    .LCM
-    **LOCAL
-    .PSM
-    2 2
-    **GENERAL
-    .NOGCBASIS
+    .CONVTHR
+    1.0d-5
     **DEC
+    .CCTHR
+    1e-7
     .CANONICAL
-    #.CCTHR
-    #1e-5
-    #.NOTABSORBH
-    .Simulatefull
-    .F12DEBUG
     .ONLYOCCPART
+    .Simulatefull
     .CCSD
     .CCSD[F12]
+    .F12DEBUG
     .MEMORY
     2.0
     *END OF INPUT
@@ -231,37 +236,50 @@ WARNING: but "Angstrom" was not specified in .mol file
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
-
+ 
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
-
+ 
     Maximum size of subspace in ARH linear equations:       2
-
+ 
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
-
+ 
     Maximum size of Fock/density queue in averaging:   10
  
-    Due to the tightend SCF convergence threshold we also tighten the integral Threshold
-    with a factor:      0.100000
-
-    Dynamic convergence threshold for gradient:   0.20E-05
+    Convergence threshold for gradient        :   0.10E-04
 The F12 Geminal exponent for the Regular Basis =     1.0
     We perform the calculation in the standard input basis
      
-    The Overall Screening threshold is set to              :  1.0000E-09
-    The Screening threshold used for Coulomb               :  1.0000E-11
-    The Screening threshold used for Exchange              :  1.0000E-09
-    The Screening threshold used for One-electron operators:  1.0000E-16
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
-
+ 
     End of configuration!
-
-
+ 
+    >>>  CPU Time used in *INPUT is   0.01 seconds
+    >>> wall Time used in *INPUT is   0.01 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.13 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.14 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in *S is   0.00 seconds
+    >>> wall Time used in *S is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in *H1 is   0.01 seconds
+    >>> wall Time used in *H1 is   0.01 seconds
+ 
     First density: Trilevel procedure 
-
+ 
     Level 2 molecular calculation
     =============================
  
@@ -282,277 +300,279 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     total          4                                4
     ---------------------------------------------------------------------
                       
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
     Iteration 0 energy:       -2.016166971984
  
     Preparing to do S^1/2 decomposition...
+    >>>  CPU Time used in LWDIAG is   0.00 seconds
+    >>> wall Time used in LWDIAG is   0.00 seconds
   
     Relative convergence threshold for solver:  1.00000000E-02
-    SCF Convergence criteria for gradient norm:  2.00000000E-05
+    SCF Convergence criteria for gradient norm:  1.00000000E-04
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.02 seconds
+    >>> wall Time used in FCK_FO is   0.02 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
-      1     -1.7515805180    0.00000000000    0.00      0.00000    0.00    2.047E-15 ###
+      1     -1.7515805180    0.00000000000    0.00      0.00000    0.00    2.148E-15 ###
     SCF converged in      1 iterations
-    >>>  CPU Time used in SCF iterations is   0.01 seconds
-    >>> wall Time used in SCF iterations is   0.01 seconds
-
+    >>>  CPU Time used in SCF iterations is   0.02 seconds
+    >>> wall Time used in SCF iterations is   0.02 seconds
+ 
     Total no. of matmuls in SCF optimization:         17
-
+ 
     Number of occupied orbitals:       2
     Number of virtual orbitals:        2
-
+ 
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
-
-
+ 
+ 
     Calculation of HOMO-LUMO gap
     ============================
-
+ 
     Calculation of occupied orbital energies converged in     2 iterations!
-
+ 
     Calculation of virtual orbital energies converged in     2 iterations!
-
+ 
      E(LUMO):                         0.314306 au
     -E(HOMO):                        -0.553527 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.867834 au
-
-
+ 
+    >>>  CPU Time used in HL GAP is   0.70 seconds
+    >>> wall Time used in HL GAP is   0.70 seconds
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1            -1.75158051801407399495      0.204733825514114D-14
-
+        1            -1.75158051801407577130      0.214787629736565D-14
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
+ 
+ 
           Final HF energy:                        -1.751580518014
           Nuclear repulsion:                       3.894427191000
           Electronic energy:                      -5.646007709014
-
+ 
     Level 2 minimization done! Starting Level 3 minimization...
     Level 3 is the final level of the TRILEVEL algorithm 
     and is the standard calculation using the TRILEVEL starting guess
     obtained from Level 2.
-
-      %LOC%   
-      %LOC%   ********************************************
-      %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *
-      %LOC%   ********************************************
-      %LOC%   
-      %LOC%  
-      %LOC% *******  LOCALIZE     0 CORE ORBITALS ******
-      %LOC%  
-      %LOC% Too few orbitals to localize...
-      %LOC%  
-      %LOC% *******  LOCALIZE     2 VALENCE ORBITALS ******
-      %LOC%  
-      %LOC% False minimum detected. Gradient norm =   4.90E-14
-      %LOC% Norm after random rotation =   1.42E-01
-      %LOC%   1 sigma_2 =  1.68 mu =  0.0E+00 grd =  7.1E-02 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  1.68 mu =  0.0E+00 grd =  3.5E-08 it =  2 TR =  0.50 step = 0.00
-      %LOC% 
-      %LOC%  ********* Orbital localization converged ************
-      %LOC%  *                                                   *
-      %LOC%  * The gradient norm for the orbital localization    *
-      %LOC%  * function is below the threshold, and we exit      *
-      %LOC%  * the localization procedure.                       *
-      %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal :  0.00
-      %LOC%  *****************************************************
-      %LOC% 
-      %LOC%  
-      %LOC% *******  LOCALIZE     2 VIRTUAL ORBITALS ******
-      %LOC%  
-      %LOC% False minimum detected. Gradient norm =   1.51E-13
-      %LOC% Norm after random rotation =   1.25E-01
-      %LOC%   1 sigma_2 =  1.77 mu =  0.0E+00 grd =  6.2E-02 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  1.77 mu =  0.0E+00 grd =  6.7E-08 it =  2 TR =  0.50 step = 0.00
-      %LOC% 
-      %LOC%  ********* Orbital localization converged ************
-      %LOC%  *                                                   *
-      %LOC%  * The gradient norm for the orbital localization    *
-      %LOC%  * function is below the threshold, and we exit      *
-      %LOC%  * the localization procedure.                       *
-      %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal :  0.00
-      %LOC%  *****************************************************
-      %LOC% 
-
-      %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.68    1
-      %LOC%   Max. sigma_4 and orb.number:    2.11    1
-      %LOC%   Min. sigma_2 and orb.number:    1.68    2
-      %LOC%   Min. sigma_4 and orb.number:    2.11    2
-
-
-      %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.77    4
-      %LOC%   Max. sigma_4 and orb.number:    2.18    4
-      %LOC%   Min. sigma_2 and orb.number:    1.77    3
-      %LOC%   Min. sigma_4 and orb.number:    2.18    3
-
-    >>>  CPU Time used in Orbital Localization is   0.10 seconds
-    >>> wall Time used in Orbital Localization is   0.10 seconds
-
-    Number of electrons  in molecule =        4
-    Number of occ. orb.  in molecule =        2
-    Number of virt. orb. in molecule =       18
-
-
+ 
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in *START is   0.95 seconds
+    >>> wall Time used in *START is   0.96 seconds
     Preparing to do S^1/2 decomposition...
+    >>>  CPU Time used in LWDIAG is   0.00 seconds
+    >>> wall Time used in LWDIAG is   0.00 seconds
   
     Relative convergence threshold for solver:  1.00000000E-02
-    SCF Convergence criteria for gradient norm:  2.00000000E-06
+    SCF Convergence criteria for gradient norm:  1.00000000E-05
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.03 seconds
+    >>> wall Time used in reg-Jengine is   0.03 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.06 seconds
+    >>> wall Time used in LINK-Kbuild is   0.06 seconds
+    >>>  CPU Time used in FCK_FO is   0.09 seconds
+    >>> wall Time used in FCK_FO is   0.09 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
       1     -1.7515805180    0.00000000000    0.00      0.00000    0.00    4.958E-01 ###
-      2     -1.9564289727   -0.20484845470    0.00      0.00000   -0.00    5.401E-02 ###
-      3     -1.9585040516   -0.00207507887    0.00      0.00000   -0.00    8.695E-03 ###
-      4     -1.9585876473   -0.00008359571    0.00      0.00000   -0.00    1.001E-03 ###
-      5     -1.9585884215   -0.00000077419    0.00      0.00000   -0.00    6.298E-05 ###
-      6     -1.9585884248   -0.00000000333    0.00      0.00000   -0.00    3.471E-06 ###
-      7     -1.9585884248   -0.00000000001    0.00      0.00000   -0.00    3.494E-08 ###
-    SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.15 seconds
-    >>> wall Time used in SCF iterations is   0.16 seconds
-
-    Total no. of matmuls in SCF optimization:        807
-
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.09 seconds
+    >>> wall Time used in SCF iteration is   0.09 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2     -1.9564239948   -0.20484347678    0.00      0.00000    0.00    5.406E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.16 seconds
+    >>> wall Time used in SCF iteration is   0.16 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3     -1.9585050670   -0.00208107221    0.00      0.00000    0.00    8.652E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.15 seconds
+    >>> wall Time used in SCF iteration is   0.16 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      4     -1.9585876758   -0.00008260879    0.00      0.00000    0.00    9.861E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.16 seconds
+    >>> wall Time used in SCF iteration is   0.16 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      5     -1.9585884219   -0.00000074605    0.00      0.00000    0.00    6.083E-05 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.16 seconds
+    >>> wall Time used in SCF iteration is   0.16 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      6     -1.9585884248   -0.00000000297    0.00      0.00000    0.00    3.467E-06 ###
+    SCF converged in      6 iterations
+    >>>  CPU Time used in SCF iterations is   0.87 seconds
+    >>> wall Time used in SCF iterations is   0.87 seconds
+ 
+    Total no. of matmuls in SCF optimization:        457
+ 
     Number of occupied orbitals:       2
     Number of virtual orbitals:       18
-
+ 
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
-
-
+ 
+ 
     Calculation of HOMO-LUMO gap
     ============================
-
-    Calculation of occupied orbital energies converged in     2 iterations!
-
-    Calculation of virtual orbital energies converged in     7 iterations!
-
-     E(LUMO):                         0.175369 au
-    -E(HOMO):                        -0.446339 au
+ 
+    Calculation of occupied orbital energies converged in     1 iterations!
+ 
+    Calculation of virtual orbital energies converged in     4 iterations!
+ 
+     E(LUMO):                         0.355841 au
+    -E(HOMO):                        -0.901926 au
     -------------------------------------------------
-     HOMO-LUMO Gap (iteratively):     0.621708 au
-
-
+     HOMO-LUMO Gap (iteratively):     1.257767 au
+ 
+    >>>  CPU Time used in HL GAP is   0.94 seconds
+    >>> wall Time used in HL GAP is   0.94 seconds
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.20484845470    0.0000   -0.0000    0.0000000
-      3   -0.00207507887    0.0000   -0.0000    0.0000000
-      4   -0.00008359571    0.0000   -0.0000    0.0000000
-      5   -0.00000077419    0.0000   -0.0000    0.0000000
-      6   -0.00000000333    0.0000   -0.0000    0.0000000
-      7   -0.00000000001    0.0000   -0.0000    0.0000000
-
+      2   -0.20484347678    0.0000    0.0000    0.0000000
+      3   -0.00208107221    0.0000    0.0000    0.0000000
+      4   -0.00008260879    0.0000    0.0000    0.0000000
+      5   -0.00000074605    0.0000    0.0000    0.0000000
+      6   -0.00000000297    0.0000    0.0000    0.0000000
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1            -1.75158051801407310677      0.495754780536039D+00
-        2            -1.95642897271780125124      0.540058009128650D-01
-        3            -1.95850405158785800808      0.869456296262416D-02
-        4            -1.95858764729916501324      0.100075362567206D-02
-        5            -1.95858842148690204255      0.629767369040044D-04
-        6            -1.95858842482182460287      0.347126864228056D-05
-        7            -1.95858842482713857436      0.349424026355188D-07
-
+        1            -1.75158051801407665948      0.495754780536031D+00
+        2            -1.95642399479688933184      0.540595308789549D-01
+        3            -1.95850506700916682234      0.865151393293026D-02
+        4            -1.95858767580406567532      0.986051503527050D-03
+        5            -1.95858842185106762912      0.608310762636052D-04
+        6            -1.95858842482182815559      0.346653060394338D-05
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
-          Final HF energy:                        -1.958588424827
+ 
+ 
+          Final HF energy:                        -1.958588424822
           Nuclear repulsion:                       3.894427191000
-          Electronic energy:                      -5.853015615827
-
-      %LOC%   
-      %LOC%   ********************************************
-      %LOC%   *       LEVEL 3 ORBITAL LOCALIZATION       *
-      %LOC%   ********************************************
-      %LOC%   
-      %LOC%  
-      %LOC% *******  LOCALIZE     0 CORE ORBITALS ******
-      %LOC%  
-      %LOC% Too few orbitals to localize...
-      %LOC%  
-      %LOC% *******  LOCALIZE     2 VALENCE ORBITALS ******
-      %LOC%  
-      %LOC%   1 sigma_2 =  1.44 mu =  0.0E+00 grd =  2.3E-08 it =  1 TR =  0.50 step = 0.00
-      %LOC% Step not accepted. Go back
-      %LOC%   2 sigma_2 =  1.44 mu =  0.0E+00 grd =  2.3E-08 it =  2 TR =  0.25 step = 0.00
-      %LOC% 
-      %LOC%  ********* Orbital localization converged ************
-      %LOC%  *                                                   *
-      %LOC%  * The gradient norm for the orbital localization    *
-      %LOC%  * function is below the threshold, and we exit      *
-      %LOC%  * the localization procedure.                       *
-      %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal :  0.00
-      %LOC%  *****************************************************
-      %LOC% 
-      %LOC%  
-      %LOC% *******  LOCALIZE    18 VIRTUAL ORBITALS ******
-      %LOC%  
-      %LOC%   1 sigma_2 =  2.66 mu =  0.0E+00 grd =  8.4E+00 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  2.37 mu = -2.4E+02 grd =  5.7E+00 it =  6 TR =  0.50 step = 1.50
-      %LOC%   3 sigma_2 =  2.21 mu = -1.3E+02 grd =  2.9E+00 it =  6 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  2.04 mu = -4.1E+01 grd =  9.1E-01 it =  7 TR =  0.50 step = 1.00
-      %LOC%   5 sigma_2 =  1.97 mu = -4.1E+00 grd =  1.2E-01 it = 10 TR =  0.50 step = 1.00
-      %LOC%   6 sigma_2 =  1.97 mu = -1.2E+00 grd =  9.8E-02 it = 11 TR =  0.50 step = 1.00
-      %LOC%   7 sigma_2 =  1.95 mu = -4.0E+01 grd =  8.3E-01 it = 24 TR =  0.50 step = 1.00
-      %LOC%   8 sigma_2 =  1.89 mu = -4.2E+01 grd =  6.5E-01 it =  7 TR =  0.50 step = 1.00
-      %LOC%   9 sigma_2 =  1.84 mu = -3.0E+00 grd =  1.7E-01 it = 14 TR =  0.50 step = 1.00
-      %LOC%  10 sigma_2 =  1.83 mu = -2.0E+00 grd =  7.1E-02 it = 13 TR =  0.50 step = 1.00
-   119.29522943010127     
-      %LOC%  11 sigma_2 =  1.81 mu = -5.9E-01 grd =  4.1E-02 it = 15 TR =  0.50 step = 1.00
-      %LOC%  12 sigma_2 =  1.80 mu = -9.4E-02 grd =  2.6E-02 it = 21 TR =  0.50 step = 1.00
-      %LOC%  13 sigma_2 =  1.86 mu = -4.9E-01 grd =  4.2E-01 it = 22 TR =  0.50 step = 1.50
-      %LOC%  14 sigma_2 =  1.86 mu =  0.0E+00 grd =  3.7E-02 it = 17 TR =  0.50 step = 0.76
-      %LOC%  15 sigma_2 =  1.86 mu =  0.0E+00 grd =  5.7E-03 it = 16 TR =  0.50 step = 0.27
-      %LOC%  16 sigma_2 =  1.86 mu =  0.0E+00 grd =  1.2E-05 it = 20 TR =  0.50 step = 0.01
-      %LOC% 
-      %LOC%  ********* Orbital localization converged ************
-      %LOC%  *                                                   *
-      %LOC%  * The gradient norm for the orbital localization    *
-      %LOC%  * function is below the threshold, and we exit      *
-      %LOC%  * the localization procedure.                       *
-      %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal :  0.00
-      %LOC%  *****************************************************
-      %LOC% 
-
-      %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.44    1
-      %LOC%   Max. sigma_4 and orb.number:    1.93    1
-      %LOC%   Min. sigma_2 and orb.number:    1.44    2
-      %LOC%   Min. sigma_4 and orb.number:    1.93    2
-
-
-      %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.86    7
-      %LOC%   Max. sigma_4 and orb.number:    2.48    7
-      %LOC%   Min. sigma_2 and orb.number:    1.43    3
-      %LOC%   Min. sigma_4 and orb.number:    1.99    3
-
-    >>>  CPU Time used in Orbital Localization is   0.39 seconds
-    >>> wall Time used in Orbital Localization is   0.40 seconds
-      %LOC%
-      %LOC% Localized orbitals written to lcm_orbitals.u
-      %LOC%
-
+          Electronic energy:                      -5.853015615822
+ 
+ 
 
     -- Full molecular info --
 
@@ -565,42 +585,108 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     FULL: Number of core orbitals       :      0
     FULL: Number of valence orbitals    :      2
     FULL: Number of occ. orbitals       :      2
-    FULL: Number of occ. alpha orbitals : ******
+    FULL: Number of occ. alpha orbitals :      0
     FULL: Number of occ. beta  orbitals :      0
     FULL: Number of virt. orbitals      :     18
     FULL: Local memory use type full    :  0.84E-05
-    FULL: Distribute matrices           : F
-
+    FULL: Distribute matrices           :  F
+ 
  Allocate space for molecule%Co on Master use_bg= F
  Allocate space for molecule%Cv on Master use_bg= F
  CABS basis test is successful
+    >>>  CPU Time used in build_CABS_MO is   0.41 seconds
+    >>> wall Time used in build_CABS_MO is   0.41 seconds
+    >>>  CPU Time used in build_CABS_RI is   0.24 seconds
+    >>> wall Time used in build_CABS_RI is   0.24 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.18 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.18 seconds
+    >>>  CPU Time used in NucElec is   0.23 seconds
+    >>> wall Time used in NucElec is   0.23 seconds
+    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>> wall Time used in Kinetic is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.32 seconds
+    >>> wall Time used in reg-Jengine is   0.32 seconds
+    >>>  CPU Time used in CS08_INPUT-Mole is   0.18 seconds
+    >>> wall Time used in CS08_INPUT-Mole is   0.18 seconds
+    >>>  CPU Time used in LINK-Kbuild is   5.84 seconds
+    >>> wall Time used in LINK-Kbuild is   5.86 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.57 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.57 seconds
+    >>>  CPU Time used in NucElec is   0.69 seconds
+    >>> wall Time used in NucElec is   0.70 seconds
+    >>>  CPU Time used in Kinetic is   0.04 seconds
+    >>> wall Time used in Kinetic is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.69 seconds
+    >>> wall Time used in reg-Jengine is   0.70 seconds
+    >>>  CPU Time used in LINK-Kbuild is   5.57 seconds
+    >>> wall Time used in LINK-Kbuild is   5.59 seconds
+    >>>  CPU Time used in NucElec is   0.05 seconds
+    >>> wall Time used in NucElec is   0.05 seconds
+    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>> wall Time used in Kinetic is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.32 seconds
+    >>> wall Time used in reg-Jengine is   0.33 seconds
+    >>>  CPU Time used in LINK-Kbuild is   1.25 seconds
+    >>> wall Time used in LINK-Kbuild is   1.25 seconds
+    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>> wall Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.18 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.18 seconds
+    >>>  CPU Time used in NucElec is   0.23 seconds
+    >>> wall Time used in NucElec is   0.23 seconds
+    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>> wall Time used in Kinetic is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.33 seconds
+    >>> wall Time used in reg-Jengine is   0.33 seconds
+    >>>  CPU Time used in LINK-Kbuild is   1.45 seconds
+    >>> wall Time used in LINK-Kbuild is   1.46 seconds
+    >>>  CPU Time used in DEC: MOL INIT is  17.88 seconds
+    >>> wall Time used in DEC: MOL INIT is  17.94 seconds
     Memory set in input to be:    2.000     GB
-
-
+ 
+ 
     =============================================================================
          -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
-
+ 
     Using canonical orbitals as requested in input!
     Warning: This may cause meaningless results for the DEC scheme
-
-
-
+ 
+ 
+    >>>  CPU Time used in NucElec is   0.13 seconds
+    >>> wall Time used in NucElec is   0.13 seconds
+    >>>  CPU Time used in Kinetic is   0.04 seconds
+    >>> wall Time used in Kinetic is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.73 seconds
+    >>> wall Time used in reg-Jengine is   0.73 seconds
+    >>>  CPU Time used in LINK-Kbuild is   5.70 seconds
+    >>> wall Time used in LINK-Kbuild is   5.72 seconds
+    >>>  CPU Time used in F12 SINGLES PREPARATION is   6.61 seconds
+    >>> wall Time used in F12 SINGLES PREPARATION is   6.63 seconds
+ 
  Starting F12 singles correction solver
  --------------------------------------
  ###  Iteration     Residual norm         F12 Singles energy
- ###      1         0.2360637267            0.00000000000    
- ###      2         0.1425320276E-01      -0.170014443320E-01
- ###      3         0.5127404384E-02      -0.174853198067E-01
- ###      4         0.1154870353E-02      -0.175482963667E-01
- ###      5         0.3659249622E-03      -0.175524039712E-01
- ###      6         0.6134226093E-04      -0.175528060137E-01
- ###      7         0.2426842953E-04      -0.175528257481E-01
- ###      8         0.3751752363E-05      -0.175528287485E-01
- ###      9         0.1252108208E-05      -0.175528288459E-01
- ###     10         0.1022663877E-07      -0.175528288556E-01
+ ###      1         0.2360637555            0.00000000000    
+ ###      2         0.1425320012E-01      -0.170014535915E-01
+ ###      3         0.5127402893E-02      -0.174853290112E-01
+ ###      4         0.1154869968E-02      -0.175483055270E-01
+ ###      5         0.3659246432E-03      -0.175524131284E-01
+ ###      6         0.6134216090E-04      -0.175528151701E-01
+ ###      7         0.2426839299E-04      -0.175528349045E-01
+ ###      8         0.3751746386E-05      -0.175528379048E-01
+ ###      9         0.1252106189E-05      -0.175528380022E-01
+ ###     10         0.1022660444E-07      -0.175528380119E-01
 F12 Singles equations solved in   10 iterations!
-F12 Singles energy correction:    -0.175528288556E-01
+F12 Singles energy correction:    -0.175528380119E-01
+    >>>  CPU Time used in F12 SINGLES SOLVER is   0.01 seconds
+    >>> wall Time used in F12 SINGLES SOLVER is   0.01 seconds
 
      ================================================ 
                       DEC-CC driver                   
@@ -635,7 +721,7 @@ F12 Singles energy correction:    -0.175528288556E-01
     This wave function model can be changed using the .FRAGREDMODEL keyword
     .FRAGREDMODEL
     .CCSD    
-
+ 
 
     --------------------------
       Coupled-cluster input   
@@ -643,7 +729,7 @@ F12 Singles energy correction:    -0.175528288556E-01
 
     Wave function                =           CCSD    
     Maximum number of iterations =             100
-    Convergence threshold        =       0.100E-05
+    Convergence threshold        =       0.100E-06
     Use CROP                     =            TRUE
     CROP subspace                =               3
     Use Preconditioner           =            TRUE
@@ -655,64 +741,70 @@ F12 Singles energy correction:    -0.175528288556E-01
     Use F12 correction           =            TRUE
      
  THIS IS A SIMULATED FULL MOLECULAR CALCULATION!
-
-
+ 
+ 
     Simple Lowdin-based orbital assignment: Summary
     -----------------------------------------------
-
-
+ 
+ 
     ORBITAL DISTRIBUTION INFORMATION
     ********************************
-
+ 
     Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary
      1    H          2             18              2             18
      2    H          0              0              0              0
      3    H          0              0              0              0
      4    H          0              0              0              0
     Total:           2             18
-
-
-
+ 
+ 
+ 
     ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)
     **********************************************************************
-
+ 
     Maximum occ orbital extent (#AOs) =     20   -- Orbital index     1
     Maximum virt orbital extent (#AOs) =     20   -- Orbital index     1
     Average occ orbital extent (#AOs)  =      20.0000
     Average virt orbital extent (#AOs) =      20.0000
-
-
+ 
+ 
     >>>  CPU Time used in DEC INIT is   0.00 seconds
     >>> wall Time used in DEC INIT is   0.00 seconds
-
-
+ 
+ 
     *****************************************************************************
            ATOMIC FRAGMENTS TO BE DONE SORTED ACCORDING TO ESTIMATED SIZES       
     *****************************************************************************
-
+ 
      JobNumber  AtomType  AtomIndex  SizeMeasure
           1       H          1         400
           2       H          2           0
           3       H          3           0
           4       H          4           0
-
-
-
-
+ 
+ 
+ 
+ 
     *** Initiating optimization of atomic fragments ***
-
-
+ 
+ 
  CABS basis test is successful
-    >>>  CPU Time used in DEC Atomic Fragment Calculation is   0.10 seconds
-    >>> wall Time used in DEC Atomic Fragment Calculation is   0.10 seconds
-
-
+    >>>  CPU Time used in build_CABS_MO is   0.42 seconds
+    >>> wall Time used in build_CABS_MO is   0.42 seconds
+    >>>  CPU Time used in build_CABS_RI is   0.24 seconds
+    >>> wall Time used in build_CABS_RI is   0.24 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.67 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.67 seconds
+    >>>  CPU Time used in DEC Atomic Fragment Calculation is   0.67 seconds
+    >>> wall Time used in DEC Atomic Fragment Calculation is   0.68 seconds
+ 
+ 
     *******************************************************************************
                  Atomic fragments listed according to total size
     *******************************************************************************
        Index  #Occ  #Virt   #Bas  #Aux       Rmax(AOS/AE)      Dmax(AOS/AE)      
           1      2     18     20    756     0.00    /  1.18       0.00    /  1.18         FRAG_SIZE
-
+ 
     FRAGANALYSIS: Max/Ave/Min occ         :        2       /     2.0000    /       2
     FRAGANALYSIS: Max/Ave/Min virt        :       18       /     18.000    /      18
     FRAGANALYSIS: Max/Ave/Min basis       :       20       /     20.000    /      20
@@ -721,394 +813,906 @@ F12 Singles energy correction:    -0.175528288556E-01
     FRAGANALYSIS: Max/Ave/Min Radius AE   :      1.1833    /     1.1833    /     1.1833    
     FRAGANALYSIS: Max/Ave/Min Diameter AOS:      0.0000    /     0.0000    /     0.0000    
     FRAGANALYSIS: Max/Ave/Min Diameter AE :      1.1833    /     1.1833    /     1.1833    
-
-
-
+ 
+ 
+ 
     *****************************************************
     *        DEC FRAGMENT LIST: JOBS TO BE DONE         *
     *****************************************************
-
+ 
      JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
             1             720              1                2       18       20      756
-
-
+ 
+ 
      DEC JOB SUMMARY: Number of single jobs =          1
      DEC JOB SUMMARY: Number of pair jobs   =          0
      DEC JOB SUMMARY: Total number of jobs  =          1
-
-
-
+ 
+ 
+    >>>  CPU Time used in DEC JOBLIST is   0.00 seconds
+    >>> wall Time used in DEC JOBLIST is   0.00 seconds
+ 
     *** Calculating single and pair interaction energies ***
-
+ 
  CABS basis test is successful
- Using MO-CCSD: non-MPI scheme
- CCSOL: MAIN LOOP      :  23.6    s
- Memory statistics after allocation of Venergy:
-      Allocated memory,     TOTAL                   1.622 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EV1:
-      Allocated memory,     TOTAL                   1.622 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EV2:
-      Allocated memory,     TOTAL                   1.622 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EV3:
-      Allocated memory,     TOTAL                   1.622 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EV4:
-      Allocated memory,     TOTAL                   1.622 MB
-      Max allocated memory, TOTAL                         35.279 MB
+    >>>  CPU Time used in build_CABS_MO is   0.42 seconds
+    >>> wall Time used in build_CABS_MO is   0.42 seconds
+    >>>  CPU Time used in build_CABS_RI is   0.24 seconds
+    >>> wall Time used in build_CABS_RI is   0.24 seconds
+    >>>  CPU Time used in AlphaBeta is   1.04 seconds
+    >>> wall Time used in AlphaBeta is   1.04 seconds
+    >>>  CPU Time used in AlphaCD is   4.69 seconds
+    >>> wall Time used in AlphaCD is   4.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   6.44 seconds
+    >>> wall Time used in Build_CalphaMO2 is   6.46 seconds
+    >>>  CPU Time used in AlphaBeta is   1.05 seconds
+    >>> wall Time used in AlphaBeta is   1.05 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.71 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.32 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.33 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   1.00 seconds
+    >>>  CPU Time used in AlphaCD is   0.62 seconds
+    >>> wall Time used in AlphaCD is   0.62 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.15 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.16 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   0.99 seconds
+    >>>  CPU Time used in AlphaCD is   4.35 seconds
+    >>> wall Time used in AlphaCD is   4.37 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   6.07 seconds
+    >>> wall Time used in Build_CalphaMO2 is   6.10 seconds
+    >>>  CPU Time used in AlphaBeta is   1.28 seconds
+    >>> wall Time used in AlphaBeta is   1.29 seconds
+    >>>  CPU Time used in AlphaCD is   1.03 seconds
+    >>> wall Time used in AlphaCD is   1.04 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.82 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.84 seconds
+    >>>  CPU Time used in AlphaBeta is   1.28 seconds
+    >>> wall Time used in AlphaBeta is   1.29 seconds
+    >>>  CPU Time used in AlphaCD is   1.04 seconds
+    >>> wall Time used in AlphaCD is   1.04 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.87 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.88 seconds
+    >>>  CPU Time used in AlphaBeta is   1.00 seconds
+    >>> wall Time used in AlphaBeta is   1.00 seconds
+    >>>  CPU Time used in AlphaCD is   0.62 seconds
+    >>> wall Time used in AlphaCD is   0.62 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.51 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.52 seconds
+    >>>  CPU Time used in AlphaBeta is   0.98 seconds
+    >>> wall Time used in AlphaBeta is   0.99 seconds
+    >>>  CPU Time used in AlphaCD is   0.61 seconds
+    >>> wall Time used in AlphaCD is   0.62 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.15 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.16 seconds
+    >>>  CPU Time used in AlphaBeta is   1.04 seconds
+    >>> wall Time used in AlphaBeta is   1.04 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.28 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.29 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   0.99 seconds
+    >>>  CPU Time used in AlphaCD is   0.62 seconds
+    >>> wall Time used in AlphaCD is   0.62 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.17 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.18 seconds
+    >>>  CPU Time used in AlphaBeta is   1.05 seconds
+    >>> wall Time used in AlphaBeta is   1.05 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.26 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.27 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   0.99 seconds
+    >>>  CPU Time used in AlphaCD is   0.61 seconds
+    >>> wall Time used in AlphaCD is   0.61 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.15 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.16 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   0.99 seconds
+    >>>  CPU Time used in AlphaCD is   4.29 seconds
+    >>> wall Time used in AlphaCD is   4.31 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   7.42 seconds
+    >>> wall Time used in Build_CalphaMO2 is   7.45 seconds
+    >>>  CPU Time used in regF-Jengine is   0.07 seconds
+    >>> wall Time used in regF-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.14 seconds
+    >>> wall Time used in LINK-KFbuild is   0.13 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.07 seconds
+    >>> wall Time used in regF-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.14 seconds
+    >>> wall Time used in LINK-KFbuild is   0.13 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.07 seconds
+    >>> wall Time used in regF-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.13 seconds
+    >>> wall Time used in LINK-KFbuild is   0.14 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.07 seconds
+    >>> wall Time used in regF-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.13 seconds
+    >>> wall Time used in LINK-KFbuild is   0.14 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.07 seconds
+    >>> wall Time used in regF-Jengine is   0.08 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.13 seconds
+    >>> wall Time used in LINK-KFbuild is   0.14 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.08 seconds
+    >>> wall Time used in regF-Jengine is   0.08 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.14 seconds
+    >>> wall Time used in LINK-KFbuild is   0.14 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.08 seconds
+    >>> wall Time used in regF-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.13 seconds
+    >>> wall Time used in LINK-KFbuild is   0.13 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.07 seconds
+    >>> wall Time used in regF-Jengine is   0.08 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.14 seconds
+    >>> wall Time used in LINK-KFbuild is   0.14 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.08 seconds
+    >>> wall Time used in regF-Jengine is   0.08 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.14 seconds
+    >>> wall Time used in LINK-KFbuild is   0.14 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+    >>>  CPU Time used in regF-Jengine is   0.07 seconds
+    >>> wall Time used in regF-Jengine is   0.08 seconds
+    >>>  CPU Time used in LINK-KFbuild is   0.13 seconds
+    >>> wall Time used in LINK-KFbuild is   0.14 seconds
+Using memory intensive scheme (NON-PDM)
+ Since the full 4 dim is used we call the more efficient
+ II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
+ CCSOL: MAIN LOOP      :  168.    s
+    >>>  CPU Time used in AlphaBeta is   1.26 seconds
+    >>> wall Time used in AlphaBeta is   1.27 seconds
+    >>>  CPU Time used in AlphaCD is   1.02 seconds
+    >>> wall Time used in AlphaCD is   1.02 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.79 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.80 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:V1 is   2.79 seconds
+    >>> wall Time used in DEC RIMP2F12 START:V1 is   2.80 seconds
+     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -0.6513529147738
+    >>>  CPU Time used in DEC RIMP2F12:V1 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12:V1 is   0.00 seconds
+    >>>  CPU Time used in AlphaBeta is   1.10 seconds
+    >>> wall Time used in AlphaBeta is   1.11 seconds
+    >>>  CPU Time used in AlphaCD is   0.90 seconds
+    >>> wall Time used in AlphaCD is   0.91 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.50 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.51 seconds
+     DEC RIMP2F12 Energy contribution: E(X1,RI) =      0.0649076927783
+    >>>  CPU Time used in DEC RIMP2F12:X1 is   2.51 seconds
+    >>> wall Time used in DEC RIMP2F12:X1 is   2.52 seconds
+    >>>  CPU Time used in AlphaBeta is   0.98 seconds
+    >>> wall Time used in AlphaBeta is   0.98 seconds
+    >>>  CPU Time used in AlphaCD is   1.03 seconds
+    >>> wall Time used in AlphaCD is   1.04 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.54 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.55 seconds
+    >>>  CPU Time used in AlphaCD is   0.60 seconds
+    >>> wall Time used in AlphaCD is   0.60 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.65 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.65 seconds
+    >>>  CPU Time used in AlphaBeta is   1.16 seconds
+    >>> wall Time used in AlphaBeta is   1.17 seconds
+    >>>  CPU Time used in Build_RobustERImatU is   1.29 seconds
+    >>> wall Time used in Build_RobustERImatU is   1.29 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:B1 is   4.48 seconds
+    >>> wall Time used in DEC RIMP2F12 START:B1 is   4.50 seconds
+    >>>  CPU Time used in DEC RIMP2F12:EB1 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12:EB1 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.0474095544084
+    >>>  CPU Time used in DEC RIMP2F12:Step1 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12:Step1 is   0.00 seconds
+    >>>  CPU Time used in AlphaCD is   5.58 seconds
+    >>> wall Time used in AlphaCD is   5.60 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   5.83 seconds
+    >>> wall Time used in Build_CalphaMO2 is   5.86 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:B2B3 is   5.83 seconds
+    >>> wall Time used in DEC RIMP2F12 START:B2B3 is   5.86 seconds
+     DEC RIMP2F12 Energy contribution: E(B2,RI) =      0.0072224057696
+     DEC RIMP2F12 Energy contribution: E(B3,RI) =      0.0072224057696
+    >>>  CPU Time used in DEC RIMP2F12:B2B3 is   0.03 seconds
+    >>> wall Time used in DEC RIMP2F12:B2B3 is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   1.04 seconds
+    >>> wall Time used in AlphaBeta is   1.04 seconds
+    >>>  CPU Time used in AlphaCD is   0.69 seconds
+    >>> wall Time used in AlphaCD is   0.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.27 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.28 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:V2X2 is   2.27 seconds
+    >>> wall Time used in DEC RIMP2F12 START:V2X2 is   2.28 seconds
+     DEC RIMP2F12 Energy contribution: E(V2,RI) =      0.5992671955909
+     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -0.0612396246798
+    >>>  CPU Time used in DEC RIMP2F12:V2X2 is   0.42 seconds
+    >>> wall Time used in DEC RIMP2F12:V2X2 is   0.42 seconds
+    >>>  CPU Time used in AlphaCD is   4.30 seconds
+    >>> wall Time used in AlphaCD is   4.31 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.51 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.52 seconds
+    >>>  CPU Time used in AlphaCD is   4.62 seconds
+    >>> wall Time used in AlphaCD is   4.64 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.83 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.84 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:V3V4 is   9.34 seconds
+    >>> wall Time used in DEC RIMP2F12 START:V3V4 is   9.37 seconds
+     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0050579656297
+     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0050579656297
+    >>>  CPU Time used in DEC RIMP2F12:V3V4 is   0.06 seconds
+    >>> wall Time used in DEC RIMP2F12:V3V4 is   0.06 seconds
+    >>>  CPU Time used in AlphaCD is   0.69 seconds
+    >>> wall Time used in AlphaCD is   0.69 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.70 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.70 seconds
+    >>>  CPU Time used in AlphaCD is   4.63 seconds
+    >>> wall Time used in AlphaCD is   4.64 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   5.50 seconds
+    >>> wall Time used in Build_CalphaMO2 is   5.52 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:X3X4 is   6.20 seconds
+    >>> wall Time used in DEC RIMP2F12 START:X3X4 is   6.22 seconds
+     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0005323688646
+     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0005323688646
+    >>>  CPU Time used in DEC RIMP2F12:X3X4 is   0.12 seconds
+    >>> wall Time used in DEC RIMP2F12:X3X4 is   0.12 seconds
+    >>>  CPU Time used in AlphaCD is   4.65 seconds
+    >>> wall Time used in AlphaCD is   4.67 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.90 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.92 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB4 is   4.90 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB4 is   4.92 seconds
+     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.0668324224517
+    >>>  CPU Time used in DEC RIMP2F12:EB4 is   4.92 seconds
+    >>> wall Time used in DEC RIMP2F12:EB4 is   4.94 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.71 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.71 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.71 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB5 is   0.71 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB5 is   0.72 seconds
+     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.0327205730293
+    >>>  CPU Time used in DEC RIMP2F12:EB5 is   0.09 seconds
+    >>> wall Time used in DEC RIMP2F12:EB5 is   0.09 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.71 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.75 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.75 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB6 is   0.75 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB6 is   0.75 seconds
+     DEC RIMP2F12 Energy contribution: E(B6,RI) =     -0.0109973559830
+    >>>  CPU Time used in DEC RIMP2F12:EB6 is   0.13 seconds
+    >>> wall Time used in DEC RIMP2F12:EB6 is   0.13 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.71 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.71 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB7 is   0.71 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB7 is   0.71 seconds
+     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0005524609359
+    >>>  CPU Time used in DEC RIMP2F12:EB7 is   0.06 seconds
+    >>> wall Time used in DEC RIMP2F12:EB7 is   0.06 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB8 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB8 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0012289361187
+    >>>  CPU Time used in DEC RIMP2F12:EB8 is   0.08 seconds
+    >>> wall Time used in DEC RIMP2F12:EB8 is   0.07 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB9 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB9 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0006836997450
+    >>>  CPU Time used in DEC RIMP2F12:EB9 is   0.15 seconds
+    >>> wall Time used in DEC RIMP2F12:EB9 is   0.15 seconds
+    >>>  CPU Time used in DEC RIMP2:Step3 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2:Step3 is   0.00 seconds
+    >>>  CPU Time used in STOP DEC-RIMP2-F12: is  46.55 seconds
+    >>> wall Time used in STOP DEC-RIMP2-F12: is  46.72 seconds
+    >>>  CPU Time used in AlphaBeta is   1.28 seconds
+    >>> wall Time used in AlphaBeta is   1.29 seconds
+    >>>  CPU Time used in AlphaCD is   1.02 seconds
+    >>> wall Time used in AlphaCD is   1.02 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.85 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.86 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV1a =      0.0443216525026
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V1a: is   2.97 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V1a: is   2.98 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   0.99 seconds
+    >>>  CPU Time used in AlphaCD is   0.61 seconds
+    >>> wall Time used in AlphaCD is   0.62 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.51 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.52 seconds
+    >>>  CPU Time used in AlphaBeta is   1.04 seconds
+    >>> wall Time used in AlphaBeta is   1.05 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.29 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.29 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV2a =     -0.0378472999921
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V2a: is  1 minute  26 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V2a: is  1 minute  26 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   1.00 seconds
+    >>>  CPU Time used in AlphaCD is   4.29 seconds
+    >>> wall Time used in AlphaCD is   4.31 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   7.61 seconds
+    >>> wall Time used in Build_CalphaMO2 is   7.64 seconds
+    >>>  CPU Time used in AlphaBeta is   1.05 seconds
+    >>> wall Time used in AlphaBeta is   1.05 seconds
+    >>>  CPU Time used in AlphaCD is   4.65 seconds
+    >>> wall Time used in AlphaCD is   4.67 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   6.40 seconds
+    >>> wall Time used in Build_CalphaMO2 is   6.43 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV3a =     -0.0001673426690
+   DEC RI CCSD(2)_F12 Energy contribution: EV4a =     -0.0001673426690
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V3aV4a: is  28.29 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V3aV4a: is  28.39 seconds
+ DEC RI CCSD(2)_F12 Energy contribution: EC1a2a =      0.0020048765101
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 Cijab: is   0.27 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 Cijab: is   0.27 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV1b =     -0.0009173955729
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V1b: is   0.00 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V1b: is   0.00 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV2b =      0.0008197985557
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V2b: is   2.80 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V2b: is   2.81 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV3b =      0.0000359403113
+   DEC RI CCSD(2)_F12 Energy contribution: EV4b =      0.0000067115429
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V3bV4b: is   1.62 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V3bV4b: is   1.62 seconds
  ----------------------------------------
   E21 V term                             
  ----------------------------------------
-  E21_C3_term:     0.000000000000000    
-  E21_V_term1:   -0.6513529899528497    
-  E21_V_term2:    0.5992672807735224    
-  E21_V_term3:    0.4391360845810087E-02
-  E21_V_term4:    0.5724559179227116E-02
-  E21_C1C2:        0.000000000000000    
+  E21_V_term1:    -0.6513529147738013    
+  E21_V_term2:     0.5992671955909372    
+  E21_V_term3:     0.5057965629748884E-02
+  E21_V_term4:     0.5057965629748884E-02
+  E21_C_term:       0.000000000000000    
  ----------------------------------------
-  E21_Vsum:      -0.4196978915429011E-01
- Memory statistics after allocation of Fkj:
-      Allocated memory,     TOTAL                   1.622 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after allocation of Fmn:
-      Allocated memory,     TOTAL                   1.622 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after allocation of Fab:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after allocation of Xenergy:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EX1:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EX2:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EX3:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EX4:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
+  E21_Vsum:       -0.4196978792336632E-01
  ----------------------------------------
   E_22 X term                            
  ----------------------------------------
-  E22_X_term1:    0.6490767461256977E-01
-  E22_X_term2:   -0.6123960796873486E-01
-  E22_X_term3:   -0.4811033989985582E-03
-  E22_X_term4:   -0.5836336779856475E-03
+  E22_X_term1:    0.6490769277827299E-01
+  E22_X_term2:   -0.6123962467978211E-01
+  E22_X_term3:   -0.5323688645673379E-03
+  E22_X_term4:   -0.5323688645673379E-03
  ----------------------------------------
-  E22_Xsum:    0.2603329566850701E-02
- Memory statistics after allocation of Benergy:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EB1:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EB2:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EB3:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         35.279 MB
- Memory statistics after subroutine get_EB4:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine get_EB5:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine get_EB6:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine get_EB7:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine get_EB8:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine get_EB9:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
+  E22_Xsum:    0.2603330369356203E-02
  ----------------------------------------
   E_22 B term                            
  ----------------------------------------
-  E23_B_term1:    0.4740956073535077E-01
-  E23_B_term2:    0.1170213656706174E-01
-  E23_B_term3:    0.2742712336629567E-02
-  E23_B_term4:   -0.6683244033096968E-01
-  E23_B_term5:    0.3272055755971308E-01
-  E23_B_term6:   -0.1099736212704387E-01
-  E23_B_term7:   -0.5524605956747468E-03
-  E23_B_term8:    0.1228935381751105E-02
-  E23_B_term9:   -0.6837089810252445E-03
+  E23_B_term1:    0.4740955440843624E-01
+  E23_B_term2:    0.7222405769648449E-02
+  E23_B_term3:    0.7222405769648449E-02
+  E23_B_term4:   -0.6683242245171384E-01
+  E23_B_term5:    0.3272057302926693E-01
+  E23_B_term6:   -0.1099735598295453E-01
+  E23_B_term7:   -0.5524609359144050E-03
+  E23_B_term8:    0.1228936118695256E-02
+  E23_B_term9:   -0.6836997450209546E-03
  ----------------------------------------
-  E23_B_sum:      0.1673793054579273E-01
- Memory statistics after allocation of ECCSD_Vijab energy:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Vijab_EV1:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Vijab_EV2:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Vijab_EV3:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine get_EV4:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- ----------------------------------------
-  E_CCSD_Vijab energies                  
- ----------------------------------------
-  ECCSD_Vijab_term1:    4.4321692946193258E-002
-  ECCSD_Vijab_term2:   -3.7847374739810868E-002
-  ECCSD_Vijab_term3:   -1.5792801977893543E-004
-  ECCSD_Vijab_term4:   -1.7675727364763611E-004
-  ECCSD_Cijab      :    2.0048882144126333E-003
- ----------------------------------------
-  sum:    8.1445211273684509E-003
- Memory statistics after allocation of ECCSD_Vijia energy:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Vijia_EV1:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Vijia_EV2:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Vijia_EV3:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- ----------------------------------------
-  E_CCSD_Vijia energies                  
- ----------------------------------------
-  ECCSD_Vijia_term1:   -5.0142011417414175E-004
-  ECCSD_Vijia_term2:    4.5732631868581583E-004
-  ECCSD_Vijia_term3:    1.9126886637291750E-005
-  ECCSD_Vijia_term4:    6.3178331140999164E-006
- ----------------------------------------
-  sum:   -1.8649075736934245E-005
- Memory statistics after allocation of ECCSD_Vijaj energy:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Viajj_EV1:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Viajj_EV2:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- Memory statistics after subroutine ccsdf12_Viajj_EV3:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- ----------------------------------------
-  E_CCSD_Vijaj energies                  
- ----------------------------------------
-  ECCSD_Vijaj_term1:   -1.3333770895886114E-003
-  ECCSD_Vijaj_term2:    1.1822761934090040E-003
-  ECCSD_Vijaj_term3:    1.1559492071855500E-005
-  ECCSD_Vijaj_term4:    4.8299752938256942E-005
- ----------------------------------------
-  sum:   -9.1241651169495010E-005
- Memory statistics after subroutine get_ccsd_energy:
-      Allocated memory,     TOTAL                   1.624 MB
-      Max allocated memory, TOTAL                         36.013 MB
- ----------------------------------------------------------------
-                  WANGY DEC-CCSD-F12 CALCULATION                 
- ----------------------------------------------------------------
-  WANGY TOYCODE: E21 MP2 CORRECTION TO ENERGY =        -0.0419697892
-  WANGY TOYCODE: E21 CCSD    CORRECTION TO ENERGY =         0.0080346304
-  WANGY TOYCODE: E22+E23 MP2 CORRECTION TO ENERGY =         0.0193412601
-  WANGY TOYCODE: CCSD-F12 CORRECTION TO ENERGY =           -0.0145938986
-  WANGY TOYCODE: CCSD ENERGY =                             -0.0676112585
-  WANGY TOYCODE: TOTAL CORRELATION ENERGY =                -0.0822051572
-     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -0.6513529178537
-     DEC RIMP2F12 Energy contribution: E(X1,RI) =      0.0649076738391
-     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.0474095545289
-     DEC RIMP2F12 Energy contribution: E(B2,RI) =      0.0072224247912
-     DEC RIMP2F12 Energy contribution: E(B3,RI) =      0.0072224247912
-     DEC RIMP2F12 Energy contribution: E(V2,RI) =      0.5992671986470
-     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -0.0612396068824
-     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0050579644789
-     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0050579644789
-   DEC RIMP2F12 Energy contribution: E(C1C2,RI) =      0.0020048781159
-     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0005323685957
-     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0005323685957
-     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.0668324390215
-     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.0327205566956
-     DEC RIMP2F12 Energy contribution: E(B6,RI) =     -0.0109973585411
-     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0005524606534
-     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0012289354897
-     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0006837001226
- ----------------------------------------
-  E21 V term                             
- ----------------------------------------
-  E21_V_term1:    -0.6513529178536624    
-  E21_V_term2:     0.5992671986469711    
-  E21_V_term3:     0.5057964478936002E-02
-  E21_V_term4:     0.5057964478936002E-02
-  E21_C_term:      0.2004878115880902E-02
- ----------------------------------------
-  E21_Vsum:       -0.3996491213293846E-01
- ----------------------------------------
-  E_22 X term                            
- ----------------------------------------
-  E22_X_term1:    0.6490767383911548E-01
-  E22_X_term2:   -0.6123960688237804E-01
-  E22_X_term3:   -0.5323685956938390E-03
-  E22_X_term4:   -0.5323685956938390E-03
- ----------------------------------------
-  E22_Xsum:    0.2603329765349766E-02
- ----------------------------------------
-  E_22 B term                            
- ----------------------------------------
-  E23_B_term1:    0.4740955452891630E-01
-  E23_B_term2:    0.7222424791153171E-02
-  E23_B_term3:    0.7222424791153171E-02
-  E23_B_term4:   -0.6683243902149688E-01
-  E23_B_term5:    0.3272055669558422E-01
-  E23_B_term6:   -0.1099735854106504E-01
-  E23_B_term7:   -0.5524606533809626E-03
-  E23_B_term8:    0.1228935489742621E-02
-  E23_B_term9:   -0.6837001225813876E-03
- ----------------------------------------
-  E23_B_sum:      0.1673793795802521E-01
+  E23_B_sum:      0.1673793598009160E-01
  ----------------------------------------------------------------
                    DEC-RI-MP2-F12 CALCULATION                    
  ----------------------------------------------------------------
   RI-MP2 CORRELATION ENERGY (For DEC) =         0.0000000000
-  F12 E21 CORRECTION TO ENERGY =               -0.0419697902
-  F12 E22 CORRECTION TO ENERGY =                0.0026033298
-  F12 E23 CORRECTION TO ENERGY =                0.0167379380
-  F12 E22+E23 CORRECTION TO ENERGY =            0.0193412677
-  F12 CORRECTION TO ENERGY =                   -0.0226285225
-  MP2-F12 CORRELATION ENERGY (DEC) =           -0.0226285225
-
-
+  F12 E21 CORRECTION TO ENERGY =               -0.0419697879
+  F12 E22 CORRECTION TO ENERGY =                0.0026033304
+  F12 E23 CORRECTION TO ENERGY =                0.0167379360
+  F12 E22+E23 CORRECTION TO ENERGY =            0.0193412663
+  F12 CORRECTION TO ENERGY =                   -0.0226285216
+  MP2-F12 CORRELATION ENERGY (DEC) =           -0.0226285216
+    >>>  CPU Time used in AlphaBeta is   1.29 seconds
+    >>> wall Time used in AlphaBeta is   1.30 seconds
+    >>>  CPU Time used in AlphaCD is   1.04 seconds
+    >>> wall Time used in AlphaCD is   1.05 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.85 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.86 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:V1 is   2.85 seconds
+    >>> wall Time used in DEC RIMP2F12 START:V1 is   2.86 seconds
+     DEC RIMP2F12 Energy contribution: E(V1,RI) =     -0.6513529147738
+    >>>  CPU Time used in DEC RIMP2F12:V1 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12:V1 is   0.00 seconds
+    >>>  CPU Time used in AlphaBeta is   1.14 seconds
+    >>> wall Time used in AlphaBeta is   1.14 seconds
+    >>>  CPU Time used in AlphaCD is   0.94 seconds
+    >>> wall Time used in AlphaCD is   0.94 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.60 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.61 seconds
+     DEC RIMP2F12 Energy contribution: E(X1,RI) =      0.0649076927783
+    >>>  CPU Time used in DEC RIMP2F12:X1 is   2.60 seconds
+    >>> wall Time used in DEC RIMP2F12:X1 is   2.61 seconds
+    >>>  CPU Time used in AlphaBeta is   0.99 seconds
+    >>> wall Time used in AlphaBeta is   1.00 seconds
+    >>>  CPU Time used in AlphaCD is   1.08 seconds
+    >>> wall Time used in AlphaCD is   1.08 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.59 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.60 seconds
+    >>>  CPU Time used in AlphaCD is   0.62 seconds
+    >>> wall Time used in AlphaCD is   0.62 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.67 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.67 seconds
+    >>>  CPU Time used in AlphaBeta is   1.21 seconds
+    >>> wall Time used in AlphaBeta is   1.21 seconds
+    >>>  CPU Time used in Build_RobustERImatU is   1.33 seconds
+    >>> wall Time used in Build_RobustERImatU is   1.34 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:B1 is   4.60 seconds
+    >>> wall Time used in DEC RIMP2F12 START:B1 is   4.61 seconds
+    >>>  CPU Time used in DEC RIMP2F12:EB1 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12:EB1 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B1,RI) =      0.0474095544084
+    >>>  CPU Time used in DEC RIMP2F12:Step1 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12:Step1 is   0.00 seconds
+    >>>  CPU Time used in AlphaCD is   5.71 seconds
+    >>> wall Time used in AlphaCD is   5.73 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   5.96 seconds
+    >>> wall Time used in Build_CalphaMO2 is   5.98 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:B2B3 is   5.96 seconds
+    >>> wall Time used in DEC RIMP2F12 START:B2B3 is   5.98 seconds
+     DEC RIMP2F12 Energy contribution: E(B2,RI) =      0.0072224057696
+     DEC RIMP2F12 Energy contribution: E(B3,RI) =      0.0072224057696
+    >>>  CPU Time used in DEC RIMP2F12:B2B3 is   0.03 seconds
+    >>> wall Time used in DEC RIMP2F12:B2B3 is   0.02 seconds
+    >>>  CPU Time used in AlphaBeta is   1.05 seconds
+    >>> wall Time used in AlphaBeta is   1.05 seconds
+    >>>  CPU Time used in AlphaCD is   0.71 seconds
+    >>> wall Time used in AlphaCD is   0.71 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.30 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.31 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:V2X2 is   2.31 seconds
+    >>> wall Time used in DEC RIMP2F12 START:V2X2 is   2.31 seconds
+     DEC RIMP2F12 Energy contribution: E(V2,RI) =      0.5992671955909
+     DEC RIMP2F12 Energy contribution: E(X2,RI) =     -0.0612396246798
+    >>>  CPU Time used in DEC RIMP2F12:V2X2 is   0.42 seconds
+    >>> wall Time used in DEC RIMP2F12:V2X2 is   0.43 seconds
+    >>>  CPU Time used in AlphaCD is   4.31 seconds
+    >>> wall Time used in AlphaCD is   4.32 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.51 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.53 seconds
+    >>>  CPU Time used in AlphaCD is   4.67 seconds
+    >>> wall Time used in AlphaCD is   4.69 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.88 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.89 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:V3V4 is   9.39 seconds
+    >>> wall Time used in DEC RIMP2F12 START:V3V4 is   9.42 seconds
+     DEC RIMP2F12 Energy contribution: E(V3,RI) =      0.0050579656297
+     DEC RIMP2F12 Energy contribution: E(V4,RI) =      0.0050579656297
+    >>>  CPU Time used in DEC RIMP2F12:V3V4 is   0.06 seconds
+    >>> wall Time used in DEC RIMP2F12:V3V4 is   0.06 seconds
+    >>>  CPU Time used in AlphaCD is   0.71 seconds
+    >>> wall Time used in AlphaCD is   0.72 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.72 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.72 seconds
+    >>>  CPU Time used in AlphaCD is   4.69 seconds
+    >>> wall Time used in AlphaCD is   4.71 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   5.56 seconds
+    >>> wall Time used in Build_CalphaMO2 is   5.58 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:X3X4 is   6.28 seconds
+    >>> wall Time used in DEC RIMP2F12 START:X3X4 is   6.30 seconds
+     DEC RIMP2F12 Energy contribution: E(X3,RI) =     -0.0005323688646
+     DEC RIMP2F12 Energy contribution: E(X4,RI) =     -0.0005323688646
+    >>>  CPU Time used in DEC RIMP2F12:X3X4 is   0.12 seconds
+    >>> wall Time used in DEC RIMP2F12:X3X4 is   0.12 seconds
+    >>>  CPU Time used in AlphaCD is   4.66 seconds
+    >>> wall Time used in AlphaCD is   4.68 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.92 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.94 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB4 is   4.92 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB4 is   4.94 seconds
+     DEC RIMP2F12 Energy contribution: E(B4,RI) =     -0.0668324224517
+    >>>  CPU Time used in DEC RIMP2F12:EB4 is   4.96 seconds
+    >>> wall Time used in DEC RIMP2F12:EB4 is   4.97 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.71 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.71 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.72 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB5 is   0.71 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB5 is   0.72 seconds
+     DEC RIMP2F12 Energy contribution: E(B5,RI) =      0.0327205730293
+    >>>  CPU Time used in DEC RIMP2F12:EB5 is   0.09 seconds
+    >>> wall Time used in DEC RIMP2F12:EB5 is   0.09 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.71 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.75 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.75 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB6 is   0.75 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB6 is   0.75 seconds
+     DEC RIMP2F12 Energy contribution: E(B6,RI) =     -0.0109973559830
+    >>>  CPU Time used in DEC RIMP2F12:EB6 is   0.13 seconds
+    >>> wall Time used in DEC RIMP2F12:EB6 is   0.13 seconds
+    >>>  CPU Time used in AlphaCD is   0.70 seconds
+    >>> wall Time used in AlphaCD is   0.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.71 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.71 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB7 is   0.71 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB7 is   0.71 seconds
+     DEC RIMP2F12 Energy contribution: E(B7,RI) =     -0.0005524609359
+    >>>  CPU Time used in DEC RIMP2F12:EB7 is   0.06 seconds
+    >>> wall Time used in DEC RIMP2F12:EB7 is   0.06 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB8 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB8 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B8,RI) =      0.0012289361187
+    >>>  CPU Time used in DEC RIMP2F12:EB8 is   0.07 seconds
+    >>> wall Time used in DEC RIMP2F12:EB8 is   0.07 seconds
+    >>>  CPU Time used in DEC RIMP2F12 START:EB9 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2F12 START:EB9 is   0.00 seconds
+     DEC RIMP2F12 Energy contribution: E(B9,RI) =     -0.0006836997450
+    >>>  CPU Time used in DEC RIMP2F12:EB9 is   0.15 seconds
+    >>> wall Time used in DEC RIMP2F12:EB9 is   0.15 seconds
+    >>>  CPU Time used in DEC RIMP2:Step3 is   0.00 seconds
+    >>> wall Time used in DEC RIMP2:Step3 is   0.00 seconds
+    >>>  CPU Time used in STOP DEC-RIMP2-F12: is  47.18 seconds
+    >>> wall Time used in STOP DEC-RIMP2-F12: is  47.34 seconds
+    >>>  CPU Time used in AlphaBeta is   1.28 seconds
+    >>> wall Time used in AlphaBeta is   1.28 seconds
+    >>>  CPU Time used in AlphaCD is   1.02 seconds
+    >>> wall Time used in AlphaCD is   1.03 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.84 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.85 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV1a =      0.0443216525026
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V1a: is   2.96 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V1a: is   2.97 seconds
+    >>>  CPU Time used in AlphaBeta is   0.98 seconds
+    >>> wall Time used in AlphaBeta is   0.99 seconds
+    >>>  CPU Time used in AlphaCD is   0.61 seconds
+    >>> wall Time used in AlphaCD is   0.61 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.49 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.50 seconds
+    >>>  CPU Time used in AlphaBeta is   1.03 seconds
+    >>> wall Time used in AlphaBeta is   1.03 seconds
+    >>>  CPU Time used in AlphaCD is   0.69 seconds
+    >>> wall Time used in AlphaCD is   0.69 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.25 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.26 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV2a =     -0.0378472999921
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V2a: is  1 minute  14 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V2a: is  1 minute  14 seconds
+    >>>  CPU Time used in AlphaBeta is   0.66 seconds
+    >>> wall Time used in AlphaBeta is   0.67 seconds
+    >>>  CPU Time used in AlphaCD is   3.00 seconds
+    >>> wall Time used in AlphaCD is   3.01 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   5.31 seconds
+    >>> wall Time used in Build_CalphaMO2 is   5.32 seconds
+    >>>  CPU Time used in AlphaBeta is   0.70 seconds
+    >>> wall Time used in AlphaBeta is   0.71 seconds
+    >>>  CPU Time used in AlphaCD is   3.21 seconds
+    >>> wall Time used in AlphaCD is   3.22 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.37 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.39 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV3a =     -0.0001673426690
+   DEC RI CCSD(2)_F12 Energy contribution: EV4a =     -0.0001673426690
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V3aV4a: is  20.58 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V3aV4a: is  20.63 seconds
+ DEC RI CCSD(2)_F12 Energy contribution: EC1a2a =      0.0020048765101
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 Cijab: is   0.18 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 Cijab: is   0.18 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV1b =     -0.0009173955729
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V1b: is   0.00 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V1b: is   0.00 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV2b =      0.0008197985557
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V2b: is   2.03 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V2b: is   2.03 seconds
+   DEC RI CCSD(2)_F12 Energy contribution: EV3b =      0.0000359403113
+   DEC RI CCSD(2)_F12 Energy contribution: EV4b =      0.0000067115429
+    >>>  CPU Time used in DEC-RICCSD(2)_/F12 V3bV4b: is   1.18 seconds
+    >>> wall Time used in DEC-RICCSD(2)_/F12 V3bV4b: is   1.18 seconds
+ ----------------------------------------
+  E21 V term                             
+ ----------------------------------------
+  E21_V_term1:    -0.6513529147738013    
+  E21_V_term2:     0.5992671955909372    
+  E21_V_term3:     0.5057965629748884E-02
+  E21_V_term4:     0.5057965629748884E-02
+  E21_C_term:       0.000000000000000    
+ ----------------------------------------
+  E21_Vsum:       -0.4196978792336632E-01
+ ----------------------------------------
+  E_22 X term                            
+ ----------------------------------------
+  E22_X_term1:    0.6490769277827299E-01
+  E22_X_term2:   -0.6123962467978211E-01
+  E22_X_term3:   -0.5323688645673379E-03
+  E22_X_term4:   -0.5323688645673379E-03
+ ----------------------------------------
+  E22_Xsum:    0.2603330369356203E-02
+ ----------------------------------------
+  E_22 B term                            
+ ----------------------------------------
+  E23_B_term1:    0.4740955440843624E-01
+  E23_B_term2:    0.7222405769648449E-02
+  E23_B_term3:    0.7222405769648449E-02
+  E23_B_term4:   -0.6683242245171384E-01
+  E23_B_term5:    0.3272057302926693E-01
+  E23_B_term6:   -0.1099735598295453E-01
+  E23_B_term7:   -0.5524609359144050E-03
+  E23_B_term8:    0.1228936118695256E-02
+  E23_B_term9:   -0.6836997450209546E-03
+ ----------------------------------------
+  E23_B_sum:      0.1673793598009160E-01
+ ----------------------------------------------------------------
+                   DEC-RI-MP2-F12 CALCULATION                    
+ ----------------------------------------------------------------
+  RI-MP2 CORRELATION ENERGY (For DEC) =         0.0000000000
+  F12 E21 CORRECTION TO ENERGY =               -0.0419697879
+  F12 E22 CORRECTION TO ENERGY =                0.0026033304
+  F12 E23 CORRECTION TO ENERGY =                0.0167379360
+  F12 E22+E23 CORRECTION TO ENERGY =            0.0193412663
+  F12 CORRECTION TO ENERGY =                   -0.0226285216
+  MP2-F12 CORRELATION ENERGY (DEC) =           -0.0226285216
+    >>>  CPU Time used in AlphaBeta is   0.70 seconds
+    >>> wall Time used in AlphaBeta is   0.70 seconds
+    >>>  CPU Time used in AlphaCD is   3.21 seconds
+    >>> wall Time used in AlphaCD is   3.23 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.38 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.39 seconds
+    >>>  CPU Time used in AlphaBeta is   0.71 seconds
+    >>> wall Time used in AlphaBeta is   0.71 seconds
+    >>>  CPU Time used in AlphaCD is   0.48 seconds
+    >>> wall Time used in AlphaCD is   0.48 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.53 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.54 seconds
+    >>>  CPU Time used in AlphaBeta is   0.67 seconds
+    >>> wall Time used in AlphaBeta is   0.67 seconds
+    >>>  CPU Time used in AlphaCD is   0.42 seconds
+    >>> wall Time used in AlphaCD is   0.42 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.42 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.43 seconds
+    >>>  CPU Time used in AlphaBeta is   0.69 seconds
+    >>> wall Time used in AlphaBeta is   0.69 seconds
+    >>>  CPU Time used in AlphaCD is   3.06 seconds
+    >>> wall Time used in AlphaCD is   3.07 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.23 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.25 seconds
+    >>>  CPU Time used in AlphaBeta is   0.72 seconds
+    >>> wall Time used in AlphaBeta is   0.73 seconds
+    >>>  CPU Time used in AlphaCD is   3.37 seconds
+    >>> wall Time used in AlphaCD is   3.38 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.57 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.59 seconds
+    >>>  CPU Time used in AlphaBeta is   0.68 seconds
+    >>> wall Time used in AlphaBeta is   0.69 seconds
+    >>>  CPU Time used in AlphaCD is   0.43 seconds
+    >>> wall Time used in AlphaCD is   0.44 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.46 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.46 seconds
+    >>>  CPU Time used in AlphaBeta is   0.68 seconds
+    >>> wall Time used in AlphaBeta is   0.69 seconds
+    >>>  CPU Time used in AlphaCD is   3.12 seconds
+    >>> wall Time used in AlphaCD is   3.13 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.28 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.29 seconds
+    >>>  CPU Time used in AlphaBeta is   0.87 seconds
+    >>> wall Time used in AlphaBeta is   0.87 seconds
+    >>>  CPU Time used in AlphaCD is   0.69 seconds
+    >>> wall Time used in AlphaCD is   0.69 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.88 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.89 seconds
+    >>>  CPU Time used in AlphaBeta is   0.86 seconds
+    >>> wall Time used in AlphaBeta is   0.87 seconds
+    >>>  CPU Time used in AlphaCD is   0.69 seconds
+    >>> wall Time used in AlphaCD is   0.70 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.92 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.92 seconds
+    >>>  CPU Time used in AlphaBeta is   0.68 seconds
+    >>> wall Time used in AlphaBeta is   0.69 seconds
+    >>>  CPU Time used in AlphaCD is   0.42 seconds
+    >>> wall Time used in AlphaCD is   0.42 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.72 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.72 seconds
+    >>>  CPU Time used in AlphaBeta is   0.68 seconds
+    >>> wall Time used in AlphaBeta is   0.68 seconds
+    >>>  CPU Time used in AlphaCD is   0.42 seconds
+    >>> wall Time used in AlphaCD is   0.42 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.46 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.47 seconds
+    >>>  CPU Time used in AlphaBeta is   0.71 seconds
+    >>> wall Time used in AlphaBeta is   0.72 seconds
+    >>>  CPU Time used in AlphaCD is   0.48 seconds
+    >>> wall Time used in AlphaCD is   0.48 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.55 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.55 seconds
+    >>>  CPU Time used in AlphaBeta is   0.67 seconds
+    >>> wall Time used in AlphaBeta is   0.68 seconds
+    >>>  CPU Time used in AlphaCD is   0.42 seconds
+    >>> wall Time used in AlphaCD is   0.42 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.45 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.45 seconds
+    >>>  CPU Time used in AlphaBeta is   0.72 seconds
+    >>> wall Time used in AlphaBeta is   0.72 seconds
+    >>>  CPU Time used in AlphaCD is   0.48 seconds
+    >>> wall Time used in AlphaCD is   0.49 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.52 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.53 seconds
+    >>>  CPU Time used in AlphaBeta is   0.69 seconds
+    >>> wall Time used in AlphaBeta is   0.69 seconds
+    >>>  CPU Time used in AlphaCD is   3.02 seconds
+    >>> wall Time used in AlphaCD is   3.03 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   5.25 seconds
+    >>> wall Time used in Build_CalphaMO2 is   5.26 seconds
+    >>>  CPU Time used in AlphaBeta is   0.71 seconds
+    >>> wall Time used in AlphaBeta is   0.71 seconds
+    >>>  CPU Time used in AlphaCD is   0.47 seconds
+    >>> wall Time used in AlphaCD is   0.48 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.54 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.54 seconds
+    >>>  CPU Time used in AlphaBeta is   0.71 seconds
+    >>> wall Time used in AlphaBeta is   0.71 seconds
+    >>>  CPU Time used in AlphaCD is   3.24 seconds
+    >>> wall Time used in AlphaCD is   3.25 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.42 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.43 seconds
+    >>>  CPU Time used in AlphaBeta is   0.67 seconds
+    >>> wall Time used in AlphaBeta is   0.67 seconds
+    >>>  CPU Time used in AlphaCD is   0.42 seconds
+    >>> wall Time used in AlphaCD is   0.42 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   1.42 seconds
+    >>> wall Time used in Build_CalphaMO2 is   1.43 seconds
+    >>>  CPU Time used in AlphaBeta is   0.67 seconds
+    >>> wall Time used in AlphaBeta is   0.68 seconds
+    >>>  CPU Time used in AlphaCD is   3.01 seconds
+    >>> wall Time used in AlphaCD is   3.02 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   4.16 seconds
+    >>> wall Time used in Build_CalphaMO2 is   4.18 seconds
+ 
+ 
  **********************************************************************
  Energy summary for fragment:       1
  **********************************************************************
- Single occupied energy =    -0.6761125854E-01
- Single virtual  energy =    -0.6761125854E-01
+ Single occupied energy =    -0.6761124922E-01
+ Single virtual  energy =    -0.6761124922E-01
  Single Lagrangian occ term  =      0.000000000    
  Single Lagrangian virt term =      0.000000000    
-
-
+ 
+ 
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
  Memstats before F12 fragment_energy calculation
-      Allocated memory,     TOTAL                   1.456 MB
-      Max allocated memory, TOTAL                         43.304 MB
-    >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  1 minute   8 seconds
-    >>> wall Time used in DEC Atomic and Pair Fragcalc is  1 minute   2 seconds
-
-
+      Allocated memory,     TOTAL                   1.609 MB
+      Max allocated memory, TOTAL                         43.626 MB
+    >>>  CPU Time used in SINGLE L.ENERGY is  9 minutes 27 seconds
+    >>> wall Time used in SINGLE L.ENERGY is  9 minutes 29 seconds
+    >>>  CPU Time used in Fragment Energy is  9 minutes 27 seconds
+    >>> wall Time used in Fragment Energy is  9 minutes 29 seconds
+    >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  9 minutes 28 seconds
+    >>> wall Time used in DEC Atomic and Pair Fragcalc is  9 minutes 29 seconds
+ 
+ 
               ===============================================
               |   Print single and pair fragment energies   |
               ===============================================
-
-
-
+ 
+ 
+ 
     =================================================================
     CCSD occupied single energies
     =================================================================
-
+ 
     Fragment       Energy
-         1      -0.6761125854E-01    AF_CCSD_OCC
-
-    CCSD occupied   correlation energy :    -0.6761125854E-01
-
-
-
+         1      -0.6761124922E-01    AF_CCSD_OCC
+ 
+    CCSD occupied   correlation energy :    -0.6761124922E-01
+ 
+ 
+ 
     =================================================================
     CCSDF12IterA occupied single energies
     =================================================================
-
+ 
     Fragment       Energy
-         1      -0.1961656795E-01    AF_CCSDf12IterA_OCC
-
-    DEC CCSD CORRECTION TO ENERGY:                   -0.0676112585
-    DEC CCSD[F12] CORRECTION TO CCSD ENERGY:         -0.0196165679
-    DEC CCSD[F12] CORRELATION ENERGY:                -0.0872278265
-
-
-
+         1      -0.1961656811E-01    AF_CCSDf12IterA_OCC
+ 
+    DEC CCSD CORRECTION TO ENERGY:                   -0.0676112492
+    DEC CCSD[F12] CORRECTION TO CCSD ENERGY:         -0.0196165681
+    DEC CCSD[F12] CORRELATION ENERGY:                -0.0872278173
+ 
+ 
+ 
     =============================================================================
-
-
-
-
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.01 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.01 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.02 seconds
+    >>> wall Time used in NucElec is   0.02 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+ 
+ 
+ 
+ 
     ******************************************************************************
     *                             DEC ENERGY SUMMARY                             *
     ******************************************************************************
-
+ 
      E: Hartree-Fock energy                            :       -1.9585884248
-     E: Correlation energy                             :       -0.1047806553
-     E: F12 singles                                    :       -0.0175528289
+     E: Correlation energy                             :       -0.0676112492
+     E: F12 correction                                 :       -0.0196165681
+     E: F12 singles                                    :       -0.0175528380
      E: Total CCSD[F12] energy                         :       -2.0633690802
      E: Estimated energy from skipped pairs            :        0.0000000000
-     E: DEC energy + skipped pairs                     :       -2.0633690802
-
+     E: Estimated DEC energy incl skipped pairs        :       -2.0633690802
+ 
      E: Estimated DEC err basic                        :        0.0002000000
      Estimated DEC err basic is: 2 * N * FOT
      where N is the number of atomic fragments
-
-
-
-    >>>  CPU Time used in DEC FINAL is   0.01 seconds
-    >>> wall Time used in DEC FINAL is   0.01 seconds
-
+ 
+ 
+ 
+    >>>  CPU Time used in DEC FINAL is   0.02 seconds
+    >>> wall Time used in DEC FINAL is   0.02 seconds
+ 
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
-
+ 
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         68.9049     s
-    Total Wall time used in DEC          :         62.7180     s
+    Total CPU  time used in DEC          :         574.849     s
+    Total Wall time used in DEC          :         576.675     s
     ------------------------------------------------------
 
-
-    Hostname       : yangs-mbp.st.client.au.dk                         
-    Job finished   : Date: 23/08/2016   Time: 13:34:46
-
-
+ 
+    Job finished   : Date: 01/09/2016   Time: 15:29:57
+ 
+ 
 
     =============================================================================
                               -- end of DEC program --
     =============================================================================
 
-
-
-    Total no. of matmuls used:                      3511
-    Total no. of Fock/KS matrix evaluations:           9
+ 
+ 
+    Total no. of matmuls used:                       585
+    Total no. of Fock/KS matrix evaluations:           8
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                         43.304 MB
-      Max allocated memory, type(matrix)                 430.112 kB
-      Max allocated memory, real(realk)                   42.825 MB
+      Max allocated memory, TOTAL                         43.626 MB
+      Max allocated memory, type(matrix)                 564.512 kB
+      Max allocated memory, real(realk)                   42.993 MB
       Max allocated memory, integer                      149.900 kB
       Max allocated memory, logical                       22.956 kB
       Max allocated memory, character                     28.800 kB
       Max allocated memory, AOBATCH                      233.984 kB
-      Max allocated memory, DECORBITAL                     2.560 kB
-      Max allocated memory, DECFRAG                       72.640 kB
-      Max allocated memory, BATCHTOORB                     0.168 kB
-      Max allocated memory, ARRAY                          5.040 kB
+      Max allocated memory, DECORBITAL                     3.520 kB
+      Max allocated memory, DECFRAG                       81.280 kB
+      Max allocated memory, BATCHTOORB                     0.160 kB
+      Max allocated memory, ARRAY                         28.560 kB
       Max allocated memory, ODBATCH                      140.888 kB
-      Max allocated memory, LSAOTENSOR                    24.320 kB
-      Max allocated memory, SLSAOTENSOR                   59.616 kB
-      Max allocated memory, ATOMTYPEITEM                 306.112 kB
+      Max allocated memory, LSAOTENSOR                    33.920 kB
+      Max allocated memory, SLSAOTENSOR                   82.944 kB
+      Max allocated memory, ATOMTYPEITEM                 450.112 kB
       Max allocated memory, ATOMITEM                       4.096 kB
-      Max allocated memory, LSMATRIX                      13.776 kB
-      Max allocated memory, OverlapT                       1.863 MB
+      Max allocated memory, LSMATRIX                      19.680 kB
+      Max allocated memory, OverlapT                       2.572 MB
       Max allocated memory, linkshell                      5.728 kB
       Max allocated memory, integrand                    229.376 kB
       Max allocated memory, integralitem                   2.150 MB
@@ -1117,10 +1721,88 @@ F12 Singles energy correction:    -0.175528288556E-01
       Max allocated memory, ODitem                       102.464 kB
       Max allocated memory, LStensor                       4.608 MB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
+ 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  1 minute  12 seconds
-    >>> wall Time used in LSDALTON is  1 minute   6 seconds
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 2 The Valence Calculation                    
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L2 mat_to_full              6            0.0000            0.0000
+   L2 mat_trans                8            0.0000            0.0000
+   L2 mat_assign               5            0.0000            0.0000
+   L2 mat_mul                 24            0.0000            0.0000
+   L2 mat_add                  8            0.0000            0.0000
+   L2 mat_daxpy                8            0.0000            0.0000
+   L2 mat_dotproduct           4            0.0000            0.0000
+   L2 mat_sqnorm2              9            0.0000            0.0000
+   L2 mat_diag_f               2            0.0000            0.0010
+   L2 mat_create_block         4            0.0000            0.0000
+   L2 mat_scal                 2            0.0000            0.0000
+   L2 mat_zero                 8            0.0000            0.0000
+   L2 mat_density_from_o       1            0.0000            0.0000
+   L2 mat_scal_dia_vec         2            0.0000            0.0000
+   L2 mat_dsyev                1            0.0000            0.0000
+   L2 mat_identity             2            0.0000            0.0000
+   L2 mat_write_to_disk        1            0.0010            0.0000
+      ==============================================================
+   L2 TOTAL MAT                             0.0010            0.0010
+      ==============================================================
+   L2     II_get_overlap       1            0.0010            0.0000
+   L2     II_get_kinetic       1            0.0010            0.0010
+   L2   II_get_nucel_mat       1            0.0020            0.0030
+   L2 II_precalc_ScreenM       1            0.0760            0.0770
+   L2 II_GET_EXCHANGE_MA       2            0.0160            0.0150
+   L2 II_get_coulomb_mat       2            0.0170            0.0170
+   L2           homolumo       1            0.6990            0.7040
+      ==============================================================
+   L2 TOTAL INTEGRAL                        0.8120            0.8170
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_set_from_full       20            0.0000            0.0000
+   L3 mat_to_full             36            0.0010            0.0010
+   L3 mat_trans              201            0.0060            0.0020
+   L3 mat_assign             461            0.0020            0.0040
+   L3 mat_mul                560            0.0040            0.0070
+   L3 mat_add                571            0.0010            0.0010
+   L3 mat_daxpy              631            0.0000            0.0010
+   L3 mat_dotproduct         536            0.0000            0.0030
+   L3 mat_sqnorm2            162            0.0000            0.0000
+   L3 mat_diag_f               4            0.0020            0.0030
+   L3 mat_create_block         1            0.0000            0.0000
+   L3 mat_retrieve_block       4            0.0010            0.0000
+   L3 mat_scal               194            0.0000            0.0010
+   L3 mat_zero               130            0.0040            0.0020
+   L3 mat_scal_dia_vec         2            0.0000            0.0000
+   L3 mat_hdiv               122            0.0000            0.0000
+   L3 mat_dsyev                1            0.0010            0.0010
+   L3 mat_dsyevx              10            0.0000            0.0000
+   L3 mat_identity            10            0.0000            0.0000
+   L3 mat_write_to_disk        9            0.0010            0.0020
+      ==============================================================
+   L3 TOTAL MAT                             0.0220            0.0270
+      ==============================================================
+   L3     II_get_overlap       1            0.0020            0.0020
+   L3     II_get_kinetic       8            0.1230            0.1230
+   L3   II_get_nucel_mat       8            1.3630            1.3650
+   L3 II_precalc_ScreenM       2            0.2700            0.2730
+   L3      II_get_nucpot       2            0.0000            0.0000
+   L3 II_GET_EXCHANGE_MA      22           21.8120           21.8910
+   L3 II_get_coulomb_mat      22            3.4820            3.5010
+   L3 II_GET_DECPACKED4C      22            2.2770            2.2890
+   L3 II_GET_DECPACKED4C      10            1.0340            1.0400
+   L3           homolumo       1            0.9430            0.9450
+      ==============================================================
+   L3 TOTAL INTEGRAL                      198.3880          199.1050
+      ==============================================================
+    >>>  CPU Time used in LSDALTON is  9 minutes 56 seconds
+    >>> wall Time used in LSDALTON is  9 minutes 58 seconds
 
     End simulation
+     Date and time (Linux)  : Thu Sep  1 15:29:57 2016
+     Host name              : localhost.localdomain                   

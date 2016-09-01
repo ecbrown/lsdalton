@@ -4308,7 +4308,7 @@ end function max_batch_dimension
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
   subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2, &
-        & Eskip_est,E_AFOC,Ecos,Ecss,doSOS)
+        & Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4329,17 +4329,19 @@ end function max_batch_dimension
     real(realk),intent(in) :: Ecos
     !> Energy of the component with same-spin 
     real(realk),intent(in) :: Ecss
+    !> F12 Energy correction
+    real(realk),intent(in) :: EF12correction
     !> SOS cont
     logical,intent(in),optional :: doSOS
     integer :: lupri
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4349,7 +4351,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS)
+       & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4370,20 +4372,18 @@ end function max_batch_dimension
     real(realk),intent(in) :: Ecos
     !> Energy of the component with same-spin 
     real(realk),intent(in) :: Ecss
+    !> F12 Energy correction
+    real(realk),intent(in) :: EF12correction
     !> Logical unit number to print to
     integer,intent(in) :: lupri
     !> SOS cont
     logical,intent(in),optional :: doSOS
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
-    real(realk) :: Ectmp,Esos,Escs
+    real(realk) :: Ectmp,Esos,Escs,Etotal
     character(len=10) :: myword
     
-    if(DECinfo%F12singles) then
-       Ectmp = Ecorr + EF12sing
-    else
-       Ectmp = Ecorr 
-    end if
+    Etotal = 0.0E0_realk 
 
     SOS = .false.
     if(present(doSOS)) SOS = doSOS
@@ -4411,12 +4411,22 @@ end function max_batch_dimension
        call print_energy('Hartree-Fock energy',Ehf,lupri)
     end if
 
+    Etotal = Etotal + Ehf
+
     ! Print correlation energy only
     ! *****************************
-    call print_energy('Correlation energy',Ectmp,lupri)
+    call print_energy('Correlation energy',Ecorr,lupri)
 
-    if(DECinfo%F12 .and. DECinfo%F12singles) then
-       call print_energy('F12 singles',EF12sing,lupri)
+    Etotal = Etotal + Ecorr
+
+    if(DECinfo%F12) then
+       !F12 correction is part of the correlation energy Ecorr for DEC
+       call print_energy('F12 correction',EF12correction,lupri)
+       Etotal = Etotal + EF12correction
+       if(DECinfo%F12singles) then
+          call print_energy('F12 singles',EF12sing,lupri)
+          Etotal = Etotal + EF12sing
+       endif
     end if
 
     ! MODIFY FOR NEW MODEL
@@ -4426,70 +4436,70 @@ end function max_batch_dimension
     select case(DECinfo%ccmodel)
     case(MODEL_MP2)
        if (DECinfo%F12) then
-          call print_energy('Total MP2-F12 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total MP2-F12 energy', Etotal,lupri)
        else          
-          call print_energy('Total MP2 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total MP2 energy', Etotal,lupri)
        endif
 
     case(MODEL_RIMP2)
        if (DECinfo%F12) then
-          call print_energy('Total RI-MP2-F12 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total RI-MP2-F12 energy', Etotal,lupri)
        else          
-          call print_energy('Total RIMP2 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total RIMP2 energy', Etotal,lupri)
        endif
     case(MODEL_SOSRIMP2)
-       call print_energy('Total SOS-RIMP2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total SOS-RIMP2 energy', Etotal,lupri)
     case(MODEL_LSTHCRIMP2)
-       call print_energy('Total LS-THC-RIMP2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total LS-THC-RIMP2 energy', Etotal,lupri)
 
     case(MODEL_LAOMP2)
-       call print_energy('Total LAOMP2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total LAOMP2 energy', Etotal,lupri)
 
     case(MODEL_MP3)
-       call print_energy('Total MP3 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total MP3 energy', Etotal,lupri)
 
     case(MODEL_CC2)
-       call print_energy('Total CC2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total CC2 energy', Etotal,lupri)
 
     case(MODEL_RICC2)
-       call print_energy('Total RI-CC2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total RI-CC2 energy', Etotal,lupri)
 
     case(MODEL_RICCS)
-       call print_energy('Total RI-CCS energy', Ehf+Ectmp,lupri)
+       call print_energy('Total RI-CCS energy', Etotal,lupri)
 
     case(MODEL_CCSD)
 
        if (DECinfo%F12) then
 
           if(DECinfo%iterF12A) then
-             call print_energy('Total CCSD[F12] energy', Ehf+Ectmp,lupri)
+             call print_energy('Total CCSD[F12] energy', Etotal,lupri)
           elseif(DECinfo%RIF12) then
-             call print_energy('Total CCSD-RIF12 energy', Ehf+Ectmp,lupri)
+             call print_energy('Total CCSD-RIF12 energy', Etotal,lupri)
           else
-             call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
+             call print_energy('Total CCSD-F12 energy', Etotal,lupri)
           endif
 
        else          
-          call print_energy('Total CCSD energy', Ehf+Ectmp,lupri)
+          call print_energy('Total CCSD energy', Etotal,lupri)
        endif
 
     case(MODEL_CCSDpT)
-       call print_energy('Total CCSD(T) energy', Ehf+Ectmp,lupri)
+       call print_energy('Total CCSD(T) energy', Etotal,lupri)
 
     case(MODEL_SOSEX)
-       call print_energy('Total (HF + SOSEX) energy', Ehf+Ectmp,lupri)
+       call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
        if (DECinfo%DFTreference) then
           call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
        endif
 
     case(MODEL_RPA)
        if(.not. SOS) then
-          call print_energy('Total (HF + dRPA) energy', Ehf+Ectmp,lupri)
+          call print_energy('Total (HF + dRPA) energy', Etotal,lupri)
           if (DECinfo%DFTreference) then
              call print_energy('Total (KS + dRPA) energy', Edft+Ectmp,lupri)
           endif
        else
-          call print_energy('Total (HF + SOSEX) energy', Ehf+Ectmp,lupri)
+          call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
           if (DECinfo%DFTreference) then
              call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
           endif
@@ -4502,13 +4512,15 @@ end function max_batch_dimension
 
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
+       Ectmp = Etotal
        IF(DECinfo%AFOC)THEN
           call print_energy("Atomic Fragment Optimization Correction (AFOC)",E_AFOC,lupri)
-          Ectmp = Ectmp+E_AFOC
-          call print_energy("DEC energy including AFOC",Ehf+Ectmp,lupri)
+          Ectmp = Ectmp + E_AFOC
+          call print_energy("DEC energy including AFOC",Ectmp,lupri)
        ENDIF
        call print_energy("Estimated energy from skipped pairs",Eskip_est,lupri)
-       call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
+       Ectmp = Ectmp + Eskip_est
+       call print_energy("Estimated DEC energy incl skipped pairs",Ectmp,lupri)
        write(lupri,*)
        call print_energy('Estimated DEC err basic',dE_est2,lupri)
        write(lupri,'(5X,a)') 'Estimated DEC err basic is: 2 * N * FOT'
@@ -4547,6 +4559,9 @@ end function max_batch_dimension
              write(lupri,*)
              call ls_flshfo(lupri)
           ENDIF
+       else
+          !FIXME
+          write(lupri,*)'The SOS and SCS energies not printed due to F12: '
        endif
     endif
 

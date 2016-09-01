@@ -232,11 +232,12 @@ contains
     !> (:,:,5): Occupied E[5] contribution;  (:,:,6): Virtual E[5] contribution
     logical :: calcAF,ForcePrintTime,found
     integer(kind=ls_mpik) :: master,IERR,comm,sender
-    real(realk) :: Edft,dE_est2,Eskip_est,Ecos,Ecss
+    real(realk) :: Edft,dE_est2,Eskip_est,Ecos,Ecss,EF12correction
 #ifdef VAR_MPI
     INTEGER(kind=ls_mpik) :: MPISTATUS(MPI_STATUS_SIZE), DUMMYSTAT(MPI_STATUS_SIZE)
 #endif
     Eskip_est = 0.0E0_realk
+    EF12correction = 0.0E0_realk
     master=0
     ForcePrintTime = .TRUE.
 
@@ -596,9 +597,9 @@ contains
 
     call mem_dealloc(FragEnergies)
     !Obtain The Correlation Energy from the list energies
-    call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Ecorr)
+    call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Ecorr,EF12correction)
     if(DECinfo%ccmodel == MODEL_RPA) then
-       call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Esos,.true.)
+       call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Esos,EF12correction,.true.)
     endif
     if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled) then       
        Ecos = energies(FRAGMODEL_COS)
@@ -680,26 +681,27 @@ contains
 
     ! Print short summary
     call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-         & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss)
+         & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction)
     if(DECinfo%ccmodel==MODEL_RPA)then
        call print_total_energy_summary(EHF,Edft,Esos,MyMolecule%EF12singles,&
-            &  Eerrs,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,doSOS=.true.)
+            &  Eerrs,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,doSOS=.true.)
     endif
     call LSTIMER('DEC FINAL',tcpu,twall,DECinfo%output,ForcePrintTime)
 
   end subroutine main_fragment_driver
 
-  subroutine ObtainModelEnergyFromEnergies(ccmodel,energies,Ecorr,doSOS)
+  subroutine ObtainModelEnergyFromEnergies(ccmodel,energies,Ecorr,EF12correction,doSOS)
     implicit none
     integer,intent(in)        ::  ccmodel
     real(realk),intent(in)    ::  energies(ndecenergies)
-    real(realk),intent(inout) ::  Ecorr
+    real(realk),intent(inout) ::  Ecorr,EF12correction
     logical,intent(in),optional :: doSOS
     logical ::                     SOS
     ! MODIFY FOR NEW MODEL
     ! MODIFY FOR NEW CORRECTION: Add correction to output energy
     ! Set output energy: We choose occupied partitioning scheme energy as general output
     SOS = .false.
+    EF12correction = 0.0E0_realk
     if(present(doSOS)) SOS = doSOS
     select case(DECinfo%ccmodel)
     case(MODEL_MP2)
@@ -710,7 +712,7 @@ contains
           Ecorr = energies(FRAGMODEL_OCCMP2)
        ENDIF
        if(DECinfo%F12) then
-          Ecorr = Ecorr + energies(FRAGMODEL_MP2f12)
+          EF12correction = energies(FRAGMODEL_MP2f12)
        endif
     case(MODEL_RIMP2)
        ! RI-MP2, use occ energy
@@ -720,7 +722,7 @@ contains
           Ecorr = energies(FRAGMODEL_OCCRIMP2)
        ENDIF
        if(DECinfo%F12) then
-          Ecorr = Ecorr + energies(FRAGMODEL_RIMP2f12)
+          EF12correction = energies(FRAGMODEL_RIMP2f12)
        endif
     case(MODEL_SOSRIMP2)
        ! SOS-RI-MP2, use occ energy
@@ -729,6 +731,9 @@ contains
        ELSE
           Ecorr = energies(FRAGMODEL_OCCSOSRIMP2)
        ENDIF
+!       if(DECinfo%F12) then
+!          EF12correction = energies(FRAGMODEL_RIMP2f12)
+!       endif
        if(DECinfo%F12) then
           call lsquit('F12 correction to DEC-SOS-RIMP2 not implemented',-1)  
        endif
@@ -739,6 +744,12 @@ contains
        ELSE
           Ecorr = energies(FRAGMODEL_OCCLSTHCRIMP2)
        ENDIF
+!       if(DECinfo%F12) then
+!          EF12correction = energies(FRAGMODEL_RIMP2f12)
+!       endif
+       if(DECinfo%F12) then
+          call lsquit('F12 correction to DEC-THC-RIMP2 not implemented',-1)  
+       endif
     case(MODEL_RPA)
        ! RPA, use occ energy
        if(SOS) then
@@ -754,12 +765,18 @@ contains
            Ecorr = energies(FRAGMODEL_OCCRPA)
          ENDIF
        ENDIF
+       if(DECinfo%F12) then
+          call lsquit('F12 correction to DEC-RPA not implemented',-1)  
+       endif
     case(MODEL_SOSEX)
       IF(DECinfo%onlyVirtPart)THEN
         Ecorr = energies(FRAGMODEL_VIRTSOS)
       ELSE
         Ecorr = energies(FRAGMODEL_OCCSOS)
       ENDIF
+      if(DECinfo%F12) then
+         call lsquit('F12 correction to DEC-SOSEX not implemented',-1)  
+      endif
     case(MODEL_CC2)
        ! CC2, use occ energy
        IF(DECinfo%onlyVirtPart)THEN
@@ -767,6 +784,9 @@ contains
        ELSE
           Ecorr = energies(FRAGMODEL_OCCCC2)
        ENDIF
+       if(DECinfo%F12) then
+          call lsquit('F12 correction to DEC-CC2 not implemented',-1)  
+       endif
     case(MODEL_CCSD)
        ! CCSD, use occ energy
        IF(DECinfo%onlyVirtPart)THEN
@@ -776,12 +796,11 @@ contains
        ENDIF
        if(DECinfo%F12) then
           if(DECinfo%IterF12A) then
-             Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12IterA)
+             EF12correction = energies(FRAGMODEL_CCSDf12IterA)
           elseif(DECinfo%RIF12) then
-             Ecorr = Ecorr + energies(FRAGMODEL_RICCSDf12)
-             print  *,"Ecorr ", Ecorr
+             EF12correction = energies(FRAGMODEL_RICCSDf12)
           else
-             Ecorr = Ecorr + energies(FRAGMODEL_CCSDf12)
+             EF12correction = energies(FRAGMODEL_CCSDf12)
           endif
        endif
     case(MODEL_CCSDpT)
@@ -791,6 +810,9 @@ contains
        ELSE
           Ecorr = energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_OCCpT)
        ENDIF
+       if(DECinfo%F12) then
+          call lsquit('F12 correction to DEC-CCSD(T) not implemented',-1)  
+       endif
     case default
        write(DECinfo%output,*) 'main_fragment_driver: Needs implementation for model ', DECinfo%ccmodel
        call lsquit('main_fragment_driver: Needs implementation for model!',-1)

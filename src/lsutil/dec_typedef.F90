@@ -434,15 +434,15 @@ module dec_typedef_module
 
      !> F12 settings
      !> ************
-     !> CCSD[F12] model
-     logical :: IterF12A
-     !> Use RIF12 correction
+     !> Use the iterative CCSD[F12] model
+     logical :: IterF12A 
+     !> Use RI approximation in F12 correction
      logical :: RIF12
      !> Use F12 correction
      logical :: F12
      !> Do F12 also for fragment optimization
      logical :: F12fragopt
-     !> Do C coupling in F12 scheme
+     !> Do C coupling in F12 scheme (term C3 in Eq. A5 of JCP 144, 204112)
      logical :: F12Ccoupling
      !> Do CABS singles
      logical :: F12singles
@@ -452,8 +452,6 @@ module dec_typedef_module
      real(realk) :: F12singlesThr
      !> Maximum subspace dimension in F12 singles solver
      integer :: F12singlesMaxDIIS
-     !> CCSDF12
-     logical :: F12CCSD
      !> Do Natural linear scaling terms seperate from DEC
      logical :: NaturalLinearScalingF12Terms
      !> Do Natural linear scaling term V1 seperate from DEC
@@ -465,7 +463,7 @@ module dec_typedef_module
 
      !> F12 debug settings
      !> ******************
-     !> Use F12 correction
+     !> Adds additional printout of F12 energy contributions 
      logical :: F12DEBUG
      !> Full Cabs Atomic Extent - include ALL cabs atomic orbitals in F12
      logical :: FullCabsAtomicExtent
@@ -1964,17 +1962,17 @@ CONTAINS
     DECinfo%ccModel                  = MODEL_MP2 ! see parameter-list in dec_typedef.f90
     
     ! F12 options
-
     DECinfo%F12                            = .false.
+    DECinfo%RIF12                          = .true.
+    DECinfo%IterF12A                       = .false. 
     DECinfo%F12fragopt                     = .false.
     DECinfo%F12debug                       = .false.
     DECinfo%FullCabsAtomicExtent           = .false.
-    DECinfo%F12Ccoupling                   = .false.
+    DECinfo%F12Ccoupling                   = .true.
     DECinfo%F12singles                     = .true.
     DECinfo%F12singlesMaxIter              = 200
     DECinfo%F12singlesThr                  = 1.0e-7
     DECinfo%F12singlesMaxDIIS              = 3
-    DECinfo%F12CCSD                        =.false.
 
     DECinfo%NaturalLinearScalingF12Terms   = .false.
     DECinfo%NaturalLinearScalingF12TermsV1 = .false.
