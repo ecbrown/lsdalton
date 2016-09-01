@@ -4407,11 +4407,12 @@ end function max_batch_dimension
     if (DECinfo%DFTreference) then
        call print_energy('HF energy (KS orbitals)',Ehf,lupri)
        call print_energy('DFT energy',Edft,lupri)
+       Etotal = Etotal + Edft       
     else
        call print_energy('Hartree-Fock energy',Ehf,lupri)
+       Etotal = Etotal + Ehf
     end if
 
-    Etotal = Etotal + Ehf
 
     ! Print correlation energy only
     ! *****************************
@@ -4489,19 +4490,23 @@ end function max_batch_dimension
     case(MODEL_SOSEX)
        call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
        if (DECinfo%DFTreference) then
-          call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
+          call print_energy('Total (KS + SOSEX) energy', Etotal,lupri)
        endif
 
     case(MODEL_RPA)
        if(.not. SOS) then
-          call print_energy('Total (HF + dRPA) energy', Etotal,lupri)
           if (DECinfo%DFTreference) then
-             call print_energy('Total (KS + dRPA) energy', Edft+Ectmp,lupri)
+             call print_energy('Total (HF + dRPA) energy', Etotal-Edft+Ehf,lupri)
+             call print_energy('Total (KS + dRPA) energy', Etotal,lupri)
+          else
+             call print_energy('Total (HF + dRPA) energy', Etotal,lupri)
           endif
        else
-          call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
           if (DECinfo%DFTreference) then
-             call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
+             call print_energy('Total (HF + SOSEX) energy', Etotal-Edft+Ehf,lupri)
+             call print_energy('Total (KS + SOSEX) energy', Etotal,lupri)
+          else
+             call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
           endif
        endif
     case default
