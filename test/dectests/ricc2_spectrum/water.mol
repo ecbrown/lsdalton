@@ -1,0 +1,11 @@
+BASIS
+6-31G Aux=cc-pVDZ-RI
+
+
+Atomtypes=2 Nosymmetry Angstrom Charge=0
+Charge=8 Atoms=1
+O   -2.904830    1.255230    0.000000
+Charge=1 Atoms=2
+H   -1.934830    1.255230    0.000000
+H   -3.228160    0.442870   -0.420050
+
