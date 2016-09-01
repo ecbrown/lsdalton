@@ -231,13 +231,11 @@ contains
              ! calculate also MP2 density integrals
              ! ************************************
              call MP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt,VOOO,VOVV)
-             print *,"1. Myfragment%energies(FRAGMODEL_OCCMP2) (fragment energy)",  Myfragment%energies(FRAGMODEL_OCCMP2)
 
           else if (DECinfo%DECNP) then
              ! Get MP2 amplitudes and integrals using ccsolver
              ! ***********************************************
              call mp2_solver(MyFragment,VOVO,t2,.false.)
-             print *,"2. Myfragment%energies(FRAGMODEL_OCCMP2) (fragment energy)",  Myfragment%energies(FRAGMODEL_OCCMP2)
 
              ! Extract EOS indices for amplitudes and integrals
              ! ************************************************
@@ -443,11 +441,12 @@ contains
 
        end if CCSDF12
 
+
        ! Calculate combined single+doubles amplitudes
        ! ********************************************
        ! u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)          
        call get_combined_SingleDouble_amplitudes(t1,t2,u)
-     
+
        if (DECinfo%DECNP) then
           ! Extract EOS indices for amplitudes and integrals
           ! ************************************************
@@ -475,7 +474,7 @@ contains
                 &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2MP2o,tensor_virtEOS=t2MP2v)
              call tensor_free(t2MP2)
           end if
-           
+
        end if
        ! free stuff
        ! **********
@@ -498,7 +497,6 @@ contains
     CalculateEnergy = .TRUE.
     IF(MyFragment%ccmodel.EQ.MODEL_SOSRIMP2)CalculateEnergy = .FALSE.
     IF(DECinfo%DECenergyOnly)CalculateEnergy = .FALSE.
-
 
     IF(CalculateEnergy)THEN
        !In case of DECinfo%DECenergyOnly = .TRUE. then 
@@ -547,6 +545,7 @@ contains
                 MyFragment%ccmodel = ccmodel
              end if
              call get_atomic_fragment_energy(VOVOocc,VOVOvirtTMP,t2occ,t2virt,MyFragment)
+
              !For sosex contribution, as the residual
              !is the same for sosex and drpa
              !the energies can be calculated in one step
@@ -586,7 +585,9 @@ contains
                 call tensor_free(t2MP2v)
                 MyFragment%ccmodel = ccmodel
              end if
+
              call get_atomic_fragment_energy(VOVOocc,VOVOvirt,t2occ,t2virt,MyFragment)
+
              !For sosex contribution, as the residual
              !is the same for sosex and drpa
              !the energies can be calculated in one step
@@ -687,16 +688,6 @@ contains
        end if
     ENDIF
 
-    !print *,"s1",VOVOocc%initialized,associated(VOVOocc%elm1)
-    !print *,"s2",VOVOvirt%initialized,associated(VOVOvirt%elm1)
-    !print *,"s3",t2virt%initialized,associated(t2virt%elm1)
-    !print *,"s4",t2occ%initialized,associated(t2occ%elm1)
-    !print *,"s5",VOVO%initialized,associated(VOVO%elm1)
-    !print *,"s6",t2%initialized,associated(t2%elm1)
-    !print *,"s7",t1%initialized,associated(t1%elm1)
-    !print *,"s8",ccsdpt_t1%initialized,associated(ccsdpt_t1%elm1)
-    !print *,"s9",ccsdpt_t2%initialized,associated(ccsdpt_t2%elm1)
-    !print *,"s10",u%initialized,associated(u%elm1)
     CALL LSTIMER('Fragment Energy',TS2,TE2,DECinfo%output)!,FORCEPRINT
 
   end subroutine fragment_energy_and_prop

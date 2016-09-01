@@ -470,6 +470,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
       call mem_dealloc(exc)
    end if
 
+
 end subroutine ccsolver_job
 
 
@@ -3457,6 +3458,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       if (use_doubles) call save_current_guess(doubles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(iter_idx),.true.,job)
    endif
 
+
    ! Free  amplitudes and residuals
    ib = DECinfo%ccMaxDIIS; ie = 1
 
@@ -3482,7 +3484,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    call print_ccjob_summary(break_iterations,get_multipliers,fragment_job,&
       &last_iter+old_iter,use_singles,use_doubles,ccenergy,ttotend_wall,&
       &ttotstart_wall,ttotend_cpu,ttotstart_cpu,t1fnorm2,t2fnorm2,nm1=t1fnorm2,nm2=t2fnorm2)
-   
+
    call ccdriver_dealloc_workspace(saferun,local,bg_was_init)
 
    !initialize and copy data to output arrays
