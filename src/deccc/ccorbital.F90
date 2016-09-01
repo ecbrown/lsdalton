@@ -2332,6 +2332,9 @@ contains
     integer :: funit,i
     logical :: file_exists
 
+    ! Never read orbitals for simulate full calculation
+    if(DECinfo%simulate_full) return
+
 
     ! Open file "DECorbitals.restart"
     ! *******************************

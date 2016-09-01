@@ -50,22 +50,32 @@ use orbital_operations
 use rpa_module
 use cc_tools_module
 use ricc2_module
-
-!CCSD[F12] module
+use ricc2_noddy_module
+use dec_tools_module
 use dec_ccsdf12_routines_module
 
-public :: ccsolver, ccsolver_fort_interface,fragment_ccsolver, ccsolver_justenergy,&
-   & mp2_solver, SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO, SOLVE_MULTIPLIERS,&
-   & ccsolver_energy_multipliers, save_current_guess
 
-private :: get_Cia_singles, get_Cijab_doubles 
+public :: fragment_ccsolver, ccsolver_justenergy, mp2_solver
+public :: ccsolver, ccsolver_fort_interface, save_current_guess
+
+public :: SOLVE_AMPLITUDES
+public :: SOLVE_AMPLITUDES_PNO
+public :: SOLVE_GS_MULTIPLIERS
+public :: SOLVE_EX_MULTIPLIERS
+public :: SOLVE_EX_AMPLITUDES
+
+private
 
 ! File names for cc_restart
-character(3), dimension(3,2,2), parameter  :: cc_F_lab = reshape( &
-   &(/'t11','t12','t1f',&
-   &  't21','t22','t2f',&
-   &  'm11','m12','m1f',&
-   &  'm21','m22','m2f'/), shape(cc_F_lab)) 
+character(4), dimension(3,2,4), parameter  :: cc_F_lab = reshape( &
+   &(/'t_11','t_12','t_1f',&
+   &  't_21','t_22','t_2f',&
+   &  'tb11','tb12','tb1f',&
+   &  'tb21','tb22','tb2f',&
+   &  'mb11','mb12','mb1f',&
+   &  'mb21','mb22','mb2f',&
+   &  'x_11','x_12','x_1f',&
+   &  'x_21','x_22','x_2f'/), shape(cc_F_lab)) 
 character(14), parameter :: cc_fn = "cc_nfo.restart"
 integer, parameter       :: cc_fu = 9984
 integer, parameter       :: singles = 1
@@ -77,297 +87,394 @@ end interface mp2_solver
 
 contains
 
-   subroutine ccsolver_energy_multipliers(ccmodel,Co,Cv,fock,nb,no,nv, &
-        &mylsitem,ccPrintLevel,fragment_job,oof,vvf,ccenergy)
+subroutine one_el_unrel_dens(nb,no,nv,t1f,t2f,m1f,m2f)
 
-     implicit none
+   implicit none
+   integer, intent(in) :: nb,no,nv
+   type(tensor), intent(inout) :: t1f,t2f
+   type(tensor), intent(inout) :: m1f,m2f
+   integer a,b,i,j
+   integer, dimension(2)       :: dims
+   integer, dimension(4)       :: dims4
 
-     !> CC model
-     integer,intent(in) :: ccmodel
-     !> Number of occupied orbitals in full molecule/fragment AOS
-     integer, intent(in) :: no
-     !> Number of virtual orbitals in full molecule/fragment AOS
-     integer, intent(in) :: nv
-     !> Number of basis functions in full molecule/atomic extent
-     integer, intent(in) :: nb
-     !> Fock matrix in AO basis for fragment or full molecule
-     real(realk), dimension(nb,nb), intent(inout) :: fock
-     !> Occupied MO coefficients  for fragment/full molecule
-     real(realk), dimension(nb,no), intent(inout) :: Co
-     !> Virtual MO coefficients  for fragment/full molecule
-     real(realk), dimension(nb,nv), intent(inout) :: Cv
-     !> Occ-occ block of Fock matrix in MO basis
-     real(realk), dimension(no,no), intent(inout) :: oof
-     !> Virt-virt block of Fock matrix in MO basis
-     real(realk), dimension(nv,nv), intent(inout) :: vvf
-     !> Is this a fragment job (true) or a full molecular calculation (false)
-     logical, intent(in) :: fragment_job
-     !> LS item information
-     type(lsitem), intent(inout) :: mylsitem
-     !> How much to print? ( ccPrintLevel>0 --> print info stuff)
-     integer, intent(in) :: ccPrintLevel
-     !> Coupled cluster energy for fragment/full molecule
-     real(realk),intent(inout) :: ccenergy!,ccsdpt_e4,ccsdpt_e5,ccsdpt_tot
-     type(array4) :: t2inal,VOVO!,ccsdpt_t2
-     type(array2) :: t1inal!,ccsdpt_t1
-     !> stuff needed for pair analysis
-     type(array2) :: ccsd_mat_tot,ccsd_mat_tmp
-     integer :: natoms,ncore,no_tot,p,pdx,i
-     type(decorbital), pointer :: occ_orbitals(:)
-     type(decorbital), pointer :: uno_orbitals(:)
-     logical, pointer :: orbitals_assigned(:)
-     type(array4) :: mult2
-     type(array2) :: mult1
-     type(tensor) :: t1f,t2f,m1f,m2f,aibj
-     integer :: solver_ccmodel
-     logical :: loc
+   type(array4)                :: tbar, temp1, temp2, temp3
+   type(array2)                :: Xij, Yba, Eai, temp
+   type(array2) :: Dsd
+   
+   dims = [nb,nb]
 
-     solver_ccmodel = ccmodel
-     if(ccmodel == MODEL_CCSDpT)solver_ccmodel = MODEL_CCSD
-     loc=.true.
-#ifdef VAR_MPI
-     loc = (infpar%lg_nodtot == 1)
-#endif
+   !Initialize SD density
+   Dsd  = array2_init(dims)
 
-     call ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,mylsitem,ccPrintLevel,&
-        &oof,vvf,ccenergy,aibj,.false.,loc,t1f,t2f,m1f,m2f)
-
-     !call one_el_unrel_dens(nb,no,nv,t1f,t2f,m1f,m2f) 
-
-     if (tensor_is_initialized(t1f)) call tensor_free(t1f)
-     if (tensor_is_initialized(t2f)) call tensor_free(t2f)
-     if (tensor_is_initialized(m1f)) call tensor_free(m1f)
-     if (tensor_is_initialized(m2f)) call tensor_free(m2f)
-     if (tensor_is_initialized(aibj)) call tensor_free(aibj)
-
-
-   end subroutine ccsolver_energy_multipliers
-
-   subroutine one_el_unrel_dens(nb,no,nv,t1f,t2f,m1f,m2f)
-
-      implicit none
-      integer, intent(in) :: nb,no,nv
-      type(tensor), intent(inout) :: t1f,t2f
-      type(tensor), intent(inout) :: m1f,m2f
-      integer a,b,i,j
-      integer, dimension(2)       :: dims
-      integer, dimension(4)       :: dims4
-
-      type(array4)                :: tbar, temp1, temp2, temp3
-      type(array2)                :: Xij, Yba, Eai, temp
-      type(array2) :: Dsd
-      
-      dims = [nb,nb]
-
-      !Initialize SD density
-      Dsd  = array2_init(dims)
-
-      !1. virt-occ block
-      !*****************
-      !D^sd_ai = z^a_i
-      do a=no+1,nb
-         do i=1,no
-             Dsd%val(a,i) = tensor_get_elm(m1f,[a-no,i])
-         end do
-      end do
- 
-      !2. virt-virt block
-      !******************
-      !D^sd_ab = Sum_ckl (t^cb_kl * z^ca_kl) = Y_ba
- 
-      !container for amps voov shape
-      temp1 = array4_init([nv,no,no,nv])
-      temp2 = array4_init([nv,no,no,nv])
- 
-      !sort amps(ckbl) -> bckl
-      call array_reorder_4d(1.0E0_realk,m2f%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp1%val)
-      call array_reorder_4d(1.0E0_realk,t2f%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp2%val)
- 
-      !form Y_ba intermediate
-      Yba = array2_init([nv,nv])
-      call array4_contract3(temp1,temp2,Yba)
- 
-      !clean up!
-      call array4_free(temp1)
-      call array4_free(temp2)
- 
-      !D^sd_ab = Yba
-      do a=no+1,nb
-         do b=no+1,nb
-             Dsd%val(a,b) = 1.0*Yba%val(a-no,b-no)
-         end do
-      end do
-      call array2_free(Yba)
-
-      !3. occ-occ block
-      !****************
-      !D^sd_ij = 2*delta_ij - Sum_cdk (t^cd_ki * z^cd_kj) = 2*delta_ij - X_ij
- 
-      !container for amps vovo shape
-      temp1 = array4_init([nv,no,nv,no])
-      temp2 = array4_init([nv,no,nv,no])
-      call array_reorder_4d(1.0E0_realk,m2f%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
-      call array_reorder_4d(1.0E0_realk,t2f%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
- 
-      !form X intermediate
-      Xij = array2_init([no,no])
-      call array4_contract3(temp2,temp1,Xij)
- 
-      !clean up!
-      call array4_free(temp1)
-      call array4_free(temp2)
- 
-      !add to the SD density
+   !1. virt-occ block
+   !*****************
+   !D^sd_ai = z^a_i
+   do a=no+1,nb
       do i=1,no
-         do j=1,no
-            if(i==j)then
-               Dsd%val(i,j) = Dsd%val(i,j) + 2 - Xij%val(i,j)
-            else
-               Dsd%val(i,j) = Dsd%val(i,j) - Xij%val(i,j)
-            endif
-         end do
+          Dsd%val(a,i) = tensor_get_elm(m1f,[a-no,i])
       end do
-      call array2_free(Xij)
+   end do
 
-      !4. occ-virt block
-      !*****************
-      !D^sd_ia = Sum_bj z^b_j*(2t^ab_ij - t^ba_ij) = Sum_bj z^b_j * tbar^ab_ij
- 
-      !intermediate container vovo shape
-      tbar = array4_init([nv,no,nv,no])
-      dims4 = tensor_get_dims(t2f)
-      !Construct the tbar intermediate
-      do j=1,dims4(4)
-        do b=1,dims4(3)
-           do i=1,dims4(2)
-              do a=1,dims4(1)
-                 tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*tensor_get_elm(t2f,[a,i,b,j])&
-                                      & - tensor_get_elm(t2f,[b,i,a,j])
-              end do
+   !2. virt-virt block
+   !******************
+   !D^sd_ab = Sum_ckl (t^cb_kl * z^ca_kl) = Y_ba
+
+   !container for amps voov shape
+   temp1 = array4_init([nv,no,no,nv])
+   temp2 = array4_init([nv,no,no,nv])
+
+   !sort amps(ckbl) -> bckl
+   call array_reorder_4d(1.0E0_realk,m2f%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp1%val)
+   call array_reorder_4d(1.0E0_realk,t2f%p%p,nv,no,nv,no,[1,2,4,3],0.0E0_realk,temp2%val)
+
+   !form Y_ba intermediate
+   Yba = array2_init([nv,nv])
+   call array4_contract3(temp1,temp2,Yba)
+
+   !clean up!
+   call array4_free(temp1)
+   call array4_free(temp2)
+
+   !D^sd_ab = Yba
+   do a=no+1,nb
+      do b=no+1,nb
+          Dsd%val(a,b) = 1.0*Yba%val(a-no,b-no)
+      end do
+   end do
+   call array2_free(Yba)
+
+   !3. occ-occ block
+   !****************
+   !D^sd_ij = 2*delta_ij - Sum_cdk (t^cd_ki * z^cd_kj) = 2*delta_ij - X_ij
+
+   !container for amps vovo shape
+   temp1 = array4_init([nv,no,nv,no])
+   temp2 = array4_init([nv,no,nv,no])
+   call array_reorder_4d(1.0E0_realk,m2f%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp1%val)
+   call array_reorder_4d(1.0E0_realk,t2f%p%p,nv,no,nv,no,[1,2,3,4],0.0E0_realk,temp2%val)
+
+   !form X intermediate
+   Xij = array2_init([no,no])
+   call array4_contract3(temp2,temp1,Xij)
+
+   !clean up!
+   call array4_free(temp1)
+   call array4_free(temp2)
+
+   !add to the SD density
+   do i=1,no
+      do j=1,no
+         if(i==j)then
+            Dsd%val(i,j) = Dsd%val(i,j) + 2 - Xij%val(i,j)
+         else
+            Dsd%val(i,j) = Dsd%val(i,j) - Xij%val(i,j)
+         endif
+      end do
+   end do
+   call array2_free(Xij)
+
+   !4. occ-virt block
+   !*****************
+   !D^sd_ia = Sum_bj z^b_j*(2t^ab_ij - t^ba_ij) = Sum_bj z^b_j * tbar^ab_ij
+
+   !intermediate container vovo shape
+   tbar = array4_init([nv,no,nv,no])
+   dims4 = tensor_get_dims(t2f)
+   !Construct the tbar intermediate
+   do j=1,dims4(4)
+     do b=1,dims4(3)
+        do i=1,dims4(2)
+           do a=1,dims4(1)
+              tbar%val(a,i,b,j) = tbar%val(a,i,b,j) + 2.0*tensor_get_elm(t2f,[a,i,b,j])&
+                                   & - tensor_get_elm(t2f,[b,i,a,j])
            end do
         end do
+     end do
+   end do
+
+   !form eai intermediate
+   Eai = array2_init([nv,no])
+
+   !container for amps
+   temp = array2_init_data([nv,no],m1f%p%p)
+   call array4_contract_array2(tbar,temp,Eai)
+   call array2_free(temp)
+   call array4_free(tbar)
+
+   !add to the SD density
+   do a=no+1,nb
+      do i=1,no
+          Dsd%val(i,a) = Eai%val(a-no,i)
       end do
- 
-      !form eai intermediate
-      Eai = array2_init([nv,no])
- 
-      !container for amps
-      temp = array2_init_data([nv,no],m1f%p%p)
-      call array4_contract_array2(tbar,temp,Eai)
-      call array2_free(temp)
-      call array4_free(tbar)
+   end do
 
-      !add to the SD density
-      do a=no+1,nb
-         do i=1,no
-             Dsd%val(i,a) = Eai%val(a-no,i)
-         end do
-      end do
+   !print *, ""
+   !print *, "Dsd in MO DEBUG Print: "
+   !print *, ""
+   !print *,no,nv
+   !write(*, *) ''
+   !do i=1,Dsd%dims(1)
+   !  do j=1,Dsd%dims(2)
+   !    write(*,'(f16.10)',advance='no') Dsd%val(i,j)
+   !  end do
+   !  write(*, *) ''
+   !end do
+   !print *, ""
 
-      !print *, ""
-      !print *, "Dsd in MO DEBUG Print: "
-      !print *, ""
-      !print *,no,nv
-      !write(*, *) ''
-      !do i=1,Dsd%dims(1)
-      !  do j=1,Dsd%dims(2)
-      !    write(*,'(f16.10)',advance='no') Dsd%val(i,j)
-      !  end do
-      !  write(*, *) ''
-      !end do
-      !print *, ""
-  
-   end subroutine one_el_unrel_dens  
+end subroutine one_el_unrel_dens  
 
-   subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,e,vovo,lrt1,loc,t1f,t2f,m1f,m2f,frag,mol)
-      implicit none
-      integer, intent(in) :: ccmodel, nb,no,nv, ccPr
-      real(realk), intent(out) :: e
-      type(lsitem), intent(inout) :: myls
-      logical, intent(in)    :: lrt1
-      logical, intent(inout) :: loc
-      real(realk), intent(inout) :: Co(:,:), Cv(:,:), oof(:,:),  vvf(:,:), fock(:,:)
-      type(tensor), intent(inout) :: vovo,t1f,t2f
-      type(tensor), intent(inout), optional :: m1f,m2f
-      type(decfrag), intent(inout), optional :: frag
-      !> Full molecule info
-      type(fullmolecule), intent(in), optional :: mol
-      logical :: fj
-      integer :: os,vs, solver_job, solver_ccmodel,nnod,nexc
-      type(tensor) :: mp2_amp, t1f_replicated
-      type(array4) :: t2a4,VOVOa4, m2a4, mp2a4
-      type(array2) :: t1a2, m1a2
-      nnod = 1
+
+!> \brief: Driver for cc calculations using a CROP/DIIS solver or a Davidson solver
+!          - Ground state amplitudes
+!          - Ground state multipliers
+!          - Transition multipliers
+!          - Right excitation vectors
+!          - Left excitation vectors
+!
+! If needed, add quantities like excitation energies or excitation vectors to be outputs
+!
+!> \authors: Patrick Ettenhuber, Pablo Baudin
+subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
+      & vovo,lrt1,loc,t1f,t2f,tb1f,tb2f,frag,mol,lofex_data)
+
+   implicit none
+   
+   !> CC model, orb. dimensions and print level
+   integer, intent(in) :: ccmodel, nb,no,nv, ccPr
+   !> lsitem info
+   type(lsitem), intent(inout) :: myls
+   !> long-range singles amplitudes
+   logical, intent(in)    :: lrt1
+   !> local calculation
+   logical, intent(inout) :: loc
+   !> transfo. and Fock matrices
+   real(realk), intent(inout) :: Co(:,:), Cv(:,:), oof(:,:),  vvf(:,:), fock(:,:)
+   !> correlation energy
+   real(realk), intent(out) :: ecorr
+   !> non T1-tranformed integrals and ground state amplitudes
+   type(tensor), intent(inout) :: vovo, t1f, t2f
+   !> ground state multipliers
+   type(tensor), intent(inout), optional :: tb1f, tb2f
+   !> fragment information
+   type(decfrag), intent(inout), optional :: frag
+   !> Full molecule info
+   type(fullmolecule), intent(in), optional :: mol
+   !> lofex information
+   type(lofex_item), intent(inout), optional :: lofex_data
+
+   !> excitation energies, right and left
+   real(realk), pointer :: exc(:), lexc(:)
+   !> transition moments, right and left
+   real(realk), pointer :: rmom(:,:), lmom(:,:)
+   !> excitation vectors, right and left
+   type(tensor), pointer :: x1f(:), x2f(:), lx1f(:), lx2f(:)
+   !> transition multipliers
+   type(tensor), pointer :: mb1f(:), mb2f(:)
+   logical :: fj, bg
+   integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc
+   type(tensor) :: mp2_amp, fock_tn, Co_tn, Cv_tn
+
+   bg = mem_is_background_buf_init()
+   nnod = 1
 #ifdef VAR_MPI
-      nnod = infpar%lg_nodtot
+   nnod = infpar%lg_nodtot
 #endif
 
-      ! for CCS model only response calculation is needed:
-      if(ccmodel == MODEL_RICCS) then
-         ! (here VOVO is a dummy argument so no need to reorder)
-         call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
-         return
+   ! Get excitation vectors and energies at CCS level and return
+   ! There is no correlation energy at the CCS level.
+   ! ------------------------------------------------------------
+   if(ccmodel == MODEL_CCS) then
+      call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc,bopt1=x1f, &
+         & frag=frag,mol=mol,lofex_data=lofex_data)
+      do i=1,nexc
+         call tensor_free(x1f(i))
+      end do
+      call mem_dealloc(x1f)
+      call mem_dealloc(exc)
+      return
+   end if
+
+
+   ! Get ground state amplitudes and correlation energy
+   ! --------------------------------------------------
+   solver_ccmodel = ccmodel
+   if(ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
+   fj = present(frag)
+   call get_symm_tensor_segmenting_simple(nnod,no,nv,os,vs,DECinfo%cc_solver_tile_mem, &
+      & DECinfo%tensor_segmenting_scheme)
+
+   if(DECinfo%use_pnos)then
+      call ccsolver_fort_interface(MODEL_MP2,Co,Cv,fock,nb,no,nv,myls,ccPr,&
+         & ecorr,vovo,lrt1,loc,SOLVE_AMPLITUDES,p4=mp2_amp,frag=frag)
+      if(fj)then
+         !GET THE MP2 CORRELATION DENSITY FOR THE CENTRAL ATOM
+         call calculate_MP2corrdens_frag(mp2_amp,frag) 
+      endif
+      solver_job = SOLVE_AMPLITUDES_PNO
+   else
+      solver_job = SOLVE_AMPLITUDES
+   endif
+
+   ! Main call 
+   call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+      & vovo,lrt1,loc,solver_job,p2=t1f,p4=t2f,p8=mp2_amp,frag=frag )
+
+   if(DECinfo%use_pnos) call tensor_free( mp2_amp )
+
+
+   ! Get ground state multipliers
+   ! ----------------------------
+   if(DECinfo%CCmultipliers)then
+
+      ! MODIFY FOR NEW MODEL
+      select case(solver_ccmodel)
+      case(MODEL_CCSD)
+         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+            & vovo,lrt1,loc,SOLVE_GS_MULTIPLIERS,p2=tb1f,p4=tb2f,p6=t1f,p8=t2f,frag=frag )
+
+      case(MODEL_RICC2)
+         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+            & vovo,lrt1,loc,SOLVE_GS_MULTIPLIERS,p2=tb1f,p6=t1f,frag=frag )
+
+      case default
+         call lsquit("ccsolver_job: unknown ccmodel for gs multipliers",DECinfo%output)
+      end select
+
+   endif
+
+
+   ! Get excitation vectors and energies
+   ! -----------------------------------
+   if(DECinfo%CCexci) then
+      ! MODIFY FOR NEW MODEL
+      select case(solver_ccmodel)
+      case(MODEL_CCSD, MODEL_MP2, MODEL_CC2)
+         ! TODO: remove x1f t1f for MP2 model and do not allocate in solver
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
+            & bopt1=x1f,bopt2=x2f,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol,lofex_data=lofex_data)
+         do i=1,nexc
+            call tensor_free(x1f(i))
+            call tensor_free(x2f(i))
+         end do
+         call mem_dealloc(x1f)
+         call mem_dealloc(x2f)
+         call mem_dealloc(exc)
+
+      case(MODEL_RICC2)
+         ! for trans. moments calculation we first calculate the right eigenvectors
+         if (DECinfo%ccresp%spectrum) DECinfo%ccresp%LHTR = .false.
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
+            & bopt1=x1f,t1=t1f,frag=frag,mol=mol,lofex_data=lofex_data)
+
+         ! Use DIIS algorithm to obtain final vectors
+         if (DECinfo%ccresp%use_diis) then
+            do i=1,nexc
+               call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+                  & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=x1f(i),p6=t1f,frag=frag,excit=exc(i))
+            end do
+            call print_cc_excit(solver_ccmodel,nexc,exc)
+         end if
+
+         ! for trans. moments calculation we need to keep the optimized vectors
+         if (.not.DECinfo%ccresp%spectrum) then
+            do i=1,nexc
+               call tensor_free(x1f(i))
+            end do
+            call mem_dealloc(x1f)
+            call mem_dealloc(exc)
+         end if
+
+      case default
+         call lsquit("ccsolver_job: unknown ccmodel for response solver",DECinfo%output)
+      end select
+   end if
+
+
+   ! Get transition dipole moments
+   ! -----------------------------
+   if (DECinfo%ccresp%spectrum) then
+      if (DECinfo%ccmodel/=MODEL_RICC2) call lsquit("ccsolver_job: spectrum MODIFY &
+         &FOR NEW MODEL!",DECinfo%output)
+
+      ! use right vectors as starting guess for the left vectors
+      call mem_alloc(lx1f,nexc) 
+      call mem_alloc(lexc,nexc)
+      lexc = exc
+      do i=1,nexc
+         call tensor_minit(lx1f(i),[nv,no],local=loc,Ttype=TT_DenseReplicatedTensor,bg=bg,label='lx1f_ccsol')
+         call tensor_cp_data(x1f(i),lx1f(i))
+      end do
+
+      ! Get left excitation amplitudes
+      ! ------------------------------
+      DECinfo%ccresp%LHTR = .true.
+      call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,lexc, &
+         & bopt1=lx1f,t1=t1f,frag=frag,mol=mol,start_guess_provided=.true.,lofex_data=lofex_data)
+
+      ! Use DIIS algorithm to obtain final vectors
+      if (DECinfo%ccresp%use_diis) then
+         do i=1,nexc
+            call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+               & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=lx1f(i),p6=t1f,frag=frag,excit=lexc(i))
+         end do
+         call print_cc_excit(solver_ccmodel,nexc,exc)
       end if
 
+      ! get tensors
+      call tensor_minit(Co_tn, [nb,no], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+      call tensor_minit(Cv_tn, [nb,nv], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+      call tensor_convert(Co,  Co_tn)
+      call tensor_convert(Cv,  Cv_tn)
+      call tensor_assoc(fock_tn,fock,[nb,nb],label='FortWrapperFock')
 
-      solver_ccmodel = ccmodel
-      if(ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
-      fj = present(frag)
-      call get_symm_tensor_segmenting_simple(nnod,no,nv,os,vs,DECinfo%cc_solver_tile_mem,DECinfo%tensor_segmenting_scheme)
+      ! normalize vector (L1,L2)*(R1,R2) = 1
+      ! ------------------------------------
+      call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1f,x1f,lx1f,exc,lexc,fock_tn,Co_tn,Cv_tn,myls)
+      call mem_dealloc(lexc)
 
 
-      if(DECinfo%use_pnos)then
+      ! Get transition moments multipliers
+      ! ----------------------------------
+      call mem_alloc(mb1f,nexc)
+      do i=1,nexc
+         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+            & vovo,lrt1,loc,SOLVE_EX_MULTIPLIERS,p2=mb1f(i),p6=t1f,p7=tb1f,p8=x1f(i), &
+            & frag=frag,excit=exc(i))
+      end do
 
-         call ccsolver_fort_interface(MODEL_MP2,Co,Cv,fock,nb,no,nv,myls,ccPr,&
-            &e,vovo,lrt1,loc,SOLVE_AMPLITUDES,p4=mp2_amp,frag=frag)
+      ! Get transition dipole moments
+      ! -----------------------------
+      call mem_alloc(rmom,nexc,3) ! right moments
+      call mem_alloc(lmom,nexc,3) ! left moments
+      call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
+         & fock_tn,Co_tn,Cv_tn,rmom,lmom,myls)
 
-         if(fj)then
-            !GET THE MP2 CORRELATION DENSITY FOR THE CENTRAL ATOM
-            call calculate_MP2corrdens_frag(mp2_amp,frag) 
-         endif
+      call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
-         solver_job = SOLVE_AMPLITUDES_PNO
-      else
-         solver_job = SOLVE_AMPLITUDES
-      endif
-      call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-         & vovo,lrt1,loc,solver_job, p2=t1f, p4=t2f, p8=mp2_amp, frag=frag )
 
-      if(DECinfo%use_pnos) call tensor_free( mp2_amp )
+      ! free stuff
+      ! ----------
+      call tensor_deassoc(fock_tn)
+      call tensor_free(Cv_tn)
+      call tensor_free(Co_tn)
+      call mem_dealloc(rmom)
+      call mem_dealloc(lmom)
+      do i=1,nexc
+         call tensor_free(x1f(i))
+         call tensor_free(lx1f(i))
+         call tensor_free(mb1f(i))
+      end do
+      call mem_dealloc(x1f)
+      call mem_dealloc(lx1f)
+      call mem_dealloc(mb1f)
+      call mem_dealloc(exc)
+   end if
 
-      if(DECinfo%CCmultipliers)then
 
-         select case(solver_ccmodel)
-         case(MODEL_CCSD)
-            call tensor_minit(t1f_replicated,[nv,no],local=(nnod==1),Ttype=TT_DenseReplicatedTensor)
-            call tensor_cp_data(t1f,t1f_replicated)
-            call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p4=m2f, p6=t1f_replicated, &
-               & p8=t2f, frag=frag )
-            call tensor_free(t1f_replicated)
+end subroutine ccsolver_job
 
-         case(MODEL_RICC2)
-            call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,e,&
-               & vovo,lrt1,loc,SOLVE_MULTIPLIERS, p2=m1f, p6=t1f, frag=frag )
 
-         case default
-            call lsquit("ccsolver_job: unknown ccmodel for multipliers",DECinfo%output)
-         end select
-
-      endif
-
-      ! Calculate CC eigenvalues if requested
-      if(DECinfo%CCexci) then
-         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,t1f,t2f,VOVO,frag=frag,mol=mol)
-      end if
-
-      !call tensor_minit(vovo,[nv,no,nv,no],tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor)
-      !call tensor_cp_data(iajb,vovo,order=[2,1,4,3])
-      !call tensor_free(vovo)
-
-   end subroutine ccsolver_job
-
-!> \brief get ccsd(t) corrections for full molecule.
+!> \brief get CC ground state energy
 !> \author Janus Juul Eriksen, modified by Patrick Ettenhuber and TK
 !> \date February 2013
 function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
@@ -490,13 +597,19 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
 
          call ccsolver_job(ccmodel,Co,Cv,fock,nbasis,nocc,nvirt,mylsitem,ccPrintLevel, &
             & oof,vvf,ccenergies(cc_sol_o),VOVO,.false.,local,t1_final,t2_final, &
-            & m1f=m1_final, m2f=m2_final)
+            & tb1f=m1_final, tb2f=m2_final)
    
          if(DECinfo%CCmultipliers)then
-            call tensor_free(m2_final)
-            if(DECinfo%use_singles)then
+            ! MODIFY FOR NEW MODEL
+            select case(ccmodel)
+            case(MODEL_RICC2,MODEL_CCS)
                call tensor_free(m1_final)
-            endif
+            case default
+               call tensor_free(m2_final)
+               if(DECinfo%use_singles)then
+                  call tensor_free(m1_final)
+               endif
+            end select
          endif
       
          if(DECinfo%PL>1)then
@@ -1023,13 +1136,19 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
 
          call ccsolver_job(ccmodel,Co,Cv,fock,nbasis,nocc,nvirt,mylsitem,ccPrintLevel, &
             & oof,vvf,ccenergies(cc_sol_o),VOVO,.false.,local,t1_final,t2_final, &
-            & m1f=m1_final, m2f=m2_final)
+            & tb1f=m1_final, tb2f=m2_final)
 
          if(DECinfo%CCmultipliers)then
-            call tensor_free(m2_final)
-            if(DECinfo%use_singles)then
+            ! MODIFY FOR NEW MODEL
+            select case(ccmodel)
+            case(MODEL_RICC2,MODEL_CCS)
                call tensor_free(m1_final)
-            endif
+            case default
+               call tensor_free(m2_final)
+               if(DECinfo%use_singles)then
+                  call tensor_free(m1_final)
+               endif
+            end select
          endif
    
          if(DECinfo%PL>1)then
@@ -1114,36 +1233,10 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
    !MODIFY FOR NEW MODEL
    write(DECinfo%output,*)
    write(DECinfo%output,*)
-   write(DECinfo%output,'(1X,a)') '*****************************************************************************'
-   if(ccmodel == MODEL_CCSDpT )then
-      write(DECinfo%output,'(1X,a)') '*                      Full CCSD(T) calculation is done !                   *'
-   else if (ccmodel == MODEL_CCSD ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full CCSD calculation is done !                      *'
-   else if (ccmodel == MODEL_CC2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full CC2 calculation is done !                       *'
-   else if (ccmodel == MODEL_RICCS ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full RI-CCS calculation is done !                    *'
-   else if (ccmodel == MODEL_RICC2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full RI-CC2 calculation is done !                    *'
-   else if (ccmodel == MODEL_MP2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full MP2 calculation is done !                       *'
-   else if (ccmodel == MODEL_RIMP2) then
-      write(DECinfo%output,'(1X,a)') '*                      Full RI-MP2 calculation is done !                    *'
-   else if (ccmodel == MODEL_LAOMP2) then
-      write(DECinfo%output,'(1X,a)') '*           Full Laplace Transfomed AO based MP2 calculation is done !      *'
-   else if (ccmodel == MODEL_LSTHCRIMP2) then
-      write(DECinfo%output,'(1X,a)') '*                      Full LS-THC-RI-MP2 calculation is done !             *'
-   else if (ccmodel == MODEL_RPA ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full dRPA calculation is done !                      *'
-   else if (ccmodel == MODEL_SOSEX ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full SOSEX calculation is done !                     *'
-   else if (ccmodel == MODEL_SOSRIMP2 ) then
-      write(DECinfo%output,'(1X,a)') '*                      Full SOS-RIMP2 calculation is done !                 *'
-      call lsquit("ERROR SOS-RIMP2 not implemented",-1)
-   else
-      call lsquit("ERROR(ccsolver_justenergy)model not recognized",-1)
-   endif
-   write(DECinfo%output,'(1X,a)') '*****************************************************************************'
+   write(DECinfo%output,'(4X,a)') '******************************************************************************'
+   write(DECinfo%output,'(4X,3a)') '*                      Full ',DECinfo%cc_models(ccmodel), &
+      & ' calculation is done !                   *'
+   write(DECinfo%output,'(4X,a)') '******************************************************************************'
    write(DECinfo%output,*)
 
 
@@ -1170,29 +1263,32 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
 
 end function ccsolver_justenergy
 
+
 !> \brief For a given fragment, calculate singles and doubles amplitudes and
 !> two-electron integrals (a i | bj ) required for CC energy.
 !> Intended to be used for CC2 and CCSD (and NOT for MP2).
 !> \author Kasper Kristensen, heavily modifed by PE
 !> \date January 2012
-subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2,mol)
+subroutine fragment_ccsolver(frag,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
 
    implicit none
 
-   !> Fragment info (only t1 information in MyFragment may be changed here)
-   type(decfrag), intent(inout) :: MyFragment
+   !> Fragment info (only t1 information in frag may be changed here)
+   type(decfrag), intent(inout) :: frag
    !> Singles amplitudes t1(a,i)
    type(tensor),intent(inout) :: t1
    !> Doubles amplitudes t2(a,i,b,j)
    type(tensor),intent(inout) :: t2
    !> Two electron integrals (a i | b j) stored as (a,i,b,j)
    type(tensor),intent(inout) :: VOVO
-   !> Singles multipliers m1(a,i)
-   type(tensor),intent(inout), optional :: m1
-   !> Doubles multipliers m2(a,i,b,j)
-   type(tensor),intent(inout), optional :: m2
+   !> Singles multipliers tb1(a,i)
+   type(tensor),intent(inout), optional :: tb1
+   !> Doubles multipliers tb2(a,i,b,j)
+   type(tensor),intent(inout), optional :: tb2
    !> Full molecule info
    type(fullmolecule), intent(in), optional :: mol
+   !> lofex information
+   type(lofex_item), intent(inout), optional :: lofex_data
 
    !INTERNAL PARAMETERS
    type(tensor) :: mp2_amp
@@ -1201,7 +1297,7 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2,mol)
    logical :: local
 
    ! Sanity check: This routine is not intended for MP2 (except for DECNP)
-   if(MyFragment%ccmodel == MODEL_MP2 .and. (.not.DECinfo%DECNP)) then
+   if(frag%ccmodel == MODEL_MP2 .and. (.not.DECinfo%DECNP)) then
       call lsquit('fragment_ccsolver cannot be used for MP2!',&
       & DECinfo%output)
    end if
@@ -1212,30 +1308,29 @@ subroutine fragment_ccsolver(MyFragment,t1,t2,VOVO,m1,m2,mol)
 #endif
 
 
-   ! If MyFragment%t1_stored is TRUE, then we reuse the singles amplitudes
+   ! If frag%t1_stored is TRUE, then we reuse the singles amplitudes
    ! from previous fragment calculations to describe long-range
    ! singles effects.
-   ! In this case the fragment t1 amplitudes are stored in MyFragment%t1
-   if(MyFragment%t1_stored) then
-      dims(1) = MyFragment%nvirtAOS
-      dims(2) = MyFragment%noccAOS
+   ! In this case the fragment t1 amplitudes are stored in frag%t1
+   if(frag%t1_stored) then
+      dims(1) = frag%nvirtAOS
+      dims(2) = frag%noccAOS
       call tensor_init(t1,dims)
-      call tensor_convert(MyFragment%t1,t1)
+      call tensor_convert(frag%t1,t1)
    end if
 
-   call ccsolver_job(myfragment%ccmodel,myfragment%Co,myfragment%Cv,myfragment%fock,myfragment%nbasis,myfragment%noccAOS,&
-      & myfragment%nvirtAOS,myfragment%mylsitem,DECinfo%PL,myfragment%ppfock,myfragment%qqfock,ccenergy,&
-      & VOVO,myfragment%t1_stored,local,t1,t2,m1f=m1,m2f=m2,frag=MyFragment,mol=mol)
+   call ccsolver_job(frag%ccmodel,frag%Co,frag%Cv,frag%fock,frag%nbasis,frag%noccAOS,&
+      & frag%nvirtAOS,frag%mylsitem,DECinfo%PL,frag%ppfock,frag%qqfock,ccenergy,&
+      & VOVO,frag%t1_stored,local,t1,t2,tb1f=tb1,tb2f=tb2,frag=frag,mol=mol,lofex_data=lofex_data)
 
 
    ! Save singles amplitudes in fragment structure
    if(DECinfo%SinglesPolari) then
-      call save_fragment_t1_AOSAOSamplitudes(MyFragment,t1%p%p)
+      call save_fragment_t1_AOSAOSamplitudes(frag,t1%p%p)
    end if
 
 
 end subroutine fragment_ccsolver
-
 
 
 !> \brief Solve MP2 equation:
@@ -1292,6 +1387,7 @@ subroutine mp2_solver_frag(frag,RHS,t2,rhs_input,mp2_energy)
    call LSTIMER('START',tcpu2,twall2,DECinfo%output)
 
 end subroutine mp2_solver_frag
+
 
 !> \brief Solve MP2 equation:
 !> RHS_{bjai} =  - sum_{c} t_{bjci} F_{ca}
@@ -1390,7 +1486,6 @@ subroutine mp2_solver_mol(mol,mls,RHS,t2,rhs_input,mp2_energy)
 
    call LSTIMER('START',tcpu2,twall2,DECinfo%output)
 end subroutine mp2_solver_mol
-
 
 
 !!> \brief Solve MP2 equation when RHS and t2 are values are stored in memory.
@@ -2030,6 +2125,8 @@ end subroutine mp2_solver_mol
 !
 !
 !end subroutine mp2_solver_file
+
+
 !> \brief adaption of the ccsolver routine, rebuild for the 
 ! use of parallel distributed memory. This solver is acutally a bit
 ! complicated in structure if used in an MPI framework. Most of the work
@@ -2046,9 +2143,10 @@ end subroutine mp2_solver_mol
 !               fragment is present it is a fragment job
 ! longrange_singles : the longrange singles correction for the fock matrix on input
 ! local       : boolean which steers whether everything should be treated locally
-! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or
-!               SOLVE_MULTIPLIERS. Different input is expected with each of
-!               these for the parameters p1...
+! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO,
+!               SOLVE_GS_MULTIPLIERS or SOLVE_EX_MULTIPLIERS. Different input is 
+!               expected with each of these for the parameters p1...
+! excit       : excitation energy
 !
 ! INPUT AND/OR OUTPUT:
 ! VOVO        : mo-integral WITHOUT T1 trafo on output
@@ -2059,7 +2157,7 @@ end subroutine mp2_solver_mol
 !> \author Patrick Ettenhuber (heavily adapted version from Marcin)
 subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       & mylsitem,ccPrintLevel,ccenergy,VOVO,longrange_singles,local,JOB, &
-      & frag,p1,p2,p3,p4,p5,p6,p7,p8)
+      & frag,p1,p2,p3,p4,p5,p6,p7,p8,excit)
 
    implicit none
 
@@ -2097,6 +2195,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    !final parameters 
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
+   real(realk), intent(inout), optional :: excit
 
    integer :: i,j,a,b
    real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
@@ -2122,12 +2221,12 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
 
    select case( JOB )
-   case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
+   case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO,SOLVE_EX_AMPLITUDES)
 
       ! construct the RHS for simple models
       call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,frag)
 
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
 
       ! check if everying is present
       if(.not.present(p6))then
@@ -2151,12 +2250,41 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
       call tensor_free(yo)
       call tensor_free(t1fock)
 
+   case(SOLVE_EX_MULTIPLIERS)
+
+      ! check if everying is present
+      if(.not.present(p6))then
+         ! p6 is used to store converged singles gs amplitudes
+         call lsquit("ERROR(ccsolver_fort_interface): t1f not in p6",6)
+      endif
+      if(.not.present(p7))then
+         ! p7 is used to store converged singles gs multipliers
+         call lsquit("ERROR(ccsolver_fort_interface): tb1f not in p7",6)
+      endif
+      if(.not.present(p8))then
+         ! p8 is used to store converged singles right exc. vectors
+         call lsquit("ERROR(ccsolver_fort_interface): rx1f not in p8",6)
+      endif
+
+      call tensor_init(t1fock,[nb,nb],bg=bg)
+      call tensor_init(yo,[nb,no],bg=bg)
+      call tensor_init(xv,[nb,nv],bg=bg)
+
+      call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.false.)
+      ! call the RHS with the t1 transformed fock matrix instead
+      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1fock,yo,xv,p6, &
+         & p7,p8,excit)
+
+      call tensor_free(xv)
+      call tensor_free(yo)
+      call tensor_free(t1fock)
+
    end select
 
    ! The RHS is freed in the ccsolver! If you want to use it after the solver
    ! you will need to adapt the solver accordingly
    call ccsolver(ccmodel,Co,Cv,fock,mylsitem,ccPrintLevel,ccenergy,RHS,VOVO,longrange_singles,local,JOB, &
-      & frag=frag,p1=p1,p2=p2,p3=p3,p4=p4,p5=p5,p6=p6,p7=p7,p8=p8)
+      & frag=frag,p1=p1,p2=p2,p3=p3,p4=p4,p5=p5,p6=p6,p7=p7,p8=p8,excit=excit)
 
    !YANG2
 
@@ -2203,7 +2331,7 @@ end subroutine ccsolver_fort_interface
 !> \brief calculate the right hand sides of the equations to be solved in the
 !         ccsolver. MODIFY FOR NEW MODEL!
 ! Input:
-!      - job: is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or SOLVE_MULTIPLIERS
+!      - job: is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO SOLVE_GS_MULTIPLIERS or SOLVE_EX_MULTIPLIERS
 !      - ccmodel: Is the requested model
 !      - fock: the ao fock matrix
 !      - Co: the occupied orbital coeffs
@@ -2216,10 +2344,14 @@ end subroutine ccsolver_fort_interface
 !      - yo: t1-transformed MO coefficients (hole)
 !      - xv: t1-transformed MO coefficients (particle)
 !      - t1: optimized singles amplitudes
+!      - tbar1: optimized singles ground state multipliers
+!      - r1: optimized singles right excitation vector
+!      - excit: optimized excitation energy
 !
 ! Output:
 !      - RHS: will contain the appropriate right hand side on output
-subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,Myfragment,t1fock,yo,xv,t1)
+subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, &
+      & Myfragment,t1fock,yo,xv,t1,tbar1,r1,excit)
    implicit none
    integer, intent(in) :: job, ccmodel
    type(tensor), pointer, intent(inout) :: RHS(:)
@@ -2229,9 +2361,9 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,M
    logical, intent(in) :: local
    type(tensor), intent(in), optional :: t1fock
    type(tensor), intent(in), optional :: yo, xv
-   type(tensor), intent(inout), optional :: t1
    type(decfrag),intent(inout), optional :: Myfragment
-
+   type(tensor), intent(inout), optional :: t1, tbar1, r1
+   real(realk), intent(in), optional :: excit
    real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
 
    integer      :: nv, no, nb,a,i,b,j
@@ -2260,7 +2392,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,M
    call get_symm_tensor_segmenting_simple(int(nnod),no,nv,os,vs,DECinfo%cc_solver_tile_mem,DECinfo%tensor_segmenting_scheme)
 
    select case(job)
-   case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
+   case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO,SOLVE_EX_AMPLITUDES)
       !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
       select case(ccmodel)
 
@@ -2326,7 +2458,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,M
          
       end select
 
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
 
       !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
       select case(ccmodel)
@@ -2360,11 +2492,27 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,M
          ! get right hand side for ground state ricc2 multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult')
-         call get_RHS_ricc2_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,yo,xv,mylsitem)
+         call get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,mylsitem)
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
-         & the ccsolver. Implement the residual and then add the model here!",6)
+         & the ccsolver. Implement the left-transfo and then add the model here! (1)",6)
+      end select
+
+   case(SOLVE_EX_MULTIPLIERS)
+
+      !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
+      select case(ccmodel)
+      case(MODEL_RICC2)
+
+         ! get right hand side for ground state ricc2 multipliers
+         call mem_alloc(RHS,1)
+         call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult2')
+         call get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS(1),Co,Cv,excit,mylsitem)
+
+      case default
+         call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
+         & the ccsolver. Implement the left-transfo and then add the model here! (2)",6)
       end select
 
    case default
@@ -2392,9 +2540,10 @@ end subroutine get_RHS_for_model_and_job
 ! RHS_i       : The input right hand sides for the coupled set of equations
 !               to solve
 ! local       : boolean which steers whether everything should be treated locally
-! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO or
-!               SOLVE_MULTIPLIERS. Different input is expected with each of
-!               these for the parameters p1...
+! JOB         : job is either SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO
+!               SOLVE_GS_MULTIPLIERS or SOLVE_EX_MULTIPLIERS. Different input is 
+!               expected with each of these for the parameters p1...
+! excit       : excitation energy required for transition multipliers
 !
 ! INPUT AND/OR OUTPUT:
 ! VOVO        : mo-integral WITHOUT T1 trafo on output, if allocated it is
@@ -2408,7 +2557,7 @@ end subroutine get_RHS_for_model_and_job
 !> \author Patrick Ettenhuber (heavily adapted version from Marcin)
 subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       & mylsitem,ccPrintLevel,ccenergy,RHS_i,VOVO,longrange_singles,local,JOB, &
-      & frag,p1,p2,p3,p4,p5,p6,p7,p8)
+      & frag,p1,p2,p3,p4,p5,p6,p7,p8,excit)
 
    implicit none
 
@@ -2442,6 +2591,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    !final parameters 
    type(tensor), intent(inout), optional     :: p1,p2,p3,p4
    type(decfrag), intent(inout), optional    :: frag
+   real(realk), intent(inout), optional         :: excit
 
    !> Do an MO-based CCSD calculation?
    logical :: mo_ccsd
@@ -2505,7 +2655,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: trafo_p6_in, trafo_p6_out
    logical                :: trafo_p7_in, trafo_p7_out
    logical                :: trafo_p8_in, trafo_p8_out
-   logical                :: prec, prec_not1, prec_in_b
+   logical                :: prec, prec_not1, prec_in_b, decricc2
    integer(4)             :: atype,m2_orig_atype,atypeTMP
    character              :: intspec(5)
    integer :: RHSdoubles_idx, RHSsingles_idx,ierr
@@ -2586,6 +2736,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    saferun          = .not.DECinfo%CCSDnosaferun
    prec             = .true.
    prec_not1        = .false.
+   decricc2         = .false.
 
   
 
@@ -2659,6 +2810,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       atype = TT_DenseReplicatedTensor
       trafo_p2_out = .true.
       RHSsingles_idx = 1
+      decricc2 = (.not.DECinfo%full_molecular_cc).and.(.not.DECinfo%do_lofex)
+      if (decricc2) trafo_p4_out = .true.
 
    case(MODEL_RPA,MODEL_SOSEX)
 
@@ -2701,7 +2854,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       trafo_p8_in  = .true.
       trafo_p8_out = .true.
 
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
 
       use_pnos        = .false.
       get_multipliers = .true.
@@ -2725,11 +2878,39 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          trafo_p6_out = .true.
       endif
 
+   case(SOLVE_EX_MULTIPLIERS,SOLVE_EX_AMPLITUDES)
+
+      use_pnos        = .false.
+      get_multipliers = .true.
+      prec_in_b       = .true.
+      if (.not.present(excit)) then
+         call lsquit('ccsolver: When solving for the ex multipliers, make sure the&
+            & excitation energy excit is input to the ccsolver',DECinfo%output)
+      end if
+
+      if(use_doubles)then
+         if(.not.present(p8)) then
+            call lsquit('ccsolver: When solving for the ex multipliers, make sure the&
+               & doubles amplitudes are given in p8',DECinfo%output)
+         end if
+         trafo_p8_in  = .true.
+         trafo_p8_out = .true.
+      end if
+
+      if(use_singles)then
+         if(.not.present(p6)) then
+            call lsquit('ccsolver: When solving for the ex multipliers, make sure the&
+               & singles amplitudes are given in p6',DECinfo%output)
+         end if
+         trafo_p6_in  = .true.
+         trafo_p6_out = .true.
+      endif
+
    case default
       call lsquit("ERROR(ccsolver_par):unknown jobid",-1)
    end select JobSpecificSettings
+   if (job==SOLVE_EX_AMPLITUDES) trafo_p2_in = .true.
 
- 
    if( DECinfo%ccsolver_overwrite_prec )then
       prec      = DECinfo%use_preconditioner
       prec_not1 = DECinfo%precondition_with_full
@@ -2858,7 +3039,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    ! Get the T1 transformation outside of the iterations when the multipliers
    ! are to be obtained since the singles amplitudes do not change anymore
-   if( JOB==SOLVE_MULTIPLIERS .and. use_singles )then
+   if( get_multipliers .and. use_singles )then
       call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.true.)
    endif
 
@@ -2894,8 +3075,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       endif
    end if
-   if(JOB == SOLVE_MULTIPLIERS )then
-   endif
 
    call mem_alloc( B, DECinfo%ccMaxDIIS, DECinfo%ccMaxDIIS )
    call mem_alloc( c, DECinfo%ccMaxDIIS                    )
@@ -2914,6 +3093,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          call get_guess_vectors_singles(ccmodel,JOB,prec,Uo,Uv,oof,vvf, &
             & RHS(RHSsingles_idx),t1(1),s_norm,ccenergy,restart,old_iter,mylsitem)
       end if
+      if (job==SOLVE_EX_AMPLITUDES) call tensor_cp_data(p2,t1(1))
 
    else
       s_norm = 0.0E0_realk
@@ -2943,7 +3123,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    ! Print Job Header
    ! ----------------
    Call print_ccjob_header(ccmodel,ccPrintLevel,fragment_job,&
-      &(JOB==SOLVE_MULTIPLIERS),nb,no,nv,DECinfo%ccMaxDIIS,restart,restart_from_converged,old_iter)
+      & JOB,nb,no,nv,DECinfo%ccMaxDIIS,restart,restart_from_converged,old_iter)
 
 
    If_not_converged: if(.not.restart_from_converged)then
@@ -2992,7 +3172,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             select case( JOB )
             case( SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO)
                call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,yo,xv,fock,t1fock,.true.)
-            case(SOLVE_MULTIPLIERS)
+            case( SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS )
                ! Do nothing, the t1fock matrix and the yo and xv have been initialized
             end select
          !else
@@ -3006,7 +3186,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          !-----------------------------------------------------------------------------
          call ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv, &
             & oof,vvf,Co,xv,yo,Cv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up,MOinfo,mo_ccsd, &
-            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m1=p6,m2=p8,ec=ccenergy)
+            & pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,focc,fvirt,frag=frag,m1=p6, &
+            & m2=p8,ec=ccenergy,excit=excit)
 
          if(use_singles) call tensor_add(omega1(iter_idx),-1.0E0_realk,RHS(RHSsingles_idx))
          if(use_doubles) call tensor_add(omega2(iter_idx),-1.0E0_realk,RHS(RHSdoubles_idx))
@@ -3277,7 +3458,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_iter, &
             &labelttot= 'CCIT: ITERATION       :', output = DECinfo%output) 
 
-         call print_ccjob_iterinfo(iter+old_iter,two_norm_total,ccenergy,(JOB==SOLVE_MULTIPLIERS),fragment_job)
+         call print_ccjob_iterinfo(iter+old_iter,two_norm_total,ccenergy,get_multipliers,fragment_job)
 
          last_iter = iter
          if(break_iterations) exit
@@ -3295,7 +3476,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    else
 
-      call print_ccjob_iterinfo(old_iter,two_norm_total,ccenergy,(JOB==SOLVE_MULTIPLIERS),fragment_job)
+      call print_ccjob_iterinfo(old_iter,two_norm_total,ccenergy,get_multipliers,fragment_job)
 
       break_iterations = .true.; last_iter = 1
 
@@ -3317,6 +3498,16 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       call tensor_free(iajb)
    end if
 
+   iter_idx = get_iter_idx(last_iter)
+   ! For DEC get RICC2 doubles explicitly
+   if (decricc2) then
+      ! integrals
+      call tensor_minit(tmp2, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor )
+      ! doubles amplitudes
+      call tensor_minit(tmp1, [nv,no,nv,no], local=local, tdim=[vs,os,vs,os],Ttype=TT_TiledDistributedTensor )
+      call dec_get_ricc2_doubles(nb,no,nv,tmp2,tmp1,focc,fvirt,Co,Cv,xv,yo,mylsitem)
+   end if
+
    ! remove preconditioning matrices
    call tensor_free(oof)
    call tensor_free(vvf)
@@ -3329,22 +3520,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       call mem_dealloc( fvirt )
    end if
 
+
    if( use_singles) call tensor_free(t1fock)
-
-   ! remove rest of the singles amplitudes and residuals
-
-   iter_idx = get_iter_idx(last_iter)
-
-   !if (JOB==SOLVE_MULTIPLIERS) then
-   !   write(DECinfo%output,*) "actual singles amplitudes"
-   !   call ls_output(p6%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-   !end if
-     
-   !write(DECinfo%output,*) "t1 optimized"
-   !call ls_output(t1(iter_idx)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
-     
-   !write(DECinfo%output,*) "RHS singles"
-   !call ls_output(RHS(1)%p%p,1,nv,1,no,nv,no,1,DECinfo%output)
 
    ! Save final double amplitudes (to file if saferun)
    if (use_doubles) then
@@ -3362,6 +3539,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       if (use_singles) call save_current_guess(singles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t1(iter_idx),.true.,job)
       if (use_doubles) call save_current_guess(doubles,last_iter+old_iter,two_norm_total,ccenergy,Uo,Uv,t2(iter_idx),.true.,job)
    endif
+
 
    ! Free  amplitudes and residuals
    ib = DECinfo%ccMaxDIIS; ie = 1
@@ -3385,36 +3563,35 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    if (use_doubles) t2fnorm2 = tensor_norm(tmp1)**2
    if (use_singles) t1fnorm2 = tensor_norm(tmp3)**2
 
-   call print_ccjob_summary(break_iterations,(JOB==SOLVE_MULTIPLIERS),fragment_job,&
+   call print_ccjob_summary(break_iterations,get_multipliers,fragment_job,&
       &last_iter+old_iter,use_singles,use_doubles,ccenergy,ttotend_wall,&
       &ttotstart_wall,ttotend_cpu,ttotstart_cpu,t1fnorm2,t2fnorm2,nm1=t1fnorm2,nm2=t2fnorm2)
-   
+
    call ccdriver_dealloc_workspace(saferun,local,bg_was_init)
 
    !initialize and copy data to output arrays
-   if(use_doubles)then
+   if(use_doubles.or.decricc2)then
       call tensor_init(VOVO,tmp2, bg = bg_was_init)
       call tensor_free(tmp2)
-   endif
 
-   if(use_doubles) then
       call tensor_init( p4, tmp1, bg = bg_was_init )
       call tensor_free(tmp1)
    end if
 
    if(use_singles) then
-      if(.not.longrange_singles) then 
-         call tensor_minit(p2,[nv,no], bg=bg_was_init)
+      if((.not.longrange_singles) .and. (.not.trafo_p2_in)) then 
+         call tensor_minit(p2,[nv,no],local=local,Ttype=atype,bg=bg_was_init,label='p2_ccsolver')
       end if
       call tensor_cp_data(tmp3, p2 )
       call tensor_free(tmp3)
+      call tensor_sync_replicated_wrap(local,p2) 
    endif
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
    !transform back to original basis!
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-   if(use_doubles) then
+   if(use_doubles.or.decricc2) then
       call ccsolver_trafo_basis(Uo,Uv,VOVO,.false.)
    end if
    
@@ -3568,7 +3745,7 @@ end function get_iter_idx
 subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
       & ppfock_prec,qqfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up, &
       & MOinfo,mo_ccsd,pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,eocc,evir, &
-      & frag,m1,m2,ec)
+      & frag,m1,m2,ec,excit)
 
    implicit none
 
@@ -3618,8 +3795,11 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    type(tensor), intent(inout), optional :: m1,m2
    !> correlation energy (from RI-CC2 residual routine)
    real(realk), intent(out), optional :: ec
+   !> excitation energy for transition multipliers
+   real(realk), intent(inout), optional :: excit
 
    integer :: use_i
+   real(realk) :: exc, sc
    !FIXME: remove these by implementing a massively parallel version of the
    !multipliers residual
    type(tensor) :: o2,tl2,ml4, ppfock, qqfock,pqfock,qpfock
@@ -3659,7 +3839,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             & pno_cv,pno_s,nspaces, iter,local,use_pnos,restart,frag=frag)
 
 
-      case( SOLVE_MULTIPLIERS )
+      case( SOLVE_GS_MULTIPLIERS )
          if (ccmodel == MODEL_CC2)then
             call lsquit("ERROR(ccsolver_get_residual): CC2 multipliers not implemented",-1)
          endif
@@ -3768,13 +3948,49 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
       select case(JOB)
       case(SOLVE_AMPLITUDES)
-         call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i),t1(use_i),xo%p%p,yv%p%p, &
-            & xv%p%p,yo%p%p,MyLsItem,(iter==1),ec)
+         call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p, &
+            & xo%p%p,yv%p%p,xv%p%p,yo%p%p,MyLsItem,ec)
 
-      case(SOLVE_MULTIPLIERS)
+      case(SOLVE_GS_MULTIPLIERS)
          ! here m1 are the optimized singles amplitudes while t1 are the multipliers
-         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i),m1,t1(use_i), &
-            & xo%p%p,yv%p%p,xv%p%p,yo%p%p,0.0e0_realk,mylsitem,(iter==1),t1fock)
+         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+            & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,0.0_realk,mylsitem,t1fock%p%p)
+
+      case(SOLVE_EX_MULTIPLIERS)
+         ! need minus the excitation energy
+         exc = -excit
+
+         ! here m1 are the optimized singles amplitudes while t1 are the multipliers
+         call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+            & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,exc,mylsitem,t1fock%p%p)
+
+         ! add excit*M1 to the residual (the RHS is added later)
+         call tensor_add(omega1(use_i),excit,t1(use_i))
+
+      case(SOLVE_EX_AMPLITUDES)
+
+         ! get linear transformed vector
+         ! here m1 are the optimized singles amplitudes while t1 are the trial vectors
+         if (DECInfo%ccresp%LHTR) then
+            call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+               & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
+         else
+            !if (DECinfo%HACK) then
+            !   call get_ricc2_right_transfo_dbg(nb,no,nv,m1%p%p,t1(use_i)%p%p,omega1(use_i)%p%p,excit, &
+            !      & eocc,evir,xo%p%p,yv%p%p,xv%p%p,yo%p%p,mylsitem)
+            !else
+               call get_ricc2_right_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+                  & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
+            !end if
+         end if
+
+         ! update excitation energy
+         sc = tensor_norm(t1(use_i))
+         excit = tensor_ddot(omega1(use_i),t1(use_i))/(sc*sc)
+
+         ! get residual = sigma - excit * b
+         exc = -excit
+         call tensor_add(omega1(use_i),exc,t1(use_i))
 
       case default
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for RICC2",-1)
@@ -4098,15 +4314,21 @@ subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,RHS,t1, &
    integer      :: i, a
    integer      :: cc_i1, cc_i2, errc, job_id
    real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2, factor
-   character(3) :: lab
+   character(4) :: lab
    logical      :: fn_exists, get_multipliers, tf_e, t1_e, t2_e
 
    select case(job)
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
       job_id = 1
       get_multipliers = .false.
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
       job_id = 2
+      get_multipliers = .true.
+   case(SOLVE_EX_MULTIPLIERS)
+      job_id = 3
+      get_multipliers = .true.
+   case(SOLVE_EX_AMPLITUDES)
+      job_id = 4
       get_multipliers = .true.
    end select
 
@@ -4159,7 +4381,7 @@ subroutine check_restart_files(param_id,job_id,iter_start,norm,energy,lab,restar
    integer,      intent(in)    :: param_id,job_id
    integer,      intent(out)   :: iter_start
    real(realk),  intent(inout) :: norm, energy
-   character(3), intent(out)   :: lab
+   character(4), intent(out)   :: lab
    logical,      intent(out)   :: restart
 
    !> local variables
@@ -4168,7 +4390,7 @@ subroutine check_restart_files(param_id,job_id,iter_start,norm,energy,lab,restar
    real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2
    logical      :: fn_exists, tf_e, t1_e, t2_e
    iter_start = 0
-   lab        = "   "
+   lab        = "    "
    DECrestart: if(DECinfo%DECrestart)then
 
       restart = .true.
@@ -4281,16 +4503,18 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,RHS,t2, &
    !> local variables
    integer      :: cc_i1, cc_i2, errc, job_id
    real(realk)  :: cc_n1, cc_e1, cc_n2, cc_e2
-   character(3) :: lab
-   logical      :: fn_exists, get_multipliers
+   character(4) :: lab
+   logical      :: fn_exists
 
    select case(job)
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
       job_id = 1
-      get_multipliers = .false.
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
       job_id = 2
-      get_multipliers = .true.
+   case(SOLVE_EX_MULTIPLIERS)
+      job_id = 3
+   case(SOLVE_EX_AMPLITUDES)
+      job_id = 4
    end select
 
    call check_restart_files(2,job_id,iter_start,norm,energy,lab,restart)
@@ -4411,7 +4635,7 @@ subroutine save_current_guess(sdt,iter,res_norm,energy,Uo,Uv,T,final_,job)
    type(tensor), intent(inout) :: T
 
    logical, intent(in) :: final_
-   character(3) :: lab
+   character(4) :: lab
    integer :: job_id
 
    ! Transform to the original basis
@@ -4420,8 +4644,12 @@ subroutine save_current_guess(sdt,iter,res_norm,energy,Uo,Uv,T,final_,job)
    select case(job)
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO)
       job_id = 1
-   case(SOLVE_MULTIPLIERS)
+   case(SOLVE_GS_MULTIPLIERS)
       job_id = 2
+   case(SOLVE_EX_MULTIPLIERS)
+      job_id = 3
+   case(SOLVE_EX_AMPLITUDES)
+      job_id = 4
    end select
 
    ! save
@@ -4457,7 +4685,7 @@ subroutine cc_save_guess_kernel(lab,iter,res_norm,energy,T)
 
    implicit none
    !> iteration number
-   character(3), intent(in)    :: lab
+   character(4), intent(in)    :: lab
    integer,intent(in)          :: iter
    !> write the corresponding residual norm into the file
    real(realk), intent(in)     :: res_norm,energy
@@ -4469,10 +4697,10 @@ subroutine cc_save_guess_kernel(lab,iter,res_norm,energy,T)
    logical :: good
    character(tensor_MSG_LEN) :: msg
 #ifdef SYS_AIX
-   character(12) :: fnF, fn
+   character(13) :: fnF, fn
    fn = lab//'.writing\0'; fnF=lab//'.restart\0'
 #else
-   character(11) :: fnF, fn
+   character(12) :: fnF, fn
    fn = lab//'.writing';   fnF=lab//'.restart'
 #endif
 
@@ -4503,7 +4731,7 @@ end subroutine cc_save_guess_kernel
 function update_ccrestart_info(label,iter,norm,e) result(errc)
    implicit none
    ! label to update
-   character(3)  :: label
+   character(4)  :: label
    !> iteration number
    integer,intent(in) :: iter
    !> write the corresponding residual norm into the file
@@ -4517,7 +4745,7 @@ function update_ccrestart_info(label,iter,norm,e) result(errc)
    ! intermediate storage for the info
    integer,     dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_i 
    real(realk), dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_n, cc_e
-   character(3)       :: lab
+   character(4)       :: lab
    integer(kind=long) :: it
 
    inquire(file=cc_fn, exist=fn_existed, iostat=errc)
@@ -4633,7 +4861,7 @@ end function update_ccrestart_info
 function get_ccrestart_info(label,iter,norm,e) result(errc)
    implicit none
    ! label to update
-   character(3), intent(in) :: label
+   character(4), intent(in) :: label
    !> iteration number
    integer,intent(out) :: iter
    !> write the corresponding residual norm into the file
@@ -4647,7 +4875,7 @@ function get_ccrestart_info(label,iter,norm,e) result(errc)
    ! intermediate storage for the info
    integer,     dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_i 
    real(realk), dimension(size(cc_F_lab,dim=1),size(cc_F_lab,dim=2),size(cc_F_lab,dim=3)) :: cc_n, cc_e
-   character(3)       :: l
+   character(4)       :: l
    integer(kind=long) :: iter_read
    real(realk)        :: norm_read, e_read
    character(20) :: rd
@@ -4700,5 +4928,6 @@ function get_ccrestart_info(label,iter,norm,e) result(errc)
       if( errc /= 0 ) call lsquit("ERROR(get_ccrestart_info): close failed",decinfo%output)
    endif
 end function get_ccrestart_info
+
 
 end module ccdriver

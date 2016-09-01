@@ -193,10 +193,9 @@ contains
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-       case('.RICCS')
+       case('.CCS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-          doRI = .TRUE. !we need an Aux basis 
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
@@ -887,6 +886,12 @@ contains
        case('.THC_NOZDEPENDENTMAXANG'); DECinfo%THCZdependenMaxAng=.FALSE.
        case('.THC_PARTITIONING'); read(input,*) DECinfo%THCPARTITIONING
 
+          ! Keywords related to handling possible linear dependencies
+          ! *********************************************************
+       case('.REMOVE_LINDEP'); DECinfo%lindep=.true.
+       case('.LINDEPTHR'); read(input,*) DECinfo%lindepthr
+          
+
        CASE DEFAULT
           WRITE (output,'(/,3A,/)') ' Keyword "',WORD,&
                & '" not recognized in config_dec_input'
@@ -950,6 +955,10 @@ contains
            DECinfo%CCexci = .true.
            read(input,*) DECinfo%ccresp%nexcit
 
+        case('.SPECTRUM')
+           DECinfo%ccresp%spectrum = .true.
+           DECinfo%CCmultipliers = .true.
+
         case('.USE_LEFT_TRANSFO')
            DECinfo%ccresp%LHTR = .true.
 
@@ -985,6 +994,14 @@ contains
 
         case('.SAVE_VECTORS')
            DECinfo%ccresp%save_vectors = .true.
+
+        case('.USE_DIIS')
+           DECinfo%ccresp%use_diis = .true.
+           DECinfo%use_crop = .false.
+
+        case('.USE_CROP')
+           DECinfo%ccresp%use_diis = .true.
+           DECinfo%use_crop = .true.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
@@ -1057,6 +1074,8 @@ contains
            read(input,*) DECinfo%lofex%nmacroit
         case('.NOT_TRACK_ROOTS')
            DECinfo%lofex%track_roots = .false.
+        case('.FORCE_SPECTRUM')
+           DECinfo%lofex%force_spectrum = .true.
 
 
         case default
@@ -1118,8 +1137,8 @@ contains
        select case(DECinfo%ccmodel) 
        case (MODEL_RICC2)
           call lsquit("RICC2 model is not compatible with DECNP yet",DECinfo%output)
-       case (MODEL_RICCS)
-          call lsquit("RICCS model is not compatible with DECNP yet",DECinfo%output)
+       case (MODEL_CCS)
+          call lsquit("CCS model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_RPA)
           call lsquit("RPA model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_SOSEX)
@@ -1269,14 +1288,19 @@ contains
     end if
 
 
-    ! Check consistency of CCresponse input when used without LoFEx
-    CCresponse: if (DECinfo%CCexci .and. .not. (DECinfo%do_lofex)) then
-       IF(.not. DECinfo%full_molecular_cc) then
-          call lsquit('To combine **DEC and *CCRESPONSE use *LOFEX as well',-1)
-       end IF
-       ! P_EOM_MBPT2 only for right transformation
-       if(DECinfo%ccresp%P_EOM_MBPT2 .and. DECinfo%ccresp%LHTR) then
-          call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
+    ! Check consistency of CCresponse input
+    CCresponse: if (DECinfo%CCexci) then
+       if (.not.DECinfo%do_lofex) then
+          IF(.not. DECinfo%full_molecular_cc) then
+             call lsquit('To combine **DEC and *CCRESPONSE use *LOFEX as well',-1)
+          end IF
+          ! P_EOM_MBPT2 only for right transformation
+          if(DECinfo%ccresp%P_EOM_MBPT2 .and. DECinfo%ccresp%LHTR) then
+             call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
+          end if
+       end if
+       if (DECinfo%ccresp%spectrum.and.DECinfo%ccmodel/=MODEL_RICC2) then
+          call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
        end if
     end if CCresponse
 
@@ -1302,7 +1326,7 @@ contains
       select case(DECinfo%ccmodel)
       case(MODEL_RICC2,MODEL_CCSD)
          !everything is fine
-      case(MODEL_RICCS)
+      case(MODEL_CCS)
          ! print warning for developer choice only
          write(DECinfo%output,*) "WARNING: This choice of model for LoFEx can only&
            & be relevant for developers"
@@ -1328,7 +1352,6 @@ contains
       end if
 
       if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
-
     end if LoFEx
 
 
@@ -1631,26 +1654,23 @@ contains
 
     ! RICC2
     if (DECinfo%ccmodel==MODEL_RICC2) then
-       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
-          call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
-       end if
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('RICC2 requires (pseudo)-canonical orbitals remove&
              & .CCSDPREVENTCANONICAL',-1)
        end if
     end if
 
-    ! RICCS
-    if (DECinfo%ccmodel==MODEL_RICCS) then
+    ! CCS
+    if (DECinfo%ccmodel==MODEL_CCS) then
        if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
           call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
        end if
        if (DECinfo%CCSDpreventcanonical) then
-          call lsquit('RICCS requires (pseudo)-canonical orbitals remove&
+          call lsquit('CCS requires (pseudo)-canonical orbitals remove&
              & .CCSDPREVENTCANONICAL',-1)
        end if
       if (.not. DECinfo%CCexci) then
-         call lsquit('RICCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
+         call lsquit('CCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
       end if
     end if
 
@@ -1673,6 +1693,13 @@ contains
           call lsquit('EARLYBACKGROUNDBUFFER requires .RESTART or .HFRESTART',-1)
        ENDIF
     ENDIF
+
+    if(DECinfo%lindep) then
+       ! Only for dense matrices for now
+       if(matrix_type/=mtype_dense) then
+          call lsquit('Removing linear dep. is only implemented for dense matrices!',-1)
+       end if
+    end if
 
   end subroutine check_dec_input
 
@@ -1750,6 +1777,7 @@ contains
 
     write(lupri,*) 'CCexci ', DECinfo%CCexci
     write(lupri,*) 'CCresp%Nexcit ',           DECinfo%ccresp%nexcit
+    write(lupri,*) 'CCresp%spectrum ',         DECinfo%ccresp%spectrum
     write(lupri,*) 'CCresp%LHTR ',             DECinfo%ccresp%LHTR
     write(lupri,*) 'CCresp%Thres ',            DECinfo%ccresp%Thres
     write(lupri,*) 'CCresp%MaxSubspace ',      DECinfo%ccresp%MaxSubspace
@@ -1774,6 +1802,7 @@ contains
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
+    write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%force_spectrum
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
@@ -1885,6 +1914,8 @@ contains
     write(lupri,*) 'ncalc ', DECitem%ncalc
     write(lupri,*) 'EerrFactor ', DECitem%EerrFactor
     write(lupri,*) 'EerrOLD ', DECitem%EerrOLD
+    write(lupri,*) 'lindep ', DECitem%lindep
+    write(lupri,*) 'lindepthr ', DECitem%lindepthr
 
   end subroutine DEC_settings_print
 
@@ -1934,7 +1965,7 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
-    case('.RICCS');   modelnumber = MODEL_RICCS
+    case('.CCS');     modelnumber = MODEL_CCS
     case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed
@@ -1951,7 +1982,7 @@ contains
        write(DECinfo%output,*)'Models supported are:'
        write(DECinfo%output,*)'.MP2'
        write(DECinfo%output,*)'.CC2'
-       write(DECinfo%output,*)'.RICCS'
+       write(DECinfo%output,*)'.CCS'
        write(DECinfo%output,*)'.RICC2'
        write(DECinfo%output,*)'.CCSD'
        write(DECinfo%output,*)'.CCD'

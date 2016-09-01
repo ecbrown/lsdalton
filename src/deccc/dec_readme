@@ -113,7 +113,7 @@ Level 4
 full_mp3, ricc2
 
 Level 3
-full_mp2, ccsd_left_trans
+full_mp2, ccsd_left_trans, ricc2_noddy
 
 Level 2 
 fullmolecule, mp2, cc_integrals, crop_tools, rimp2, ri_util, lofex_tools

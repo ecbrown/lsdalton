@@ -57,7 +57,7 @@ contains
   !> \brief Main DEC driver
   !> \author Marcin Ziokowski and Kasper Kristensen
   !> \date November 2010
-  subroutine DEC_wrapper(MyMolecule,mylsitem,D,EHF,Ecorr,molgrad,Eerr)
+  subroutine DEC_wrapper(MyMolecule,mylsitem,D,EHF,Ecorr,molgrad,Eerr,lofex_data)
 
     implicit none
     !> Full molecule info
@@ -74,6 +74,9 @@ contains
     real(realk),intent(inout) :: molgrad(3,MyMolecule%natoms)
     !> Estimated energy error
     real(realk),intent(inout) :: Eerr
+    !> lofex information
+    type(lofex_item), intent(inout), optional :: lofex_data
+
     type(decorbital), pointer :: OccOrbitals(:)
     type(decorbital), pointer :: virtOrbitals(:)
     real(realk),pointer :: FragEnergiesOcc(:,:)
@@ -115,8 +118,11 @@ contains
        ! *************************************************
        ! Optimize XOS and return excitation energy
        ! *************************************************
+       if (.not.present(lofex_data)) call lsquit("LoFEx requires &
+          &the lofex data structure",DECinfo%output)
+
        call lofex_fragment_driver(mymolecule,mylsitem, &
-          & OccOrbitals,virtOrbitals)
+          & OccOrbitals,virtOrbitals,lofex_data)
     else
        ! *************************************************
        ! Optimize all atomic fragments and calculate pairs
@@ -777,6 +783,13 @@ contains
       if(DECinfo%F12) then
          call lsquit('F12 correction to DEC-SOSEX not implemented',-1)  
       endif
+    case(MODEL_RICC2)
+       ! RICC2, use occ energy
+       IF(DECinfo%onlyVirtPart)THEN
+          Ecorr = energies(FRAGMODEL_VIRTRICC2)
+       ELSE
+          Ecorr = energies(FRAGMODEL_OCCRICC2)
+       ENDIF
     case(MODEL_CC2)
        ! CC2, use occ energy
        IF(DECinfo%onlyVirtPart)THEN
