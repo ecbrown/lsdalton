@@ -556,7 +556,7 @@ contains
 
   
   !> \brief Initialize atomic fragment based on a list of specific AOS orbitals for F12-related matrices
-  !> \author Yang Min Wang
+  !> \author Yang Min Wang changed by Thomas Kjaergaard
   subroutine atomic_fragment_init_f12(fragment, MyMolecule)
     type(fullmolecule), intent(in) :: MyMolecule
     type(decfrag), intent(inout) :: fragment
@@ -565,8 +565,9 @@ contains
     integer :: nbasis, noccEOS, nvirtEOS, noccfull, nocvAOStot, nvirtAOS
     integer :: ncabsAO, ncabsMO,ncabsAOOnly
     integer :: noccAOS,noccAOStot
-    integer :: ix, iy,offset
-    real(realk),pointer :: Fcp(:,:) 
+    integer :: ix, iy,offset,nCO1,nCO2,nCV1,nCV2
+    real(realk),pointer :: Fcp(:,:) ,TmpMat1(:,:),TmpMat2(:,:)
+    real(realk),pointer :: CFULL(:) ,Co(:),Cv(:)
     logical :: transLHS,transRHS
 
     ! ============================================================
@@ -576,7 +577,6 @@ contains
     nbasis    = fragment%nbasis
     noccEOS   = fragment%noccEOS
     nvirtEOS = fragment%nvirtEOS
-
     noccAOS   = fragment%noccAOS
     nvirtAOS = fragment%nvirtAOS  
     nocvAOStot = fragment%nocctot + fragment%nvirtAOS
@@ -623,146 +623,212 @@ contains
        call lsquit('Dimension mismatch in atomic_fragment_init_f12',-1)
     ENDIF
 
-    ! hJir
+    !MyMolecule%hJccAO have the hJ(Molecule_ncabsAO,Molecule_ncabsAO) 
+    !To build hJir(noccEOS,Fragment_ncabsAO) I need to 
+    !1. extract    hJ(1:Molecule_nbasis,Fragment_ncabsAO) 
+    !2. transform  hJ(Molecule_nocc,Fragment_ncabsAO) 
+    !3. extract    hJ(Fragment_nocc,Fragment_ncabsAO)
+    !hJir
+    call mem_alloc(TmpMat1,MyMolecule%nbasis,ncabsAO)
+    !Build hJ(1:nbasis,Fragment_ncabsAO)
+    call extractFullMat(TmpMat1,nbasis2,ncabsAO,MyMolecule%hJccAO,MyMolecule%ncabsAO,&
+         & MyMolecule%nbasis,fragment%basis_idx,fragment%cabsbasis_idx,nCabsAOOnly)
+    nCO2 = tensor_get_dims_idx(MyMolecule%Co,2)
+    call mem_alloc(TmpMat2,nCO2,ncabsAO)    
+    Co => tensor_get_data_ptr(MyMolecule%Co)
+!    call mem_alloc(Co,MyMolecule%nbasis,MyMolecule%nocc)    
+!    call tensor_convert(MyMolecule%Co,Co)
+    M = nCO2              !rows of Output Matrix
+    N = ncabsAO           !columns of Output Matrix
+    K = MyMolecule%nbasis !summation dimension
+    call dgemm('T','N',M,N,K,1.0E0_realk,Co,K,TmpMat1,K,0.0E0_realk,TmpMat2,M)
+    call mem_dealloc(TmpMat1)
+!    call mem_dealloc(Co)
     call mem_alloc(fragment%hJir, noccEOS, ncabsAO,'F12:hJir')
-    do j=1, nbasis2
-       do i=1, fragment%noccEOS
-          IF(DECinfo%FullCabsAtomicExtent)THEN
-             iy = j
-          ELSE
-             iy = fragment%basis_idx(j)
-          ENDIF
-          ix = fragment%occEOSidx(i)
-          fragment%hJir(i,j) = MyMolecule%hJir(ix,iy)
-       enddo
-    enddo
-    do j=1, nCabsAOOnly
-       iy = mymolecule%nbasis+fragment%cabsbasis_idx(j)       
+    do j=1, ncabsAO
        do i=1, fragment%noccEOS
           ix = fragment%occEOSidx(i)
-          fragment%hJir(i,nbasis2+j) = MyMolecule%hJir(ix,iy)          
+          fragment%hJir(i,j) = TmpMat2(ix,j)
        enddo
     enddo
-
+    call mem_dealloc(TmpMat2)
     transLHS = .FALSE. !Transform LHS of matrix
     transRHS = .TRUE.  !Transform RHS of matrix
+    !4. transform  hJ(Fragment_nocc,Fragment_ncabsAO) using  fragment%Cri(Fragment_ncabsAO,Fragment_ncabsAO)
     call F12_RI_transform_realMat(fragment%hJir,noccEOS,ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
     
-    ! Krs
+    !MyMolecule%KccAO have the K(Molecule_ncabsAO,Molecule_ncabsAO) 
+    !To build Krs(Fragment_ncabsAO,Fragment_ncabsAO) I need to 
+    !1. extract    hJ(Fragment_ncabsAO,Fragment_ncabsAO)
+    !2. transform  hJ(nocc,Fragment_ncabsAO) 
+    !Krs + Frs
     call mem_alloc(fragment%Krs, ncabsAO, ncabsAO,'F12:Krs')
-    call BuildFragmentKrs(fragment%Krs,fragment,ncabsAO,MyMolecule,MyMolecule%Krs,MyMolecule%nCabsAO,nbasis2)
-    
-    !call dcopy(ncabsAO*ncabsAO, MyMolecule%Krs, 1, fragment%Krs, 1)
+    call BuildFragmentKrs(fragment%Krs,fragment,ncabsAO,MyMolecule,MyMolecule%KccAO,MyMolecule%nCabsAO,nbasis2)        
+    call mem_alloc(fragment%Frs, ncabsAO, ncabsAO,'F12:Frs')
+    call BuildFragmentKrs(fragment%Frs,fragment,ncabsAO,MyMolecule,MyMolecule%hJccAO,MyMolecule%nCabsAO,nbasis2)        
+    call daxpy(ncabsAO*ncabsAO,1.0_realk,fragment%Krs,1,fragment%Frs,1)
     transLHS = .TRUE.  !Transform LHS of matrix
     transRHS = .TRUE.  !Transform RHS of matrix
     call F12_RI_transform_realMat(fragment%Krs,ncabsAO, ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
+    call F12_RI_transform_realMat(fragment%Frs,ncabsAO, ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
 
-    ! Frs
-    call mem_alloc(fragment%Frs, ncabsAO, ncabsAO,'F12:Frs')
-    call BuildFragmentKrs(fragment%Frs,fragment,ncabsAO,MyMolecule,MyMolecule%Frs,MyMolecule%nCabsAO,nbasis2)
 
-    !call dcopy(ncabsAO*ncabsAO, MyMolecule%Frs, 1, fragment%Frs, 1)
-    transLHS = .TRUE.  !Transform LHS of matrix
-    transRHS = .TRUE.  !Transform RHS of matrix
-    call F12_RI_transform_realMat(fragment%Frs,ncabsAO,ncabsAO,fragment%Cri,ncabsAO,transLHS,transRHS)
-
-    ! Frm
+    !Frm(Fragment_ncabsAO,Fragment_noccAOStot)  
+    !requires 
+    !1. extract    hJ(1:Molecule_nbasis,Fragment_ncabsAO)
+    !2. extract    K(1:Molecule_nbasis,Fragment_ncabsAO)
+    !3. Build      F(1:Molecule_nbasis,Fragment_ncabsAO) 
+    !4. transform  F(1:Molecule_nocc,Fragment_ncabsAO) 
+    !5. extract and transpose F(Fragment_ncabsAO,Fragment_noccAOStot)
+    !6. 
+    call mem_alloc(TmpMat1,MyMolecule%nbasis,ncabsAO,'F12:TmpMat1')
+    !1. extract    hJ(1:Molecule_nbasis,Fragment_ncabsAO)
+    call extractFullMat(TmpMat1,nbasis2,ncabsAO,MyMolecule%hJccAO,MyMolecule%ncabsAO,&
+         & MyMolecule%nbasis,fragment%basis_idx,fragment%cabsbasis_idx,nCabsAOOnly)
+    call mem_alloc(TmpMat2,MyMolecule%nbasis,ncabsAO,'F12:TmpMat2')
+    !2. extract    K(1:Molecule_nbasis,Fragment_ncabsAO)
+    call extractFullMat(TmpMat2,nbasis2,ncabsAO,MyMolecule%KccAO,MyMolecule%ncabsAO,&
+         & MyMolecule%nbasis,fragment%basis_idx,fragment%cabsbasis_idx,nCabsAOOnly)
+    !3. Build      F(1:Molecule_nbasis,Fragment_ncabsAO) 
+    call daxpy(MyMolecule%nbasis*ncabsAO,1.0_realk,TmpMat2,1,TmpMat1,1)
+    !4. transform  F(1:Molecule_nocc,Fragment_ncabsAO) 
+    call mem_dealloc(TmpMat2)
+    nCO2 = tensor_get_dims_idx(MyMolecule%Co,2)
+    call mem_alloc(TmpMat2,nCO2,ncabsAO,'F12:TmpMat2')    
+    Co => tensor_get_data_ptr(MyMolecule%Co)
+!    call mem_alloc(Co,MyMolecule%nbasis,MyMolecule%nocc,'F12:CoFULL')    
+!    call tensor_convert(MyMolecule%Co,Co)
+    M = nCO2              !rows of Output Matrix
+    N = ncabsAO           !columns of Output Matrix
+    K = MyMolecule%nbasis !summation dimension
+    !TmpMat2(MyMolecule%nocc,Fragment_ncabsAO)
+    call dgemm('T','N',M,N,K,1.0E0_realk,Co,K,TmpMat1,K,0.0E0_realk,TmpMat2,M)
+!    call mem_dealloc(Co)
+    call mem_dealloc(TmpMat1)
+    !5. extract and transpose F(Fragment_ncabsAO,Fragment_noccAOStot)
     call mem_alloc(fragment%Frm, ncabsAO, noccAOStot,'F12:Frm')
-
     ! Copy core orbitals explicitly for frozen core 
     ! (not necessary without frozen core)
     do j=1,offset
-       iy = fragment%coreidx(j)
-       do i=1, nbasis2
-          IF(DECinfo%FullCabsAtomicExtent)THEN
-             ix = i
-          ELSE
-             ix = fragment%basis_idx(i)
-          ENDIF
-          fragment%Frm(i,j) = MyMolecule%Frm(ix,iy)
-       enddo
-       do i=1,nCabsAOOnly
-          ix = Mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          fragment%Frm(nbasis2+i,j) = MyMolecule%Frm(ix,iy)
+       iy = fragment%coreidx(i)
+       do i=1, ncabsAO
+          fragment%Frm(i,j) = TmpMat2(iy,i)
        enddo
     enddo
-
     do j=1,noccAOS
        iy = fragment%occAOSidx(j)
-       do i=1, nbasis2
-          IF(DECinfo%FullCabsAtomicExtent)THEN
-             ix = i
-          ELSE
-             ix = fragment%basis_idx(i)
-          ENDIF
-          ! Add offset to valence orbital index for frozen fore
-          fragment%Frm(i,j+offset) = MyMolecule%Frm(ix,iy)
-       enddo
-       do i=1,nCabsAOOnly
-          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          ! Add offset to valence orbital index for frozen fore
-          fragment%Frm(nbasis2+i,j+offset) = MyMolecule%Frm(ix,iy)
+       do i=1, ncabsAO
+          fragment%Frm(i,offset+j) = TmpMat2(iy,i)
        enddo
     enddo
+    call mem_dealloc(TmpMat2)
+    !6. transform
     transLHS = .TRUE.  !Transform LHS of matrix
     transRHS = .FALSE.  !Transform RHS of matrix
     call F12_RI_transform_realMat(fragment%Frm,ncabsAO,noccAOStot,fragment%Cri,ncabsAO,transLHS,transRHS)
     
-    ! Fcp in the order of the index (occ to virt)
-    call mem_alloc(Fcp, ncabsAO, nocvAOStot,'F12:Fcp')
 
+    ! Fcp in the order of the index (occ to virt)
+    !1. extract    hJ(1:Molecule_nbasis,Fragment_ncabsAO)
+    !2. extract    K(1:Molecule_nbasis,Fragment_ncabsAO)
+    !3. Build      F(1:Molecule_nbasis,Fragment_ncabsAO) 
+    !4. transform  F(1:Molecule_nocc,Fragment_ncabsAO) 
+    !5. extract and transpose F(Fragment_ncabsAO,Fragment_nocvAOStot)
+    call mem_alloc(TmpMat1,MyMolecule%nbasis,ncabsAO,'F12:TmpMat1')
+    !1. extract    hJ(1:Molecule_nbasis,Fragment_ncabsAO)
+    call extractFullMat(TmpMat1,nbasis2,ncabsAO,MyMolecule%hJccAO,MyMolecule%ncabsAO,&
+         & MyMolecule%nbasis,fragment%basis_idx,fragment%cabsbasis_idx,nCabsAOOnly)
+    call mem_alloc(TmpMat2,MyMolecule%nbasis,ncabsAO,'F12:TmpMat2')
+    !2. extract    K(1:Molecule_nbasis,Fragment_ncabsAO)
+    call extractFullMat(TmpMat2,nbasis2,ncabsAO,MyMolecule%KccAO,MyMolecule%ncabsAO,&
+         & MyMolecule%nbasis,fragment%basis_idx,fragment%cabsbasis_idx,nCabsAOOnly)
+    !3. Build      F(1:Molecule_nbasis,Fragment_ncabsAO) 
+    call daxpy(MyMolecule%nbasis*ncabsAO,1.0_realk,TmpMat2,1,TmpMat1,1)
+    call mem_dealloc(TmpMat2)
+
+    call mem_alloc(CFULL,MyMolecule%nbasis*MyMolecule%nbasis)
+
+    nCO1 = tensor_get_dims_idx(MyMolecule%Co,1) !=MyMolecule%nbasis hopefully
+    nCO2 = tensor_get_dims_idx(MyMolecule%Co,2)
+    Co => tensor_get_data_ptr(MyMolecule%Co)
+!    call mem_alloc(Co,MyMolecule%nbasis,MyMolecule%nocc)    
+!    call tensor_convert(MyMolecule%Co,Co)
+    call dcopy(nCO1*nCO2,Co,1,CFULL,1)
+!    call mem_dealloc(Co)    
+
+    nCV1 = tensor_get_dims_idx(MyMolecule%Cv,1)
+    nCV2 = tensor_get_dims_idx(MyMolecule%Cv,2)
+    Cv => tensor_get_data_ptr(MyMolecule%Cv)
+!    call mem_alloc(CV,MyMolecule%nbasis,MyMolecule%nvirt)    
+!    call tensor_convert(MyMolecule%CV,CV)
+    call dcopy(nCV1*nCV2,Cv,1,CFULL(nCO1*nCO2+1:MyMolecule%nbasis*MyMolecule%nbasis),1)
+!    call mem_dealloc(Cv)    
+    
+    call mem_alloc(TmpMat2,MyMolecule%nbasis,ncabsAO,'F12:TmpMat1')
+    M = MyMolecule%nbasis !rows of Output Matrix
+    N = ncabsAO           !columns of Output Matrix
+    K = MyMolecule%nbasis !summation dimension
+    !TmpMat2(MyMolecule_nMO,Fragment_ncabsAO)
+    call dgemm('T','N',M,N,K,1.0E0_realk,CFULL,K,TmpMat1,K,0.0E0_realk,TmpMat2,M)
+    call mem_dealloc(CFULL)    
+    call mem_dealloc(TmpMat1)
+
+    !extract and transpose
+    call mem_alloc(Fcp, ncabsAO, nocvAOStot,'F12:Fcp')
     ! Copy core orbitals explicitly for frozen core (as above)
     do j=1,offset
        iy = fragment%coreidx(j)
-       do i=1, nbasis2
-          IF(DECinfo%FullCabsAtomicExtent)THEN
-             ix = i
-          ELSE
-             ix = fragment%basis_idx(i)
-          ENDIF
-          Fcp(i,j) = MyMolecule%Fcp(ix,iy)
-       enddo
-       do i=1, nCabsAOOnly
-          ix = Mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Fcp(nbasis2+i,j) = MyMolecule%Fcp(ix,iy)
+       do i=1, ncabsAO
+          Fcp(i,j) = TmpMat2(iy,i)
        enddo
     enddo
     do j=1, fragment%noccAOS
        iy = fragment%occAOSidx(j)
-       do i=1, nbasis2
-          IF(DECinfo%FullCabsAtomicExtent)THEN
-             ix = i
-          ELSE
-             ix = fragment%basis_idx(i)
-          ENDIF
-          Fcp(i,j+offset) = MyMolecule%Fcp(ix,iy)
-       enddo
-       do i=1, nCabsAOOnly
-          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)
-          Fcp(nbasis2+i,j+offset) = MyMolecule%Fcp(ix,iy)
+       do i=1, ncabsAO
+          Fcp(i,j+offset) = TmpMat2(iy,i)
        enddo
     enddo
     do j=1,nvirtAOS
        iy = fragment%virtAOSidx(j)
-       do i=1, nbasis2
-          IF(DECinfo%FullCabsAtomicExtent)THEN
-             ix = i
-          ELSE
-             ix = fragment%basis_idx(i)
-          ENDIF
-          Fcp(i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
-       enddo
-       do i=1, nCabsAOOnly
-          ix = mymolecule%nbasis+fragment%cabsbasis_idx(i)                
-          Fcp(nbasis2+i,j+noccAOStot) = MyMolecule%Fcp(ix,iy+MyMolecule%nocc)
+       do i=1, ncabsAO
+          Fcp(i,j+noccAOStot) = TmpMat2(iy+MyMolecule%nocc,i)
        enddo
     enddo 
-
+    call mem_dealloc(TmpMat2)
     call mem_alloc(fragment%Fcp, ncabsMO, nocvAOStot,'F12:Fcp2')
     call F12_CABS_transform_realMat(fragment%Fcp,Fcp,ncabsAO,nocvAOStot,fragment%Ccabs,ncabsAO,ncabsMO)
     call mem_dealloc(Fcp)
 
   end subroutine atomic_fragment_init_f12
+
+  subroutine extractFullMat(TmpMat,Fnbasis,ncabsAO,MolhJccAO,MolncabsAO,Molnbasis,&
+       & basis_idx,cabsbasis_idx,FnCabsAOOnly)
+    implicit none
+    integer,intent(in) :: Fnbasis,ncabsAO,MolncabsAO,Molnbasis,FnCabsAOOnly
+    real(realk),intent(in) :: MolhJccAO(MolncabsAO,MolncabsAO)
+    real(realk),intent(inout) :: TmpMat(Molnbasis,ncabsAO)
+    integer,intent(in) :: basis_idx(:),cabsbasis_idx(:)
+    !
+    integer :: J,iy,I
+    
+    DO J=1, Fnbasis
+       IF(DECinfo%FullCabsAtomicExtent)THEN
+          iy = j
+       ELSE
+          iy = basis_idx(j)
+       ENDIF
+       DO I=1,Molnbasis
+          TmpMat(I,J) = MolhJccAO(I,IY)
+       ENDDO
+    ENDDO
+    DO J=1, FnCabsAOOnly
+       iy = molnbasis+cabsbasis_idx(j)       
+       DO I=1,Molnbasis
+          TmpMat(I,Fnbasis+J) = MolhJccAO(I,IY)
+       ENDDO
+    ENDDO
+
+  end subroutine extractFullMat
 
   subroutine BuildFragmentKrs(Krs,fragment,ncabsAO,MyMolecule,MKrs,MnCABSAO,nbasis2)
     integer, intent(in) :: ncabsAO,MnCABSAO,nbasis2

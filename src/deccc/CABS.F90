@@ -161,7 +161,7 @@ CONTAINS
           ENDIF
        ENDIF
        call mem_dealloc(S_cabsfull)
-       WRITE(lupri,*)'CABS basis test is successful'
+       WRITE(lupri,'(4X,A)')'CABS basis test is successful'
        print*,'CABS basis test is successful'
     endif
 

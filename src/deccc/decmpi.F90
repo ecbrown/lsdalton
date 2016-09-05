@@ -856,6 +856,10 @@ contains
     call ls_mpibcast(MyMolecule%EF12NLSV1,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%EF12NLSB1,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%EF12NLSX1,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12singlesDone,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12NLSV1Done,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12NLSB1Done,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12NLSX1Done,master,MPI_COMM_LSDALTON)
 
     if(gm) assohjccAO = associated(MyMolecule%hJccAO)
     call ls_mpibcast(assohjccAO,master,MPI_COMM_LSDALTON)
@@ -917,13 +921,6 @@ contains
              ENDIF
              call mem_alloc(MyMolecule%CMO_cabs,MyMolecule%ncabsAO,MyMolecule%ncabsMO)
              call mem_alloc(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO)
-             call mem_alloc(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc)
-             call mem_alloc(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Frs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Fac,MyMolecule%nvirt,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc)
-             call mem_alloc(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis)
        ENDIF
        call mem_alloc(MyMolecule%SubSystemIndex,MyMolecule%nAtoms)
        call mem_alloc(MyMolecule%DistanceTable,MyMolecule%nfrags,MyMolecule%nfrags)
@@ -1016,13 +1013,6 @@ contains
                & master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO,&
                & master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Frs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Fac,MyMolecule%nvirt,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
     ENDIF
     call ls_mpibcast(MyMolecule%SubSystemIndex,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%DistanceTable,MyMolecule%nfrags,MyMolecule%nfrags,master,MPI_COMM_LSDALTON)

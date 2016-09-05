@@ -674,15 +674,15 @@ contains
     endif
     call mem_dealloc(energies)
 
-    if(DECinfo%NaturalLinearScalingF12Terms) then
-       print*,'NaturalLinearScalingTerms:'
-       print*,'add NaturalLinearScalingTerms: Ecorr               =',Ecorr
-       print*,'add NaturalLinearScalingTerms: MyMolecule%EF12NLSV1=',MyMolecule%EF12NLSV1
-       print*,'add NaturalLinearScalingTerms: MyMolecule%EF12NLSB1=',MyMolecule%EF12NLSB1
-       print*,'add NaturalLinearScalingTerms: MyMolecule%EF12NLSX1=',MyMolecule%EF12NLSX1
-       Ecorr = Ecorr + MyMolecule%EF12NLSB1 + MyMolecule%EF12NLSV1 + MyMolecule%EF12NLSX1
-       print*,'========================================================================='
-       print*,'add NaturalLinearScalingTerms: New Ecorr         =',Ecorr
+    if(DECinfo%NaturalLinearScalingF12Terms) then       
+       WRITE(DECinfo%output,'(4X,A)')'NaturalLinearScalingTerms:'
+       WRITE(DECinfo%output,'(4X,A,g22.12)')'add NaturalLinearScalingTerms: EF12correction      =',EF12correction
+       WRITE(DECinfo%output,'(4X,A,g22.12)')'add NaturalLinearScalingTerms: MyMolecule%EF12NLSV1=',MyMolecule%EF12NLSV1
+       WRITE(DECinfo%output,'(4X,A,g22.12)')'add NaturalLinearScalingTerms: MyMolecule%EF12NLSB1=',MyMolecule%EF12NLSB1
+       WRITE(DECinfo%output,'(4X,A,g22.12)')'add NaturalLinearScalingTerms: MyMolecule%EF12NLSX1=',MyMolecule%EF12NLSX1
+       EF12correction = EF12correction + MyMolecule%EF12NLSB1 + MyMolecule%EF12NLSV1 + MyMolecule%EF12NLSX1
+       WRITE(DECinfo%output,'(4X,A)')'========================================================================='
+       WRITE(DECinfo%output,'(4X,A,g22.12)')'add NaturalLinearScalingTerms: New EF12correction  =',EF12correction
     endif
 
     ! Print short summary

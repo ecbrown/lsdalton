@@ -12,6 +12,7 @@ use matrix_operations
 use memory_handling
 use LSTIMING
 use lsparameters
+use files
 !use dec_fragment_utils
 
 use tensor_basic_module
@@ -305,21 +306,23 @@ contains
     ! ***********************************************************
     !   Printing Input variables 
     ! ***********************************************************
+    IF(master)THEN
+       write(DECinfo%output,'(/,a)') ' ================================================ '
+       write(DECinfo%output,'(a)')   '            FULL-RI-MP2F12 ENERGY TERMS            '
+       write(DECinfo%output,'(a,/)') ' ================================================ '
+    ENDIF
     if(DECinfo%F12debug) then
        IF(master)THEN
-          print *, "-------------------------------------------------"
-          print *, "     full_rimp2f12.F90                           "
-          print *, "-------------------------------------------------"
-          print *, "nbasis:   ", nbasis
-          print *, "nocc:     ", nocc
-          print *, "nvirt:    ", nvirt
-          print *, "-------------------------------------------------"
-          print *, "noccfull  ", noccfull
-          print *, "ncabsAO   ", ncabsAO
-          print *, "ncabsMO   ", ncabsMO
-          print *, "-------------------------------------------------"
-          print *, "offest:   ", offset
-          print *, "ncore:    ", ncore
+          write(DECinfo%output,'(4X,A,I9)')"nbasis:   ", nbasis
+          write(DECinfo%output,'(4X,A,I9)')"nocc:     ", nocc
+          write(DECinfo%output,'(4X,A,I9)')"nvirt:    ", nvirt
+          write(DECinfo%output,'(4X,A)')"-------------------------------------------------"
+          write(DECinfo%output,'(4X,A,I9)')"noccfull  ", noccfull
+          write(DECinfo%output,'(4X,A,I9)')"ncabsAO   ", ncabsAO
+          write(DECinfo%output,'(4X,A,I9)')"ncabsMO   ", ncabsMO
+          write(DECinfo%output,'(4X,A)')"-------------------------------------------------"
+          write(DECinfo%output,'(4X,A,I9)')"offest:   ", offset
+          write(DECinfo%output,'(4X,A,I9)')"ncore:    ", ncore
        ENDIF
     end if
 
@@ -330,11 +333,6 @@ contains
             & nocc,noccfull,nvirt,HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
     ENDIF
 
-    IF(master)THEN
-       write(DECinfo%output,'(/,a)') ' ================================================ '
-       write(DECinfo%output,'(a)')   '            FULL-RI-MP2F12 ENERGY TERMS            '
-       write(DECinfo%output,'(a,/)') ' ================================================ '
-    ENDIF
 
 #ifdef VAR_MPI
     StartUpSlaves: if(wakeslaves .and. master) then
@@ -814,7 +812,7 @@ contains
        call LSTIMER('FULLRIMP2 F12:CalphaGcabsMO',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateG = .FALSE.
     ENDIF
-    print*,'DECinfo%F12Ccoupling',DECinfo%F12Ccoupling
+
     IF(DECinfo%F12Ccoupling)THEN 
        IF(ComputeTerm(20))THEN
 
@@ -1920,7 +1918,7 @@ contains
     real(realk) :: TMP,CtmpIAJB,CtmpIBJA,eps,T,T2
     TMP = 0.0E0_realk
     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(A,B,J,I,&
-    !$OMP ALPHA,CtmpIAJB,CtmpIBJA,eps,T) SHARED(NBA,nocc,offset,nvirt,Galpha,Galpha2,&
+    !$OMP ALPHA,CtmpIAJB,CtmpIBJA,eps,T,T2) SHARED(NBA,nocc,offset,nvirt,Galpha,Galpha2,&
     !$OMP EpsOcc,EpsVirt) REDUCTION(+:TMP)
     DO J=1,nocc
        DO I=1,nocc
@@ -1964,8 +1962,8 @@ contains
     integer :: A,B,J,I,ALPHA
     real(realk) :: TMP,CtmpIAJB,CtmpIBJA,eps,T,T2
     TMP = 0.0E0_realk
-    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(A,B,J,I,&
-    !$OMP ALPHA,CtmpIAJB,CtmpIBJA,eps,T) SHARED(NBA,nocc,nvirt,Galpha,Galpha2,&
+    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(A,B,J,I,ALPHA,&
+    !$OMP CtmpIAJB,CtmpIBJA,eps,T,T2) SHARED(NBA,nocc,nvirt,Galpha,Galpha2,&
     !$OMP EpsOcc,EpsVirt,GalphaMPI,Galpha2MPI,NBA2,offset) REDUCTION(+:TMP)
     DO B=1,nvirt
      DO J=1,nocc
@@ -2036,88 +2034,109 @@ contains
     !> HF density matrix
     type(matrix),intent(in) :: Dmat
     !local variables
-    integer :: noccfull,nbasis,ncabsAO,nocc,nvirt
+    integer :: noccfull,nbasis,ncabsAO,nocc,nvirt,funit
     real(realk) :: TS2,TE2,Econt(1),CoulombF12V1,ExchangeF12V1,EV1
     real(realk) :: EB1,CoulombF12B1,ExchangeF12B1,EX1
     real(realk) :: CoulombF12X1,ExchangeF12X1
+    real(realk),pointer :: oofock(:,:)
     type(matrix) :: Ftmp(1),Fcc,Fii
+    logical :: file_exist
     EV1 = 0.0E0_realk
     EB1 = 0.0E0_realk
     EX1 = 0.0E0_realk
     
     call LSTIMER('START ',TS2,TE2,DECinfo%output)
-    IF(DECinfo%NaturalLinearScalingF12TermsV1)THEN
-       
-       Econt(1) = 0.0E0_realk
-       call II_get_CoulombEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
-            & [Dmat],Econt,1,GGemCouOperator)
-       CoulombF12V1 = Econt(1) 
-       Econt(1) = 0.0E0_realk
-       call II_get_exchangeEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
-            & [Dmat],Econt,1,GGemCouOperator)
-       ExchangeF12V1 = Econt(1)       
-       EV1 = -0.25E0_realk*((5.0E0_realk/2.0E0_realk)*CoulombF12V1+ExchangeF12V1)
-       WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(V1,LS) = ',EV1
-    ENDIF
-    
-    !Note X1 can be done in a linear scaling
-    !Ftmp(mu,nu) = sum_i( C(mu,i)*F(i,i)*C(nu,i)) 
-    !giving Ecoulomb = sum_mu,nu,rho,sigma Ftmp(mu,nu) (mu nu|rho sigma) D(rho,sigma)
-    !                + sum_mu,nu,rho,sigma D(mu,nu) (mu nu|rho sigma) Ftmp(rho,sigma)
-    IF(DECinfo%NaturalLinearScalingF12TermsX1)THEN
-       !The double commutator [[T,g],g] term
-       nocc  = tensor_get_dims_idx(MyMolecule%Co,2)
-       nvirt = tensor_get_dims_idx(MyMolecule%Cv,2)
-       noccfull = tensor_get_dims_idx(MyMolecule%Co,2)
-       nbasis = Dmat%nrow
-       IF(associated(MyMolecule%Fij))THEN
-          call mat_init(Ftmp(1),nbasis,nbasis)
-          call BuildFtmpRIMP2F12(MyMolecule%Co%p%p,Dmat%ncol,noccfull,&
-               & MyMolecule%Fij,Ftmp(1)%elms)
-       ELSE
-          ! Mixed AO/AO full MO Fock matrix 
-          call mat_init(Fcc,nbasis,nbasis)
-          call get_AO_Fock(nbasis,nbasis,Fcc,Dmat,MyLsitem,'RRRRC')
-          call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-               & MyMolecule,'ii',Fcc,Fii)
-          call mat_free(Fcc)
-          call mat_init(Ftmp(1),nbasis,nbasis)
-          call BuildFtmpRIMP2F12(MyMolecule%Co%p%p,Dmat%ncol,noccfull,&
-               & Fii%elms,Ftmp(1)%elms)
-          call mat_free(Fii)
+    IF(.NOT.MyMolecule%EF12NLSV1Done)THEN
+       IF(DECinfo%NaturalLinearScalingF12TermsV1)THEN
+          
+          Econt(1) = 0.0E0_realk
+          call II_get_CoulombEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
+               & [Dmat],Econt,1,GGemCouOperator)
+          CoulombF12V1 = Econt(1) 
+          Econt(1) = 0.0E0_realk
+          call II_get_exchangeEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
+               & [Dmat],Econt,1,GGemCouOperator)
+          ExchangeF12V1 = Econt(1)       
+          EV1 = -0.25E0_realk*((5.0E0_realk/2.0E0_realk)*CoulombF12V1+ExchangeF12V1)
+          WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(V1,LS) = ',EV1       
+          !Write the EF12singles to restart file
+          inquire(file='F12MAT.restart',exist=file_exist)
+          IF(file_exist)THEN
+             call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
+             WRITE(funit) EV1
+             call lsclose(funit,'KEEP')
+          ENDIF
        ENDIF
-
-       Econt(1) = 0.0E0_realk
-       call II_get_CoulombEcontF12(DECinfo%output,DECinfo%output,mylsitem%setting,&
-            & [Dmat],Ftmp,Econt,1,GGemQuaOperator)
-       CoulombF12X1 = Econt(1) 
-
-       Econt(1) = 0.0E0_realk
-       call II_get_exchangeEcontF12(DECinfo%output,DECinfo%output,mylsitem%setting,&
-            & [Dmat],Ftmp,Econt,1,GGemQuaOperator)
-       ExchangeF12X1 = -2.0E0_realk*Econt(1)       
-
-       EX1 = -1.0E0_realk*(0.21875E0_realk*CoulombF12X1 + 0.03125E0_realk*ExchangeF12X1)
-       WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(X1,LS) = ',EX1
-       call mat_free(Ftmp(1))
-    ENDIF
-   
-    IF(DECinfo%NaturalLinearScalingF12TermsB1)THEN
-       Econt(1) = 0.0E0_realk
-       call II_get_CoulombEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
-            & [Dmat],Econt,1,GGemGrdOperator)
-       CoulombF12B1 = Econt(1) 
-       Econt(1) = 0.0E0_realk
-       call II_get_exchangeEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
-            & [Dmat],Econt,1,GGemGrdOperator)
-       ExchangeF12B1 = Econt(1)       
-       EB1 = (1.0E0_realk/32.0E0_realk)*((7.0E0_realk/2.0E0_realk)*CoulombF12B1-ExchangeF12B1)
-       WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(B1,LS) = ',EB1
+       MyMolecule%EF12NLSV1 = EV1
     ENDIF
 
-    MyMolecule%EF12NLSB1 = EB1
-    MyMolecule%EF12NLSV1 = EV1
-    MyMolecule%EF12NLSX1 = EX1
+    IF(.NOT.MyMolecule%EF12NLSX1Done)THEN
+       !Note X1 can be done in a linear scaling
+       !Ftmp(mu,nu) = sum_i( C(mu,i)*F(i,i)*C(nu,i)) 
+       !giving Ecoulomb = sum_mu,nu,rho,sigma Ftmp(mu,nu) (mu nu|rho sigma) D(rho,sigma)
+       !                + sum_mu,nu,rho,sigma D(mu,nu) (mu nu|rho sigma) Ftmp(rho,sigma)
+       IF(DECinfo%NaturalLinearScalingF12TermsX1)THEN
+          !The double commutator [[T,g],g] term
+          nocc  = tensor_get_dims_idx(MyMolecule%Co,2)
+          nvirt = tensor_get_dims_idx(MyMolecule%Cv,2)
+          noccfull = tensor_get_dims_idx(MyMolecule%Co,2)
+          nbasis = Dmat%nrow
+          
+          call mem_alloc(oofock,noccfull,noccfull)
+          call tensor_convert(MyMolecule%oofock,oofock)
+          call mat_init(Ftmp(1),nbasis,nbasis)
+          call BuildFtmpRIMP2F12(MyMolecule%Co%p%p,Dmat%ncol,noccfull,&
+               & oofock,Ftmp(1)%elms)
+          call mem_dealloc(oofock)
+          
+          Econt(1) = 0.0E0_realk
+          call II_get_CoulombEcontF12(DECinfo%output,DECinfo%output,mylsitem%setting,&
+               & [Dmat],Ftmp,Econt,1,GGemQuaOperator)
+          CoulombF12X1 = Econt(1) 
+          
+          Econt(1) = 0.0E0_realk
+          call II_get_exchangeEcontF12(DECinfo%output,DECinfo%output,mylsitem%setting,&
+               & [Dmat],Ftmp,Econt,1,GGemQuaOperator)
+          ExchangeF12X1 = -2.0E0_realk*Econt(1)       
+          
+          EX1 = -1.0E0_realk*(0.21875E0_realk*CoulombF12X1 + 0.03125E0_realk*ExchangeF12X1)
+          WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(X1,LS) = ',EX1
+          call mat_free(Ftmp(1))
+          !Write the EF12singles to restart file
+          inquire(file='F12MAT.restart',exist=file_exist)
+          IF(file_exist)THEN
+             call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
+             WRITE(funit) EX1
+             call lsclose(funit,'KEEP')
+          ENDIF
+       ENDIF
+       MyMolecule%EF12NLSX1 = EX1
+    ENDIF
+
+    IF(.NOT.MyMolecule%EF12NLSB1Done)THEN
+       IF(DECinfo%NaturalLinearScalingF12TermsB1)THEN
+          Econt(1) = 0.0E0_realk
+          call II_get_CoulombEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
+               & [Dmat],Econt,1,GGemGrdOperator)
+          CoulombF12B1 = Econt(1) 
+          Econt(1) = 0.0E0_realk
+          call II_get_exchangeEcont(DECinfo%output,DECinfo%output,mylsitem%setting,&
+               & [Dmat],Econt,1,GGemGrdOperator)
+          ExchangeF12B1 = Econt(1)       
+          EB1 = (1.0E0_realk/32.0E0_realk)*((7.0E0_realk/2.0E0_realk)*CoulombF12B1-ExchangeF12B1)
+          WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(B1,LS) = ',EB1
+          
+          !Write the EB1 to restart file
+          inquire(file='F12MAT.restart',exist=file_exist)
+          IF(file_exist)THEN
+             call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
+             WRITE(funit) EB1
+             call lsclose(funit,'KEEP')
+          ENDIF
+       ENDIF
+       MyMolecule%EF12NLSB1 = EB1
+    ENDIF
+
     call LSTIMER('FULL-LS-F12',TS2,TE2,DECinfo%output)
   end subroutine NaturalLinearScalingF12Terms
 

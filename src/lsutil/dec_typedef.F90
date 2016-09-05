@@ -63,7 +63,7 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 34
+  integer, parameter :: ndecenergies = 35
 
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
@@ -986,27 +986,12 @@ module dec_typedef_module
      real(realk),pointer :: CMO_RI(:,:) => null()
 
      !> Occ-Occ Fock matrix in MO basis (change)
-     real(realk), pointer :: Fij(:,:) => null()
+!     real(realk), pointer :: Fij(:,:) => null()
 
      !> AO hJccAO(ncabsAO,ncabsAO)
      real(realk), pointer :: hJccAO(:,:) => null() 
      !> AO KccAO(ncabsAO,ncabsAO)
      real(realk), pointer :: KccAO(:,:) => null() 
-
-     !> Occ-CABS (one-electron + coulomb matrix) in MO basis
-     real(realk), pointer :: hJir(:,:) => null() 
-     !> Cabs ri-Cabs ri exchange matrix in MO basis
-     real(realk), pointer :: Krs(:,:) => null() 
-     !> Cabs ri-Cabs ri Fock matrix in MO basis
-     real(realk), pointer :: Frs(:,:) => null() 
-     !> Virt-Cabs Fock matrix in MO basis
-     real(realk), pointer :: Fac(:,:) => null() 
-     !> Cabs ri-Occ Fock matrix in MO basis  
-     real(realk), pointer :: Frm(:,:) => null()
-     !> Cabs-(Occ+virt) Fock matrix in MO basis
-     real(realk), pointer :: Fcp(:,:) => null()
-     !> Cabs-Cabs  Fock matrix in MO basis
-     !real(realk), pointer :: Fcd(:,:) => null()
      
      integer,pointer :: SubSystemIndex(:) => null()
 
@@ -1031,6 +1016,10 @@ module dec_typedef_module
      real(realk) :: EF12NLSV1
      real(realk) :: EF12NLSB1
      real(realk) :: EF12NLSX1
+     logical     :: EF12singlesDone
+     logical     :: EF12NLSV1Done
+     logical     :: EF12NLSB1Done
+     logical     :: EF12NLSX1Done
   end type fullmolecule
 
 

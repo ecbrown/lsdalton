@@ -1513,9 +1513,9 @@ subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,nca
    !$OMP tmp,ij) SHARED(KVAL,noccpair,nBA,nvirt,Taibj,&
    !$OMP CalphaC,CalphaD,noccfull) REDUCTION(+:EJ,EK)
    DO ij=1,noccpair
-      I=KVAL(1,ij)
-      J=KVAL(2,ij)
       DO b=1,nvirt
+         I=KVAL(1,ij)
+         J=KVAL(2,ij)
          DO a=1,nvirt
             tmp  = 0.0E0_realk
             DO alpha = 1,nBA

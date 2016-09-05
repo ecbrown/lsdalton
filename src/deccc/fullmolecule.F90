@@ -245,6 +245,14 @@ contains
     call LSTIMER('START',tcpu,twall,DECinfo%output)
 
     molecule%EF12singles = 0.0_realk
+    molecule%EF12NLSV1 = 0.0_realk
+    molecule%EF12NLSB1 = 0.0_realk
+    molecule%EF12NLSX1 = 0.0_realk
+    molecule%EF12singlesDone = .FALSE.
+    molecule%EF12NLSV1Done = .FALSE. 
+    molecule%EF12NLSB1Done = .FALSE.
+    molecule%EF12NLSX1Done = .FALSE.
+
     molecule%natoms = get_num_atoms(mylsitem)
     molecule%nelectrons = get_num_electrons(mylsitem)
     molecule%nbasis = get_num_basis_functions(mylsitem)
@@ -930,38 +938,6 @@ contains
        call mem_dealloc(molecule%KccAO)
     end if
  
-    if(associated(molecule%Fij)) then
-       call mem_dealloc(molecule%Fij)
-    end if
- 
-    if(associated(molecule%hJir)) then
-       call mem_dealloc(molecule%hJir)
-    end if
- 
-    if(associated(molecule%Krs)) then
-       call mem_dealloc(molecule%Krs)
-    end if
- 
-    if(associated(molecule%Frs)) then
-       call mem_dealloc(molecule%Frs)
-    end if
- 
-    if(associated(molecule%Fac)) then
-       call mem_dealloc(molecule%Fac)
-    end if
- 
-    if(associated(molecule%Frm)) then
-       call mem_dealloc(molecule%Frm)
-    end if
- 
-    if(associated(molecule%Fcp)) then
-       call mem_dealloc(molecule%Fcp)
-    end if
- 
-!!$    if(associated(molecule%Fcd)) then
-!!$       call mem_dealloc(molecule%Fcd)
-!!$    end if
-
     if(associated(molecule%carmomocc)) then
        call mem_dealloc(molecule%carmomocc)
     end if
@@ -1467,8 +1443,9 @@ contains
      type(lsitem), intent(inout) :: MyLsitem
      type(matrix), intent(in) :: D
      type(matrix) :: CMO_cabs, CMO_std, CMO_ri
-     integer :: nbasis,nocc,nvirt,noccfull,ncabsAO,nocvfull
-     logical :: FullMoleculeCalc
+     integer :: nbasis,nocc,nvirt,noccfull,ncabsAO,nocvfull,funit
+     logical :: FullMoleculeCalc,f12matrices_exist
+     real(realk) :: tcpu,twall
 
      nbasis   = MyMolecule%nbasis
      nocc     = MyMolecule%nocc
@@ -1501,18 +1478,8 @@ contains
        ! print *, "--------------------------"
      end if
 
-     ! Mixed regular/CABS one-electron  and Coulomb matrix (h+J) combination in AO basis
-     call mem_alloc(MyMolecule%hJir,nocc,ncabsAO)    !HACK not RI MO orbitals (AO basis)
-     call mem_alloc(MyMolecule%Krs,ncabsAO,ncabsAO)  !HACK not RI MO orbitals (AO basis)
-     call mem_alloc(MyMolecule%Fac,nvirt,ncabsAO)    !HACK not nvirt,ncabsMO - not CABS MOs
-     call mem_alloc(MyMolecule%Frs,ncabsAO,ncabsAO)  !HACK not RI MO orbitals (AO basis)
-     call mem_alloc(MyMolecule%Frm,ncabsAO,noccfull) !HACK not RI MO orbitals (AO basis)
-     call mem_alloc(MyMolecule%Fcp,ncabsAO,nbasis)   !HACK not ncabsMO,nbasis - not CABS MOs
-     call mem_alloc(MyMolecule%Fij,nocc,nocc)
-     !call mem_alloc(MyMolecule%Fcd,ncabsAO,ncabsAO)
-
      MyMolecule%nCabsAO = ncabsAO
-
+        
      ! KK - quick and ugly fix to get number of CABS MOs for full molecule
      call collect_MO_coeff_in_one_matrix_from_real(nbasis,noccfull,nvirt,MyMolecule%Co%p%p,&
           & MyMolecule%Cv%p%p,CMO_std)
@@ -1525,20 +1492,219 @@ contains
      if(DECinfo%lindep) then
         call remove_linear_dependencies_cabsmo(mylsitem,mymolecule)
      end if
-
+     
      call build_RI_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_ri,Fullmoleculecalc)
      call mat_free(CMO_std)
      call mem_alloc(MyMolecule%CMO_ri,CMO_ri%nrow,CMO_ri%ncol)
      call mat_to_full(CMO_ri,1.0E0_realk,MyMolecule%CMO_ri)
      call mat_free(CMO_ri)
+     
+     ! Mixed regular/CABS one-electron  and Coulomb matrix (h+J) combination in AO basis
+     call mem_alloc(MyMolecule%hJccAO,ncabsAO,ncabsAO)  !HACK not RI MO orbitals (AO basis)
+     call mem_alloc(MyMolecule%KccAO,ncabsAO,ncabsAO)   !HACK not RI MO orbitals (AO basis)
+        
+     inquire(file='F12MAT.restart',exist=f12matrices_exist)
 
-     ! Constructing the F12 MO matrices from F12_routines.F90
-     call get_F12_mixed_MO_Matrices_real(MyLsitem,MyMolecule,D,nbasis,ncabsAO,&
-        & nocc,noccfull,nvirt,MyMolecule%hJir,MyMolecule%Krs,MyMolecule%Frs,&
-        & MyMolecule%Fac,MyMolecule%Fij,MyMolecule%Frm,MyMolecule%Fcp)
+     IF(f12matrices_exist.AND.DECinfo%HFrestart)THEN
+        call read_F12matrices_from_file(nbasis,ncabsAO,nocc,noccfull,nvirt,&
+             & MyMolecule%hJccAO,MyMolecule%KccAO,MyMolecule%EF12singles,&
+             & MyMolecule%EF12NLSV1,MyMolecule%EF12NLSB1,MyMolecule%EF12NLSX1,&
+             & MyMolecule%EF12singlesDone,MyMolecule%EF12NLSV1Done,&
+             & MyMolecule%EF12NLSB1Done,MyMolecule%EF12NLSX1Done)
+
+     ELSE
+        IF(DECinfo%HFrestart)THEN
+           WRITE(DECinfo%output,'(4X,A)')'Warning F12MAT.restart not present'
+        ELSE
+           !overwrite (Delete) file
+           call lsopen(funit,'F12MAT.restart','UNKNOWN','UNFORMATTED')
+           call lsclose(funit,'DELETE')
+        ENDIF
+        ! Constructing the F12 MO matrices from F12_routines.F90
+        call LSTIMER('START',tcpu,twall,DECinfo%output)
+        call get_F12_mixed_MO_Matrices_real(MyLsitem,MyMolecule,D,nbasis,&
+             & ncabsAO,nocc,noccfull,nvirt,MyMolecule%hJccAO,MyMolecule%KccAO)
+        call LSTIMER('get_F12_mixed_MO_Matrices_real',tcpu,twall,DECinfo%output)
+        !Write Matrices to disk
+        call write_F12matrices_from_file(nbasis,ncabsAO,nocc,noccfull,nvirt,&
+             & MyMolecule%hJccAO,MyMolecule%KccAO)
+        MyMolecule%EF12singlesDone = .FALSE.
+        MyMolecule%EF12NLSV1Done = .FALSE.
+        MyMolecule%EF12NLSB1Done = .FALSE.
+        MyMolecule%EF12NLSX1Done = .FALSE.
+     ENDIF
 
   end subroutine molecule_mo_f12
 
+  !> \brief read F12 matrices from file F12MAT.restart
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  subroutine read_F12matrices_from_file(nbasis,ncabsAO,nocc,noccfull,nvirt,&
+       & HJccAO,KccAO,EF12singles,EF12NLSV1,EF12NLSB1,EF12NLSX1,&
+       & EF12singlesDone,EF12NLSV1Done,EF12NLSB1Done,EF12NLSX1Done)
+    implicit none
+    integer :: nbasis,nocc,nvirt,noccfull,ncabsAO
+    real(realk), intent(inout) :: HJccAO(ncabsAO,ncabsAO) !NOT TRANSFORMED  
+    real(realk), intent(inout) :: KccAO(ncabsAO,ncabsAO)  !NOT TRANSFORMED  
+    real(realk), intent(inout) :: EF12singles,EF12NLSV1,EF12NLSB1,EF12NLSX1
+    logical, intent(inout)     :: EF12singlesDone,EF12NLSV1Done,EF12NLSB1Done,EF12NLSX1Done
+    ! 
+    logical :: EndOfFile,OldRunF12singles,OldRunNaturalLinearScalingF12TermsV1
+    logical :: OldRunNaturalLinearScalingF12TermsX1,OldRunNaturalLinearScalingF12TermsB1
+    integer :: funit
+    ! Open density file
+    funit=-1
+    call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED')
+    rewind(funit)
+    call FullMoleculeReadFullMat(funit,HJccAO,ncabsAO,ncabsAO)
+    call FullMoleculeReadFullMat(funit,KccAO,ncabsAO,ncabsAO)
+
+    READ(funit) OldRunF12singles 
+    READ(funit) OldRunNaturalLinearScalingF12TermsV1
+    READ(funit) OldRunNaturalLinearScalingF12TermsX1
+    READ(funit) OldRunNaturalLinearScalingF12TermsB1
+    print*,'OldRunF12singles ',OldRunF12singles 
+    print*,'OldRunNaturalLinearScalingF12TermsV1',OldRunNaturalLinearScalingF12TermsV1
+    print*,'OldRunNaturalLinearScalingF12TermsX1',OldRunNaturalLinearScalingF12TermsX1
+    print*,'OldRunNaturalLinearScalingF12TermsB1',OldRunNaturalLinearScalingF12TermsB1
+
+    EndOfFile = .FALSE.
+
+    IF(OldRunF12singles)THEN
+       print*,'read EF12singles'
+       !Check if EF12singles have already been calculated so that
+       !we can skip the calculation
+       call FullMoleculeReadEnergy(funit,EF12singles,EF12singlesDone,EndOfFile)
+       WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'F12 singles contribution from file:    ',EF12singles       
+       IF(.NOT.DECinfo%F12singles) EF12singles = 0.0E0_realk
+    ELSE
+       EF12singles = 0.0E0_realk
+       EF12singlesDone = .FALSE.
+    ENDIF
+    IF(OldRunNaturalLinearScalingF12TermsV1)THEN
+       IF(.NOT.EndOfFile)THEN
+          call FullMoleculeReadEnergy(funit,EF12NLSV1,EF12NLSV1Done,EndOfFile)
+          WRITE(DECINFO%OUTPUT,'(4X,A)')'NLSF12V1 Energy read from file'
+          WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(V1,LS) = ',EF12NLSV1
+          IF(.NOT.DECinfo%NaturalLinearScalingF12TermsV1) EF12NLSV1 = 0.0E0_realk             
+       ENDIF
+    ELSE
+       EF12NLSV1 = 0.0E0_realk
+       EF12NLSV1Done = .FALSE.
+    ENDIF
+    IF(OldRunNaturalLinearScalingF12TermsX1)THEN
+       IF(.NOT.EndOfFile)THEN
+          call FullMoleculeReadEnergy(funit,EF12NLSX1,EF12NLSX1Done,EndOfFile)
+          WRITE(DECINFO%OUTPUT,'(4X,A)')'NLSF12X1 Energy read from file'
+          WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(X1,LS) = ',EF12NLSX1
+          IF(.NOT.DECinfo%NaturalLinearScalingF12TermsX1) EF12NLSX1 = 0.0E0_realk             
+       ENDIF
+    ELSE
+       EF12NLSX1 = 0.0E0_realk
+       EF12NLSX1Done = .FALSE.
+    ENDIF
+    IF(OldRunNaturalLinearScalingF12TermsB1)THEN
+       IF(.NOT.EndOfFile)THEN
+          call FullMoleculeReadEnergy(funit,EF12NLSB1,EF12NLSB1Done,EndOfFile)
+          WRITE(DECINFO%OUTPUT,'(4X,A)')'NLSF12B1 Energy read from file'
+          WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'NLSF12 Energy contribution: E(B1,LS) = ',EF12NLSB1
+          IF(.NOT.DECinfo%NaturalLinearScalingF12TermsB1) EF12NLSB1 = 0.0E0_realk             
+       ENDIF
+    ELSE
+       EF12NLSB1 = 0.0E0_realk
+       EF12NLSB1Done = .FALSE.
+    ENDIF
+    call lsclose(funit,'KEEP')
+  end subroutine read_F12matrices_from_file
+
+  !> \brief read a energy to avoid recalculation
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  subroutine FullMoleculeReadEnergy(funit,EF12singles,F12singlesDone,EndOfFile)
+    implicit none
+    integer,intent(in) :: funit
+    real(realk), intent(inout) :: EF12singles
+    logical, intent(inout) ::  F12singlesDone,EndOfFile
+    integer :: err
+    EF12singles = 0.0E0_realk
+    read(funit,iostat=err) EF12singles
+    IF(err.EQ.0)THEN
+       !F12 singles energy read from file
+       F12singlesDone = .TRUE.
+    ELSE
+       !Found end of file without reading F12 singles
+       F12singlesDone = .FALSE.
+       IF(err.LT.0)EndOfFile = .TRUE.
+    ENDIF
+  end subroutine FullMoleculeReadEnergy
+
+  !> \brief do the actual reading of a matrix 
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  subroutine FullMoleculeReadFullMat(funit,MATRIXFULL,ndim1,ndim2)
+    implicit none
+    integer,intent(in) :: funit,ndim1,ndim2
+    real(realk), intent(inout) :: MATRIXFULL(ndim1,ndim2)  
+    !
+    integer :: dim1,dim2
+    integer(kind=long) :: longdim1,longdim2
+    
+    !always written using kind=8
+    READ(funit) longdim1,longdim2 !dens.restart always written using kind=8
+    dim1 = int(longdim1)
+    dim2 = int(longdim2)
+    ! Sanity check
+    if( (dim1/=ndim1) .or. (dim2/=ndim2) ) then
+       print *, 'ReadFullMat Dim of Mat   :',ndim1,ndim2
+       print *, 'ReadFullMat Dim from disk:',dim1,dim2
+       call lsquit('ReadFullMat: Error in density dimensions!',-1)
+    end if
+    ! Read elements
+    read(funit) MATRIXFULL
+  end subroutine FullMoleculeReadFullMat
+
+  !> \brief read F12 matrices from file F12MAT.restart
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  subroutine write_F12matrices_from_file(nbasis,ncabsAO,nocc,noccfull,nvirt,&
+       & HJccAO,KccAO)
+    implicit none
+    integer :: nbasis,nocc,nvirt,noccfull,ncabsAO
+    real(realk), intent(inout) :: HJccAO(ncabsAO,ncabsAO) !ONLY HALF TRANSFORMED
+    real(realk), intent(inout) :: KccAO(ncabsAO,ncabsAO)  !ONLY HALF TRANSFORMED
+    ! 
+    integer :: funit,dim1,dim2
+    integer(kind=long) :: longdim1,longdim2
+    logical :: DoMPIIO
+    character(len=30) :: filename
+    ! Open density file
+    funit=-1
+    call lsopen(funit,'F12MAT.restart','UNKNOWN','UNFORMATTED')
+    call FullMoleculeWriteFullMat(funit,HJccAO,ncabsAO,ncabsAO)
+    call FullMoleculeWriteFullMat(funit,KccAO,ncabsAO,ncabsAO)
+    WRITE(funit) DECinfo%F12singles 
+    WRITE(funit) DECinfo%NaturalLinearScalingF12TermsV1 
+    WRITE(funit) DECinfo%NaturalLinearScalingF12TermsX1 
+    WRITE(funit) DECinfo%NaturalLinearScalingF12TermsB1 
+    call lsclose(funit,'KEEP')
+  end subroutine write_F12matrices_from_file
+
+  !> \brief do the actual reading of a matrix 
+  !> \author Thomas Kjaergaard
+  !> \date 2016
+  subroutine FullMoleculeWriteFullMat(funit,MATRIXFULL,ndim1,ndim2)
+    implicit none
+    integer,intent(in) :: funit,ndim1,ndim2
+    real(realk), intent(inout) :: MATRIXFULL(ndim1,ndim2)  
+    !
+    integer(kind=long) :: longdim1,longdim2   
+    longdim1 = ndim1
+    longdim2 = ndim2
+    !always write using kind=8
+    WRITE(funit) longdim1,longdim2 
+    !Write elements
+    write(funit) MATRIXFULL
+  end subroutine FullMoleculeWriteFullMat
 
   !> \brief Calculate how much memory is used for the fullmolecule type (in GB).
   !> Only two-dimensional arrays are considered and memory for

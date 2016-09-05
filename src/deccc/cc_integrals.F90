@@ -724,8 +724,6 @@ contains
   !> \author S Reine
   !> \date May 2012
   subroutine get_AO_hJ(nbasis,ncabs,hJ,D,MyLsitem,intSpec)
-
-
     implicit none
     !> Number of basis functions
     integer,intent(in) :: nbasis,ncabs
@@ -743,7 +741,6 @@ contains
     integer :: ndim(4),i,AO(4),Oper,ndmat
     TYPE(Matrix) :: h,Jarr(1)
     character(1) :: intSpecConvert(5)
-
     ndmat=1    
 
     intSpecConvert(1) = intSpec(1:1)

@@ -2272,8 +2272,8 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
       call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.false.)
       ! call the RHS with the t1 transformed fock matrix instead
-      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1fock,yo,xv,p6, &
-         & p7,p8,excit)
+      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,&
+           & mylsitem,local,frag,t1fock,yo,xv,p6,p7,p8,excit)
 
       call tensor_free(xv)
       call tensor_free(yo)
@@ -2361,7 +2361,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
    logical, intent(in) :: local
    type(tensor), intent(in), optional :: t1fock
    type(tensor), intent(in), optional :: yo, xv
-   type(decfrag),intent(inout), optional :: Myfragment
+   type(decfrag),intent(inout) :: Myfragment
    type(tensor), intent(inout), optional :: t1, tbar1, r1
    real(realk), intent(in), optional :: excit
    real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
