@@ -57,7 +57,7 @@ contains
 subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCEPRINT,&
      & CollaborateWithSlaves,Cvirt,nvirt,Cocc,nocc,mynum,numnodes,Calpha,&
      & NBA,AlphaBetaDecomp,AlphaBetaDecompCreate,intspec,use_bg_buf,&
-     & TensorTiling3C)
+     & TensorTiling3C,noMOtransVirt)
   implicit none
 !> The LSitem that contains info about Basis, Molecule, etc. 
   type(lsitem), intent(inout) :: mylsitem
@@ -75,6 +75,9 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   logical,intent(in) :: FORCEPRINT
 !> are the local slaves ? 
   logical,intent(in) :: CollaborateWithSlaves
+!> Does not perform the transformation with Cvirt(nbasis1,nvirt) so Calpha(nba,nbasis1,nocc) 
+  !please use a dummy variable Cvirt(nbasis1,nvirt) with nvirt=nbasis1
+  logical,intent(in) :: noMOtransVirt
 !> The transformation matrices
   real(realk),intent(in) :: Cvirt(nbasis1,nvirt),Cocc(nbasis2,nocc)
 !> The 2. dimensions of the transformation matrices Cvirt(nbasis1,nvirt)
@@ -562,7 +565,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   call II_get_RI_AlphaCD_3CenterIntFullOnAllNN(DECinfo%output,DECinfo%output,&
        & AlphaCD3,mylsitem%setting,nbasisAux,nbasis1,nbasis2,intspec(1:4),MaxNaux,&
        & nvirt,nocc,.TRUE.,Cvirt,Cocc,nthreads,dim1,GindexToLocal,DECinfo%PL,&
-       & DECinfo%MemDebugPrint,use_bg_buf)
+       & DECinfo%MemDebugPrint,noMOtransVirt,use_bg_buf)
 
   IF(DECinfo%FullAuxAtomicExtent)THEN
      mylsitem%SETTING%MOLECULE(1)%p => molecule1
@@ -3019,7 +3022,6 @@ subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,creat
    end if
 
 end subroutine get_batch_of_Calpha_MO
-
 
 !> \brief Builds the MO transformed 3 center integral (Paux| a i)
 !> This is a non MPI code so that is can be called by slaves and master independently

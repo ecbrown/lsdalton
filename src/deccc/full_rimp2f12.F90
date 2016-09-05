@@ -147,7 +147,7 @@ contains
     real(realk),pointer :: CalphaRcabsMO(:),CalphaGcabsAO(:),CalphaX(:),CalphaP(:)
     real(realk),pointer :: CalphaGcabsMO(:),CalphaXcabsAO(:), CalphACcabsT(:), CalphaCoccT(:)
     real(realk),pointer :: UmatTmp(:,:)
-    real(realk),pointer :: CalphaTmp(:),EpsOcc(:),EpsVirt(:),CalphaTmp2(:)
+    real(realk),pointer :: CalphaTmp(:),EpsOcc(:),EpsVirt(:),CalphaTmp2(:),Identity(:,:)
     real(realk),pointer :: Cfull(:,:),ABdecompR(:),ABdecompG(:),ABdecompC(:),ABdecompTvirt(:)
     real(realk),pointer :: ABdecompF(:),Umat(:,:),Rtilde(:,:),ABdecompX(:)
     real(realk),pointer :: CalphaMPI(:),CalphaMPI2(:)
@@ -159,7 +159,7 @@ contains
     !========================================================
 
     integer :: offset, noccfull, nocv,AuxMPIstartMy,iAuxMPIextraMy,AuxMPIstartMPI,iAuxMPIextraMPI
-    integer :: offsetI,offsetJ,noccpair
+    integer :: offsetI,offsetJ,noccpair,MetricOper
     integer,pointer :: nAuxMPI(:),Kval(:,:),Kvalnoperm(:,:)
     real(realk),pointer :: gmo(:,:,:,:)
     real(realk),pointer :: gao(:,:,:,:)
@@ -168,9 +168,10 @@ contains
     real(realk),pointer :: Co(:,:)
     real(realk),pointer :: Cv(:,:)
     integer,parameter :: nTerms = 30
-    logical :: ComputeTerm(nTerms),ForcePrintRI
+    logical :: ComputeTerm(nTerms),ForcePrintRI,NOMOTRANSVIRT
     logical :: bg,TensorTiling3C,do1122,doX2,doX3X4,DoPrint,DoCCSD
     real(realk) :: RestartBuffer(nTerms)
+    integer(kind=long) :: maxelements
 #ifdef VAR_MPI
     real(realk) :: lsmpibufferRIF12(nTerms)
     lsmpibufferRIF12=0.0E0_realk
@@ -178,6 +179,7 @@ contains
     if(MyMolecule%mem_distributed)then
        call lsquit("ERROR(full_canonical_rimp2_f12): does not work with PDM type fullmolecule",-1)
     endif
+    NOMOTRANSVIRT = .FALSE.
     DoCCSD = present(ccsd_Taibj)
     do1122 = .FALSE.
     doX2 = .FALSE.
@@ -444,7 +446,7 @@ contains
           !Unique: CalphaF(NBA,nocc,nocc)
           call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINTRI, &
                & wakeslaves,Co,nocc,Co,nocc,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
-               & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
+               & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
           call LSTIMER('FULLRIMP2 F12:CalphaF',TS2,TE2,DECinfo%output,ForcePrint)
           ABdecompCreateF = .FALSE.         
           call F12RIUTILSingle(NBA,nocc,nocc,CalphaF,KVAL,noccpair,EJ,EK)
@@ -498,7 +500,7 @@ contains
           call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
                & FORCEPRINTRI,wakeslaves,Co,nocc,Co,nocc,&
                & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,&
-               & intspec,use_bg_buf,TensorTiling3C)
+               & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
           call LSTIMER('FULLRIMP2 F12:CalphaX',TS2,TE2,DECinfo%output,ForcePrint)
           ABdecompCreateX = .FALSE.
 
@@ -557,8 +559,38 @@ contains
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,Cfull,nocv,Co,nocc,&
             & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
-            & use_bg_buf,TensorTiling3C)
+            & use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+
        call LSTIMER('FULLRIMP2 F12:CalphaR',TS2,TE2,DECinfo%output,ForcePrint)
+
+!       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+!       intspec(2) = 'C' !CABS AO basis function on center 3
+!       intspec(3) = 'R' !Regular AO basis function on center 4
+!       intspec(4) = 'C' !Regular Coulomb operator 1/r12
+!       intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
+!       NOMOTRANSVIRT = .TRUE.
+!       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+!            & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
+!            & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
+!            & use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+!       NOMOTRANSVIRT = .FALSE.
+!       !extract CalphaTmp(NBA,nbasis,nocc) = CalphaRcabsAO(1:NBA,1:basis,1:nocc) 
+!       nsize = NBA*nbasis*nocc
+!       call mem_alloc(CalphaTmp,nsize)
+!       call extractSub3dim(CalphaR,nBA,ncabsAO,nocc,CalphaTmp,nBA,nbasis,nocc,1,NBA,1,nbasis,1,nocc)
+!       call mem_dealloc(CalphaR)
+!       nsize = NBA*nocv*nocc
+!       call mem_alloc(CalphaR,nsize)
+!       !Transform Regular AO to MO index
+!       M = NBA    !Rows of Output Matrix  
+!       N = nocv   !Columns of Output Matrix 
+!       K = nbasis !summation dimension 
+!       do I=1,nocc
+!          offsetI = 1+(I-1)*NBA*nocv
+!          offsetJ = 1+(I-1)*NBA*nbasis
+!          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp(offsetJ),M,Cfull,K,0.0E0_realk,CalphaR(offsetI),M) 
+!       enddo
+!       call mem_dealloc(CalphaTmp)
        ABdecompCreateR = .FALSE.
     ENDIF
 
@@ -600,6 +632,9 @@ contains
           !==============================================================
 
           !Calculate the Fitting Coefficients (alpha|[[T,g],g]|ij) 
+          intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+          intspec(2) = 'R' !Regular AO basis function on center 3
+          intspec(3) = 'R' !Regular AO basis function on center 4
           intspec(4) = 'D' !The double commutator [[T,g],g] 
           intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
           !Build the R coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
@@ -607,7 +642,7 @@ contains
           call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
                & FORCEPRINTRI,wakeslaves,Co,nocc,Co,nocc,&
                & mynum,numnodesstd,CalphaD,NBA,ABdecompR,ABdecompCreateR,&
-               & intspec,use_bg_buf,TensorTiling3C)
+               & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
           call LSTIMER('FULLRIMP2 F12:CalphaD',TS2,TE2,DECinfo%output,ForcePrint)
           ABdecompCreateR=.FALSE.
 
@@ -667,26 +702,29 @@ contains
        IF(DECinfo%NaturalLinearScalingF12TermsX1.OR..NOT.associated(CalphaX))THEN
           !Create CalphaX because this have not been made yet
           !Calculate the Fitting Coefficients (alpha|g^2|ij) 
+          intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+          intspec(2) = 'R' !Regular AO basis function on center 3
+          intspec(3) = 'R' !Regular AO basis function on center 4
           intspec(4) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
           intspec(5) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
           !Unique: CalphaX(NBA,nocc,nocc) IF(NaturalLinearScalingF12TermsX1)
           call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
                & FORCEPRINTRI,wakeslaves,Co,nocc,Co,nocc,&
                & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,&
-               & intspec,use_bg_buf,TensorTiling3C)
+               & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
           call LSTIMER('FULLRIMP2 F12:CalphaX',TS2,TE2,DECinfo%output,ForcePrint)
           ABdecompCreateX = .FALSE.
        ENDIF
        intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-       intspec(2) = 'C' !CABS AO basis function on center 4
-       intspec(3) = 'R' !Regular AO basis function on center 3
+       intspec(2) = 'C' !CABS AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
        intspec(4) = '2' !The f12 Operator
        intspec(5) = '2' !The f12 Operator
        !Unique: CalphaXcabsAO(NBA,ncabsAO,nocc) 
        call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
             & mynum,numnodesstd,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaXcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateX = .FALSE.
        call F12UTIL_B2B3(nBA,CalphaXcabsAO,ncabsAO,nocc,CalphaX,nocc,nocc,&
@@ -743,7 +781,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,Cfull,nocv,Co,nocc,&
             & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaG',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateG = .FALSE.
     ENDIF
@@ -808,7 +846,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,MyMolecule%CMO_CABS,ncabsMO,Co,nocc,& 
             & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaGcabsMO',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateG = .FALSE.
     ENDIF
@@ -895,7 +933,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,MyMolecule%CMO_CABS,ncabsMO,Co,nocc,& 
             & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaRcabsMO',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateR = .FALSE.
 
@@ -1086,7 +1124,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
             & mynum,numnodesstd,CalphaGcabsAO,NBA,ABdecompG,&
-            & ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+            & ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaGcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateG = .FALSE.
     ENDIF
@@ -1384,7 +1422,7 @@ contains
        !CCSDF12 FittingCoef (D|F|RR) CalphaF
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,FORCEPRINTRI, &
             & wakeslaves,Co,nocc,Cfull,nocv,mynum,numnodesstd,CalphaF,NBA,ABdecompF,&
-            & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
+            & ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaFccsd',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateF = .FALSE.
        !N^5 scaling term
@@ -1427,7 +1465,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,Cfull,nocv,Cfull,nocv,&
             & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaRccsd',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateR = .FALSE.
 
@@ -1437,7 +1475,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,Co,nocc,Cfull,nocv,&
             & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaGccsd',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateG = .FALSE.
 
@@ -1486,7 +1524,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,Cfull,nocv,MyMolecule%CMO_CABS,ncabsMO,&
             & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaRcabsMOccsd',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateR = .FALSE.
 
@@ -1499,7 +1537,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,nbasis,ncabsAO,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,Co,nocc,MyMolecule%CMO_CABS,ncabsMO,& 
             & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
-            & intspec,use_bg_buf,TensorTiling3C)
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('FULLRIMP2 F12:CalphaGcabsMOccsd',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateG = .FALSE.
 

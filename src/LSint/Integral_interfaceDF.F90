@@ -3125,17 +3125,17 @@ END SUBROUTINE II_get_RI_AlphaCD_3CenterInt2
 !> \date 2015
 SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      & SETTING,nAux,n1,n2,intspec,MaxnAux,nMO1,nMO2,AOtoMO,C1,C2,nthreads,dim1,&
-     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,use_bg_bufInput)
+     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,noMOtransVirt,use_bg_bufInput)
   IMPLICIT NONE
   Integer,intent(in)     :: LUPRI,LUERR,n1,n2,nAux,MaxnAux,nthreads
   integer,intent(in)     :: nMO1,nMO2,dim1,DECPRINTLEVEL
   REAL(REALK),pointer    :: FullAlphaCD(:) !dim1,nMO1,nMO2
   TYPE(LSSETTING),intent(inout) :: SETTING
   character,intent(in)  :: intspec(4)
-  logical,intent(in) :: AOtoMO,MemDebugPrint
+  logical,intent(in) :: AOtoMO,MemDebugPrint,noMOtransVirt
   real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2)  
   integer,intent(in) :: GindexToLocal(nAux)
-  logical,optional :: use_bg_bufInput
+  logical,intent(in) :: use_bg_bufInput
   !
   real(realk) :: TSTART,TEND
   real(realk),pointer :: TmpAlphaCD(:),w0(:)
@@ -3144,8 +3144,9 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   integer :: ao(3),dims(3),GlobalToLocal(nAux)
   integer(kind=8) :: n8,w0size,w1size
   type(C_PTR) :: cpointer
-  use_bg_buf = .FALSE.
-  IF(present(use_bg_bufInput)) use_bg_buf = use_bg_bufInput
+!  use_bg_buf = .FALSE.
+!  IF(present(use_bg_bufInput)) use_bg_buf = use_bg_bufInput 
+  use_bg_buf = use_bg_bufInput
   call nullThermiteIntTransform()
   call InitThermiteIntTransform1(GindexToLocal,nAux) 
 
@@ -3188,7 +3189,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         call mem_alloc(FullAlphaCD,w1size,'IIDF3C:FullAlphaCD')
      ENDIF
 
-     call InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,dim1,MaxN,nthreads) !full
+     call InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,dim1,MaxN,nthreads,noMOtransVirt) !full
      call initIntegralOutputDims(setting%Output,MaxN,1,n1,n2,nthreads)
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A,F13.5,A)')&
           & '3 center RI: Allocating 5dim Buffer',MaxN*n1*n2*8E-9_realk,&
@@ -3314,10 +3315,10 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            IF(MemDebugPrint)call stats_globalmem(6)
            call mem_alloc(TmpAlphaCD,n8,'IIDF3C:TmpAlphaCD')
         ENDIF
-        call dgemm('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,0.0E0_realk,TmpAlphaCD,M)
 
-!        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
-!        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
+        call dgemm('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,0.0E0_realk,TmpAlphaCD,M)
+        !        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
+        !        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
         w1size = dim1*(nMO1*i8)*nMO2
         IF(use_bg_buf)THEN
            !do nothing
@@ -3328,9 +3329,11 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            IF(MemDebugPrint)call stats_globalmem(6)
            call mem_alloc(FullAlphaCD,w1size,'IIDF3C:FullAlphaCD4')
         ENDIF
-
-        call DF3centerTrans4(nMO1,nMO2,n1,dim1,C1,TmpAlphaCD,FullAlphaCD(1:w1size))
-
+        IF(noMOtransVirt)THEN
+           call dcopy(nMO1*nMO2*dim1,TmpAlphaCD,1,FullAlphaCD,1)
+        ELSE
+           call DF3centerTrans4(nMO1,nMO2,n1,dim1,C1,TmpAlphaCD,FullAlphaCD(1:w1size))
+        ENDIF
         IF(use_bg_buf)THEN
            IF(MemDebugPrint)print*,'BG: Before dealloc TmpAlphaCD of size=',n8
            IF(MemDebugPrint)call printBGinfo()

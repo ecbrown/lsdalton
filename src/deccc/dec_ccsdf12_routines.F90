@@ -140,7 +140,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    integer :: nAtoms,naux,natomsAux,MinAuxBatch
    !> Special treatment of Aux
    integer(kind=long) :: nsize,nsize1,nsize2,nsize3
-   logical :: ChangedDefault
+   logical :: ChangedDefault,NOMOTRANSVIRT
    integer :: oldAOdfAux, oldAORegular, nbasis2
 
    !> Number of Auxilliary Basis functions
@@ -154,6 +154,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    !Pointer workaround
    logical :: TensorTiling3C
    lupri = DECinfo%output
+   NOMOTRANSVIRT = .FALSE.
 #ifdef VAR_MPI
     master= (infpar%lg_mynum == infpar%master)
     mynum = infpar%lg_mynum
@@ -353,8 +354,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_Cabs,ncabsMO, &
-   & mynum,numnodes,CalphaGic,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_Cabs,ncabsMO, &
+        & mynum,numnodes,CalphaGic,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateG = .FALSE.
    call mem_dealloc(ABdecompG)
 
@@ -366,8 +368,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS, &
-   & mynum,numnodes,CalphaGia,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS, &
+        & mynum,numnodes,CalphaGia,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateG = .FALSE.  
    call mem_dealloc(ABdecompG)
 
@@ -382,8 +385,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOStot,noccAOStot,&
-       & mynum,numnodes,CalphaCii,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOStot,noccAOStot,&
+         & mynum,numnodes,CalphaCii,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -395,8 +399,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_cabs,ncabsMO,&
-       & mynum,numnodes,CalphaCic,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CMO_cabs,ncabsMO,&
+         & mynum,numnodes,CalphaCic,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -409,8 +414,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_Cabs,ncabsMO, &
-   & mynum,numnodes,CalphaGkc,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_Cabs,ncabsMO, &
+        & mynum,numnodes,CalphaGkc,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateG = .FALSE.
    call mem_dealloc(ABdecompG)
 
@@ -422,8 +428,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoEOS,noccEOS,&
-       & mynum,numnodes,CalphaCki,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoEOS,noccEOS,&
+         & mynum,numnodes,CalphaCki,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         &TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -435,8 +442,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_cabs,ncabsMO,&
-       & mynum,numnodes,CalphaCkc,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_cabs,ncabsMO,&
+         & mynum,numnodes,CalphaCkc,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -470,16 +478,18 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'F' !The Gaussian geminal operator g
     intspec(5) = 'F' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoEOS,noccEOS, &
-       & mynum,numnodes,CalphaFii,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoEOS,noccEOS, &
+         & mynum,numnodes,CalphaFii,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateF = .FALSE.          
     call mem_dealloc(ABdecompF)
 
     call mem_alloc(ABdecompF,nAux,nAux)
     ABdecompCreateF = .TRUE.
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS, &
-       & mynum,numnodes,CalphaFia,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CvAOS,nvirtAOS, &
+         & mynum,numnodes,CalphaFia,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateF = .FALSE.          
     call mem_dealloc(ABdecompF)
     
@@ -500,16 +510,18 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'C' !The Gaussian geminal operator g
     intspec(5) = 'C' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,Cfull,nocvAOS, &
-       & mynum,numnodes,CalphaCap,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,Cfull,nocvAOS, &
+         & mynum,numnodes,CalphaCap,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.          
     call mem_dealloc(ABdecompC)
 
     call mem_alloc(ABdecompC,nAux,nAux)
     ABdecompCreateC = .TRUE.
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS, &
-       & mynum,numnodes,CalphaCip,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS, &
+         & mynum,numnodes,CalphaCip,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.          
     call mem_dealloc(ABdecompC)
 
@@ -521,8 +533,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'G' !The Gaussian geminal operator g
     intspec(5) = 'G' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS, &
-       & mynum,numnodes,CalphaGip,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,Cfull,nocvAOS, &
+         & mynum,numnodes,CalphaGip,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 
@@ -545,8 +558,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'C' !The Gaussian geminal operator g
    intspec(5) = 'C' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
-   & mynum,numnodes,CalphaCai,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
+        & mynum,numnodes,CalphaCai,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateC = .FALSE.          
    call mem_dealloc(ABdecompC)
 
@@ -559,8 +573,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'G' !The Gaussian geminal operator g
     intspec(5) = 'G' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOStot,noccAOStot, &
-       & mynum,numnodes,CalphaGii,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoEOS,noccEOS,CoAOStot,noccAOStot, &
+         & mynum,numnodes,CalphaGii,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 
@@ -584,8 +599,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'C' !The Gaussian geminal operator g
    intspec(5) = 'C' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CMO_CABS,ncabsMO, &
-   & mynum,numnodes,CalphaCac,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CMO_CABS,ncabsMO, &
+        & mynum,numnodes,CalphaCac,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateC = .FALSE.          
    call mem_dealloc(ABdecompC)
 
@@ -659,8 +675,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CvAOS,nvirtAOS, &
-   & mynum,numnodes,CalphaGka,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CvAOS,nvirtAOS, &
+        & mynum,numnodes,CalphaGka,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateG = .FALSE.  
    call mem_dealloc(ABdecompG)
 
@@ -672,8 +689,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_Cabs,ncabsMO, &
-   & mynum,numnodes,CalphaGkc,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_Cabs,ncabsMO, &
+        & mynum,numnodes,CalphaGkc,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateG = .FALSE.
    call mem_dealloc(ABdecompG)
 
@@ -685,8 +703,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoEOS,noccEOS,&
-       & mynum,numnodes,CalphaCki,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CoEOS,noccEOS,&
+         & mynum,numnodes,CalphaCki,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -699,7 +718,8 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
        & FORCEPRINT,wakeslaves,CoAOStot,noccAOStot,CMO_cabs,ncabsMO,&
-       & mynum,numnodes,CalphaCkc,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+       & mynum,numnodes,CalphaCkc,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+       & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -862,9 +882,10 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    
    !Pointer workaround
    real(realk),pointer :: h(:), t2p(:,:,:,:), t1p(:,:)
-   logical :: TensorTiling3C
+   logical :: TensorTiling3C,NOMOTRANSVIRT
    
    lupri = decinfo%output
+   NOMOTRANSVIRT = .FALSE.
 #ifdef VAR_MPI
    master= (infpar%lg_mynum == infpar%master)
    mynum = infpar%lg_mynum
@@ -1013,8 +1034,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CMO_Cabs,ncabsMO, &
-   & mynum,numnodes,CalphaGic,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CMO_Cabs,ncabsMO, &
+        & mynum,numnodes,CalphaGic,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateG = .FALSE.
    call mem_dealloc(ABdecompG)
 
@@ -1033,8 +1055,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    intspec(4) = 'G' !The Gaussian geminal operator g
    intspec(5) = 'G' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CvAOS,nvirtAOS, &
-   & mynum,numnodes,CalphaGia,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CvAOS,nvirtAOS, &
+        & mynum,numnodes,CalphaGia,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateG = .FALSE.  
    call mem_dealloc(ABdecompG)
 
@@ -1055,8 +1078,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(4) = 'C' 
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
-       & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CoAOStot,noccAOStot,&
-       & mynum,numnodes,CalphaCii,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CoAOStot,noccAOStot,&
+         & mynum,numnodes,CalphaCii,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -1069,7 +1093,8 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(5) = 'C' 
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
        & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CMO_cabs,ncabsMO,&
-       & mynum,numnodes,CalphaCic,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+       & mynum,numnodes,CalphaCic,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+       & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.         
     call mem_dealloc(ABdecompC)
 
@@ -1096,7 +1121,8 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(5) = 'F' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
        & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CoAOS,noccAOS, &
-       & mynum,numnodes,CalphaFii,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
+       & mynum,numnodes,CalphaFii,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,&
+       & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateF = .FALSE.          
     call mem_dealloc(ABdecompF)
 
@@ -1104,7 +1130,8 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     ABdecompCreateF = .TRUE.
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
        & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CvAOS,nvirtAOS, &
-       & mynum,numnodes,CalphaFia,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,TensorTiling3C)
+       & mynum,numnodes,CalphaFia,NBA,ABdecompF,ABdecompCreateF,intspec,use_bg_buf,&
+       & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateF = .FALSE.          
     call mem_dealloc(ABdecompF)
     
@@ -1125,15 +1152,17 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(5) = 'C' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
        & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,Cfull,nocvAOS, &
-       & mynum,numnodes,CalphaCap,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+       & mynum,numnodes,CalphaCap,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+       & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.          
     call mem_dealloc(ABdecompC)
 
     call mem_alloc(ABdecompC,nAux,nAux)
     ABdecompCreateC = .TRUE.
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoAOS,noccAOS,Cfull,nocvAOS, &
-       & mynum,numnodes,CalphaCip,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoAOS,noccAOS,Cfull,nocvAOS, &
+         & mynum,numnodes,CalphaCip,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateC = .FALSE.          
     call mem_dealloc(ABdecompC)
 
@@ -1145,8 +1174,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(4) = 'G' !The Gaussian geminal operator g
     intspec(5) = 'G' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoAOS,noccAOS,Cfull,nocvAOS, &
-       & mynum,numnodes,CalphaGip,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoAOS,noccAOS,Cfull,nocvAOS, &
+         & mynum,numnodes,CalphaGip,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 
@@ -1168,8 +1198,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
    intspec(4) = 'C' !The Gaussian geminal operator g
    intspec(5) = 'C' !The Gaussian geminal operator g
    call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-   & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
-   & mynum,numnodes,CalphaCai,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,TensorTiling3C)
+        & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
+        & mynum,numnodes,CalphaCai,NBA,ABdecompC,ABdecompCreateC,intspec,use_bg_buf,&
+        & TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreateC = .FALSE.          
    call mem_dealloc(ABdecompC)
 
@@ -1182,8 +1213,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(4) = 'G' !The Gaussian geminal operator g
     intspec(5) = 'G' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CoAOStot,noccAOStot, &
-       & mynum,numnodes,CalphaGii,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CoAOS,noccAOS,CoAOStot,noccAOStot, &
+         & mynum,numnodes,CalphaGii,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 
@@ -1197,8 +1229,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(4) = 'C' !The Gaussian geminal operator g
     intspec(5) = 'C' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
-       & mynum,numnodes,CalphaCam,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CoAOStot,noccAOStot, &
+         & mynum,numnodes,CalphaCam,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 
@@ -1212,8 +1245,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
     intspec(4) = 'C' !The Gaussian geminal operator g
     intspec(5) = 'C' !The Gaussian geminal operator g
     call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,ncabsAO,nAux,LUPRI, &
-       & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CMO_cabs,ncabsMO, &
-       & mynum,numnodes,CalphaCac,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C)
+         & FORCEPRINT,wakeslaves,CvAOS,nvirtAOS,CMO_cabs,ncabsMO, &
+         & mynum,numnodes,CalphaCac,NBA,ABdecompG,ABdecompCreateG,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
     ABdecompCreateG = .FALSE.          
     call mem_dealloc(ABdecompG)
 

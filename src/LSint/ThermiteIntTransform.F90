@@ -7,7 +7,7 @@ use ls_util
 !!
 use infpar_module
 private
-logical,save :: DoThermiteIntTransform
+logical,save :: DoThermiteIntTransform,DoThermiteIntTransformMOtrans1
 integer,save :: nT1,nTMO1,nT2,nTMO2,nTA,nTMaxN,TITThreadID,nTITthreads
 real(realk),save,pointer :: TCMO1(:,:)
 real(realk),save,pointer :: TCMO2(:,:)
@@ -48,11 +48,12 @@ do I=1,nAux
 enddo
 end subroutine InitThermiteIntTransform1
 
-subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads)
+subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads,noMOtransVirt)
   implicit none
   integer,intent(in) :: n1,nMO1,n2,nMO2,nA,MaxN,nthreads
   real(realk),target :: C1(n1,nMO1),C2(n2,nMO2)
-  
+  logical :: noMOtransVirt
+
   nTA = nA
   nTMaxN = MaxN
   nT1 = n1
@@ -61,6 +62,7 @@ subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads)
   nTMO2 = nMO2
   TCMO1 => C1
   TCMO2 => C2
+  DoThermiteIntTransformMOtrans1 = .NOT.noMOtransVirt
 !  call mem_alloc(TCMO1,nT1,nTMO1)
 !  call mem_alloc(TCMO2,nT2,nTMO2)
 !  call dcopy(nT1*nTMO1,C1,1,TCMO1,1)
@@ -131,7 +133,11 @@ call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray(1,1,1,TITThreadID),M,TCMO2,&
      & K,0.0E0_realk,TmpAlphaCD,M)
 #endif
 !TmpAlphaCD(nTMaxN*nT1,nTMO2)
-call DF3centerTrans2(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD)
+IF(DoThermiteIntTransformMOtrans1)THEN
+   call DF3centerTrans2(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD)
+ELSE
+   call DF3centerCopy2(nTMO1,nTMO2,nT1,nTMaxN,nTA,TmpAlphaCD,FullAlphaCD)
+ENDIF
 !$OMP END CRITICAL (AOtoMOInternal)
 iLocalTIT(TITThreadID) = 0
 iLocalTIT2(TITThreadID) = 0
@@ -168,6 +174,28 @@ subroutine DF3centerTrans2(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullAlph
   enddo
 end subroutine DF3centerTrans2
 
+subroutine DF3centerCopy2(nvirt,nocc,nbast,nAuxA,nAFull,AlphaCD2,FullAlphaCD)
+  implicit none
+  integer,intent(in) :: nvirt,nocc,nbast,nAuxA,nAFull
+  real(realk),intent(in) :: AlphaCD2(nAuxA,nBast,nocc)
+  real(realk),intent(inout) :: FullAlphaCD(nAFull,nvirt,nocc)
+  !
+  integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A
+  real(realk) :: TMP
+#ifdef VAR_LSDEBUG
+  IF(nBast.NE.nvirt)call lsquit('nBast.NE.nvirt DF3centerCopy2',-1)
+#endif
+! NO OpenMP parallelization because this is called from a OpenMP parallized part
+  do IDIAG = 1,nocc
+     do ADIAG = 1,nvirt
+        do ALPHAAUX = 1,iLocalTIT2(TITThreadID)
+           A = TOrbToFull(ALPHAAUX,TITThreadID)
+           FullAlphaCD(A,ADIAG,IDIAG) = AlphaCD2(ALPHAAUX,ADIAG,IDIAG)
+        enddo
+     enddo
+  enddo
+end subroutine DF3centerCopy2
+
 !TmpArray is batch of  AO integrals. FullAlphaCD is used to allocate MO integrals
 subroutine ThermiteIntTransform_AOtoMOInternalFinal(FullAlphaCD,nA,n1,n2,TmpArray,m1,m2,m3)
 implicit none
@@ -189,7 +217,11 @@ N = nTMO2        !columns of Output Matrix
 K = m3           !summation dimension
 call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray(:,:,:,TITThreadID),M,TCMO2,&
      & K,0.0E0_realk,TmpAlphaCD,M)
-call DF3centerTrans2OMP(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD)
+IF(DoThermiteIntTransformMOtrans1)THEN
+   call DF3centerTrans2OMP(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD)
+ELSE
+   call DF3centerCopy2OMP(nTMO1,nTMO2,nT1,nTMaxN,nTA,TmpAlphaCD,FullAlphaCD)
+ENDIF
 end subroutine ThermiteIntTransform_AOtoMOInternalFinal
 
 subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullAlphaCD)
@@ -220,6 +252,31 @@ subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullA
   enddo
   !$OMP END PARALLEL DO
 end subroutine DF3centerTrans2OMP
+
+subroutine DF3centerCopy2OMP(nvirt,nocc,nbast,nAuxA,nAFull,AlphaCD2,FullAlphaCD)
+  implicit none
+  integer,intent(in) :: nvirt,nocc,nbast,nAuxA,nAFull
+  real(realk),intent(in) :: AlphaCD2(nAuxA,nBast,nocc)
+  real(realk),intent(inout) :: FullAlphaCD(nAFull,nvirt,nocc)
+  !
+  integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A,TID,nA
+  real(realk) :: TMP
+  TID = TITThreadID 
+  nA = iLocalTIT2(TID)
+  !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
+  !$OMP PRIVATE(ADIAG,IDIAG,ALPHAAUX,A) &
+  !$OMP SHARED(nvirt,nocc,nbast,AlphaCD2,&
+  !$OMP        FullAlphaCD,iLocalTIT2,TOrbToFull,TID,nA) 
+  do IDIAG = 1,nocc
+     do ADIAG = 1,nvirt
+        do ALPHAAUX = 1,iLocalTIT2(TID)
+           A = TOrbToFull(ALPHAAUX,TID)
+           FullAlphaCD(A,ADIAG,IDIAG) = AlphaCD2(ALPHAAUX,ADIAG,IDIAG)
+        enddo
+     enddo
+  enddo
+  !$OMP END PARALLEL DO
+end subroutine DF3centerCopy2OMP
 
 subroutine FreeThermiteIntTransform(use_bg_buf)
   implicit none
