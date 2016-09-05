@@ -80,6 +80,27 @@ contains
 ! -See if it is possible to improve memory managemet
 ! -Use BackGround_buffer 
 ! -Improve performance - Benchmark/Profile 
+    !==================================================================
+    != Step 1:  Fijkl,Xijkl,Dijkl                                     =
+    !=          corresponding to V1,X1,B1                             =
+    != These are special since                                        =
+    != 1. the have a very simple structure(B1 does require robust DF) =
+    != 2. They could all be done in a Linear scaling way outside DEC  =
+    !=    without density fitting.                                    =
+    != 3. The intermediates are only used once                        =
+    != 4. Due to noccEOS,noccEOS,noccEOS,noccEOS very small mem req   =
+    != Note                                                           =
+    != Fijkl:                                                         =
+    != The Gaussian geminal divided by the Coulomb operator g/r12     =
+    != Xijkl                                                          =
+    != The Gaussian geminal squared g^2                               =
+    != Dijkl                                                          =
+    != The double commutator [[T,g],g] with g = Gaussian geminal      =
+    != Since the integral (alpha|[[T,g],g]|beta) is not positive      =
+    != definite this term is done using robust density fitting        =
+    != Done according to Eq. 87 of                                    =
+    != J Comput Chem 32: 2492–2513, 2011                              =
+    !==================================================================
 
 !> \brief Calculate MP2-F12 energy contributions (also used as part of CCSD-F12 energy contributions)
 !> \author Thomas Kjaergaard (and Yang Ming Wang)
@@ -165,6 +186,8 @@ contains
     integer,parameter :: nTerms = 30
     logical :: ComputeTerm(nTerms),ForcePrintRI,NOMOTRANSVIRT
     logical :: bg,TensorTiling3C,do1122,doX2,doX3X4,DoPrint,DoCCSD
+    logical :: BuildCalphaG,BuildCalphaGcabsAO,BuildCalphaGcabsMO
+    logical :: BuildCalphaR
     real(realk) :: RestartBuffer(nTerms)
     integer(kind=long) :: maxelements
 #ifdef VAR_MPI
@@ -356,27 +379,25 @@ contains
     !Restart Info
     call ReadFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
 
-    !==================================================================
-    != Step 1:  Fijkl,Xijkl,Dijkl                                     =
-    !=          corresponding to V1,X1,B1                             =
-    != These are special since                                        =
-    != 1. the have a very simple structure(B1 does require robust DF) =
-    != 2. They could all be done in a Linear scaling way outside DEC  =
-    !=    without density fitting.                                    =
-    != 3. The intermediates are only used once                        =
-    != 4. Due to noccEOS,noccEOS,noccEOS,noccEOS very small mem req   =
-    != Note                                                           =
-    != Fijkl:                                                         =
-    != The Gaussian geminal divided by the Coulomb operator g/r12     =
-    != Xijkl                                                          =
-    != The Gaussian geminal squared g^2                               =
-    != Dijkl                                                          =
-    != The double commutator [[T,g],g] with g = Gaussian geminal      =
-    != Since the integral (alpha|[[T,g],g]|beta) is not positive      =
-    != definite this term is done using robust density fitting        =
-    != Done according to Eq. 87 of                                    =
-    != J Comput Chem 32: 2492–2513, 2011                              =
-    !==================================================================
+#ifdef VAR_MPI 
+    IF(wakeslaves)THEN
+       nbuf1=numnodes
+       call mem_alloc(nAuxMPI,nbuf1)
+       IF(TensorTiling3C)THEN
+          call lsquit('TensorTiling3C not implemented',-1)
+       ELSE
+          call BuildnAuxMPIUsedRI(nAux,numnodesstd,nAuxMPI)  
+       ENDIF
+    ELSE
+       nbuf1 = 1
+       call mem_alloc(nAuxMPI,nbuf1)
+       nAuxMPI(1) = nAux
+    ENDIF
+#else
+    nbuf1 = 1
+    call mem_alloc(nAuxMPI,nbuf1)
+    nAuxMPI(1) = nAux
+#endif
 
     IF(use_bg_buf)THEN
        call mem_pseudo_alloc(ABdecompR,nAux*i8*nAux)
@@ -477,15 +498,16 @@ contains
        NOMOTRANSVIRT = .TRUE.
        call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
-            & mynum,numnodesstd,CalphaT,NBA,ABdecompX,ABdecompCreateX,&
+            & mynum,numnodesstd,CalphaTmp2,NBA,ABdecompX,ABdecompCreateX,&
             & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+       call LSTIMER('FULLRIMP2 F12:CalphaXcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateX = .FALSE.
        NOMOTRANSVIRT = .FALSE.
 
        !Build CalphaX
        nsize = NBA*nbasis*nocc
        call mem_alloc(CalphaTmp,nsize)
-       call extractSub3dim(CalphaT,nBA,ncabsAO,nocc,CalphaTmp,nBA,nbasis,nocc,1,NBA,1,nbasis,1,nocc)
+       call extractSub3dim(CalphaTmp2,nBA,ncabsAO,nocc,CalphaTmp,nBA,nbasis,nocc,1,NBA,1,nbasis,1,nocc)
        nsize = NBA*nocc*nocc
        call mem_alloc(CalphaX,nsize)
        !Transform Regular AO to MO index
@@ -508,12 +530,10 @@ contains
        K = ncabsAO !summation dimension 
        do I=1,nocc
           offsetI = 1+(I-1)*NBA*ncabsAO
-          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaT(offsetI),M,mymolecule%CMO_RI,K,0.0E0_realk,CalphaXcabsAO(offsetI),M) 
+          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp2(offsetI),M,mymolecule%CMO_RI,K,0.0E0_realk,CalphaXcabsAO(offsetI),M) 
        enddo
-       call mem_dealloc(CalphaT)
+       call mem_dealloc(CalphaTmp2)
 
-       call LSTIMER('FULLRIMP2 F12:CalphaXcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
-       ABdecompCreateX = .FALSE.
        call F12UTIL_B2B3(nBA,CalphaXcabsAO,ncabsAO,nocc,CalphaX,nocc,nocc,&
             & HJir%elms,Kval,noccpair,EB2,EB3)
        call mem_dealloc(CalphaXcabsAO)
@@ -580,11 +600,7 @@ contains
           !  call ContractOne4CenterF12IntegralsRI_X1can(NBA,nocc,CalphaX,Fii%elms,EX1)
           !ELSE
           nsize = NBA*nocc*nocc
-          IF(use_bg_buf)THEN
-             call mem_pseudo_alloc(CalphaT,nsize)
-          ELSE
-             call mem_alloc(CalphaT,nsize,'RIMP2F12:CalphaT X1')
-          ENDIF
+          call mem_alloc(CalphaT,nsize,'RIMP2F12:CalphaT X1')
           M = NBA*nocc         !rows of Output Matrix
           K = nocc             !summation dimension
           N = nocc             !columns of Output Matrix
@@ -623,74 +639,722 @@ contains
        call mem_dealloc(CalphaX)
     endif
 
-    IF(COUNT(ComputeTerm(4:15)).NE.0.OR.ComputeTerm(1))THEN
-       !We need CalphaR both for B1 but also other terms
-       !We need CalphaR(NBA,nocc,nocc) but this is a subset of the CalphaR(NBA,nbasis,nocc) we need later
-       !so we calculate the full CalphaR(NBA,nbasis,nocc)
+    BuildCalphaGcabsAO = .FALSE.
+    IF(ComputeTerm(13).OR.ComputeTerm(14))BuildCalphaGcabsAO = .TRUE. !B4,B5 Terms
+    IF(ComputeTerm(18)) BuildCalphaGcabsAO = .TRUE. !B8 Terms
+
+    BuildCalphaG = .FALSE.
+    IF(ComputeTerm(14).OR.ComputeTerm(18))BuildCalphaG = .TRUE. !B5,B8 Terms
+    IF(ComputeTerm(17).OR.ComputeTerm(11))BuildCalphaG = .TRUE. !B7,X3 Terms
+    IF(ComputeTerm(12).OR.ComputeTerm(20))BuildCalphaG = .TRUE. !X4,C3 Terms
+    IF(ComputeTerm(19).OR.ComputeTerm(8))BuildCalphaG = .TRUE.  !B9,V3 Terms
+    IF(ComputeTerm(9).OR.ComputeTerm(10))BuildCalphaG = .TRUE.  !V4,C1C2 Terms
+    IF(ComputeTerm(6).OR.ComputeTerm(7))BuildCalphaG = .TRUE.   !V2,X2 Terms
+    IF(ComputeTerm(15)) BuildCalphaG = .TRUE.                   !B6 Terms
+
+    BuildCalphaGcabsMO = .FALSE.
+    IF(ComputeTerm(14).OR.ComputeTerm(18))BuildCalphaGcabsMO = .TRUE. !B5,B8 Terms
+    IF(ComputeTerm(17).OR.ComputeTerm(11))BuildCalphaGcabsMO = .TRUE. !B7,X3 Terms
+    IF(ComputeTerm(12).OR.ComputeTerm(20))BuildCalphaGcabsMO = .TRUE. !X4,C3 Terms
+    IF(ComputeTerm(19).OR.ComputeTerm(8))BuildCalphaGcabsMO = .TRUE.  !B9,V3 Terms
+    IF(ComputeTerm(9).OR.ComputeTerm(10))BuildCalphaGcabsMO = .TRUE.  !V4,C1C2 Terms
+    IF(ComputeTerm(6).OR.ComputeTerm(7))BuildCalphaGcabsMO = .TRUE.   !V2,X2 Terms
+    IF(ComputeTerm(15)) BuildCalphaGcabsMO = .TRUE.                   !B6 Terms
+    
+    IF(BuildCalphaGcabsAO.OR.BuildCalphaG.OR.BuildCalphaGcabsMO)THEN
        intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(2) = 'C' !CABS AO basis function on center 3
        intspec(3) = 'R' !Regular AO basis function on center 4
-       intspec(4) = 'C' !Regular Coulomb operator 1/r12
-       intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
-       !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
-       !Unique: CalphaR(NBA,nocv,nocc)
-       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-            & FORCEPRINTRI,wakeslaves,Cfull,nocv,Co,nocc,&
-            & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
-            & use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+       intspec(4) = 'G' !The f12 Operator
+       intspec(5) = 'G' !The f12 Operator
+       !Unique: CalphaGcabsAO(NBA,ncabsAO,nocc) 
+       NOMOTRANSVIRT = .TRUE.
+       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+            & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
+            & mynum,numnodesstd,CalphaTmp2,NBA,ABdecompG,ABdecompCreateG,&
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+       call LSTIMER('FULLRIMP2 F12:CalphaGcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
+       ABdecompCreateG = .FALSE.
+       NOMOTRANSVIRT = .FALSE.
 
-       call LSTIMER('FULLRIMP2 F12:CalphaR',TS2,TE2,DECinfo%output,ForcePrint)
+       IF(BuildCalphaGcabsAO)THEN
+          !Build CalphaGcabsAO(NBA,ncabsAO,nocc) 
+          nsize = NBA*ncabsAO*nocc
+          call mem_alloc(CalphaGcabsAO,nsize)
+          !Transform CABS AO to MO index
+          M = NBA     !Rows of Output Matrix  
+          N = ncabsAO !Columns of Output Matrix 
+          K = ncabsAO !summation dimension 
+          IF(ComputeTerm(13))THEN
+             !==============================================================
+             !=  B4:  Eq. A27 in JCP 144, 204112                           =
+             !==============================================================
+             nsize = nBA*nocc*ncabsAO
+             call mem_alloc(CalphaT,nsize)
+             
+             !Build CalphaGcabsAO and CalphaGcabsAO(NBA,ncabsAO,nocc)*Krr(ncabsAO,ncabsAO)
+             do I=1,nocc
+                offsetI = 1+(I-1)*NBA*ncabsAO
+                call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp2(offsetI),M,mymolecule%CMO_RI,&
+                     & K,0.0E0_realk,CalphaGcabsAO(offsetI),M) 
+                !CalphaT(NBA,ncabsAO,nocc) = CalphaGcabsAO(NBA,ncabsAO,nocc)*Krr(ncabsAO,ncabsAO)
+                call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Krr%elms,&
+                     & K,0.0E0_realk,CalphaT(offsetI),m)
+             enddo
+             
+             call F12RIUTILCoef1112(nBA,CalphaGcabsAO,ncabsAO,nocc,CalphaT,ncabsAO,nocc,&
+                  & EB4,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+             
+             call mem_dealloc(CalphaT)
+             RestartBuffer(13) = EB4
+             ComputeTerm(13) = .FALSE.
+             call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+             call LSTIMER('FULLRIMP2 F12:B4',TS2,TE2,DECinfo%output,ForcePrint)
+          ELSE
+             !Build CalphaGcabsAO
+             do I=1,nocc
+                offsetI = 1+(I-1)*NBA*ncabsAO
+                call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp2(offsetI),M,mymolecule%CMO_RI,&
+                     & K,0.0E0_realk,CalphaGcabsAO(offsetI),M) 
+             enddo
+             if(master)then
+                EB4 = RestartBuffer(13) 
+             else
+                EB4 = 0.0E0_realk
+             endif
+          ENDIF
+       ELSE
+          if(master)then
+             EB4 = RestartBuffer(13) 
+          else
+             EB4 = 0.0E0_realk
+          endif          
+       ENDIF
+    ELSE
+       if(master)then
+          EB4 = RestartBuffer(13) 
+       else
+          EB4 = 0.0E0_realk
+       endif
+    ENDIF
+#ifdef VAR_MPI 
+    lsmpibufferRIF12(13)=EB4      !we need to perform a MPI reduction at the end 
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B4,RI) = ',EB4
+#endif
 
-!       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-!       intspec(2) = 'C' !CABS AO basis function on center 3
-!       intspec(3) = 'R' !Regular AO basis function on center 4
-!       intspec(4) = 'C' !Regular Coulomb operator 1/r12
-!       intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
-!       NOMOTRANSVIRT = .TRUE.
-!       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
-!            & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
-!            & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,intspec,&
-!            & use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-!       NOMOTRANSVIRT = .FALSE.
-!       !extract CalphaTmp(NBA,nbasis,nocc) = CalphaRcabsAO(1:NBA,1:basis,1:nocc) 
-!       nsize = NBA*nbasis*nocc
-!       call mem_alloc(CalphaTmp,nsize)
-!       call extractSub3dim(CalphaR,nBA,ncabsAO,nocc,CalphaTmp,nBA,nbasis,nocc,1,NBA,1,nbasis,1,nocc)
-!       call mem_dealloc(CalphaR)
-!       nsize = NBA*nocv*nocc
-!       call mem_alloc(CalphaR,nsize)
-!       !Transform Regular AO to MO index
-!       M = NBA    !Rows of Output Matrix  
-!       N = nocv   !Columns of Output Matrix 
-!       K = nbasis !summation dimension 
-!       do I=1,nocc
-!          offsetI = 1+(I-1)*NBA*nocv
-!          offsetJ = 1+(I-1)*NBA*nbasis
-!          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp(offsetJ),M,Cfull,K,0.0E0_realk,CalphaR(offsetI),M) 
-!       enddo
-!       call mem_dealloc(CalphaTmp)
-       ABdecompCreateR = .FALSE.
+    IF(BuildCalphaG)THEN
+       !Build CalphaG
+       nsize = NBA*nbasis*nocc
+       call mem_alloc(CalphaTmp,nsize)
+       call extractSub3dim(CalphaTmp2,nBA,ncabsAO,nocc,CalphaTmp,nBA,nbasis,nocc,1,NBA,1,nbasis,1,nocc)
+       nsize = NBA*nocv*nocc
+       call mem_alloc(CalphaG,nsize)
+       !Transform Regular AO to MO index
+       M = NBA    !Rows of Output Matrix  
+       N = nocv   !Columns of Output Matrix 
+       K = nbasis !summation dimension 
+       do I=1,nocc
+          offsetI = 1+(I-1)*NBA*nocv
+          offsetJ = 1+(I-1)*NBA*nbasis
+          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp(offsetJ),M,Cfull,&
+               & K,0.0E0_realk,CalphaG(offsetI),M) 
+       enddo
+       call mem_dealloc(CalphaTmp)
+    ENDIF
+
+    IF(ComputeTerm(14))THEN
+       
+       !==============================================================
+       !=  B5:  Eq. A28 in JCP 144, 204112                           =
+       !==============================================================
+       
+       nsize = nBA*nocc*ncabsAO
+       call mem_alloc(CalphaT,nsize)
+       
+       !CalphaT(nba,ncabsAO,nocc) = CalphaGcabsAO(nba,ncabsAO,nocc)*F(ncabsAO,ncabsAO)
+       m =  nBA
+       k =  ncabsAO   
+       n =  ncabsAO
+       do I=1,nocc
+          offsetI = 1 + (I-1)*nba*ncabsAO
+          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Frr%elms,k,0.0E0_realk,CalphaT(offsetI),m)
+       enddo
+       
+       nsize = nBA*noccfull*nocc
+       call mem_alloc(CalphaTmp,nsize)
+       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+       call F12RIUTILCoef1232(nBA,CalphaT,ncabsAO,nocc,CalphaTmp,noccfull,nocc,&
+            & CalphaGcabsAO,ncabsAO,nocc,EB5,0,0,wakeslaves,use_bg_buf,numnodesstd,&
+            & nAuxMPI,mynum,KVAL,noccpair)
+       EB5 = 0.5E0_realk*EB5
+       call mem_dealloc(CalphaTmp)
+       call mem_dealloc(CalphaT)
+       RestartBuffer(14) = EB5
+       ComputeTerm(14) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:B5',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EB5 = RestartBuffer(14) 
+       else
+          EB5 = 0.0E0_realk
+       endif
+    ENDIF
+#ifdef VAR_MPI 
+    lsmpibufferRIF12(14)=EB5      !we need to perform a MPI reduction at the end 
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B5,RI) = ',EB5
+#endif
+
+    IF(BuildCalphaGcabsMO)THEN
+       !Build CalphaGcabsMO
+       nsize = NBA*ncabsMO*nocc
+       call mem_alloc(CalphaGcabsMO,nsize)
+       !Transform Regular AO to MO index
+       M = NBA       !Rows of Output Matrix  
+       N = ncabsMO   !Columns of Output Matrix 
+       K = ncabsAO   !summation dimension 
+       do I=1,nocc
+          offsetI = 1+(I-1)*NBA*ncabsAO
+          offsetJ = 1+(I-1)*NBA*ncabsMO
+          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp2(offsetI),M,MyMolecule%CMO_CABS,&
+               & K,0.0E0_realk,CalphaGcabsMO(offsetJ),M) 
+       enddo
+    ENDIF
+
+    IF(BuildCalphaGcabsMO.OR.BuildCalphaG.OR.BuildCalphaGcabsAO)THEN
+       call mem_dealloc(CalphaTmp2)       
+    ENDIF
+
+    IF(ComputeTerm(18))THEN
+
+       !==============================================================
+       !=  B8:  Eq. A31 in JCP 144, 204112                           =
+       !==============================================================
+
+       nsize = nBA*nocc*noccfull
+       call mem_alloc(CalphaT,nsize)
+       
+       !CalphaT(nba,noccfull,nocc) = CalphaGcabsAO(nba,ncabsAO,nocc)*F(ncabsAO,noccfull)
+       m =  nBA
+       k =  ncabsAO   
+       n =  noccfull      
+       do I=1,nocc
+          offsetI = 1 + (I-1)*nba*ncabsAO
+          offsetJ = 1 + (I-1)*nba*noccfull
+          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Frm%elms,k,0.0E0_realk,CalphaT(offsetJ),m)
+       enddo
+       call mem_dealloc(CalphaGcabsAO)
+
+       nsize = nBA*noccfull*nocc
+       call mem_alloc(CalphaTmp,nsize)
+       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+       call F12RIUTILCoef1232(nBA,CalphaTmp,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
+            & CalphaT,noccfull,nocc,EB8,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,&
+            & mynum,KVAL,noccpair)
+       call mem_dealloc(CalphaTmp)
+       call mem_dealloc(CalphaT)
+
+       RestartBuffer(18) = EB8
+       ComputeTerm(18) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:B8',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EB8 = RestartBuffer(18) 
+       else
+          EB8 = 0.0E0_realk
+       endif
+    ENDIF
+#ifdef VAR_MPI 
+    lsmpibufferRIF12(18)=EB8      !we need to perform a MPI reduction at the end 
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B8,RI) = ', EB8
+#endif
+
+    IF(BuildCalphaGcabsAO)THEN
+       IF(associated(CalphaGcabsAO))THEN
+          call mem_dealloc(CalphaGcabsAO)
+       ENDIF
+    ENDIF
+
+    IF(ComputeTerm(17))THEN
+
+       !==============================================================
+       !=  B7:  Eq. A30 in JCP 144, 204112                           =
+       !==============================================================
+
+       nsize = nBA*noccfull*nocc
+       call mem_alloc(CalphaT,nsize)
+       m =  nBA
+       k =  noccfull
+       n =  noccfull
+       do i=1,nocc
+          j=1+(i-1)*NBA*nocv
+          l=1+(i-1)*NBA*noccfull
+          !CalphaT(nBA,noccfull,nocc)=CalphaG(NBA,1:noccfull,nocc)*Fmm(noccfull,noccfull)
+          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaG(j),m,Fmm%elms,k,0.0E0_realk,CalphaT(l),m)
+       enddo
+       nsize = nBA*noccfull*nocc
+       call mem_alloc(CalphaTmp,nsize)
+       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+       call F12RIUTILCoef1232(nBA,CalphaT,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
+            & CalphaTmp,noccfull,nocc,EB7,0,0,wakeslaves,use_bg_buf,numnodesstd,&
+            & nAuxMPI,mynum,KVAL,noccpair)
+       EB7 = -EB7/2.0E0_realk
+       call mem_dealloc(CalphaTmp)      
+       call mem_dealloc(CalphaT)
+       RestartBuffer(17) = EB7
+       ComputeTerm(17) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:B7',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EB7 = RestartBuffer(17) 
+       else
+          EB7 = 0.0E0_realk
+       endif
     ENDIF
 
 #ifdef VAR_MPI 
-    IF(wakeslaves)THEN
-       nbuf1=numnodes
-       call mem_alloc(nAuxMPI,nbuf1)
-       IF(TensorTiling3C)THEN
-          call lsquit('TensorTiling3C not implemented',-1)
-       ELSE
-          call BuildnAuxMPIUsedRI(nAux,numnodesstd,nAuxMPI)  
-       ENDIF
-    ELSE
-       nbuf1 = 1
-       call mem_alloc(nAuxMPI,nbuf1)
-       nAuxMPI(1) = nAux
-    ENDIF
+    lsmpibufferRIF12(17)=EB7      !we need to perform a MPI reduction at the end 
 #else
-    nbuf1 = 1
-    call mem_alloc(nAuxMPI,nbuf1)
-    nAuxMPI(1) = nAux
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B7,RI) = ',EB7
 #endif
+
+    IF(ComputeTerm(11).OR.ComputeTerm(12))THEN
+
+       !==============================================================
+       !=  X3 and X4:  Eq. A14 and A15 in JCP 144, 204112            =
+       !==============================================================
+
+       nsize = NBA*nocv*nocc
+       call mem_alloc(CalphaT,nsize)
+       M = NBA*nocv         !rows of Output Matrix
+       K = nocc             !summation dimension
+       N = nocc             !columns of Output Matrix
+       !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*Fkj(nocc,nocc)
+       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
+
+       call mem_alloc(CalphaTmp2,nBA*noccfull*nocc)
+       call extractSub3dim(CalphaT,nBA,nocv,nocc,CalphaTmp2,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+       call mem_dealloc(CalphaT)
+
+       nsize = NBA*ncabsMO*nocc
+       call mem_alloc(CalphaP,nsize)
+       M = NBA*ncabsMO !rows of Output Matrix
+       K = nocc        !summation dimension
+       N = nocc        !columns of Output Matrix
+       !CalphaP(NBA,cabsMO,nocc) = CalphaGcabsMO(NBA,ncabsMO,nocc)*Fkj(nocc,nocc)
+       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaGcabsMO,M,Fkj,K,0.0E0_realk,CalphaP,M)
+
+       call mem_alloc(CalphaTmp,nBA*noccfull*nocc)
+       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+       doX3X4=.TRUE.
+       !Note deactivating permutational symmetry
+       call F12RIUTILCoef1234(nBA,CalphaTmp,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
+            & CalphaTmp2,noccfull,nocc,CalphaP,ncabsMO,nocc,EX3,EX4,0,0,wakeslaves,&
+            & use_bg_buf,numnodesstd,nAuxMPI,mynum,KVALnoperm,nocc*nocc,doX3X4)
+       doX3X4=.FALSE.
+       call mem_dealloc(CalphaTmp)
+       call mem_dealloc(CalphaTmp2)
+       call mem_dealloc(CalphaP)
+
+       RestartBuffer(11) = EX3
+       RestartBuffer(12) = EX4
+       ComputeTerm(11) = .FALSE.
+       ComputeTerm(12) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:EX3X4',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EX3 = RestartBuffer(11) 
+          EX4 = RestartBuffer(12) 
+       else
+          EX3 = 0.0E0_realk
+          EX4 = 0.0E0_realk
+       endif
+    ENDIF
+
+#ifdef VAR_MPI
+    lsmpibufferRIF12(11)=EX3      !we need to perform a MPI reduction at the end 
+    lsmpibufferRIF12(12)=EX4      !we need to perform a MPI reduction at the end 
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(X3,RI) = ',EX3
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(X4,RI) = ',EX4
+#endif
+
+    IF(ComputeTerm(19))THEN   
+
+       !==============================================================
+       !=  B9:  Eq. A32 in JCP 144, 204112                           =
+       !==============================================================
+       
+       nsize = nBA*nocc*nocv
+       call mem_alloc(CalphaT,nsize)
+       m =  nBA
+       k =  ncabsMO   
+       n =  nocv        
+       do I=1,nocc
+          offsetI = 1 + (I-1)*nba*ncabsMO
+          offsetJ = 1 + (I-1)*nba*nocv
+          !CalphaT(nba,nocv,nocc) = CalphaGcabsMO(nba,ncabsMO,nocc)*F(ncabsMO,nocv)
+          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsMO(offsetI),m,Fcp%elms,k,0.0E0_realk,CalphaT(offsetJ),m)
+       enddo
+       call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
+            & EB9,noccfull,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+       EB9 = -2.0E0_realk*EB9
+       call mem_dealloc(CalphaT)
+       RestartBuffer(19) = EB9
+       ComputeTerm(19) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:B9',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EB9 = RestartBuffer(19) 
+       else
+          EB9 = 0.0E0_realk
+       endif
+    ENDIF
+#ifdef VAR_MPI 
+    lsmpibufferRIF12(19)=EB9      !we need to perform a MPI reduction at the end 
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B9,RI) = ', EB9
+#endif
+
+    IF(DECinfo%F12Ccoupling)THEN 
+       IF(ComputeTerm(20))THEN
+
+          !==============================================================
+          !=  C3:  Eq. A5 in JCP 144, 204112                            =
+          !=  This term is also called the Ccoupling                    =
+          !==============================================================
+
+          call mem_alloc(CalphaTmp,NBA*nocc*nvirt) 
+          !CalphaTmp(NBA,nvirt,nocc) = CalphaGcabsMO(NBA,ncabsMO,nocc)*Fac(nvirt,ncabsMO)^T 
+          M = NBA     !Rows of Output Matrix  
+          N = nvirt   !Columns of Output Matrix 
+          K = ncabsMO !summation dimension 
+          do I=1,nocc
+             offsetI = 1+(I-1)*NBA*ncabsMO
+             offsetJ = 1+(I-1)*NBA*nvirt
+             call DGEMM('N','T',M,N,K,1.0E0_realk,CalphaGcabsMO(offsetI),M,Fac%elms,N,0.0E0_realk,CalphaTmp(offsetJ),M) 
+          enddo
+          call mem_alloc(EpsOcc,nocc) 
+
+          ! FIXME: REINTRODUCE OMP HERE
+          !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) & 
+          !OMP SHARED(nocc,MyMolecule,EpsOcc,offset) 
+          do I=1,nocc 
+             EpsOcc(I) = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) 
+          enddo
+          !OMP END PARALLEL DO 
+          call mem_alloc(EpsVirt,nvirt) 
+          ! FIXME: REINTRODUCE OMP HERE
+          !OMP PARALLEL DO DEFAULT(none) PRIVATE(A) & 
+          !OMP SHARED(nvirt,MyMolecule,EpsVirt) 
+          do A=1,nvirt 
+             EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A]) 
+          enddo
+          !OMP END PARALLEL DO          
+
+#ifdef VAR_MPI 
+          call FullRIMP2F12_CcouplingEnergyContMPIwrap(E_21C,CalphaTmp,NBA,nvirt*nocc,CalphaG,nocv*nocc,&
+               & numnodes,numnodesstd,mynum,nocc,nvirt,nocv,offset,EpsOcc,EpsVirt,wakeslaves,use_bg_buf,nAuxMPI)
+#else
+          Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21C,EpsOcc,EpsVirt,offset) 
+#endif      
+          call LSTIMER('FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
+
+          call mem_dealloc(CalphaTmp) 
+          call mem_dealloc(EpsVirt) 
+          call mem_dealloc(EpsOcc)      
+          RestartBuffer(20) = E_21C
+          ComputeTerm(20) = .FALSE.
+          call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       ELSE
+          if(master)then
+             E_21C = RestartBuffer(20) 
+          else
+             E_21C = 0.0E0_realk
+          endif
+       ENDIF
+#ifdef VAR_MPI 
+       lsmpibufferRIF12(20)=E_21C      !we need to perform a MPI reduction at the end 
+#else
+       IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(CC,RI) = ',E_21C 
+#endif      
+    ELSE
+       RestartBuffer(20) = 0.0E0_realk
+       ComputeTerm(20) = .FALSE.
+    ENDIF
+
+    BuildCalphaR = .FALSE.
+    IF(ComputeTerm(10).OR.ComputeTerm(6).OR.ComputeTerm(1)) BuildCalphaR = .TRUE.
+
+    IF(ComputeTerm(8).OR.ComputeTerm(9))THEN
+
+       !==============================================================
+       !=  V3 and V4:  Eq. 37 and 38 in JCP 144, 204112              =
+       !==============================================================
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'C' !CABS AO basis function on center 4
+       intspec(3) = 'R' !Regular AO basis function on center 3
+       intspec(4) = 'C' !The Coulomb Operator
+       intspec(5) = 'C' !The Coulomb Operator
+       !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
+       NOMOTRANSVIRT = .TRUE.
+       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+            & FORCEPRINTRI,wakeslaves,MyMolecule%CMO_RI,ncabsAO,Co,nocc,& 
+            & mynum,numnodesstd,CalphaTmp2,NBA,ABdecompR,ABdecompCreateR,&
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+       NOMOTRANSVIRT = .FALSE.
+       call LSTIMER('FULLRIMP2 F12:CalphaRcabsMO',TS2,TE2,DECinfo%output,ForcePrint)
+       ABdecompCreateR = .FALSE.
+       
+       !BuildCalphaRcabsMO
+       nsize = NBA*ncabsMO*nocc
+       call mem_alloc(CalphaRcabsMO,nsize)
+       !Transform Regular AO to MO index
+       M = NBA       !Rows of Output Matrix  
+       N = ncabsMO   !Columns of Output Matrix 
+       K = ncabsAO   !summation dimension 
+       do I=1,nocc
+          offsetI = 1+(I-1)*NBA*ncabsAO
+          offsetJ = 1+(I-1)*NBA*ncabsMO
+          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp2(offsetI),M,MyMolecule%CMO_CABS,&
+               & K,0.0E0_realk,CalphaRcabsMO(offsetJ),M) 
+       enddo
+       
+       !Build CalphaR
+       nsize = NBA*nbasis*nocc
+       call mem_alloc(CalphaTmp,nsize)
+       call extractSub3dim(CalphaTmp2,nBA,ncabsAO,nocc,CalphaTmp,nBA,nbasis,nocc,1,NBA,1,nbasis,1,nocc)
+       call mem_dealloc(CalphaTmp2)
+       nsize = NBA*nocv*nocc
+       call mem_alloc(CalphaR,nsize)
+       !Transform Regular AO to MO index
+       M = NBA    !Rows of Output Matrix  
+       N = nocv   !Columns of Output Matrix 
+       K = nbasis !summation dimension 
+       do I=1,nocc
+          offsetI = 1+(I-1)*NBA*nocv
+          offsetJ = 1+(I-1)*NBA*nbasis
+          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp(offsetJ),M,Cfull,&
+               & K,0.0E0_realk,CalphaR(offsetI),M) 
+       enddo
+       call mem_dealloc(CalphaTmp)
+
+       !V3V4
+       nsize = nBA*noccfull*nocc
+       call mem_alloc(CalphaTmp,nsize)
+       call extractSub3dim(CalphaR,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+       nsize = nBA*noccfull*nocc
+       call mem_alloc(CalphaTmp2,nsize)
+       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp2,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
+       call F12RIUTILCoef1234(nBA,CalphaTmp,noccfull,nocc,CalphaRcabsMO,ncabsMO,nocc,&
+            & CalphaTmp2,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,EV3,EV4,0,0,wakeslaves,&
+            & use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,doX3X4)
+       EV3 = EV3/2.0E0_realk
+       EV4 = EV4/2.0E0_realk
+       call mem_dealloc(CalphaTmp)
+       call mem_dealloc(CalphaTmp2)
+       call mem_dealloc(CalphaRcabsMO)
+       RestartBuffer(8) = EV3
+       RestartBuffer(9) = EV4
+       ComputeTerm(8) = .FALSE.
+       ComputeTerm(9) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       IF(BuildCalphaR)THEN
+          intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+          intspec(2) = 'R' !Regular AO basis function on center 3
+          intspec(3) = 'R' !Regular AO basis function on center 4
+          intspec(4) = 'C' !The Coulomb Operator
+          intspec(5) = 'C' !The Coulomb Operator
+          !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc) IF(.NOT.V3V4)
+          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
+               & FORCEPRINTRI,wakeslaves,Cfull,nocv,Co,nocc,& 
+               & mynum,numnodesstd,CalphaR,NBA,ABdecompR,ABdecompCreateR,&
+               & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+          call LSTIMER('FULLRIMP2 F12:CalphaR',TS2,TE2,DECinfo%output,ForcePrint)
+          ABdecompCreateR = .FALSE.
+       ENDIF
+       if(master)then
+          EV3 = RestartBuffer(8) 
+          EV4 = RestartBuffer(9) 
+       else
+          EV3 = 0.0E0_realk
+          EV4 = 0.0E0_realk
+       endif
+    ENDIF
+
+#ifdef VAR_MPI
+    lsmpibufferRIF12(8)=EV3      !we need to perform a MPI reduction at the end 
+    lsmpibufferRIF12(9)=EV4      !we need to perform a MPI reduction at the end 
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(V3,RI) = ',EV3       
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(V4,RI) = ',EV4       
+#endif
+
+    if(.NOT. DoCCSD) then
+
+       IF(ComputeTerm(10))THEN
+
+          !==============================================================
+          !=  C1 and C2:  Eq. A3 and A4 in JCP 144, 204112              =
+          !=  This term is not needed for CCSD                          =
+          !=  This term requires doubles amplitudes                     = 
+          !==============================================================
+          ! Using Laplace transform this should be done like
+          ! Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj 
+          !       = Gcibj*Fac*Taibj + Gcjai*Fcb*Taibj 
+          !       = [Fac*(ci|G|alpha)](alpha|bj)*(ai|gmod|beta)(beta|gmod|bj)
+          !       + second term     
+          ! (beta|gmod|bj) is the modified laplace fitting coefficients
+          ! For now do it stupidly 
+
+          nsize = nBA*nocc*nvirt
+          call mem_alloc(CalphaT, nsize)
+          !CalphaT(NBA,nvirt,nocc)=CalphaGcabsMO(NBA,ncabsMO,nocc)*F(cabsMO,nvirt)
+          m = NBA
+          k = ncabsMO 
+          n = nvirt           
+          DO I=1,nocc
+             OFFSETI=1+(I-1)*NBA*nvirt
+             OFFSETJ=1+(I-1)*NBA*ncabsMO
+             call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO(OFFSETJ),m,&
+                  & Fac%elms,n,0.0E0_realk,CalphaT(OFFSETI),m)
+          ENDDO
+#ifdef VAR_MPI 
+          call ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap(EC1C2,CalphaR,calphaG,CalphaT,NBA,nocv,nocc,nvirt,&
+               & numnodes,numnodesstd,mynum,offset,wakeslaves,use_bg_buf,nAuxMPI,MyMolecule,noccfull)
+#else
+          call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
+               & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
+#endif
+          call mem_dealloc(CalphaT)
+          RestartBuffer(10) = EC1C2
+          ComputeTerm(10) = .FALSE.
+          call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+          call LSTIMER('FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
+       ELSE
+          if(master)then
+             EC1C2 = RestartBuffer(10) 
+          else
+             EC1C2 = 0.0E0_realk
+          endif
+       ENDIF
+
+#ifdef VAR_MPI
+       lsmpibufferRIF12(10)=EC1C2      !we need to perform a MPI reduction at the end 
+#else
+       IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
+#endif
+
+    else
+       EC1C2 = 0.0E0_realk
+    endif !if(.NOT. DECinfo%RIF12) then
+
+    IF(BuildCalphaGcabsMO)THEN
+       call mem_dealloc(CalphaGcabsMO)
+    ENDIF
+       
+
+    IF(computeTerm(6).OR.computeTerm(7))THEN
+
+       !==============================================================
+       !=  V2 and X2:  Eq. 36 and Eq. A13 in JCP 144, 204112         =
+       !==============================================================
+
+       do1122 = .TRUE. 
+       call F12RIUTILCoef1112(nBA,CalphaR,nocv,nocc,CalphaG,nocv,nocc,&
+            & EV2,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,&
+            & noccpair,do1122,doX2)
+       do1122 = .FALSE. 
+
+       !X2 term 
+       nsize = NBA*nocv*nocc
+       call mem_alloc(CalphaT,nsize)               ! G_qj = C_qk B_kj 
+       !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*F(nocc,nocc)
+       M = nocv*NBA         !rows of Output Matrix
+       K = nocc             !summation dimension
+       N = nocc             !columns of Output Matrix
+       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
+       doX2=.TRUE.
+       call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
+            & EX2,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+       doX2=.FALSE.     
+       call mem_dealloc(CalphaT)
+
+       RestartBuffer(6) = EV2
+       RestartBuffer(7) = EX2
+       ComputeTerm(6) = .FALSE.
+       ComputeTerm(7) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:V2',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EV2 = RestartBuffer(6) 
+          EX2 = RestartBuffer(7) 
+       else
+          EV2 = 0.0E0_realk
+          EX2 = 0.0E0_realk
+       endif
+    ENDIF
+
+#ifdef VAR_MPI 
+    lsmpibufferRIF12(6)=EV2      !we need to perform a MPI reduction at the end 
+    lsmpibufferRIF12(7)=EX2      !we need to perform a MPI reduction at the end    
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(V2,RI) = ',EV2       
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(X2,RI) = ',EX2       
+#endif
+
+
+    IF(ComputeTerm(15))THEN
+
+       !==============================================================
+       !=  B6:  Eq. A29 in JCP 144, 204112                           =
+       !==============================================================
+
+       nsize = nBA*nocc*nocv
+       call mem_alloc(CalphaT,nsize)
+       m =  nBA
+       k =  nocv
+       n =  nocv
+       !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*Fpp(nocv,nocv)
+       do i=1,nocc
+          j=1+(i-1)*NBA*nocv
+          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaG(j),m,Fpp%elms,k,0.0E0_realk,CalphaT(j),m)
+       enddo
+       call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
+            & EB6,noccfull,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
+       EB6 = -1.0E0_realk*EB6
+       RestartBuffer(15) = EB6
+       ComputeTerm(15) = .FALSE.
+       call mem_dealloc(CalphaT)
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:B6',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EB6 = RestartBuffer(15) 
+       else
+          EB6 = 0.0E0_realk
+       endif
+    ENDIF
+
+#ifdef VAR_MPI 
+    lsmpibufferRIF12(15)=EB6      !we need to perform a MPI reduction at the end 
+#else
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B6,RI) = ',EB6
+#endif
+
+    IF(BuildCalphaG)THEN
+       call mem_dealloc(CalphaG)
+    ENDIF
 
     IF(DECinfo%NaturalLinearScalingF12TermsB1)THEN
        !This energy contribution have already been calculated so we extract the information 
@@ -771,641 +1435,8 @@ contains
 #endif   
     ENDIF
 
-    !=================================================================
-    != Step 2: Ripjq*Gipjq+Rimjc*Gimjc+Rjmic*Gjmic                   =
-    !=        +Gipjq*Gipjq+Gimjc*Gimjc+Gjmic*Gjmic                   =
-    !=         corresponding to V2,V3,V4,X2,X3,X4                    =
-    != These are special since                                       =
-    != 1. the have (more or less) the same structure                 =
-    != 2. They can be built from same intermediates                  =
-    !=    CalphaR(alpha,i,p),CalphaR(alpha,i,c)                      =
-    !=    CalphaG(alpha,i,p),CalphaG(alpha,i,c)                      =
-    != 3. The intermediates are only used once                       =
-    != 4. Due to noccEOS,noccEOS,noccEOS,noccEOS very small mem req  =
-    !=================================================================
-
-
-    nullify(CalphaG)
-    IF((computeTerm(6).OR.computeTerm(20)).OR.computeTerm(19))THEN
-       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-       intspec(2) = 'R' !Regular AO basis function on center 3
-       intspec(3) = 'R' !Regular AO basis function on center 4
-       intspec(4) = 'G' !The Gaussian geminal operator g
-       intspec(5) = 'G' !The Gaussian geminal operator g
-       !Unique: CalphaG(NBA,nocv,nocc)
-       call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-            & FORCEPRINTRI,wakeslaves,Cfull,nocv,Co,nocc,&
-            & mynum,numnodesstd,CalphaG,NBA,ABdecompG,ABdecompCreateG,&
-            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-       call LSTIMER('FULLRIMP2 F12:CalphaG',TS2,TE2,DECinfo%output,ForcePrint)
-       ABdecompCreateG = .FALSE.
-    ENDIF
-    IF(computeTerm(6).OR.computeTerm(7))THEN
-
-       !==============================================================
-       !=  V2 and X2:  Eq. 36 and Eq. A13 in JCP 144, 204112         =
-       !==============================================================
-
-       do1122 = .TRUE. 
-       call F12RIUTILCoef1112(nBA,CalphaR,nocv,nocc,CalphaG,nocv,nocc,&
-            & EV2,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,&
-            & noccpair,do1122,doX2)
-       do1122 = .FALSE. 
-
-       !X2 term 
-       nsize = NBA*nocv*nocc
-       call mem_alloc(CalphaT,nsize)               ! G_qj = C_qk B_kj 
-       !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*F(nocc,nocc)
-       M = nocv*NBA         !rows of Output Matrix
-       K = nocc             !summation dimension
-       N = nocc             !columns of Output Matrix
-       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
-       doX2=.TRUE.
-       call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
-            & EX2,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
-       doX2=.FALSE.     
-       call mem_dealloc(CalphaT)
-
-       RestartBuffer(6) = EV2
-       RestartBuffer(7) = EX2
-       ComputeTerm(6) = .FALSE.
-       ComputeTerm(7) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:V2',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EV2 = RestartBuffer(6) 
-          EX2 = RestartBuffer(7) 
-       else
-          EV2 = 0.0E0_realk
-          EX2 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(6)=EV2      !we need to perform a MPI reduction at the end 
-    lsmpibufferRIF12(7)=EX2      !we need to perform a MPI reduction at the end    
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(V2,RI) = ',EV2       
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(X2,RI) = ',EX2       
-#endif
-
-    nullify(CalphaGcabsMO)
-    IF((ComputeTerm(20).OR.ComputeTerm(19)).OR.ComputeTerm(8))THEN
-       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-       intspec(2) = 'C' !CABS AO basis function on center 4
-       intspec(3) = 'R' !Regular AO basis function on center 3
-       intspec(4) = 'G' !The Gaussian geminal operator g
-       intspec(5) = 'G' !The Gaussian geminal operator g
-       !Unique: CalphaGcabsMO(NBA,ncabsMO,nocc)
-       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
-            & FORCEPRINTRI,wakeslaves,MyMolecule%CMO_CABS,ncabsMO,Co,nocc,& 
-            & mynum,numnodesstd,CalphaGcabsMO,NBA,ABdecompG,ABdecompCreateG,&
-            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-       call LSTIMER('FULLRIMP2 F12:CalphaGcabsMO',TS2,TE2,DECinfo%output,ForcePrint)
-       ABdecompCreateG = .FALSE.
-    ENDIF
-
-    IF(DECinfo%F12Ccoupling)THEN 
-       IF(ComputeTerm(20))THEN
-
-          !==============================================================
-          !=  C3:  Eq. A5 in JCP 144, 204112                            =
-          !=  This term is also called the Ccoupling                    =
-          !==============================================================
-
-          call mem_alloc(CalphaTmp,NBA*nocc*nvirt) 
-          !CalphaTmp(NBA,nvirt,nocc) = CalphaGcabsMO(NBA,ncabsMO,nocc)*Fac(nvirt,ncabsMO)^T 
-          M = NBA     !Rows of Output Matrix  
-          N = nvirt   !Columns of Output Matrix 
-          K = ncabsMO !summation dimension 
-          do I=1,nocc
-             offsetI = 1+(I-1)*NBA*ncabsMO
-             offsetJ = 1+(I-1)*NBA*nvirt
-             call DGEMM('N','T',M,N,K,1.0E0_realk,CalphaGcabsMO(offsetI),M,Fac%elms,N,0.0E0_realk,CalphaTmp(offsetJ),M) 
-          enddo
-          call mem_alloc(EpsOcc,nocc) 
-
-          ! FIXME: REINTRODUCE OMP HERE
-          !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) & 
-          !OMP SHARED(nocc,MyMolecule,EpsOcc,offset) 
-          do I=1,nocc 
-             EpsOcc(I) = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) 
-          enddo
-          !OMP END PARALLEL DO 
-          call mem_alloc(EpsVirt,nvirt) 
-          ! FIXME: REINTRODUCE OMP HERE
-          !OMP PARALLEL DO DEFAULT(none) PRIVATE(A) & 
-          !OMP SHARED(nvirt,MyMolecule,EpsVirt) 
-          do A=1,nvirt 
-             EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A]) 
-          enddo
-          !OMP END PARALLEL DO          
-
-#ifdef VAR_MPI 
-          call FullRIMP2F12_CcouplingEnergyContMPIwrap(E_21C,CalphaTmp,NBA,nvirt*nocc,CalphaG,nocv*nocc,&
-               & numnodes,numnodesstd,mynum,nocc,nvirt,nocv,offset,EpsOcc,EpsVirt,wakeslaves,use_bg_buf,nAuxMPI)
-#else
-          Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21C,EpsOcc,EpsVirt,offset) 
-#endif      
-          call LSTIMER('FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
-
-          call mem_dealloc(CalphaTmp) 
-          call mem_dealloc(EpsVirt) 
-          call mem_dealloc(EpsOcc)      
-          RestartBuffer(20) = E_21C
-          ComputeTerm(20) = .FALSE.
-          call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       ELSE
-          if(master)then
-             E_21C = RestartBuffer(20) 
-          else
-             E_21C = 0.0E0_realk
-          endif
-       ENDIF
-#ifdef VAR_MPI 
-       lsmpibufferRIF12(20)=E_21C      !we need to perform a MPI reduction at the end 
-#else
-       IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(CC,RI) = ',E_21C 
-#endif      
-    ELSE
-       RestartBuffer(20) = 0.0E0_realk
-       ComputeTerm(20) = .FALSE.
-    ENDIF
-
-    IF(ComputeTerm(8).OR.ComputeTerm(9))THEN
-
-       !==============================================================
-       !=  V3 and V4:  Eq. 37 and 38 in JCP 144, 204112              =
-       !==============================================================
-
-       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-       intspec(2) = 'C' !CABS AO basis function on center 4
-       intspec(3) = 'R' !Regular AO basis function on center 3
-       intspec(4) = 'C' !The Coulomb Operator
-       intspec(5) = 'C' !The Coulomb Operator
-       !Unique: CalphaRcabsMO(NBA,ncabsMO,nocc)
-       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
-            & FORCEPRINTRI,wakeslaves,MyMolecule%CMO_CABS,ncabsMO,Co,nocc,& 
-            & mynum,numnodesstd,CalphaRcabsMO,NBA,ABdecompR,ABdecompCreateR,&
-            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-       call LSTIMER('FULLRIMP2 F12:CalphaRcabsMO',TS2,TE2,DECinfo%output,ForcePrint)
-       ABdecompCreateR = .FALSE.
-
-       nsize = nBA*noccfull*nocc
-       call mem_alloc(CalphaTmp,nsize)
-       call extractSub3dim(CalphaR,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
-       nsize = nBA*noccfull*nocc
-       call mem_alloc(CalphaTmp2,nsize)
-       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp2,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
-       call F12RIUTILCoef1234(nBA,CalphaTmp,noccfull,nocc,CalphaRcabsMO,ncabsMO,nocc,&
-            & CalphaTmp2,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,EV3,EV4,0,0,wakeslaves,&
-            & use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,doX3X4)
-       EV3 = EV3/2.0E0_realk
-       EV4 = EV4/2.0E0_realk
-       call mem_dealloc(CalphaTmp)
-       call mem_dealloc(CalphaTmp2)
-       call mem_dealloc(CalphaRcabsMO)
-       RestartBuffer(8) = EV3
-       RestartBuffer(9) = EV4
-       ComputeTerm(8) = .FALSE.
-       ComputeTerm(9) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:EV3V4',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EV3 = RestartBuffer(8) 
-          EV4 = RestartBuffer(9) 
-       else
-          EV3 = 0.0E0_realk
-          EV4 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI
-    lsmpibufferRIF12(8)=EV3      !we need to perform a MPI reduction at the end 
-    lsmpibufferRIF12(9)=EV4      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(V3,RI) = ',EV3       
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(V4,RI) = ',EV4       
-#endif
-
-    if(.NOT. DoCCSD) then
-
-       IF(ComputeTerm(10))THEN
-
-          !==============================================================
-          !=  C1 and C2:  Eq. A3 and A4 in JCP 144, 204112              =
-          !=  This term is not needed for CCSD                          =
-          !=  This term requires doubles amplitudes                     = 
-          !==============================================================
-          ! Using Laplace transform this should be done like
-          ! Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj 
-          !       = Gcibj*Fac*Taibj + Gcjai*Fcb*Taibj 
-          !       = [Fac*(ci|G|alpha)](alpha|bj)*(ai|gmod|beta)(beta|gmod|bj)
-          !       + second term     
-          ! (beta|gmod|bj) is the modified laplace fitting coefficients
-          ! For now do it stupidly 
-
-          nsize = nBA*nocc*nvirt
-          call mem_alloc(CalphaT, nsize)
-          !CalphaT(NBA,nvirt,nocc)=CalphaGcabsMO(NBA,ncabsMO,nocc)*F(cabsMO,nvirt)
-          m = NBA
-          k = ncabsMO 
-          n = nvirt           
-          DO I=1,nocc
-             OFFSETI=1+(I-1)*NBA*nvirt
-             OFFSETJ=1+(I-1)*NBA*ncabsMO
-             call dgemm('N','T',m,n,k,1.0E0_realk,CalphaGcabsMO(OFFSETJ),m,&
-                  & Fac%elms,n,0.0E0_realk,CalphaT(OFFSETI),m)
-          ENDDO
-#ifdef VAR_MPI 
-          call ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap(EC1C2,CalphaR,calphaG,CalphaT,NBA,nocv,nocc,nvirt,&
-               & numnodes,numnodesstd,mynum,offset,wakeslaves,use_bg_buf,nAuxMPI,MyMolecule,noccfull)
-#else
-          call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
-               & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
-#endif
-          call mem_dealloc(CalphaT)
-          RestartBuffer(10) = EC1C2
-          ComputeTerm(10) = .FALSE.
-          call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-          call LSTIMER('FULLRIMP2 F12:EC1C2',TS2,TE2,DECinfo%output,ForcePrint)
-       ELSE
-          if(master)then
-             EC1C2 = RestartBuffer(10) 
-          else
-             EC1C2 = 0.0E0_realk
-          endif
-       ENDIF
-
-#ifdef VAR_MPI
-       lsmpibufferRIF12(10)=EC1C2      !we need to perform a MPI reduction at the end 
-#else
-       IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(C1C2,RI) = ', EC1C2
-#endif
-
-    else
-       EC1C2 = 0.0E0_realk
-    endif !if(.NOT. DECinfo%RIF12) then
-
-    IF(associated(CalphaR))THEN
+    IF(BuildCalphaR)THEN
        call mem_dealloc(CalphaR)
-    ENDIF
-
-    !==========================================================
-    !=                                                        =
-    != X3:         Step 3  Gimjc*Gimjc                        =
-    != X4:         Step 4  Gjmic*Gjmic                        =
-    != The Coulomb Operator Int multiplied with               =
-    != The Gaussian geminal operator g                        =
-    != Dim: (nocc,noccfull,nocc,ncabsMO)  need 4 Calphas      =
-    !=                                                        =
-    !==========================================================
-    !Replaced CalphaCocc(NBA,noccfull,nocc) with a subset of CalphaG(NBA,nocv,nocc)
-
-    IF(ComputeTerm(11).OR.ComputeTerm(12))THEN
-
-       !==============================================================
-       !=  X3 and X4:  Eq. A14 and A15 in JCP 144, 204112            =
-       !==============================================================
-
-       nsize = NBA*nocv*nocc
-       call mem_alloc(CalphaT,nsize)
-       M = NBA*nocv         !rows of Output Matrix
-       K = nocc             !summation dimension
-       N = nocc             !columns of Output Matrix
-       !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*Fkj(nocc,nocc)
-       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaG,M,Fkj,K,0.0E0_realk,CalphaT,M)
-
-       call mem_alloc(CalphaTmp2,nBA*noccfull*nocc)
-       call extractSub3dim(CalphaT,nBA,nocv,nocc,CalphaTmp2,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
-       call mem_dealloc(CalphaT)
-
-       nsize = NBA*ncabsMO*nocc
-       call mem_alloc(CalphaP,nsize)
-       M = NBA*ncabsMO !rows of Output Matrix
-       K = nocc        !summation dimension
-       N = nocc        !columns of Output Matrix
-       !CalphaP(NBA,cabsMO,nocc) = CalphaGcabsMO(NBA,ncabsMO,nocc)*Fkj(nocc,nocc)
-       call dgemm('N','N',M,N,K,1.0E0_realk,CalphaGcabsMO,M,Fkj,K,0.0E0_realk,CalphaP,M)
-
-       call mem_alloc(CalphaTmp,nBA*noccfull*nocc)
-       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
-       doX3X4=.TRUE.
-       !Note deactivating permutational symmetry
-       call F12RIUTILCoef1234(nBA,CalphaTmp,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
-            & CalphaTmp2,noccfull,nocc,CalphaP,ncabsMO,nocc,EX3,EX4,0,0,wakeslaves,&
-            & use_bg_buf,numnodesstd,nAuxMPI,mynum,KVALnoperm,nocc*nocc,doX3X4)
-       doX3X4=.FALSE.
-       call mem_dealloc(CalphaTmp)
-       call mem_dealloc(CalphaTmp2)
-       call mem_dealloc(CalphaP)
-
-       RestartBuffer(11) = EX3
-       RestartBuffer(12) = EX4
-       ComputeTerm(11) = .FALSE.
-       ComputeTerm(12) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:EX3X4',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EX3 = RestartBuffer(11) 
-          EX4 = RestartBuffer(12) 
-       else
-          EX3 = 0.0E0_realk
-          EX4 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI
-    lsmpibufferRIF12(11)=EX3      !we need to perform a MPI reduction at the end 
-    lsmpibufferRIF12(12)=EX4      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(X3,RI) = ',EX3
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(X4,RI) = ',EX4
-#endif
-
-    !=================================================================
-    != Step 3: The remaining B terms                                 =
-    !=================================================================
-    IF((ComputeTerm(13).OR.ComputeTerm(14)).OR.ComputeTerm(18))THEN
-       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-       intspec(2) = 'C' !Regular AO basis function on center 4
-       intspec(3) = 'R' !Regular AO basis function on center 3
-       intspec(4) = 'G' !The f12 Operator
-       intspec(5) = 'G' !The f12 Operator   
-       !Unique CalphaGcabsAO(NBA,ncabsAO,nocc) 
-       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
-            & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
-            & mynum,numnodesstd,CalphaGcabsAO,NBA,ABdecompG,&
-            & ABdecompCreateG,intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-       call LSTIMER('FULLRIMP2 F12:CalphaGcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
-       ABdecompCreateG = .FALSE.
-    ENDIF
-    nsize = nBA*ncabsAO*nocc
-    call mem_alloc(CalphaT, nsize)
-
-    IF(ComputeTerm(13))THEN
-
-       !==============================================================
-       !=  B4:  Eq. A27 in JCP 144, 204112                           =
-       !==============================================================
-
-       !CalphaT(NBA,ncabsAO,nocc) = CalphaGcabsAO(NBA,ncabsAO,nocc)*Krr(ncabsAO,ncabsAO)
-       m =  nBA                    ! C_mn = A_mk B_kn
-       k =  ncabsAO
-       n =  ncabsAO   
-       do I=1,nocc
-          offsetI = 1+(I-1)*NBA*ncabsAO
-          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Krr%elms,k,0.0E0_realk,CalphaT(offsetI),m)
-       enddo
-       call F12RIUTILCoef1112(nBA,CalphaGcabsAO,ncabsAO,nocc,CalphaT,ncabsAO,nocc,&
-            & EB4,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
-
-       RestartBuffer(13) = EB4
-       ComputeTerm(13) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:B4',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EB4 = RestartBuffer(13) 
-       else
-          EB4 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(13)=EB4      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B4,RI) = ',EB4
-#endif
-
-
-    !We need CalphaG(NBA,nocc,noccfull) but this is a subset of CalphaG(NBA,nocv,nocc)
-    IF(ComputeTerm(14))THEN
-
-       !==============================================================
-       !=  B5:  Eq. A28 in JCP 144, 204112                           =
-       !==============================================================
-
-       nsize = nBA*nocc*ncabsAO
-       IF(nsize.GT.size(CalphaT))THEN
-          call mem_dealloc(CalphaT)
-          call mem_alloc(CalphaT,nsize)
-       ENDIF
-       !CalphaT(nba,ncabsAO,nocc) = CalphaGcabsAO(nba,ncabsAO,nocc)*F(ncabsAO,ncabsAO)
-       m =  nBA
-       k =  ncabsAO   
-       n =  ncabsAO
-       do I=1,nocc
-          offsetI = 1 + (I-1)*nba*ncabsAO
-          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Frr%elms,k,0.0E0_realk,CalphaT(offsetI),m)
-       enddo
-       nsize = nBA*noccfull*nocc
-       call mem_alloc(CalphaTmp,nsize)
-       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
-       call F12RIUTILCoef1232(nBA,CalphaT,ncabsAO,nocc,CalphaTmp,noccfull,nocc,&
-            & CalphaGcabsAO,ncabsAO,nocc,EB5,0,0,wakeslaves,use_bg_buf,numnodesstd,&
-            & nAuxMPI,mynum,KVAL,noccpair)
-       EB5 = 0.5E0_realk*EB5
-       call mem_dealloc(CalphaTmp)
-       RestartBuffer(14) = EB5
-       ComputeTerm(14) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:B5',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EB5 = RestartBuffer(14) 
-       else
-          EB5 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(14)=EB5      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B5,RI) = ',EB5
-#endif
-
-    IF(ComputeTerm(15))THEN
-
-       !==============================================================
-       !=  B6:  Eq. A29 in JCP 144, 204112                           =
-       !==============================================================
-
-       nsize = nBA*nocc*nocv
-       IF(nsize.GT.size(CalphaT))THEN
-          call mem_dealloc(CalphaT)
-          call mem_alloc(CalphaT,nsize)
-       ENDIF
-       m =  nBA
-       k =  nocv
-       n =  nocv
-       !CalphaT(NBA,nocv,nocc) = CalphaG(NBA,nocv,nocc)*Fpp(nocv,nocv)
-       do i=1,nocc
-          j=1+(i-1)*NBA*nocv
-          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaG(j),m,Fpp%elms,k,0.0E0_realk,CalphaT(j),m)
-       enddo
-       call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
-            & EB6,noccfull,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
-       EB6 = -1.0E0_realk*EB6
-       RestartBuffer(15) = EB6
-       ComputeTerm(15) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:B6',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EB6 = RestartBuffer(15) 
-       else
-          EB6 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(15)=EB6      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B6,RI) = ',EB6
-#endif
-
-    IF(ComputeTerm(17))THEN
-
-       !==============================================================
-       !=  B7:  Eq. A30 in JCP 144, 204112                           =
-       !==============================================================
-
-       nsize = nBA*noccfull*nocc
-       IF(nsize.GT.size(CalphaT))THEN
-          call mem_dealloc(CalphaT)
-          call mem_alloc(CalphaT,nsize)
-       ENDIF
-       m =  nBA
-       k =  noccfull
-       n =  noccfull
-       do i=1,nocc
-          j=1+(i-1)*NBA*nocv
-          l=1+(i-1)*NBA*noccfull
-          !CalphaT(nBA,noccfull,nocc)=CalphaG(NBA,1:noccfull,nocc)*Fmm(noccfull,noccfull)
-          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaG(j),m,Fmm%elms,k,0.0E0_realk,CalphaT(l),m)
-       enddo
-       nsize = nBA*noccfull*nocc
-       call mem_alloc(CalphaTmp,nsize)
-       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
-       call F12RIUTILCoef1232(nBA,CalphaT,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
-            & CalphaTmp,noccfull,nocc,EB7,0,0,wakeslaves,use_bg_buf,numnodesstd,&
-            & nAuxMPI,mynum,KVAL,noccpair)
-       EB7 = -EB7/2.0E0_realk
-       call mem_dealloc(CalphaTmp)      
-       RestartBuffer(17) = EB7
-       ComputeTerm(17) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:B7',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EB7 = RestartBuffer(17) 
-       else
-          EB7 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(17)=EB7      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B7,RI) = ',EB7
-#endif
-
-    IF(ComputeTerm(18))THEN
-
-       !==============================================================
-       !=  B8:  Eq. A31 in JCP 144, 204112                           =
-       !==============================================================
-
-       nsize = nBA*nocc*noccfull
-       IF(nsize.GT.size(CalphaT))THEN
-          call mem_dealloc(CalphaT)
-          call mem_alloc(CalphaT,nsize)
-       ENDIF
-       !CalphaT(nba,noccfull,nocc) = CalphaGcabsAO(nba,ncabsAO,nocc)*F(ncabsAO,noccfull)
-       m =  nBA
-       k =  ncabsAO   
-       n =  noccfull      
-       do I=1,nocc
-          offsetI = 1 + (I-1)*nba*ncabsAO
-          offsetJ = 1 + (I-1)*nba*noccfull
-          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Frm%elms,k,0.0E0_realk,CalphaT(offsetJ),m)
-       enddo
-       call mem_dealloc(CalphaGcabsAO)
-
-       nsize = nBA*noccfull*nocc
-       call mem_alloc(CalphaTmp,nsize)
-       call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp,nBA,noccfull,nocc,1,NBA,1,noccfull,1,nocc)
-       call F12RIUTILCoef1232(nBA,CalphaTmp,noccfull,nocc,CalphaGcabsMO,ncabsMO,nocc,&
-            & CalphaT,noccfull,nocc,EB8,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,&
-            & mynum,KVAL,noccpair)
-       call mem_dealloc(CalphaTmp)
-
-       RestartBuffer(18) = EB8
-       ComputeTerm(18) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:B8',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EB8 = RestartBuffer(18) 
-       else
-          EB8 = 0.0E0_realk
-       endif
-    ENDIF
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(18)=EB8      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B8,RI) = ', EB8
-#endif
-
-    IF(ComputeTerm(19))THEN   
-
-       !==============================================================
-       !=  B9:  Eq. A32 in JCP 144, 204112                           =
-       !==============================================================
-
-       nsize = nBA*nocc*nocv
-       IF(nsize.GT.size(CalphaT))THEN
-          call mem_dealloc(CalphaT)
-          call mem_alloc(CalphaT,nsize)
-       ENDIF
-       m =  nBA
-       k =  ncabsMO   
-       n =  nocv        
-       do I=1,nocc
-          offsetI = 1 + (I-1)*nba*ncabsMO
-          offsetJ = 1 + (I-1)*nba*nocv
-          !CalphaT(nba,nocv,nocc) = CalphaGcabsMO(nba,ncabsMO,nocc)*F(ncabsMO,nocv)
-          call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsMO(offsetI),m,Fcp%elms,k,0.0E0_realk,CalphaT(offsetJ),m)
-       enddo
-       call F12RIUTILCoef1112(nBA,CalphaG,nocv,nocc,CalphaT,nocv,nocc,&
-            & EB9,noccfull,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
-       EB9 = -2.0E0_realk*EB9
-       call mem_dealloc(CalphaGcabsMO)
-       RestartBuffer(19) = EB9
-       ComputeTerm(19) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:B9',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EB9 = RestartBuffer(19) 
-       else
-          EB9 = 0.0E0_realk
-       endif
-    ENDIF
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(19)=EB9      !we need to perform a MPI reduction at the end 
-#else
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B9,RI) = ', EB9
-#endif
-
-
-    call mem_dealloc(CalphaT)
-    IF(associated(CalphaG))THEN
-       call mem_dealloc(CalphaG)
     ENDIF
 
     call mem_dealloc(Fkj)
