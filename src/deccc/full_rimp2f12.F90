@@ -22,10 +22,6 @@ use background_buffer_module
 use CABS_operations
 use ccintegrals,only:get_ao_fock
 use tensor_interface_module
-!use f12ri_util_module,only: GeneralTwo4CenterF12RICoef1112, &
-!       & GeneralTwo4CenterF12RICoef1223,F12RIB9,F12RIB9MPI, &
-!       & F12RIB8,F12RIB8MPI,F12RIB7,F12RIB7MPI,F12RIB6,F12RIB6MPI,&
-!       & F12RIB5,F12RIB5MPI,F12RIB4,F12RIB4MPI
 
 use f12ri_energycontraction_module
 
@@ -116,7 +112,6 @@ contains
     real(realk) :: EV1tmp,EV2tmp,EV3tmp,EV4tmp,EC1C2tmp,EX1tmp,EX2tmp,EX3tmp,EX4tmp
     real(realk) :: EV2atmp,EV3atmp,EV4atmp,EV2btmp,EV3btmp,EV4btmp,EV2ctmp,EV3ctmp,EV4ctmp
     real(realk) :: EB1tmp,EB2tmp,EB3tmp,EB4tmp,EB5tmp,EB6tmp,EB7tmp,EB8tmp,EB9tmp
-    integer     :: F12RIB4, F12RIB6, F12RIB9
     real(realk) :: TS,TE,TS2,TE2
     integer :: l,i,j,a,b,p,q,c,m,mynum,nAtoms,lupri,nbuf1,inode,numnodesstd
     integer(kind=long) :: nsize,nsize2
@@ -244,13 +239,6 @@ contains
     ncabsAO = MyMolecule%ncabsAO
 
     call BuildFullKval(Kvalnoperm,nocc,Kval,noccpair)
-
-    ! ***********************************************************
-    !   Setting up InputSubroutineIntegers 
-    ! ***********************************************************   
-    F12RIB4 = 4
-    F12RIB6 = 6
-    F12RIB9 = 9
 
     ! ***********************************************************
     !   Constructing Coefficient matrices 
@@ -416,10 +404,6 @@ contains
     nullify(CalphaRcabsMO)
     nullify(CalphaGcabsAO)
 
-    intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-    intspec(2) = 'R' !Regular AO basis function on center 3
-    intspec(3) = 'R' !Regular AO basis function on center 4
-
     call LSTIMER('FULLRIMP2 F12:Init',TS2,TE2,DECinfo%output,ForcePrint)
 
     IF(DECinfo%NaturalLinearScalingF12TermsV1)THEN
@@ -441,6 +425,9 @@ contains
           !==============================================================
 
           ! Calculate the Fitting Coefficients (alpha|F|ij)
+          intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+          intspec(2) = 'R' !Regular AO basis function on center 3
+          intspec(3) = 'R' !Regular AO basis function on center 4
           intspec(4) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
           intspec(5) = 'F' !The Gaussian geminal divided by the Coulomb operator g/r12 (GGemCouOperator)
           !Unique: CalphaF(NBA,nocc,nocc)
@@ -475,6 +462,86 @@ contains
 #endif   
     ENDIF
 
+    IF(ComputeTerm(4).OR.ComputeTerm(5))THEN
+       
+       !==============================================================
+       !=  B2 and B3: Eq. A25 and A26 in JCP 144 204112
+       !==============================================================
+
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'C' !CABS AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
+       intspec(4) = '2' !The f12 Operator
+       intspec(5) = '2' !The f12 Operator
+       !Unique: CalphaXcabsAO(NBA,ncabsAO,nocc) 
+       NOMOTRANSVIRT = .TRUE.
+       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
+            & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
+            & mynum,numnodesstd,CalphaT,NBA,ABdecompX,ABdecompCreateX,&
+            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+       ABdecompCreateX = .FALSE.
+       NOMOTRANSVIRT = .FALSE.
+
+       !Build CalphaX
+       nsize = NBA*nbasis*nocc
+       call mem_alloc(CalphaTmp,nsize)
+       call extractSub3dim(CalphaT,nBA,ncabsAO,nocc,CalphaTmp,nBA,nbasis,nocc,1,NBA,1,nbasis,1,nocc)
+       nsize = NBA*nocc*nocc
+       call mem_alloc(CalphaX,nsize)
+       !Transform Regular AO to MO index
+       M = NBA    !Rows of Output Matrix  
+       N = nocc   !Columns of Output Matrix 
+       K = nbasis !summation dimension 
+       do I=1,nocc
+          offsetI = 1+(I-1)*NBA*nocc
+          offsetJ = 1+(I-1)*NBA*nbasis
+          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaTmp(offsetJ),M,Co,K,0.0E0_realk,CalphaX(offsetI),M) 
+       enddo
+       call mem_dealloc(CalphaTmp)
+       
+       !Build CalphaXcabsAO(NBA,ncabsAO,nocc) 
+       nsize = NBA*ncabsAO*nocc
+       call mem_alloc(CalphaXcabsAO,nsize)
+       !Transform CABS AO to MO index
+       M = NBA     !Rows of Output Matrix  
+       N = ncabsAO !Columns of Output Matrix 
+       K = ncabsAO !summation dimension 
+       do I=1,nocc
+          offsetI = 1+(I-1)*NBA*ncabsAO
+          call DGEMM('N','N',M,N,K,1.0E0_realk,CalphaT(offsetI),M,mymolecule%CMO_RI,K,0.0E0_realk,CalphaXcabsAO(offsetI),M) 
+       enddo
+       call mem_dealloc(CalphaT)
+
+       call LSTIMER('FULLRIMP2 F12:CalphaXcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
+       ABdecompCreateX = .FALSE.
+       call F12UTIL_B2B3(nBA,CalphaXcabsAO,ncabsAO,nocc,CalphaX,nocc,nocc,&
+            & HJir%elms,Kval,noccpair,EB2,EB3)
+       call mem_dealloc(CalphaXcabsAO)
+       RestartBuffer(4) = EB2
+       RestartBuffer(5) = EB3
+       ComputeTerm(4) = .FALSE.
+       ComputeTerm(5) = .FALSE.
+       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
+       call LSTIMER('FULLRIMP2 F12:B2B3',TS2,TE2,DECinfo%output,ForcePrint)
+    ELSE
+       if(master)then
+          EB2 = RestartBuffer(4) 
+          EB3 = RestartBuffer(5) 
+       else
+          EB2 = 0.0E0_realk
+          EB3 = 0.0E0_realk
+       endif
+    ENDIF
+
+#ifdef VAR_MPI 
+    lsmpibufferRIF12(4)=EB2       !we need to perform a MPI reduction at the end 
+    lsmpibufferRIF12(5)=EB3       !we need to perform a MPI reduction at the end 
+#else
+    !1.0E0_realk because that term has an overall pluss in Eqs. 25-26
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B2,RI) = ',EB2
+    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B3,RI) = ',EB3
+#endif
+
     IF(DECinfo%NaturalLinearScalingF12TermsX1)THEN
        !This energy contribution have already been calculated so we extract the information 
        EX1 = MyMolecule%EF12NLSX1
@@ -493,18 +560,22 @@ contains
           !=  X1: Eq. A12 in JCP 144 204112
           !==============================================================
 
-          !Calculate the Fitting Coefficients (alpha|g^2|ij) 
-          intspec(4) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
-          intspec(5) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
-          !Unique: CalphaX(NBA,nocc,nocc)
-          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-               & FORCEPRINTRI,wakeslaves,Co,nocc,Co,nocc,&
-               & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,&
-               & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-          call LSTIMER('FULLRIMP2 F12:CalphaX',TS2,TE2,DECinfo%output,ForcePrint)
-          ABdecompCreateX = .FALSE.
+          if(.NOT.associated(CalphaX))THEN 
+             !Calculate the Fitting Coefficients (alpha|g^2|ij) 
+             intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+             intspec(2) = 'R' !Regular AO basis function on center 3
+             intspec(3) = 'R' !Regular AO basis function on center 4
+             intspec(4) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
+             intspec(5) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
+             !Unique: CalphaX(NBA,nocc,nocc) if(.NOT.associated(CalphaX))THEN 
+             call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
+                  & FORCEPRINTRI,wakeslaves,Co,nocc,Co,nocc,&
+                  & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,&
+                  & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
+             call LSTIMER('FULLRIMP2 F12:CalphaX',TS2,TE2,DECinfo%output,ForcePrint)
+             ABdecompCreateX = .FALSE.
+          endif
 
-          !perform this suborutine on the GPU (async)  - you do not need to wait for the results
           !IF(DECinfo%use_canonical)THEN
           !  call ContractOne4CenterF12IntegralsRI_X1can(NBA,nocc,CalphaX,Fii%elms,EX1)
           !ELSE
@@ -548,10 +619,17 @@ contains
 #endif   
     ENDIF
 
+    if(associated(CalphaX))THEN 
+       call mem_dealloc(CalphaX)
+    endif
+
     IF(COUNT(ComputeTerm(4:15)).NE.0.OR.ComputeTerm(1))THEN
        !We need CalphaR both for B1 but also other terms
        !We need CalphaR(NBA,nocc,nocc) but this is a subset of the CalphaR(NBA,nbasis,nocc) we need later
        !so we calculate the full CalphaR(NBA,nbasis,nocc)
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
        intspec(4) = 'C' !Regular Coulomb operator 1/r12
        intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
        !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
@@ -692,69 +770,6 @@ contains
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B1,RI) = ', EB1
 #endif   
     ENDIF
-
-    IF(ComputeTerm(4).OR.ComputeTerm(5))THEN
-
-       !==============================================================
-       !=  B2 and B3: Eq. A25 and A26 in JCP 144 204112
-       !==============================================================
-
-       IF(DECinfo%NaturalLinearScalingF12TermsX1.OR..NOT.associated(CalphaX))THEN
-          !Create CalphaX because this have not been made yet
-          !Calculate the Fitting Coefficients (alpha|g^2|ij) 
-          intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-          intspec(2) = 'R' !Regular AO basis function on center 3
-          intspec(3) = 'R' !Regular AO basis function on center 4
-          intspec(4) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
-          intspec(5) = '2' !The Gaussian geminal operator g^2 (GGemCouOperator)
-          !Unique: CalphaX(NBA,nocc,nocc) IF(NaturalLinearScalingF12TermsX1)
-          call Build_CalphaMO2(mylsitem,master,nbasis,nbasis,nAux,LUPRI,&
-               & FORCEPRINTRI,wakeslaves,Co,nocc,Co,nocc,&
-               & mynum,numnodesstd,CalphaX,NBA,ABdecompX,ABdecompCreateX,&
-               & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-          call LSTIMER('FULLRIMP2 F12:CalphaX',TS2,TE2,DECinfo%output,ForcePrint)
-          ABdecompCreateX = .FALSE.
-       ENDIF
-       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
-       intspec(2) = 'C' !CABS AO basis function on center 3
-       intspec(3) = 'R' !Regular AO basis function on center 4
-       intspec(4) = '2' !The f12 Operator
-       intspec(5) = '2' !The f12 Operator
-       !Unique: CalphaXcabsAO(NBA,ncabsAO,nocc) 
-       call Build_CalphaMO2(mylsitem,master,ncabsAO,nbasis,nAux,LUPRI,&
-            & FORCEPRINTRI,wakeslaves,mymolecule%CMO_RI,ncabsAO,Co,nocc,&
-            & mynum,numnodesstd,CalphaXcabsAO,NBA,ABdecompX,ABdecompCreateX,&
-            & intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
-       call LSTIMER('FULLRIMP2 F12:CalphaXcabsAO',TS2,TE2,DECinfo%output,ForcePrint)
-       ABdecompCreateX = .FALSE.
-       call F12UTIL_B2B3(nBA,CalphaXcabsAO,ncabsAO,nocc,CalphaX,nocc,nocc,&
-            & HJir%elms,Kval,noccpair,EB2,EB3)
-       call mem_dealloc(CalphaXcabsAO)
-       call mem_dealloc(CalphaX)
-       RestartBuffer(4) = EB2
-       RestartBuffer(5) = EB3
-       ComputeTerm(4) = .FALSE.
-       ComputeTerm(5) = .FALSE.
-       call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
-       call LSTIMER('FULLRIMP2 F12:B2B3',TS2,TE2,DECinfo%output,ForcePrint)
-    ELSE
-       if(master)then
-          EB2 = RestartBuffer(4) 
-          EB3 = RestartBuffer(5) 
-       else
-          EB2 = 0.0E0_realk
-          EB3 = 0.0E0_realk
-       endif
-    ENDIF
-
-#ifdef VAR_MPI 
-    lsmpibufferRIF12(4)=EB2       !we need to perform a MPI reduction at the end 
-    lsmpibufferRIF12(5)=EB3       !we need to perform a MPI reduction at the end 
-#else
-    !1.0E0_realk because that term has an overall pluss in Eqs. 25-26
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B2,RI) = ',EB2
-    IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B3,RI) = ',EB3
-#endif
 
     !=================================================================
     != Step 2: Ripjq*Gipjq+Rimjc*Gimjc+Rjmic*Gjmic                   =
@@ -1458,6 +1473,9 @@ contains
        !==============================================================
        != Term v2a: Vij^ab_v2a = Gijpq * Rpqab  G = r12^-1,  R = f12 =
        !==============================================================
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
        intspec(4) = 'C' !Regular Coulomb operator 1/r12
        intspec(5) = 'C' !The metric operator = Regular Coulomb operator 1/r12
        !Build the G coefficient of Eq. 90 of J Comput Chem 32: 2492–2513, 2011
@@ -1469,6 +1487,9 @@ contains
        call LSTIMER('FULLRIMP2 F12:CalphaRccsd',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateR = .FALSE.
 
+       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       intspec(2) = 'R' !Regular AO basis function on center 3
+       intspec(3) = 'R' !Regular AO basis function on center 4
        intspec(4) = 'G' !The Gaussian geminal operator g
        intspec(5) = 'G' !The Gaussian geminal operator g
        !CCSDF12 FittingCoef (D|G|RR) CalphaG
