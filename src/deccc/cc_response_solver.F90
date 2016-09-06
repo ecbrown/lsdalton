@@ -125,7 +125,7 @@ contains
          call tensor_minit(iajb, [no,nv,no,nv], local=local, Ttype=type2, tdim=[os,vs,os,vs], bg=bg )
          ! Reorder (a,i,b,j) --> (i,a,j,b)
          call tensor_cp_data(aibj, iajb, order = [2,1,4,3])
-         call tensor_free(aibj)   ! avoid storing the same data twice (reset at the end)
+         if (.not. bg) call tensor_free(aibj)   ! avoid storing the same data twice (reset at the end)
       end if
 
       ! Convert Fock matrix and transformation matrices to tensor types
@@ -146,8 +146,10 @@ contains
       call tensor_free(Co_l)
       if (use_doubles) then
          ! Reinitialize (ai|bj) integrals in (a,i,b,j) order
-         call tensor_minit(aibj, [nv,no,nv,no], local=local, Ttype=aibj_type,tdim=[vs,os,vs,os],bg=bg)
-         call tensor_cp_data(iajb, aibj, order = [2,1,4,3])
+         if (.not. bg) then
+            call tensor_minit(aibj, [nv,no,nv,no], local=local, Ttype=aibj_type,tdim=[vs,os,vs,os],bg=bg)
+            call tensor_cp_data(iajb, aibj, order = [2,1,4,3])
+         end if
          call tensor_free(iajb)
       end if
 
@@ -221,6 +223,7 @@ contains
 
       ! Background buffering and local argument
       bg = mem_is_background_buf_init()
+      bg = .false. !FIXME: reactivate bg buffer if needed
       local = set_default_local_argument()
 
       ! MODIFY FOR NEW MODEL
@@ -797,6 +800,7 @@ contains
 
       ! Tensor info for singles and doubles
       bg = mem_is_background_buf_init()
+      bg = .false. !FIXME: reactivate bg buffer if needed
       local = set_default_local_argument()
       type1=TT_DenseReplicatedTensor
       if(use_doubles) then 

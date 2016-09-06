@@ -1166,11 +1166,11 @@ subroutine ccsolver_get_basis(local,use_pnos,fock,Co_i,Cv_i,Uo,Uv,Co,Cv,oof,vvf,
    if(.not. local) then; call tensor_sync_replicated(Co); call tensor_sync_replicated(Cv); endif
 #endif
 
-   call tensor_free(vvf_i)
-   call tensor_free(oof_i)
-
    call tensor_free( Cv_d )
    call tensor_free( Co_d )
+
+   call tensor_free(vvf_i)
+   call tensor_free(oof_i)
 
 
    ! get fock matrices, used in Preconditioning and MP2
