@@ -187,7 +187,7 @@ contains
     logical :: ComputeTerm(nTerms),ForcePrintRI,NOMOTRANSVIRT
     logical :: bg,TensorTiling3C,do1122,doX2,doX3X4,DoPrint,DoCCSD
     logical :: BuildCalphaG,BuildCalphaGcabsAO,BuildCalphaGcabsMO
-    logical :: BuildCalphaR
+    logical :: BuildCalphaR,ComputeEps
     real(realk) :: RestartBuffer(nTerms)
     integer(kind=long) :: maxelements
 #ifdef VAR_MPI
@@ -701,7 +701,6 @@ contains
                 call dgemm('N','N',m,n,k,1.0E0_realk,CalphaGcabsAO(offsetI),m,Krr%elms,&
                      & K,0.0E0_realk,CalphaT(offsetI),m)
              enddo
-             
              call F12RIUTILCoef1112(nBA,CalphaGcabsAO,ncabsAO,nocc,CalphaT,ncabsAO,nocc,&
                   & EB4,0,0,wakeslaves,use_bg_buf,numnodesstd,nAuxMPI,mynum,KVAL,noccpair,do1122,doX2)
              
@@ -1023,6 +1022,33 @@ contains
     IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RIMP2F12 Energy contribution: E(B9,RI) = ', EB9
 #endif
 
+    ComputeEps = .FALSE.
+    IF(DECinfo%F12Ccoupling)THEN 
+       IF(ComputeTerm(20))ComputeEps = .TRUE.
+    ENDIF
+    if(.NOT. DoCCSD) then
+       IF(ComputeTerm(10))ComputeEps = .TRUE.
+    ENDIF
+
+    IF(ComputeEps)THEN
+       call mem_alloc(EpsOcc,nocc) 
+       ! FIXME: REINTRODUCE OMP HERE
+       !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) & 
+       !OMP SHARED(nocc,MyMolecule,EpsOcc,offset) 
+       do I=1,nocc 
+          EpsOcc(I) = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) 
+       enddo
+       !OMP END PARALLEL DO 
+       call mem_alloc(EpsVirt,nvirt) 
+       ! FIXME: REINTRODUCE OMP HERE
+       !OMP PARALLEL DO DEFAULT(none) PRIVATE(A) & 
+       !OMP SHARED(nvirt,MyMolecule,EpsVirt) 
+       do A=1,nvirt 
+          EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A]) 
+       enddo
+       !OMP END PARALLEL DO                 
+    ENDIF
+
     IF(DECinfo%F12Ccoupling)THEN 
        IF(ComputeTerm(20))THEN
 
@@ -1041,35 +1067,19 @@ contains
              offsetJ = 1+(I-1)*NBA*nvirt
              call DGEMM('N','T',M,N,K,1.0E0_realk,CalphaGcabsMO(offsetI),M,Fac%elms,N,0.0E0_realk,CalphaTmp(offsetJ),M) 
           enddo
-          call mem_alloc(EpsOcc,nocc) 
-
-          ! FIXME: REINTRODUCE OMP HERE
-          !OMP PARALLEL DO DEFAULT(none) PRIVATE(I) & 
-          !OMP SHARED(nocc,MyMolecule,EpsOcc,offset) 
-          do I=1,nocc 
-             EpsOcc(I) = tensor_get_elm(MyMolecule%oofock,[I+offset,I+offset]) 
-          enddo
-          !OMP END PARALLEL DO 
-          call mem_alloc(EpsVirt,nvirt) 
-          ! FIXME: REINTRODUCE OMP HERE
-          !OMP PARALLEL DO DEFAULT(none) PRIVATE(A) & 
-          !OMP SHARED(nvirt,MyMolecule,EpsVirt) 
-          do A=1,nvirt 
-             EpsVirt(A) = tensor_get_elm(MyMolecule%vvfock,[A,A]) 
-          enddo
-          !OMP END PARALLEL DO          
-
+          nsize = NBA*nvirt*nocc
+          call mem_alloc(CalphaT,nsize)
+          call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaT,nBA,nvirt,nocc,1,NBA,offset+nocc+1,nocv,1,nocc)
 #ifdef VAR_MPI 
-          call FullRIMP2F12_CcouplingEnergyContMPIwrap(E_21C,CalphaTmp,NBA,nvirt*nocc,CalphaG,nocv*nocc,&
-               & numnodes,numnodesstd,mynum,nocc,nvirt,nocv,offset,EpsOcc,EpsVirt,wakeslaves,use_bg_buf,nAuxMPI)
+          call lsquit('test done',-1)
+!          call FullRIMP2F12_CcouplingEnergyContMPIwrap(E_21C,CalphaTmp,NBA,nvirt*nocc,CalphaG,nocv*nocc,&
+!               & numnodes,numnodesstd,mynum,nocc,nvirt,nocv,offset,EpsOcc,EpsVirt,wakeslaves,use_bg_buf,nAuxMPI)
 #else
-          Call FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,CalphaG,CalphaTmp,E_21C,EpsOcc,EpsVirt,offset) 
+          call F12RIUTIL_MP2F12_C3(NBA,nocc,nvirt,CalphaT,CalphaTmp,E_21C,EpsOcc,EpsVirt,Kval,noccpair)
 #endif      
-          call LSTIMER('FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
-
+          call mem_dealloc(CalphaT)
           call mem_dealloc(CalphaTmp) 
-          call mem_dealloc(EpsVirt) 
-          call mem_dealloc(EpsOcc)      
+          call LSTIMER('FULLRIMP2 F12:E_21C',TS2,TE2,DECinfo%output,ForcePrint)
           RestartBuffer(20) = E_21C
           ComputeTerm(20) = .FALSE.
           call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
@@ -1229,11 +1239,22 @@ contains
                   & Fac%elms,n,0.0E0_realk,CalphaT(OFFSETI),m)
           ENDDO
 #ifdef VAR_MPI 
-          call ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap(EC1C2,CalphaR,calphaG,CalphaT,NBA,nocv,nocc,nvirt,&
-               & numnodes,numnodesstd,mynum,offset,wakeslaves,use_bg_buf,nAuxMPI,MyMolecule,noccfull)
+          call lsquit('ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap',-1)
+!          call ContractTwo4CenterF12IntegralsRI_C1C2MPIwrap(EC1C2,CalphaR,calphaG,CalphaT,NBA,nocv,nocc,nvirt,&
+!               & numnodes,numnodesstd,mynum,offset,wakeslaves,use_bg_buf,nAuxMPI,MyMolecule,noccfull)
 #else
-          call ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,nocc,nvirt,CalphaG,&
-               & CalphaT,CalphaR,nocv,noccfull,NBA,EC1C2)
+          nsize = nBA*nvirt*nocc
+          call mem_alloc(CalphaTmp,nsize)
+          call extractSub3dim(CalphaR,nBA,nocv,nocc,CalphaTmp,nBA,nvirt,nocc,1,NBA,noccfull+1,nocv,1,nocc)
+          nsize = nBA*nvirt*nocc
+          call mem_alloc(CalphaTmp2,nsize)
+          call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp2,nBA,nvirt,nocc,1,NBA,noccfull+1,nocv,1,nocc)
+
+          call F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaTmp2,&
+               & CalphaT,CalphaTmp,NBA,EC1C2,EpsOcc,EpsVirt,Kval,noccpair)
+          call mem_dealloc(CalphaTmp2)
+          call mem_dealloc(CalphaTmp)
+
 #endif
           call mem_dealloc(CalphaT)
           RestartBuffer(10) = EC1C2
@@ -1261,7 +1282,10 @@ contains
     IF(BuildCalphaGcabsMO)THEN
        call mem_dealloc(CalphaGcabsMO)
     ENDIF
-       
+    IF(ComputeEps)THEN
+       call mem_dealloc(EpsVirt) 
+       call mem_dealloc(EpsOcc)      
+    ENDIF
 
     IF(computeTerm(6).OR.computeTerm(7))THEN
 
@@ -1996,49 +2020,49 @@ contains
     ENDIF
   end subroutine WriteFULLRIMP2F12RestartInfo
   
-  subroutine FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,Galpha,&
-       & Galpha2,E,EpsOcc,EpsVirt,offset)
-    implicit none
-    real(realk),intent(inout) :: E
-    integer,intent(in) :: NBA,nocc,nvirt,nocv,offset
-    real(realk),intent(in) :: Galpha(NBA,nocv,nocc),Galpha2(NBA,nvirt,nocc)
-    real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
-    !local variables
-    integer :: A,B,J,I,ALPHA
-    real(realk) :: TMP,CtmpIAJB,CtmpIBJA,eps,T,T2
-    TMP = 0.0E0_realk
-    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(A,B,J,I,&
-    !$OMP ALPHA,CtmpIAJB,CtmpIBJA,eps,T,T2) SHARED(NBA,nocc,offset,nvirt,Galpha,Galpha2,&
-    !$OMP EpsOcc,EpsVirt) REDUCTION(+:TMP)
-    DO J=1,nocc
-       DO I=1,nocc
-          DO B=1,nvirt
-             DO A=1,nvirt
-                eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
-                T = 0.0E0_realk
-                DO ALPHA=1,NBA
-                   T = T  + (Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,B,J) & 
-                        & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,A,I))
-                ENDDO
-                T2 = T/eps
-                CtmpIAJB = 0.0E0_realk
-                DO ALPHA=1,NBA
-                   CtmpIAJB = CtmpIAJB + Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,B,J) &
-                        & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,A,I)
-                ENDDO
-                CtmpIBJA = 0.0E0_realk
-                DO ALPHA=1,NBA
-                   CtmpIBJA = CtmpIBJA + Galpha(ALPHA,offset+nocc+A,J)*Galpha2(ALPHA,B,I) & 
-                        & + Galpha(ALPHA,offset+nocc+B,I)*Galpha2(ALPHA,A,J)
-                ENDDO
-                TMP=TMP+(7.0E0_realk*T2*CtmpIAJB + 1.0E0_realk*T2*CtmpIBJA)
-             ENDDO
-          ENDDO
-       ENDDO
-    ENDDO
-    !$OMP END PARALLEL DO
-    E = TMP/32.0E0_realk
-  end subroutine FullRIMP2F12_CcouplingEnergyCont
+!!$  subroutine FullRIMP2F12_CcouplingEnergyCont(NBA,nocc,nvirt,nocv,Galpha,&
+!!$       & Galpha2,E,EpsOcc,EpsVirt,offset)
+!!$    implicit none
+!!$    real(realk),intent(inout) :: E
+!!$    integer,intent(in) :: NBA,nocc,nvirt,nocv,offset
+!!$    real(realk),intent(in) :: Galpha(NBA,nocv,nocc),Galpha2(NBA,nvirt,nocc)
+!!$    real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
+!!$    !local variables
+!!$    integer :: A,B,J,I,ALPHA
+!!$    real(realk) :: TMP,CtmpIAJB,CtmpIBJA,eps,T,T2
+!!$    TMP = 0.0E0_realk
+!!$    !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(A,B,J,I,&
+!!$    !$OMP ALPHA,CtmpIAJB,CtmpIBJA,eps,T,T2) SHARED(NBA,nocc,offset,nvirt,Galpha,Galpha2,&
+!!$    !$OMP EpsOcc,EpsVirt) REDUCTION(+:TMP)
+!!$    DO J=1,nocc
+!!$       DO I=1,nocc
+!!$          DO B=1,nvirt
+!!$             DO A=1,nvirt
+!!$                eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
+!!$                T = 0.0E0_realk
+!!$                DO ALPHA=1,NBA
+!!$                   T = T  + (Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,B,J) & 
+!!$                        & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,A,I))
+!!$                ENDDO
+!!$                T2 = T/eps
+!!$                CtmpIAJB = 0.0E0_realk
+!!$                DO ALPHA=1,NBA
+!!$                   CtmpIAJB = CtmpIAJB + Galpha(ALPHA,offset+nocc+A,I)*Galpha2(ALPHA,B,J) &
+!!$                        & + Galpha(ALPHA,offset+nocc+B,J)*Galpha2(ALPHA,A,I)
+!!$                ENDDO
+!!$                CtmpIBJA = 0.0E0_realk
+!!$                DO ALPHA=1,NBA
+!!$                   CtmpIBJA = CtmpIBJA + Galpha(ALPHA,offset+nocc+A,J)*Galpha2(ALPHA,B,I) & 
+!!$                        & + Galpha(ALPHA,offset+nocc+B,I)*Galpha2(ALPHA,A,J)
+!!$                ENDDO
+!!$                TMP=TMP+(7.0E0_realk*T2*CtmpIAJB + 1.0E0_realk*T2*CtmpIBJA)
+!!$             ENDDO
+!!$          ENDDO
+!!$       ENDDO
+!!$    ENDDO
+!!$    !$OMP END PARALLEL DO
+!!$    E = TMP/32.0E0_realk
+!!$  end subroutine FullRIMP2F12_CcouplingEnergyCont
 
   subroutine FullRIMP2F12_CcouplingEnergyContMPI(NBA,nocc,nvirt,nocv,GalphaMPI,&
        & Galpha2MPI,NBA2,Galpha,Galpha2,E,EpsOcc,EpsVirt,offset)

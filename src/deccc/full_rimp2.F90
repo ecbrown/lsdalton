@@ -325,6 +325,7 @@ contains
        enddo
        !$OMP END PARALLEL DO
        call mem_dealloc(vvfock)
+       CALL LSTIMER('RIMP2: Calpha',TS2,TE2,LUPRI,FORCEPRINT)    
        
        IF(Wakeslaves)THEN
 #ifdef VAR_MPI

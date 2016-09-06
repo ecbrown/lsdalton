@@ -17,7 +17,9 @@ module f12ri_energycontraction_module
        & F12UTIL_B2B3, F12RIUTIL_CCSDF12_V1b,&
        & F12RIUTIL_CCSDF12_V1a, F12RIUTIL_CCSDF12_V2a,&
        & F12RIUTIL_CCSDF12_V2b, F12RIUTIL_CCSDF12_V3aV4a,&
-       & F12RIUTIL_CCSDF12_V3bV4b, F12RIUTIL_CCSDF12_C1aC2a
+       & F12RIUTIL_CCSDF12_V3bV4b, F12RIUTIL_CCSDF12_C1aC2a,&
+       & F12RIUTIL_MP2F12_C1C2, F12RIUTIL_MP2F12_C3
+  
 !,contractcoeff1112v2
 
 !TODO: GPU - UseGPU 
@@ -397,118 +399,227 @@ contains
     real(realk),pointer :: Rij(:),Rji(:),Lij(:),Lji(:)
     real(realk)               :: EJ, EK, ED
     integer :: ij,i,j,offsetI,offsetJ,M,N,K
-!    real(realk), external :: ddot
+    real(realk), external :: ddot
 #ifdef VAR_LSDEBUG
-    IF(n1.NE.nD1) call lsquit('F12RIB4TERM n1.NE.nD1',-1)
-    IF(nocc.NE.nD2) call lsquit('F12RIB4TERM nocc.NE.nD2',-1)
+    IF(n1.NE.nD1) call lsquit('ContractCoeff1112 n1.NE.nD1',-1)
+    IF(nocc.NE.nD2) call lsquit('ContractCoeff1112 nocc.NE.nD2',-1)
 #endif    
-    ED = 0.0E0_realk
-    EJ = 0.0E0_realk
-    EK = 0.0E0_realk
-    M = n1   !rows of Output Matrix
-    N = n1   !columns of Output Matrix
-    K = NBA !summation dimension
-    !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSETJ,OFFSETI,Lij,Rij,Lji,Rji) SHARED(M,N,K,&
-    !$OMP Calpha1,Calpha2,doX2,do1122,kval,noccpair,nba,n1,offset1,offset2) REDUCTION(+:ED,EJ,EK)
-    call mem_alloc(Rij,M*N)
-    call mem_alloc(Rji,M*N)
-    call mem_alloc(Lij,M*N)
-    call mem_alloc(Lji,M*N)
-    !$OMP DO 
-    DO ij=1,noccpair
-       I=KVAL(1,ij)
-       J=KVAL(2,ij)
-       offsetJ = 1+(j-1)*NBA*n1
-       IF(I.EQ.J)THEN
-          !Diagonal          
-          !Lij(r,q)=Calpha1(alpha,r,j)*Calpha1(alpha,q,j)
-          call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
-               & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
-          IF(doX2)THEN
-             !Rij(r,q) = Calpha1(beta,r,j)*Calpha2(beta,q,j)
+    IF(offset1+offset2.EQ.0)THEN
+       ED = 0.0E0_realk
+       EJ = 0.0E0_realk
+       EK = 0.0E0_realk
+       M = n1   !rows of Output Matrix
+       N = n1   !columns of Output Matrix
+       K = NBA !summation dimension
+       call mem_TurnONThread_Memory()
+       !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSETJ,OFFSETI,Lij,Rij,Rji) SHARED(M,N,K,&
+       !$OMP Calpha1,Calpha2,doX2,do1122,kval,noccpair,nba,n1) REDUCTION(+:ED,EJ,EK)
+       call init_threadmemvar()
+       call mem_alloc(Rij,M*N)
+       call mem_alloc(Rji,M*N)
+       call mem_alloc(Lij,M*N)
+       !$OMP DO 
+       DO ij=1,noccpair
+          I=KVAL(1,ij)
+          J=KVAL(2,ij)
+          offsetJ = 1+(j-1)*NBA*n1
+          IF(I.EQ.J)THEN
+             !Diagonal          
+             !Lij(r,q)=Calpha1(alpha,r,j)*Calpha1(alpha,q,j)
              call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
-                  & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
-          ELSEIF(do1122)THEN
-             !Rmat(r,q)=Calpha2(beta,r,j)*Calpha2(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
-                  & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)
+                  & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+             IF(doX2)THEN
+                !Rij(r,q) = Calpha1(beta,r,j)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+             ELSEIF(do1122)THEN
+                !Rmat(r,q)=Calpha2(beta,r,j)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)
+             ELSE
+                !Rmat(r,q)=Calpha1(beta,r,j)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)
+             ENDIF
+             ED = ED + KVAL(3,ij)*DDOT(M*N,Lij,1,Rij,1)
           ELSE
-             !Rmat(r,q)=Calpha1(beta,r,j)*Calpha2(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
-                  & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)
+             !Non Diagonal
+             offsetI = 1+(i-1)*NBA*n1
+             IF(doX2)THEN
+                !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+                
+                !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+                !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
+                
+                EJ = EJ + KVAL(3,ij)*DDOT(M*N,Lij,1,Rij,1)
+                EK = EK + KVAL(3,ij)*DDOT(M*N,Lij,1,Rji,1)
+                !Transpose Rij 
+                EK = EK + KVAL(3,ij)*SPECIALTRANS(n1,n1,Lij,Rij)
+                EJ = EJ + KVAL(3,ij)*SPECIALTRANS(n1,n1,Lij,Rji)
+             ELSEIF(do1122)THEN
+                !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+                !Rij = transpose(Rji) QQQQQQQQQQQ
+                !Rij(r,q) = Calpha2(beta,r,i)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetI),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+                !Rji(r,q) = Calpha2(alpha,r,j)*Calpha2(alpha,q,i)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
+                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
+                EJ = EJ + KVAL(3,ij)*DDOT(M*N,Lij,1,Rij,1)
+                EK = EK + KVAL(3,ij)*DDOT(M*N,Lij,1,Rji,1)
+             ELSE
+                !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+                !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+                !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
+                EK = EK + KVAL(3,ij)*SPECIALTRANS(M,N,Lij,Rij)
+                EJ = EJ + KVAL(3,ij)*SPECIALTRANS(M,N,Lij,Rji)
+                EJ = EJ + KVAL(3,ij)*DDOT(M*N,Lij,1,Rij,1)
+                EK = EK + KVAL(3,ij)*DDOT(M*N,Lij,1,Rji,1)
+             ENDIF
           ENDIF
-          !ED = ED + KVAL(3,ij)*DDOT(M*N,Lij,1,Rij,1)
-          ED = ED + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
+       ENDDO
+       !$OMP END DO
+       call mem_dealloc(Rij)
+       call mem_dealloc(Rji)
+       call mem_dealloc(Lij)
+       call collect_thread_memory()
+       !$OMP END PARALLEL
+       call mem_TurnOffThread_Memory()
+       IF(doX2)THEN
+          EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK
+       ELSEIF(do1122)THEN
+          EJK = ED + 5.0E0_realk/4.0E0_realk*EJ - 1.0E0_realk/4.0E0_realk*EK 
        ELSE
-          !Non Diagonal
-          offsetI = 1+(i-1)*NBA*n1
-          !Todo is Lij^T = Lji so that Tr(Lij,Rij) = DDOT(Lij^T,Rij) ....
-
-          IF(doX2)THEN
-             !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
-                  & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
-
-             !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
-                  & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
-             !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
-                  & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
-
-             EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
-             EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rji,offset1,offset2)
-             !Transpose Rij 
-             EK = EK + KVAL(3,ij)*SPECIALTRANS(n1,n1,Lij,Rij)
-             EJ = EJ + KVAL(3,ij)*SPECIALTRANS(n1,n1,Lij,Rji)
-          ELSEIF(do1122)THEN
-             !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
-                  & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
-
-             !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetI),K,&
-                  & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
-             !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
-                  & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
-             EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
-!DDOT(M*N,Lij,1,Rij,1)
-             EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rji,offset1,offset2)
-!DDOT(M*N,Lij,1,Rji,1)
-          ELSE
-             !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
-                  & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
-
-             !Lji(r,q) = Calpha1(beta,r,j)*Calpha1(beta,q,i)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
-                  & Calpha1(offsetI),K,0.0E0_realk,Lji,M)
-             !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
-                  & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
-             !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
-             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
-                  & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
-             EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lji,Rij,offset1,offset2)
-             EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lji,Rji,offset1,offset2)
-             EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
-             EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rji,offset1,offset2)
-          ENDIF
+          EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
        ENDIF
-    ENDDO
-    !$OMP END DO
-    call mem_dealloc(Rij)
-    call mem_dealloc(Rji)
-    call mem_dealloc(Lij)
-    call mem_dealloc(Lji)
-    !$OMP END PARALLEL
-    IF(doX2)THEN
-       EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK
-    ELSEIF(do1122)THEN
-       EJK = ED + 5.0E0_realk/4.0E0_realk*EJ - 1.0E0_realk/4.0E0_realk*EK 
     ELSE
-       EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
+       ED = 0.0E0_realk
+       EJ = 0.0E0_realk
+       EK = 0.0E0_realk
+       M = n1   !rows of Output Matrix
+       N = n1   !columns of Output Matrix
+       K = NBA !summation dimension
+       call mem_TurnONThread_Memory()
+       !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSETJ,OFFSETI,Lij,Rij,Lji,Rji) SHARED(M,N,K,&
+       !$OMP Calpha1,Calpha2,doX2,do1122,kval,noccpair,nba,n1,offset1,offset2) REDUCTION(+:ED,EJ,EK)
+       call init_threadmemvar()
+       call mem_alloc(Rij,M*N)
+       call mem_alloc(Rji,M*N)
+       call mem_alloc(Lij,M*N)
+       call mem_alloc(Lji,M*N)
+       !$OMP DO 
+       DO ij=1,noccpair
+          I=KVAL(1,ij)
+          J=KVAL(2,ij)
+          offsetJ = 1+(j-1)*NBA*n1
+          IF(I.EQ.J)THEN
+             !Diagonal          
+             !Lij(r,q)=Calpha1(alpha,r,j)*Calpha1(alpha,q,j)
+             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                  & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+             IF(doX2)THEN
+                !Rij(r,q) = Calpha1(beta,r,j)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+             ELSEIF(do1122)THEN
+                !Rmat(r,q)=Calpha2(beta,r,j)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)
+             ELSE
+                !Rmat(r,q)=Calpha1(beta,r,j)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)
+             ENDIF
+             !ED = ED + KVAL(3,ij)*DDOT(M*N,Lij,1,Rij,1)
+             ED = ED + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
+          ELSE
+             !Non Diagonal
+             offsetI = 1+(i-1)*NBA*n1
+             !Todo is Lij^T = Lji so that Tr(Lij,Rij) = DDOT(Lij^T,Rij) ....
+             
+             IF(doX2)THEN
+                !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+                
+                !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+                !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
+                
+                EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
+                EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rji,offset1,offset2)
+                !Transpose Rij 
+                EK = EK + KVAL(3,ij)*SPECIALTRANS(n1,n1,Lij,Rij)
+                EJ = EJ + KVAL(3,ij)*SPECIALTRANS(n1,n1,Lij,Rji)
+             ELSEIF(do1122)THEN
+                !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+                
+                !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetI),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+                !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
+                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
+                EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
+                !DDOT(M*N,Lij,1,Rij,1)
+                EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rji,offset1,offset2)
+                !DDOT(M*N,Lij,1,Rji,1)
+             ELSE
+                !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
+                !Lji(r,q) = Calpha1(beta,r,j)*Calpha1(beta,q,i)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha1(offsetI),K,0.0E0_realk,Lji,M)
+                
+                !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
+                     & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
+                !Rji(r,q) = Calpha1(alpha,r,j)*Calpha2(alpha,q,i)
+                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetJ),K,&
+                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
+
+                EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lji,Rij,offset1,offset2)
+                EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lji,Rji,offset1,offset2)
+                EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
+                EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rji,offset1,offset2)
+             ENDIF
+          ENDIF
+       ENDDO
+       !$OMP END DO
+       call mem_dealloc(Rij)
+       call mem_dealloc(Rji)
+       call mem_dealloc(Lij)
+       call mem_dealloc(Lji)
+       call collect_thread_memory()
+       !$OMP END PARALLEL
+       call mem_TurnOffThread_Memory()
+       IF(doX2)THEN
+          EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK
+       ELSEIF(do1122)THEN
+          EJK = ED + 5.0E0_realk/4.0E0_realk*EJ - 1.0E0_realk/4.0E0_realk*EK 
+       ELSE
+          EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK 
+       ENDIF
     ENDIF
   end subroutine CONTRACTCOEFF1112
 
@@ -577,8 +688,10 @@ contains
     M = n1       !rows of Output Matrix
     N = ndim22   !columns of Output Matrix
     K = NBA      !summation dimension
+    call mem_TurnONThread_Memory()
     !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSET1J,OFFSET2J,OFFSET1I,OFFSET2I,Lij,Rij,Lji,&
     !$OMP Rji) SHARED(M,N,K,Calpha1,Calpha2,Calpha3,kval,noccpair,nba,n1,ndim22,offset1,offset2) REDUCTION(+:ED,EJ,EK)
+    call init_threadmemvar()
     call mem_alloc(Rij,M*N)
     call mem_alloc(Rji,M*N)
     call mem_alloc(Lij,M*N)
@@ -628,7 +741,9 @@ contains
     call mem_dealloc(Rji)
     call mem_dealloc(Lij)
     call mem_dealloc(Lji)
+    call collect_thread_memory()
     !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
     EJK = -1.0E0_realk*(ED + 7.0E0_realk/16.0E0_realk*EJ + 1.0E0_realk/16.0E0_realk*EK) 
   end subroutine CONTRACTCOEFF1232
 
@@ -665,9 +780,11 @@ contains
     EK4 = 0.0E0_realk
     M = n1       !rows of Output Matrix
     N = ndim22   !columns of Output Matrix
+    call mem_TurnONThread_Memory()
     !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSET1J,OFFSET2J,OFFSET1I,OFFSET2I,OFFSET3J,&
     !$OMP OFFSET4J,OFFSET3I,OFFSET4I,Lij,Rij,Lji,Rji,K) SHARED(M,N,Calpha1,Calpha2,Calpha3,Calpha4,&
     !$OMP kval,noccpair,nba,n1,ndim22,offset1,offset2,doX3X4,nBA4) REDUCTION(+:EJ3,EK3,EJ4,EK4,ED)
+    call init_threadmemvar()
     call mem_alloc(Rij,M*N)
     call mem_alloc(Rji,M*N)
     call mem_alloc(Lij,M*N)
@@ -752,7 +869,9 @@ contains
     call mem_dealloc(Rji)
     call mem_dealloc(Lij)
     call mem_dealloc(Lji)
+    call collect_thread_memory()
     !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
     IF(doX3X4)THEN
        EJK3 = 7.0E0_realk/32.0E0_realk*EJ3+1.0_realk/32.0E0_realk*EK3
        EJK4 = EJK3
@@ -800,10 +919,12 @@ contains
     EK4 = 0.0E0_realk
     M = n1       !rows of Output Matrix
     N = ndim22   !columns of Output Matrix
+    call mem_TurnONThread_Memory()
     !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSET1J,OFFSET2J,OFFSET1I,OFFSET2I,OFFSET3J,&
     !$OMP OFFSET4J,OFFSET3I,OFFSET4I,OFFSET1JMPI,OFFSET2JMPI,OFFSET1IMPI,OFFSET2IMPI,Lij,Rij,Lji,&
     !$OMP Rji,K) SHARED(M,N,Calpha1,Calpha2,Calpha3,Calpha4,kval,noccpair,nba,n1,ndim22,offset1,&
     !$OMP offset2,doX3X4,nBA4,NBAMPI,Calpha1MPI,Calpha2MPI) REDUCTION(+:EJ3,EK3,EJ4,EK4,ED)
+    call init_threadmemvar()
     call mem_alloc(Rij,M*N)
     call mem_alloc(Rji,M*N)
     call mem_alloc(Lij,M*N)
@@ -874,7 +995,9 @@ contains
     call mem_dealloc(Rji)
     call mem_dealloc(Lij)
     call mem_dealloc(Lji)
+    call collect_thread_memory()
     !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
     EJK3 = 7.0E0_realk/32.0E0_realk*EJ3+1.0_realk/32.0E0_realk*EK3
     EJK4 = EJK3
 
@@ -909,9 +1032,11 @@ contains
     ED = 0.0E0_realk
     EJ = 0.0E0_realk
     EK = 0.0E0_realk
+    call mem_TurnONThread_Memory()
     !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSETJ,OFFSETI,OFFSETJMPI,OFFSETIMPI,&
     !$OMP Lij,Rij,Lji,Rji,M,N,K) SHARED(Calpha1,Calpha2,doX2,do1122,kval,noccpair,&
     !$OMP nba,n1,offset1,offset2,NBA2,Calpha1MPI) REDUCTION(+:ED,EJ,EK)
+    call init_threadmemvar()
     M = n1   !rows of Output Matrix
     N = n1   !columns of Output Matrix
     K = NBA !summation dimension    
@@ -1016,7 +1141,9 @@ contains
     call mem_dealloc(Rji)
     call mem_dealloc(Lij)
     call mem_dealloc(Lji)
+    call collect_thread_memory()
     !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
     IF(doX2)THEN
        EJK = ED*0.5E0_realk + 7.0E0_realk/32.0E0_realk*EJ + 1.0E0_realk/32.0E0_realk*EK
     ELSEIF(do1122)THEN
@@ -1054,9 +1181,11 @@ contains
     EK = 0.0E0_realk
     M = n1       !rows of Output Matrix
     N = ndim22   !columns of Output Matrix
+    call mem_TurnONThread_Memory()
     !$OMP PARALLEL DEFAULT(none) PRIVATE(IJ,I,J,OFFSET1J,OFFSET2J,OFFSET1I,OFFSET2I,OFFSET1JMPI,&
     !$OMP OFFSET2JMPI,OFFSET1IMPI,OFFSET2IMPI,Lij,Rij,Lji,Rji,K) SHARED(M,N,Calpha1,Calpha2,Calpha3,&
     !$OMP kval,noccpair,nba,n1,ndim22,offset1,offset2,NBA2,Calpha1MPI,Calpha2MPI) REDUCTION(+:ED,EJ,EK)
+    call init_threadmemvar()
     call mem_alloc(Rij,M*N)
     call mem_alloc(Rji,M*N)
     call mem_alloc(Lij,M*N)
@@ -1114,7 +1243,9 @@ contains
     call mem_dealloc(Rji)
     call mem_dealloc(Lij)
     call mem_dealloc(Lji)
+    call collect_thread_memory()
     !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
     EJK = -1.0E0_realk*(ED + 7.0E0_realk/16.0E0_realk*EJ + 1.0E0_realk/16.0E0_realk*EK) 
   end subroutine CONTRACTCOEFF1232MPI
 
@@ -1531,5 +1662,140 @@ subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,nca
    EJK = -1.25E0_realk*EJ + 0.25E0_realk*EK
 
  end subroutine F12RIUTIL_CCSDF12_C1aC2a
+
+!> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
+!> See Eqs. (A3) and (A4) in the DEC-RIMP2-F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
+     & CalphaR,NBA2,EJK,EpsOcc,EpsVirt,Kval,noccpair) 
+
+   implicit none 
+   integer,intent(in)        :: nBA,nocc,nvirt,offset,NBA2
+   real(realk),intent(in)    :: CalphaG(nBA*nvirt*nocc),CalphaT(nBA*nvirt*nocc)
+   real(realk),intent(in)    :: CalphaR(nBA2*nvirt*nocc),EpsOcc(nocc),EpsVirt(nvirt)
+   real(realk),intent(inout) :: EJK
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   ! local variables
+   integer :: a,b,i,j,M,N,K,ij,offsetI,offsetJ
+   real(realk) :: epsOccij,EJ,EK
+   real(realk),pointer  :: Rij(:),Lij(:),Lji(:)!,Rji(:)
+
+   EJ =  0.0E0_realk
+   EK =  0.0E0_realk
+   M = nvirt   !rows of Output Matrix
+   N = nvirt   !columns of Output Matrix
+    call mem_TurnONThread_Memory()
+   !$OMP PARALLEL DEFAULT(none) PRIVATE(ij,i,j,offsetI,offsetJ,K,epsOccij,Lij,Lji,&
+   !$OMP Rij) SHARED(noccpair,KVAL,NBA,nvirt,CalphaG,CalphaT,CalphaR,EpsOcc,EpsVirt,&
+   !$OMP M,N,NBA2) REDUCTION(+:EJ,EK)
+    call init_threadmemvar()
+    call mem_alloc(Rij,M*N)
+    call mem_alloc(Lij,M*N)
+    call mem_alloc(Lji,M*N)    
+    !$OMP DO 
+    DO ij=1,noccpair
+       I=KVAL(1,ij)
+       J=KVAL(2,ij)
+       offsetI = 1+(I-1)*NBA*nvirt
+       offsetJ = 1+(J-1)*NBA*nvirt
+       K = NBA     !summation dimension
+       call dgemm('T','N',M,N,K,1.0E0_realk,CalphaG(offsetI),K,&
+            & CalphaT(offsetJ),K,0.0E0_realk,Lij,M)
+       call dgemm('T','N',M,N,K,1.0E0_realk,CalphaG(offsetJ),K,&
+            & CalphaT(offsetI),K,0.0E0_realk,Lji,M)
+       K = NBA2     !summation dimension
+       call dgemm('T','N',M,N,K,1.0E0_realk,CalphaR(offsetI),K,&
+            & CalphaR(offsetJ),K,0.0E0_realk,Rij,M)                   
+       EpsOccij = epsOcc(I) + EpsOcc(J)
+       call F12RIUTIL_subC1C2(nvirt,EpsOccij,EpsVirt,Lij,Lji,Rij,KVAL(3,ij),EJ,EK)
+    ENDDO
+    !$OMP END DO
+    call mem_dealloc(Rij)
+    call mem_dealloc(Lij)
+    call mem_dealloc(Lji)
+    call collect_thread_memory()
+    !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
+   EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK    
+ end subroutine F12RIUTIL_MP2F12_C1C2
+
+ subroutine F12RIUTIL_subC1C2(nvirt,EpsOccij,EpsVirt,Lij,Lji,Rij,KVAL,EJ1,EK1)
+   implicit none
+   integer,intent(in) :: nvirt,KVAL
+   real(realk),intent(in) :: EpsOccij,EpsVirt(nvirt)
+   real(realk),intent(in) :: Lij(nvirt,nvirt)
+   real(realk),intent(in) :: Lji(nvirt,nvirt)
+   real(realk),intent(in) :: Rij(nvirt,nvirt)
+   real(realk),intent(inout) :: EJ1,EK1
+   !local variables
+   real(realk) :: eps,TmpJ,tmpK
+   integer :: a,b
+   TmpJ = 0.0E0_realk
+   TmpK = 0.0E0_realk
+   DO b=1,nvirt
+      DO a=1,nvirt 
+         eps = EpsOccij - EpsVirt(A) - EpsVirt(B)
+         TmpJ = TmpJ + (Lij(a,b) + Lji(b,a))*Rij(a,b)/eps
+         TmpK = TmpK + (Lji(a,b) + Lij(b,a))*Rij(a,b)/eps
+      ENDDO
+   ENDDO
+   EJ1 = EJ1 + KVAL*TmpJ
+   EK1 = EK1 + KVAL*TmpK
+ end subroutine F12RIUTIL_subC1C2
+
+ subroutine F12RIUTIL_MP2F12_C3(NBA,nocc,nvirt,Galpha,&
+      & Galpha2,E,EpsOcc,EpsVirt,Kval,noccpair)
+   implicit none
+   real(realk),intent(inout) :: E
+   integer,intent(in) :: NBA,nocc,nvirt
+   real(realk),intent(in) :: Galpha(NBA*nvirt*nocc),Galpha2(NBA*nvirt*nocc)
+   real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   !local variables
+   integer :: A,B,J,I,M,N,K,offsetI,offsetJ,ij
+   real(realk) :: TMP,TMPIJ,eps
+   real(realk),pointer :: Lij(:,:),Lji(:,:)
+   TMP = 0.0E0_realk
+   M = nvirt
+   N = nvirt
+   K = NBA
+   call mem_TurnONThread_Memory()
+   !$OMP PARALLEL DEFAULT(none) PRIVATE(A,B,J,I,IJ,TMPIJ,eps,Lij,&
+   !$OMP Lji,offsetI,offsetJ) SHARED(noccpair,kval,Galpha,Galpha2,&
+   !$OMP M,N,K,NBA,nvirt,EpsOcc,EpsVirt) REDUCTION(+:TMP)
+   call init_threadmemvar()
+   call mem_alloc(Lij,nvirt,nvirt)
+   call mem_alloc(Lji,nvirt,nvirt)
+   !$OMP DO 
+   DO ij=1,noccpair
+      I=KVAL(1,ij)
+      J=KVAL(2,ij)
+      offsetI = 1+(I-1)*NBA*nvirt
+      offsetJ = 1+(J-1)*NBA*nvirt
+      call dgemm('T','N',M,N,K,1.0E0_realk,Galpha(offsetI),K,&
+           & Galpha2(offsetJ),K,0.0E0_realk,Lij,M)
+      call dgemm('T','N',M,N,K,1.0E0_realk,Galpha(offsetJ),K,&
+           & Galpha2(offsetI),K,0.0E0_realk,Lji,M)
+      TMPIJ = 0.0E0_realk
+      DO B=1,nvirt
+         DO A=1,nvirt
+            eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
+            TMPIJ=TMPIJ+(7.0E0_realk*(Lij(a,b) + Lji(b,a))*(Lij(a,b) + Lji(b,a)) + 1.0E0_realk*(Lij(a,b) + Lji(b,a))*(Lij(b,a) + Lji(a,b)))/eps
+         ENDDO
+      ENDDO
+      TMP = TMP + KVAL(3,ij)*TMPIJ       
+   ENDDO
+   !$OMP END DO
+   call mem_dealloc(Lij)
+   call mem_dealloc(Lji)
+   call collect_thread_memory()
+   !$OMP END PARALLEL
+   call mem_TurnOffThread_Memory()
+   E = TMP/32.0E0_realk   
+ end subroutine F12RIUTIL_MP2F12_C3
 
 end module f12ri_energycontraction_module
