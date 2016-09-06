@@ -94,6 +94,12 @@ contains
 
     call molecule_mo_fock(molecule,config)
 
+    ! Project out linear dependencies from MOs
+    if(DECinfo%lindep) then
+       call remove_linear_dependencies(mylsitem,molecule)
+    end if
+
+
 #ifdef VAR_MPI
     if (molecule%mem_distributed) call tensor_barrier(call_slaves=.true.)
 #endif
@@ -168,6 +174,12 @@ contains
        ! read canonical orbitals from file instead
        call molecule_generate_basis_file(molecule,config)
     end if
+
+    ! Project out linear dependencies from MOs
+    if(DECinfo%lindep) then
+       call remove_linear_dependencies(mylsitem,molecule)
+    end if
+
 
     ! Get absolute overlap matrix for space selection
     !FIXME: DIMA only alpha part is here
@@ -1224,8 +1236,8 @@ contains
     character(14) :: fname
     type(tensor_Ext_Fhandle) :: fh
 
-    if (molecule%nMO/= molecule%nbasis) then
-       write(DECinfo%output,*) 'WARNING: Quitting molecule_generate_basis_file because nMO/=nbasis!'
+    if (molecule%snoopmonomer) then
+       write(DECinfo%output,*) 'WARNING: Quitting molecule_generate_basis_file for SNOOP monomer!'
        write(DECinfo%output,*) 'WARNING: Proper solution is required!'
        return
     else
@@ -1510,6 +1522,11 @@ contains
      call mem_alloc(MyMolecule%CMO_cabs,CMO_cabs%nrow,CMO_cabs%ncol)
      call mat_to_full(CMO_cabs,1.0E0_realk,MyMolecule%CMO_cabs)
      call mat_free(CMO_cabs)
+     ! Remove linear dependencies from CABSMO basis
+     if(DECinfo%lindep) then
+        call remove_linear_dependencies_cabsmo(mylsitem,mymolecule)
+     end if
+
      call build_RI_MO(ncabsAO,DECinfo%output,mylsitem,CMO_std,CMO_ri,Fullmoleculecalc)
      call mat_free(CMO_std)
      call mem_alloc(MyMolecule%CMO_ri,CMO_ri%nrow,CMO_ri%ncol)
@@ -1801,5 +1818,406 @@ contains
      end if
 
   end subroutine lofex_init_molecule
+
+
+  !> Remove linear dependencies by projecting MOs:
+  !> 1. Diagonalize AO overlap: X = U^T S U
+  !>    where S is AO overlap, X is diagonal matrix, and U is a unitary matrix.
+  !>    All these quantities have dimension N=nbasis.
+  !> 2. Define submatrix of X containing only those M eigenvalues above the
+  !>    DECinfo%lindepthr threshold:
+  !>    X(N,N) --> X(M,M)
+  !>    where M <= N.
+  !>    Similarly, the associated U matrix is determined by keeping the corresponding
+  !>    M columns of the original U matrix:
+  !>    U(N,N) --> U(N,M)         
+  !>    U^T is thus of dimension (M,N)
+  !>    The basis defined by the new U is called the diagonalized AO (DAO) basis.
+  !> 3. Solve SCF equation in the DAO basis (all of dimension M):
+  !>    F_dao C_dao = X C_dao epsilon_dao
+  !> 4. C_dao represents transformation from DAO basis to MO basis,
+  !>    both of which are of dimension M.
+  !>    We can generate new MO coeffiecients from standard AO basis (dimension N)
+  !>    to new MO basis (dimension M) by replacing the current MOs C according to:
+  !>    C(N,N) --> C(N,M) = U(N,M) C_dao(M,M)
+  !>    where the dimension have been emphasized.
+  !> \author Kasper Kristensen
+  subroutine remove_linear_dependencies(mylsitem,molecule)
+
+    implicit none
+
+    !> LS integral info
+    type(lsitem), intent(inout) :: mylsitem
+    !> Full molecular information
+    type(fullmolecule), intent(inout) :: molecule
+    integer :: M,N,i,j,nocc,nvirt
+    ! Dimensions are given to at the end of name to clarify
+    real(realk),pointer :: SNN(:,:), XN(:), UNN(:,:),XMM(:,:) 
+    real(realk),pointer :: UNM(:,:),FMM(:,:),CMM(:,:),epsM(:),CNM(:,:)
+    logical,pointer :: include_orb(:)
+    integer :: tdim(2)
+    logical :: loc
+
+
+    ! 1. Diagonalize AO overlap
+    ! *************************
+    N = molecule%nbasis
+
+    ! Calculate AO overlap S
+    call mem_alloc(SNN,N,N)
+    call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
+         & SNN,N,N,AORdefault,AORdefault)
+
+    ! Diagonalize S
+    call mem_alloc(XN,N)  ! Only storing diagonal elements of XN
+    call mem_alloc(UNN,N,N)
+    call solve_eigenvalue_problem_unitoverlap(N,SNN,XN,UNN)
+    call mem_dealloc(SNN)
+
+
+    ! 2. Find orbitals with eigenvalue above threshold and get X(M,M) and U(N,M): DAO basis
+    ! *************************************************************************************
+    call mem_alloc(include_orb,N)
+    
+    ! Which DAOs have eigenvalues above threshold?
+    include_orb=.true.
+    do i=1,N
+       if(XN(i) < DECinfo%lindepthr) then
+          include_orb(i) = .false.
+       end if
+    end do
+    ! Number of linearly independent orbitals
+    M = count(include_orb)
+
+
+    write(DECinfo%output,'(1X,a,2i10)') 'LINEAR DEP: M/N ', M,N
+
+    ! Only continue if the number of linearly independent orbitals
+    ! is different from the number of basis functions
+    ! - else we just deallocate the necessary stuff and exit
+    DoSomething: if( M /= N ) then
+
+       ! Set X(M,M) matrix
+       call mem_alloc(XMM,M,M)
+       do j=1,M
+          do i=1,M
+             XMM(i,j)=0.0_realk
+          end do
+       end do
+       j=0
+       do i=1,N
+          if(include_orb(i)) then
+             j=j+1
+             XMM(j,j) = XN(i)
+          end if
+       end do
+       call mem_dealloc(XN)
+
+       ! Set U(N,M) matrix
+       call mem_alloc(UNM,N,M)
+       j=0
+       do i=1,N
+          if(include_orb(i)) then
+             j=j+1
+             UNM(:,j) = UNN(:,i)
+          end if
+       end do
+       call mem_dealloc(UNN)
+       call mem_dealloc(include_orb) 
+
+
+       ! 3. Solve SCF equation in DAO basis
+       ! **********************************
+       call mem_alloc(FMM,M,M)
+       call mem_alloc(CMM,M,M)
+       call mem_alloc(epsM,M)
+       
+       ! FMM = U^T FNN U
+       call dec_simple_basis_transform1(N,M,UNM,molecule%fock%p%p,FMM)
+
+       ! FMM CMM = XMM CMM epsM
+       call solve_eigenvalue_problem(M,FMM,XMM,epsM,CMM)
+       call mem_dealloc(FMM)
+       call mem_dealloc(epsM)
+       call mem_dealloc(XMM)
+
+
+       ! Update some dimensions
+       ! **********************
+
+       ! Update number of MOs in molecule structure
+       molecule%nMO = M
+
+       ! Number of occupied orbitals (unchanged)
+       nocc = molecule%nocc
+
+       ! Number of virtual orbitals: Number of MOs - number of occupied orbitals
+       nvirt = M - nocc 
+       molecule%nvirt = nvirt
+
+
+       ! 4. Transform MO coefficients in DAO basis to AO basis
+       ! ******************************************************
+
+       ! C(N,M) = U(N,M) C_dao(M,M)
+       call mem_alloc(CNM,N,M)
+       call dec_simple_dgemm(N,M,M,UNM,CMM,CNM,'N','N')
+       call mem_dealloc(UNM)
+       call mem_dealloc(CMM)
+
+       ! Put MOs into molecule structure
+
+       loc = .not.molecule%mem_distributed
+       tdim = [mol_block_size,mol_block_size]
+
+       ! Occ
+       call tensor_free(molecule%Co)
+       call tensor_minit(molecule%Co,[N,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+       call tensor_convert(CNM(1:N,1:nocc),molecule%Co)
+
+       ! Virt
+       call tensor_free(molecule%Cv)
+       call tensor_minit(molecule%Cv,[N,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
+       call tensor_convert(CNM(1:N,nocc+1:nocc+nvirt),molecule%Cv)
+       call mem_dealloc(CNM)      
+
+    else
+       call mem_dealloc(XN)
+       call mem_dealloc(UNN)
+       call mem_dealloc(include_orb) 
+    end if DoSomething
+
+
+  end subroutine remove_linear_dependencies
+
+
+
+  !> Remove linear dependencies in CABS MO basis.
+  !> \author Kasper Kristensen
+  subroutine remove_linear_dependencies_cabsmo(mylsitem,molecule)
+
+    implicit none
+
+    !> LS integral info
+    type(lsitem), intent(inout) :: mylsitem
+    !> Full molecular information
+    type(fullmolecule), intent(inout) :: molecule
+    integer :: M,N,i,j,nocc,nvirt,nAO,nMO
+    logical,pointer :: include_orb(:)
+    real(realk),pointer :: Scc(:,:), Smc(:,:), Sac(:,:),CMO(:,:), tmp1(:,:), tmp2(:,:), Sp(:,:)
+    real(realk),pointer ::  X(:), Up(:,:),Upred(:,:),CMOcabsao(:,:),Y(:,:),Ured(:,:)
+    real(realk) :: power
+    type(matrix) :: tmpmat
+
+    if(matrix_type/=mtype_dense) then
+       call lsquit('remove_linear_dependencies_cabsmo: Only implemented for dense matrices!',-1)
+    end if
+
+
+    ! PROCEDURE
+    ! *********
+    ! Let N be cabsAO dimension and M be new cabsMO dimension
+    !
+    ! 1. Overlap between CABSAO and CABSAO where regular MO has been projected out:
+    !    Sp = Scc - Scm Smc    (c: cabsAO, m: regular MO)
+    !    (the "p" stands for projected CABSAO)
+    ! 2. Diagonalize overlap: X = Up^T Sp Up
+    !    where X is diagonal matrix and Up is a unitary matrix 
+    !    All these quantities have dimension N=ncabsAO.
+    ! 3. Define submatrix of X containing only those M eigenvalues above the
+    !    DECinfo%lindepthr threshold:
+    !    X(N,N) --> X(M,M)
+    !    where M <= N.
+    ! 4. Similarly, the associated reduced U matrix is determined by keeping the corresponding
+    !    M columns of the original U matrix:
+    !    Up(N,N) --> Upred(N,M)         
+    ! 5. Upred is expressed in the project CABSAO basis, NOT the actual CABSAO basis.
+    !    The matrix Ured represents Upred expressed in the actual CABSAO basis:
+    !    Ured = Y Upred
+    !    where
+    !    Y_ij = delta_ij - ( C C^T Scc)
+    !    and C is the MO matrix expressed in the CABSAO (not regular AO!) basis! 
+    ! 6. The new CABSMO coefficient matrix is found by orthogonalizing the orbitals 
+    !    described by Ured(N,M)
+    !    CABSMO = Ured Su^{-1/2}
+    !    where Su is the overlap matrix of dimension (M,M) for the orbitals represented by Ured(N,M)
+
+
+    ! 1. Overlap between CABSAO and CABSAO where regular MO has been projected out
+    ! ****************************************************************************
+    N = molecule%ncabsAO
+    nAO = molecule%nbasis
+    nMO = molecule%nMO
+
+    ! CABSAO, CABSAO overlap matrix (before projecting anything out)
+    call mem_alloc(Scc,N,N)
+    call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,&
+         & MYLSITEM%SETTING,Scc,N,N,AOdfCABS,AOdfCABS)
+
+    ! AO,CABSAO overlap matrix
+    call mem_alloc(Sac,nAO,N)
+    call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,&
+         & MYLSITEM%SETTING,Sac,nAO,N,AOregular,AOdfCABS)
+
+    ! MO coefficients in real format (quick and dirty workaround)
+    call collect_MO_coeff_in_one_matrix_from_real(nAO,Molecule%nocc,Molecule%nvirt,& 
+         & Molecule%Co%p%p,Molecule%Cv%p%p,tmpmat)
+    call mem_alloc(CMO,nAO,nMO)
+    call mat_to_full(tmpmat, 1.0_realk, CMO)
+    call mat_free(tmpmat)
+
+    ! MO,CABSAO overlap matrix: Smc = CMO^T Sac
+    call mem_alloc(Smc,nMO,N)
+    call dec_simple_dgemm(nMO,nAO,N,CMO,Sac,Smc,'T','N')
+    call mem_dealloc(Sac)
+
+    ! For later - store MO coefficients in CABSAO+ basis (which includes regular AO basis)
+    ! CABSAO+ contains all AOs and then the CABS orbitals.
+    call mem_alloc(CMOcabsao,N,nMO)
+    do j=1,nMO
+       ! Copy regular MO-AO coefficients
+       do i=1,nAO
+          CMOcabsao(i,j) = CMO(i,j)
+       end do
+       ! (MO coefficients are zero for non-AO basis functions)
+       do i=nAO+1,N
+          CMOcabsao(i,j) = 0.0_realk
+       end do
+    end do
+    call mem_dealloc(CMO)
+
+    ! tmp2 = Scm Smc = Smc^T Smc
+    call mem_alloc(tmp1,nMO,N)
+    call mem_alloc(tmp2,N,N)
+    tmp1 = Smc
+    call dec_simple_dgemm(N,nMO,N,Smc,tmp1,tmp2,'T','N')
+    call mem_dealloc(tmp1)
+    call mem_dealloc(Smc)
+
+
+    ! Sp = Scc - Smc Scm  
+    call mem_alloc(Sp,N,N)
+    do i=1,N
+       do j=1,N
+          Sp(i,j) = Scc(i,j) - tmp2(i,j)
+       end do
+    end do
+    call mem_dealloc(tmp2)
+
+
+
+    ! 2. Diagonalize overlap: X = Up^T Sp Up
+    ! **************************************
+
+    ! Diagonalize S
+    call mem_alloc(X,N)  ! Only storing diagonal elements of X
+    call mem_alloc(Up,N,N)
+    call solve_eigenvalue_problem_unitoverlap(N,Sp,X,Up)
+    call mem_dealloc(Sp)
+
+
+    ! 3. Find orbitals with eigenvalue above threshold
+    ! ************************************************
+    call mem_alloc(include_orb,N)
+
+    ! Which eigenvalues are threshold?
+    include_orb=.true.
+    do i=1,N
+       if(X(i) < DECinfo%lindepthr) then
+          include_orb(i) = .false.
+       end if
+    end do
+
+    ! Number of linearly independent orbitals
+    M = count(include_orb)
+
+    write(DECinfo%output,'(1X,a,3i10)') 'CABSMO LINEAR DEP: M/N/BEFORE ', M,N, molecule%ncabsMO 
+    if(M/=molecule%ncabsMO .and. DECinfo%PL>1) then
+       write(DECinfo%output,*) 'Eigenvalues of projected CABSAO overlap matrix'
+       do i=1,N
+          write(DECinfo%output,*) i,X(i)
+       end do
+    end if
+    call mem_dealloc(X)
+
+
+
+    ! 4. Find reduced Upred(N,M)
+    ! **************************
+
+    call mem_alloc(Upred,N,M)
+    j=0
+    do i=1,N
+       if(include_orb(i)) then
+          j=j+1
+          Upred(:,j) = Up(:,i)
+       end if
+    end do
+    call mem_dealloc(Up)
+    call mem_dealloc(include_orb) 
+
+
+
+    ! 5. Find Ured in CABSAO basis (not projected CABSAO basis)
+    ! *********************************************************
+
+    ! tmp1 = C^T Scc
+    call mem_alloc(tmp1,nMO,N)
+    call dec_simple_dgemm(nMO,N,N,CMOcabsao,Scc,tmp1,'T','N')
+
+    ! tmp2 = C (C^T Scc) = C tmp1
+    call mem_alloc(tmp2,N,N)
+    call dec_simple_dgemm(N,nMO,N,CMOcabsao,tmp1,tmp2,'N','N')
+    call mem_dealloc(tmp1)
+    call mem_dealloc(CMOcabsao)
+
+    ! Y_ij = delta_ij - ( C C^T Scc) = delta_ij - tmp2_ij
+    call mem_alloc(Y,N,N)
+    do j=1,N
+       do i=1,N
+          Y(i,j) = -tmp2(i,j)
+       end do
+       Y(j,j) = 1.0_realk + Y(j,j) 
+    end do
+    call mem_dealloc(tmp2)
+
+    ! Ured = Y Upred
+    call mem_alloc(Ured,N,M)
+    call dec_simple_dgemm(N,N,M,Y,Upred,Ured,'N','N')
+    call mem_dealloc(Y)
+    call mem_dealloc(Upred)
+
+
+
+    ! 6. New CABS MO coefficient matrix
+    ! *********************************
+
+    ! Su is the overlap matrix of dimension (M,M) for the orbitals represented by Ured(N,M)
+    ! Su = Ured^T Scc Ured   (tmp1)
+    call mem_alloc(tmp1,M,M)
+    call dec_simple_basis_transform1(N,M,Ured,Scc,tmp1)
+    call mem_dealloc(Scc)
+
+
+    ! Su^{-1/2}   (tmp2)
+    call mem_alloc(tmp2,M,M)
+    power = -0.5_realk
+    call get_power_of_symmetric_matrix(M,power,tmp1,tmp2)
+    call mem_dealloc(tmp1)
+
+    ! CABSMO matrix: CABSMO = Ured    Su^{-1/2}    
+    ! Dimensions:    (N,M)    (N,M)   (M,M)
+
+    ! New CABSMO dimension M
+    molecule%ncabsMO = M
+    call mem_dealloc(molecule%CMO_cabs)
+    call mem_alloc(molecule%CMO_cabs,N,M)
+    call dec_simple_dgemm(N,M,M,Ured,tmp2,molecule%CMO_cabs,'N','N')
+    call mem_dealloc(tmp2)
+    call mem_dealloc(Ured)
+
+
+  end subroutine remove_linear_dependencies_cabsmo
+
 
 end module full_molecule

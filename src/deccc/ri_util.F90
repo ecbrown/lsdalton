@@ -49,7 +49,8 @@ module ri_util_module
   private
   public :: Build_CalphaMO2,BuildnAuxMPIUsedRI,BuildnAuxMPIUsedRIinfo,&
        & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12,&
-       & Build_3CenterERI, Get_InverseCholeskyFactor
+       & Build_3CenterERI, Get_InverseCholeskyFactor, get_batch_of_Calpha_MO, &
+       & SetBatchInfo, II_GET_3CenterInt, get_nShells_in_full, lowdin_diag_S_minus_sqrt
 
 contains
 !This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
@@ -2921,6 +2922,105 @@ subroutine BuilDUmatTmpRIF12(Umat,nAux,UmatTmp,NBA,NBA2,AuxMPIstartMy,iAuxMPIext
   ENDIF
 end subroutine BuilDUmatTmpRIF12
 
+!> purpose: This routine is a wrapper generate RI fitting coefficients in batches
+!           over the molecular orbital indices (full_aux | batch_MO, batch_MO)
+!           memory required: nx*dim1*dim2 + (nx/10)*(nb/4)*nb*2
+!> author:  Pablo Baudin
+!> date:    Jul. 2016
+subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,create_VPQ,bg,lsit)
+
+   implicit none
+
+   !> number of basis functions and auxiliary basis functions
+   integer, intent(in) :: nb, nx
+   !> MO dimensions
+   integer, intent(in) :: dim1, dim2
+   !> transformation matrices from AO to MO
+   real(realk), intent(in) :: trans1(nb,dim1), trans2(nb,dim2)
+   !> The decompositon matrix (P|Q)^(-1/2)
+   real(realk), intent(inout) :: VPQ(nx*nx)
+   !> should we calculate VPQ
+   logical, intent(in) :: create_VPQ
+   !> fitting coefficients (from RI)
+   real(realk), intent(inout) :: Calpha(nx,dim1,dim2)
+   !> using background buffer?
+   logical, intent(in) :: bg
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> local variables
+   integer(kind=long) :: nsize, maxelements
+   integer :: MetricOper, output
+   real(realk), pointer :: Int3C(:), Int2C(:)
+   real(realk) :: free_mem, factor, mem
+   character :: intspec(5)
+
+   output = DECinfo%output
+
+   ! Set 3-center integrals specifications
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   nsize = int(nx*dim1*dim2,kind=long)
+   if (bg) then
+      call mem_pseudo_alloc(Int3C,nsize)
+   else
+      call mem_alloc(Int3C,nsize)
+   end if
+
+   ! calculate maxelements based on available memory
+   ! -----------------------------------------------
+   call get_currently_available_memory(free_mem)
+   factor = 0.7_realk
+   maxelements = nx*nb*nb
+   mem = maxelements*8.0e-9_realk ! in GB
+   do while (mem >= factor*free_mem) 
+      maxelements = maxelements - 1
+      mem = maxelements*8.0e-9_realk ! in GB
+   end do
+
+
+   call Build_3CenterERI(lsit,nx,dim1,dim2,output,trans1,nb,trans2,nb,&
+      & Int3C,intspec(1:4),bg,maxelements)
+
+   if (create_VPQ) then
+      call GetOperatorFromCharacter(MetricOper,intspec(5),lsit%Setting)
+
+      ! get (A|B)^(-1/2)
+      IF(DECinfo%RIMP2_lowdin)THEN
+         if (bg) then
+            call mem_pseudo_alloc(Int2C,int(nx*nx,kind=long))
+         else
+            call mem_alloc(Int2C,nx*nx)
+         endif
+         call II_get_RI_AlphaBeta_2centerInt(output,output,Int2C,lsit%setting,nx,MetricOper)
+         call lowdin_diag_S_minus_sqrt(nx,Int2C,VPQ,output)
+         if (bg) then
+            call mem_pseudo_dealloc(Int2C)
+         else
+            call mem_dealloc(Int2C)
+         endif
+      else
+         call II_get_RI_AlphaBeta_2centerInt(output,output,VPQ,lsit%setting,nx,MetricOper)
+         call Get_InverseCholeskyFactor(nx,VPQ,output)
+      end if
+   end if
+
+   !apply (A|B)^(-1/2) or equivalent
+   call dgemm('n','n',nx,dim1*dim2,nx,1.0E0_realk,VPQ,nx,Int3C,nx,0.0E0_realk,Calpha,nx)
+
+   if (bg) then
+      call mem_pseudo_dealloc(Int3C)
+   else
+      call mem_dealloc(Int3C)
+   end if
+
+end subroutine get_batch_of_Calpha_MO
+
+
 !> \brief Builds the MO transformed 3 center integral (Paux| a i)
 !> This is a non MPI code so that is can be called by slaves and master independently
 !> It builds the integral (Paux| a i) 
@@ -3346,6 +3446,50 @@ subroutine SetBatchInfo(batch2orb,orb2batch,batchsize,batchindex,batchdim,&
   end do
   
 end subroutine SetBatchInfo
+
+!> purpose: returns arrays containing one element corresponding to the 
+!           number of shells in the full auxiliary and standard AO basis
+!> author:  Pablo Baudin
+!> date:    Jul. 2016
+subroutine get_nShells_in_full(nbasisAux,nbasis,nShellsAux,nShellsBas,intspec,lsit)
+   implicit none
+
+   integer, intent(in) :: nbasisAux, nbasis
+   integer, pointer, intent(inout) :: nShellsAux(:), nShellsBas(:)
+   character, intent(in) :: intspec(5)
+   type(lsitem), intent(inout) :: lsit
+
+   !> local
+   integer :: MaxActualDimAlpha, MaxActualDimNu, iCenter, nbatchesAlpha,nbatchesNu, idx
+   type(batchtoorb), pointer :: batch2orbAlpha(:), batch2orbNu(:)
+   integer, pointer :: orb2batchAlpha(:), batchindexAlpha(:), batchdimAlpha(:)
+   integer, pointer :: orb2batchNu(:), batchindexNu(:), batchdimNu(:)
+
+   iCenter = 1
+   call SetBatchInfo(batch2orbAlpha,orb2batchAlpha,nShellsAux,batchindexAlpha,batchdimAlpha,&
+      & iCenter,intspec(1),nbasisAux,nbasisAux,MaxActualDimAlpha,nbatchesAlpha,lsit%setting)
+
+   iCenter = 4
+   call SetBatchInfo(batch2orbNu,orb2batchNu,nShellsBas,batchindexNu,batchdimNu,&
+      & iCenter,intspec(3),nbasis,nbasis,MaxActualDimNu,nbatchesNu,lsit%setting)
+
+   call mem_dealloc(orb2batchAlpha)
+   call mem_dealloc(batchdimAlpha)
+   call mem_dealloc(batchindexAlpha)
+   do idx=1,nbatchesAlpha
+      call mem_dealloc(batch2orbAlpha(idx)%orbindex)
+   end do
+   call mem_dealloc(batch2orbAlpha)
+    
+   call mem_dealloc(orb2batchNu)
+   call mem_dealloc(batchdimNu)
+   call mem_dealloc(batchindexNu)
+   do idx=1,nbatchesNu
+      call mem_dealloc(batch2orbNu(idx)%orbindex)
+   end do
+   call mem_dealloc(batch2orbNu)
+
+end subroutine get_nShells_in_full
 
 end module ri_util_module
 

@@ -160,7 +160,7 @@ contains
   !> \brief Main DEC program.
   !> \author Marcin Ziolkowski (modified for Dalton by Kasper Kristensen)
   !> \date September 2010
-  subroutine dec_main_prog(MyLsitem,config,molecule,D,E)
+  subroutine dec_main_prog(MyLsitem,config,molecule,D,E,lofex_data)
 
     implicit none
     !> Integral info
@@ -173,6 +173,9 @@ contains
     type(matrix),intent(in) :: D
     !> Energy (maybe HF energy as input, CC energy as output) 
     real(realk),intent(inout) :: E
+    !> lofex information
+    type(lofex_item), intent(inout), optional :: lofex_data
+
     character(len=50) :: MyHostname
     integer, dimension(8) :: values
     real(realk) :: tcpu1, twall1, tcpu2, twall2, EHF,Ecorr,Eerr,ES2
@@ -260,7 +263,7 @@ contains
        ! --
     else
        ! -- Initialize DEC driver for energy calculation
-       call DEC_wrapper(molecule,mylsitem,D,EHF,Ecorr,molgrad,Eerr)
+       call DEC_wrapper(molecule,mylsitem,D,EHF,Ecorr,molgrad,Eerr,lofex_data)
        ! --
     end if
     E = EHF + Ecorr 
@@ -537,16 +540,17 @@ contains
      type(fullmolecule) :: molecule
      type(Matrix) :: NTLMO
      real(realk) :: dummy_ener, global_thres
-     real(realk), pointer :: exc_array(:,:), ove_array(:), hack_array(:)
-     integer :: iexc, nexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
+     integer :: iexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
-     logical, pointer :: conv(:)
      character(30) :: filename
+     type(lofex_item) :: lofex_data
 
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
      call lofex_driver_mpi()
 #endif 
+
+     call setup_lofex_data(lofex_data)
 
      nb = get_num_basis_functions(lsit)
      use_ccs = DECinfo%lofex%use_ccs
@@ -583,17 +587,12 @@ contains
      no = molecule%nocc
      nv = molecule%nvirt
      nx = molecule%nMO
-     nexc = DECinfo%ccresp%nexcit
 
-     call mem_alloc(exc_array,nexc,2)
-     call mem_alloc(ove_array,nexc)
-     call mem_alloc(conv,nexc)
-     conv = .false.
      call mat_init(NTLMO,nb,nx)
 
      ! Loop over required excitation energies
      ! --------------------------------------
-     exci: do iexc=1,nexc
+     exci: do iexc=1,lofex_data%nexc
 
 
         ! Loop over lofex macro iterations
@@ -603,7 +602,8 @@ contains
         ! converged singles excitation vector. In the first 
         ! iteration, that corresponds to the CCS/TDHF vector.
         !
-        DECinfo%lofex%norb = 1
+        lofex_data%iexc = iexc
+        lofex_data%norb = 1
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
            write(DECinfo%output,*) "=================================================================="
@@ -613,7 +613,7 @@ contains
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
            call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,D,S,NTLMO, &
-              & restart,use_ccs,exc_array(iexc,1),lsit,config,imacro)
+              & restart,use_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
 
 
            ! MO Fock matrix and MO coef in molecule structure
@@ -630,8 +630,7 @@ contains
            call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
            call GetDistances(molecule,lsit,DECinfo%output) 
 
-           call lofex_get_starting_guess(nb,no,nv,D,S,NTLMO,iexc,use_ccs,imacro)
-           exc_array(iexc,1) = DECinfo%lofex%exci
+           call lofex_get_starting_guess(nb,no,nv,D,S,NTLMO,use_ccs,imacro,lofex_data)
 
            if (nroots_on_disk>0) then
               ! transform previous opt vectors in AO basis to new mixed NTLMO basis
@@ -648,26 +647,17 @@ contains
            !> Increase size of XOS
            !> Repeat until self-consistent excitation energy
            DECinfo%ccresp%nexcit = iexc
-           call dec_main_prog(lsit,config,molecule,D,dummy_ener)
-
-
-           ! Store optimized excitation energy and overlap with guess for state n
-           exc_array(iexc,2) = DECinfo%lofex%exci
-           ove_array(iexc) = DECinfo%lofex%overlap
-
+           call dec_main_prog(lsit,config,molecule,D,dummy_ener,lofex_data)
 
            ! Deallocate state specific information
            call molecule_finalize(molecule,.true.,free_lofex=.false.)
 
            ! if state converged then quit macro iterations
-           if (DECinfo%lofex%conv) exit lofex_macro
+           if (lofex_data%conv(iexc)) exit lofex_macro
 
         end do lofex_macro
 
-        ! did the lofex optimization converged for the current state
-        conv(iexc) = DECinfo%lofex%conv
-
-        if ((.not.DECinfo%lofex%track_roots).and.conv(iexc)) then
+        if ((.not.DECinfo%lofex%track_roots).and.lofex_data%conv(iexc)) then
            ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
            ! and increase  nroots_on_disk
            call lofex_append_new_root_to_file(iexc==1,nb,nroots_on_disk)
@@ -679,10 +669,9 @@ contains
 
      ! print final lofex information
      ! -----------------------------
-     call lofex_final_print(exc_array,ove_array,nexc,use_ccs,conv)
-     call mem_dealloc(ove_array)
-     call mem_dealloc(exc_array)
-     call mem_dealloc(conv)
+     call lofex_final_print(lofex_data,use_ccs,DECinfo%output)
+     call lofex_final_print(lofex_data,use_ccs,6)
+     call free_lofex_data(lofex_data)
 
 
      ! Restore input matrices
@@ -753,7 +742,9 @@ contains
         DECinfo%full_molecular_cc = .true.
         DECinfo%do_lofex = .false.
         DECinfo%use_singles=.true. 
-        DECinfo%ccmodel = MODEL_RICCS
+        DECinfo%ccmodel = MODEL_CCS
+        DECinfo%ccmultipliers = .false.
+        DECinfo%ccresp%spectrum = .false.
         DECinfo%ccresp%save_vectors = .false.
         DECinfo%lofex%save_ao_vectors = .true.
 

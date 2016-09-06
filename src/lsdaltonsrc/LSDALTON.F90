@@ -809,7 +809,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         call lofex_driver(ls,config,F(1),D(1),S)
         if(.not. HFDone) call mat_free(S)
      else
-print*,"DIMA: dec main file?"
         call dec_main_prog_file(ls,config)
      end if
 #else
