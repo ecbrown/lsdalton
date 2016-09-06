@@ -466,15 +466,15 @@ contains
                 !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
                 call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
                      & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
-                !Rij = transpose(Rji) QQQQQQQQQQQ
                 !Rij(r,q) = Calpha2(beta,r,i)*Calpha2(beta,q,j)
                 call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetI),K,&
                      & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
                 !Rji(r,q) = Calpha2(alpha,r,j)*Calpha2(alpha,q,i)
-                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
-                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
+                !Rij = transpose(Rji)
+!                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetJ),K,&
+!                     & Calpha2(offsetI),K,0.0E0_realk,Rji,M)
                 EJ = EJ + KVAL(3,ij)*DDOT(M*N,Lij,1,Rij,1)
-                EK = EK + KVAL(3,ij)*DDOT(M*N,Lij,1,Rji,1)
+                EK = EK + KVAL(3,ij)*SPECIALTRANS(M,N,Lij,Rij)
              ELSE
                 !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
                 call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
