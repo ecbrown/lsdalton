@@ -735,7 +735,7 @@ contains
          if (.not.lofex_data%conv(i)) cycle
          exc = lofex_data%excit(i)
          if (DECinfo%ccresp%spectrum) then 
-            write(funit,'(8x,i7,4X,4g15.7)') i, exc, exc*hartree_to_eV, lofex_data%overlap(i), lofex_data%osc_str(i)
+            write(funit,'(8x,i7,4X,3g15.7,f15.7)') i, exc, exc*hartree_to_eV, lofex_data%overlap(i), lofex_data%osc_str(i)
          else
             write(funit,'(8x,i7,4X,4g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(i)
          end if
