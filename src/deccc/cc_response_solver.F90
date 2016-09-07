@@ -825,7 +825,7 @@ contains
       do i=1,M
 
          if (nprev>0) then
-            call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i),check_norm)
+            call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i))
          end if
 
          ! Normalize b(i)
@@ -1168,7 +1168,7 @@ contains
 
             ! project out previous roots from residual
             if (nprev>0) then
-               call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1,check_norm)
+               call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1)
             end if
 
             ! Residual norm
@@ -1246,7 +1246,7 @@ contains
                end do
 
                if (nprev>0) then
-                  call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M),check_norm)
+                  call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M))
                end if
 
                ! Normalize b(M)
@@ -1354,7 +1354,7 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V,check_norm)
+   subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V)
 
       implicit none
 
@@ -1368,8 +1368,6 @@ contains
       real(realk), intent(in) :: Sinv(:,:)
       !> vector to be orthogonalized
       type(tensor), intent(inout) :: V
-      !> criterion for significant norm value
-      real(realk), intent(in) :: check_norm
 
       real(realk) :: div, coef, factor
       integer :: i,j, ii, jj
@@ -1420,7 +1418,7 @@ contains
       incl = .false.
       Neff = 0
       do i=1,n
-         if (tensor_norm(B(i))>check_norm) then 
+         if (tensor_norm(B(i))>1.0e-6_realk) then 
             incl(i) = .true.
             Neff = Neff + 1
          end if
