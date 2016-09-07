@@ -528,7 +528,7 @@ contains
      type(fullmolecule) :: molecule
      real(realk), pointer :: NTLMO(:,:), S(:,:)
      real(realk) :: dummy_ener, global_thres
-     integer :: iexc, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
+     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
@@ -537,8 +537,6 @@ contains
 #ifdef VAR_MPI
      call lofex_driver_mpi()
 #endif 
-
-     call setup_lofex_data(lofex_data)
 
      nb = get_num_basis_functions(lsit)
      use_ccs = DECinfo%lofex%use_ccs
@@ -549,6 +547,11 @@ contains
      restart = DECinfo%DECrestart
      nroots_on_disk = 0
 
+     ! read or set default values to main lofex information
+     call setup_lofex_data(lofex_data)
+     if (restart) then
+        call read_lofex_data(lofex_data)
+     end if
 
      ! Get CCS excitation energies and vectors (put on disk)
      ! -----------------------------------------------------
@@ -586,7 +589,8 @@ contains
 
      ! Loop over required excitation energies
      ! --------------------------------------
-     exci: do iexc=1,lofex_data%nexc
+     ista = lofex_data%iexc
+     exci: do iexc=ista,lofex_data%nexc
 
 
         ! Loop over lofex macro iterations
@@ -597,7 +601,6 @@ contains
         ! iteration, that corresponds to the CCS/TDHF vector.
         !
         lofex_data%iexc = iexc
-        lofex_data%norb = 1
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
            write(DECinfo%output,*) "=================================================================="

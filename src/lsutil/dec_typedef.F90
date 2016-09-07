@@ -1684,7 +1684,7 @@ module dec_typedef_module
 
   type lofex_item
      integer :: nNTO_pairs
-     integer :: norb
+     integer :: iter
      integer :: nocc
      integer :: nvir
      integer :: nexc

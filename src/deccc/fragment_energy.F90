@@ -4639,7 +4639,7 @@ end subroutine AddF12CcouplingCorrection
      !> Main LoFEx fragment
      type(decfrag) :: fragment
      logical :: full_mol, do_last_spectrum
-     integer :: funit, iexc
+     integer :: funit, iexc, ista
      character(40) :: filename
 
 
@@ -4761,11 +4761,14 @@ end subroutine AddF12CcouplingCorrection
      ! or by investigating the excitation energy difference.
      iexc = lofex_data%iexc
      lofex_data%conv(iexc) = .false.
-     xos_opt_loop: do iter=1,DECinfo%lofex%maxit
+     ista = lofex_data%iter ! in case of restart ista /= 1
+     oldx = 0.0_realk
+     xos_opt_loop: do iter=ista,DECinfo%lofex%maxit
 
 
         ! Get new XOS and initialize fragment
         ! -----------------------------------
+        lofex_data%iter = iter
         select case(DECinfo%lofex%list)
         case(5)
            call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
@@ -4777,7 +4780,7 @@ end subroutine AddF12CcouplingCorrection
            ! or quit
            if (iter==3) exit xos_opt_loop
         case default
-           call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_data%norb, &
+           call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,iter, &
               & track_ntos,priority_list,occ_list,vir_list)
         end select
 
@@ -4825,28 +4828,19 @@ end subroutine AddF12CcouplingCorrection
            if (DECinfo%ccmultipliers) call tensor_free(tb2)
         end select
 
-
         ! check convergence
         ! -----------------
-        if (iter>1) then
-           if (abs(oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
-              write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
-              write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
-              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
-              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
-              lofex_data%conv(iexc)= .true.
-              exit xos_opt_loop
-           else
-              write(output,'(/x,a,i4)')  "LOFEX: excitation energy NOT converged yet:",iter
-              write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
-              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
-              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
-              oldx = lofex_data%excit(iexc)
-           end if
-        else
-           write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
+        if (abs(oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
+           write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
            write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
            write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+           write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
+           lofex_data%conv(iexc)= .true.
+        else
+           write(output,'(/x,a,i4)')  "LOFEX: excitation energy NOT converged yet:",iter
+           write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+           write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
            oldx = lofex_data%excit(iexc)
         end if
 
@@ -4855,7 +4849,26 @@ end subroutine AddF12CcouplingCorrection
         if (full_mol) then
            write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
            lofex_data%conv(iexc)= .true.
+        end if
+
+        ! save lofex data to disk for restart and exit if state is converged
+        ! ------------------------------------------------------------------
+        call write_lofex_data(lofex_data)
+        if (lofex_data%conv(iexc)) then
+           lofex_data%iter = 1 ! reset iter for next state
            exit xos_opt_loop
+        end if
+
+        ! crash calculation on purpose to test restart options
+        ! ----------------------------------------------------
+        if (DECinfo%CRASHCALC) then
+           print*,'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
+           print*,'This keyword is only used for debug and testing purposes'
+           print*,'We want to be able to test the .RESTART keyword'
+           WRITE(output,*)'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
+           WRITE(output,*)'This keyword is only used for debug and testing purposes'
+           WRITE(output,*)'We want to be able to test the .RESTART keyword'
+           call lsquit('CRASHCALC: testing LoFEx restart options',output)
         end if
 
         ! check overlap matrix with guess. If the value is to small it means
@@ -4863,7 +4876,6 @@ end subroutine AddF12CcouplingCorrection
         ! the last state.
         if (lofex_data%overlap(iexc)<0.5_realk) then 
            lofex_data%conv(iexc)= .false.
-           lofex_data%norb= iter
            exit xos_opt_loop
         end if
 
