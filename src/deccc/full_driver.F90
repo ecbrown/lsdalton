@@ -143,6 +143,7 @@ contains
           else
              IF(DECinfo%F12)THEN
                 !postpone calculation to later
+                print*,'POSTPONE CCSD F12 calc'
              ELSE
                 call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
              ENDIF
@@ -170,43 +171,13 @@ contains
                 call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr,EF12correction)
              ENDIF
           case(MODEL_CCSD)
-             if(DECinfo%RIF12) then
-                call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
-                nv = tensor_get_dims_idx(Taibj,1)
-                no = tensor_get_dims_idx(Taibj,2)
-                h => tensor_get_data_ptr(Taibj)
-                t2p(1:nv,1:no,1:nv,1:no) => h
-                h => tensor_get_data_ptr(Tai)
-                t1p(1:nv,1:no) => h
-                ! Get all AO integrals in regular basis
-                call mem_alloc(gAO,nbasis,nbasis,nbasis,nbasis)
-                gAO = 0.0E0_realk
-                call get_full_AO_integrals(nbasis,nbasis,gao,MyLsitem,'RRRRC')
-                ! Transform AO integrals to MO integrals (A I | B J)
-                call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-                & MyMolecule,'aiai',gAO,AIBJ)
-                call mem_dealloc(gao)
-
-                ! Calculate standard CCSD energy (brainless summation in this test code)
-                Ecorr = 0.0E0_realk
-                do j=1,nocc
-                   do b=1,nvirt
-                      do i=1,nocc
-                         do a=1,nvirt
-                            ! Energy = sum_{ijab} ( Tai*Tbj + Taibj) * (ai | bj)
-                            Ttmp = t1p(a,i)*t1p(b,j) + t2p(a,i,b,j)
-                            Gtmp = 2.0E0_realk * AIBJ(a,i,b,j) - AIBJ(b,i,a,j)
-                            Ecorr = Ecorr + Ttmp * Gtmp
-                         end do
-                      end do
-                   end do
-                end do
-                call mem_dealloc(AIBJ)
+             if(DECinfo%RIF12)then
+                Ecorr = fullccsd_EnergyAndAmp(MyMolecule,nbasis,nocc,nvirt,Mylsitem,2,t2p,t1p)
                 EF12correction = Ecorr
                 call full_ri_f12_contribution(MyMolecule,MyLsitem,D,EF12correction,t2p,t1p)
-                call tensor_free(Taibj)
-                call tensor_free(Tai)
-             else
+                call mem_dealloc(t2p)
+                call mem_dealloc(t1p)
+             else 
                 WRITE(DECinfo%output,*)'Warning: non RI F12 is not a production code - too slow.'
                 call full_get_ccsdf12_energy(MyMolecule,MyLsitem,D,Ecorr,EF12correction)
              endif

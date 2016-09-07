@@ -648,19 +648,23 @@ contains
     IF(ComputeTerm(17).OR.ComputeTerm(11))BuildCalphaG = .TRUE. !B7,X3 Terms
     IF(ComputeTerm(12).OR.ComputeTerm(20))BuildCalphaG = .TRUE. !X4,C3 Terms
     IF(ComputeTerm(19).OR.ComputeTerm(8))BuildCalphaG = .TRUE.  !B9,V3 Terms
-    IF(ComputeTerm(9).OR.ComputeTerm(10))BuildCalphaG = .TRUE.  !V4,C1C2 Terms
+    IF(ComputeTerm(9).OR.ComputeTerm(15))BuildCalphaG = .TRUE.  !V4,B6 Terms
     IF(ComputeTerm(6).OR.ComputeTerm(7))BuildCalphaG = .TRUE.   !V2,X2 Terms
-    IF(ComputeTerm(15)) BuildCalphaG = .TRUE.                   !B6 Terms
+    if(.NOT. DoCCSD) then
+       IF(ComputeTerm(10)) BuildCalphaG = .TRUE.                   !C1C2 Terms
+    endif
 
     BuildCalphaGcabsMO = .FALSE.
     IF(ComputeTerm(14).OR.ComputeTerm(18))BuildCalphaGcabsMO = .TRUE. !B5,B8 Terms
     IF(ComputeTerm(17).OR.ComputeTerm(11))BuildCalphaGcabsMO = .TRUE. !B7,X3 Terms
     IF(ComputeTerm(12).OR.ComputeTerm(20))BuildCalphaGcabsMO = .TRUE. !X4,C3 Terms
     IF(ComputeTerm(19).OR.ComputeTerm(8))BuildCalphaGcabsMO = .TRUE.  !B9,V3 Terms
-    IF(ComputeTerm(9).OR.ComputeTerm(10))BuildCalphaGcabsMO = .TRUE.  !V4,C1C2 Terms
+    IF(ComputeTerm(9).OR.ComputeTerm(15))BuildCalphaGcabsMO = .TRUE.  !V4,B6 Terms
     IF(ComputeTerm(6).OR.ComputeTerm(7))BuildCalphaGcabsMO = .TRUE.   !V2,X2 Terms
-    IF(ComputeTerm(15)) BuildCalphaGcabsMO = .TRUE.                   !B6 Terms
-    
+    if(.NOT. DoCCSD) then
+       IF(ComputeTerm(10)) BuildCalphaGcabsMO = .TRUE.                   !C1C2 Terms
+    endif
+
     IF(BuildCalphaGcabsAO.OR.BuildCalphaG.OR.BuildCalphaGcabsMO)THEN
        intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
        intspec(2) = 'C' !CABS AO basis function on center 3
@@ -1101,7 +1105,10 @@ contains
     ENDIF
 
     BuildCalphaR = .FALSE.
-    IF(ComputeTerm(10).OR.ComputeTerm(6).OR.ComputeTerm(1)) BuildCalphaR = .TRUE.
+    IF(ComputeTerm(1).OR.ComputeTerm(6)) BuildCalphaR = .TRUE.
+    if(.NOT. DoCCSD) then
+       IF(ComputeTerm(10))BuildCalphaR = .TRUE.
+    endif
 
     IF(ComputeTerm(8).OR.ComputeTerm(9))THEN
 
@@ -1496,7 +1503,7 @@ contains
        call LSTIMER('FULLRIMP2 F12:CalphaFccsd',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateF = .FALSE.
        !N^5 scaling term
-       call ContractOne4CenterF12IntegralsRI_V1a(NBA,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Taibj,EV1a)
+       call F12RIUTIL_CCSDF12_V1a(NBA,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Taibj,EV1a,Kval,noccpair)
 #ifdef VAR_MPI 
        lsmpibufferRIF12(21)= EV1a       !we need to perform a MPI reduction at the end 
 #else
@@ -1504,17 +1511,14 @@ contains
        
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV1a      = ', EV1a
 #endif   
-       print*,'STANDARD EV1a',EV1a
-       call F12RIUTIL_CCSDF12_V1a(NBA,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Taibj,EV1b,Kval,noccpair)
-       print*,'NEW EV1a',EV1a
-
        call LSTIMER('FULL RI CCSD(2)_/F12 V1a:',TS2,TE2,DECinfo%output,ForcePrint)
 
        !==============================================================
        != Term v1b: Vij^ia_1b = Fijia                                =
        !==============================================================
        !N^4 scaling nocc*nocc*nvirt*naux
-       call ContractOne4CenterF12IntegralsRI_V1b(NBA,offset,nocc,nvirt,nocv,noccfull,CalphaF,ccsd_Tai,EV1b)
+       call F12RIUTIL_CCSDF12_V1b(nBA,offset,nocc,nvirt,nocv,noccfull,CalphaF,&
+            & ccsd_Tai,EV1b)
        call mem_dealloc(CalphaF)
 
 #ifdef VAR_MPI 
@@ -1562,8 +1566,10 @@ contains
 #else
        !N^6 scaling nocc*nocc*nvirt*nvirt*nocv*nocv
        ![CalphaR(alpha,p,a)*CalphaR(alpha,q,b)]*[CalphaG(beta,i,p)*CalphaG(beta,j,q)]*Taibj(a,i,b,j)
-       call ContractTwo4CenterF12IntegralsRI_V2a(nBA,nBA,offset,nocc,nvirt,nocv & 
-            &,noccfull,CalphaR,CalphaG,ccsd_Taibj,EV2a)
+       !Rpq can be made using DGEMM is extract CalphaR(NBA,nocv,nvirt) -no because nvirt last dim 
+       !nocv*nocv*nvirt*nvirt*nocc*nocc
+       call F12RIUTIL_CCSDF12_V2a(nBA,nBA,nocc,nvirt,nocv,noccfull, &
+            & CalphaR,CalphaG,ccsd_Taibj,EV2a,Kval,noccpair)
        f12_energy = f12_energy + EV2a
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV2a      = ', EV2a
 #endif     
@@ -1582,11 +1588,12 @@ contains
        !Fixme try
        ![CalphaR(alpha,i,p)*[CalphaR(alpha,a,q)*Tai(a,j)]]*[CalphaG(beta,i,p)*CalphaG(beta,j,q)]
        !call 1233
-       call ContractTwo4CenterF12IntegralsRI_V2b(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,ccsd_Tai,EV2b)
+       !N^5 scaling - optimize
+       call F12RIUTIL_CCSDF12_V2b(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,ccsd_Tai,EV2b,Kval,noccpair) 
        f12_energy = f12_energy + EV2b
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV2b      = ', EV2b
-#endif
        call LSTIMER('FULLRICCSD(2)_/F12 V2b:',TS2,TE2,DECinfo%output,ForcePrint)
+#endif
 
        !==============================================================
        != Term v3a+v4a: Vij^ab_v3av4a = Gijmc * Rmcab                =
@@ -1622,10 +1629,11 @@ contains
        lsmpibufferRIF12(23)=EV3a      !we need to perform a MPI reduction at the end 
        lsmpibufferRIF12(24)=EV4a      !we need to perform a MPI reduction at the end 
 #else
-       !1234*t(aibj)
-       call ContractTwo4CenterF12IntegralsRI_V3aV4a(NBA,NBA,nocc,nvirt,nocv,noccfull,ncabsMO,&
-            & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Taibj,EV3a,EV4a)   
-       f12_energy = f12_energy  + EV3a + EV4a
+       !N^6 Scaling ncabsMO*nvirt*nvirt*nocc*nocc*noccfull
+       !The Lcm can be made using DGEMM if 
+       !extract CalphaR(NBA,nvirt,noccfull) and CalphaRcabs(NBA,nvirt,ncabsMO)
+       call F12RIUTIL_CCSDF12_V3aV4a(nBA,nBA,nocc,nvirt,nocv,noccfull,ncabsMO,&
+            & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Taibj,EV3a,EV4a,Kval,noccpair)
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV3a      = ', EV3a
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV4a      = ', EV4a
 #endif
@@ -1639,11 +1647,11 @@ contains
        lsmpibufferRIF12(28)=EV3b      !we need to perform a MPI reduction at the end 
        lsmpibufferRIF12(29)=EV4b      !we need to perform a MPI reduction at the end 
 #else
-       call ContractTwo4CenterF12IntegralsRI_V3bV4b(NBA,NBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
-            & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Tai,EV3b,EV4b)   
-       f12_energy = f12_energy  + EV3b + EV4b
+       call F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+            & CalphaRcabsMO,CalphaGcabsMO,CalphaR,CalphaG,ccsd_Tai,EV3b,EV4b,Kval,noccpair)
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV3b      = ', EV3b
        IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV4b      = ', EV4b
+       call LSTIMER('FULL RI CCSD(2)_/F12 V3bV4b:',TS2,TE2,DECinfo%output,ForcePrint)
 #endif
        call LSTIMER('FULL RI CCSD(2)_/F12 V3bV4b:',TS2,TE2,DECinfo%output,ForcePrint)
 
@@ -1670,7 +1678,6 @@ contains
        call LSTIMER('FULL RI CCSD(2)_/F12 Cijab:',TS2,TE2,DECinfo%output,ForcePrint)
        call mem_dealloc(CalphaT)
        call mem_dealloc(CalphaG)
-
     ENDIF
 
 #ifdef VAR_MPI
@@ -1958,15 +1965,16 @@ contains
              endif
              DO I=1,n
                 read(restart_lun,'(I9,F28.16)') IntArray(I), RestartBuffer(I)
+             ENDDO
+             call lsclose(restart_lun,'KEEP')
+             DO I=1,n
                 IF(IntArray(I).EQ.1)THEN 
                    ComputeTerm(I) = .TRUE.
                 ELSE
                    ComputeTerm(I) = .FALSE.
                 ENDIF
-             ENDDO
-             call lsclose(restart_lun,'KEEP')
-             DO I=1,n
-                WRITE(DECinfo%output,*)'RestartBuffer(I)',ComputeTerm(I),RestartBuffer(I)
+                WRITE(DECinfo%output,'(A,I2,A,L1,2X,F28.16)')'RestartBuffer(',I,')',&
+                     & ComputeTerm(I),RestartBuffer(I)
              ENDDO
           ELSE
              WRITE(DECinfo%output,*)'No Restart File available for Full molecular RIMP2F12'
@@ -2000,7 +2008,7 @@ contains
     logical :: ComputeTerm(n),master
     real(realk) :: RestartBuffer(n)
     !local variables 
-    integer :: I,IntArray(n),restart_lun
+    integer :: I,LogToInt,restart_lun
     logical :: file_exists
 #ifdef VAR_MPI
     CALL lsmpi_reduction(RestartBuffer,n,infpar%master,infpar%lg_comm)
@@ -2012,9 +2020,9 @@ contains
        rewind restart_lun
        write(restart_lun,'(I9)') n
        DO I=1,n
-          IntArray(I)=0
-          IF(ComputeTerm(I))IntArray(I)=1
-          write(restart_lun,'(I9,F28.16)') IntArray(I), RestartBuffer(I)
+          LogToInt=0
+          IF(ComputeTerm(I))LogToInt=1
+          write(restart_lun,'(I9,F28.16)') LogToInt, RestartBuffer(I)
        ENDDO
        call lsclose(restart_lun,'KEEP')
     ENDIF

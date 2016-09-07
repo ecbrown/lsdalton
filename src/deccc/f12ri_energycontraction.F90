@@ -1303,28 +1303,31 @@ subroutine F12RIUTIL_CCSDF12_V1a(nBA,nocc,nvirt,nocv,noccfull,Calpha,Taibj,EJK,K
    real(realk),intent(inout) :: EJK
 
    !local variables
-   real(realk) :: EJ,EK,EJ1,EK1,tmpEJ,tmpEK,tmpK,tmpJ
+   real(realk) :: EJ,EK,EJ1,EK1,tmpEJ,tmpEJ1,tmpEK1
    integer :: I,ALPHA,J,A,B,IJ
 
    EK = 0.0E0_realk
    EJ = 0.0E0_realk
-   tmpEJ = 0.0E0_realk
-   !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I,J,IJ,ALPHA,tmpEJ,&
-   !$OMP tmpEK) SHARED(KVAL,Taibj,Calpha,nocc,nvirt,nocv,noccfull,nba,noccpair) REDUCTION(+:EK,EJ)
+   !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I,J,IJ,ALPHA,tmpEJ,tmpEJ1,&
+   !$OMP tmpEK1) SHARED(KVAL,Taibj,Calpha,nocc,nvirt,nocv,noccfull,nba,&
+   !$OMP noccpair) REDUCTION(+:EK,EJ)
    DO ij=1,noccpair
       I=KVAL(1,ij)
       J=KVAL(2,ij)
-      DO A=1,nvirt
-         DO B=1,nvirt
+      tmpEJ1 = 0.0E0_realk 
+      tmpEK1 = 0.0E0_realk 
+      DO B=1,nvirt
+         DO A=1,nvirt
             tmpEJ = 0.0E0_realk
-            tmpEK = 0.0E0_realk
             DO ALPHA = 1, NBA
                tmpEJ = tmpEJ + Calpha(ALPHA,I,A+noccfull)*Calpha(ALPHA,J,B+noccfull)
             ENDDO
-            EJ = EJ + tmpEJ*Taibj(A,I,B,J) 
-            EK = EK + tmpEJ*Taibj(A,J,B,I) 
+            tmpEJ1 = tmpEJ1 + tmpEJ*Taibj(A,I,B,J) 
+            tmpEK1 = tmpEK1 + tmpEJ*Taibj(A,J,B,I) 
          ENDDO
       ENDDO
+      EJ = EJ + KVAL(3,ij)*tmpEJ1
+      EK = EK + KVAL(3,ij)*tmpEK1
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
@@ -1336,30 +1339,28 @@ subroutine F12RIUTIL_CCSDF12_V1a(nBA,nocc,nvirt,nocv,noccfull,Calpha,Taibj,EJK,K
  !>
  !> \author Yang Min Wang
  !> \date May 2016
- subroutine F12RIUTIL_CCSDF12_V1b(nBA,offset,nocc,nvirt,nocv,noccfull,Calpha,Tai,EJK,Kval,noccpair)
+ subroutine F12RIUTIL_CCSDF12_V1b(nBA,offset,nocc,nvirt,nocv,noccfull,Calpha,Tai,EJK)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,offset
    real(realk),intent(in)    :: Calpha(nBA,nocc,nocv)
    real(realk),intent(in)    :: Tai(nvirt,nocc)
    real(realk),intent(inout) :: EJK
-   integer,intent(in)        :: noccpair
-   integer,intent(in)        :: KVAL(3,noccpair)
    !local variables
    real(realk) :: EJ,EK,tmpEJ,tmpEK
-   integer :: I,ALPHA,J,A,IJ
+   integer :: I,ALPHA,J,A
    EK = 0.0E0_realk
    EJ = 0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,A,IJ,ALPHA,tmpEJ,&
-   !$OMP tmpEK) SHARED(Kval,Tai,Calpha,nocc,nvirt,noccfull,nba,offset,noccpair) REDUCTION(+:EK,EJ)
-   DO A=1,nvirt
-      DO ij=1,noccpair
-         I=KVAL(1,ij)
-         J=KVAL(2,ij)
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,A,ALPHA,tmpEJ,&
+   !$OMP tmpEK) SHARED(Tai,Calpha,nocc,nvirt,noccfull,nba,offset) REDUCTION(+:EK,EJ)
+   DO j=1,nocc
+      DO A=1,nvirt
          tmpEJ = 0.0E0_realk
          tmpEK = 0.0E0_realk
-         DO ALPHA = 1, NBA
-            tmpEJ = tmpEJ + Calpha(ALPHA,I,I+offset)*Calpha(ALPHA,J,A+noccfull)
-            tmpEK = tmpEK + Calpha(ALPHA,I,A+noccfull)*Calpha(ALPHA,J,I+offset)
+         DO i=1,nocc
+            DO ALPHA = 1, NBA
+               tmpEJ = tmpEJ + Calpha(ALPHA,I,I+offset)*Calpha(ALPHA,J,A+noccfull)
+               tmpEK = tmpEK + Calpha(ALPHA,I,A+noccfull)*Calpha(ALPHA,J,I+offset)
+            ENDDO
          ENDDO
          EJ = EJ + tmpEJ*Tai(a,j)
          EK = EK + tmpEK*Tai(a,j)
@@ -1374,10 +1375,9 @@ end subroutine F12RIUTIL_CCSDF12_V1b
 !>
 !> \author Yang Min Wang
 !> \date May 2016
-subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull, &
+subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,nocc,nvirt,nocv,noccfull, &
      & CalphaR,CalphaG,Taibj,EJK,Kval,noccpair)
-   
-   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
+   integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull
    real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
    real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
    real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
@@ -1389,12 +1389,16 @@ subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull, &
    !local variables
    integer :: q,p,i,j,alpha,a,b,beta,IJ
    real(realk) :: Lpqij,tmpR
-   real(realk) :: Rpq(nvirt,nvirt) !FIXME ALLOCATE ON HEAP MEMORY
+   real(realk),pointer :: Rpq(:,:)
    
    EJ =  0.0E0_realk
    EK =  0.0E0_realk
-   EJK = 0.0E0_realk
-!FIXME OMP
+   call mem_TurnONThread_Memory()
+   !$OMP PARALLEL DEFAULT(none) PRIVATE(q,p,b,a,alpha,ij,i,j,tmpR,Rpq,&
+   !$OMP Lpqij) SHARED(Kval,Taibj,CalphaR,CalphaG,nocv,nvirt,noccfull,nba,noccpair,nba2) REDUCTION(+:EK,EJ)
+   call init_threadmemvar()
+   call mem_alloc(Rpq,nvirt,nvirt)
+   !$OMP DO COLLAPSE(2) 
    DO q=1,nocv 
       DO p=1,nocv
          !Rpq(a,b) = CalphaR(alpha,a,p)*CalphaR(alpha,b,q)
@@ -1415,6 +1419,7 @@ subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull, &
             DO beta =1,NBA2
                Lpqij = Lpqij + CalphaG(beta,i,p)*CalphaG(beta,j,q)
             ENDDO
+            Lpqij = Lpqij*KVAL(3,ij)            
             !Energy =+ Taibj(a,i,b,j)*Lpq(ij)*Rpq(a,b)
             DO b=1,nvirt 
                DO a=1,nvirt 
@@ -1425,6 +1430,11 @@ subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull, &
          ENDDO
       ENDDO
    ENDDO
+   !$OMP END DO 
+   call mem_dealloc(Rpq)
+   call collect_thread_memory()
+   !$OMP END PARALLEL 
+   call mem_TurnOffThread_Memory()
    EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK 
  end subroutine F12RIUTIL_CCSDF12_V2a
 
@@ -1442,20 +1452,26 @@ subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,Calpha
    integer,intent(in)        :: noccpair
    integer,intent(in)        :: KVAL(3,noccpair)
    real(realk),intent(inout) :: EJK
-   real(realk)               :: EJ,EK,tmpEJ,tmpEK
+   real(realk)               :: EJ,EK
    !local variable
    integer :: q,p,i,j,alpha,a,beta,IJ
-   real(realk) :: tmpR1,tmpR2,tmpG,Rpqij
-   real(realk) :: Lpq1(nvirt,nocc),Lpq2(nvirt,nocc) !FIXME ALLOCATE ON HEAP MEMORY
+   real(realk) :: tmpR1,tmpR2,Rpqij
+!   real(realk) :: Lpq1(nvirt,nocc),Lpq2(nvirt,nocc)
+   real(realk),pointer :: Lpq1(:,:),Lpq2(:,:)
+   real(realk) :: tmpG(nocc),tmpEJ,tmpEK
 
    EJ =  0.0E0_realk
    EK =  0.0E0_realk
-   EJK = 0.0E0_realk
-!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,i,j,a,alpha,beta,offest,&
-!   !$OMP tmpR1,tmpR2,tmpG,tmpEJ,tmpEK,ij) SHARED(kval,Tai,CalphaR,CalphaG,nvirt,nocc,&
-!   !$OMP nocv,NBA,NBA2,noccfull,offset,noccpair) REDUCTION(+:EJ,EK)
+   call mem_TurnONThread_Memory()
+   !$OMP PARALLEL DEFAULT(none) PRIVATE(q,p,b,a,i,j,alpha,tmpR1,tmpR2,Lpq1,Lpq2,tmpG,tmpEJ,&
+   !$OMP tmpEK) SHARED(Tai,CalphaR,CalphaG,nocv,nvirt,noccfull,nba,nba2,nocc,offset) REDUCTION(+:EK,EJ)
+   call init_threadmemvar()
+   call mem_alloc(Lpq1,nvirt,nocc)
+   call mem_alloc(Lpq2,nvirt,nocc)
+   !sum over alpha
+   !$OMP DO COLLAPSE(2) 
    DO p=1,nocv
-      DO q=1,nocv
+      DO q=1,nocv 
          !Lpq(a,i)
          DO i=1,nocc
             DO a=1,nvirt
@@ -1469,21 +1485,33 @@ subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,Calpha
                Lpq2(a,i) = tmpR2
             ENDDO
          ENDDO
-         DO ij=1,noccpair
-            I=KVAL(1,ij)
-            J=KVAL(2,ij)
-            Rpqij = 0.0E0_realk
-            DO beta = 1, NBA
-               Rpqij = Rpqij + CalphaG(beta,i,p)*CalphaG(beta,j,q)
+         !sum over beta
+         DO j=1,nocc 
+            DO i=1,nocc
+               tmpG(i) = 0.0E0_realk
+               DO beta = 1,NBA2
+                  tmpG(i) = tmpG(i) + CalphaG(beta,i,p)*CalphaG(beta,j,q)
+               ENDDO
             ENDDO
-            DO a=1,nvirt
-               EJ = EJ + Lpq1(a,i)*Rpqij*Tai(a,j)
-               EK = EK + Lpq2(a,i)*Rpqij*Tai(a,j)
+            DO a=1,nvirt 
+               tmpEJ = 0.0E0_realk
+               tmpEK = 0.0E0_realk
+               DO i=1,nocc
+                  tmpEJ = tmpEJ + Lpq1(a,i)*tmpG(i)
+                  tmpEK = tmpEK + Lpq2(a,i)*tmpG(i)
+               ENDDO
+               EJ = EJ + tmpEJ*Tai(a,j)  
+               EK = EK + tmpEK*Tai(a,j)
             ENDDO
          ENDDO
       ENDDO
    ENDDO
-!   !$OMP END PARALLEL DO
+   !$OMP END DO
+   call mem_dealloc(Lpq1)
+   call mem_dealloc(Lpq2)
+   call collect_thread_memory()
+   !$OMP END PARALLEL 
+   call mem_TurnOffThread_Memory()
    EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK
  end subroutine F12RIUTIL_CCSDF12_V2b
 !> \brief Calculate the energy contribution for two of the V_a-terms denoted EV3A and EV4A 
@@ -1508,37 +1536,42 @@ subroutine F12RIUTIL_CCSDF12_V3aV4a(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
    real(realk) :: EK3, EJ3, tmpJ, tmpK
    real(realk) :: Rcmij
    real(realk) :: Lcm(nvirt,nvirt) !FIXME ALLOCATE ON HEAP MEMORY
-   EJ3 =  0.0E0_realk
-   EK3 =  0.0E0_realk 
+   EJ3 = 0.0E0_realk
+   EK3 = 0.0E0_realk 
 !   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,m,c,i,j,alpha,beta,tmpEJ3,&
 !   !$OMP tmpR3,tmpG13) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,CalphaRcabs,&
 !   !$OMP CalphaGcabs,CalphaR,CalphaG,Taibj,dopair_occ) REDUCTION(+:EJ3,EK3)
+
    DO c=1,ncabsMO
       DO m=1,noccfull
-         tmpJ=0.0E0_realk
-         tmpK=0.0E0_realk
-         DO a=1,nvirt 
-            DO b=1,nvirt 
+         DO b=1,nvirt 
+            DO a=1,nvirt 
                Lcm(a,b) = 0.0E0_realk
                DO alpha = 1,NBA2
                   Lcm(a,b) = Lcm(a,b) + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,b+noccfull,c)
                ENDDO
             ENDDO
          ENDDO
-         DO ij=1,noccpair
-            I=KVAL(1,ij)
-            J=KVAL(2,ij)
-            Rcmij = 0.0E0_realk
-            DO beta = 1,NBA
-               Rcmij = Rcmij + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
-            ENDDO
-            DO a=1,nvirt 
-               DO b=1,nvirt 
-                  tmpJ = tmpJ + Rcmij*Lcm(a,b)*Taibj(a,i,b,j)
-                  tmpK = tmpK + Rcmij*Lcm(a,b)*Taibj(a,j,b,i)
+         tmpJ=0.0E0_realk
+         tmpK=0.0E0_realk
+!         DO ij=1,noccpair
+!            I=KVAL(1,ij)
+!            J=KVAL(2,ij)
+         do i=1,nocc
+            do j=1,nocc
+               Rcmij = 0.0E0_realk
+               DO beta = 1,NBA
+                  Rcmij = Rcmij + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
                ENDDO
-            ENDDO
-         ENDDO
+!               Rcmij = KVAL(3,ij)*Rcmij
+               DO b=1,nvirt 
+                  DO a=1,nvirt 
+                     tmpJ = tmpJ + Rcmij*Lcm(a,b)*Taibj(a,i,b,j)
+                     tmpK = tmpK + Rcmij*Lcm(a,b)*Taibj(a,j,b,i)
+                  ENDDO
+               ENDDO
+            enddo
+         enddo
          EJ3 = EJ3 + tmpJ
          EK3 = EK3 + tmpK
       ENDDO
@@ -1594,24 +1627,29 @@ subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,nca
                Lcm2(a,i) = tmpR4
             ENDDO
          enddo
-         DO ij=1,noccpair
-            I=KVAL(1,ij)
-            J=KVAL(2,ij)
-            !Rcmji
-            Rcmji1 = 0.0E0_realk
-            Rcmji2 = 0.0E0_realk
-            DO beta = 1,NBA
-               Rcmji1 = Rcmji1 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
-               Rcmji2 = Rcmji2 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
-            ENDDO
-            DO a=1,nvirt
-               EJ3 = EJ3 + Lcm1(a,i)*Tai(a,j)*Rcmji1
-               EK3 = EK3 + Lcm2(a,i)*Tai(a,j)*Rcmji1
-               EJ4 = EJ4 + Lcm1(a,i)*Tai(a,j)*Rcmji2
-               EK4 = EK4 + Lcm2(a,i)*Tai(a,j)*Rcmji2
+!         DO ij=1,noccpair
+!            I=KVAL(1,ij)
+!            J=KVAL(2,ij)
+         do i=1,nocc
+            do j=1,nocc
+               !Rcmji
+               Rcmji1 = 0.0E0_realk
+               Rcmji2 = 0.0E0_realk
+               DO beta = 1,NBA
+                  Rcmji1 = Rcmji1 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
+                  Rcmji2 = Rcmji2 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
+               ENDDO
+               !            Rcmji1 = KVAL(3,ij)*Rcmji1
+               !            Rcmji2 = KVAL(3,ij)*Rcmji2
+               DO a=1,nvirt
+                  EJ3 = EJ3 + Lcm1(a,i)*Tai(a,j)*Rcmji1
+                  EK3 = EK3 + Lcm2(a,i)*Tai(a,j)*Rcmji1
+                  EJ4 = EJ4 + Lcm2(a,i)*Tai(a,j)*Rcmji2
+                  EK4 = EK4 + Lcm1(a,i)*Tai(a,j)*Rcmji2
+               ENDDO
             ENDDO
          ENDDO
-      ENDDO
+      enddo
    ENDDO
  !  !$OMP END PARALLEL DO
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
@@ -1784,7 +1822,8 @@ subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
       DO B=1,nvirt
          DO A=1,nvirt
             eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
-            TMPIJ=TMPIJ+(7.0E0_realk*(Lij(a,b) + Lji(b,a))*(Lij(a,b) + Lji(b,a)) + 1.0E0_realk*(Lij(a,b) + Lji(b,a))*(Lij(b,a) + Lji(a,b)))/eps
+            TMPIJ=TMPIJ+(7.0E0_realk*(Lij(a,b)+Lji(b,a))*(Lij(a,b)+Lji(b,a))&
+                 & + 1.0E0_realk*(Lij(a,b)+Lji(b,a))*(Lij(b,a)+Lji(a,b)))/eps
          ENDDO
       ENDDO
       TMP = TMP + KVAL(3,ij)*TMPIJ       

@@ -57,6 +57,7 @@ use dec_ccsdf12_routines_module
 
 public :: fragment_ccsolver, ccsolver_justenergy, mp2_solver
 public :: ccsolver, ccsolver_fort_interface, save_current_guess
+public :: fullccsd_EnergyAndAmp
 
 public :: SOLVE_AMPLITUDES
 public :: SOLVE_AMPLITUDES_PNO
@@ -1262,6 +1263,71 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
    endif
 
 end function ccsolver_justenergy
+
+!> \brief get CCSD ground state energy and amplitudes in real format
+!> \author TK
+!> \date February 2013
+function fullccsd_EnergyAndAmp(MyMolecule,nbasis,nocc,nvirt,mylsitem,&
+      & ccPrintLevel,Taibj,Tai) result(ccenergy)
+  implicit none
+  !> full molecule information
+  type(fullmolecule), intent(inout) :: MyMolecule
+  !> Number of occupied orbitals in full molecule/fragment AOS
+  integer, intent(in) :: nocc
+  !> Number of virtual orbitals in full molecule/fragment AOS
+  integer, intent(in) :: nvirt
+  !> Number of basis functions in full molecule/atomic extent
+  integer, intent(in) :: nbasis
+  !> LS item information
+  type(lsitem), intent(inout) :: mylsitem
+  !> How much to print? ( ccPrintLevel>0 --> print info stuff)
+  integer, intent(in) :: ccPrintLevel
+  !> Doubles Amplitudes
+  real(realk),pointer :: Taibj(:,:,:,:)
+  !> Singles Amplitudes
+  real(realk),pointer :: Tai(:,:)
+  type(tensor) :: t2_final,VOVO,t1_final
+  real(realk) :: ccenergy
+  integer :: ncore,dims2(2),dims4(4)
+  logical :: local,print_frags,abc
+  real(realk), pointer :: Co(:,:), Cv(:,:), oof(:,:),  vvf(:,:), fock(:,:),h(:)
+  local= .true.
+#ifdef VAR_MPI
+  if(infpar%lg_nodtot>1)local=.false.
+#endif
+  h    => tensor_get_data_ptr(MyMolecule%Cv)
+  Cv(1:nbasis,1:nvirt)   => h
+  h    => tensor_get_data_ptr(MyMolecule%fock)
+  fock(1:nbasis,1:nbasis) => h
+  h    => tensor_get_data_ptr(MyMolecule%vvfock)
+  vvf(1:nvirt,1:nvirt)  => h
+  ! is this a frozen core calculation or not?
+  if (DECinfo%frozencore) call lsquit('frozen core not implemented ',-1)
+  ncore = 0
+  h => tensor_get_data_ptr(MyMolecule%Co)
+  Co(1:nbasis,1:nocc) => h
+  h => tensor_get_data_ptr(MyMolecule%oofock)
+  oof(1:nocc,1:nocc) => h
+  if (DECinfo%pt_hack) call lsquit('pt_hack not implemented ',-1)
+  call ccsolver_job(MODEL_CCSD,Co,Cv,fock,nbasis,nocc,nvirt,mylsitem,&
+       & ccPrintLevel,oof,vvf,ccenergy,VOVO,.false.,local,t1_final,t2_final)
+  if(DECinfo%CCmultipliers)call lsquit('CCmultipliers not implemented',-1) 
+  write(DECinfo%output,'(1X,a,g20.10)') 'CCSD correlation energy', ccenergy
+  if (tensor_is_initialized(VOVO))then
+     call tensor_free(VOVO)
+  endif
+  if (tensor_is_initialized(t2_final))then
+     call mem_alloc(Taibj,nvirt,nocc,nvirt,nocc)
+     call tensor_convert(t2_final,Taibj)
+     call tensor_free(t2_final)
+  endif
+  if (tensor_is_initialized(t1_final))then
+     call mem_alloc(Tai,nvirt,nocc)
+     call tensor_convert(t1_final,Tai)
+     call tensor_free(t1_final)
+  endif
+
+end function fullccsd_EnergyAndAmp
 
 
 !> \brief For a given fragment, calculate singles and doubles amplitudes and
@@ -3247,36 +3313,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_mixing, &
             &labelttot= 'CCIT: MIXING          :', output = DECinfo%output, twall = time_norm )
 
-
-           print *,"NSS", NSS
-
-!            h => tensor_get_data_ptr(t1(nSS))
-!            t1p(1:nv,1:no) => h
-
-!   h => tensor_get_data_ptr(t2(nSS))
-!   t2p(1:nv,1:no,1:nv,1:no) => h
-
-!            do a=1, nv
-!               do i=1, no
-!                  if(abs(t1p(a,i))>1E-10)then
-!          !           print *, "t1p(a,i) ...................................", a, i, t1p(a,i)
-!                  endif
-!               enddo
-!            enddo
-
-!   do a=1, nv
-!      do i=1, no
-!         do bi=1, nv
-!            do j=1, no
-!               if(abs(t2p(a,i,bi,j))>1E-10) then
-!           !       print *, "t2p(a,i,b,j)", a, i, bi, j, t2p(a,i,bi,j)
-!               endif
-!            enddo
-!         enddo
-!      enddo
-!   enddo
-
-
          ! Check for the convergence
          ! -------------------------
          one_norm1 = 0.0E0_realk; one_norm2 = 0.0E0_realk
@@ -4333,7 +4369,7 @@ subroutine get_guess_vectors_singles(ccmodel,job,prec,Uo,Uv,oof,vvf,RHS,t1, &
    end select
 
    call check_restart_files(1,job_id,iter_start,norm,energy,lab,restart)
-
+         
    if( restart )then
       errc = tensor_read(t1,label=lab)
       ! Transform to the basis used in the solver
@@ -4879,7 +4915,7 @@ function get_ccrestart_info(label,iter,norm,e) result(errc)
    integer(kind=long) :: iter_read
    real(realk)        :: norm_read, e_read
    character(20) :: rd
-   
+
    inquire(file=cc_fn, exist=fn_existed, opened=is_open, read=rd,iostat=errc)
    if( errc /= 0 )      call lsquit("ERROR(get_ccrestart_info): inquire failed",decinfo%output)
    if(.not.fn_existed ) call lsquit("ERROR(get_ccrestart_info): no restart file found",decinfo%output)
