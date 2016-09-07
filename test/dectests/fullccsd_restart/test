@@ -32,6 +32,9 @@ f.add(string = 'Memory in use for array4',
       rel_tolerance = 1.0e-9)
 
 f2 = Filter()
+
+# check that restart really happened
+f2.add(string = 'Re-starting CC iterations from amplitudes of iteration')
 f2.add(string = 'Correlation energy',
       rel_tolerance = 1.0e-8)
 f2.add(string = 'E: Hartree-Fock energy',
@@ -43,8 +46,9 @@ f2.add(string = 'Memory in use for array4',
 
 # Build list of files to save for restart
 # =======================================
-HF_restart  = ['cmo_orbitals.u','lcm_orbitals.u','dens.restart','fock.restart','overlap.restart']
-CC_restart = ['t11.tns','t12.tns','t21.tns','t22.tns']
+#HF_restart  = ['cmo_orbitals.u','lcm_orbitals.u','dens.restart','fock.restart','overlap.restart']
+HF_restart  = ['lcm_orbitals.u','dens.restart','fock.restart']
+CC_restart = ['cc_nfo.restart','ta11.tns','ta12.tns','ta21.tns','ta22.tns']
 
 get_restart = ['-get','"'] + HF_restart + CC_restart + ['"']
 put_restart = ['-put','"'] + HF_restart + CC_restart + ['"']
