@@ -186,6 +186,7 @@ implicit none
 #endif
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
+  config%GIMIC = .FALSE.
 end subroutine config_set_default_config
 
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
@@ -911,16 +912,10 @@ if(config%solver%do_dft.OR.config%integral%ADMM_EXCHANGE)THEN
       CAMbeta  = trim(adjustl(CAMbeta))
       CAMmu    = trim(adjustl(CAMmu))
       IF (USEXCFUN) THEN
-         !IF (config%integral%DFT%DFTfuncObject().EQ.'CAMB3LYP') THEN
-         write(Func,'(A8)') 'CAMCOMPX'
-         !ELSE
-         !  CALL LSQUIT('Todo: fix admm camcompx for camb3lyp with',-1)
-         !  !Simen fix admm for non default
-         !  write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
-         !               & ' CAM_ALPHA=',config%integral%CAMalpha,&
-         !               & ' CAM_BETA=',config%integral%CAMbeta,&
-         !               & ' RANGESEP_MU=',config%integral%CAMmu
-         !ENDIF
+         write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
+                      & ' CAM_ALPHA=',config%integral%CAMalpha,&
+                      & ' CAM_BETA=',config%integral%CAMbeta,&
+                      & ' RANGESEP_MU=',config%integral%CAMmu
       ELSE
          write(Func,'(A15,A18,A6,A18,A4,A18)') 'Camcompx alpha=',CAMalpha,&
            & ' beta=',CAMbeta,' mu=',CAMmu
@@ -1326,6 +1321,9 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            config%SameSubSystems = .true.
         CASE('.SUBSYSTEMDENSITY')
            config%SubSystemDensity = .true.
+        CASE('.GIMIC')
+           config%GIMIC = .TRUE.
+           config%integral%NOFAMILY = .TRUE.
         CASE('.CSR');        config%opt%cfg_prefer_CSR = .true.
         CASE('.ZERO');       READ(LUCMD,*) zero
            call mat_zero_cutoff(zero)
@@ -2655,9 +2653,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
              CASE('.SOLVERESPONSESIMULTANT')
                 !Solve the response equations at the same time. 
                 config%response%NMRinput%SolveNMRResponseSimultan = .TRUE.
-             CASE('.NODFJCONT')
-                !Do not calculate the density-fitted magnetic derivate Coulomb 
-                config%response%NMRinput%CalcDFJcont = .FALSE.
              CASE('.PRINTALL')
                 !Print all contributions
                 config%response%NMRinput%PrintAll = .TRUE.
@@ -2682,9 +2677,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
              CASE('.SOLVERESPONSESIMULTANT')
                 !Solve the response equations at the same time. 
                 config%response%NMRinput%SolveNMRResponseSimultan = .TRUE.
-             CASE('.NODFJCONT')
-                !Do not calculate the density-fitted magnetic derivate Coulomb 
-                config%response%NMRinput%CalcDFJcont = .FALSE.
              CASE('.PRINTALL')
                 !Print all contributions
                 config%response%NMRinput%PrintAll = .TRUE.
@@ -3453,12 +3445,6 @@ WRITE(lupri,'(4X,A,I3,A)')'This is an MPI calculation using ',infpar%nodtot,' pr
 WRITE(lupri,'(4X,A)')'This is a serial calculation (no MPI)'
 #endif
 
-! OpenACC sanity check.
-! for the time being, OpenACC can only be used if .DEVELOPER is set in **GENERAL readin.
-#ifdef VAR_OPENACC
-if (.not. developer) call lsquit("INPUT ERROR: OpenACC parallelization is currently not supported.",lupri)
-#endif
-
 config%av%diis_history_size = config%av%cfg_settings(config%av%CFG_SET_type)%max_history_size
 config%av%ediis_history_size = config%av%diis_history_size
 !Printing the configuration for the calculation:
@@ -3904,6 +3890,15 @@ config%av%ediis_history_size = config%av%diis_history_size
       CALL lsQUIT('Cartesian basisfunction without H1DAIG starting guess.',config%lupri)
    endif
 
+   ! GIMIC sanity check
+   !=====================================================================
+   if(config%GIMIC.AND.ls%input%DALTON%DoSpherical)THEN
+      WRITE(config%LUPRI,'(A)')'The .GIMIC keyword requires Cartesian basisfunctions'
+      WRITE(config%LUPRI,'(A)')'Simply add "Cartesian" in the same line where you '
+      WRITE(config%LUPRI,'(A)')'specify "Angstrom" and "Atomtypes=X"'
+      CALL lsQUIT('GIMIC requires Cartesian basisfunctions.',config%lupri)
+   endif
+
 ! Check Counter Poise Input :
    IF(config%InteractionEnergy.AND.(ls%input%molecule%nSubSystems.NE.2))THEN
       Phantom = .FALSE.
@@ -4034,6 +4029,13 @@ config%av%ediis_history_size = config%av%diis_history_size
       ENDIF
    ENDIF
 
+   if(.NOT.ls%input%DALTON%DoSpherical.AND.config%decomp%cfg_gcbasis)THEN
+      WRITE(config%LUPRI,'(A)')'The GCbasis cannot be used with Cartesian basisfunctions'
+      WRITE(lupri,'(4X,A)')'**GENERAL'
+      WRITE(lupri,'(4X,A)')'.NOGCBASIS'
+      CALL lsQUIT('The GCbasis cannot be used with Cartesian basisfunctions',config%lupri)
+   endif
+
    IF(config%integral%contang) THEN
       WRITE(config%lupri,'(4X,A)')' '
       WRITE(config%lupri,'(4X,A)')'Shell ordering has been set to contracted first and angular components second.'
@@ -4076,6 +4078,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       WRITE(config%lupri,'(4X,A)')'We perform the calculation in the standard input basis'      
       ls%setting%integraltransformGC = .FALSE.
    ENDIF
+
 
 
 

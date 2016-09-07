@@ -889,8 +889,8 @@ $ H-TYPE FUNCTIONS
      0.58300000  1.00000000  0.00000000
      2.22500000  0.00000000  1.00000000
 a 15
-$ PHOSPHORUS   (20s,12p,4d,3f,2g,1h) -> [11s,10p,4d,3f,2g,1h]                   
-$ PHOSPHORUS   Tight (4d,3f,2g,1h)                                              
+$ PHOSPHOROUS   (20s,12p,4d,3f,2g,1h) -> [11s,10p,4d,3f,2g,1h]                   
+$ PHOSPHOROUS   Tight (4d,3f,2g,1h)                                              
 $ S-TYPE FUNCTIONS
    20   11    0
    4666000.0000  0.00000197 -0.00000053  0.00000000  0.00000000  0.00000000  0.00000000

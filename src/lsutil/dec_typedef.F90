@@ -46,7 +46,7 @@ module dec_typedef_module
   integer,parameter :: MODEL_LSTHCRIMP2 = 8
   integer,parameter :: MODEL_MP3        = 9   
   integer,parameter :: MODEL_LAOMP2     = 10
-  integer,parameter :: MODEL_RICCS      = 11
+  integer,parameter :: MODEL_CCS        = 11
   integer,parameter :: MODEL_RICC2      = 12
   integer,parameter :: MODEL_SOSRIMP2   = 13
 
@@ -63,7 +63,7 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 33
+  integer, parameter :: ndecenergies = 34
 
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
@@ -95,14 +95,18 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_RIMP2f12  = 27 ! RI-MP2F12 energy correction
   integer,parameter :: FRAGMODEL_RICCSDF12 = 28 ! RI-CCSD(2)F12 energy correction
   integer,parameter :: FRAGMODEL_OCCRICC2  = 29 ! RI-CC2 occupied partitioning scheme
-  integer,parameter :: FRAGMODEL_COS       = 30 ! opposite-spin component energy contribution
-  integer,parameter :: FRAGMODEL_CSS       = 31 ! same-spin component energy contribution
-  integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 32 !SOS-RI-MP2 occupied partitioning scheme
-  integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_VIRTRICC2 = 30 ! RI-CC2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_COS       = 31 ! opposite-spin component energy contribution
+  integer,parameter :: FRAGMODEL_CSS       = 32 ! same-spin component energy contribution
+  integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 34 !SOS-RI-MP2 occupied partitioning scheme
 
   type ccresponse
      !> Number of Jacobian eigenvalues to determine
      integer :: nexcit
+     !> Compute electronic spectrum (excitation energies,
+     ! transition moments and oscillator strength)
+     logical :: spectrum
      !> Use Jacobian left-transformations when determining CC eigenvalues 
      !> (false by default such that we use right-transformations)
      logical :: LHTR
@@ -133,28 +137,18 @@ module dec_typedef_module
      logical :: P_EOM_MBPT2
      !> print optimized eigenvectors 
      logical :: save_vectors
+     !> Use DIIS or CROP for (RICC2) excitation energies
+     logical :: use_diis
   end type ccresponse
 
   type lofextype
-     !> Current excitation energy
-     real(realk) :: exci
-     !> Overlap of optimized excitation vector with guess
-     real(realk) :: overlap
      !> self-consistent frequency threshold
      real(realk) :: thres
      !> Maximum number of iteration in fragment optimization
      integer :: maxit
-     !> Number of natural transition orbitals
-     integer :: nNTO_pairs
      !> Number of orbitals added to the MOS in each iteration 
      !  correponds to  navat * (nocc + nvirt) / natoms
      integer :: navat
-     !> Number of orbital to add in fragment (norb = nocc + nvir)
-     integer :: norb
-     integer :: nocc
-     integer :: nvir
-     !> HACK to go to full molecules
-     logical :: hack
      !> Kind of priority list to be used for inclusion of orbitals
      integer :: list
      !> parameters to select orbitals to put in the MOS
@@ -164,14 +158,14 @@ module dec_typedef_module
      logical :: use_ccs
      !> Plot NTOs generated
      logical :: plot_ntos
-     !> write optimized singles excitation vector in AO basis
-     logical :: save_ao_vectors
      !> number of macroiteration in lofex
      integer :: nmacroit
      !> should we track the roots in the Davidson subspace based on starting guess
      logical :: track_roots
-     !> did lofex optimization converged
-     logical :: conv
+     !> force the trans. strength calc in each lofex iteration
+     logical :: force_spectrum
+     !> Save singles excitation vectors in AO basis
+     logical :: save_ao_vectors
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -367,8 +361,8 @@ module dec_typedef_module
      real(realk) :: EOSPNOthr
      !> use triangular counting in th occupied indices
      logical :: PNOtriangular
-     !> Prevent using MO-based algorithm to solve the CCSD equations
-     logical :: NO_MO_CCSD
+     !> using MO-based algorithm to solve the CCSD equations
+     logical :: MO_CCSD
      !> do not update the singles residual
      logical :: CCDhack
      !> Crash Calc Debug keyword - to test restart option
@@ -679,6 +673,10 @@ module dec_typedef_module
      integer,pointer :: frag_job_nr(:)
      !> Use hack to specify only pair fragment jobs
      logical         :: only_pair_frag_jobs
+     !> Not reduce occupied space in fragment reduction
+     logical :: NoOccReduction
+     !> Not reduce virtual space in fragment reduction
+     logical :: NoVirReduction
 
 
      !> Pair fragments
@@ -765,6 +763,16 @@ module dec_typedef_module
      integer     :: THCRADIALGRID
      logical     :: THCZdependenMaxAng
      integer     :: THCPARTITIONING
+
+
+
+     ! Handling possible linear-dependices
+     ! ***********************************
+     !> Try to project out linear dependencies (will be made default when it's tested)
+     logical :: lindep
+     !> If an eigenvalue of the AO overlap matrix is below this threshold, the orbital is removed
+     real(realk) :: lindepthr
+     
   end type DECSETTINGS
 
 
@@ -1674,11 +1682,25 @@ module dec_typedef_module
 !     integer,pointer :: CabsbasisList(:)
   end type AOspeclistItem
 
+  type lofex_item
+     integer :: nNTO_pairs
+     integer :: norb
+     integer :: nocc
+     integer :: nvir
+     integer :: nexc
+     integer :: iexc
+     logical, pointer :: conv(:)
+     real(realk), pointer :: excit(:)
+     real(realk), pointer :: exc_guess(:)
+     real(realk), pointer :: osc_str(:)
+     real(realk), pointer :: overlap(:)
+  end type lofex_item
+
 !MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
-     & MODEL_RICCS,MODEL_RICC2,&
+     & MODEL_CCS,MODEL_RICC2,FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -1696,7 +1718,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & mp2_batch_construction,mypointer,&
      & joblist,traceback,int_batch,batchTOorb,MObatchInfo,DecAObatchinfo,&
      & SPgridbox,DECinfo,PNOSpaceInfo,pno_query_info,&
-     & dec_set_default_config,dec_set_model_names
+     & dec_set_default_config,dec_set_model_names, lofex_item
 private
 
 CONTAINS
@@ -1738,42 +1760,36 @@ CONTAINS
 
     ! CC response
     DECinfo%CCexci = .false.
+    DECinfo%ccresp%spectrum = .false.
     DECinfo%ccresp%nexcit = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4
     DECinfo%ccresp%MaxSubspace = 200
     DECinfo%ccresp%MaxIter = 200
     DECinfo%ccresp%macroThr = 1.0e-4
-    DECinfo%ccresp%macro_maxit = 15
+    DECinfo%ccresp%macro_maxit = 20
     DECinfo%ccresp%InitialSubspace = 0
     DECinfo%ccresp%Precond = .true.
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
     DECinfo%ccresp%save_vectors = .false.
+    DECinfo%ccresp%use_diis = .false.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
-    DECinfo%lofex%nNTO_pairs = 0
-    DECinfo%lofex%norb = 0
-    DECinfo%lofex%nocc = 0
-    DECinfo%lofex%nvir = 0
-    DECinfo%lofex%exci = 0.0E0_realk
-    DECinfo%lofex%overlap = 0.0E0_realk
     DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
     DECinfo%lofex%maxit = 15
     DECinfo%lofex%navat = 10
-    DECinfo%lofex%hack = .false.
     DECinfo%lofex%list = 3 ! lowdist
     DECinfo%lofex%list_thres = 10.0_realk
     DECinfo%lofex%list_step = 5.0_realk
     DECinfo%lofex%use_ccs = .false.
     DECinfo%lofex%plot_ntos = .true.
-    DECinfo%lofex%save_ao_vectors = .false.
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .true.
-    DECinfo%lofex%conv = .false.
-
+    DECinfo%lofex%force_spectrum = .false.
+    DECinfo%lofex%save_ao_vectors = .false.
 
     DECinfo%doDEC                  = .false.
 
@@ -1866,7 +1882,7 @@ CONTAINS
     DECinfo%PNOoverlapthr        = 1.0E-5_realk
     DECinfo%PNOtriangular        = .true.
     DECinfo%CCDhack              = .false.
-    DECinfo%NO_MO_CCSD           = .false.
+    DECinfo%MO_CCSD              = .false.
     DECinfo%cc_solver_tile_mem   = 1.0E0_realk
 
     ! -- Output options 
@@ -1908,6 +1924,8 @@ CONTAINS
     DECinfo%only_n_frag_jobs       =  0
     DECinfo%frag_job_nr            => null()
     DECinfo%only_pair_frag_jobs    =  .false.
+    DECinfo%NoOccReduction         =  .false.
+    DECinfo%NoVirReduction         =  .false.
     ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments
     DECinfo%fragopt_exp_model      = MODEL_MP2  ! Use MP2 fragments for expansion procedure by default
     DECinfo%fragopt_red_model      = MODEL_MP2  ! Use MP2 fragments for reduction procedure by default
@@ -2063,6 +2081,9 @@ CONTAINS
     DECinfo%THCRADIALGRID = 3
     DECinfo%THCZdependenMaxAng = .TRUE.
     DECinfo%THCPARTITIONING = 1 !(1=SSF, 2=Becke, 3=Becke-original)
+    
+    DECinfo%lindep=.false.
+    DECinfo%lindepthr=1.0e-6_realk
 
   end subroutine dec_set_default_config
 
@@ -2074,7 +2095,7 @@ CONTAINS
     ! MODIFY FOR NEW MODEL
     DECitem%cc_models(MODEL_MP2)        = 'MP2     '
     DECitem%cc_models(MODEL_CC2)        = 'CC2     '
-    DECitem%cc_models(MODEL_RICCS)      = 'RICCS   '
+    DECitem%cc_models(MODEL_CCS)        = 'CCS   '
     DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
     DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
     DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '

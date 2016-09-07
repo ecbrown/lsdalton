@@ -1,0 +1,1797 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | pablo
+     Host                     | pablo-AU
+     System                   | Linux-3.13.0-37-generic
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C++ compiler             | /usr/bin/g++
+     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     BLAS                     | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
+                              | 4/mkl/lib/intel64/libmkl_gf_lp64.so;/opt/intel/com
+                              | poser_xe_2015.2.164/mkl/lib/intel64/libmkl_gnu_thr
+                              | ead.so;/opt/intel/composer_xe_2015.2.164/mkl/lib/i
+                              | ntel64/libmkl_core.so;/usr/lib/x86_64-linux-gnu/li
+                              | bpthread.so;/usr/lib/x86_64-linux-gnu/libm.so;-fop
+                              | enmp;-Wl,--end-group
+     LAPACK                   | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
+                              | 4/mkl/lib/intel64/libmkl_lapack95_lp64.a;/opt/inte
+                              | l/composer_xe_2015.2.164/mkl/lib/intel64/libmkl_gf
+                              | _lp64.so;-fopenmp;-Wl,--end-group
+     Static linking           | OFF
+     Last Git revision        | 9862778a7a03f92852d6c3e3a43f68290e47d687
+     Git branch               | pablo/lofex
+     Configuration time       | 2016-05-24 13:50:25.303168
+  
+
+         Start simulation
+     Date and time (Linux)  : Tue May 24 14:00:32 2016
+     Host name              : pablo-AU                                
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    STO-3G Aux=cc-pVDZ-RI                   
+                                            
+                                            
+    Atomtypes=2 Nosymmetry Angstrom                                                                                         
+    Charge=5.0 Atoms=3                                                                                                      
+    B          0.000000      0.0000000    0.0000000                                                                         
+    B          3.000000      0.0000000    1.4500000                                                                         
+    B          6.000000      0.0000000    0.0000000                                                                         
+    Charge=1.0 Atoms=3                                                                                                      
+    H          0.000000      1.4500000    0.0000000                                                                         
+    H          3.000000      0.0000000    0.0000000                                                                         
+    H          6.000000      0.0000000    1.4500000                                                                         
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .ARH
+    .START
+    TRILEVEL
+    .CONVTHR
+     1.0d-5
+    **DEC
+    .RICC2
+    .MEMORY
+     2.0
+    *END OF INPUT
+ 
+ 
+ WARNING This basis format violate the old dalton basis format
+ Which consist of 1 Exponent F16.9 and up to 6 contraction
+ coefficients on the first line followed by a up to 7 contraction coefficients
+ on the following lines until the full number of contraction coefficients are given
+ We will try to this basis set, but this code is not very well testet. TK
+ WARNING This basis format violate the old dalton basis format
+ Which consist of 1 Exponent F16.9 and up to 6 contraction
+ coefficients on the first line followed by a up to 7 contraction coefficients
+ on the following lines until the full number of contraction coefficients are given
+ We will try to this basis set, but this code is not very well testet. TK
+ WARNING This basis format violate the old dalton basis format
+ Which consist of 1 Exponent F16.9 and up to 6 contraction
+ coefficients on the first line followed by a up to 7 contraction coefficients
+ on the following lines until the full number of contraction coefficients are given
+ We will try to this basis set, but this code is not very well testet. TK
+ WARNING This basis format violate the old dalton basis format
+ Which consist of 1 Exponent F16.9 and up to 6 contraction
+ coefficients on the first line followed by a up to 7 contraction coefficients
+ on the following lines until the full number of contraction coefficients are given
+ We will try to this basis set, but this code is not very well testet. TK
+ WARNING This basis format violate the old dalton basis format
+ Which consist of 1 Exponent F16.9 and up to 6 contraction
+ coefficients on the first line followed by a up to 7 contraction coefficients
+ on the following lines until the full number of contraction coefficients are given
+ We will try to this basis set, but this code is not very well testet. TK
+ WARNING This basis format violate the old dalton basis format
+ Which consist of 1 Exponent F16.9 and up to 6 contraction
+ coefficients on the first line followed by a up to 7 contraction coefficients
+ on the following lines until the full number of contraction coefficients are given
+ We will try to this basis set, but this code is not very well testet. TK
+ WARNING This basis format violate the old dalton basis format
+ Which consist of 1 Exponent F16.9 and up to 6 contraction
+ coefficients on the first line followed by a up to 7 contraction coefficients
+ on the following lines until the full number of contraction coefficients are given
+ We will try to this basis set, but this code is not very well testet. TK
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 B      5.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          2 B      5.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          3 B      5.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          4 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          5 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          6 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+    ---------------------------------------------------------------------
+    total         18                               54       18
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  AUXILIARY is on R =   2
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 B      5.000 cc-pVDZ-RI                56       56 [7s5p4d2f|7s5p4d2f]                          
+          2 B      5.000 cc-pVDZ-RI                56       56 [7s5p4d2f|7s5p4d2f]                          
+          3 B      5.000 cc-pVDZ-RI                56       56 [7s5p4d2f|7s5p4d2f]                          
+          4 H      1.000 cc-pVDZ-RI                14       14 [3s2p1d|3s2p1d]                              
+          5 H      1.000 cc-pVDZ-RI                14       14 [3s2p1d|3s2p1d]                              
+          6 H      1.000 cc-pVDZ-RI                14       14 [3s2p1d|3s2p1d]                              
+    ---------------------------------------------------------------------
+    total         18                              210      210
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       18
+      Auxiliary basisfunctions           :      210
+      Primitive Regular basisfunctions   :       54
+      Primitive Auxiliary basisfunctions :      210
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+
+    Maximum size of subspace in ARH linear equations:       2
+
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+
+    Maximum size of Fock/density queue in averaging:   10
+
+    Convergence threshold for gradient        :   0.10E-04
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Due to the presence of the keyword (default for correlation)
+    .NOGCINTEGRALTRANSFORM
+    We transform the input basis to the Grand Canonical
+    basis and perform integral evaluation using this basis
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+    Warning **DEC and **CC enforces the use of the .LCM keyword
+
+    End of configuration!
+
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   5
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -23.9308579816    0.00000000000    0.00      0.00000    0.00    2.512E-15 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Trilevel procedure 
+
+    Level 2 molecular calculation
+    =============================
+ 
+    We now perform the 2. Level of the TRILEVEL starting guess 
+    see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)
+    The 2. level is a full molecular calculation done in a minimal basis
+ 
+    The 2. Level Basis
+    Total number of atoms        :      6
+    ---------------------------------------------------------------------
+    atom label  charge basisset                cont   basis
+    ---------------------------------------------------------------------
+          1 B      5.000 GC Minimal Basis           5   [2s1p]                                       
+          2 B      5.000 GC Minimal Basis           5   [2s1p]                                       
+          3 B      5.000 GC Minimal Basis           5   [2s1p]                                       
+          4 H      1.000 GC Minimal Basis           1   [1s]                                         
+          5 H      1.000 GC Minimal Basis           1   [1s]                                         
+          6 H      1.000 GC Minimal Basis           1   [1s]                                         
+    ---------------------------------------------------------------------
+    total         18                               18
+    ---------------------------------------------------------------------
+                      
+    Iteration 0 energy:      -72.973444676677
+ 
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-04
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -74.1186222675    0.00000000000    0.00      0.00000    0.00    2.196E-01 ###
+      2    -74.1875376496   -0.06891538211    0.00      0.00000   -0.00    3.905E-02 ###
+      3    -74.1899074604   -0.00236981078    0.00      0.00000   -0.00    8.953E-03 ###
+      4    -74.1900433823   -0.00013592189    0.00      0.00000   -0.00    6.630E-04 ###
+      5    -74.1900449944   -0.00000161213    0.00      0.00000   -0.00    2.918E-04 ###
+      6    -74.1900454152   -0.00000042081    0.00      0.00000   -0.00    5.813E-05 ###
+    SCF converged in      6 iterations
+    >>>  CPU Time used in SCF iterations is   0.42 seconds
+    >>> wall Time used in SCF iterations is   0.42 seconds
+
+    Total no. of matmuls in SCF optimization:        435
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        9
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     9 iterations!
+
+    Calculation of virtual orbital energies converged in     7 iterations!
+
+     E(LUMO):                         0.217560 au
+    -E(HOMO):                        -0.244754 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.462314 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.06891538211    0.0000   -0.0000    0.0000000
+      3   -0.00236981078    0.0000   -0.0000    0.0000000
+      4   -0.00013592189    0.0000   -0.0000    0.0000000
+      5   -0.00000161213    0.0000   -0.0000    0.0000000
+      6   -0.00000042081    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -74.11862226747949478067      0.219568099578634D+00
+        2           -74.18753764958451313305      0.390460790921381D-01
+        3           -74.18990746036079997339      0.895305164170240D-02
+        4           -74.19004338225083472480      0.663032657533275D-03
+        5           -74.19004499437652100369      0.291845239164108D-03
+        6           -74.19004541518465600802      0.581289386900615D-04
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -74.190045415185
+          Nuclear repulsion:                      20.252261561672
+          Electronic energy:                     -94.442306976856
+
+    Level 2 minimization done! Starting Level 3 minimization...
+    Level 3 is the final level of the TRILEVEL algorithm 
+    and is the standard calculation using the TRILEVEL starting guess
+    obtained from Level 2.
+
+      %LOC%   
+      %LOC%   ********************************************
+      %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *
+      %LOC%   ********************************************
+      %LOC%   
+      %LOC%  
+      %LOC% *******  LOCALIZE     3 CORE ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  0.38 mu =  0.0E+00 grd =  1.0E-04 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  0.38 mu =  0.0E+00 grd =  1.7E-12 it =  3 TR =  0.50 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *****************************************************
+      %LOC% 
+      %LOC%  
+      %LOC% *******  LOCALIZE     6 VALENCE ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  1.93 mu =  0.0E+00 grd =  1.9E+01 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  1.75 mu = -7.7E+01 grd =  4.3E+00 it =  5 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  1.76 mu =  0.0E+00 grd =  8.1E-03 it =  4 TR =  0.50 step = 0.28
+      %LOC%   4 sigma_2 =  1.76 mu =  0.0E+00 grd =  2.5E-07 it =  5 TR =  0.50 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
+      %LOC%  *****************************************************
+      %LOC% 
+      %LOC%  
+      %LOC% *******  LOCALIZE     9 VIRTUAL ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  2.00 mu =  0.0E+00 grd =  4.0E+00 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  2.00 mu = -1.3E-01 grd =  2.9E-02 it =  9 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  2.00 mu = -1.3E-02 grd =  2.1E-03 it =  7 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  2.00 mu = -1.6E-02 grd =  8.6E-03 it = 10 TR =  0.50 step = 1.50
+      %LOC%   5 sigma_2 =  2.00 mu = -2.6E-03 grd =  1.2E-03 it =  6 TR =  0.50 step = 1.00
+      %LOC%   6 sigma_2 =  2.00 mu =  0.0E+00 grd =  1.3E-05 it =  6 TR =  0.50 step = 0.09
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
+      %LOC%  *****************************************************
+      %LOC% 
+
+      %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    0.38    2
+      %LOC%   Max. sigma_4 and orb.number:    0.50    2
+      %LOC%   Min. sigma_2 and orb.number:    0.38    1
+      %LOC%   Min. sigma_4 and orb.number:    0.50    1
+
+
+      %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    1.76    6
+      %LOC%   Max. sigma_4 and orb.number:    2.18    6
+      %LOC%   Min. sigma_2 and orb.number:    1.70    9
+      %LOC%   Min. sigma_4 and orb.number:    2.07    9
+
+
+      %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    2.00   10
+      %LOC%   Max. sigma_4 and orb.number:    2.37   10
+      %LOC%   Min. sigma_2 and orb.number:    1.84   13
+      %LOC%   Min. sigma_4 and orb.number:    2.19   13
+
+    >>>  CPU Time used in Orbital Localization is   0.44 seconds
+    >>> wall Time used in Orbital Localization is   0.44 seconds
+
+    Number of electrons  in molecule =       18
+    Number of occ. orb.  in molecule =        9
+    Number of virt. orb. in molecule =        9
+
+
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -74.1900454152    0.00000000000    0.00      0.00000    0.00    5.813E-05 ###
+      2    -74.1900454219   -0.00000000667    0.00      0.00000   -0.00    2.476E-05 ###
+      3    -74.1900454240   -0.00000000211    0.00      0.00000   -0.00    8.451E-06 ###
+    SCF converged in      3 iterations
+    >>>  CPU Time used in SCF iterations is   0.20 seconds
+    >>> wall Time used in SCF iterations is   0.20 seconds
+
+    Total no. of matmuls in SCF optimization:       1645
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        9
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     9 iterations!
+
+    Calculation of virtual orbital energies converged in     8 iterations!
+
+     E(LUMO):                         0.217560 au
+    -E(HOMO):                        -0.244754 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.462314 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.00000000667    0.0000   -0.0000    0.0000000
+      3   -0.00000000211    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -74.19004541518465600802      0.581289386893237D-04
+        2           -74.19004542185649597741      0.247619460596645D-04
+        3           -74.19004542397053114655      0.845111029107076D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -74.190045423971
+          Nuclear repulsion:                      20.252261561672
+          Electronic energy:                     -94.442306985642
+
+      %LOC%   
+      %LOC%   ********************************************
+      %LOC%   *       LEVEL 3 ORBITAL LOCALIZATION       *
+      %LOC%   ********************************************
+      %LOC%   
+      %LOC%  
+      %LOC% *******  LOCALIZE     3 CORE ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  0.38 mu =  0.0E+00 grd =  1.1E-08 it =  1 TR =  0.50 step = 0.00
+      %LOC% Step not accepted. Go back
+      %LOC%   2 sigma_2 =  0.38 mu =  0.0E+00 grd =  1.1E-08 it =  2 TR =  0.25 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *****************************************************
+      %LOC% 
+      %LOC%  
+      %LOC% *******  LOCALIZE     6 VALENCE ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  1.76 mu =  0.0E+00 grd =  5.7E-04 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  1.76 mu =  0.0E+00 grd =  5.5E-09 it =  5 TR =  0.50 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
+      %LOC%  *****************************************************
+      %LOC% 
+      %LOC%  
+      %LOC% *******  LOCALIZE     9 VIRTUAL ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  2.00 mu =  0.0E+00 grd =  5.0E-04 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  2.00 mu =  0.0E+00 grd =  1.7E-06 it =  5 TR =  0.50 step = 0.00
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
+      %LOC%  *****************************************************
+      %LOC% 
+
+      %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    0.38    3
+      %LOC%   Max. sigma_4 and orb.number:    0.50    2
+      %LOC%   Min. sigma_2 and orb.number:    0.38    1
+      %LOC%   Min. sigma_4 and orb.number:    0.50    1
+
+
+      %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    1.76    6
+      %LOC%   Max. sigma_4 and orb.number:    2.18    6
+      %LOC%   Min. sigma_2 and orb.number:    1.70    9
+      %LOC%   Min. sigma_4 and orb.number:    2.07    9
+
+
+      %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    2.00   10
+      %LOC%   Max. sigma_4 and orb.number:    2.37   10
+      %LOC%   Min. sigma_2 and orb.number:    1.84   13
+      %LOC%   Min. sigma_4 and orb.number:    2.19   13
+
+    >>>  CPU Time used in Orbital Localization is   0.54 seconds
+    >>> wall Time used in Orbital Localization is   0.54 seconds
+      %LOC%
+      %LOC% Localized orbitals written to lcm_orbitals.u
+      %LOC%
+
+
+    -- Full molecular info --
+
+    FULL: Overall charge of molecule :      0
+
+    FULL: Number of electrons        :     18
+    FULL: Number of atoms            :      6
+    FULL: Number of basis func.      :     18
+    FULL: Number of aux. basis func. :    210
+    FULL: Number of core orbitals    :      3
+    FULL: Number of valence orbitals :      6
+    FULL: Number of occ. orbitals    :      9
+    FULL: Number of virt. orbitals   :      9
+    FULL: Local memory use type full :  0.60E-05
+    FULL: Distribute matrices        : F
+
+    Memory set in input to be:    2.000     GB
+
+
+    =============================================================================
+         -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
+    =============================================================================
+
+
+     ================================================ 
+                      DEC-CC driver                   
+     ================================================ 
+
+
+    --------------------------
+       DEC input parameters   
+    --------------------------
+
+    FOT (Fragment Optimization Threshold)               =        0.10E-03
+    Use Pair Estimates to screen pairs                  =            TRUE
+    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
+    Use Pair Estimate initialisation radius (Angstrom)  =       0.200E+01
+    Pair estimate model                                 =           MP2     
+    Simple orbital thr.                                 =       0.500E-01
+    Expansion step size                                 =               5
+    Print level                                         =               0
+    Fragment-adapted orbitals                           =           FALSE
+    The Integral Screening threshold                    =       0.100E-09
+    Memory Distribute Full info                         =           FALSE
+    Atomic Fragment Optimization Correction (AFOC)      =           FALSE
+     
+    DEC orbitals will be generated using  simple Lowdin charge analysis
+    Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
+     
+    The wave function Model used for Atomic Fragment expansion scheme = MP2     
+    This wave function model can be changed using the .FRAGEXPMODEL keyword
+    .FRAGEXPMODEL
+    .RICC2   
+    Wave function Model used for Atomic Fragment reduction scheme = MP2     
+    This wave function model can be changed using the .FRAGREDMODEL keyword
+    .FRAGREDMODEL
+    .RICC2   
+
+
+    --------------------------
+      Coupled-cluster input   
+    --------------------------
+
+    Wave function                =           RICC2   
+    Maximum number of iterations =             100
+    Convergence threshold        =       0.100E-05
+    Use CROP                     =            TRUE
+    CROP subspace                =               3
+    Use Preconditioner           =            TRUE
+    Precond. B                   =            TRUE
+    Debug mode                   =           FALSE
+    CC Solver distributes Memory =           FALSE
+    Memory Usage Allowed(GB)     =            2.00
+    Backup Time Interval(s)      =          300.00
+    Use F12 correction           =           FALSE
+     
+    Generating DEC orbitals using simple Lowdin charge analysis
+
+
+    Simple Lowdin-based orbital assignment: Summary
+    -----------------------------------------------
+
+
+    ORBITAL DISTRIBUTION INFORMATION
+    ********************************
+
+    Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary
+     1    B          3              3              3              3
+     2    B          3              3              3              3
+     3    B          3              3              3              3
+     4    H          0              0              0              0
+     5    H          0              0              0              0
+     6    H          0              0              0              0
+    Total:           9              9
+
+
+
+    ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)
+    **********************************************************************
+
+    Maximum occ orbital extent (#AOs) =      6   -- Orbital index     7
+    Maximum virt orbital extent (#AOs) =      6   -- Orbital index     1
+    Average occ orbital extent (#AOs)  =       5.3333
+    Average virt orbital extent (#AOs) =       5.3333
+
+
+    >>>  CPU Time used in DEC INIT is   0.00 seconds
+    >>> wall Time used in DEC INIT is   0.00 seconds
+
+
+    *****************************************************************************
+           ATOMIC FRAGMENTS TO BE DONE SORTED ACCORDING TO ESTIMATED SIZES       
+    *****************************************************************************
+
+     JobNumber  AtomType  AtomIndex  SizeMeasure
+          1       B          2         540
+          2       B          1         360
+          3       B          3         360
+          4       H          4           0
+          5       H          5           0
+          6       H          6           0
+
+
+
+
+    *** Initiating optimization of atomic fragments ***
+
+
+
+
+    *****************************************************
+    *    DEC ESTIMATED FRAGMENT LIST: JOBS TO BE DONE   *
+    *****************************************************
+
+     JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+            1             432              1       2        6        6       12      140
+            2             432              1       3        6        6       12      140
+            3             432              2       3        6        6       12      140
+
+
+     DEC JOB SUMMARY: Number of single jobs =          3
+     DEC JOB SUMMARY: Number of pair jobs   =          3
+     DEC JOB SUMMARY: Total number of jobs  =          6
+
+
+#SINGLEDIMS# basis,occ,virt       18       9       9
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      18
+ Number of occupied orbitals AOS/EOS     =       9       3
+ Number of virtual  orbitals AOS/EOS     =       9       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      18
+ Maximum virtual batch dimension         =       9
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.327E-03
+ Memory required for tmp array 1 (GB)    = 0.187E-03
+ Memory required for tmp array 2 (GB)    = 0.467E-04
+ Memory required for tmp array 3 (GB)    = 0.933E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.146E-03
+ Memory required for tmp array 1 (GB)    = 0.525E-04
+ Memory required for tmp array 2 (GB)    = 0.175E-04
+ Memory required for tmp array 3 (GB)    = 0.525E-04
+ Memory required for tmp array 4 (GB)    = 0.233E-04
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.117E-04
+ Memory required for tmp array 1 (GB)    = 0.583E-05
+ Memory required for tmp array 2 (GB)    = 0.583E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.327E-03
+ Big Array Memory required       (GB)    = 0.343E-03
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       17       6       6
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      17
+ Number of occupied orbitals AOS/EOS     =       6       3
+ Number of virtual  orbitals AOS/EOS     =       6       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      17
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.232E-03
+ Memory required for tmp array 1 (GB)    = 0.157E-03
+ Memory required for tmp array 2 (GB)    = 0.196E-04
+ Memory required for tmp array 3 (GB)    = 0.555E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.328E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.518E-05
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.691E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.518E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.259E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.232E-03
+ Big Array Memory required       (GB)    = 0.249E-03
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.09 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.09 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       11       4       4
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      11
+ Number of occupied orbitals AOS/EOS     =       4       3
+ Number of virtual  orbitals AOS/EOS     =       4       3
+ Maximum alpha batch dimension           =       5
+ Maximum gamma batch dimension           =       5
+ Maximum virtual batch dimension         =       4
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.362E-04
+ Memory required for tmp array 1 (GB)    = 0.242E-04
+ Memory required for tmp array 2 (GB)    = 0.320E-05
+ Memory required for tmp array 3 (GB)    = 0.880E-05
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.819E-05
+ Memory required for tmp array 1 (GB)    = 0.205E-05
+ Memory required for tmp array 2 (GB)    = 0.154E-05
+ Memory required for tmp array 3 (GB)    = 0.205E-05
+ Memory required for tmp array 4 (GB)    = 0.256E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.230E-05
+ Memory required for tmp array 1 (GB)    = 0.115E-05
+ Memory required for tmp array 2 (GB)    = 0.115E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.362E-04
+ Big Array Memory required       (GB)    = 0.526E-04
+
+ BATCH: Number of Gamma batches   =            3
+ BATCH: Number of Alpha batches   =            3
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       17       5       5
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      17
+ Number of occupied orbitals AOS/EOS     =       5       3
+ Number of virtual  orbitals AOS/EOS     =       5       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      17
+ Maximum virtual batch dimension         =       5
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.217E-03
+ Memory required for tmp array 1 (GB)    = 0.157E-03
+ Memory required for tmp array 2 (GB)    = 0.136E-04
+ Memory required for tmp array 3 (GB)    = 0.462E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.170E-04
+ Memory required for tmp array 1 (GB)    = 0.500E-05
+ Memory required for tmp array 2 (GB)    = 0.300E-05
+ Memory required for tmp array 3 (GB)    = 0.500E-05
+ Memory required for tmp array 4 (GB)    = 0.400E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.360E-05
+ Memory required for tmp array 1 (GB)    = 0.180E-05
+ Memory required for tmp array 2 (GB)    = 0.180E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.217E-03
+ Big Array Memory required       (GB)    = 0.233E-03
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.09 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.09 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+
+    FOP SUMMARY: Fragment,   2  converged after    0 expansion and    3 reduction steps
+
+#SINGLEDIMS# basis,occ,virt       18       9       9
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      18
+ Number of occupied orbitals AOS/EOS     =       9       3
+ Number of virtual  orbitals AOS/EOS     =       9       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      18
+ Maximum virtual batch dimension         =       9
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.327E-03
+ Memory required for tmp array 1 (GB)    = 0.187E-03
+ Memory required for tmp array 2 (GB)    = 0.467E-04
+ Memory required for tmp array 3 (GB)    = 0.933E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.146E-03
+ Memory required for tmp array 1 (GB)    = 0.525E-04
+ Memory required for tmp array 2 (GB)    = 0.175E-04
+ Memory required for tmp array 3 (GB)    = 0.525E-04
+ Memory required for tmp array 4 (GB)    = 0.233E-04
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.117E-04
+ Memory required for tmp array 1 (GB)    = 0.583E-05
+ Memory required for tmp array 2 (GB)    = 0.583E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.327E-03
+ Big Array Memory required       (GB)    = 0.343E-03
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       18       6       6
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      18
+ Number of occupied orbitals AOS/EOS     =       6       3
+ Number of virtual  orbitals AOS/EOS     =       6       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      18
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.270E-03
+ Memory required for tmp array 1 (GB)    = 0.187E-03
+ Memory required for tmp array 2 (GB)    = 0.207E-04
+ Memory required for tmp array 3 (GB)    = 0.622E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.328E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.518E-05
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.691E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.518E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.259E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.270E-03
+ Big Array Memory required       (GB)    = 0.286E-03
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       12       4       4
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       4       3
+ Number of virtual  orbitals AOS/EOS     =       4       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       4
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.599E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.461E-05
+ Memory required for tmp array 3 (GB)    = 0.138E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.717E-05
+ Memory required for tmp array 1 (GB)    = 0.205E-05
+ Memory required for tmp array 2 (GB)    = 0.154E-05
+ Memory required for tmp array 3 (GB)    = 0.205E-05
+ Memory required for tmp array 4 (GB)    = 0.154E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.230E-05
+ Memory required for tmp array 1 (GB)    = 0.115E-05
+ Memory required for tmp array 2 (GB)    = 0.115E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.599E-04
+ Big Array Memory required       (GB)    = 0.763E-04
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt        6       3       3
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =       6
+ Number of occupied orbitals AOS/EOS     =       3       3
+ Number of virtual  orbitals AOS/EOS     =       3       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =       3
+ Maximum virtual batch dimension         =       3
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.454E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.130E-05
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.259E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.648E-06
+ Memory required for tmp array 4 (GB)    = 0.648E-06
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.130E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.454E-05
+ Big Array Memory required       (GB)    = 0.209E-04
+
+ BATCH: Number of Gamma batches   =            3
+ BATCH: Number of Alpha batches   =            3
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.01 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.01 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+
+    FOP SUMMARY: Fragment,   1  converged after    0 expansion and    3 reduction steps
+
+#SINGLEDIMS# basis,occ,virt       18       9       9
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      18
+ Number of occupied orbitals AOS/EOS     =       9       3
+ Number of virtual  orbitals AOS/EOS     =       9       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      18
+ Maximum virtual batch dimension         =       9
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.327E-03
+ Memory required for tmp array 1 (GB)    = 0.187E-03
+ Memory required for tmp array 2 (GB)    = 0.467E-04
+ Memory required for tmp array 3 (GB)    = 0.933E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.146E-03
+ Memory required for tmp array 1 (GB)    = 0.525E-04
+ Memory required for tmp array 2 (GB)    = 0.175E-04
+ Memory required for tmp array 3 (GB)    = 0.525E-04
+ Memory required for tmp array 4 (GB)    = 0.233E-04
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.117E-04
+ Memory required for tmp array 1 (GB)    = 0.583E-05
+ Memory required for tmp array 2 (GB)    = 0.583E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.327E-03
+ Big Array Memory required       (GB)    = 0.343E-03
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.14 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.14 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       17       6       6
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      17
+ Number of occupied orbitals AOS/EOS     =       6       3
+ Number of virtual  orbitals AOS/EOS     =       6       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      17
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.232E-03
+ Memory required for tmp array 1 (GB)    = 0.157E-03
+ Memory required for tmp array 2 (GB)    = 0.196E-04
+ Memory required for tmp array 3 (GB)    = 0.555E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.328E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.518E-05
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.691E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.518E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.259E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.232E-03
+ Big Array Memory required       (GB)    = 0.249E-03
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.15 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       12       4       4
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       4       3
+ Number of virtual  orbitals AOS/EOS     =       4       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       4
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.599E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.461E-05
+ Memory required for tmp array 3 (GB)    = 0.138E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.717E-05
+ Memory required for tmp array 1 (GB)    = 0.205E-05
+ Memory required for tmp array 2 (GB)    = 0.154E-05
+ Memory required for tmp array 3 (GB)    = 0.205E-05
+ Memory required for tmp array 4 (GB)    = 0.154E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.230E-05
+ Memory required for tmp array 1 (GB)    = 0.115E-05
+ Memory required for tmp array 2 (GB)    = 0.115E-05
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.599E-04
+ Big Array Memory required       (GB)    = 0.763E-04
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.05 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.05 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#SINGLEDIMS# basis,occ,virt        6       3       3
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =       6
+ Number of occupied orbitals AOS/EOS     =       3       3
+ Number of virtual  orbitals AOS/EOS     =       3       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =       3
+ Maximum virtual batch dimension         =       3
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.454E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.130E-05
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.259E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.648E-06
+ Memory required for tmp array 4 (GB)    = 0.648E-06
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.130E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.454E-05
+ Big Array Memory required       (GB)    = 0.209E-04
+
+ BATCH: Number of Gamma batches   =            3
+ BATCH: Number of Alpha batches   =            3
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.01 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.01 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+
+    FOP SUMMARY: Fragment,   3  converged after    0 expansion and    3 reduction steps
+
+#PAIRDIMS# basis,occ,virt       12       6       6
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       6
+ Number of virtual  orbitals AOS/EOS     =       6       6
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.363E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.207E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.05 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.05 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#PAIRDIMS# basis,occ,virt       12       6       6
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       6
+ Number of virtual  orbitals AOS/EOS     =       6       6
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.363E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.207E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+#PAIRDIMS# basis,occ,virt       12       6       6
+
+
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+
+ 85% of available memory (GB)            =  1.70    
+
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       6
+ Number of virtual  orbitals AOS/EOS     =       6       6
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.363E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.207E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+ >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+
+
+    ******************************************************************
+    *            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *
+    ******************************************************************
+
+    Total number of pairs:                         3
+    Number of pairs to calculate:                  2
+    Pairs to be skipped from calculation           1
+
+    Pairs to be treated using input FOT            2
+
+    Estimated pair correlation energy:            -0.7493432790E-03
+    Estimated contribution from skipped pairs:    -0.8851423339E-05
+
+
+
+    =================================================================
+    Estimated occupied pair energies
+    =================================================================
+
+      Frag1  Frag2     Dist(Ang)        Energy
+         1       2      3.3320         -0.3571174351E-03    PF_ESTIMATE
+         1       3      6.0000         -0.8851423339E-05    PF_ESTIMATE
+         2       3      3.3320         -0.3833744205E-03    PF_ESTIMATE
+
+
+    A quick and dirty MP2 energy using the pair estimates
+    Atomic Fragment energy Contribution                    :      7.692809773    
+    MP2 energy (using Atomic Fragments + pair estimates)   :      7.692051578    
+    >>>  CPU Time used in DEC Atomic Frags and Estimates is   1.41 seconds
+    >>> wall Time used in DEC Atomic Frags and Estimates is   1.41 seconds
+
+
+    *******************************************************************************
+                 Atomic fragments listed according to total size
+    *******************************************************************************
+       Index  #Occ  #Virt   #Bas  #Aux       Rmax(AOS/AE)      Dmax(AOS/AE)      
+          2      5      5     17    196     3.33    /  3.33       6.00    /  6.17         FRAG_SIZE
+          1      4      4     12    140     3.33    /  3.33       3.33    /  3.63         FRAG_SIZE
+          3      4      4     12    140     3.33    /  3.33       3.33    /  3.33         FRAG_SIZE
+
+    FRAGANALYSIS: Max/Ave/Min occ         :        5       /     4.3333    /       4
+    FRAGANALYSIS: Max/Ave/Min virt        :        5       /     4.3333    /       4
+    FRAGANALYSIS: Max/Ave/Min basis       :       17       /     13.667    /      12
+    FRAGANALYSIS: Max/Ave/Min aux basis   :      196       /     158.67    /     140
+    FRAGANALYSIS: Max/Ave/Min Radius AOS  :      3.3320    /     3.3320    /     3.3320    
+    FRAGANALYSIS: Max/Ave/Min Radius AE   :      3.3320    /     3.3320    /     3.3320    
+    FRAGANALYSIS: Max/Ave/Min Diameter AOS:      6.0000    /     4.2214    /     3.3320    
+    FRAGANALYSIS: Max/Ave/Min Diameter AE :      6.1727    /     4.3795    /     3.3320    
+
+
+
+    *****************************************************
+    *        DEC FRAGMENT LIST: JOBS TO BE DONE         *
+    *****************************************************
+
+     JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
+            1             952              2       3        7        8       17      196
+            2             756              1       2        7        6       18      210
+            3             425              2                5        5       17      196
+            4             192              1                4        4       12      140
+            5             192              3                4        4       12      140
+
+
+     DEC JOB SUMMARY: Number of single jobs =          3
+     DEC JOB SUMMARY: Number of pair jobs   =          2
+     DEC JOB SUMMARY: Total number of jobs  =          5
+
+
+
+    *** Calculating single and pair interaction energies ***
+
+ CCSOL: MAIN LOOP      :  5.36    s
+ CCSOL: MAIN LOOP      :  7.70    s
+ CCSOL: MAIN LOOP      :  10.3    s
+
+
+ **********************************************************************
+ Energy summary for fragment:       2
+ **********************************************************************
+ Single occupied energy =    -0.3510373426E-01
+ Single virtual  energy =    -0.3512291337E-01
+ Single Lagrangian occ term  =      0.000000000    
+ Single Lagrangian virt term =      0.000000000    
+
+
+ CCSOL: MAIN LOOP      :  11.4    s
+
+
+ **********************************************************************
+ Energy summary for fragment:       1
+ **********************************************************************
+ Single occupied energy =    -0.3504498677E-01
+ Single virtual  energy =    -0.3503706517E-01
+ Single Lagrangian occ term  =      0.000000000    
+ Single Lagrangian virt term =      0.000000000    
+
+
+ CCSOL: MAIN LOOP      :  12.5    s
+
+
+ **********************************************************************
+ Energy summary for fragment:       3
+ **********************************************************************
+ Single occupied energy =    -0.3510769399E-01
+ Single virtual  energy =    -0.3511660279E-01
+ Single Lagrangian occ term  =      0.000000000    
+ Single Lagrangian virt term =      0.000000000    
+
+
+ WARNING: No pair points to plot!
+    >>>  CPU Time used in DEC Atomic and Pair Fragcalc is   9.34 seconds
+    >>> wall Time used in DEC Atomic and Pair Fragcalc is   9.34 seconds
+
+
+              ===============================================
+              |   Print single and pair fragment energies   |
+              ===============================================
+
+
+
+    =================================================================
+    RI-CC2 occupied single energies
+    =================================================================
+
+    Fragment       Energy
+         1      -0.3504498677E-01    AF_RICC2_OCC
+         2      -0.3510373426E-01    AF_RICC2_OCC
+         3      -0.3510769399E-01    AF_RICC2_OCC
+
+
+    =================================================================
+    RI-CC2 virtual single energies
+    =================================================================
+
+    Fragment       Energy
+         1      -0.3503706517E-01    AF_RICC2_VIR
+         2      -0.3512291337E-01    AF_RICC2_VIR
+         3      -0.3511660279E-01    AF_RICC2_VIR
+
+
+    =================================================================
+    RI-CC2 occupied pair energies
+    =================================================================
+
+      Frag1  Frag2     Dist(Ang)        Energy
+         1       2      3.3320         -0.3616532154E-03    PF_RICC2_OCC
+         2       3      3.3320         -0.3926642696E-03    PF_RICC2_OCC
+
+
+    =================================================================
+    RI-CC2 virtual pair energies
+    =================================================================
+
+      Frag1  Frag2     Dist(Ang)        Energy
+         1       2      3.3320         -0.4045652287E-03    PF_RICC2_VIR
+         2       3      3.3320         -0.3994541163E-03    PF_RICC2_VIR
+
+    RI-CC2 occupied   correlation energy :    -0.1060107325    
+    RI-CC2 virtual    correlation energy :    -0.1060806007    
+
+
+
+    =============================================================================
+
+
+
+
+    ******************************************************************************
+    *                             DEC ENERGY SUMMARY                             *
+    ******************************************************************************
+
+     E: Hartree-Fock energy                            :      -74.1900454240
+     E: Correlation energy                             :       -0.1060107325
+     E: Total RI-CC2 energy                            :      -74.2960561565
+     E: Estimated energy from skipped pairs            :       -0.0000088514
+     E: DEC energy + skipped pairs                     :      -74.2960650079
+
+     E: Estimated DEC err basic                        :        0.0006000000
+     Estimated DEC err basic is: 2 * N * FOT
+     where N is the number of atomic fragments
+
+     E: Estimated DEC err scheme                       :        0.0000698682
+     Estimated DEC err scheme is the maximum difference between
+     energies calculated using occupied, virtual, and Lagrangian schemes
+     [see Eq. (10) in Chem. Chem. Phys. 14, 15706 (2012)]
+
+
+    >>>  CPU Time used in DEC FINAL is   0.01 seconds
+    >>> wall Time used in DEC FINAL is   0.01 seconds
+
+    CC Memory summary
+    -----------------
+     Allocated memory for array4   :  0.2517E-03 GB
+     Memory in use for array4      :   0.000     GB
+     Max memory in use for array4  :  0.4147E-04 GB
+    ------------------
+
+
+    ------------------------------------------------------
+    Total CPU  time used in DEC          :         10.7632     s
+    Total Wall time used in DEC          :         10.7640     s
+    ------------------------------------------------------
+
+
+    Hostname       : pablo-AU                                          
+    Job finished   : Date: 24/05/2016   Time: 14:00:45
+
+
+
+    =============================================================================
+                              -- end of DEC program --
+    =============================================================================
+
+
+
+    Total no. of matmuls used:                      2086
+    Total no. of Fock/KS matrix evaluations:          10
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                          4.446 MB
+      Max allocated memory, type(matrix)                 103.680 kB
+      Max allocated memory, real(realk)                    4.443 MB
+      Max allocated memory, integer                       55.189 kB
+      Max allocated memory, logical                        9.592 kB
+      Max allocated memory, character                      4.496 kB
+      Max allocated memory, AOBATCH                      148.480 kB
+      Max allocated memory, DECORBITAL                     4.736 kB
+      Max allocated memory, DECFRAG                      217.920 kB
+      Max allocated memory, BATCHTOORB                     0.448 kB
+      Max allocated memory, MYPOINTER                      0.720 kB
+      Max allocated memory, ARRAY                          4.848 kB
+      Max allocated memory, ODBATCH                       10.296 kB
+      Max allocated memory, LSAOTENSOR                    21.888 kB
+      Max allocated memory, SLSAOTENSOR                   32.016 kB
+      Max allocated memory, ATOMTYPEITEM                 612.224 kB
+      Max allocated memory, ATOMITEM                       6.144 kB
+      Max allocated memory, LSMATRIX                      11.536 kB
+      Max allocated memory, OverlapT                     163.584 kB
+      Max allocated memory, linkshell                      2.052 kB
+      Max allocated memory, integrand                    290.304 kB
+      Max allocated memory, integralitem                   4.410 MB
+      Max allocated memory, IntWork                       54.568 kB
+      Max allocated memory, Overlap                        1.551 MB
+      Max allocated memory, ODitem                         7.488 kB
+      Max allocated memory, LStensor                     387.601 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is  12.57 seconds
+    >>> wall Time used in LSDALTON is  12.58 seconds
+
+    End simulation
+     Date and time (Linux)  : Tue May 24 14:00:45 2016
+     Host name              : pablo-AU                                

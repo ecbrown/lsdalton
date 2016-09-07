@@ -4454,8 +4454,8 @@ end function max_batch_dimension
     case(MODEL_RICC2)
        call print_energy('Total RI-CC2 energy', Ehf+Ectmp,lupri)
 
-    case(MODEL_RICCS)
-       call print_energy('Total RI-CCS energy', Ehf+Ectmp,lupri)
+    case(MODEL_CCS)
+       call print_energy('Total CCS energy', Ehf+Ectmp,lupri)
 
     case(MODEL_CCSD)
        if (DECinfo%F12) then
@@ -4727,6 +4727,34 @@ end function max_batch_dimension
        if(.not.DECinfo%onlyoccpart) then
           write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CC2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTCC2)
+       end if
+       write(DECinfo%output,*)
+
+    case(MODEL_RICC2)
+       if(.not.DECinfo%onlyvirtpart) then  
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCRICC2),dofrag,&
+               & 'RI-CC2 occupied single energies','AF_RICC2_OCC')
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTRICC2),dofrag,&
+               & 'RI-CC2 virtual single energies','AF_RICC2_VIR')
+       end if
+
+       if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCRICC2),dofrag,&
+               & DistanceTable, 'RI-CC2 occupied pair energies','PF_RICC2_OCC')
+       endif
+       if((.not.DECinfo%onlyoccpart).and.print_pair) then
+          call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTRICC2),dofrag,&
+               & DistanceTable, 'RI-CC2 virtual pair energies','PF_RICC2_VIR')
+       end if
+
+       write(DECinfo%output,*)
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+            & energies(FRAGMODEL_OCCRICC2)
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_VIRTRICC2)
        end if
        write(DECinfo%output,*)
 
@@ -5329,6 +5357,31 @@ end function max_batch_dimension
              & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
           write(DECinfo%output,*)
 
+       else if( DECinfo%ccmodel == MODEL_RICC2 )then
+          if (.not.DECinfo%OnlyVirtPart) then
+             call print_atomic_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_o),dofrag,&
+                & 'RI-CC2 occupied single energies','AF_RICC2_OCC')
+          end if
+          if (.not.DECinfo%OnlyOccPart) then
+             call print_atomic_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_v),dofrag,&
+                & 'RI-CC2 virtual single energies','AF_RICC2_VIR')
+          end if
+          if (.not.DECinfo%OnlyVirtPart .and. print_pair) then
+             call print_pair_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_o),&
+                & dofrag,Distancetable, 'RI-CC2 occupied pair energies','PF_RICC2_OCC')
+          end if
+          if (.not.DECinfo%OnlyOccPart .and. print_pair) then
+             call print_pair_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_v),&
+                & dofrag,Distancetable, 'RI-CC2 virtual pair energies','PF_RICC2_VIR')
+          end if
+
+          write(DECinfo%output,*)
+          write(DECinfo%output,*)
+          write(DECinfo%output,*)
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') 'RI-CC2 ', &
+             & CorrEnergyString(1:iCorrLen),' : ',ccenergies(cc_sol_o)
+          write(DECinfo%output,*)
+
        else if( DECinfo%ccmodel == MODEL_CC2 )then
           if (.not.DECinfo%OnlyVirtPart) then
              call print_atomic_fragment_energies(nfrags,FragEnergies(:,:,cc_sol_o),dofrag,&
@@ -5753,6 +5806,9 @@ end function max_batch_dimension
     case(MODEL_MP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCMP2)
 
+    case(MODEL_RICC2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCRICC2)
+
     case(MODEL_CC2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_OCCCC2)
 
@@ -5807,6 +5863,9 @@ end function max_batch_dimension
     select case(ccmodel)
     case(MODEL_MP2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTMP2)
+
+    case(MODEL_RICC2)
+       FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTRICC2)
 
     case(MODEL_CC2)
        FragEnergies=FragEnergiesAll(:,:,FRAGMODEL_VIRTCC2)
@@ -5868,6 +5927,10 @@ end function max_batch_dimension
        ! Energy error = max difference between occ,virt, and Lag energies
        dE_est1 = max(energies(FRAGMODEL_LAGMP2),energies(FRAGMODEL_OCCMP2),energies(FRAGMODEL_VIRTMP2)) &
             & - min(energies(FRAGMODEL_LAGMP2),energies(FRAGMODEL_OCCMP2),energies(FRAGMODEL_VIRTMP2))
+
+    case(MODEL_RICC2)
+       ! Energy error = difference between occ and virt energies
+       dE_est1 = abs(energies(FRAGMODEL_OCCRICC2) - energies(FRAGMODEL_VIRTRICC2))
 
     case(MODEL_CC2)
        ! Energy error = difference between occ and virt energies
@@ -6152,17 +6215,17 @@ end function max_batch_dimension
   subroutine get_combined_SingleDouble_amplitudes_newarr(t1,t2,u)
      implicit none
      !> Singles amplitudes t1(a,i)
-     type(tensor),intent(in) :: t1
+     type(tensor),intent(inout) :: t1
      !> Doubles amplitudes t2(a,i,b,j)
      type(tensor),intent(inout) :: t2
      !> Combined single+double amplitudes
      type(tensor),intent(inout) :: u
      type(tensor) :: tmp
      integer :: i,j,a,b,nocc,nvirt
-
-     logical :: bg
+     logical :: bg,local
 
      bg = mem_is_background_buf_init()
+     local = set_default_local_argument()
 
      ! Number of occupied/virtual orbitals assuming index ordering given above
      nocc  = tensor_get_dims_idx(t2,2)
@@ -6173,43 +6236,15 @@ end function max_batch_dimension
      if( DECinfo%use_singles )then
 
         ! Make a copy of the T1 amplitudes
+        call tensor_sync_replicated_wrap(local,t1)
         call tensor_init(tmp,t1,bg=bg)
+        call tensor_sync_replicated_wrap(local,tmp)
 
         ! Make an outer product
         call tensor_contract(u,"tau(aibj) += t11(ai)*t12(bj)",t1,tmp)
 
         call tensor_free(tmp)
      endif
-
-     !if( tensor_is_Dense(u)) then
-
-
-     !   if(DECinfo%use_singles)then
-
-     !      do j=1,nocc
-     !         do b=1,nvirt
-     !            do i=1,nocc
-     !               do a=1,nvirt
-     !                  !u%elm4(a,i,b,j) = t2%elm4(a,i,b,j) + t1%elm2(a,i)*t1%elm2(b,j)
-     !                  call tensor_set_elm( u,[a,i,b,j], tensor_get_elm(t2,[a,i,b,j]) + &
-     !                     &tensor_get_elm(t1,[a,i])*tensor_get_elm(t1,[b,j]) ) 
-     !               end do
-     !            end do
-     !         end do
-     !      end do
-
-     !   endif
-     !else if( tensor_is_TiledDistributed(t2) )then
-
-
-     !   if(DECinfo%use_singles)then
-     !     !call lspdm_get_combined_SingleDouble_amplitudes( t1, t2, u )
-     !   endif
-
-     !else
-     !   call lsquit("ERROR(get_combined_SingleDouble_amplitudes_newarr) no PDM version implemented yet",-1)
-     !end if
-
 
   end subroutine get_combined_SingleDouble_amplitudes_newarr
 

@@ -1,0 +1,13 @@
+UNITS = ANGSTROM
+MEDIUM 
+{
+		SOLVERTYPE = IEFPCM
+		SOLVENT = WATER 
+}
+
+CAVITY 
+{
+		TYPE = GEPOL
+		AREA = 0.3
+                MODE = IMPLICIT 
+}

@@ -2566,6 +2566,7 @@ contains
 
     ! cc response
     call ls_mpi_buffer(DECitem%CCexci,Master)
+    call ls_mpi_buffer(DECitem%ccresp%spectrum,Master)
     call ls_mpi_buffer(DECitem%ccresp%nexcit,Master)
     call ls_mpi_buffer(DECitem%ccresp%LHTR,Master)
     call ls_mpi_buffer(DECitem%ccresp%Thres,Master)
@@ -2579,27 +2580,22 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
     call ls_mpi_buffer(DECitem%ccresp%save_vectors,Master)
+    call ls_mpi_buffer(DECitem%ccresp%use_diis,Master)
 
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)
-    call ls_mpi_buffer(DECitem%lofex%exci,Master)
-    call ls_mpi_buffer(DECitem%lofex%overlap,Master)
     call ls_mpi_buffer(DECitem%lofex%thres,Master)
     call ls_mpi_buffer(DECitem%lofex%maxit,Master)
-    call ls_mpi_buffer(DECitem%lofex%nNTO_pairs,Master)
     call ls_mpi_buffer(DECitem%lofex%navat,Master)
-    call ls_mpi_buffer(DECitem%lofex%nocc,Master)
-    call ls_mpi_buffer(DECitem%lofex%nvir,Master)
-    call ls_mpi_buffer(DECitem%lofex%hack,Master)
     call ls_mpi_buffer(DECitem%lofex%list,Master)
     call ls_mpi_buffer(DECitem%lofex%list_thres,Master)
     call ls_mpi_buffer(DECitem%lofex%list_step,Master)
     call ls_mpi_buffer(DECitem%lofex%use_ccs,Master)
     call ls_mpi_buffer(DECitem%lofex%plot_ntos,Master)
-    call ls_mpi_buffer(DECitem%lofex%save_ao_vectors,Master)
     call ls_mpi_buffer(DECitem%lofex%nmacroit,Master)
     call ls_mpi_buffer(DECitem%lofex%track_roots,Master)
-    call ls_mpi_buffer(DECitem%lofex%conv,Master)
+    call ls_mpi_buffer(DECitem%lofex%force_spectrum,Master)
+    call ls_mpi_buffer(DECitem%lofex%save_ao_vectors,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)
@@ -2657,7 +2653,7 @@ contains
     call ls_mpi_buffer(DECitem%CCSD_NO_DEBUG_COMM,Master)
     call ls_mpi_buffer(DECitem%spawn_comm_proc,Master)
     call ls_mpi_buffer(DECitem%CCSDpreventcanonical,Master)
-    call ls_mpi_buffer(DECitem%NO_MO_CCSD,Master)
+    call ls_mpi_buffer(DECitem%MO_CCSD,Master)
     call ls_mpi_buffer(DECitem%CCDhack,Master)
     call ls_mpi_buffer(DECitem%noPNOtrafo,Master)
     call ls_mpi_buffer(DECitem%noPNOtrunc,Master)
@@ -2780,6 +2776,8 @@ contains
     call ls_mpi_buffer(DECitem%Frag_red2_thr,Master)
     call ls_mpi_buffer(DECitem%Frag_red_occ,Master)
     call ls_mpi_buffer(DECitem%Frag_red_virt,Master)
+    call ls_mpi_buffer(DECitem%NoOccReduction,Master)
+    call ls_mpi_buffer(DECitem%NoVirReduction,Master)
     call ls_mpi_buffer(DECitem%fragopt_exp_model,Master)
     call ls_mpi_buffer(DECitem%fragopt_red_model,Master)
     call ls_mpi_buffer(DECitem%AFOC,Master)
@@ -2840,6 +2838,8 @@ contains
     call ls_mpi_buffer(DECitem%THCRADIALGRID,Master)
     call ls_mpi_buffer(DECitem%THCZdependenMaxAng,Master)
     call ls_mpi_buffer(DECitem%THCPARTITIONING,Master)
+    call ls_mpi_buffer(DECitem%lindep,Master)
+    call ls_mpi_buffer(DECitem%lindepthr,Master)
 
   end subroutine mpicopy_dec_settings
 
