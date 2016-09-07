@@ -528,7 +528,7 @@ contains
      type(fullmolecule) :: molecule
      real(realk), pointer :: NTLMO(:,:), S(:,:)
      real(realk) :: dummy_ener, global_thres
-     integer :: iexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
+     integer :: iexc, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
