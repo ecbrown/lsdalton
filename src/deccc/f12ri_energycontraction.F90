@@ -1490,7 +1490,7 @@ subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,Calpha
    if(present(dopair_occ)) then
       EJ =  0.0E0_realk
       EK =  0.0E0_realk
-      !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,a,i,j,alpha,tmpR1,tmpR2,tmpG,tmpEJ,&
+      !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(q,p,a,i,j,alpha,tmpR1,tmpR2,tmpG1,tmpEJ,&
       !$OMP tmpEK) SHARED(Tai,CalphaR,CalphaG,nocv,nvirt,noccfull,nba,nba2,nocc,offset,dopair_occ) REDUCTION(+:EK,EJ)
       DO J=1,nocc
          DO a=1,nvirt
