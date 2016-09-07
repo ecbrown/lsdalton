@@ -8,6 +8,7 @@ module dec_main_mod
 
   use precision
   use lstiming!,only: lstimer
+  use lsparameters
   use typedeftype!,only: lsitem
   use matrix_module!,only:matrix
   use matrix_operations !,only: mat_read_from_disk,mat_set_from_full
@@ -19,6 +20,7 @@ module dec_main_mod
   use Matrix_util!, only: get_AO_gradient
   use configurationType
   use background_buffer_module
+  use IntegralInterfaceMOD
 
   !> F12routines
   !use f12_routines_module
@@ -83,7 +85,7 @@ contains
 
     ! try to read starting guess for excitation vector from TDSCF
     if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
-       call cc_response_get_tdscf_start_guess(D,molecule,mylsitem)
+       call cc_response_get_tdscf_start_guess(molecule,mylsitem)
     end if
     
     call dec_main_prog(MyLsitem,config,molecule,D,E)
@@ -143,7 +145,7 @@ contains
 
     ! try to read starting guess for excitation vector from TDSCF
     if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
-       call cc_response_get_tdscf_start_guess(D,molecule,mylsitem)
+       call cc_response_get_tdscf_start_guess(molecule,mylsitem)
     end if
        
     ! Main DEC program
@@ -511,7 +513,7 @@ contains
   ! but it will try to read other files as well. Also if it is used
   ! without .USE_CCS then it will assume that the both response vectors
   ! and NTOs are present on disk.
-  subroutine lofex_driver(lsit,config,F,D,S)
+  subroutine lofex_driver(lsit,config,F,D)
 
      implicit none
 
@@ -519,14 +521,14 @@ contains
      type(lsitem), intent(inout) :: lsit
      !> General configuration settings
      type(configItem), intent(inout) :: config
-     !> density and AO-fock matrices and overlap matrix
-     type(Matrix), intent(inout) :: D, F, S
+     !> density and AO-fock matrix
+     type(Matrix), intent(inout) :: D, F
 
      ! Local variables
      type(fullmolecule) :: molecule
-     type(Matrix) :: NTLMO
+     real(realk), pointer :: NTLMO(:,:), S(:,:)
      real(realk) :: dummy_ener, global_thres
-     integer :: iexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
+     integer :: iexc, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
@@ -569,12 +571,18 @@ contains
      ! --------------
      call lofex_init_molecule(molecule,config,lsit,read_hf_files,D,F)
 
+
+     ! get AO overlap matrix
+     ! ---------------------
+     call mem_alloc(S,nb,nb)
+     call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
+        & S,nb,nb,AORdefault,AORdefault)
+
      nc = molecule%ncore
      no = molecule%nocc
      nv = molecule%nvirt
-     nx = molecule%nMO
-
-     call mat_init(NTLMO,nb,nx)
+     nm = molecule%nMO
+     call mem_alloc(NTLMO,nb,nm)
 
      ! Loop over required excitation energies
      ! --------------------------------------
@@ -598,12 +606,11 @@ contains
 
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
-           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nx,nb,D,S,NTLMO, &
+           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
               & restart,use_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
 
-
            ! MO Fock matrix and MO coef in molecule structure
-           call molecule_generate_basis(molecule,config,NTLMO%elms)
+           call molecule_generate_basis(molecule,config,NTLMO)
            call molecule_mo_fock(molecule,config)
 
            ! Get absolute overlap matrix for space selection
@@ -616,11 +623,11 @@ contains
            call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
            call GetDistances(molecule,lsit,DECinfo%output) 
 
-           call lofex_get_starting_guess(nb,no,nv,D,S,NTLMO,use_ccs,imacro,lofex_data)
+           call lofex_get_starting_guess(nb,nm,no,nv,S,NTLMO,use_ccs,imacro,lofex_data)
 
            if (nroots_on_disk>0) then
               ! transform previous opt vectors in AO basis to new mixed NTLMO basis
-              call lofex_transform_previous_roots(nb,no,nv,S,NTLMO,nroots_on_disk)
+              call lofex_transform_previous_roots(nb,nm,no,nv,S,NTLMO,nroots_on_disk)
            end if
 
            !==============================================================================!
@@ -659,8 +666,8 @@ contains
      call lofex_final_print(lofex_data,use_ccs,6)
      call free_lofex_data(lofex_data)
 
-
      ! Restore input matrices
+     call mem_dealloc(S)
      if(read_hf_files) then
         call mat_free(D)
      else
@@ -676,7 +683,7 @@ contains
 
      ! Delete molecule structure
      call molecule_finalize(molecule,.true.,free_lofex=.true.)
-     call mat_free(NTLMO)
+     call mem_dealloc(NTLMO)
 
   end subroutine lofex_driver
 
