@@ -677,8 +677,8 @@ endif
     !DEBUG DEBUG DEBUG
     !only one go through the integral loop 
     !must be changed accordingly to avail memory
-    !bl = nb/4
-    bl = nb
+    bl = nb/3
+    !bl = nb
     !DEBUG DEBUG DEBUG
 
     call tensor_zero(gvvvv)
