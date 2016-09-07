@@ -4884,7 +4884,7 @@ end subroutine AddF12CcouplingCorrection
          
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
-        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol=mymolecule)
+        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mymolecule,lofex_data)
         if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
            call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
         end if
