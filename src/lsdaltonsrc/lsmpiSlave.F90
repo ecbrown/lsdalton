@@ -228,10 +228,10 @@ subroutine lsmpi_slave(comm)
          call ls_mpibcast(force_crash,infpar%master,comm)
       case(SIMPLE_MP2_PAR);
          call get_simple_parallel_mp2_residual_slave
-      case(COMM_RICCS_TRANSFO);
-         call slaves_get_riccs_transfo
-      case(COMM_RICC2_RESIDUAL);
-         call slaves_get_ricc2_residual
+      !case(COMM_CCS_TRANSFO);
+      !   call slaves_get_ccs_transfo
+      !case(COMM_RICC2_RESIDUAL);
+      !   call slaves_get_ricc2_residual
       case(DECDRIVER);
          call main_fragment_driver_slave
       case(CCSD_MULT_PAR)

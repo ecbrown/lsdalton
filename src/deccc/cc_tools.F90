@@ -1,6 +1,7 @@
 !Simple tools common for cc routines
 module cc_tools_module
    use,intrinsic :: iso_c_binding, only: c_f_pointer, c_loc, c_size_t, c_ptr, c_null_ptr
+   use fundamental
    use precision
    use memory_handling
    use background_buffer_module
@@ -50,10 +51,93 @@ module cc_tools_module
         & successive_4ao_mo_trafo, solver_energy_full, solver_decnp_full,&
         & ccsdpt_energy_e4_full, ccsdpt_energy_e5_full, ccsdpt_decnp_e4_full,&
         & ccsdpt_decnp_e5_full, get_t1_matrices, get_nbuffs_scheme_0, &
-        & get_split_scheme_0, get_tpl_and_tmi_fort, solver_energy_full_mod
+        & get_split_scheme_0, get_tpl_and_tmi_fort, solver_energy_full_mod, &
+        & print_spectrum_info
 
    
-   contains
+contains
+
+   !> \brief:  Print right and left transition moments, transition and
+   !           oscillator strengths as well as excitation energies
+   !
+   !> \author: Pablo Baudin
+   !> \date:   Jun. 2016
+   subroutine print_spectrum_info(ccmodel,nexc,excit,rmom,lmom,lofex_data)
+
+      implicit none
+      !> coupled cluster model
+      integer, intent(in) :: ccmodel
+      !> number of required excitation energies
+      integer, intent(in) :: nexc
+      !> excitation energies
+      real(realk), intent(in) :: excit(nexc)
+      !> right and left transition dipole moments
+      real(realk), intent(in) :: rmom(nexc,3), lmom(nexc,3)
+      !> lofex information
+      type(lofex_item), intent(inout), optional :: lofex_data
+
+      real(realk) :: strength(nexc,3), osc
+      integer :: i, j
+      logical :: prt
+
+      prt = (DECinfo%PL>0)
+      prt = .true. !temp
+
+      ! calculate transition strengths
+      ! ------------------------------
+      do i=1,nexc
+         do j=1,3
+            strength(i,j) = rmom(i,j)*lmom(i,j)
+         end do
+      end do
+
+      if (prt) then
+         ! print right transition moments
+         ! ------------------------------
+         write(DECinfo%output,'(//,x,a)') "Length gauge was used for the dipole moments integrals"
+         write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Right transition dipole moments (a.u.):"
+         write(DECinfo%output,'(x,a)') "------------------------------------------------"
+         write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
+         do i=1,nexc
+            write(DECinfo%output,'(i5,2x,4f16.8)') i, rmom(i,1:3), excit(i)
+         end do
+
+         ! print left transition moments
+         ! -----------------------------
+         write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Left  transition dipole moments (a.u.):"
+         write(DECinfo%output,'(x,a)') "------------------------------------------------"
+         write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
+         do i=1,nexc
+            write(DECinfo%output,'(i5,2x,4f16.8)') i, lmom(i,1:3), excit(i)
+         end do
+
+         ! print transition strengths
+         ! --------------------------
+         write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " transition dipole strengths (a.u.):"
+         write(DECinfo%output,'(x,a)') "--------------------------------------------"
+         write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
+         do i=1,nexc
+            write(DECinfo%output,'(i5,2x,4f16.8)') i, strength(i,1:3), excit(i)
+         end do
+      end if
+
+      ! calculate and print oscillator strengths
+      ! ----------------------------------------
+      write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (length gauge):"
+      write(DECinfo%output,'(x,a)') "============================================="
+      write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
+      do i=1,nexc
+         osc = 0.0_realk
+         do j=1,3
+            osc = osc + strength(i,j)
+         end do
+         osc = 2.0_realk*excit(i)*osc/3.0_realk
+         if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
+         write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
+      end do
+ 
+   end subroutine print_spectrum_info
+
 
    subroutine mo_work_dist(m,fai,tl,have_part,nod)
       implicit none

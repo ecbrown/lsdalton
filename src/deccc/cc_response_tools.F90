@@ -940,11 +940,11 @@ contains
     end subroutine cc_jacobian_lhtr
 
 
-    !> \brief Calculate CCSD Jacobian right-hand transformation.
+    !> \brief Calculate MP2,CC2,CCSD Jacobian right-hand transformation.
     !> \author Kasper Kristensen
     !> \date June 2015
     subroutine cc_jacobian_rhtr(mylsitem,xo,xv,yo,&
-         & yv,t1,t2,R1,R2,rho1,rho2)
+         & yv,t2,R1,R2,rho1,rho2,eocc,evir)
       implicit none
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem      
@@ -952,11 +952,14 @@ contains
       !> and virt (dimension nbasis,nvirt) transformations
       type(tensor),intent(in) :: xo,xv,yo,yv
       !> Singles and doubles amplitudes
-      type(tensor),intent(in) :: t1,t2 
+      type(tensor),intent(in) :: t2 
       !> Singles (R1) and doubles (R2) components of trial vector
       type(tensor),intent(in) :: R1,R2
       !> Singles (rho1) and doubles (rho2) components of Jacobian transformation on trial vector.
       type(tensor),intent(inout) :: rho1,rho2
+      !> orbital energies for cc2
+      real(realk), intent(in), optional :: eocc(:), evir(:)
+
       type(tensor) :: rho11,rho12,rho21,rho22
       integer :: nbasis,nocc,nvirt,whattodo
 
@@ -977,7 +980,7 @@ contains
       ! Doubles component: rho12  (Eq. 57)
       whattodo=1
       call jacobian_rhtr_workhorse(mylsitem,xo,xv,yo,&
-           & yv,t2,R1,R2,rho11,rho12,whattodo)
+           & yv,t2,R1,R2,rho11,rho12,whattodo,eocc,evir)
 
       ! Calculate 2^rho components for Jacobian RHS transformation,
       ! see Eqs. 56 and 58 in JCP 105, 6921 (1996)     
@@ -985,7 +988,7 @@ contains
       ! Doubles component: rho22  (Eq. 58)
       whattodo=2
       call jacobian_rhtr_workhorse(mylsitem,xo,xv,yo,&
-           & yv,t2,R1,R2,rho21,rho22,whattodo)
+           & yv,t2,R1,R2,rho21,rho22,whattodo,eocc,evir)
 
       ! Add rho contributions (Eq. 34 in JCP 105, 6921 (1996))
       call tensor_zero(rho1)
@@ -1008,8 +1011,10 @@ contains
     !> the Jacobian right-hand transformation can also be calculated.
     !> \author Kasper Kristensen
     !> \date June 2015
+    !
+    !> \date July 2016: Generalized by Pablo Baudin to calculate CC2 linear transformed vector
     subroutine jacobian_rhtr_workhorse(mylsitem,xo,xv,yo,&
-         & yv,t2,R1,R2,rho1,rho2,whattodo)
+         & yv,t2,R1,R2,rho1,rho2,whattodo,eocc,evir)
       implicit none
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem      
@@ -1022,6 +1027,8 @@ contains
       type(tensor),intent(in),target :: R1,R2
       !> Singles (rho1) and doubles (rho2) components of Jacobian transformation on trial vector.
       type(tensor),intent(inout) :: rho1,rho2
+      !> orbital energies for cc2
+      real(realk), intent(in), optional :: eocc(:), evir(:)
       !> What to do?
       !> 1. Calculate 1^rho components for Jacobian RH transformation (singles and doubles), 
       !>    see Eqs. 55 and 57 in JCP 105, 6921 (1996)
@@ -1035,7 +1042,7 @@ contains
       integer :: nbasis,nocc,nvirt,i,j,k,l,m,a,b,c,d,e
       real(realk) :: uA,uB,Lldkc,fac
       real(realk),pointer :: tmp(:,:,:,:),tmp2(:,:,:,:),rho2CDE(:,:,:,:),tmpvv(:,:),tmpoo(:,:)
-      logical :: somethingwrong,includeterm
+      logical :: somethingwrong,includeterm,donot_calc
       real(realk),pointer :: A2(:,:,:,:), B2(:,:,:,:), h1(:), h2(:)
       type(tensor) :: ttmp
 
@@ -1075,6 +1082,19 @@ contains
       call jacobian_rhtr_workhorse_integrals(mylsitem,xo,xv,yo,&
            & yv,R1,gvvov,gooov,gvovo,gvvvv,goooo,govov,goovv,gvoov, &
            & fvo,fov,fvv,foo,whattodo)
+
+      if ((DECinfo%ccmodel==MODEL_CC2).and.(whattodo==2)) then
+         ! for the doubles-doubles block of the CC2 model 
+         ! the Fock matrices foo and fvv are not T1-transformed
+         call array2_zero(foo)
+         call array2_zero(fvv)
+         do i=1,nocc
+            foo%val(i,i) = eocc(i)
+         end do
+         do i=1,nvirt
+            fvv%val(i,i) = evir(i)
+         end do
+      end if
 
 
       ! Calculate terms in CCSD residual or Jacobian right transformation
@@ -1183,7 +1203,10 @@ contains
 
       ! For whattodo=1 combined with second-order singles approximation,
       ! the remaining terms are skipped
-      CalculateTerms: if( whattodo/=1 .or. (.not. DECinfo%ccresp%SinglesEW1) ) then
+      ! or combined with CC2 model
+      donot_calc = .false.
+      donot_calc = (whattodo==1) .and. (DECinfo%ccresp%SinglesEW1 .or. (DECinfo%ccmodel==MODEL_CC2))
+      CalculateTerms: if(.not.donot_calc) then
 
          ! For P_EOM_MBPT2 and doubles-doubles block (whattodo=2),
          ! only include orbital energy contribution
@@ -1193,6 +1216,8 @@ contains
          ! This is controlled by includeterm keyword.
          includeterm=.true.
          if(DECinfo%ccresp%P_EOM_MBPT2 .and. whattodo==2) includeterm=.false.
+         ! in here CC2 is the same as P_EOM_MBPT2
+         if((DECinfo%ccmodel==MODEL_CC2) .and. whattodo==2) includeterm=.false.
          if(DECinfo%ccresp%SinglesEw1) includeterm=.false.
 
          ! Only orbital energy contribution for doubles-doubles block of Jacobian
@@ -1201,6 +1226,7 @@ contains
             call mem_alloc(rho2CDE,nvirt,nocc,nvirt,nocc)
             rho2CDE=0.0_realk
          else
+
 
             ! A2.2 term (B)
             do i=1,nocc
