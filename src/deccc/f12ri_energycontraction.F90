@@ -572,7 +572,7 @@ contains
                 !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
                 call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1(offsetI),K,&
                      & Calpha1(offsetJ),K,0.0E0_realk,Lij,M)
-                
+                !FIXME: 1122 Rij = Rji^T
                 !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
                 call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetI),K,&
                      & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
@@ -1104,6 +1104,7 @@ contains
                   & Calpha1MPI(offsetJMPI),K,0.0E0_realk,Lij,M)
 
              K = NBA !summation dimension
+                !FIXME: 1122 Rij = Rji^T if offset1+offset2 = 0
              !Rij(r,q) = Calpha1(beta,r,i)*Calpha2(beta,q,j)
              call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2(offsetI),K,&
                   & Calpha2(offsetJ),K,0.0E0_realk,Rij,M)            
@@ -1113,6 +1114,7 @@ contains
              EJ = EJ + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rij,offset1,offset2)
              EK = EK + KVAL(3,ij)*SPECIALDDOT(M,N,Lij,Rji,offset1,offset2)
           ELSE
+             !FIXME: 1112 Lij = Lji^T if offset1+offset2 = 0 
              !Lij(r,q) = Calpha1(beta,r,i)*Calpha1(beta,q,j)
              K = NBA2 !summation dimension
              call dgemm('T','N',M,N,K,1.0E0_realk,Calpha1MPI(offsetIMPI),K,&
@@ -1397,13 +1399,76 @@ subroutine F12RIUTIL_CCSDF12_V1a(nBA,nocc,nvirt,nocv,noccfull,Calpha,Taibj,EJK,K
    endif   
 end subroutine F12RIUTIL_CCSDF12_V1b
 
+subroutine F12RIUTIL_CCSDF12_V2a(nBA,nocc,nvirt,nocv,noccfull, &
+     & CalphaR,CalphaG,Taibj,Energy,SlavesAwake,use_bg_buf,numnodes,&
+     & nAuxMPI,mynum,Kval,noccpair)
+  implicit none
+  integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,numnodes,mynum
+  real(realk),intent(in)    :: CalphaR(nBA*nocv*nocv)
+  real(realk),intent(in)    :: CalphaG(nBA*nocc*nocv)
+  real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+  integer,intent(in)        :: noccpair
+  integer,intent(in)        :: KVAL(3,noccpair)
+  integer,intent(in)        :: nAuxMPI(numnodes)    
+  real(realk),intent(inout) :: Energy
+  logical,intent(in)        :: SlavesAwake,use_bg_buf
+#ifdef VAR_MPI
+  integer :: inode,nbuf1,NBA2
+  integer(kind=ls_mpik) :: node
+  integer(kind=long) :: nsize1
+  real(realk) :: EnergyTmp
+  real(realk),pointer :: CalphaMPI1(:)
+#endif
+  IF(SlavesAwake)THEN
+#ifdef VAR_MPI
+     Energy  = 0.0E0_realk
+     DO inode = 1,numnodes
+        nbuf1 = nAuxMPI(inode)
+        NBA2 = nAuxMPI(inode)           !dimension of chunk we are working on 
+        nsize1 = nbuf1*nocc*nocv        !CalphaG(NBA,nocc,nocv)
+        IF(mynum.EQ.inode-1)THEN
+           !I Bcast My Own CalphaG
+           node = mynum            
+           call ls_mpibcast(CalphaG,nsize1,node,infpar%lg_comm)
+           call F12RIUTIL_CCSDF12_V2aSerial(nBA,nBA,nocc,nvirt,nocv,noccfull, &
+                & CalphaR,CalphaG,Taibj,EnergyTmp,Kval,noccpair)
+        ELSE
+           node = inode-1
+           !recieve Calpha1 from a different node
+           IF(use_bg_buf)THEN
+              call mem_pseudo_alloc(CalphaMPI1,nsize1) 
+           ELSE
+              call mem_alloc(CalphaMPI1,nsize1)
+           ENDIF
+           call ls_mpibcast(CalphaMPI1,nsize1,node,infpar%lg_comm)
+           call F12RIUTIL_CCSDF12_V2aSerial(nBA,nBA2,nocc,nvirt,nocv,noccfull, &
+                & CalphaR,CalphaMPI1,Taibj,EnergyTmp,Kval,noccpair)
+           IF(use_bg_buf)THEN
+              call mem_pseudo_dealloc(CalphaMPI1)
+           ELSE
+              call mem_dealloc(CalphaMPI1)
+           ENDIF
+        ENDIF
+        Energy = Energy + EnergyTmp
+     ENDDO
+#else
+     call lsquit('F12RIUTILCoef1112 SlavesAwake=.TRUE. require MPI',-1)
+#endif
+  ELSE
+     call F12RIUTIL_CCSDF12_V2aSerial(nBA,nBA,nocc,nvirt,nocv,noccfull, &
+          & CalphaR,CalphaG,Taibj,Energy,Kval,noccpair)
+  ENDIF
+
+end subroutine F12RIUTIL_CCSDF12_V2a
+
 !> \brief Calculate the energy contribution for one of the V_a-terms denoted EV2A
 !> See Eq. (26) in the DEC-CCSD(2)_/F12 paper
 !>
 !> \author Yang Min Wang
 !> \date May 2016
-subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,nocc,nvirt,nocv,noccfull, &
+subroutine F12RIUTIL_CCSDF12_V2aSerial(nBA,nBA2,nocc,nvirt,nocv,noccfull, &
      & CalphaR,CalphaG,Taibj,EJK,Kval,noccpair)
+  implicit none
    integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull
    real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
    real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
@@ -1464,18 +1529,85 @@ subroutine F12RIUTIL_CCSDF12_V2a(nBA,nBA2,nocc,nvirt,nocv,noccfull, &
    !$OMP END PARALLEL 
    call mem_TurnOffThread_Memory()
    EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK 
- end subroutine F12RIUTIL_CCSDF12_V2a
+ end subroutine F12RIUTIL_CCSDF12_V2aSerial
 
 !> \brief Calculate the energy contribution for one of the V_B-terms denoted EV2B
 !> See Eq. (A12) in the DEC-CCSD(2)_/F12 paper
 !>
 !> \author Yang Min Wang
 !> \date May 2016
-subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,CalphaR,CalphaG,Tai,EJK,dopair_occ)
+subroutine F12RIUTIL_CCSDF12_V2b(nBA,offset,nocc,nvirt,nocv,noccfull,CalphaR,&
+     & CalphaG,Tai,Energy,SlavesAwake,use_bg_buf,numnodes,nAuxMPI,mynum,dopair_occ)
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,offset
+   integer,intent(in)        :: mynum,numnodes
+   real(realk),intent(in)    :: CalphaR(nBA*nocv*nocv)
+   real(realk),intent(in)    :: CalphaG(nBA*nocc*nocv)
+   real(realk),intent(in)    :: Tai(nvirt,nocc)
+   integer,intent(in)        :: nAuxMPI(numnodes)    
+   real(realk),intent(inout) :: Energy
+   logical,intent(in)        :: SlavesAwake,use_bg_buf
+   logical,intent(in),optional :: dopair_occ(nocc,nocc)
+   !local variable
+#ifdef VAR_MPI
+   integer :: inode,nbuf1,NBA2
+   integer(kind=ls_mpik) :: node
+   integer(kind=long) :: nsize1
+   real(realk) :: EnergyTmp
+   real(realk),pointer :: CalphaMPI1(:)
+#endif
+   IF(SlavesAwake)THEN
+#ifdef VAR_MPI
+      Energy  = 0.0E0_realk
+      DO inode = 1,numnodes
+         nbuf1 = nAuxMPI(inode)
+         NBA2 = nAuxMPI(inode)           !dimension of chunk we are working on 
+         nsize1 = nbuf1*nocc*nocv        !CalphaG(NBA,nocc,nocv)
+         IF(mynum.EQ.inode-1)THEN
+            !I Bcast My Own CalphaG
+            node = mynum            
+            call ls_mpibcast(CalphaG,nsize1,node,infpar%lg_comm)
+            call F12RIUTIL_CCSDF12_V2bSerial(nBA,nBA,offset,nocc,nvirt,nocv,noccfull,&
+                 & CalphaR,CalphaG,Tai,EnergyTmp,dopair_occ)
+         ELSE
+            node = inode-1
+            !recieve Calpha1 from a different node
+            IF(use_bg_buf)THEN
+               call mem_pseudo_alloc(CalphaMPI1,nsize1) 
+            ELSE
+               call mem_alloc(CalphaMPI1,nsize1)
+            ENDIF
+            call ls_mpibcast(CalphaMPI1,nsize1,node,infpar%lg_comm)
+            call F12RIUTIL_CCSDF12_V2bSerial(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,&
+                 & CalphaR,CalphaMPI1,Tai,EnergyTmp,dopair_occ)
+            IF(use_bg_buf)THEN
+               call mem_pseudo_dealloc(CalphaMPI1)
+            ELSE
+               call mem_dealloc(CalphaMPI1)
+            ENDIF
+         ENDIF
+         Energy = Energy + EnergyTmp
+      ENDDO
+#else
+      call lsquit('F12RIUTILCoef1112 SlavesAwake=.TRUE. require MPI',-1)
+#endif
+   ELSE
+      call F12RIUTIL_CCSDF12_V2bSerial(nBA,nBA,offset,nocc,nvirt,nocv,noccfull,&
+           & CalphaR,CalphaG,Tai,Energy,dopair_occ)
+   ENDIF
+ end subroutine F12RIUTIL_CCSDF12_V2b
 
+!> \brief Calculate the energy contribution for one of the V_B-terms denoted EV2B
+!> See Eq. (A12) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V2bSerial(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,&
+     & CalphaR,CalphaG,Tai,EJK,dopair_occ)
+   implicit none
    integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,offset
-   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
-   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+   real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
    real(realk),intent(in)    :: Tai(nvirt,nocc)
    real(realk),intent(inout) :: EJK
    real(realk)               :: EJ,EK
@@ -1507,7 +1639,7 @@ subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,Calpha
                            tmpR2 = tmpR2 + CalphaR(alpha,i+offset,q)*CalphaR(alpha,a+noccfull,p)
                         ENDDO
                         tmpG1 = 0.0E0_realk
-                        DO beta = 1, NBA
+                        DO beta = 1, NBA2
                            tmpG1 = tmpG1 + CalphaG(beta,i,p)*CalphaG(beta,j,q)
                         ENDDO
                         tmpEJ = tmpEJ + tmpR1*tmpG1
@@ -1526,7 +1658,7 @@ subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,Calpha
       EJ =  0.0E0_realk
       EK =  0.0E0_realk
       call mem_TurnONThread_Memory()
-      !$OMP PARALLEL DEFAULT(none) PRIVATE(q,p,b,a,i,j,alpha,tmpR1,tmpR2,Lpq1,Lpq2,tmpG,tmpEJ,&
+      !$OMP PARALLEL DEFAULT(none) PRIVATE(q,p,a,i,j,alpha,tmpR1,tmpR2,Lpq1,Lpq2,tmpG,tmpEJ,&
       !$OMP tmpEK) SHARED(Tai,CalphaR,CalphaG,nocv,nvirt,noccfull,nba,nba2,nocc,offset) REDUCTION(+:EK,EJ)
       call init_threadmemvar()
       call mem_alloc(Lpq1,nvirt,nocc)
@@ -1577,40 +1709,126 @@ subroutine F12RIUTIL_CCSDF12_V2b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,Calpha
       call mem_TurnOffThread_Memory()
       EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK
    ENDIF
- end subroutine F12RIUTIL_CCSDF12_V2b
+ end subroutine F12RIUTIL_CCSDF12_V2bSerial
+
 !> \brief Calculate the energy contribution for two of the V_a-terms denoted EV3A and EV4A 
 !> See Eqs. (26) and (28) in the DEC-CCSD(2)_/F12 paper
 !>
 !> \author Yang Min Wang
 !> \date May 2016
-subroutine F12RIUTIL_CCSDF12_V3aV4a(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
+subroutine F12RIUTIL_CCSDF12_V3aV4a(nBA,nocc,nvirt,nocv,noccfull,ncabsMO,&
+      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Taibj,EJK3,EJK4,&
+      & SlavesAwake,use_bg_buf,numnodes,nAuxMPI,mynum,Kval,noccpair)
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,ncabsMO
+   integer,intent(in)        :: mynum,numnodes
+   real(realk),intent(in)    :: CalphaRcabs(nBA*nocv*ncabsMO)
+   real(realk),intent(in)    :: CalphaGcabs(nBA*nocc*ncabsMO)
+   real(realk),intent(in)    :: CalphaR(nBA*nocv*nocv)
+   real(realk),intent(in)    :: CalphaG(nBA*nocc*nocv)
+   real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(inout) :: EJK3,EJK4
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: nAuxMPI(numnodes)    
+   logical,intent(in)        :: SlavesAwake,use_bg_buf
+   integer,intent(in)        :: KVAL(3,noccpair)
+   !local variable
+#ifdef VAR_MPI
+   integer :: inode,nbuf1,NBA2
+   integer(kind=ls_mpik) :: node
+   integer(kind=long) :: nsize1,nsize2
+   real(realk) :: EJK3TMP,EJK4TMP
+   real(realk),pointer :: CalphaMPI1(:),CalphaMPI2(:)
+#endif
+   IF(SlavesAwake)THEN
+#ifdef VAR_MPI
+      EJK3 = 0.0E0_realk
+      EJK4 = 0.0E0_realk
+      DO inode = 1,numnodes
+         nbuf1 = nAuxMPI(inode)
+         NBA2 = nAuxMPI(inode)           !dimension of chunk we are working on 
+         nsize1 = nbuf1*nocc*nocv        !size CalphaG
+         nsize2 = nbuf1*nocc*ncabsMO     !size CalphaGcabs
+         IF(mynum.EQ.inode-1)THEN
+            !I Bcast My Own CalphaG
+            node = mynum            
+            call ls_mpibcast(CalphaG,nsize1,node,infpar%lg_comm)
+            call ls_mpibcast(CalphaGcabs,nsize2,node,infpar%lg_comm)
+            call F12RIUTIL_CCSDF12_V3aV4aSerial(nBA,nBA,nocc,nvirt,nocv,&
+                 & noccfull,ncabsMO,CalphaRcabs,CalphaGcabs,CalphaR,&
+                 & CalphaG,Taibj,EJK3Tmp,EJK4Tmp,Kval,noccpair)
+         ELSE
+            node = inode-1
+            !recieve Calpha1 from a different node
+            IF(use_bg_buf)THEN
+               call mem_pseudo_alloc(CalphaMPI1,nsize1) 
+               call mem_pseudo_alloc(CalphaMPI2,nsize2) 
+            ELSE
+               call mem_alloc(CalphaMPI1,nsize1)
+               call mem_alloc(CalphaMPI2,nsize2)
+            ENDIF
+            call ls_mpibcast(CalphaMPI1,nsize1,node,infpar%lg_comm)
+            call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
+            call F12RIUTIL_CCSDF12_V3aV4aSerial(nBA,nBA2,nocc,nvirt,nocv,&
+                 & noccfull,ncabsMO,CalphaRcabs,CalphaMPI2,CalphaR,&
+                 & CalphaMPI1,Taibj,EJK3TMP,EJK4TMP,Kval,noccpair)
+            IF(use_bg_buf)THEN
+               call mem_pseudo_dealloc(CalphaMPI1)
+               call mem_pseudo_dealloc(CalphaMPI2)
+            ELSE
+               call mem_dealloc(CalphaMPI1)
+               call mem_dealloc(CalphaMPI2)
+            ENDIF
+         ENDIF
+         EJK3 = EJK3 + EJK3TMP
+         EJK4 = EJK4 + EJK4TMP 
+      ENDDO
+#else
+      call lsquit('F12RIUTILCoef1112 SlavesAwake=.TRUE. require MPI',-1)
+#endif
+   ELSE
+      call F12RIUTIL_CCSDF12_V3aV4aSerial(nBA,nBA,nocc,nvirt,nocv,noccfull,ncabsMO,&
+           & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Taibj,EJK3,EJK4,Kval,noccpair)
+   ENDIF
+
+ end subroutine F12RIUTIL_CCSDF12_V3aV4a
+
+!> \brief Calculate the energy contribution for two of the V_a-terms denoted EV3A and EV4A 
+!> See Eqs. (26) and (28) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V3aV4aSerial(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
       & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Taibj,EJK3,EJK4,Kval,noccpair)
    implicit none
    integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO
-   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,ncabsMO)
-   real(realk),intent(in)    :: CalphaGcabs(nBA,nocc,ncabsMO)
-   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
-   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+   real(realk),intent(in)    :: CalphaRcabs(nBA,nocv,ncabsMO)
+   real(realk),intent(in)    :: CalphaGcabs(nBA2,nocc,ncabsMO)
+   real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
    real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
    real(realk),intent(inout) :: EJK3,EJK4
    integer,intent(in)        :: noccpair
    integer,intent(in)        :: KVAL(3,noccpair)
    !local variables
    integer     :: m,c,i,j,a,b,alpha,beta,IJ
-   real(realk) :: EK3, EJ3, tmpJ, tmpK,tmpK2
-   real(realk) :: Rcmij,Rcmji,Jfac,Kfac
-   real(realk) :: Lcm(nvirt,nvirt) !FIXME ALLOCATE ON HEAP MEMORY
+   real(realk) :: EJ3,tmpJ,Rcmij,Rcmji,Jfac,Kfac
+!   real(realk) :: Lcm(nvirt,nvirt) !FIXME ALLOCATE ON HEAP MEMORY
+   real(realk),pointer :: Lcm(:,:)
    EJ3 = 0.0E0_realk
-   EK3 = 0.0E0_realk 
-!   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,m,c,i,j,alpha,beta,tmpEJ3,&
-!   !$OMP tmpR3,tmpG13) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,CalphaRcabs,&
-!   !$OMP CalphaGcabs,CalphaR,CalphaG,Taibj,dopair_occ) REDUCTION(+:EJ3)
+   call mem_TurnONThread_Memory()
+   !$OMP PARALLEL DEFAULT(none) PRIVATE(m,c,i,j,a,b,alpha,beta,IJ,tmpJ,&
+   !$OMP Rcmij,Rcmji,Jfac,Kfac,Lcm) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,&
+   !$OMP CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Taibj,kval,noccpair) REDUCTION(+:EJ3)
+   call init_threadmemvar()
+   call mem_alloc(Lcm,nvirt,nvirt)
+   !$OMP DO COLLAPSE(2)
    DO c=1,ncabsMO
       DO m=1,noccfull
          DO b=1,nvirt 
             DO a=1,nvirt 
                Lcm(a,b) = 0.0E0_realk
-               DO alpha = 1,NBA2
+               DO alpha = 1,NBA
                   Lcm(a,b) = Lcm(a,b) + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,b+noccfull,c)
                ENDDO
             ENDDO
@@ -1621,7 +1839,7 @@ subroutine F12RIUTIL_CCSDF12_V3aV4a(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
             j=KVAL(2,ij)
             IF(i.EQ.j)THEN
                Rcmij = 0.0E0_realk
-               DO beta = 1,NBA
+               DO beta = 1,NBA2
                   Rcmij = Rcmij + CalphaG(beta,i,m)*CalphaGcabs(beta,i,c)
                ENDDO
                DO b=1,nvirt 
@@ -1632,7 +1850,7 @@ subroutine F12RIUTIL_CCSDF12_V3aV4a(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
             ELSE
                Rcmij = 0.0E0_realk
                Rcmji = 0.0E0_realk
-               DO beta = 1,NBA
+               DO beta = 1,NBA2
                   Rcmij = Rcmij + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
                   Rcmji = Rcmji + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
                ENDDO
@@ -1650,50 +1868,140 @@ subroutine F12RIUTIL_CCSDF12_V3aV4a(nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,&
          EJ3 = EJ3 + tmpJ
       ENDDO
    ENDDO
- !  !$OMP END PARALLEL DO
+   !$OMP END DO
+   call mem_dealloc(Lcm)
+   call collect_thread_memory()
+   !$OMP END PARALLEL 
+   call mem_TurnOffThread_Memory()
    EJK3 = EJ3
    EJK4 = EJK3
 
- end subroutine F12RIUTIL_CCSDF12_V3aV4a
+ end subroutine F12RIUTIL_CCSDF12_V3aV4aSerial
 
 !> \brief Calculate the energy contribution for two of the V_B-terms denoted EV3B and EV4B
 !> See Eqs. (A13)-(A14) in the DEC-CCSD(2)_/F12 paper
 !>
 !> \author Yang Min Wang
 !> \date May 2016
-subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+      & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3,EJK4,&
+      & SlavesAwake,use_bg_buf,numnodes,nAuxMPI,mynum,Kval,noccpair)
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt,nocv,noccfull,ncabsMO,offset
+   integer,intent(in)        :: mynum,numnodes
+   real(realk),intent(in)    :: CalphaRcabs(nBA*nocv*ncabsMO)
+   real(realk),intent(in)    :: CalphaGcabs(nBA*nocc*ncabsMO)
+   real(realk),intent(in)    :: CalphaR(nBA*nocv*nocv)
+   real(realk),intent(in)    :: CalphaG(nBA*nocc*nocv)
+   real(realk),intent(in)    :: Tai(nvirt,nocc)
+   real(realk),intent(inout) :: EJK3,EJK4
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: nAuxMPI(numnodes)    
+   logical,intent(in)        :: SlavesAwake,use_bg_buf
+   integer,intent(in)        :: KVAL(3,noccpair)
+   !local variable
+#ifdef VAR_MPI
+   integer :: inode,nbuf1,NBA2
+   integer(kind=ls_mpik) :: node
+   integer(kind=long) :: nsize1,nsize2
+   real(realk) :: EJK3TMP,EJK4TMP
+   real(realk),pointer :: CalphaMPI1(:),CalphaMPI2(:)
+#endif
+   IF(SlavesAwake)THEN
+#ifdef VAR_MPI
+      EJK3 = 0.0E0_realk
+      EJK4 = 0.0E0_realk
+      DO inode = 1,numnodes
+         nbuf1 = nAuxMPI(inode)
+         NBA2 = nAuxMPI(inode)           !dimension of chunk we are working on 
+         nsize1 = nbuf1*nocc*nocv        !size CalphaG
+         nsize2 = nbuf1*nocc*ncabsMO     !size CalphaGcabs
+         IF(mynum.EQ.inode-1)THEN
+            !I Bcast My Own CalphaG
+            node = mynum            
+            call ls_mpibcast(CalphaG,nsize1,node,infpar%lg_comm)
+            call ls_mpibcast(CalphaGcabs,nsize2,node,infpar%lg_comm)
+            call F12RIUTIL_CCSDF12_V3bV4bSerial(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,&
+                 & ncabsMO,CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3Tmp,EJK4Tmp,&
+                 & Kval,noccpair)
+         ELSE
+            node = inode-1
+            !recieve Calpha1 from a different node
+            IF(use_bg_buf)THEN
+               call mem_pseudo_alloc(CalphaMPI1,nsize1) 
+               call mem_pseudo_alloc(CalphaMPI2,nsize2) 
+            ELSE
+               call mem_alloc(CalphaMPI1,nsize1)
+               call mem_alloc(CalphaMPI2,nsize2)
+            ENDIF
+            call ls_mpibcast(CalphaMPI1,nsize1,node,infpar%lg_comm)
+            call ls_mpibcast(CalphaMPI2,nsize2,node,infpar%lg_comm)
+            call F12RIUTIL_CCSDF12_V3bV4bSerial(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,&
+                 & ncabsMO,CalphaRcabs,CalphaMPI2,CalphaR,CalphaMPI1,Tai,EJK3Tmp,EJK4Tmp,&
+                 & Kval,noccpair)
+            IF(use_bg_buf)THEN
+               call mem_pseudo_dealloc(CalphaMPI1)
+               call mem_pseudo_dealloc(CalphaMPI2)
+            ELSE
+               call mem_dealloc(CalphaMPI1)
+               call mem_dealloc(CalphaMPI2)
+            ENDIF
+         ENDIF
+         EJK3 = EJK3 + EJK3TMP
+         EJK4 = EJK4 + EJK4TMP 
+      ENDDO
+#else
+      call lsquit('F12RIUTILCoef1112 SlavesAwake=.TRUE. require MPI',-1)
+#endif
+   ELSE
+      call F12RIUTIL_CCSDF12_V3bV4bSerial(nBA,nBA,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
+           & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3,EJK4,Kval,noccpair)
+   ENDIF
+
+ end subroutine F12RIUTIL_CCSDF12_V3bV4b
+
+!> \brief Calculate the energy contribution for two of the V_B-terms denoted EV3B and EV4B
+!> See Eqs. (A13)-(A14) in the DEC-CCSD(2)_/F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_CCSDF12_V3bV4bSerial(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,ncabsMO,&
       & CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,EJK3,EJK4,Kval,noccpair)
    implicit none
    integer,intent(in)        :: nBA,nBA2,nocc,nvirt,nocv,noccfull,ncabsMO,offset
-   real(realk),intent(in)    :: CalphaRcabs(nBA2,nocv,ncabsMO)
-   real(realk),intent(in)    :: CalphaGcabs(nBA,nocc,ncabsMO)
-   real(realk),intent(in)    :: CalphaR(nBA2,nocv,nocv)
-   real(realk),intent(in)    :: CalphaG(nBA,nocc,nocv)
+   real(realk),intent(in)    :: CalphaRcabs(nBA,nocv,ncabsMO)
+   real(realk),intent(in)    :: CalphaGcabs(nBA2,nocc,ncabsMO)
+   real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
+   real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
    real(realk),intent(in)    :: Tai(nvirt,nocc)
    real(realk),intent(inout) :: EJK3,EJK4
    integer,intent(in)        :: noccpair
    integer,intent(in)        :: KVAL(3,noccpair)
    !local variables
    integer     :: m,c,i,j,a,alpha,beta,IJ
-   real(realk) :: tmpR3,Rcmji1,Rcmji2
-   real(realk) :: tmpR4
-!   real(realk) :: tmpEJ3, tmpEJ4, tmpEK3, tmpEK4
+   real(realk) :: tmpR3,Rcmji1,Rcmji2,tmpR4
    real(realk) :: EK3, EK4, EJ3, EJ4
-   real(realk) :: Lcm1(nvirt,nocc),Lcm2(nvirt,nocc) !FIXME ALLOCATE ON HEAP MEMORY
+   real(realk),pointer :: Lcm1(:,:),Lcm2(:,:) 
    EJ3 =  0.0E0_realk
    EK3 =  0.0E0_realk
    EJ4 =  0.0E0_realk
    EK4 =  0.0E0_realk
- !  !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,m,c,i,j,alpha,tmpEJ3,tmpEK3,tmpEJ4,tmpEK4,&
- !  !$OMP tmpR3,tmpG13,tmpG23,tmpR4,beta) SHARED(nBA,nBA2,nocc,nvirt,ncabsMO,noccfull,offset,CalphaRcabs,&
- !  !$OMP CalphaGcabs,CalphaR,CalphaG,Tai,dopair_occ) REDUCTION(+:EJ3,EK3,EJ4,EK4)
+   call mem_TurnONThread_Memory()
+   !$OMP PARALLEL DEFAULT(none) PRIVATE(a,m,c,i,j,ij,alpha,beta,Lcm1,Lcm2,&
+   !$OMP tmpR3,tmpR4,Rcmji1,Rcmji2) SHARED(nBA,nBA2,nocc,nvirt,ncabsMO,&
+   !$OMP noccfull,offset,CalphaRcabs,CalphaGcabs,CalphaR,CalphaG,Tai,kval,&
+   !$OMP noccpair) REDUCTION(+:EJ3,EK3,EJ4,EK4)
+   call init_threadmemvar()
+   call mem_alloc(Lcm1,nvirt,nocc)
+   call mem_alloc(Lcm2,nvirt,nocc)
+   !$OMP DO COLLAPSE(2)
    DO c=1,ncabsMO
       DO m=1,noccfull
          do i=1,nocc
             DO a=1,nvirt
                tmpR3 = 0.0E0_realk
                tmpR4 = 0.0E0_realk
-               DO alpha = 1,NBA2
+               DO alpha = 1,NBA
                   tmpR3 = tmpR3 + CalphaR(alpha,i+offset,m)*CalphaRcabs(alpha,a+noccfull,c)
                   tmpR4 = tmpR4 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,i+offset,c)
                ENDDO
@@ -1701,34 +2009,43 @@ subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,nca
                Lcm2(a,i) = tmpR4
             ENDDO
          enddo
-!         DO ij=1,noccpair
-!            I=KVAL(1,ij)
-!            J=KVAL(2,ij)
-         do i=1,nocc
-            do j=1,nocc
-               !Rcmji
-               Rcmji1 = 0.0E0_realk
-               Rcmji2 = 0.0E0_realk
-               DO beta = 1,NBA
-                  Rcmji1 = Rcmji1 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
-                  Rcmji2 = Rcmji2 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
-               ENDDO
-               !            Rcmji1 = KVAL(3,ij)*Rcmji1
-               !            Rcmji2 = KVAL(3,ij)*Rcmji2
+         DO ij=1,noccpair
+            I=KVAL(1,ij)
+            J=KVAL(2,ij)
+            !Rcmji
+            Rcmji1 = 0.0E0_realk
+            Rcmji2 = 0.0E0_realk
+            DO beta = 1,NBA2
+               Rcmji1 = Rcmji1 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
+               Rcmji2 = Rcmji2 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
+            ENDDO
+            IF(I.EQ.J)THEN
                DO a=1,nvirt
                   EJ3 = EJ3 + Lcm1(a,i)*Tai(a,j)*Rcmji1
                   EK3 = EK3 + Lcm2(a,i)*Tai(a,j)*Rcmji1
                   EJ4 = EJ4 + Lcm2(a,i)*Tai(a,j)*Rcmji2
                   EK4 = EK4 + Lcm1(a,i)*Tai(a,j)*Rcmji2
                ENDDO
-            ENDDO
+            ELSE
+               DO a=1,nvirt
+                  EJ3 = EJ3 + Lcm1(a,i)*Tai(a,j)*Rcmji1 + Lcm1(a,j)*Tai(a,i)*Rcmji2
+                  EK3 = EK3 + Lcm2(a,i)*Tai(a,j)*Rcmji1 + Lcm2(a,j)*Tai(a,i)*Rcmji2
+                  EJ4 = EJ4 + Lcm2(a,i)*Tai(a,j)*Rcmji2 + Lcm2(a,j)*Tai(a,i)*Rcmji1
+                  EK4 = EK4 + Lcm1(a,i)*Tai(a,j)*Rcmji2 + Lcm1(a,j)*Tai(a,i)*Rcmji1
+               ENDDO
+            ENDIF
          ENDDO
       enddo
    ENDDO
- !  !$OMP END PARALLEL DO
+   !$OMP END DO
+   call mem_dealloc(Lcm1)
+   call mem_dealloc(Lcm2)
+   call collect_thread_memory()
+   !$OMP END PARALLEL 
+   call mem_TurnOffThread_Memory()
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
    EJK4 = 1.25E0_realk*EJ4-0.25E0_realk*EK4
- end subroutine F12RIUTIL_CCSDF12_V3bV4b
+ end subroutine F12RIUTIL_CCSDF12_V3bV4bSerial
 
  !> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
  !> See Eqs. (A1)-(A2) in the DEC-CCSD(2)_/F12 paper
@@ -1768,7 +2085,7 @@ subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,nca
             EJ = EJ + KVAL(3,ij)*tmp*Taibj(a,i,b,j)
             EK = EK + KVAL(3,ij)*tmp*Taibj(a,j,b,i)
          ENDDO
-      ENDDO      
+      ENDDO
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -1.25E0_realk*EJ + 0.25E0_realk*EK
@@ -1781,8 +2098,74 @@ subroutine F12RIUTIL_CCSDF12_V3bV4b(nBA,nBA2,offset,nocc,nvirt,nocv,noccfull,nca
 !> \author Yang Min Wang
 !> \date May 2016
 subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
-     & CalphaR,NBA2,EJK,EpsOcc,EpsVirt,Kval,noccpair) 
+     & CalphaR,Energy,EpsOcc,EpsVirt,SlavesAwake,use_bg_buf,numnodes,&
+     & nAuxMPI,mynum,Kval,noccpair) 
+   implicit none 
+   integer,intent(in)        :: nBA,nocc,nvirt,offset
+   integer,intent(in)        :: mynum,numnodes
+   real(realk),intent(in)    :: CalphaG(nBA*nvirt*nocc),CalphaT(nBA*nvirt*nocc)
+   real(realk),intent(in)    :: CalphaR(nBA*nvirt*nocc),EpsOcc(nocc),EpsVirt(nvirt)
+   real(realk),intent(inout) :: Energy
+   integer,intent(in)        :: noccpair
+   logical,intent(in)        :: SlavesAwake,use_bg_buf
+   integer,intent(in)        :: KVAL(3,noccpair)
+   integer,intent(in)        :: nAuxMPI(numnodes)    
+   ! local variables
+#ifdef VAR_MPI
+   integer :: inode,nbuf1,NBA2
+   integer(kind=ls_mpik) :: node
+   integer(kind=long) :: nsize1
+   real(realk) :: EnergyTMP
+   real(realk),pointer :: CalphaMPI1(:)
+#endif
+   IF(SlavesAwake)THEN
+#ifdef VAR_MPI
+      Energy = 0.0E0_realk
+      DO inode = 1,numnodes
+         nbuf1 = nAuxMPI(inode)
+         NBA2 = nAuxMPI(inode)           !dimension of chunk we are working on 
+         nsize1 = nbuf1*nvirt*nocc       !size CalphaR
+         IF(mynum.EQ.inode-1)THEN
+            !I Bcast My Own CalphaR
+            node = mynum            
+            call ls_mpibcast(CalphaR,nsize1,node,infpar%lg_comm)
+            call F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
+                 & CalphaR,NBA,EnergyTmp,EpsOcc,EpsVirt,Kval,noccpair) 
+         ELSE
+            node = inode-1
+            !recieve Calpha1 from a different node
+            IF(use_bg_buf)THEN
+               call mem_pseudo_alloc(CalphaMPI1,nsize1) 
+            ELSE
+               call mem_alloc(CalphaMPI1,nsize1)
+            ENDIF
+            call ls_mpibcast(CalphaMPI1,nsize1,node,infpar%lg_comm)
+            call F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
+                 & CalphaMPI1,NBA2,EnergyTmp,EpsOcc,EpsVirt,Kval,noccpair) 
+            IF(use_bg_buf)THEN
+               call mem_pseudo_dealloc(CalphaMPI1)
+            ELSE
+               call mem_dealloc(CalphaMPI1)
+            ENDIF
+         ENDIF
+         Energy = Energy + EnergyTmp
+      ENDDO
+#else
+      call lsquit('F12RIUTILCoef1112 SlavesAwake=.TRUE. require MPI',-1)
+#endif
+   ELSE
+      call F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
+           & CalphaR,NBA,Energy,EpsOcc,EpsVirt,Kval,noccpair) 
+   ENDIF
+ end subroutine F12RIUTIL_MP2F12_C1C2
 
+!> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
+!> See Eqs. (A3) and (A4) in the DEC-RIMP2-F12 paper
+!>
+!> \author Yang Min Wang
+!> \date May 2016
+subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
+     & CalphaR,NBA2,EJK,EpsOcc,EpsVirt,Kval,noccpair) 
    implicit none 
    integer,intent(in)        :: nBA,nocc,nvirt,offset,NBA2
    real(realk),intent(in)    :: CalphaG(nBA*nvirt*nocc),CalphaT(nBA*nvirt*nocc)
@@ -1819,6 +2202,8 @@ subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
        call dgemm('T','N',M,N,K,1.0E0_realk,CalphaG(offsetJ),K,&
             & CalphaT(offsetI),K,0.0E0_realk,Lji,M)
        K = NBA2     !summation dimension
+       offsetI = 1+(I-1)*NBA2*nvirt
+       offsetJ = 1+(J-1)*NBA2*nvirt
        call dgemm('T','N',M,N,K,1.0E0_realk,CalphaR(offsetI),K,&
             & CalphaR(offsetJ),K,0.0E0_realk,Rij,M)                   
        EpsOccij = epsOcc(I) + EpsOcc(J)
@@ -1832,7 +2217,7 @@ subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
     !$OMP END PARALLEL
     call mem_TurnOffThread_Memory()
    EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK    
- end subroutine F12RIUTIL_MP2F12_C1C2
+ end subroutine F12RIUTIL_MP2F12_C1C2Serial
 
  subroutine F12RIUTIL_subC1C2(nvirt,EpsOccij,EpsVirt,Lij,Lji,Rij,KVAL,EJ1,EK1)
    implicit none
@@ -1859,6 +2244,123 @@ subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
  end subroutine F12RIUTIL_subC1C2
 
  subroutine F12RIUTIL_MP2F12_C3(NBA,nocc,nvirt,Galpha,&
+      & Galpha2,Energy,EpsOcc,EpsVirt,SlavesAwake,use_bg_buf,numnodes,&
+      & nAuxMPI,mynum,Kval,noccpair)
+   implicit none
+   integer,intent(in) :: NBA,nocc,nvirt
+   integer,intent(in)        :: mynum,numnodes
+   real(realk),intent(inout) :: Energy
+   real(realk),intent(in) :: Galpha(NBA*nvirt*nocc),Galpha2(NBA*nvirt*nocc)
+   real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   logical,intent(in)        :: SlavesAwake,use_bg_buf
+   integer,intent(in)        :: nAuxMPI(numnodes)    
+   !local variables
+#ifdef VAR_MPI
+   integer :: inode,nbuf1,NBA2
+   integer(kind=ls_mpik) :: node
+   integer(kind=long) :: nsize1
+   real(realk) :: EnergyTMP
+   real(realk),pointer :: CalphaMPI1(:),CalphaMPI2(:)
+#endif
+   IF(SlavesAwake)THEN
+#ifdef VAR_MPI
+      Energy = 0.0E0_realk
+      DO inode = 1,numnodes
+         nbuf1 = nAuxMPI(inode)
+         NBA2 = nAuxMPI(inode)
+         nsize1 = nbuf1*nvirt*nocc
+         IF(mynum.EQ.inode-1)THEN
+            node = mynum            
+            IF(size(Galpha).NE.nsize1)call lsquit('MPI Bcast error in Full RIMP2F12 B1',-1)
+            call ls_mpibcast(Galpha,nsize1,node,infpar%lg_comm)   !CalphaTmp(NBA,nocv,nocc)
+            IF(size(Galpha2).NE.nsize1)call lsquit('MPI Bcast error in Full RIMP2F12 B2',-1)
+            call ls_mpibcast(Galpha2,nsize1,node,infpar%lg_comm) !CalphaTmp(NBA,nocc,nvirt)
+            call F12RIUTIL_MP2F12_C3Serial(NBA,nocc,nvirt,Galpha,&
+                 & Galpha2,EnergyTmp,EpsOcc,EpsVirt,Kval,noccpair)
+         ELSE
+            node = inode-1
+            !recieve
+            IF(use_bg_buf)THEN
+               call mem_pseudo_alloc(CalphaMPI1,nsize1)
+               call mem_pseudo_alloc(CalphaMPI2,nsize1)
+            ELSE
+               call mem_alloc(CalphaMPI1,nsize1)
+               call mem_alloc(CalphaMPI2,nsize1)
+            ENDIF
+            call ls_mpibcast(CalphaMPI1,nsize1,node,infpar%lg_comm)
+            call ls_mpibcast(CalphaMPI2,nsize1,node,infpar%lg_comm)
+            call F12RIUTIL_MP2F12_C3MPI(NBA,nocc,nvirt,CalphaMPI1,&
+                 & CalphaMPI2,NBA2,Galpha,Galpha2,Energytmp,EpsOcc,EpsVirt,&
+                 & Kval,noccpair)
+            IF(use_bg_buf)THEN
+               call mem_pseudo_dealloc(CalphaMPI2)
+               call mem_pseudo_dealloc(CalphaMPI1)
+            ELSE
+               call mem_dealloc(CalphaMPI1)
+               call mem_dealloc(CalphaMPI2)
+            ENDIF
+         ENDIF
+         Energy = Energy + Energytmp
+      ENDDO
+#else
+      call lsquit('F12RIUTIL_MP2F12_C3 SlavesAwake=.TRUE. require MPI',-1)
+#endif
+   ELSE
+      call F12RIUTIL_MP2F12_C3Serial(NBA,nocc,nvirt,Galpha,&
+           & Galpha2,Energy,EpsOcc,EpsVirt,Kval,noccpair)
+   ENDIF   
+ end subroutine F12RIUTIL_MP2F12_C3
+
+ subroutine F12RIUTIL_MP2F12_C3MPI(NBA,nocc,nvirt,GalphaMPI,&
+      & Galpha2MPI,NBA2,Galpha,Galpha2,E,EpsOcc,EpsVirt,Kval,noccpair)
+   implicit none
+   real(realk),intent(inout) :: E
+   integer,intent(in) :: NBA,nocc,nvirt,NBA2
+   real(realk),intent(in) :: GalphaMPI(NBA2,nvirt,nocc),Galpha2MPI(NBA2,nvirt,nocc)
+   real(realk),intent(in) :: Galpha(NBA,nvirt,nocc),Galpha2(NBA,nvirt,nocc)
+   real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   !local variables
+   integer :: A,B,J,I,ALPHA,IJ
+   real(realk) :: TMP,CtmpIAJB,CtmpIBJA,eps,T,T2
+   TMP = 0.0E0_realk
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(A,B,J,I,IJ,ALPHA,&
+   !$OMP CtmpIAJB,CtmpIBJA,eps,T,T2) SHARED(NBA,nocc,nvirt,Galpha,Galpha2,&
+   !$OMP EpsOcc,EpsVirt,GalphaMPI,Galpha2MPI,NBA2,KVAL,noccpair) REDUCTION(+:TMP)
+   DO B=1,nvirt
+      DO ij=1,noccpair
+         I=KVAL(1,ij)
+         J=KVAL(2,ij)
+         DO A=1,nvirt
+            eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
+            T = 0.0E0_realk
+            DO ALPHA=1,NBA2
+               T = T  + (GalphaMPI(ALPHA,A,I)*Galpha2MPI(ALPHA,B,J) & 
+                    & + GalphaMPI(ALPHA,B,J)*Galpha2MPI(ALPHA,A,I))
+            ENDDO
+            T2 = KVAL(3,ij)*T/eps
+            CtmpIAJB = 0.0E0_realk
+            DO ALPHA=1,NBA
+               CtmpIAJB = CtmpIAJB + Galpha(ALPHA,A,I)*Galpha2(ALPHA,B,J) &
+                    & + Galpha(ALPHA,B,J)*Galpha2(ALPHA,A,I)
+            ENDDO
+            CtmpIBJA = 0.0E0_realk
+            DO ALPHA=1,NBA
+               CtmpIBJA = CtmpIBJA + Galpha(ALPHA,A,J)*Galpha2(ALPHA,B,I) &
+                    & + Galpha(ALPHA,B,I)*Galpha2(ALPHA,A,J)
+            ENDDO
+            TMP=TMP+(7.0E0_realk*T2*CtmpIAJB + 1.0E0_realk*T2*CtmpIBJA)
+         ENDDO
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   E = TMP/32.0E0_realk
+ end subroutine F12RIUTIL_MP2F12_C3MPI
+
+ subroutine F12RIUTIL_MP2F12_C3Serial(NBA,nocc,nvirt,Galpha,&
       & Galpha2,E,EpsOcc,EpsVirt,Kval,noccpair)
    implicit none
    real(realk),intent(inout) :: E
@@ -1909,6 +2411,6 @@ subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    !$OMP END PARALLEL
    call mem_TurnOffThread_Memory()
    E = TMP/32.0E0_realk   
- end subroutine F12RIUTIL_MP2F12_C3
+ end subroutine F12RIUTIL_MP2F12_C3Serial
 
 end module f12ri_energycontraction_module

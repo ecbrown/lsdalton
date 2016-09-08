@@ -543,13 +543,11 @@ TYPE(MOLECULEINFO),intent(IN)    :: MOLECULE
 integer :: K
 
 IF ((J.GT.FRAGMENT%nAtoms).OR.(J.LT. 0)) THEN
-  WRITE(LUPRI,'(1X,A,I4,A,I4)') 'Error in COPY_ATOM. Fragment atomic number ',J,&
-     &                          ' is wrong - natoms = ',FRAGMENT%nAtoms
-  CALL LSQUIT('Input in-consistency in COPY_ATOM',lupri)
+   print*,'Error in COPY_ATOM. Fragment atomic number ',J,' is wrong - natoms = ',FRAGMENT%nAtoms
+   CALL LSQUIT('Input in-consistency in COPY_ATOM J',lupri)
 ELSEIF ((I.GT.MOLECULE%nAtoms).OR.(I.LT. 0)) THEN
-  WRITE(LUPRI,'(1X,A,I4,A,I4)') 'Error in COPY_ATOM. Molecular atomic number ',I,&
-     &                          ' is wrong - natoms = ',MOLECULE%nAtoms
-  CALL LSQUIT('Input in-consistency in COPY_ATOM',lupri)
+   print*,'Error in COPY_ATOM. Molecular atomic number ',I,' is wrong - natoms = ',MOLECULE%nAtoms
+   CALL LSQUIT('Input in-consistency in COPY_ATOM I',lupri)
 ENDIF
 
 FRAGMENT%ATOM(J)%Isotope=MOLECULE%ATOM(I)%Isotope

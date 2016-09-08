@@ -141,12 +141,13 @@ contains
     integer(KIND=long) :: MaxMemAllocated,MemAllocated
     real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPU1,CPU2,WALL1,WALL2,CPU_MPICOMM,WALL_MPICOMM
     real(realk) :: CPU_MPIWAIT,WALL_MPIWAIT,MemInGBCollected,epsIJ
-    logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate
+    logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate,use_bg_buf
     logical(kind=ls_mpik) :: TransferCompleted
     logical :: NotMatSet,file_exists,PerformCalc,TensorTiling3C,NOMOTRANSVIRT
     real(realk),pointer :: Amat(:,:),Bmat(:,:),oofock(:,:),vvfock(:,:)
     character :: intspec(5)
     PerformCalc = .TRUE.
+    use_bg_buf = .FALSE.
     if(MyMolecule%mem_distributed)then
        call lsquit("ERROR(full_canonical_rimp2): does not work with distributed&
        & molecular structure",-1)
@@ -295,7 +296,7 @@ contains
             & FORCEPRINT,wakeslaves,MyMolecule%Cv%p%p,nvirt,&
             !& MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
             & MyMolecule%Co%p%p(1+offset*nbasis:(offset+nocc-1)*nbasis),nocc,mynum,numnodes,&
-            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.,TensorTiling3C,&
+            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C,&
             & NOMOTRANSVIRT)
        !    PRINT*,'Build_CalphaMO2  nbasis,nAux,nvirt,nocc,NBA',NBA
        !    WRITE(6,*)'Final Calph2(NBA=',NBA,',nvirt=',nvirt,',nocc=',nocc,')'
