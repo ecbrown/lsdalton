@@ -105,7 +105,7 @@ contains
     real(realk) :: E21,Econt(1),E23
     real(realk) :: E_21,E_22,E_23, E_F12, E_21C, E_21Ctmp
     real(realk) :: EV1,EV2,EV3,EV4,EC1C2,EX1,EX2,EX3,EX4
-    real(realk) :: EV1a,EV2a,EV3a,EV4a,ECijab
+    real(realk) :: EV1a,EV2a,EV3a,EV4a,EC1aC2a
     real(realk) :: EV1b,EV2b,EV3b,EV4b
     real(realk) :: EV1d,EV2d,EV3d,EV4d
     real(realk) :: EB1,EB2,EB3,EB4,EB5,EB6,EB7,EB8,EB9
@@ -1763,23 +1763,23 @@ contains
           nullify(CalphaGcabsMO)
           !N^5 scaling
           call F12RIUTIL_CCSDF12_C1aC2a(nBA,nocc,nvirt,nocv,noccfull &
-               & ,CalphaG,CalphaT,ccsd_Taibj,ECijab,Kval,noccpair)       
-          RestartBuffer(25) = ECijab
+               & ,CalphaG,CalphaT,ccsd_Taibj,EC1aC2a,Kval,noccpair)       
+          RestartBuffer(25) = EC1aC2a
           ComputeTerm(25) = .FALSE.
           call WriteFULLRIMP2F12RestartInfo(ComputeTerm,RestartBuffer,nTerms,master)
           call LSTIMER('FULL RI CCSD(2)_/F12 Cijab:',TS2,TE2,DECinfo%output,ForcePrint)
           call mem_dealloc(CalphaT)
        ELSE
           if(master)then
-             ECijab = RestartBuffer(25)
+             EC1aC2a = RestartBuffer(25)
           else
-             ECijab = 0.0E0_realk
+             EC1aC2a = 0.0E0_realk
           endif
        ENDIF
 #ifdef VAR_MPI 
-       lsmpibufferRIF12(25)=ECijab
+       lsmpibufferRIF12(25)=EC1aC2a
 #else
-       IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: ECijab    = ', ECijab
+       IF(DoPrint)WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EC1aC2a   = ', EC1aC2a
 #endif 
        IF(BuildCalphaGcabsMO)THEN
           IF(associated(CalphaGcabsMO)) call mem_dealloc(CalphaGcabsMO)
@@ -1818,7 +1818,7 @@ contains
        EV2a=lsmpibufferRIF12(22)
        EV3a=lsmpibufferRIF12(23)
        EV4a=lsmpibufferRIF12(24)
-       ECijab=lsmpibufferRIF12(25) 
+       EC1aC2a=lsmpibufferRIF12(25) 
        EV1b=lsmpibufferRIF12(26)
        EV2b=lsmpibufferRIF12(27)
        EV3b=lsmpibufferRIF12(28)
@@ -1837,7 +1837,7 @@ contains
        EVa = EV1a + EV2a + EV3a + EV4a 
        EVb = EV1b + EV2b + EV3b + EV4b
        EVc = EVb
-       E_CCSDF12 = EVa + EVb + EVc + ECijab
+       E_CCSDF12 = EVa + EVb + EVc + EC1aC2a
        F12_correction = E_MP2F12_geminal + E_CCSDF12
     ELSE
        E_CCSDF12 = 0.0E0_realk
@@ -1891,7 +1891,7 @@ contains
        WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV4a      = ', EV4a
        WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV3b      = ', EV3b
        WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EV4b      = ', EV4b
-       WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: ECijab    = ', ECijab
+       WRITE(DECINFO%OUTPUT,'(4X,A,F20.13)')'RI CCSD(2)_/F12 Energy cont: EC1aC2a   = ', EC1aC2a
     ENDIF
 #endif
 
@@ -1940,9 +1940,9 @@ contains
           write(DECinfo%output,'(1X,a,g25.16)')' E21_Viajb_term2: ', EV2a
           write(DECinfo%output,'(1X,a,g25.16)')' E21_Viajb_term3: ', EV3a
           write(DECinfo%output,'(1X,a,g25.16)')' E21_Viajb_term4: ', EV4a
-          write(DECinfo%output,'(1X,a,g25.16)')' E21_Ciajb_term1: ', ECijab
+          write(DECinfo%output,'(1X,a,g25.16)')' E21_Ciajb_term1: ', EC1aC2a
           write(DECinfo%output,'(1X,a)')'----------------------------------------' 
-          write(DECinfo%output,'(1X,a,g25.16)')' sum            : ', EV1a+EV2a+EV3a+EV4a+ECijab
+          write(DECinfo%output,'(1X,a,g25.16)')' sum            : ', EV1a+EV2a+EV3a+EV4a+EC1aC2a
           write(DECinfo%output,'(1X,a)')'----------------------------------------' 
           write(DECinfo%output,'(1X,a,g25.16)')' E21 CCSD Viija_terms '
           write(DECinfo%output,'(1X,a)')'----------------------------------------'
@@ -1962,7 +1962,7 @@ contains
           write(DECinfo%output,'(1X,a)')'----------------------------------------'
           write(DECinfo%output,'(1X,a,g25.16)')'sum            : ', EV1b + EV2b + EV3b + EV4b 
           write(DECinfo%output,'(1X,a)')'----------------------------------------'        
-          write(DECinfo%output,'(1X,a,f20.10)') 'ECijab        : ', ECijab
+          write(DECinfo%output,'(1X,a,f20.10)') 'EC1aC2a       : ', EC1aC2a
           write(DECinfo%output,'(1X,a,g25.16)')'      CCSD(2)_F12 Correction  Summary   ' 
           write(DECinfo%output,'(1X,a)')'----------------------------------------' 
           write(DECinfo%output,'(1X,a,f20.10)') 'E_MP2-F12(geminal)    : ', E_MP2F12_geminal

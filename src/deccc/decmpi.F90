@@ -521,7 +521,7 @@ contains
     call time_start_phase( PHASE_WORK )
   end subroutine mpi_communicate_get_f12_singles_and_doubles
 
-  subroutine mpi_communicate_MyFragment_f12(MyFragment,Taibj,fragcase,dopair)
+  subroutine mpi_communicate_MyFragment_f12(MyFragment,Taibj,fragcase,dopair,Tai)
     implicit none
     !> Fragment under consideration
     type(decfrag),intent(inout) :: MyFragment
@@ -529,8 +529,8 @@ contains
     integer :: fragcase
     !> dopair_occ array
     logical,intent(inout) :: dopair
-
-    real(realk),pointer,intent(in) :: Taibj(:,:,:,:)
+    real(realk),pointer :: Taibj(:,:,:,:)
+    real(realk),pointer,optional :: Tai(:,:)
 
     !local variables
     integer(kind=ls_mpik) :: master
@@ -562,7 +562,9 @@ contains
        call mem_alloc(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot)
        call mem_alloc(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot)   
        call mem_alloc(Taibj,MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS)
-
+       IF(present(Tai))THEN
+          call mem_alloc(Tai,MyFragment%nvirtAOS,MyFragment%noccEOS)
+       ENDIF
     endif
 
     call ls_mpi_buffer(MyFragment%Ccabs,MyFragment%ncabsAO,MyFragment%ncabsMO,master)
@@ -573,7 +575,10 @@ contains
     call ls_mpi_buffer(MyFragment%Frs,MyFragment%ncabsAO,MyFragment%ncabsAO,master)                                             
     call ls_mpi_buffer(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot,master)
     call ls_mpi_buffer(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot,master)     
-    call ls_mpi_buffer(Taibj,MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS,master)
+    call ls_mpi_buffer(Taibj,MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS,master)    
+    IF(present(Tai))THEN
+       call ls_mpi_buffer(Tai,MyFragment%nvirtAOS,MyFragment%noccEOS,master)
+    ENDIF
 
 
     call ls_mpi_buffer(fragcase,master) 
