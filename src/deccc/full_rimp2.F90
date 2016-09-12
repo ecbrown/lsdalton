@@ -24,7 +24,6 @@ use files
   use matrix_module
   use matrix_operations
   use memory_handling
-  use MemoryLeakToolMod
   use BUILDAOBATCH
   use lstiming
   use tensor_interface_module, only: tensor, tensor_convert
@@ -138,7 +137,6 @@ contains
     logical :: RoundRobin2,RoundRobin3,useCalpha2,useCalpha3,FORCEPRINT
     integer(kind=ls_mpik)  :: request1,request2,request5,request6,request7,request8
     integer,pointer :: nbasisauxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
-    integer(KIND=long) :: MaxMemAllocated,MemAllocated
     real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPU1,CPU2,WALL1,WALL2,CPU_MPICOMM,WALL_MPICOMM
     real(realk) :: CPU_MPIWAIT,WALL_MPIWAIT,MemInGBCollected,epsIJ
     logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate,use_bg_buf
@@ -167,10 +165,6 @@ contains
     WALL_MPIWAIT = 0.0E0_realk
     TensorTiling3C = .FALSE.
     NOMOTRANSVIRT = .FALSE.
-    !use Memory leak tool
-    MaxMemAllocated = 0
-    MemAllocated = 0
-    call set_LeakTool_memvar(MaxMemAllocated,MemAllocated)
     TAG = 1411
     TAG1 = 1412
     TAG2 = 1413
@@ -305,7 +299,6 @@ contains
        call mem_dealloc(ABdecomp)
        
        call mem_alloc(EpsOcc,nocc)
-       call mem_leaktool_alloc(EpsOcc,LT_Eps)
        call mem_alloc(oofock,noccfull,noccfull)
        call tensor_convert(MyMolecule%oofock,oofock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
@@ -316,7 +309,6 @@ contains
        !$OMP END PARALLEL DO
        call mem_dealloc(oofock)
        call mem_alloc(EpsVirt,nvirt)
-       call mem_leaktool_alloc(EpsVirt,LT_Eps)
        call mem_alloc(vvfock,nvirt,nvirt)
        call tensor_convert(MyMolecule%vvfock,vvfock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(A) &
@@ -443,17 +435,13 @@ contains
           call mem_dealloc(Calpha)              
        ENDIF
        CALL LSTIMER('RIMP2: EnergyCont ',TS2,TE2,LUPRI,FORCEPRINT)
-       call mem_leaktool_dealloc(EpsOcc,LT_Eps)
        call mem_dealloc(EpsOcc)
-       call mem_leaktool_dealloc(EpsVirt,LT_Eps)
        call mem_dealloc(EpsVirt)
     ENDIF
     IF(MASTER)THEN
        write(lupri,*)  'RIMP2 CORRELATION ENERGY = ', rimp2_energy
        print*,'RIMP2 CORRELATION ENERGY = ', rimp2_energy
     ENDIF
-    write(lupri,*)  'LEAK TOOL STATISTICS IN full_canonical_rimp2'
-    call LeakTools_stat_mem(lupri)
     CALL LSTIMER('RIMP2: Finalize ',TS2,TE2,LUPRI,FORCEPRINT)
     FORCEPRINT = .TRUE.
     CALL LSTIMER('FULL RIMP2 ',TS,TE,DECINFO%OUTPUT,FORCEPRINT)

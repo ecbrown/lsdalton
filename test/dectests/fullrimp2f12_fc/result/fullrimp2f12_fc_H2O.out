@@ -116,13 +116,13 @@
                               | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
                               | o
      Static linking           | OFF
-     Last Git revision        | cfe8a8cdd35310fb9655f378d927795f08269330
+     Last Git revision        | 65a960a55885c18ecb9ef89622fe5367ea03b988
      Git branch               | YangMerge
-     Configuration time       | 2016-09-06 00:05:56.535237
+     Configuration time       | 2016-09-12 17:14:22.784009
   
 
          Start simulation
-     Date and time (Linux)  : Tue Sep  6 00:10:44 2016
+     Date and time (Linux)  : Mon Sep 12 17:21:46 2016
      Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
@@ -250,8 +250,8 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in *INPUT is   0.01 seconds
     >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
     >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
-    >>>  CPU Time used in II_precalc_ScreenMat is   0.29 seconds
-    >>> wall Time used in II_precalc_ScreenMat is   0.30 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.33 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.33 seconds
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
     >>>  CPU Time used in *S is   0.00 seconds
@@ -281,12 +281,12 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     SCF Convergence criteria for gradient norm:  1.00000000E-08
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.05 seconds
-    >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in reg-Jengine is   0.07 seconds
+    >>> wall Time used in reg-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.14 seconds
+    >>> wall Time used in LINK-Kbuild is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     *********************************************************************************** ###
@@ -297,14 +297,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
-    >>> wall Time used in SCF iteration is   0.14 seconds
-    >>>  CPU Time used in reg-Jengine is   0.05 seconds
-    >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.15 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.22 seconds
+    >>> wall Time used in SCF iteration is   0.22 seconds
+    >>>  CPU Time used in reg-Jengine is   0.07 seconds
+    >>> wall Time used in reg-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.14 seconds
+    >>> wall Time used in LINK-Kbuild is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.21 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       2    -75.8113401573   -0.30379843151    0.00      0.00000    0.00    0.0000000    3.040E+00 ###
@@ -312,14 +312,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.15 seconds
-    >>> wall Time used in SCF iteration is   0.14 seconds
-    >>>  CPU Time used in reg-Jengine is   0.05 seconds
-    >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.15 seconds
+    >>>  CPU Time used in SCF iteration is   0.21 seconds
+    >>> wall Time used in SCF iteration is   0.22 seconds
+    >>>  CPU Time used in reg-Jengine is   0.07 seconds
+    >>> wall Time used in reg-Jengine is   0.07 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.16 seconds
+    >>> wall Time used in FCK_FO is   0.16 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       3    -75.9828627904   -0.17152263307   -1.00      0.00000    0.00    0.0000000    1.581E-01 ###
@@ -327,14 +327,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
-    >>> wall Time used in SCF iteration is   0.15 seconds
+    >>>  CPU Time used in SCF iteration is   0.16 seconds
+    >>> wall Time used in SCF iteration is   0.16 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       4    -75.9838968382   -0.00103404780   -1.00      0.00000    0.00    0.0000000    3.151E-02 ###
@@ -342,14 +342,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.15 seconds
     >>> wall Time used in SCF iteration is   0.15 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       5    -75.9839719591   -0.00007512089   -1.00      0.00000    0.00    0.0000000    6.416E-03 ###
@@ -357,14 +357,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
-    >>> wall Time used in SCF iteration is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.15 seconds
+    >>> wall Time used in SCF iteration is   0.15 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       6    -75.9839743939   -0.00000243481   -1.00      0.00000    0.00    0.0000000    1.292E-03 ###
@@ -376,10 +376,10 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in SCF iteration is   0.15 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       7    -75.9839744728   -0.00000007885   -1.00      0.00000    0.00    0.0000000    1.360E-04 ###
@@ -387,14 +387,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
-    >>> wall Time used in SCF iteration is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.15 seconds
+    >>> wall Time used in SCF iteration is   0.15 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       8    -75.9839744737   -0.00000000095   -1.00      0.00000    0.00    0.0000000    1.286E-05 ###
@@ -402,14 +402,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
-    >>> wall Time used in SCF iteration is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.15 seconds
+    >>> wall Time used in SCF iteration is   0.15 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.15 seconds
+    >>> wall Time used in FCK_FO is   0.15 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       9    -75.9839744737   -0.00000000001   -1.00      0.00000    0.00    0.0000000    8.466E-07 ###
@@ -417,14 +417,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.15 seconds
     >>> wall Time used in SCF iteration is   0.15 seconds
     >>>  CPU Time used in reg-Jengine is   0.05 seconds
     >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in FCK_FO is   0.16 seconds
+    >>> wall Time used in FCK_FO is   0.16 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
      10    -75.9839744737   -0.00000000000   -1.00      0.00000    0.00    0.0000000    1.661E-07 ###
@@ -432,14 +432,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
-    >>> wall Time used in SCF iteration is   0.14 seconds
-    >>>  CPU Time used in reg-Jengine is   0.05 seconds
-    >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.16 seconds
+    >>> wall Time used in SCF iteration is   0.16 seconds
+    >>>  CPU Time used in reg-Jengine is   0.06 seconds
+    >>> wall Time used in reg-Jengine is   0.06 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.16 seconds
+    >>> wall Time used in FCK_FO is   0.16 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
      11    -75.9839744737    0.00000000000   -1.00      0.00000    0.00    0.0000000    2.414E-08 ###
@@ -447,20 +447,20 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.14 seconds
-    >>> wall Time used in SCF iteration is   0.14 seconds
-    >>>  CPU Time used in reg-Jengine is   0.05 seconds
-    >>> wall Time used in reg-Jengine is   0.05 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.09 seconds
-    >>> wall Time used in LINK-Kbuild is   0.09 seconds
-    >>>  CPU Time used in FCK_FO is   0.14 seconds
-    >>> wall Time used in FCK_FO is   0.14 seconds
+    >>>  CPU Time used in SCF iteration is   0.16 seconds
+    >>> wall Time used in SCF iteration is   0.16 seconds
+    >>>  CPU Time used in reg-Jengine is   0.06 seconds
+    >>> wall Time used in reg-Jengine is   0.06 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
+    >>> wall Time used in LINK-Kbuild is   0.10 seconds
+    >>>  CPU Time used in FCK_FO is   0.16 seconds
+    >>> wall Time used in FCK_FO is   0.16 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
      12    -75.9839744737    0.00000000000   -1.00      0.00000    0.00    0.0000000    9.207E-10 ###
     SCF converged in     12 iterations
-    >>>  CPU Time used in SCF iterations is   1.73 seconds
-    >>> wall Time used in SCF iterations is   1.74 seconds
+    >>>  CPU Time used in SCF iterations is   1.96 seconds
+    >>> wall Time used in SCF iterations is   1.97 seconds
  
     Total no. of matmuls in SCF optimization:         52
  
@@ -483,8 +483,8 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.764253 au
  
-    >>>  CPU Time used in HL GAP is   0.67 seconds
-    >>> wall Time used in HL GAP is   0.67 seconds
+    >>>  CPU Time used in HL GAP is   0.68 seconds
+    >>> wall Time used in HL GAP is   0.68 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
@@ -553,22 +553,22 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in build_CABS_MO is   0.10 seconds
     >>>  CPU Time used in build_CABS_RI is   0.06 seconds
     >>> wall Time used in build_CABS_RI is   0.06 seconds
-    >>>  CPU Time used in CS15_INPUT-Mole is   0.43 seconds
-    >>> wall Time used in CS15_INPUT-Mole is   0.43 seconds
-    >>>  CPU Time used in NucElec is   0.49 seconds
-    >>> wall Time used in NucElec is   0.49 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.51 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.51 seconds
+    >>>  CPU Time used in NucElec is   0.58 seconds
+    >>> wall Time used in NucElec is   0.58 seconds
     >>>  CPU Time used in Kinetic is   0.02 seconds
     >>> wall Time used in Kinetic is   0.02 seconds
-    >>>  CPU Time used in reg-Jengine is   0.32 seconds
-    >>> wall Time used in reg-Jengine is   0.33 seconds
-    >>>  CPU Time used in CS08_INPUT-Mole is   0.22 seconds
-    >>> wall Time used in CS08_INPUT-Mole is   0.22 seconds
-    >>>  CPU Time used in LINK-Kbuild is   2.48 seconds
-    >>> wall Time used in LINK-Kbuild is   2.49 seconds
-    >>>  CPU Time used in get_F12_mixed_MO_Matrices_real is   3.31 seconds
-    >>> wall Time used in get_F12_mixed_MO_Matrices_real is   3.32 seconds
-    >>>  CPU Time used in DEC: MOL INIT is   3.48 seconds
-    >>> wall Time used in DEC: MOL INIT is   3.50 seconds
+    >>>  CPU Time used in reg-Jengine is   0.34 seconds
+    >>> wall Time used in reg-Jengine is   0.34 seconds
+    >>>  CPU Time used in CS08_INPUT-Mole is   0.26 seconds
+    >>> wall Time used in CS08_INPUT-Mole is   0.26 seconds
+    >>>  CPU Time used in LINK-Kbuild is   2.62 seconds
+    >>> wall Time used in LINK-Kbuild is   2.63 seconds
+    >>>  CPU Time used in get_F12_mixed_MO_Matrices_real is   3.55 seconds
+    >>> wall Time used in get_F12_mixed_MO_Matrices_real is   3.56 seconds
+    >>>  CPU Time used in DEC: MOL INIT is   3.73 seconds
+    >>> wall Time used in DEC: MOL INIT is   3.74 seconds
     Memory set in input to be:    2.000     GB
  
  
@@ -612,33 +612,21 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>> wall Time used in RIMP2: MemCheck is   0.00 seconds
     >>>  CPU Time used in RIMP2: WakeSlaves is   0.00 seconds
     >>> wall Time used in RIMP2: WakeSlaves is   0.00 seconds
-    >>>  CPU Time used in AlphaBeta is   0.24 seconds
-    >>> wall Time used in AlphaBeta is   0.24 seconds
-    >>>  CPU Time used in AlphaCD is   0.22 seconds
-    >>> wall Time used in AlphaCD is   0.22 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.52 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.52 seconds
-    >>>  CPU Time used in RIMP2: EnergyCont is   0.52 seconds
-    >>> wall Time used in RIMP2: EnergyCont is   0.52 seconds
+    >>>  CPU Time used in AlphaBeta is   0.25 seconds
+    >>> wall Time used in AlphaBeta is   0.25 seconds
+    >>>  CPU Time used in AlphaCD is   0.25 seconds
+    >>> wall Time used in AlphaCD is   0.25 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.55 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.56 seconds
+    >>>  CPU Time used in RIMP2: Calpha is   0.55 seconds
+    >>> wall Time used in RIMP2: Calpha is   0.56 seconds
+    >>>  CPU Time used in RIMP2: EnergyCont is   0.01 seconds
+    >>> wall Time used in RIMP2: EnergyCont is   0.01 seconds
  RIMP2 CORRELATION ENERGY =  -0.127813659195344     
- LEAK TOOL STATISTICS IN full_canonical_rimp2
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-            LeakTool Memory statistics          
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                         96.000 Byte
-  Max allocated memory, real(realk)                   96.000 Byte
-  Max allocated memory, integer                        0.000 Byte
-  Max allocated memory, logical                        0.000 Byte
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
     >>>  CPU Time used in RIMP2: Finalize is   0.00 seconds
     >>> wall Time used in RIMP2: Finalize is   0.00 seconds
-    >>>  CPU Time used in FULL RIMP2 is   0.52 seconds
-    >>> wall Time used in FULL RIMP2 is   0.52 seconds
+    >>>  CPU Time used in FULL RIMP2 is   0.56 seconds
+    >>> wall Time used in FULL RIMP2 is   0.56 seconds
   
 
  ================================================ 
@@ -657,44 +645,44 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     ncore:            1
     >>>  CPU Time used in FULLRIMP2 F12:Init is   0.00 seconds
     >>> wall Time used in FULLRIMP2 F12:Init is   0.00 seconds
-    >>>  CPU Time used in AlphaBeta is   0.31 seconds
-    >>> wall Time used in AlphaBeta is   0.31 seconds
-    >>>  CPU Time used in CS08_INPUT-Mole is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.32 seconds
+    >>> wall Time used in AlphaBeta is   0.33 seconds
+    >>>  CPU Time used in CS08_INPUT-Mole is   0.04 seconds
     >>> wall Time used in CS08_INPUT-Mole is   0.04 seconds
-    >>>  CPU Time used in AlphaCD is   0.43 seconds
-    >>> wall Time used in AlphaCD is   0.43 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.79 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.80 seconds
-    >>>  CPU Time used in FULLRIMP2 F12:CalphaF is   0.79 seconds
-    >>> wall Time used in FULLRIMP2 F12:CalphaF is   0.80 seconds
+    >>>  CPU Time used in AlphaCD is   0.46 seconds
+    >>> wall Time used in AlphaCD is   0.46 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.84 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.84 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:CalphaF is   0.84 seconds
+    >>> wall Time used in FULLRIMP2 F12:CalphaF is   0.84 seconds
     >>>  CPU Time used in FULLRIMP2 F12:EV1 is   0.00 seconds
     >>> wall Time used in FULLRIMP2 F12:EV1 is   0.00 seconds
     RIMP2F12 Energy contribution: E(V1,RI) =     -3.6175111120557
-    >>>  CPU Time used in AlphaBeta is   0.27 seconds
-    >>> wall Time used in AlphaBeta is   0.27 seconds
-    >>>  CPU Time used in CS08_INPUT-Mole is   0.33 seconds
-    >>> wall Time used in CS08_INPUT-Mole is   0.33 seconds
-    >>>  CPU Time used in AlphaCD is   2.07 seconds
-    >>> wall Time used in AlphaCD is   2.08 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   2.39 seconds
-    >>> wall Time used in Build_CalphaMO2 is   2.40 seconds
-    >>>  CPU Time used in FULLRIMP2 F12:CalphaXcabsAO is   2.39 seconds
-    >>> wall Time used in FULLRIMP2 F12:CalphaXcabsAO is   2.40 seconds
-    >>>  CPU Time used in FULLRIMP2 F12:B2B3 is   0.02 seconds
-    >>> wall Time used in FULLRIMP2 F12:B2B3 is   0.02 seconds
+    >>>  CPU Time used in AlphaBeta is   0.40 seconds
+    >>> wall Time used in AlphaBeta is   0.40 seconds
+    >>>  CPU Time used in CS08_INPUT-Mole is   0.52 seconds
+    >>> wall Time used in CS08_INPUT-Mole is   0.52 seconds
+    >>>  CPU Time used in AlphaCD is   3.16 seconds
+    >>> wall Time used in AlphaCD is   3.17 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   3.65 seconds
+    >>> wall Time used in Build_CalphaMO2 is   3.66 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:CalphaXcabsAO is   3.65 seconds
+    >>> wall Time used in FULLRIMP2 F12:CalphaXcabsAO is   3.66 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:B2B3 is   0.03 seconds
+    >>> wall Time used in FULLRIMP2 F12:B2B3 is   0.03 seconds
     RIMP2F12 Energy contribution: E(B2,RI) =      0.1164845888435
     RIMP2F12 Energy contribution: E(B3,RI) =      0.0578722560997
     >>>  CPU Time used in FULLRIMP2 F12:EX1 is   0.00 seconds
     >>> wall Time used in FULLRIMP2 F12:EX1 is   0.00 seconds
     RIMP2F12 Energy contribution: E(X1,RI) =      0.3704149528634
-    >>>  CPU Time used in AlphaBeta is   0.25 seconds
-    >>> wall Time used in AlphaBeta is   0.25 seconds
-    >>>  CPU Time used in AlphaCD is   1.37 seconds
-    >>> wall Time used in AlphaCD is   1.37 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   1.67 seconds
-    >>> wall Time used in Build_CalphaMO2 is   1.67 seconds
-    >>>  CPU Time used in FULLRIMP2 F12:CalphaGcabsAO is   1.67 seconds
-    >>> wall Time used in FULLRIMP2 F12:CalphaGcabsAO is   1.67 seconds
+    >>>  CPU Time used in AlphaBeta is   0.39 seconds
+    >>> wall Time used in AlphaBeta is   0.39 seconds
+    >>>  CPU Time used in AlphaCD is   2.06 seconds
+    >>> wall Time used in AlphaCD is   2.07 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.54 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.55 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:CalphaGcabsAO is   2.54 seconds
+    >>> wall Time used in FULLRIMP2 F12:CalphaGcabsAO is   2.55 seconds
     >>>  CPU Time used in FULLRIMP2 F12:B4 is   0.01 seconds
     >>> wall Time used in FULLRIMP2 F12:B4 is   0.01 seconds
     RIMP2F12 Energy contribution: E(B4,RI) =     -0.4722260050186
@@ -714,43 +702,45 @@ The F12 Geminal exponent for the Regular Basis =     1.0
     >>>  CPU Time used in FULLRIMP2 F12:B9 is   0.00 seconds
     >>> wall Time used in FULLRIMP2 F12:B9 is   0.00 seconds
     RIMP2F12 Energy contribution: E(B9,RI) =     -0.0020058820335
-    >>>  CPU Time used in FULLRIMP2 F12:E_21C is   0.07 seconds
-    >>> wall Time used in FULLRIMP2 F12:E_21C is   0.07 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:E_21C is   0.00 seconds
+    >>> wall Time used in FULLRIMP2 F12:E_21C is   0.00 seconds
     RIMP2F12 Energy contribution: E(CC,RI) =     -0.0001570636413
-    >>>  CPU Time used in AlphaBeta is   0.23 seconds
-    >>> wall Time used in AlphaBeta is   0.23 seconds
-    >>>  CPU Time used in AlphaCD is   1.17 seconds
-    >>> wall Time used in AlphaCD is   1.18 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   1.46 seconds
-    >>> wall Time used in Build_CalphaMO2 is   1.46 seconds
-    >>>  CPU Time used in FULLRIMP2 F12:CalphaRcabsMO is   1.46 seconds
-    >>> wall Time used in FULLRIMP2 F12:CalphaRcabsMO is   1.46 seconds
+    >>>  CPU Time used in AlphaBeta is   0.36 seconds
+    >>> wall Time used in AlphaBeta is   0.36 seconds
+    >>>  CPU Time used in AlphaCD is   1.77 seconds
+    >>> wall Time used in AlphaCD is   1.77 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   2.21 seconds
+    >>> wall Time used in Build_CalphaMO2 is   2.22 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:CalphaRcabsMO is   2.21 seconds
+    >>> wall Time used in FULLRIMP2 F12:CalphaRcabsMO is   2.22 seconds
     >>>  CPU Time used in FULLRIMP2 F12:EV3V4 is   0.00 seconds
     >>> wall Time used in FULLRIMP2 F12:EV3V4 is   0.00 seconds
     RIMP2F12 Energy contribution: E(V3,RI) =      0.0459599380107
     RIMP2F12 Energy contribution: E(V4,RI) =      0.1193026049796
-    >>>  CPU Time used in FULLRIMP2 F12:EC1C2 is   0.06 seconds
-    >>> wall Time used in FULLRIMP2 F12:EC1C2 is   0.06 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:EC1C2 is   0.00 seconds
+    >>> wall Time used in FULLRIMP2 F12:EC1C2 is   0.00 seconds
     RIMP2F12 Energy contribution: E(C1C2,RI) =      0.0045909530866
     >>>  CPU Time used in FULLRIMP2 F12:V2 is   0.00 seconds
     >>> wall Time used in FULLRIMP2 F12:V2 is   0.00 seconds
     RIMP2F12 Energy contribution: E(V2,RI) =      3.1135360957891
+    >>>  CPU Time used in FULLRIMP2 F12:X2 is   0.00 seconds
+    >>> wall Time used in FULLRIMP2 F12:X2 is   0.00 seconds
     RIMP2F12 Energy contribution: E(X2,RI) =     -0.3234001026333
     >>>  CPU Time used in FULLRIMP2 F12:B6 is   0.00 seconds
     >>> wall Time used in FULLRIMP2 F12:B6 is   0.00 seconds
     RIMP2F12 Energy contribution: E(B6,RI) =      0.0134246970553
-    >>>  CPU Time used in AlphaCD is   0.39 seconds
-    >>> wall Time used in AlphaCD is   0.40 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.40 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.40 seconds
-    >>>  CPU Time used in FULLRIMP2 F12:CalphaD is   0.40 seconds
-    >>> wall Time used in FULLRIMP2 F12:CalphaD is   0.40 seconds
-    >>>  CPU Time used in AlphaBeta is   0.29 seconds
-    >>> wall Time used in AlphaBeta is   0.29 seconds
-    >>>  CPU Time used in Build_RobustERImatU is   0.29 seconds
-    >>> wall Time used in Build_RobustERImatU is   0.30 seconds
-    >>>  CPU Time used in FULLRIMP2 F12:B1 is   0.30 seconds
-    >>> wall Time used in FULLRIMP2 F12:B1 is   0.30 seconds
+    >>>  CPU Time used in AlphaCD is   0.62 seconds
+    >>> wall Time used in AlphaCD is   0.63 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.63 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.63 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:CalphaD is   0.63 seconds
+    >>> wall Time used in FULLRIMP2 F12:CalphaD is   0.63 seconds
+    >>>  CPU Time used in AlphaBeta is   0.42 seconds
+    >>> wall Time used in AlphaBeta is   0.42 seconds
+    >>>  CPU Time used in Build_RobustERImatU is   0.44 seconds
+    >>> wall Time used in Build_RobustERImatU is   0.44 seconds
+    >>>  CPU Time used in FULLRIMP2 F12:B1 is   0.44 seconds
+    >>> wall Time used in FULLRIMP2 F12:B1 is   0.44 seconds
     RIMP2F12 Energy contribution: E(B1,RI) =      0.2347898570586
  ----------------------------------------
   E21 V term                             
@@ -778,14 +768,14 @@ The F12 Geminal exponent for the Regular Basis =     1.0
   E23_B_term1:       0.2347898570586390    
   E23_B_term2:       0.1164845888434663    
   E23_B_term3:       0.5787225609965491E-01
-  E23_B_term4:      -0.4722260050186000    
+  E23_B_term4:      -0.4722260050186002    
   E23_B_term5:       0.1785255985636031    
   E23_B_term6:       0.1342469705531932E-01
   E23_B_term7:      -0.1602615351375239E-01
   E23_B_term8:       0.3211315999187851E-01
   E23_B_term9:      -0.2005882033478304E-02
  ----------------------------------------
-  E23_Bsum:          0.1429521170467304    
+  E23_Bsum:          0.1429521170467302    
  ----------------------------------------------------------------
    RIMP2-F12 ENERGY CONTRIBUTIONS                                
  ----------------------------------------------------------------
@@ -793,10 +783,10 @@ The F12 Geminal exponent for the Regular Basis =     1.0
   MP2-F12 GEMINAL CORRECTION      =        -0.1700562673
   TOTAL F12 CORRECTION            =        -0.1656223779
   F12 CORRECTED ENERGY            =        -0.2934360371
-    >>>  CPU Time used in FULL F12 CONTRIBUTION is   7.18 seconds
-    >>> wall Time used in FULL F12 CONTRIBUTION is   7.20 seconds
+    >>>  CPU Time used in FULL F12 CONTRIBUTION is  10.36 seconds
+    >>> wall Time used in FULL F12 CONTRIBUTION is  10.41 seconds
     >>>  CPU Time used in NucElec is   0.01 seconds
-    >>> wall Time used in NucElec is   0.01 seconds
+    >>> wall Time used in NucElec is   0.02 seconds
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
  
@@ -824,12 +814,12 @@ The F12 Geminal exponent for the Regular Basis =     1.0
  
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :         7.72200     s
-    Total Wall time used in CC           :         7.74900     s
+    Total CPU  time used in CC           :         10.9530     s
+    Total Wall time used in CC           :         10.9980     s
     ------------------------------------------------------
 
  
-    Job finished   : Date: 06/09/2016   Time: 00:10:58
+    Job finished   : Date: 12/09/2016   Time: 17:22:03
  
  
 
@@ -877,42 +867,42 @@ The F12 Geminal exponent for the Regular Basis =     1.0
       Matrix Operation   # calls          CPU Time         Wall Time
       ===============================================================
    L3 mat_set_from_full       16            0.0000            0.0000
-   L3 mat_to_full             17            0.0000            0.0010
-   L3 mat_trans               55            0.0000            0.0020
-   L3 mat_assign             295            0.0000            0.0000
+   L3 mat_to_full             17            0.0010            0.0000
+   L3 mat_trans               55            0.0000            0.0000
+   L3 mat_assign             295            0.0000            0.0010
    L3 mat_copy                20            0.0000            0.0000
-   L3 mat_mul                176            0.0020            0.0010
+   L3 mat_mul                176            0.0000            0.0010
    L3 mat_add                 87            0.0000            0.0000
    L3 mat_daxpy              286            0.0000            0.0000
    L3 mat_dotproduct         222            0.0000            0.0000
-   L3 mat_sqnorm2            103            0.0000            0.0010
-   L3 mat_diag_f              16            0.0000            0.0020
+   L3 mat_sqnorm2            103            0.0000            0.0000
+   L3 mat_diag_f              16            0.0020            0.0060
    L3 mat_retrieve_block       2            0.0000            0.0000
-   L3 mat_zero                91            0.0020            0.0000
+   L3 mat_zero                91            0.0000            0.0000
    L3 mat_density_from_o      12            0.0000            0.0000
    L3 mat_scal_dia_vec         2            0.0000            0.0000
-   L3 mat_hdiv               150            0.0000            0.0010
-   L3 mat_section              3            0.0000            0.0000
-   L3 mat_dsyev                1            0.0000            0.0010
+   L3 mat_hdiv               150            0.0000            0.0000
+   L3 mat_section              3            0.0010            0.0000
+   L3 mat_dsyev                1            0.0000            0.0000
    L3 mat_identity             5            0.0000            0.0000
    L3 mat_write_to_disk       14            0.0000            0.0000
       ==============================================================
-   L3 TOTAL MAT                             0.0040            0.0070
+   L3 TOTAL MAT                             0.0030            0.0080
       ==============================================================
-   L3     II_get_overlap       1            0.0020            0.0030
-   L3     II_get_kinetic       3            0.0210            0.0200
-   L3   II_get_nucel_mat       3            0.5110            0.5110
-   L3 II_precalc_ScreenM       1            0.2950            0.2950
+   L3     II_get_overlap       1            0.0030            0.0030
+   L3     II_get_kinetic       3            0.0230            0.0240
+   L3   II_get_nucel_mat       3            0.6000            0.6030
+   L3 II_precalc_ScreenM       1            0.3310            0.3320
    L3      II_get_nucpot       2            0.0000            0.0000
-   L3 II_GET_EXCHANGE_MA      14            3.6290            3.6450
-   L3 II_get_coulomb_mat      14            0.9440            0.9470
-   L3           homolumo       1            0.6670            0.6690
+   L3 II_GET_EXCHANGE_MA      14            3.9140            3.9270
+   L3 II_get_coulomb_mat      14            1.0480            1.0510
+   L3           homolumo       1            0.6820            0.6840
       ==============================================================
-   L3 TOTAL INTEGRAL                        6.0700            6.0920
+   L3 TOTAL INTEGRAL                        6.6030            6.6240
       ==============================================================
-    >>>  CPU Time used in LSDALTON is  13.97 seconds
-    >>> wall Time used in LSDALTON is  14.02 seconds
+    >>>  CPU Time used in LSDALTON is  17.73 seconds
+    >>> wall Time used in LSDALTON is  17.81 seconds
 
     End simulation
-     Date and time (Linux)  : Tue Sep  6 00:10:58 2016
+     Date and time (Linux)  : Mon Sep 12 17:22:03 2016
      Host name              : localhost.localdomain                   
