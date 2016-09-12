@@ -12,13 +12,15 @@ module f12ri_energycontraction_module
   private
 
   public :: F12RIUTILCoef1112,F12RIUTILCoef1232,&
-       & F12RIUTILCoef1234, &
-       & extractSub3dim, F12RIUTILSingle,F12RIUTILSingle2,&
+       & F12RIUTILCoef1234, extractSub3dimAOS2EOS, &
+       & extractSub3dim, extractSub3dimSpecial,&
+       & F12RIUTILSingle,F12RIUTILSingle2,&
        & F12UTIL_B2B3, F12RIUTIL_CCSDF12_V1b,&
        & F12RIUTIL_CCSDF12_V1a, F12RIUTIL_CCSDF12_V2a,&
        & F12RIUTIL_CCSDF12_V2b, F12RIUTIL_CCSDF12_V3aV4a,&
        & F12RIUTIL_CCSDF12_V3bV4b, F12RIUTIL_CCSDF12_C1aC2a,&
-       & F12RIUTIL_MP2F12_C1C2, F12RIUTIL_MP2F12_C3
+       & F12RIUTIL_MP2F12_C1C2_canonical, F12RIUTIL_MP2F12_C3,&
+       & F12RIUTIL_MP2F12_C1C2_dec
   
 !,contractcoeff1112v2
 
@@ -1251,6 +1253,9 @@ contains
     EJK = -1.0E0_realk*(ED + 7.0E0_realk/16.0E0_realk*EJ + 1.0E0_realk/16.0E0_realk*EK) 
   end subroutine CONTRACTCOEFF1232MPI
 
+  !> \brief extract part of 3 dim array into another 3 dim array
+  !> \author Thomas Kjaergaard
+  !> \date Sep 2016
   subroutine extractSub3dim(CalphaG,nG1,nG2,nG3,CalphaOut,nO1,nO2,nO3,&
        & st1,e1,st2,e2,st3,e3)
     implicit none
@@ -1287,6 +1292,70 @@ contains
     ENDIF
 
   end subroutine extractSub3dim
+
+  !> \brief extract part of 3 dim array into another 3 dim array
+  !> \author Thomas Kjaergaard
+  !> \date Sep 2016
+  subroutine extractSub3dimAOS2EOS(CalphaG,nG1,nG2,CalphaOut,nO1,nO2,&
+       & st1,e1,st2,e2,idxo,noccEOS,noccAOS)
+    implicit none
+    integer,intent(in) :: nG1,nG2,nO1,nO2,st1,e1,st2,e2,noccEOS,noccAOS
+    integer,intent(in) :: idxo(noccEOS)
+    real(realk),intent(in) :: CalphaG(nG1*nG2*noccAOS)
+    real(realk),intent(inout) :: CalphaOut(nO1*nO2*noccEOS)
+    !local variables
+    integer :: J,K,OFFO,OFFG,Kx
+    IF(e1.EQ.nG1)THEN
+       IF(st2.EQ.1)THEN
+          DO K=1,nocceos
+             Kx = idxo(K)
+             OFFG=1+(Kx-1)*nG1*nG2  !AOS index
+             OFFO=1+(K-1)*nO1*nO2 !EOS index
+             CALL DCOPY(nG1*e2,CalphaG(OFFG),1,CalphaOut(OFFO),1)
+          ENDDO
+       ELSE
+          DO K=1,nocceos
+             Kx = idxo(K)
+             DO J=st2,e2
+                OFFG=1+(J-1)*nG1+(Kx-1)*nG1*nG2     !AOS index
+                OFFO=1+(J-st2)*nO1+(K-1)*nO1*nO2  !EOS index
+                CALL DCOPY(nG1,CalphaG(OFFG),1,CalphaOut(OFFO),1)
+             ENDDO
+          ENDDO
+       ENDIF
+    ELSE
+       call lsquit('extractSub3dimAOS2EOS option2 not tested',-1)
+    ENDIF
+
+  end subroutine extractSub3dimAOS2EOS
+
+  !> \brief extract part of 3 dim array into another 3 dim array
+  !> \author Thomas Kjaergaard
+  !> \date Sep 2016
+  subroutine extractSub3dimSpecial(CalphaR,nBA,nocvAOS,noccEOS,CalphaTmp,&
+       & idxo,offset)
+    implicit none
+    integer,intent(in) :: nBA,nocvAOS,noccEOS,offset
+    integer,intent(in) :: idxo(noccEOS)
+!    real(realk),intent(in) :: CalphaR(nBA,nocvAOS,noccEOS)
+!    real(realk),intent(inout) :: CalphaTmp(nBA,noccEOS,noccEOS)
+    real(realk),intent(in) :: CalphaR(nBA*nocvAOS*noccEOS)
+    real(realk),intent(inout) :: CalphaTmp(nBA*noccEOS*noccEOS)
+    !local 
+    integer :: I,J,Jx,OFFR,OFFO,A
+    DO I=1,noccEOS
+       DO J=1,noccEOS
+          Jx = idxo(J)
+          OFFR=1+(offset+Jx-1)*NBA+(I-1)*NBA*nocvAOS 
+          OFFO=1+(J-1)*NBA+(I-1)*NBA*noccEOS           
+          CALL DCOPY(NBA,CalphaR(OFFR),1,CalphaTmp(OFFO),1)
+!          DO A=1,NBA
+!             CalphaTmp(A,J,I) = CalphaR(A,offset+Jx,I)
+!          ENDDO
+       ENDDO
+    ENDDO
+  end subroutine extractSub3dimSpecial
+  
 
 !CCSD routines
 
@@ -2092,12 +2161,58 @@ subroutine F12RIUTIL_CCSDF12_V3bV4bSerial(nBA,nBA2,offset,nocc,nvirt,nocv,noccfu
 
  end subroutine F12RIUTIL_CCSDF12_C1aC2a
 
+ !> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
+ !> See Eqs. (A1)-(A2) in the DEC-CCSD(2)_/F12 paper
+ !>
+ !> \author Yang Min Wang
+ !> \date May 2016
+ subroutine F12RIUTIL_MP2F12_C1C2_dec(nBA,nocc,nvirt, &
+      & CalphaV,CalphaD,Taibj,EJK,Kval,noccpair,dopair_occ)
+   implicit none
+   integer,intent(in)        :: nBA,nocc,nvirt
+   real(realk),intent(in)    :: CalphaV(nBA,nvirt,nocc)
+   real(realk),intent(in)    :: CalphaD(nBA,nvirt,nocc)
+   real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+   real(realk),intent(inout) :: EJK
+   integer,intent(in)        :: noccpair
+   integer,intent(in)        :: KVAL(3,noccpair)
+   logical,intent(in)        :: dopair_occ(nocc,nocc)
+   ! local variables
+   integer :: b,j,i,a,alpha,ij
+   real(realk) :: tmpR,tmpG,EJ,EK
+   EJ =  0.0E0_realk
+   EK =  0.0E0_realk
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(b,a,i,j,alpha,&
+   !$OMP tmpR,tmpG) SHARED(nBA,nocc,nvirt,CalphaV,CalphaD,Taibj,&
+   !$OMP kval,noccpair) REDUCTION(+:EJ,EK)
+   DO b=1,nvirt
+      DO ij=1,noccpair
+         i=KVAL(1,ij)
+         j=KVAL(2,ij)
+!FIXME make this with DGEMMS
+         DO a=1,nvirt 
+            tmpR = 0.0E0_realk
+            tmpG = 0.0E0_realk
+            DO alpha = 1,NBA
+               tmpR=tmpR + CalphaV(alpha,a,i)*CalphaD(alpha,b,j) + CalphaV(alpha,b,j)*CalphaD(alpha,a,i)
+               tmpG=tmpG + CalphaV(alpha,a,j)*CalphaD(alpha,b,i) + CalphaV(alpha,b,i)*CalphaD(alpha,a,j)
+            ENDDO
+            EJ = EJ + KVAL(3,ij)*tmpR*Taibj(a,i,b,j)
+            EK = EK + KVAL(3,ij)*tmpG*Taibj(a,i,b,j)
+         ENDDO
+      ENDDO
+   ENDDO
+   !$OMP END PARALLEL DO
+   EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK 
+
+ end subroutine F12RIUTIL_MP2F12_C1C2_dec
+
 !> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
 !> See Eqs. (A3) and (A4) in the DEC-RIMP2-F12 paper
 !>
 !> \author Yang Min Wang
 !> \date May 2016
-subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
+subroutine F12RIUTIL_MP2F12_C1C2_canonical(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
      & CalphaR,Energy,EpsOcc,EpsVirt,SlavesAwake,use_bg_buf,numnodes,&
      & nAuxMPI,mynum,Kval,noccpair) 
    implicit none 
@@ -2157,7 +2272,7 @@ subroutine F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
       call F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
            & CalphaR,NBA,Energy,EpsOcc,EpsVirt,Kval,noccpair) 
    ENDIF
- end subroutine F12RIUTIL_MP2F12_C1C2
+ end subroutine F12RIUTIL_MP2F12_C1C2_CANONICAL
 
 !> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
 !> See Eqs. (A3) and (A4) in the DEC-RIMP2-F12 paper

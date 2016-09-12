@@ -175,8 +175,11 @@ contains
     lsmpibufferRIF12=0.0E0_realk
 #endif
     if(MyMolecule%mem_distributed)then
-       call lsquit("ERROR(full_canonical_rimp2_f12): does not work with PDM type fullmolecule",-1)
+       call lsquit("ERROR(full_ri_f12_contribution): does not work with PDM type fullmolecule",-1)
     endif
+    IF(.NOT.DECinfo%use_canonical)then
+       call lsquit("full_ri_f12_contribution requires canonical orbitals",-1)
+    ENDIF
     NOMOTRANSVIRT = .FALSE.
     DoCCSD = present(ccsd_Taibj)
     do1122 = .FALSE.
@@ -1207,6 +1210,7 @@ contains
           !=  C1 and C2:  Eq. A3 and A4 in JCP 144, 204112              =
           !=  This term is not needed for CCSD                          =
           !=  This term requires doubles amplitudes                     = 
+          !=  This term assumes canonical orbitals
           !==============================================================
           ! Using Laplace transform this should be done like
           ! Caibj = (Gcibj*Fac + Gcjai*Fcb)*Taibj 
@@ -1236,7 +1240,7 @@ contains
           nsize = nBA*nvirt*nocc
           call mem_alloc(CalphaTmp2,nsize)
           call extractSub3dim(CalphaG,nBA,nocv,nocc,CalphaTmp2,nBA,nvirt,nocc,1,NBA,noccfull+1,nocv,1,nocc)
-          call F12RIUTIL_MP2F12_C1C2(offset,nBA,nocc,nvirt,CalphaTmp2,&
+          call F12RIUTIL_MP2F12_C1C2_canonical(offset,nBA,nocc,nvirt,CalphaTmp2,&
                & CalphaT,CalphaTmp,EC1C2,EpsOcc,EpsVirt,wakeslaves,&
                & use_bg_buf,numnodesstd,nAuxMPI,mynum,Kval,noccpair)
           call mem_dealloc(CalphaTmp2)
