@@ -9,6 +9,9 @@ module f12ri_energycontraction_module
 #endif
   use memory_handling
 
+!DEC DEPENDENCISE
+  use ri_util_module
+
   private
 
   public :: F12RIUTILCoef1112,F12RIUTILCoef1232,&
@@ -20,7 +23,7 @@ module f12ri_energycontraction_module
        & F12RIUTIL_CCSDF12_V2b, F12RIUTIL_CCSDF12_V3aV4a,&
        & F12RIUTIL_CCSDF12_V3bV4b, F12RIUTIL_CCSDF12_C1aC2a,&
        & F12RIUTIL_MP2F12_C1C2_canonical, F12RIUTIL_MP2F12_C3,&
-       & F12RIUTIL_MP2F12_C1C2_dec
+       & F12RIUTIL_MP2F12_C1C2_dec, BuildF12RtildeCoef
   
 !,contractcoeff1112v2
 
@@ -2527,5 +2530,97 @@ subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    call mem_TurnOffThread_Memory()
    E = TMP/32.0E0_realk   
  end subroutine F12RIUTIL_MP2F12_C3Serial
+
+  !Build the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
+  subroutine BuildF12RtildeCoef(Umat,nAux,CalphaTmp,NBA,ndim2,CalphaD,wakeslaves,&
+       & TensorTiling3C,numnodesstd,mynum,numnodes,nAuxMPI,use_bg_buf)
+    implicit none
+    integer,intent(in) :: nAux,NBA,ndim2,numnodesstd,mynum
+    integer,intent(in) :: nAuxMPI(numnodesstd)
+    real(realk),intent(in) :: Umat(nAux*nAux) 
+    real(realk),intent(inout) :: CalphaTmp(NBA*ndim2) !MPI bcast 
+    real(realk),intent(inout) :: CalphaD(NBA*ndim2) 
+    logical,intent(in) :: wakeslaves,TensorTiling3C,use_bg_buf
+    integer(kind=ls_mpik),intent(in) :: numnodes
+#ifdef VAR_MPI
+    !local variables 
+    integer(kind=ls_mpik) :: node,nbuf1
+    integer :: inode,NBA2,AuxMPIstartMPI,iAuxMPIextraMPI,AuxMPIstartMy,iAuxMPIextraMy,M,N,K
+    integer(kind=8) :: nsize
+    real(realk) :: factor
+    real(realk),pointer :: UmatTmp(:,:),CalphaMPI(:)
+
+    M = NBA          !rows of Output Matrix
+    N = ndim2    !columns of Output Matrix
+    !We need to do:
+    !CalphaD(NBA,nocc,nocc) = -0.5*CalphaD(NBA,nocc,nocc) + Loop_NBA2 Umat(NBA,NBA2)*CalphaR(NBA2,nocc,nocc)
+    !Where NBA is the Auxiliary assigned to this node, while NBA2 can be assigned to another node
+    IF(wakeslaves)THEN
+       IF(TensorTiling3C)THEN
+          call lsquit('TensorTiling3C not implemented',-1)
+       ELSE
+          call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,mynum,&
+               & AuxMPIstartMy,iAuxMPIextraMy)
+       ENDIF
+       DO inode = 1,numnodes
+          nbuf1 = nAuxMPI(inode)
+          NBA2  = nAuxMPI(inode)
+          nsize = nbuf1*ndim2 !ndim2 = nocc*nocc
+          IF(inode.EQ.1)THEN
+             factor = -0.5E0_realk
+          ELSE
+             factor = 1.0E0_realk
+          ENDIF
+          IF(TensorTiling3C)THEN
+             call lsquit('TensorTiling3C not implemented',-1)
+          ELSE
+             call BuildnAuxMPIUsedRIinfo(nAux,numnodesstd,inode-1,&
+                  & AuxMPIstartMPI,iAuxMPIextraMPI)
+          ENDIF
+          IF(use_bg_buf)THEN
+             call mem_pseudo_alloc(UmatTmp,NBA*i8,NBA2*i8)
+          ELSE
+             call mem_alloc(UmatTmp,NBA,NBA2)
+          ENDIF
+          Call BuilDUmatTmpRIF12(Umat,nAux,UmatTmp,NBA,NBA2,AuxMPIstartMy,iAuxMPIextraMy,&
+               & AuxMPIstartMPI,iAuxMPIextraMPI)
+          IF(mynum.EQ.inode-1)THEN
+             !I Bcast My Own CalphaTmp
+             node = mynum
+             call ls_mpibcast(CalphaTmp,nsize,node,infpar%lg_comm)
+             K = NBA          !summation dimension
+             call dgemm('N','N',M,N,K,1.0E0_realk,UmatTmp,M,CalphaTmp,K,factor,CalphaD,M)
+          ELSE
+             node = inode-1
+             !recieve
+             IF(use_bg_buf)THEN
+                call mem_pseudo_alloc(CalphaMPI,nsize)
+             ELSE
+                call mem_alloc(CalphaMPI,nsize)
+             ENDIF
+             call ls_mpibcast(CalphaMPI,nsize,node,infpar%lg_comm)
+             K = NBA2          !summation dimension
+             call dgemm('N','N',M,N,K,1.0E0_realk,UmatTmp,M,CalphaMPI,K,factor,CalphaD,M)
+             IF(use_bg_buf)THEN
+                call mem_pseudo_dealloc(CalphaMPI)
+             ELSE
+                call mem_dealloc(CalphaMPI)
+             ENDIF
+          ENDIF
+          IF(use_bg_buf)THEN
+             call mem_pseudo_dealloc(UmatTmp)
+          ELSE
+             call mem_dealloc(UmatTmp)
+          ENDIF
+       ENDDO
+    ELSE
+       M = NBA          !rows of Output Matrix
+       K = NBA          !summation dimension
+       N = ndim2        !columns of Output Matrix
+       !CalphaD(NBA,nocc,nocc) = -0.5*Umat(NBA,NBA)*CalphaR(NBA,nocc,nocc)+CalphaD(NBA,nocc,nocc)
+       call dgemm('N','N',M,N,K,1.0E0_realk,Umat,M,CalphaTmp,K,-0.5E0_realk,CalphaD,M)
+    ENDIF
+#endif
+  end subroutine BuildF12RtildeCoef
 
 end module f12ri_energycontraction_module

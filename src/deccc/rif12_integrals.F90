@@ -230,6 +230,8 @@ contains
     logical :: SavesameMol(4,4),TensorTiling3C,DoCCSD,NOMOTRANSVIRT
 #ifdef VAR_MPI
     real(realk) :: lsmpibufferRIF12(34)
+    integer :: inode,nbuf1
+
     lsmpibufferRIF12=0.0E0_realk
 #endif
     do1122=.FALSE.
