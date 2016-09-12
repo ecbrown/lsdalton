@@ -2507,11 +2507,11 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
 
          ! YANG MODIFY RHS FOR F12 HERE !
 
-         h => tensor_get_data_ptr(RHS(2))
-         t2p(1:nv,1:no,1:nv,1:no) => h
-
-         h => tensor_get_data_ptr(RHS(1))
-         t1p(1:nv,1:no) => h
+!         h => tensor_get_data_ptr(RHS(2))
+!         t2p(1:nv,1:no,1:nv,1:no) => h
+!
+!         h => tensor_get_data_ptr(RHS(1))
+!         t1p(1:nv,1:no) => h
 
          print *, "MODIFY RHS FOR F12 HERE !!!!!!!!"
          if(DECinfo%IterF12A) then
