@@ -203,8 +203,8 @@ contains
     !> Number of Auxilliary Basis functions
     integer :: NBA, NBA2
     !> MPI related variables
-    integer(kind=ls_mpik) :: node
-    integer :: mynum,numnodes
+    integer(kind=ls_mpik) :: node,numnodes
+    integer :: mynum
     logical :: wakeslaves, master
     !> Indexing
     integer :: nAtoms,naux,natomsAux,MinAuxBatch 
@@ -561,7 +561,7 @@ contains
        !Unique; CalphaF(noccEOS,noccEOS)
        call Build_CalphaMO2(MyFragment%MyLsitem,master,nbasis,nbasis,nAux,LUPRI,&
             & FORCEPRINTRI,wakeslaves,CoEOS,noccEOS,CoEOS,noccEOS,&
-            & mynum,numnodes,CalphaF,NBA,ABdecompF,ABdecompCreateF,intspec,&
+            & mynum,numnodesstd,CalphaF,NBA,ABdecompF,ABdecompCreateF,intspec,&
             & use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
        call LSTIMER('DECRIMP2F12:CalphaF',TS2,TE2,DECinfo%output,ForcePrint)
        ABdecompCreateF = .FALSE.
