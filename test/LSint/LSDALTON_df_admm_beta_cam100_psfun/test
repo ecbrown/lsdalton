@@ -17,7 +17,7 @@ f.add(from_string = 'Transition Dipole Moments',
       ignore_sign = True)
 
 f.add(from_string = '   POLARIZABILITY TENSOR RESULTS',
-      num_lines = 29,
+      num_lines = 20,
       abs_tolerance = 1.0e-3,
       ignore_sign = True)
 
