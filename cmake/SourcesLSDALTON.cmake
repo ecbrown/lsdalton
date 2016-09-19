@@ -101,7 +101,6 @@ set(LSUTIL_MATRIXO_SOURCES
     src/lsutil/matop_dense.F90
     src/lsutil/matop_dense_unrest.F90
     src/lsutil/matop_scalapack.F90
-    src/lsutil/matop_pdm.F90
     )
 set(LSUTIL_MATRIXO_C_SOURCES
     src/lsutil/matop_csr_aux.c

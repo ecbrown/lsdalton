@@ -1002,7 +1002,6 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
 #ifdef VAR_SCALAPACK
   use matrix_operations_scalapack
 #endif
-  use matrix_operations_pdmm
   implicit none
   logical,intent(in)         :: OnMaster
   integer,intent(inout)      :: lupri,luerr
@@ -1052,12 +1051,6 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   ENDIF
 #endif
 
-#ifdef VAR_ENABLE_TENSORS
-  IF(pdmm_mpi_set)THEN
-     !free communicator
-     call LSMPI_COMM_FREE(pdmm_comm)
-  ENDIF
-#endif
 
   call lsmpi_finalize(lupri,.false.)
 #else
