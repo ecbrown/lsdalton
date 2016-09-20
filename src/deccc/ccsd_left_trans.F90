@@ -726,7 +726,8 @@ endif
              BatchDimGamma  = blg
              BatchDimDelta  = bld
     
-             call tensor_ainit( Cint, [bla,blb,blg,bld], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,bs,bs,bs],bg=use_bg_buf )
+             call tensor_ainit( Cint, [bla,blb,blg,bld], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,bs,bs,bs],bg=use_bg_buf )
              call tensor_zero(Cint)
 
              if(tensor_is_Dense(Cint))then
@@ -823,8 +824,10 @@ endif
              endif
 
              call tensor_ainit(yv, [bld,blv4], Ttype=TT_DenseTensor)
-             call tensor_ainit( int2, [bla,blb,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,bs,vs,vs],bg=use_bg_buf ) 
-             call tensor_ainit( int1, [bla,blb,blg,blv4],local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,bs,bs,vs],bg=use_bg_buf) 
+             call tensor_ainit( int2, [bla,blb,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,bs,vs,vs],bg=use_bg_buf ) 
+             call tensor_ainit( int1, [bla,blb,blg,blv4],local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,bs,bs,vs],bg=use_bg_buf) 
              call copy_block_from_full_matrix(trafo4%p%p,w1,DeltaBatched,bld,V4Batched,blv4,nb,nv)
              call tensor_convert(w1,yv)
              call tensor_contract(int1,'int1(ABGb)=Cint(ABGD)trafo4(Db)',Cint,yv,force_sync=.true.)
@@ -846,7 +849,8 @@ endif
              call copy_stripe_from_full_matrix(trafo2%p%p,w1,AlphaBatched,bla,nb,nv)
              call tensor_convert(w1,xv)
 
-             call tensor_ainit( int1, [bla,no,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,os,vs,vs],bg=use_bg_buf ) 
+             call tensor_ainit( int1, [bla,no,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,os,vs,vs],bg=use_bg_buf ) 
              call tensor_contract(int1,'int1(mkea)=int2(mnea)trafo3(nk)',int2,yo,force_sync=.true.)
              call tensor_contract(X4,'X4(dkea)+=int1(Mkea)trafo2(Md)',int1,xv,force_sync=.true.)
              call tensor_free(int1)
@@ -855,7 +859,8 @@ endif
              call copy_block_from_full_matrix(trafo4%p%p,w1,BetaBatched,blb,V2Batched,blv2,nb,nv)
              call tensor_convert(w1,yv)
     
-             call tensor_ainit( int1, [bla,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,vs,vs,vs],bg=use_bg_buf ) 
+             call tensor_ainit( int1, [bla,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,vs,vs,vs],bg=use_bg_buf ) 
              call tensor_contract(int1,'int1(madb)=int2(mndb)trafo4(na)',int2,yv,force_sync=.true.)
              call tensor_contract(gvvvv,'gvvvv(cadb)+=int1(madb)trafo2(mc)',int1,xv,force_sync=.true.)
 
