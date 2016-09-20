@@ -1579,6 +1579,30 @@ contains
        call lsquit('RIMPISPLIT must be larger than zero!',-1)
     end if
     
+    
+    if(DECinfo%ccModel.NE.MODEL_SOSRIMP2)THEN       
+       if(DECitem%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment expansion procedure'
+       endif
+       if(DECitem%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment reduction procedure'
+       ENDIF
+    endif
+
+    if(DECitem%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
+          !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
+          print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
+          print*,'.FRAG_REDOCC_SCHEME'
+          print*,'2'
+          print*,'.FRAG_REDVIR_SCHEME'
+          print*,'2'
+          call lsquit('SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions',-1)
+       ENDIF
+    endif
+
 
     ! Set FOTs for geometry opt.
     call set_geoopt_FOTs(DECinfo%FOT)
