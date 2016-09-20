@@ -539,12 +539,13 @@ contains
      ! Local variables
      type(fullmolecule) :: molecule
      type(Matrix) :: NTLMO
-     real(realk) :: dummy_ener, global_thres
+     real(realk) :: dummy_ener, global_thres, ttot
      integer :: iexc, nc, no, nv, nx, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
 
+     call time_start_phase(PHASE_WORK,twall=ttot)
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
      call lofex_driver_mpi()
@@ -672,6 +673,10 @@ contains
      call lofex_final_print(lofex_data,use_ccs,DECinfo%output)
      call lofex_final_print(lofex_data,use_ccs,6)
      call free_lofex_data(lofex_data)
+     call time_start_phase(PHASE_WORK,ttot=ttot)
+     write(DECinfo%output,'(4x,a,f10.2,a)') "Total wall-time in LoFEx: ",ttot/60.0_realk," min."
+     write(DECinfo%output,*) 
+     write(DECinfo%output,*) 
 
 
      ! Restore input matrices

@@ -741,8 +741,6 @@ contains
          end if
       end do
       write(funit,*)
-      write(funit,*)
-      write(funit,*)
 
    end subroutine lofex_final_print
 
