@@ -15,7 +15,6 @@ module full_molecule
   use typedef!,only: lsitem
   use files!,only:lsopen,lsclose
   use tensor_interface_module
-  use matrix_operations_pdmm, only: BLOCK_SIZE_PDM
   use matrix_operations_scalapack, only: mat_scalapack_read_single_mat_from_disk
   use matrix_module!, only:matrix
   use matrix_util!,only:mat_init,mat_zero,mat_daxpy,mat_free,mat_to_full,&
@@ -1599,11 +1598,7 @@ contains
 #endif
 
     if(MyMolecule%mem_distributed)then
-       if( matrix_type == mtype_pdmm )then
-          mol_block_size = BLOCK_SIZE_PDM
-       else
-          mol_block_size = DECinfo%distribute_blocksize
-       endif
+       mol_block_size = DECinfo%distribute_blocksize
 
        !re-evaluate the local memory requirements
        nblocks       = molmem/mol_block_size

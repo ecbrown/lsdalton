@@ -166,13 +166,6 @@ SUBROUTINE finalize_lsdalton_driver_and_free(lupri,luerr,ls,config,meminfo_slave
    logical, intent(inout) :: meminfo_slaves
    call ls_free(ls)
 
-#ifdef VAR_ENABLE_TENSORS
-   if(config%opt%cfg_prefer_PDMM)then
-      ! Free the background buffer used with PDMM
-      call lspdm_free_global_buffer(.true.)
-   endif
-#endif
-
    meminfo_slaves = config%mpi_mem_monitor
    call Print_Memory_info(lupri,'End of LSDALTON_DRIVER')
 
