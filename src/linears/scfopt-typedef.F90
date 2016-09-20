@@ -63,8 +63,6 @@ type OptItem
       logical     :: cfg_prefer_CSR
       !> Use SCALAPACK Matrices:
       logical     :: cfg_prefer_SCALAPACK
-      !> Use PDMM Matrices:
-      logical     :: cfg_prefer_PDMM
       !> Should we crash the calculation - for debugging purposes
       logical     :: crashcalc
       !> Should incremental scheme be used for integrals?
@@ -150,7 +148,6 @@ implicit none
    opt%calctype                  = opt%hfcalc !Default is HF
    opt%cfg_prefer_CSR            = .false.
    opt%cfg_prefer_SCALAPACK      = .false.
-   opt%cfg_prefer_PDMM           = .false.
    opt%crashcalc                 = .false.
    opt%cfg_incremental           = .false.
    opt%cfg_saveF0andD0           = .false.
