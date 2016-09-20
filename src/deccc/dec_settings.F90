@@ -1581,17 +1581,17 @@ contains
     
     
     if(DECinfo%ccModel.NE.MODEL_SOSRIMP2)THEN       
-       if(DECitem%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
+       if(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
           WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
           WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment expansion procedure'
        endif
-       if(DECitem%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+       if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
           WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
           WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment reduction procedure'
        ENDIF
     endif
 
-    if(DECitem%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
        IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
           !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
           print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
