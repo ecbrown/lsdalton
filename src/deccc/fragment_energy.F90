@@ -4343,8 +4343,15 @@ end subroutine AddF12CcouplingCorrection
           Eocc = energies(FRAGMODEL_OCCRIMP2)
        endif
     case(MODEL_SOSRIMP2)
-       ! SOS-RI-MP2
-       Eocc = energies(FRAGMODEL_OCCSOSRIMP2)
+       IF( DECinfo%ccModel.EQ.MODEL_SOSRIMP2)THEN
+          ! SOS-RI-MP2
+          Eocc = energies(FRAGMODEL_OCCSOSRIMP2)
+       ELSE
+          !Modified SOS-RI-MP2 energy used to better target the ccmodel
+          !SOS-RI-MP2 correlation energy is in general bigger 
+          !and therefore giver bigger fragments
+          Eocc = 0.5E0_realk*energies(FRAGMODEL_OCCSOSRIMP2)
+       ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Eocc = energies(FRAGMODEL_OCCLSTHCRIMP2)
@@ -4399,8 +4406,15 @@ end subroutine AddF12CcouplingCorrection
        ! RI-MP2
        Evirt = energies(FRAGMODEL_VIRTRIMP2)
     case(MODEL_SOSRIMP2)
-       ! SOS-RI-MP2
-       Evirt = energies(FRAGMODEL_VIRTSOSRIMP2)
+       IF( DECinfo%ccModel.EQ.MODEL_SOSRIMP2)THEN
+          ! SOS-RI-MP2
+          Evirt = energies(FRAGMODEL_VIRTSOSRIMP2)
+       ELSE
+          !Modified SOS-RI-MP2 energy used to better target the ccmodel
+          !SOS-RI-MP2 correlation energy is in general bigger 
+          !and therefore giver bigger fragments
+          Evirt = 0.5E0_realk*energies(FRAGMODEL_VIRTSOSRIMP2)
+       ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Evirt = energies(FRAGMODEL_VIRTLSTHCRIMP2)
@@ -4456,8 +4470,15 @@ end subroutine AddF12CcouplingCorrection
        ! RI-MP2
        Elag = energies(FRAGMODEL_LAGRIMP2)
     case(MODEL_SOSRIMP2)
-       ! SOS-RI-MP2
-       Elag = energies(FRAGMODEL_OCCSOSRIMP2)
+       IF( DECinfo%ccModel.EQ.MODEL_SOSRIMP2)THEN
+          ! SOS-RI-MP2
+          Elag = energies(FRAGMODEL_OCCSOSRIMP2)
+       ELSE
+          !Modified SOS-RI-MP2 energy used to better target the ccmodel
+          !SOS-RI-MP2 correlation energy is in general bigger 
+          !and therefore giver bigger fragments
+          Elag = 0.5E0_realk*energies(FRAGMODEL_OCCSOSRIMP2)
+       ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
        Elag = energies(FRAGMODEL_LAGLSTHCRIMP2)
