@@ -1,6 +1,7 @@
 subroutine lsmpi_init(OnMaster)
 #ifdef VAR_ENABLE_TENSORS
-   use tensor_interface_module,only: tensor_initialize_interface, tensor_comm_null
+   use tensor_interface_module,only: tensor_initialize_interface, &
+        & tensor_comm_null
 #endif
    use memory_handling, only: mem_allocated_global
    use background_buffer_module, only: max_n_pointers, buf_realk
@@ -241,6 +242,12 @@ subroutine lsmpi_slave(comm)
          ! DEC driver - main loop
       case(DEFAULTGROUPS);
          call lsmpi_default_mpi_group
+      case(PDMA4SLV);
+#ifdef VAR_ENABLE_TENSORS
+         call pdm_tensor_slave
+#else
+         call lsquit('tensors not enabled',-1)
+#endif
 #ifdef VAR_SCALAPACK
       case(GRIDINIT);
          IF(scalapack_member)THEN
@@ -304,10 +311,13 @@ subroutine lsmpi_slave(comm)
          stay_in_slaveroutine = .false.
       case(LSMPIQUIT);  
          stay_in_slaveroutine = .false.
+!      case()
+!         !call free_persistent_array()
+!         call lsmpi_finalize(6,.FALSE.)
+!         stay_in_slaveroutine = .false.
       case default
-         !call free_persistent_array()
-         call lsmpi_finalize(6,.FALSE.)
-         stay_in_slaveroutine = .false.
+         print*,'MPI JOB=',job,' not recognized in lsmpi_slave'
+         call lsquit('MPI JOB not recognized in lsmpi_slave',-1)
       end select
 
    end do
