@@ -4647,7 +4647,7 @@ end subroutine AddF12CcouplingCorrection
      type(lofex_item), intent(inout) :: lofex_data
 
      !> local variables
-     real(realk) :: oldx, save_list_thres
+     real(realk) :: oldx, save_list_thres, ttot, dtw
      real(realk), pointer :: priority_list(:)
      integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
      integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
@@ -4771,6 +4771,7 @@ end subroutine AddF12CcouplingCorrection
      end select
 
 
+     call time_start_phase(PHASE_WORK,twall=ttot)
      !==========================================================!
      !                      XOS OPTIMIZATION                    !
      !==========================================================!
@@ -4849,12 +4850,14 @@ end subroutine AddF12CcouplingCorrection
 
         ! check convergence
         ! -----------------
+        call time_start_phase(PHASE_WORK,dt=dtw)
         if (iter>1) then
            if (abs(oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
               write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",iter
               write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
               write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
               write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
+              write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
               lofex_data%conv(iexc)= .true.
               exit xos_opt_loop
            else
@@ -4862,12 +4865,14 @@ end subroutine AddF12CcouplingCorrection
               write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
               write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
               write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
+              write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
               oldx = lofex_data%excit(iexc)
            end if
         else
            write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",iter
            write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
            write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+           write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
            oldx = lofex_data%excit(iexc)
         end if
 
@@ -4926,6 +4931,8 @@ end subroutine AddF12CcouplingCorrection
            if (DECinfo%ccmultipliers) call tensor_free(tb1)
            if (DECinfo%ccmultipliers) call tensor_free(tb2)
         end select
+        call time_start_phase(PHASE_WORK,dt=dtw)
+        write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
      end if
 
      ! reset list threshold to original value

@@ -139,15 +139,16 @@ module ccsd_left_trans
                                            & no,nv,nb,&
                                            & MyLsItem)
     endif 
+
+    bg = mem_is_background_buf_init()
 #endif
 
     !********************************
     !Get all intermediates
     !******************************** 
-    !Get X5 and X2 initialized 
-    call tensor_ainit(X5, [nv,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,os] )
-    call tensor_ainit(X2, [nv,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs] )
-    call tensor_ainit(R1, [nv,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os] )
+    !Get X2 initialized 
+    call tensor_ainit(X2, [nv,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs],bg=bg )
+    call tensor_ainit(R1, [nv,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os],bg=bg )
     call tensor_zero(R1)
     call tensor_contract(X2,'X2(fe)=z2(dkfl)t2(dkel)',m2,t2)
     if(DECinfo%PL>DebugPrint)then
@@ -175,15 +176,15 @@ module ccsd_left_trans
     endif
 
     !Get classes of MO integrals
-    call tensor_ainit(goovv, [no,no,nv,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,vs,vs] )
+    call tensor_ainit(goovv, [no,no,nv,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,vs,vs],bg=bg )
     call tensor_zero(goovv)
     call get_mo_integral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local)
 
-    call tensor_ainit(gooov, [no,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,vs] )
+    call tensor_ainit(gooov, [no,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,vs],bg=bg )
     call get_mo_integral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local)
-    call tensor_ainit(gvooo, [nv,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,os] )
+    call tensor_ainit(gvooo, [nv,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,os],bg=bg )
     call get_mo_integral_par(gvooo,xv,yo,xo,yo,mylsitem,intspec,local)
-    call tensor_ainit(goooo, [no,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,os] )
+    call tensor_ainit(goooo, [no,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,os],bg=bg )
     call get_mo_integral_par(goooo,xo,yo,xo,yo,mylsitem,intspec,local)
 
     if(DECinfo%PL>DebugPrint)then
@@ -194,18 +195,18 @@ module ccsd_left_trans
     endif
     
     !Get classes of L
-    call tensor_ainit(lovov, [no,nv,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,os,vs] )
+    call tensor_ainit(lovov, [no,nv,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,os,vs],bg=bg )
     call tensor_add(lovov, 2.0E0_realk,govov, a = 0.0E0_realk)
     call tensor_add(lovov,-1.0E0_realk,govov, order=[1,4,3,2] )
 
-    call tensor_ainit(gvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs] )
+    call tensor_ainit(lvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs],bg=bg )
+    call tensor_ainit(gvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs],bg=bg )
     call get_mo_integral_par(gvoov,xv,yo,xo,yv,mylsitem,intspec,local)
-    call tensor_ainit(lvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs] )
     call tensor_add(lvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk)
     call tensor_free(gvoov)
     call tensor_add(lvoov,-1.0E0_realk,goovv, order=[3,2,1,4] )
 
-    call tensor_ainit(lovoo, [no,nv,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,os,os] )
+    call tensor_ainit(lovoo, [no,nv,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,os,os],bg=bg )
     call tensor_add(lovoo, 2.0E0_realk,gooov, order=[3,4,1,2], a = 0.0E0_realk)
     call tensor_add(lovoo,-1.0E0_realk,gooov, order=[1,4,3,2] )
 
@@ -214,6 +215,9 @@ module ccsd_left_trans
       call print_norm(lovoo,"lovoo norm:",print_=.true.)
       call print_norm(lvoov,"lvoov norm:",print_=.true.)
     endif
+
+    !Get X2 initialized 
+    call tensor_ainit(X5, [nv,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,os],bg=bg )
 
     !********************************
     !Do the contructions in batches
@@ -229,7 +233,6 @@ module ccsd_left_trans
 
         !Calculate 4 batched MO integrals
         !******************************** 
-        bg = mem_is_background_buf_init()
              
         if(nv-V2Batched<bl)then 
           blv2 = nv-V2Batched+1
@@ -244,9 +247,9 @@ module ccsd_left_trans
         endif 
 
         !Init the tensors - gvvvv, govvv and X4
-        call tensor_ainit( gvvvv, [nv,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,vs,vs] ) 
-        call tensor_ainit( govvv, [no,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,vs,vs] ) 
-        call tensor_ainit( X4, [nv,no,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,vs,vs] ) 
+        call tensor_ainit( govvv, [no,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,vs,vs,vs],bg=bg ) 
+        call tensor_ainit( X4, [nv,no,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,vs,vs],bg=bg ) 
+        call tensor_ainit( gvvvv, [nv,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,vs,vs,vs],bg=bg ) 
         !call tensor_ainit( X4v2, [nv,no,nv,blv2], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,vs,vs] ) 
         !call tensor_ainit( X4v4, [nv,no,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,vs,vs] ) 
 
@@ -324,7 +327,7 @@ module ccsd_left_trans
 
     !o3v3 contractions:
     !******************
-    call tensor_ainit(X1,[nv,no,no,nv],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,os,os,vs] )
+    call tensor_ainit(X1,[nv,no,no,nv],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,os,os,vs],bg=bg )
     !L:o2v2(ovov)
     call tensor_contract(X1,'X1(bkia)= t2(bkdl)L(ldia)*alpha',t2,lovov,alpha=2.0E0_realk,force_sync=.true.)    
     call tensor_contract(X1,'X1(bkia)+=t2(bldk)L(ldia)*alpha',t2,lovov,alpha=-1.0E0_realk,force_sync=.true.)
@@ -361,7 +364,7 @@ module ccsd_left_trans
     call tensor_contract(R1,'R1(ai)+=z2(dkal)X5(dkil)',m2,X5,force_sync=.true.)
     call tensor_free(X5)
 
-    call tensor_ainit(X6,[no,no,no,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[os,os,os,os] )
+    call tensor_ainit(X6,[no,no,no,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[os,os,os,os],bg=bg )
     call tensor_contract(X6,'X6(kijl)=z2(dkei)t2(djel)',m2,t2,force_sync=.true.)
     call tensor_contract(R1,'R1(ai)+=X6(kijl)g(jkla)',X6,gooov,force_sync=.true.)
 
@@ -391,10 +394,9 @@ module ccsd_left_trans
     call tensor_cp_data(t1Fvv,X2)
     call tensor_contract(X2,'X2(eb)+=t2(fnem)L(nfmb)*alpha',t2,lovov,alpha=-1.0E0_realk,force_sync=.true.)
     call tensor_contract(rho2,'R2(aibj)+=z2(aiej)X2(eb)',m2,X2,force_sync=.true.)
-    call tensor_free(X2)
 
     !#L:o2v2(ovov)
-    call tensor_ainit(X3,[no,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[os,os] )
+    call tensor_ainit(X3,[no,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[os,os],bg=bg )
     call tensor_cp_data(t1Foo,X3)
     call tensor_contract(X3,'X3(ij)+=t2(djbk)L(kbid)',t2,lovov,force_sync=.true.)            
     call tensor_contract(R1,'R1(ai)+=z1(aj)X3(ij)*alpha',m1,X3,alpha=-1.0E0_realk,force_sync=.true.)
@@ -433,7 +435,7 @@ module ccsd_left_trans
     
     !PERMUTE
     !*********************
-    call tensor_ainit(X7,[nv,no,nv,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,os,vs,os] )
+    call tensor_ainit(X7,[nv,no,nv,no],local=local,Ttype=TT_TiledDistributedTensor,tdim=[vs,os,vs,os],bg=bg )
     call tensor_cp_data(rho2, X7)
     call tensor_add(rho2,1.0E0_realk,X7,order=[3,4,1,2])
     call tensor_free(X7)
@@ -450,17 +452,19 @@ module ccsd_left_trans
     
     !Deallocations 
     !********************
-    call tensor_free(R1)
     call tensor_free(t1Foo)
     call tensor_free(t1Fov)
     call tensor_free(t1Fvv)
-    call tensor_free(goovv)
-    call tensor_free(gooov)
-    call tensor_free(gvooo)
-    call tensor_free(goooo)
-    call tensor_free(lovov)
-    call tensor_free(lvoov)
+
     call tensor_free(lovoo)
+    call tensor_free(lvoov)
+    call tensor_free(lovov)
+    call tensor_free(goooo)
+    call tensor_free(gvooo)
+    call tensor_free(gooov)
+    call tensor_free(goovv)
+    call tensor_free(R1)
+    call tensor_free(X2)
 
 #ifdef VAR_MPI
 if(.not.local)then
@@ -611,7 +615,10 @@ endif
     !                  Batch construction             !
     !==================================================
 
+    use_bg_buf = .false.
+#ifdef VAR_MPI
     use_bg_buf = mem_is_background_buf_init()
+#endif
     if(use_bg_buf)then
        nbu = mem_get_bg_buf_free()
     else
@@ -677,8 +684,8 @@ endif
     !DEBUG DEBUG DEBUG
     !only one go through the integral loop 
     !must be changed accordingly to avail memory
-    !bl = nb/4
-    bl = nb
+    bl = nb/2
+    !bl = nb
     !DEBUG DEBUG DEBUG
 
     call tensor_zero(gvvvv)
@@ -719,7 +726,8 @@ endif
              BatchDimGamma  = blg
              BatchDimDelta  = bld
     
-             call tensor_ainit( Cint, [bla,blb,blg,bld], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,bs,bs,bs] )
+             call tensor_ainit( Cint, [bla,blb,blg,bld], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,bs,bs,bs],bg=use_bg_buf )
              call tensor_zero(Cint)
 
              if(tensor_is_Dense(Cint))then
@@ -816,18 +824,19 @@ endif
              endif
 
              call tensor_ainit(yv, [bld,blv4], Ttype=TT_DenseTensor)
+             call tensor_ainit( int2, [bla,blb,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,bs,vs,vs],bg=use_bg_buf ) 
+             call tensor_ainit( int1, [bla,blb,blg,blv4],local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,bs,bs,vs],bg=use_bg_buf) 
              call copy_block_from_full_matrix(trafo4%p%p,w1,DeltaBatched,bld,V4Batched,blv4,nb,nv)
              call tensor_convert(w1,yv)
-
-             call tensor_ainit( int1, [bla,blb,blg,blv4],local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,bs,bs,vs]) 
              call tensor_contract(int1,'int1(ABGb)=Cint(ABGD)trafo4(Db)',Cint,yv,force_sync=.true.)
-             call tensor_free(Cint)
+             call tensor_free(yv)
     
              call tensor_ainit(xv, [blg,nv], Ttype=TT_DenseTensor)
              call copy_stripe_from_full_matrix(trafo2%p%p,w1,GammaBatched,blg,nb,nv)
              call tensor_convert(w1,xv)
 
-             call tensor_ainit( int2, [bla,blb,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,bs,vs,vs] ) 
              call tensor_contract(int2,'int2(mndb)=int1(mnrb)trafo2(rd)',int1,xv,force_sync=.true.)
              call tensor_free(int1)
     
@@ -840,20 +849,19 @@ endif
              call copy_stripe_from_full_matrix(trafo2%p%p,w1,AlphaBatched,bla,nb,nv)
              call tensor_convert(w1,xv)
 
-             call tensor_ainit( int1, [bla,no,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,os,vs,vs] ) 
+             call tensor_ainit( int1, [bla,no,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,os,vs,vs],bg=use_bg_buf ) 
              call tensor_contract(int1,'int1(mkea)=int2(mnea)trafo3(nk)',int2,yo,force_sync=.true.)
              call tensor_contract(X4,'X4(dkea)+=int1(Mkea)trafo2(Md)',int1,xv,force_sync=.true.)
              call tensor_free(int1)
 
-             call tensor_free(yv)
              call tensor_ainit(yv, [blb,blv2], Ttype=TT_DenseTensor)
              call copy_block_from_full_matrix(trafo4%p%p,w1,BetaBatched,blb,V2Batched,blv2,nb,nv)
              call tensor_convert(w1,yv)
     
-             call tensor_ainit( int1, [bla,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, tdim=[bs,vs,vs,vs] ) 
+             call tensor_ainit( int1, [bla,blv2,nv,blv4], local=local, Ttype=TT_TiledDistributedTensor, &
+                & tdim=[bs,vs,vs,vs],bg=use_bg_buf ) 
              call tensor_contract(int1,'int1(madb)=int2(mndb)trafo4(na)',int2,yv,force_sync=.true.)
-             call tensor_free(int2)
-
              call tensor_contract(gvvvv,'gvvvv(cadb)+=int1(madb)trafo2(mc)',int1,xv,force_sync=.true.)
 
              call tensor_ainit(xo, [bla,no], Ttype=TT_DenseTensor)
@@ -864,6 +872,8 @@ endif
              call tensor_contract(1.0E0_realk,int1,xo,[1],[1],1,1.0E0_realk,govvv,mtidx,force_sync=.true.)
 
              call tensor_free(int1)
+             call tensor_free(int2)
+             call tensor_free(Cint)
              call tensor_free(xo)
              call tensor_free(yo)
              call tensor_free(xv)
