@@ -435,12 +435,10 @@ contains
           ! CC model used in the expansion part of the fragment optimization
           read(input,*) myword
           call find_model_number_from_input(myword,DECinfo%fragopt_exp_model)
-
        case('.FRAGREDMODEL') 
           ! CC model used in the reduction part of the fragment optimization
           read(input,*) myword
           call find_model_number_from_input(myword,DECinfo%fragopt_red_model)
-
        case('.FRAG_EXP_SCHEME')
           ! Orbital list used in the expanion: (see define_frag_expansion for details)
           read(input,*) DECinfo%Frag_Exp_Scheme
@@ -1065,6 +1063,7 @@ contains
   subroutine check_dec_input()
     implicit none
     integer :: nodtot
+    logical :: ChangeDefault
     nodtot = 1
 #ifdef VAR_MPI
     nodtot = infpar%nodtot
@@ -1132,15 +1131,23 @@ contains
     end if
 
     if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
-       write(DECinfo%output,'(4X,A)') ''
-       write(DECinfo%output,'(4X,A)') 'WARNING: User chose RI-MP2 as the final model,'
-       write(DECinfo%output,'(4X,A)') '         we therefore enforce RI-MP2 to be used'
-       write(DECinfo%output,'(4X,A)') '         also in the Fragment optimization and'
-       write(DECinfo%output,'(4X,A)') '         Pair estimates calculations.'
-       write(DECinfo%output,'(4X,A)') ''
-       DECinfo%PairEstimateModel = MODEL_RIMP2
-       DECinfo%fragopt_exp_model = MODEL_RIMP2
-       DECinfo%fragopt_red_model = MODEL_RIMP2
+       !MODIFY FOR MODEL (maybe) - remember MP2 is default 
+       ChangeDefault = .TRUE.
+       !In case of RI-MP2 as the final model, SOS-RIMP2 can be used for fragopt,pair est.  
+       IF(DECinfo%PairEstimateModel.EQ.MODEL_SOSRIMP2)ChangeDefault = .FALSE.
+       IF(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)ChangeDefault = .FALSE.
+       IF(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)ChangeDefault = .FALSE.
+       IF(ChangeDefault)THEN
+          write(DECinfo%output,'(4X,A)') ''
+          write(DECinfo%output,'(4X,A)') 'WARNING: User chose RI-MP2 as the final model,'
+          write(DECinfo%output,'(4X,A)') '         we therefore enforce RI-MP2 to be used'
+          write(DECinfo%output,'(4X,A)') '         also in the Fragment optimization and'
+          write(DECinfo%output,'(4X,A)') '         Pair estimates calculations.'
+          write(DECinfo%output,'(4X,A)') ''
+          DECinfo%PairEstimateModel = MODEL_RIMP2
+          DECinfo%fragopt_exp_model = MODEL_RIMP2
+          DECinfo%fragopt_red_model = MODEL_RIMP2
+       ENDIF
     end if
 
     ! Repeat atomic fragment calcs after fragment optimization if:
@@ -1572,6 +1579,30 @@ contains
        call lsquit('RIMPISPLIT must be larger than zero!',-1)
     end if
     
+    
+    if(DECinfo%ccModel.NE.MODEL_SOSRIMP2)THEN       
+       if(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment expansion procedure'
+       endif
+       if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment reduction procedure'
+       ENDIF
+    endif
+
+    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
+          !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
+          print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
+          print*,'.FRAG_REDOCC_SCHEME'
+          print*,'2'
+          print*,'.FRAG_REDVIR_SCHEME'
+          print*,'2'
+          call lsquit('SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions',-1)
+       ENDIF
+    endif
+
 
     ! Set FOTs for geometry opt.
     call set_geoopt_FOTs(DECinfo%FOT)
