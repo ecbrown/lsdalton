@@ -4778,6 +4778,9 @@ end subroutine AddF12CcouplingCorrection
      ! Model to use for XOS optimization
      save_ccmodel = DECinfo%ccmodel   ! save existing CC model
      if(DECinfo%lofex%xos_opt_model/=DECinfo%ccmodel) then
+        write(DECinfo%output,'(x,a)')    "LOFEX: XOSopt model and target models are different!"
+        write(DECinfo%output,'(x,a,a)')    "LOFEX: Target model: ", DECinfo%cc_models(DECinfo%ccmodel)
+        write(DECinfo%output,'(x,a,a)')    "LOFEX: XOSopt model: ", DECinfo%cc_models(DECinfo%lofex%xos_opt_model)
         DECinfo%ccmodel=DECinfo%lofex%xos_opt_model   ! set CC model equal to XOS opt. model
      end if
 
@@ -5036,6 +5039,15 @@ end subroutine AddF12CcouplingCorrection
     ! Initialize fragment to be equal to converged XOS fragment
     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
          & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+    
+    ! Print initial info
+    ! ------------------
+    write(DECinfo%output,'(x,a)')    "LOFEX: Calculating exc. energy for target model... "
+    write(DECinfo%output,'(x,a,i4)') "LOFEX: state index       =",iexc
+    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nocc: ", fragment%noccAOS
+    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nvir: ", fragment%nvirtAOS
+    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nbas: ", fragment%nbasis
+    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS naux: ", fragment%nauxbasis
 
 
     ! Solve amplitudes and eigenvalue equation for fragment
@@ -5045,14 +5057,6 @@ end subroutine AddF12CcouplingCorrection
 
     ! Print information about excited state
     ! -------------------------------------
-    write(DECinfo%output,'(x,a)')    "LOFEX: XOSopt model and target models are different!"
-    write(DECinfo%output,'(x,a,i4)') "LOFEX: state index       =",iexc
-    write(DECinfo%output,'(/x,a,i4,a)') "LOFEX: XOS nocc: ", fragment%noccAOS
-    write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: XOS nvir: ", fragment%nvirtAOS
-    write(DECinfo%output,'(x,a,i4,a)')  "LOFEX: XOS nbas: ", fragment%nbasis
-    write(DECinfo%output,'(x,a,i4,a/)') "LOFEX: XOS naux: ", fragment%nauxbasis
-    write(DECinfo%output,'(x,a)')    "LOFEX: Target model: ", DECinfo%cc_models(DECinfo%ccmodel)
-    write(DECinfo%output,'(x,a)')    "LOFEX: XOSopt model: ", DECinfo%cc_models(DECinfo%lofex%xos_opt_model)
     write(DECinfo%output,'(x,a,F10.6)')  "LOFEX: Calculated exc. energy for target model: ", &
          & lofex_data%excit(iexc)
     write(DECinfo%output,'(x,a,F10.6)')  "LOFEX: Calculated exc. energy for XOSopt model: ", &
