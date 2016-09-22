@@ -166,6 +166,8 @@ module dec_typedef_module
      logical :: force_spectrum
      !> Save singles excitation vectors in AO basis
      logical :: save_ao_vectors
+     !> Model to use for optimization of local excitation orbital space (XOS)
+     integer :: xos_opt_model
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -219,7 +221,6 @@ module dec_typedef_module
      !> Use LoFEx (Local Framework for the calculation of Excitation energies)
      logical :: do_lofex
      type(lofextype) :: lofex
-
 
      !> MAIN SETTINGS DEFINING DEC CALCULATION
      !> **************************************
@@ -1694,6 +1695,7 @@ module dec_typedef_module
      real(realk), pointer :: exc_guess(:)
      real(realk), pointer :: osc_str(:)
      real(realk), pointer :: overlap(:)
+     integer,pointer :: converged_xos(:)
   end type lofex_item
 
 !MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
@@ -1778,6 +1780,7 @@ CONTAINS
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
+    DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
     DECinfo%lofex%maxit = 15
     DECinfo%lofex%navat = 10

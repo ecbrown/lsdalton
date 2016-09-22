@@ -1045,7 +1045,9 @@ contains
            DECinfo%lofex%track_roots = .false.
         case('.FORCE_SPECTRUM')
            DECinfo%lofex%force_spectrum = .true.
-
+       case('.XOS_OPT_MODEL') 
+          read(input,*) myword
+          call find_model_number_from_input(myword,DECinfo%lofex%xos_opt_model)
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1794,7 +1796,8 @@ contains
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
-    write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%force_spectrum
+    write(lupri,*) 'lofex%force_spectrum',  DECinfo%lofex%force_spectrum
+    write(lupri,*) 'lofex%xos_opt_model',  DECinfo%lofex%xos_opt_model
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO

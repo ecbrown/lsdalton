@@ -71,12 +71,20 @@ contains
       call mem_alloc(lofex_data%exc_guess,n) ! excitation energy for all states at start guess level
       call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
       call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
+
+      ! The step where the XOS is converged for each state.
+      ! For example, if the difference between the excitation energies 
+      ! of the 3rd and 4th XOS calculations for the 1st excited state is below the LoFEx threshold, 
+      ! then converged_xos(1) = 3.
+      call mem_alloc(lofex_data%converged_xos,n) 
+
       do i=1,n
          lofex_data%conv(i) = .false.
          lofex_data%excit(i) = 0.0_realk
          lofex_data%exc_guess(i) = 0.0_realk
          lofex_data%osc_str(i) = 0.0_realk
          lofex_data%overlap(i) = 0.0_realk
+         lofex_data%converged_xos(i) = 0
       end do
 
    end subroutine setup_lofex_data
@@ -95,6 +103,7 @@ contains
       call mem_dealloc(lofex_data%exc_guess) 
       call mem_dealloc(lofex_data%osc_str) 
       call mem_dealloc(lofex_data%overlap) 
+      call mem_dealloc(lofex_data%converged_xos) 
 
    end subroutine free_lofex_data
 
