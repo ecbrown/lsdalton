@@ -1525,6 +1525,7 @@ contains
 
     if(DECinfo%use_system_memory_info) call get_currently_available_memory(DECinfo%memory)
 
+#ifdef VAR_MPI
     if(DECinfo%use_bg_buffer.AND.(DECinfo%bg_memory<0.0E0_realk)) then
        DECinfo%bg_memory = 0.8_realk*DECinfo%memory
        write(DECinfo%output,'(4X,A)') ''
@@ -1536,16 +1537,20 @@ contains
        write(DECinfo%output,'(4X,A,F6.3,A)') 'Background buffer memory = ', DECinfo%bg_memory,' GB'
        write(DECinfo%output,'(4X,A)') ''
        write(DECinfo%output,'(4X,A)') 'You can specify the amount of BG buffer memory yourself:'
-#ifdef VAR_MPI
        write(DECinfo%output,'(4X,A)') 'E.g. if each MPI process has 16 GB of memory available, '
        write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
-#else
-       write(DECinfo%output,'(4X,A)') 'E.g. if there are 16 GB of memory available, '
-       write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
-#endif
        write(DECinfo%output,'(4X,A)') '.BG_MEMORY'
        write(DECinfo%output,'(4X,A)') '8.0'
     end if
+#else
+    if(DECinfo%use_bg_buffer) then
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: Background buffer memory is only used in connection with'
+       write(DECinfo%output,'(4X,A)') '         MPI builds. It will have no effect in this calculation'
+       write(DECinfo%output,'(4X,A)') ''
+       DECinfo%use_bg_buffer = .false. ! deactivate background buffer for non-MPI builds
+    end if
+#endif
 
     ! Check in the case of a DEC calculation that the cc-restart-files are not written
     if((.not.DECinfo%full_molecular_cc).and.(.not.DECinfo%CCSDnosaferun))then
