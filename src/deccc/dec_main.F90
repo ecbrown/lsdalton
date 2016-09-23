@@ -613,7 +613,6 @@ contains
         ! iteration, that corresponds to the CCS/TDHF vector.
         !
         lofex_data%iexc = iexc
-        lofex_data%norb = 1
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
            write(DECinfo%output,*) "=================================================================="

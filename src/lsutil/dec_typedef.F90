@@ -1685,17 +1685,16 @@ module dec_typedef_module
 
   type lofex_item
      integer :: nNTO_pairs
-     integer :: norb
      integer :: nocc
      integer :: nvir
      integer :: nexc
      integer :: iexc
+     integer, pointer :: iter(:)
      logical, pointer :: conv(:)
      real(realk), pointer :: excit(:)
      real(realk), pointer :: exc_guess(:)
      real(realk), pointer :: osc_str(:)
      real(realk), pointer :: overlap(:)
-     integer,pointer :: converged_xos(:)
   end type lofex_item
 
 !MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
