@@ -4781,7 +4781,9 @@ end subroutine AddF12CcouplingCorrection
         write(DECinfo%output,'(x,a)')    "LOFEX: XOSopt model and target models are different!"
         write(DECinfo%output,'(x,a,a)')    "LOFEX: Target model: ", DECinfo%cc_models(DECinfo%ccmodel)
         write(DECinfo%output,'(x,a,a)')    "LOFEX: XOSopt model: ", DECinfo%cc_models(DECinfo%lofex%xos_opt_model)
+        write(DECinfo%output,'(x,a)')    "LOFEX: Now performing XOS optimization using XOSopt model"
         DECinfo%ccmodel=DECinfo%lofex%xos_opt_model   ! set CC model equal to XOS opt. model
+        MyMolecule%ccmodel=DECinfo%lofex%xos_opt_model
      end if
 
 
@@ -4927,6 +4929,7 @@ end subroutine AddF12CcouplingCorrection
      ! 2. Calculate excitation energy for target model
      if(save_ccmodel/=DECinfo%ccmodel) then
         DECinfo%ccmodel = save_ccmodel
+        MyMolecule%ccmodel= save_ccmodel
         call lofex_calculate_target_model_exc_energy(mymolecule,mylsitem,OccOrbitals,virOrbitals,&
              & lofex_data,occ_list,vir_list)
      end if
