@@ -1186,7 +1186,7 @@ contains
 
             ! Check for convergence
             thres = DECinfo%ccresp%Thres
-            if (non_linear) thres = max(thres,abs(RefX(idx)-lambdaREAL(idx)))
+            if (non_linear) thres = max(thres,abs(RefX(p)-lambdaREAL(idx)))
             conv(p) = (res(p)<thres) 
             if (pl>0) then
                write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
