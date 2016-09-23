@@ -85,7 +85,7 @@ contains
          lofex_data%exc_guess(i) = 0.0_realk
          lofex_data%osc_str(i) = 0.0_realk
          lofex_data%overlap(i) = 0.0_realk
-         lofex_data%iter(i) = 1
+         lofex_data%iter(i) = 0
       end do
 
    end subroutine setup_lofex_data
