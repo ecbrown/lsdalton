@@ -1081,9 +1081,11 @@ contains
                end do
 
                ! calculate overlap with target vector to check for root flipping
-               ! Normalize bopt1
-               sc = 1.0_realk/tensor_norm(btmp)
-               call tensor_scale(btmp,sc)
+               if (.not.use_doubles) then
+                  ! Normalize bopt1
+                  sc = 1.0_realk/tensor_norm(btmp)
+                  call tensor_scale(btmp,sc)
+               end if
                overtmp = dabs(tensor_ddot(btmp,b1(1)))
                overtmp = overtmp*overtmp
 
