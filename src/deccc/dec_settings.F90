@@ -1041,8 +1041,8 @@ contains
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
-        case('.NOT_TRACK_ROOTS')
-           DECinfo%lofex%track_roots = .false.
+        case('.TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .true.
         case('.FORCE_SPECTRUM')
            DECinfo%lofex%force_spectrum = .true.
        case('.XOS_OPT_MODEL') 

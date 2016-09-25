@@ -1789,7 +1789,7 @@ CONTAINS
     DECinfo%lofex%use_ccs = .false.
     DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1
-    DECinfo%lofex%track_roots = .true.
+    DECinfo%lofex%track_roots = .false.
     DECinfo%lofex%force_spectrum = .false.
     DECinfo%lofex%save_ao_vectors = .false.
 
