@@ -402,9 +402,6 @@ contains
             call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
          end if
       end if
-      ! For lofex we use last excitation as starting guess
-      ! except for first iter where CCS/TDHF energy is used
-      if (DECinfo%do_lofex) eival(1) = lofex_data%excit(lofex_data%iexc)
 
 
       ! LOFEX ONLY: read previous optimized excitation vectors

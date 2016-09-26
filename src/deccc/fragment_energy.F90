@@ -4767,7 +4767,7 @@ end subroutine AddF12CcouplingCorrection
      ! is the XOS converged ? either by including the full molecule
      ! or by looking at the excitation energy difference.
      iexc = lofex_data%iexc
-     oldx = 0.0_realk
+     oldx = lofex_data%excit(iexc) ! = zero or restart value
      call time_start_phase(PHASE_WORK,twall=ttot)
      xos_opt_loop: do iter=1,DECinfo%lofex%maxit
 
