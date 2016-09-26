@@ -972,6 +972,9 @@ contains
            DECinfo%ccresp%use_diis = .true.
            DECinfo%use_crop = .true.
 
+        case('.CCS_HACK')
+           DECinfo%ccresp%ccs_hack = .true.
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -1041,11 +1044,13 @@ contains
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
-        case('.NOT_TRACK_ROOTS')
-           DECinfo%lofex%track_roots = .false.
+        case('.TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .true.
         case('.FORCE_SPECTRUM')
            DECinfo%lofex%force_spectrum = .true.
-
+       case('.XOS_OPT_MODEL') 
+          read(input,*) myword
+          call find_model_number_from_input(myword,DECinfo%lofex%xos_opt_model)
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1279,6 +1284,9 @@ contains
        end if
        if (DECinfo%ccresp%spectrum.and.DECinfo%ccmodel/=MODEL_RICC2) then
           call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
+       end if
+       if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
+          write(DECinfo%output,*) "WARNING: the .CCS_HACK keyword will have no effect"
        end if
     end if CCresponse
 
@@ -1523,6 +1531,7 @@ contains
 
     if(DECinfo%use_system_memory_info) call get_currently_available_memory(DECinfo%memory)
 
+#ifdef VAR_MPI
     if(DECinfo%use_bg_buffer.AND.(DECinfo%bg_memory<0.0E0_realk)) then
        DECinfo%bg_memory = 0.8_realk*DECinfo%memory
        write(DECinfo%output,'(4X,A)') ''
@@ -1534,16 +1543,20 @@ contains
        write(DECinfo%output,'(4X,A,F6.3,A)') 'Background buffer memory = ', DECinfo%bg_memory,' GB'
        write(DECinfo%output,'(4X,A)') ''
        write(DECinfo%output,'(4X,A)') 'You can specify the amount of BG buffer memory yourself:'
-#ifdef VAR_MPI
        write(DECinfo%output,'(4X,A)') 'E.g. if each MPI process has 16 GB of memory available, '
        write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
-#else
-       write(DECinfo%output,'(4X,A)') 'E.g. if there are 16 GB of memory available, '
-       write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
-#endif
        write(DECinfo%output,'(4X,A)') '.BG_MEMORY'
        write(DECinfo%output,'(4X,A)') '8.0'
     end if
+#else
+    if(DECinfo%use_bg_buffer) then
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: Background buffer memory is only used in connection with'
+       write(DECinfo%output,'(4X,A)') '         MPI builds. It will have no effect in this calculation'
+       write(DECinfo%output,'(4X,A)') ''
+       DECinfo%use_bg_buffer = .false. ! deactivate background buffer for non-MPI builds
+    end if
+#endif
 
     ! Check in the case of a DEC calculation that the cc-restart-files are not written
     if((.not.DECinfo%full_molecular_cc).and.(.not.DECinfo%CCSDnosaferun))then
@@ -1794,7 +1807,8 @@ contains
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
-    write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%force_spectrum
+    write(lupri,*) 'lofex%force_spectrum',  DECinfo%lofex%force_spectrum
+    write(lupri,*) 'lofex%xos_opt_model',  DECinfo%lofex%xos_opt_model
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO

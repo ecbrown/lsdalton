@@ -41,6 +41,7 @@ module lofex_tools
    public :: lofex_generate_mixed_orbital_space
    public :: lofex_final_print
    public :: lofex_append_new_root_to_file
+   public :: lofex_init_orbital_space
    public :: lofex_set_orbital_space1
    public :: lofex_set_orbital_space2
    public :: lofex_write_singles_amplitudes
@@ -59,7 +60,6 @@ contains
       integer :: n,i
 
       lofex_data%nNTO_pairs = 0
-      lofex_data%norb = 1
       lofex_data%nocc = 0
       lofex_data%nvir = 0
 
@@ -71,12 +71,21 @@ contains
       call mem_alloc(lofex_data%exc_guess,n) ! excitation energy for all states at start guess level
       call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
       call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
+
+      ! The step where the XOS is converged for each state.
+      ! For example, if the difference between the excitation energies 
+      ! of the 3rd and 4th XOS calculations for the 1st excited state is below the LoFEx threshold, 
+      ! then iter(1) = 3.
+      ! iter is also updated for restart info before the state is converged
+      call mem_alloc(lofex_data%iter,n) 
+
       do i=1,n
          lofex_data%conv(i) = .false.
          lofex_data%excit(i) = 0.0_realk
          lofex_data%exc_guess(i) = 0.0_realk
          lofex_data%osc_str(i) = 0.0_realk
          lofex_data%overlap(i) = 0.0_realk
+         lofex_data%iter(i) = 0
       end do
 
    end subroutine setup_lofex_data
@@ -95,6 +104,7 @@ contains
       call mem_dealloc(lofex_data%exc_guess) 
       call mem_dealloc(lofex_data%osc_str) 
       call mem_dealloc(lofex_data%overlap) 
+      call mem_dealloc(lofex_data%iter) 
 
    end subroutine free_lofex_data
 
@@ -844,18 +854,69 @@ contains
    end subroutine lofex_append_new_root_to_file
 
 
-   !> \brief:  Get XOS for specific iteration and initialize fragment
+   !> \brief:  Initialize XOS via the occ_list and vir_list logicals
+   !> \author: Pablo Baudin
+   !> \date:   Sep. 2016
+   subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
+         & OccOrbitals,VirOrbitals,occ_list,vir_list)
+
+      implicit none
+
+      !> dimenssions
+      integer, intent(in) :: ncor, nfco, nocc, nvir
+      integer, intent(inout) :: central_site, nto_oidx, nto_vidx
+      !> Occupied orbitals in DEC format
+      type(decorbital), intent(inout) :: OccOrbitals(nocc)
+      !> virtual orbitals in DEC format
+      type(decorbital), intent(inout) :: VirOrbitals(nvir)
+      !> orbitals included in fragment
+      logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
+
+      !> local variables
+      integer :: i
+
+      ! make sure the lists are empty
+      occ_list = .false.
+      vir_list = .false.
+
+      ! Set central site to be the one where the occupied NTO is assigned.
+      central_site = OccOrbitals(ncor+1)%centralatom
+
+      ! By definition we include the EOS orbitals (except frozen core)
+      ! 1) For Occupied orbitals:
+      do i=1,nocc
+         if ((OccOrbitals(i)%centralatom == central_site) .and. (i > nfco)) then      
+            occ_list(i) = .true.
+         end if
+      end do
+      ! 2) For Virtual orbitals:
+      do i=1,nvir
+         if (VirOrbitals(i)%centralatom == central_site) then      
+            vir_list(i) = .true.
+         end if
+      end do
+
+      ! All NTOs also need to be included
+      nto_oidx = ncor + 1
+      nto_vidx = nocc + 1
+      occ_list(nto_oidx) = .true.
+      vir_list(1) = .true.
+
+   end subroutine lofex_init_orbital_space
+
+
+   !> \brief:  Get XOS for specific iteration based on a combined orbital list
    !> \author: Pablo Baudin
    !> \date:   Feb. 2016
-   subroutine lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_factor,track_ntos, &
+   subroutine lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,iter,track_ntos, &
          & priority_list,occ_list,vir_list)
 
       implicit none
 
       !> dimenssions
       integer, intent(in) :: nato, nfco, nocc, nvir, norb
-      !> factor used to defined norb in XOS
-      integer, intent(in) :: lofex_factor
+      !> true iteration index (including restarts...)
+      integer, intent(in) :: iter
       !> tracking list of orbitals
       integer, intent(in) :: track_ntos(norb)
       !> priority list of orbitals
@@ -864,40 +925,58 @@ contains
       logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
 
       !> local variables
-      integer :: nincl, norb_in_xos, j, k, output, add
+      integer :: nincl, norb_in_xos, j, k, output, add, it
+      real(realk) :: thres
 
 
-      ! increase size of XOS
-      ! --------------------
       output = DECinfo%output
-      nincl = 0
-      add = ceiling(real(norb*DECinfo%lofex%navat*lofex_factor)/nato)
-      norb_in_xos = count(occ_list) + count(vir_list) + add
+      ! --------------------------------------------------------
+      ! The occ_list and vir_list are reset in each iteration
+      ! and contain only the minimal required orbitals EOS + NTOs
+      ! we add a number of orbitals depending on NAVAT and ITER
+      ! with an additional condition for list 4.
+      ! --------------------------------------------------------
+
       if (DECinfo%lofex%list==4) then
 
-         do j=1,norb
-            ! if measure larger than threshold and enough orbs are included, exit
-            if ((priority_list(j)>DECinfo%lofex%list_thres) .and. (nincl>norb_in_xos)) exit
+         ! List 4 is special; for each iteration we add a number of orbital 
+         ! corresponding to the max between the value defined by NAVAT and the 
+         ! number of orbitals in the list with a value above THRES.
 
-            ! else include orbital to XOS:
-            k=track_ntos(j)
-            if (k <= nfco) then
-               cycle ! do not include frozen core
-            else if (k<=nocc) then
-               occ_list(k) = .true.
-               nincl = nincl + 1
-            else
-               vir_list(k-nocc) = .true.
-               nincl = nincl + 1
-            end if
+         thres = DECinfo%lofex%list_thres
+         do it=1,iter
+
+            nincl = 0
+            add = it*ceiling(real(norb*DECinfo%lofex%navat)/nato)
+            norb_in_xos = count(occ_list) + count(vir_list) + add
+
+            do j=1,norb
+               ! if measure larger than threshold and enough orbs are included, exit
+               if ((priority_list(j)>DECinfo%lofex%list_thres) .and. (nincl>norb_in_xos)) exit
+
+               ! else include orbital to XOS:
+               k=track_ntos(j)
+               if (k <= nfco) then
+                  cycle ! do not include frozen core
+               else if (k<=nocc) then
+                  occ_list(k) = .true.
+                  nincl = nincl + 1
+               else
+                  vir_list(k-nocc) = .true.
+                  nincl = nincl + 1
+               end if
+            end do
+
+            ! set threshold for next iteration to measure of last
+            ! included orbital times factor
+            thres = priority_list(j-1) + DECinfo%lofex%list_step
          end do
-
-         ! set threshold for next iteration to measure of last
-         ! included orbital times factor
-         DECinfo%lofex%list_thres = priority_list(j-1) + DECinfo%lofex%list_step
 
       else
 
+         nincl = 0
+         add = iter*ceiling(real(norb*DECinfo%lofex%navat)/nato)
+         norb_in_xos = count(occ_list) + count(vir_list) + add
          do j=1,norb
             ! if enough orbs are included, exit
             if (nincl > norb_in_xos) exit
@@ -917,21 +996,19 @@ contains
 
       end if
 
-
    end subroutine lofex_set_orbital_space1
 
 
-   !> \brief:  Expand lofex fragment based on the atomic orbital extend of the
-   !           previous fragment
+   !> \brief:  Get XOS for specific iteration based on atomic extend info
    !> \author: Pablo Baudin
    !> \dare:   Feb. 2016
    subroutine lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
-         & vir_list,OccOrbitals,virOrbitals,mymolecule)
+         & vir_list,OccOrbitals,virOrbitals,mymolecule,iter)
 
       implicit none
 
       !> dimenssions
-      integer, intent(in) :: nato, nfco, nocc, nvir, norb
+      integer, intent(in) :: nato, nfco, nocc, nvir, norb, iter
       !> orbitals included in fragment
       logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
       !> Occupied orbitals in DEC format
@@ -942,80 +1019,86 @@ contains
       type(fullmolecule), intent(in) :: MyMolecule
 
       !> local variables
-      integer :: nincl, norb_in_xos, i, j, k, ncount, idx, check
+      integer :: nincl, norb_in_xos, i, j, k, ncount, idx, check, it
       logical, pointer :: atomic_extent(:)
 
       ! get list of atoms in atomic extent
       call mem_alloc(atomic_extent,nato)
-      atomic_extent = .false.
 
-      ! current number of orbitals in fragment
-      check = count(occ_list) + count(vir_list)
+      ! Increase XOS step by step until iter
+      iter_loop: do it=1,iter
+         atomic_extent = .false.
 
-      ! loop over occ orbitals included in previous fragment
-      do k=nfco+1,nocc
+         ! current number of orbitals in fragment
+         check = count(occ_list) + count(vir_list)
 
-         ! if orbital not included: cycle
-         if (.not.occ_list(k)) cycle
+         ! loop over occ orbitals included in previous fragment
+         do k=nfco+1,nocc
 
-         ! loop over atomic orbitals used for orbital k
-         do i=1,OccOrbitals(k)%numberofaos
-            idx = OccOrbitals(k)%aos(i)
+            ! if orbital not included: cycle
+            if (.not.occ_list(k)) cycle
 
-            ! find atom
-            ncount = 0
-            find_atom1: do j=1,nato
-               ncount = ncount + mymolecule%atom_size(j)
-               if (ncount>=idx) then
-                  atomic_extent(j) = .true.
-                  exit find_atom1
-               end if
-            end do find_atom1
+            ! loop over atomic orbitals used for orbital k
+            do i=1,OccOrbitals(k)%numberofaos
+               idx = OccOrbitals(k)%aos(i)
 
+               ! find atom
+               ncount = 0
+               find_atom1: do j=1,nato
+                  ncount = ncount + mymolecule%atom_size(j)
+                  if (ncount>=idx) then
+                     atomic_extent(j) = .true.
+                     exit find_atom1
+                  end if
+               end do find_atom1
+
+            end do
          end do
-      end do
 
-      ! loop over vir orbitals included in previous fragment
-      do k=1,nvir
+         ! loop over vir orbitals included in previous fragment
+         do k=1,nvir
 
-         ! if orbital not included: cycle
-         if (.not.vir_list(k)) cycle
+            ! if orbital not included: cycle
+            if (.not.vir_list(k)) cycle
 
-         ! loop over atomic orbitals used for orbital k
-         do i=1,VirOrbitals(k)%numberofaos
-            idx = VirOrbitals(k)%aos(i)
+            ! loop over atomic orbitals used for orbital k
+            do i=1,VirOrbitals(k)%numberofaos
+               idx = VirOrbitals(k)%aos(i)
 
-            ! find atom
-            ncount = 0
-            find_atom2: do j=1,nato
-               ncount = ncount + mymolecule%atom_size(j)
-               if (ncount>=idx) then
-                  atomic_extent(j) = .true.
-                  exit find_atom2
-               end if
-            end do find_atom2
+               ! find atom
+               ncount = 0
+               find_atom2: do j=1,nato
+                  ncount = ncount + mymolecule%atom_size(j)
+                  if (ncount>=idx) then
+                     atomic_extent(j) = .true.
+                     exit find_atom2
+                  end if
+               end do find_atom2
 
+            end do
          end do
-      end do
 
-      ! loop over occ orbitals and include those assigned to selected atoms
-      do i=nfco+1,nocc
-         if (atomic_extent(occorbitals(i)%centralatom)) then
-            occ_list(i) = .true.
-         end if
-      end do
-      ! loop over vir orbitals and include those assigned to selected atoms
-      do i=1,nvir
-         if (atomic_extent(virorbitals(i)%centralatom)) then
-            vir_list(i) = .true.
-         end if
-      end do
+         ! loop over occ orbitals and include those assigned to selected atoms
+         do i=nfco+1,nocc
+            if (atomic_extent(occorbitals(i)%centralatom)) then
+               occ_list(i) = .true.
+            end if
+         end do
+         ! loop over vir orbitals and include those assigned to selected atoms
+         do i=1,nvir
+            if (atomic_extent(virorbitals(i)%centralatom)) then
+               vir_list(i) = .true.
+            end if
+         end do
 
-      ! check that more orbitals were included
-      if (check >= count(occ_list) + count(vir_list)) then
-         call lsquit("LOFEX: XOS constant. Decrease .SIMPLEORBITALTHRESH or &
-            & use a different .LIST under *LOFEX",DECinfo%output)
-      end if
+         ! check that more orbitals were included
+         if (check >= count(occ_list) + count(vir_list)) then
+            call lsquit("LOFEX: XOS constant. Decrease .SIMPLEORBITALTHRESH or &
+               & use a different .LIST under *LOFEX",DECinfo%output)
+         end if
+
+      end do iter_loop
+      call mem_dealloc(atomic_extent)
 
    end subroutine lofex_set_orbital_space2
 

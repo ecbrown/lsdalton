@@ -139,6 +139,8 @@ module dec_typedef_module
      logical :: save_vectors
      !> Use DIIS or CROP for (RICC2) excitation energies
      logical :: use_diis
+     !> get CCS results by setting doubles to zero in the RICC2 code
+     logical :: ccs_hack
   end type ccresponse
 
   type lofextype
@@ -166,6 +168,8 @@ module dec_typedef_module
      logical :: force_spectrum
      !> Save singles excitation vectors in AO basis
      logical :: save_ao_vectors
+     !> Model to use for optimization of local excitation orbital space (XOS)
+     integer :: xos_opt_model
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -219,7 +223,6 @@ module dec_typedef_module
      !> Use LoFEx (Local Framework for the calculation of Excitation energies)
      logical :: do_lofex
      type(lofextype) :: lofex
-
 
      !> MAIN SETTINGS DEFINING DEC CALCULATION
      !> **************************************
@@ -1684,11 +1687,11 @@ module dec_typedef_module
 
   type lofex_item
      integer :: nNTO_pairs
-     integer :: norb
      integer :: nocc
      integer :: nvir
      integer :: nexc
      integer :: iexc
+     integer, pointer :: iter(:)
      logical, pointer :: conv(:)
      real(realk), pointer :: excit(:)
      real(realk), pointer :: exc_guess(:)
@@ -1775,9 +1778,11 @@ CONTAINS
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
     DECinfo%ccresp%save_vectors = .false.
     DECinfo%ccresp%use_diis = .false.
+    DECinfo%ccresp%ccs_hack = .false.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
+    DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
     DECinfo%lofex%maxit = 15
     DECinfo%lofex%navat = 10
@@ -1787,7 +1792,7 @@ CONTAINS
     DECinfo%lofex%use_ccs = .false.
     DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1
-    DECinfo%lofex%track_roots = .true.
+    DECinfo%lofex%track_roots = .false.
     DECinfo%lofex%force_spectrum = .false.
     DECinfo%lofex%save_ao_vectors = .false.
 

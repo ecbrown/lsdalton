@@ -613,7 +613,6 @@ contains
         ! iteration, that corresponds to the CCS/TDHF vector.
         !
         lofex_data%iexc = iexc
-        lofex_data%norb = 1
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
            write(DECinfo%output,*) "=================================================================="
@@ -624,6 +623,7 @@ contains
            ! -----------------------------------------------
            call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
               & restart,use_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
+           lofex_data%excit(iexc) = lofex_data%exc_guess(iexc)
 
            ! MO Fock matrix and MO coef in molecule structure
            call molecule_generate_basis(molecule,config,NTLMO)

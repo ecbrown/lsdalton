@@ -127,6 +127,7 @@ module ccsd_left_trans
 
     !GET SLAVES
     me=0
+    bg=.false.
 #ifdef VAR_MPI
     me   = infpar%lg_mynum
     nnod = infpar%lg_nodtot
