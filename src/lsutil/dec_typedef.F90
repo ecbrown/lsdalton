@@ -1693,6 +1693,7 @@ module dec_typedef_module
      integer :: iexc
      integer, pointer :: iter(:)
      logical, pointer :: conv(:)
+     logical, pointer :: last_step_done(:)
      real(realk), pointer :: excit(:)
      real(realk), pointer :: exc_guess(:)
      real(realk), pointer :: osc_str(:)

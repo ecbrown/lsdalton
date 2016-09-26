@@ -59,6 +59,7 @@ subroutine setup_lofex_data(lofex_data)
    implicit none
    type(lofex_item), intent(inout) :: lofex_data
    integer :: n,i
+   logical :: do_last_spectrum, no_last_step
 
    lofex_data%nNTO_pairs = 0
    lofex_data%nocc = 0
@@ -73,6 +74,11 @@ subroutine setup_lofex_data(lofex_data)
    call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
    call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
 
+   ! in some cases a last step after the XOS optimization is required
+   ! last_step_done is thus true for a given state whenever the last step
+   ! has already been done or if it is not required
+   call mem_alloc(lofex_data%last_step_done,n) 
+
    ! The step where the XOS is converged for each state.
    ! For example, if the difference between the excitation energies 
    ! of the 3rd and 4th XOS calculations for the 1st excited state is below the LoFEx threshold, 
@@ -82,12 +88,25 @@ subroutine setup_lofex_data(lofex_data)
 
    do i=1,n
       lofex_data%conv(i) = .false.
+      lofex_data%last_step_done(i) = .false.
       lofex_data%excit(i) = 0.0_realk
       lofex_data%exc_guess(i) = 0.0_realk
       lofex_data%osc_str(i) = 0.0_realk
       lofex_data%overlap(i) = 0.0_realk
       lofex_data%iter(i) = 0
    end do
+
+   ! if the optimization model is the same as the target model
+   ! and no spectrum calculation is required after the optimization
+   ! then the "last step" is not required and we set last_step_done = true
+   do_last_spectrum = DECinfo%ccresp%spectrum .and. (.not.DECinfo%lofex%force_spectrum)
+   no_last_step = (DECinfo%ccmodel==DECinfo%lofex%xos_opt_model) .and. (.not. do_last_spectrum)
+   if (no_last_step) then
+      do i=1,n
+         lofex_data%last_step_done(i) = .true.
+      end do
+   end if
+
 
 end subroutine setup_lofex_data
 
@@ -100,6 +119,7 @@ subroutine free_lofex_data(lofex_data)
    type(lofex_item), intent(inout) :: lofex_data
 
    call mem_dealloc(lofex_data%conv) 
+   call mem_dealloc(lofex_data%last_step_done) 
    call mem_dealloc(lofex_data%excit) 
    call mem_dealloc(lofex_data%exc_guess) 
    call mem_dealloc(lofex_data%osc_str) 
@@ -131,6 +151,7 @@ subroutine write_lofex_data(lofex_data)
    write(funit) int(lofex_data%iexc, kind=long)
    do i=1,lofex_data%nexc
       write(funit) lofex_data%conv(i)
+      write(funit) lofex_data%last_step_done(i)
       write(funit) lofex_data%excit(i)
       write(funit) lofex_data%exc_guess(i)
       write(funit) lofex_data%osc_str(i)
@@ -149,7 +170,7 @@ end subroutine write_lofex_data
 subroutine read_lofex_data(lofex_data)
    implicit none
    type(lofex_item), intent(inout) :: lofex_data
-   integer :: funit, i
+   integer :: funit, i, iexc
    character(40) :: filename
    logical :: file_exists
 
@@ -175,6 +196,7 @@ subroutine read_lofex_data(lofex_data)
 
       do i=1,lofex_data%nexc
          read(funit) lofex_data%conv(i)
+         read(funit) lofex_data%last_step_done(i)
          read(funit) lofex_data%excit(i)
          read(funit) lofex_data%exc_guess(i)
          read(funit) lofex_data%osc_str(i)
@@ -183,7 +205,8 @@ subroutine read_lofex_data(lofex_data)
       end do
 
       ! if the current state is already converged start with the next one
-      if ( lofex_data%conv(lofex_data%iexc) .and. (lofex_data%iexc < lofex_data%nexc) ) then 
+      iexc = lofex_data%iexc
+      if ( lofex_data%conv(iexc) .and. lofex_data%last_step_done(iexc) .and. (iexc < lofex_data%nexc) ) then 
          lofex_data%iexc = lofex_data%iexc + 1
       end if
 
