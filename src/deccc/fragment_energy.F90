@@ -4631,14 +4631,14 @@ end subroutine AddF12CcouplingCorrection
   !         
   !> \author: Pablo Baudin
   !> \date:   Oct. 2015
-  subroutine lofex_fragment_driver(mymolecule,mylsitem,OccOrbitals,virOrbitals,lofex_data)
+  subroutine lofex_fragment_driver(mol,lsit,OccOrbitals,virOrbitals,lofex_data)
 
      implicit none
 
      !> Full molecule info
-     type(fullmolecule), intent(inout) :: MyMolecule
+     type(fullmolecule), intent(inout) :: mol
      !> Integral info
-     type(lsitem), intent(inout) :: mylsitem
+     type(lsitem), intent(inout) :: lsit
      !> Occupied orbitals in DEC format
      type(decorbital), intent(inout) :: OccOrbitals(:)
      !> virtual orbitals in DEC format
@@ -4654,7 +4654,7 @@ end subroutine AddF12CcouplingCorrection
      !> Orbital lists
      integer, pointer :: track_ntos(:)
      !> Logical vectors telling which orbitals to include in the fragment
-     logical, pointer :: occ_list(:), vir_list(:), occ_list_prev(:), vir_list_prev(:)
+     logical, pointer :: occ_list(:), vir_list(:)
      !> CC amplitudes, integrals and gs multipliers
      type(tensor) :: t1, t2, vovo, tb1, tb2
      !> Main LoFEx fragment
@@ -4680,11 +4680,11 @@ end subroutine AddF12CcouplingCorrection
 
      ! Initialization
      ! --------------
-     nato = mymolecule%natoms
-     nval = mymolecule%nval
-     nvir = mymolecule%nvirt
-     norb = mymolecule%nMO
-     ncor = mymolecule%ncore
+     nato = mol%natoms
+     nval = mol%nval
+     nvir = mol%nvirt
+     norb = mol%nMO
+     ncor = mol%ncore
      nocc = ncor + nval
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
@@ -4694,11 +4694,7 @@ end subroutine AddF12CcouplingCorrection
      call mem_alloc(priority_list,norb,'lofex_fragment_driver: priority_list')
      call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')
      call mem_alloc(vir_list,nvir,'lofex_fragment_driver: vir_list')
-     call mem_alloc(occ_list_prev,nocc,'lofex_fragment_driver: occ_list_prev')
-     call mem_alloc(vir_list_prev,nvir,'lofex_fragment_driver: vir_list_prev')
      priority_list = 0.0E0_realk
-     occ_list_prev(:) = .false.
-     vir_list_prev(:) = .false.
      occ_list(:) = .false.
      vir_list(:) = .false.
 
@@ -4725,22 +4721,22 @@ end subroutine AddF12CcouplingCorrection
      select case(DECinfo%lofex%list)
      case(1)
         ! get combined (occupied and virtual) overlap list
-        call get_lofex_overlap_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
+        call get_lofex_overlap_list(mol,nto_oidx,nto_vidx,track_ntos)
 
      case(2)
         ! get combined (occupied and virtual) distance list
-        call get_lofex_dist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos)
+        call get_lofex_dist_list(mol,nto_oidx,nto_vidx,track_ntos)
 
      case(3)
         ! get combined (occupied and virtual) distance list
         ! weighted with lowdin charges
-        call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos,mylsitem)
+        call get_lofex_lowdist_list(mol,nto_oidx,nto_vidx,track_ntos,lsit)
 
      case(4)
         ! Get combined (occupied and virtual) distance list
         ! weighted with lowdin charges (get actual list not just the track list)
-        call get_lofex_lowdist_list(MyMolecule,nto_oidx,nto_vidx,track_ntos, &
-           & mylsitem,list=priority_list)
+        call get_lofex_lowdist_list(mol,nto_oidx,nto_vidx,track_ntos, &
+           & lsit,list=priority_list)
 
      case(5,6)
         ! do nothing here, we are not relying on a list but on the atomic extent
@@ -4757,7 +4753,7 @@ end subroutine AddF12CcouplingCorrection
         write(DECinfo%output,'(x,a,a)')    "LOFEX: XOSopt model: ", DECinfo%cc_models(DECinfo%lofex%xos_opt_model)
         write(DECinfo%output,'(x,a)')    "LOFEX: Now performing XOS optimization using XOSopt model"
         DECinfo%ccmodel=DECinfo%lofex%xos_opt_model   ! set CC model equal to XOS opt. model
-        MyMolecule%ccmodel=DECinfo%lofex%xos_opt_model
+        mol%ccmodel=DECinfo%lofex%xos_opt_model
      end if
 
 
@@ -4769,20 +4765,23 @@ end subroutine AddF12CcouplingCorrection
      ! --------------------------------------------
      !
      ! is the XOS converged ? either by including the full molecule
-     ! or by investigating the excitation energy difference.
+     ! or by looking at the excitation energy difference.
      iexc = lofex_data%iexc
-     lofex_data%conv(iexc) = .false.
+     oldx = lofex_data%excit(iexc) ! = zero or restart value
+     lofit = lofex_data%iter(iexc) ! just a shortcut
      call time_start_phase(PHASE_WORK,twall=ttot)
      xos_opt_loop: do iter=1,DECinfo%lofex%maxit
+
+        ! it could be that the state is already converged from restart
+        ! and that only an extra last step is needed for the spectrum
+        ! or the target model. In that case we exit the loop now.
+        ! ------------------------------------------------------------
+        if (lofex_data%conv(iexc)) exit xos_opt_loop
 
         ! keep tract of true iteration index, important for restarts
         ! and whenever NTOs are recalculated
         lofex_data%iter(iexc) = lofex_data%iter(iexc) + 1
         lofit = lofex_data%iter(iexc) ! just a shortcut
-
-        ! Store previous orbital lists
-        occ_list_prev=occ_list
-        vir_list_prev=vir_list
 
         ! Get new XOS and initialize fragment (see above for list descriptions)
         ! ---------------------------------------------------------------------
@@ -4792,7 +4791,7 @@ end subroutine AddF12CcouplingCorrection
         select case(DECinfo%lofex%list)
         case(5)
            call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
-              & vir_list,OccOrbitals,virOrbitals,mymolecule,lofit)
+              & vir_list,OccOrbitals,virOrbitals,mol,lofit)
         case(6)
            ! include all NTOs with positive (non-zero) singular value 
            occ_list(1+nfco:nocc) = .true.
@@ -4808,16 +4807,16 @@ end subroutine AddF12CcouplingCorrection
         ! Initialize fragment
         ! -------------------
         call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
-           & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
+           & occ_list,OccOrbitals,virOrbitals,mol,lsit,fragment,.true.,.false.)
          
          
         ! Print some information
         ! ----------------------
         full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
-        write(output,'(/x,a,i4,a)') "LOFEX: fragment nocc: ", fragment%noccAOS
-        write(output,'(x,a,i4,a)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
-        write(output,'(x,a,i4,a)')  "LOFEX: fragment nbas: ", fragment%nbasis
-        write(output,'(x,a,i4,a/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+        write(output,'(/x,a,i4)') "LOFEX: fragment nocc: ", fragment%noccAOS
+        write(output,'(x,a,i4)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
+        write(output,'(x,a,i4)')  "LOFEX: fragment nbas: ", fragment%nbasis
+        write(output,'(x,a,i4/)') "LOFEX: fragment naux: ", fragment%nauxbasis
         if (full_mol) then
            write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
         end if
@@ -4825,7 +4824,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
-        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mymolecule,lofex_data)
+        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
         if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
            call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
         end if
@@ -4852,109 +4851,85 @@ end subroutine AddF12CcouplingCorrection
         ! check convergence
         ! -----------------
         call time_start_phase(PHASE_WORK,dt=dtw)
-        if (lofit>1) then
-           if (abs(oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
-              write(output,'(/x,a,i4)') "LOFEX: excitation energy converged in iter:",lofit
-              write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
-              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
-              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
-              write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
-              lofex_data%conv(iexc)= .true.
-              ! The converged XOS was actually the previous one which we store
-              lofex_data%iter(iexc) = lofit-1
-              occ_list = occ_list_prev
-              vir_list = vir_list_prev
-              exit xos_opt_loop
-           else
-              write(output,'(/x,a,i4)')  "LOFEX: excitation energy NOT converged yet:",lofit
-              write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
-              write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
-              write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
-              write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
-              oldx = lofex_data%excit(iexc)
-           end if
+        if (abs(oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
+           write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
+           lofex_data%conv(iexc)= .true.
         else
-           write(output,'(/x,a,i4)') "LOFEX: excitation energy NOT converged yet:",lofit
-           write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
-           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
-           write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
-           oldx = lofex_data%excit(iexc)
+           write(output,'(/x,a,i4)')   "LOFEX: excitation energy NOT converged yet:",lofit
         end if
+        write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
+        write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+        write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
+        write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
+        oldx = lofex_data%excit(iexc)
+
 
         ! check if the full molecule was included
         ! ---------------------------------------
         if (full_mol) then
            write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
-           lofex_data%conv(iexc) = .true.
-           exit xos_opt_loop
+           lofex_data%conv(iexc)= .true.
         end if
 
-        ! check overlap with guess. If the value is to small it means
+        ! save lofex data to disk for restart and exit if state is converged
+        ! ------------------------------------------------------------------
+        call write_lofex_data(lofex_data)
+        if (lofex_data%conv(iexc)) exit xos_opt_loop
+
+
+        ! check overlap matrix with guess. If the value is to small it means
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
         if (lofex_data%overlap(iexc)<0.5_realk) then 
-           lofex_data%conv(iexc) = .false.
+           lofex_data%conv(iexc)= .false.
            exit xos_opt_loop
         end if
 
      end do xos_opt_loop
 
+     call mem_dealloc(occ_list)
+     call mem_dealloc(vir_list)
+
+     ! crash calculation on purpose to test restart options
+     ! ----------------------------------------------------
+     if (DECinfo%CRASHCALC) then
+        print*,'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
+        print*,'This keyword is only used for debug and testing purposes'
+        print*,'We want to be able to test the .RESTART keyword'
+        WRITE(output,*)'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
+        WRITE(output,*)'This keyword is only used for debug and testing purposes'
+        WRITE(output,*)'We want to be able to test the .RESTART keyword'
+        call lsquit('CRASHCALC: testing LoFEx restart options',output)
+     end if
+
      ! If target model and XOS optimization model are different
      ! 1. Reset CC model to target model
      ! 2. Calculate excitation energy for target model
-     if(save_ccmodel/=DECinfo%ccmodel) then
+     ! ---------------------------------------------------------
+     if ((save_ccmodel/=DECinfo%ccmodel) .and. lofex_data%conv(iexc)) then
         DECinfo%ccmodel = save_ccmodel
-        MyMolecule%ccmodel= save_ccmodel
-        call lofex_calculate_target_model_exc_energy(mymolecule,mylsitem,OccOrbitals,virOrbitals,&
-             & lofex_data,occ_list,vir_list)
+        mol%ccmodel= save_ccmodel
+        ! The converged XOS was actually the previous one
+        lofex_data%iter(iexc) = lofit-1
+        call lofex_calculate_target_model_exc_energy(mol,lsit, &
+           & OccOrbitals,virOrbitals,lofex_data,track_ntos,priority_list)
      end if
-
 
      ! calculated trans. strength for converged XOS
      ! --------------------------------------------
      if (do_last_spectrum .and. lofex_data%conv(iexc)) then
-
-        DECinfo%ccresp%spectrum = .true.
-        write(output,'(/x,a)') "LOFEX: calculate trans. strength for converged XOS"
-
-        ! Initialize fragment
-        ! -------------------
-        call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
-           & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
-         
-        ! Solve amplitudes and eigenvalue equation for fragment
-        ! -----------------------------------------------------
-        call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol=mymolecule)
-        if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
-           call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
-        end if
-         
-        ! Free stuff
-        ! ----------
-        call atomic_fragment_free(fragment)
-        select case(DECinfo%ccmodel)
-        case(MODEL_CCS)
-           ! nothing to free
-        case(MODEL_RICC2)
-           call tensor_free(t1)
-           if (DECinfo%ccmultipliers) call tensor_free(tb1)
-        case default
-           call tensor_free(t1)
-           call tensor_free(t2)
-           call tensor_free(VOVO)
-           if (DECinfo%ccmultipliers) call tensor_free(tb1)
-           if (DECinfo%ccmultipliers) call tensor_free(tb2)
-        end select
-        call time_start_phase(PHASE_WORK,dt=dtw)
-        write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
+        ! The converged XOS was actually the previous one
+        !lofex_data%iter(iexc) = lofit-1
+        call lofex_calculate_spectrum(mol,lsit,OccOrbitals,VirOrbitals, &
+           & lofex_data,track_ntos,priority_list)
      end if
 
-     call mem_dealloc(occ_list)
-     call mem_dealloc(vir_list)
-     call mem_dealloc(occ_list_prev)
-     call mem_dealloc(vir_list_prev)
      call mem_dealloc(track_ntos)
      call mem_dealloc(priority_list)
+
+     ! Last step is now done, save information
+     lofex_data%last_step_done(iexc) = .true.
+     call write_lofex_data(lofex_data)
 
      ! delete amplitude and vector file to avoid confusion for next states
      funit = -1
@@ -4971,92 +4946,254 @@ end subroutine AddF12CcouplingCorrection
 
   ! Calculate excitation energy for target CC model, only relevant if the model used for
   ! the XOS optimization is different form the target CC model.
-  ! \author Kasper Kristensen
+  ! \author Kasper Kristensen, (modified by Pablo Baudin)
   ! \date September 2016
-  subroutine lofex_calculate_target_model_exc_energy(mymolecule,mylsitem,OccOrbitals,virOrbitals,&
-       & lofex_data,occ_list,vir_list)
-    implicit none
+  subroutine lofex_calculate_target_model_exc_energy(mol,lsit,OccOrbitals,VirOrbitals, &
+     & lofex_data,track_ntos,priority_list)
 
-    !> Full molecule info
-    type(fullmolecule), intent(inout) :: MyMolecule
-    !> Integral info
-    type(lsitem), intent(inout) :: mylsitem
-    !> Occupied orbitals in DEC format
-    type(decorbital), intent(inout) :: OccOrbitals(:)
-    !> virtual orbitals in DEC format
-    type(decorbital), intent(inout) :: VirOrbitals(:)
-    !> lofex information
-    type(lofex_item), intent(inout) :: lofex_data
-    !> Orbital lists for converged XOS fragment (effectively intent(in)).
-    logical,intent(inout) :: occ_list(MyMolecule%nocc), vir_list(MyMolecule%nvirt)
-    integer :: iexc,nvir,nocc,central_site,ncor
-    real(realk) :: exc_optmodel,dtw
-    type(decfrag) :: fragment
-    type(tensor) :: t1, t2, vovo, tb1, tb2
+     implicit none
 
-    call time_start_phase(PHASE_WORK,dt=dtw)
+     !> Full molecule info
+     type(fullmolecule), intent(inout) :: mol
+     !> Integral info
+     type(lsitem), intent(inout) :: lsit
+     !> Occupied orbitals in DEC format
+     type(decorbital), intent(inout) :: OccOrbitals(:)
+     !> virtual orbitals in DEC format
+     type(decorbital), intent(inout) :: VirOrbitals(:)
+     !> lofex information
+     type(lofex_item), intent(inout) :: lofex_data
+     !> tracking position of ordered orbitals
+     integer, intent(in) :: track_ntos(:)
+     !> measure of the priority of each orbital
+     real(realk), intent(in) :: priority_list(:)
 
-    ! Initialization
-    ! ---------------
-    nvir = mymolecule%nvirt
-    nocc = MyMolecule%nocc
-    ncor = mymolecule%ncore
+     ! loca variables
+     integer :: nvir, nocc, ncor, nfco, norb, nato
+     integer :: iexc, central_site, nto_oidx, nto_vidx
+     logical, pointer :: occ_list(:), vir_list(:)
+     real(realk) :: exc_optmodel, dtw
+     type(decfrag) :: fragment
+     type(tensor) :: t1, t2, vovo, tb1, tb2
 
-    ! Position of excited state under consideration
-    iexc = lofex_data%iexc     
-    ! Store exc. energy for XOS opt. model (for printing later)
-    exc_optmodel = lofex_data%excit(iexc)
-    ! Set central site to be the one where the occupied NTO is assigned.
-    central_site = OccOrbitals(ncor+1)%centralatom
+     call time_start_phase(PHASE_WORK,dt=dtw)
 
-    ! Initialize fragment to be equal to converged XOS fragment
-    call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
-         & occ_list,OccOrbitals,virOrbitals,mymolecule,mylsitem,fragment,.true.,.false.)
-    
-    ! Print initial info
-    ! ------------------
-    write(DECinfo%output,'(x,a)')    "LOFEX: Calculating exc. energy for target model... "
-    write(DECinfo%output,'(x,a,i4)') "LOFEX: state index       =",iexc
-    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nocc: ", fragment%noccAOS
-    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nvir: ", fragment%nvirtAOS
-    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nbas: ", fragment%nbasis
-    write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS naux: ", fragment%nauxbasis
+     ! Initialization
+     ! --------------
+     nato = mol%natoms
+     nvir = mol%nvirt
+     nocc = mol%nocc
+     ncor = mol%ncore
+     norb = mol%nMO
+     nfco = 0
+     if (DECinfo%frozencore) nfco = ncor
 
-
-    ! Solve amplitudes and eigenvalue equation for fragment
-    ! -----------------------------------------------------
-    call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mymolecule,lofex_data)
+     ! Position of excited state under consideration
+     iexc = lofex_data%iexc     
+     ! Store exc. energy for XOS opt. model (for printing later)
+     exc_optmodel = lofex_data%excit(iexc)
+     ! Set central site to be the one where the occupied NTO is assigned.
+     central_site = OccOrbitals(ncor+1)%centralatom
+     ! logical list of orbitals to include in fragment
+     call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')
+     call mem_alloc(vir_list,nvir,'lofex_fragment_driver: vir_list')
+     occ_list(:) = .false.
+     vir_list(:) = .false.
 
 
-    ! Print information about excited state
-    ! -------------------------------------
-    write(DECinfo%output,'(x,a,F10.6)')  "LOFEX: Calculated exc. energy for target model: ", &
-         & lofex_data%excit(iexc)
-    write(DECinfo%output,'(x,a,F10.6)')  "LOFEX: Calculated exc. energy for XOSopt model: ", &
-         & exc_optmodel
+     ! Get XOS corresponding to a specific list and iteration index
+     ! ------------------------------------------------------------
+     call lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
+        & OccOrbitals,VirOrbitals,occ_list,vir_list)
 
-    call time_start_phase(PHASE_WORK,dt=dtw)
-    write(DECinfo%output,'(x,a,F10.2)') "LOFEX: Target state wall-time (min.)  =",dtw/60.0_realk
+     select case(DECinfo%lofex%list)
+     case(5)
+        call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
+           & vir_list,OccOrbitals,virOrbitals,mol,lofex_data%iter(iexc))
+     case(6)
+        ! include all NTOs with positive (non-zero) singular value 
+        occ_list(1+nfco:nocc) = .true.
+        vir_list(1:nocc) = .true.
+        ! or quit
+        if (lofex_data%iter(iexc)==3) return
+     case default
+        call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_data%iter(iexc), &
+           & track_ntos,priority_list,occ_list,vir_list)
+     end select
 
 
-    ! Free stuff
-    ! ----------
-    call atomic_fragment_free(fragment)
-    select case(DECinfo%ccmodel)
-    case(MODEL_CCS)
-       ! nothing to free
-    case(MODEL_RICC2)
-       call tensor_free(t1)
-       if (DECinfo%ccmultipliers) call tensor_free(tb1)
-    case default
-       call tensor_free(t1)
-       call tensor_free(t2)
-       call tensor_free(VOVO)
-       if (DECinfo%ccmultipliers) call tensor_free(tb1)
-       if (DECinfo%ccmultipliers) call tensor_free(tb2)
-    end select
+     ! Initialize fragment to be equal to converged XOS fragment
+     ! ---------------------------------------------------------
+     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
+        & occ_list,OccOrbitals,virOrbitals,mol,lsit,fragment,.true.,.false.)
 
+     ! Print initial info
+     ! ------------------
+     write(DECinfo%output,'(/x,a)')    "LOFEX: Calculating exc. energy for target model... "
+
+     write(DECinfo%output,'(/x,a,i4)') "LOFEX: XOS nocc: ", fragment%noccAOS
+     write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nvir: ", fragment%nvirtAOS
+     write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nbas: ", fragment%nbasis
+     write(DECinfo%output,'(x,a,i4/)') "LOFEX: XOS naux: ", fragment%nauxbasis
+
+
+     ! Solve amplitudes and eigenvalue equation for fragment
+     ! -----------------------------------------------------
+     call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
+
+
+     ! Print information about excited state
+     ! -------------------------------------
+     call time_start_phase(PHASE_WORK,dt=dtw)
+     write(DECinfo%output,'(/x,a,i5)')   "LOFEX: state index                   =",iexc
+     write(DECinfo%output,'(x,a,F10.6)') "LOFEX: exc. energy for target model  =",lofex_data%excit(iexc)
+     write(DECinfo%output,'(x,a,F10.6)') "LOFEX: exc. energy for XOSopt model  =",exc_optmodel
+     write(DECinfo%output,'(x,a,F10.2)') "LOFEX: Target state wall-time (min.) =",dtw/60.0_realk
+
+
+     ! Free stuff
+     ! ----------
+     call mem_dealloc(occ_list)
+     call mem_dealloc(vir_list)
+     call atomic_fragment_free(fragment)
+     select case(DECinfo%ccmodel)
+     case(MODEL_CCS)
+        ! nothing to free
+     case(MODEL_RICC2)
+        call tensor_free(t1)
+        if (DECinfo%ccmultipliers) call tensor_free(tb1)
+     case default
+        call tensor_free(t1)
+        call tensor_free(t2)
+        call tensor_free(VOVO)
+        if (DECinfo%ccmultipliers) call tensor_free(tb1)
+        if (DECinfo%ccmultipliers) call tensor_free(tb2)
+     end select
 
   end subroutine lofex_calculate_target_model_exc_energy
+
+
+  subroutine lofex_calculate_spectrum(mol,lsit,OccOrbitals,VirOrbitals, &
+     & lofex_data,track_ntos,priority_list)
+
+     implicit none
+
+     !> Full molecule info
+     type(fullmolecule), intent(inout) :: mol
+     !> Integral info
+     type(lsitem), intent(inout) :: lsit
+     !> Occupied orbitals in DEC format
+     type(decorbital), intent(inout) :: OccOrbitals(:)
+     !> virtual orbitals in DEC format
+     type(decorbital), intent(inout) :: VirOrbitals(:)
+     !> lofex information
+     type(lofex_item), intent(inout) :: lofex_data
+     !> tracking position of ordered orbitals
+     integer, intent(in) :: track_ntos(:)
+     !> measure of the priority of each orbital
+     real(realk), intent(in) :: priority_list(:)
+
+     ! loca variables
+     integer :: nvir, nocc, ncor, nfco, norb, nato
+     integer :: iexc, central_site, nto_oidx, nto_vidx
+     logical, pointer :: occ_list(:), vir_list(:)
+     real(realk) :: dtw
+     type(decfrag) :: fragment
+     type(tensor) :: t1, t2, vovo, tb1, tb2
+
+     call time_start_phase(PHASE_WORK,dt=dtw)
+
+     ! Initialization
+     ! --------------
+     nato = mol%natoms
+     nvir = mol%nvirt
+     nocc = mol%nocc
+     ncor = mol%ncore
+     norb = mol%nMO
+     nfco = 0
+     if (DECinfo%frozencore) nfco = ncor
+
+     ! Position of excited state under consideration
+     iexc = lofex_data%iexc     
+     ! Set central site to be the one where the occupied NTO is assigned.
+     central_site = OccOrbitals(ncor+1)%centralatom
+     ! logical list of orbitals to include in fragment
+     call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')
+     call mem_alloc(vir_list,nvir,'lofex_fragment_driver: vir_list')
+     occ_list(:) = .false.
+     vir_list(:) = .false.
+
+
+     ! Get XOS corresponding to a specific list and iteration index
+     ! ------------------------------------------------------------
+     call lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
+        & OccOrbitals,VirOrbitals,occ_list,vir_list)
+
+     select case(DECinfo%lofex%list)
+     case(5)
+        call lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
+           & vir_list,OccOrbitals,virOrbitals,mol,lofex_data%iter(iexc))
+     case(6)
+        ! include all NTOs with positive (non-zero) singular value 
+        occ_list(1+nfco:nocc) = .true.
+        vir_list(1:nocc) = .true.
+        ! or quit
+        if (lofex_data%iter(iexc)==3) return
+     case default
+        call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_data%iter(iexc), &
+           & track_ntos,priority_list,occ_list,vir_list)
+     end select
+
+
+     ! Initialize fragment to be equal to converged XOS fragment
+     ! ---------------------------------------------------------
+     call atomic_fragment_init_orbital_specific(central_site,nvir,nocc,vir_list, &
+        & occ_list,OccOrbitals,virOrbitals,mol,lsit,fragment,.true.,.false.)
+
+     ! Print initial info
+     ! ------------------
+     write(DECinfo%output,'(/x,a)')    "LOFEX: Calculating trans. strength for converged XOS..."
+
+     write(DECinfo%output,'(/x,a,i4)') "LOFEX: XOS nocc: ", fragment%noccAOS
+     write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nvir: ", fragment%nvirtAOS
+     write(DECinfo%output,'(x,a,i4)')  "LOFEX: XOS nbas: ", fragment%nbasis
+     write(DECinfo%output,'(x,a,i4/)') "LOFEX: XOS naux: ", fragment%nauxbasis
+
+
+     ! Solve amplitudes and eigenvalue equation for fragment
+     ! -----------------------------------------------------
+     DECinfo%ccresp%spectrum = .true. ! make sure we calculate osc. strength
+     call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
+
+
+     ! Print information about excited state
+     ! -------------------------------------
+     call time_start_phase(PHASE_WORK,dt=dtw)
+     write(DECinfo%output,'(/x,a,i5)')   "LOFEX: state index      =",iexc
+     write(DECinfo%output,'(x,a,F10.6)') "LOFEX: Excitat. energy  =",lofex_data%excit(iexc)
+     write(DECinfo%output,'(x,a,F10.6)') "LOFEX: Osc. strength    =",lofex_data%osc_str(iexc)
+     write(DECinfo%output,'(x,a,F10.2)') "LOFEX: wall-time (min.) =",dtw/60.0_realk
+
+
+     ! Free stuff
+     ! ----------
+     call mem_dealloc(occ_list)
+     call mem_dealloc(vir_list)
+     call atomic_fragment_free(fragment)
+     select case(DECinfo%ccmodel)
+     case(MODEL_CCS)
+        ! nothing to free
+     case(MODEL_RICC2)
+        call tensor_free(t1)
+        if (DECinfo%ccmultipliers) call tensor_free(tb1)
+     case default
+        call tensor_free(t1)
+        call tensor_free(t2)
+        call tensor_free(VOVO)
+        if (DECinfo%ccmultipliers) call tensor_free(tb1)
+        if (DECinfo%ccmultipliers) call tensor_free(tb2)
+     end select
+
+  end subroutine lofex_calculate_spectrum
 
 end module fragment_energy_module

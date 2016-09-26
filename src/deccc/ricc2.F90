@@ -1502,7 +1502,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    ! -----------------------------------------------------------
    do ii=1, nexc
       diff = abs(lexc(ii)-rexc(ii))
-      if ( diff > DECinfo%ccresp%macroThr ) then
+      if ( diff > 2.0_realk*DECinfo%ccresp%macroThr ) then
          call lsquit("CC Spectrum: right and left eigenvalue do not agree!!",DECinfo%output)
       end if
    end do

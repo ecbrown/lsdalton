@@ -1685,14 +1685,19 @@ module dec_typedef_module
 !     integer,pointer :: CabsbasisList(:)
   end type AOspeclistItem
 
+  ! see setup_lofex_data routine in lofex_tools.F90 for details
+  ! about each element of the structure
   type lofex_item
      integer :: nNTO_pairs
      integer :: nocc
      integer :: nvir
      integer :: nexc
      integer :: iexc
+     real(realk) :: chk_time
+     real(realk) :: tot_time
      integer, pointer :: iter(:)
      logical, pointer :: conv(:)
+     logical, pointer :: last_step_done(:)
      real(realk), pointer :: excit(:)
      real(realk), pointer :: exc_guess(:)
      real(realk), pointer :: osc_str(:)

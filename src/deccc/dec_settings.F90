@@ -1136,7 +1136,7 @@ contains
     end if
 
     if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
-       !MODIFY FOR MODEL (maybe) - remember MP2 is default 
+       !MODIFY FOR NEW MODEL (maybe) - remember MP2 is default 
        ChangeDefault = .TRUE.
        !In case of RI-MP2 as the final model, SOS-RIMP2 can be used for fragopt,pair est.  
        IF(DECinfo%PairEstimateModel.EQ.MODEL_SOSRIMP2)ChangeDefault = .FALSE.
@@ -1286,7 +1286,7 @@ contains
           call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
        end if
        if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
-          write(DECinfo%output,*) "WARNING: the .CCS_HACK keyword will have no effect"
+          write(DECinfo%output,'(4X,A)') "WARNING: the .CCS_HACK keyword will have no effect"
        end if
 
        RightTransfo: if(.not. DECinfo%ccresp%LHTR) then
@@ -1302,8 +1302,8 @@ contains
                 call lsquit('CCSD right transformation is a test code incompatible with the &
                      & frozen core approximation!',DECinfo%output) 
              end if
-             write(DECinfo%output,*) 'WARNING: CCSD right transformation is highly ineffective!'
-             write(DECinfo%output,*) 'WARNING: We recommend that you use the left transformation &
+             write(DECinfo%output,'(4X,A)') 'WARNING: CCSD right transformation is highly ineffective!'
+             write(DECinfo%output,'(4X,A)') 'WARNING: We recommend that you use the left transformation &
                   & instead (.USE_LEFT_TRANSFO in **CCRESPONSE section)'
           end if
 
@@ -1336,7 +1336,7 @@ contains
           !everything is fine
        case(MODEL_CCS)
           ! print warning for developer choice only
-          write(DECinfo%output,*) "WARNING: This choice of model for LoFEx can only&
+          write(DECinfo%output,'(4X,A)') "WARNING: This choice of model for LoFEx can only&
                & be relevant for developers"
           print *, "WARNING: This choice of model for LoFEx can only&
                & be relevant for developers"
@@ -1360,6 +1360,13 @@ contains
        end if
 
        if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
+
+       ! frozen core is required
+       if (.not.DECinfo%frozencore) then
+          write(DECinfo%output,'(4X,A)') "WARNING: LoFEx turns on the frozencore approximation by default"
+          print *, "WARNING: LoFEx turns on the frozencore approximation by default"
+          DECinfo%frozencore = .true.
+       end if
     end if LoFEx
 
 
