@@ -139,6 +139,8 @@ module dec_typedef_module
      logical :: save_vectors
      !> Use DIIS or CROP for (RICC2) excitation energies
      logical :: use_diis
+     !> get CCS results by setting doubles to zero in the RICC2 code
+     logical :: ccs_hack
   end type ccresponse
 
   type lofextype
@@ -1776,6 +1778,7 @@ CONTAINS
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
     DECinfo%ccresp%save_vectors = .false.
     DECinfo%ccresp%use_diis = .false.
+    DECinfo%ccresp%ccs_hack = .false.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.

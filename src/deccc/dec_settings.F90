@@ -972,6 +972,9 @@ contains
            DECinfo%ccresp%use_diis = .true.
            DECinfo%use_crop = .true.
 
+        case('.CCS_HACK')
+           DECinfo%ccresp%ccs_hack = .true.
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -1281,6 +1284,9 @@ contains
        end if
        if (DECinfo%ccresp%spectrum.and.DECinfo%ccmodel/=MODEL_RICC2) then
           call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
+       end if
+       if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
+          write(DECinfo%output,*) "WARNING: the .CCS_HACK keyword will have no effect"
        end if
     end if CCresponse
 
