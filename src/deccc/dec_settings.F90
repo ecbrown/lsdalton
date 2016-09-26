@@ -1103,7 +1103,7 @@ contains
        write(DECinfo%output,*)
        write(DECinfo%output,'(4X,A)') "WARNING: DECNP calculate no pairs explicitly!"
        write(DECinfo%output,'(4X,A)') "--> All pair and pair estimate related keywords &
-         &will be ignored"
+            &will be ignored"
        DECinfo%PairEstimate=.false.
        DECinfo%PairEstimateIgnore = .true.
        DECinfo%no_pairs = .true.
@@ -1162,12 +1162,12 @@ contains
     if (DECinfo%first_order .or. DECinfo%InclFullMolecule .or. DECinfo%simulate_full) then
        DECinfo%RepeatAF=.true.
 
-    ! - The model used in fragment reduction is different from the target CC model
+       ! - The model used in fragment reduction is different from the target CC model
     else if (DECinfo%ccmodel/=DECinfo%fragopt_red_model) then
        DECinfo%RepeatAF=.true.
 
-    ! - MODIFY FOR NEW CORRECTION: A corection is requested in the target CC model (F12)
-    !   and this correction is not considered in the fragment optimization
+       ! - MODIFY FOR NEW CORRECTION: A corection is requested in the target CC model (F12)
+       !   and this correction is not considered in the fragment optimization
     else if (DECinfo%F12 .and. (.not.DECinfo%F12fragopt)) then
        DECinfo%RepeatAF=.true.
 
@@ -1184,7 +1184,7 @@ contains
                & 'We activate the Atomic Fragment Optimization Correction (AFOC)'
        ENDIF
     ENDIF
-    
+
     ! Local masters print less information if we use more than 100 nodes
     if( nodtot > 100 .and. DECinfo%PL<=1)then
        DECinfo%print_small_calc = .false.
@@ -1203,16 +1203,16 @@ contains
     ! UNREST limitations
     if(DECinfo%unrest)then
 
-      ! Only for dense matrices for now
-      if(matrix_type/=mtype_unres_dense) then
-         call lsquit('UNRESTRICTED is only implemented for dense matrices!',-1)
-      end if
+       ! Only for dense matrices for now
+       if(matrix_type/=mtype_unres_dense) then
+          call lsquit('UNRESTRICTED is only implemented for dense matrices!',-1)
+       end if
 
-      if(Decinfo%distribute_fullmolecule)then
-         print*,"WARNING: memory distribution for the molecule type in an UNRESTRICTED&
-            & calculation is currently not implemented -> falling back to standart"
-         Decinfo%distribute_fullmolecule = .false.
-      endif
+       if(Decinfo%distribute_fullmolecule)then
+          print*,"WARNING: memory distribution for the molecule type in an UNRESTRICTED&
+               & calculation is currently not implemented -> falling back to standart"
+          Decinfo%distribute_fullmolecule = .false.
+       endif
 
     endif
 
@@ -1229,13 +1229,13 @@ contains
        DECinfo%pair_distance_threshold = huge(1.0_realk)
        DECinfo%PairEstimate=.false.
        DECinfo%PairEstimateIgnore = .true.
-       
+
 
        if(DECinfo%SNOOPlocalize .and. DECinfo%SNOOPsamespace) then
           call lsquit('SNOOP: Monomer orbitals cannot localized when subsystems &
                & use same orbital spaces as full system!',-1)
        end if
-       
+
        ! Only for dense matrices for now
        if(matrix_type/=mtype_dense) then
           call lsquit('SNOOP is only implemented for dense matrices!',-1)
@@ -1251,7 +1251,7 @@ contains
        if(decinfo%PureHydrogendebug) then
           call lsquit('SNOOP not implemented for hydrogen debug',-1)
        end if
-       
+
        ! SimulateFull will destroy subsystem assignment and thus render SNOOP meaningless
        if(DECinfo%simulate_full) then
           call lsquit('SNOOP cannot be used in connection with the SIMULATEFULL keyword!',-1)
@@ -1264,10 +1264,10 @@ contains
 
        if(Decinfo%distribute_fullmolecule)then
           print*,"WARNING: memory distribution for the molecule type in a snoop&
-             & calculation is currently not implemented -> falling back to standart"
+               & calculation is currently not implemented -> falling back to standart"
           Decinfo%distribute_fullmolecule = .false.
        endif
-       
+
     end if
 
 
@@ -1288,56 +1288,78 @@ contains
        if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
           write(DECinfo%output,*) "WARNING: the .CCS_HACK keyword will have no effect"
        end if
+
+       RightTransfo: if(.not. DECinfo%ccresp%LHTR) then
+
+          if(DECinfo%ccmodel==MODEL_MP2 .or. DECinfo%ccmodel==MODEL_CC2 &
+               & .or. DECinfo%ccmodel==MODEL_CCSD) then
+
+             if (.not. DECinfo%full_molecular_cc) then
+                call lsquit('CCSD right transformation is a test code working only for **CC!',&
+                     & DECinfo%output) 
+             end if
+             if (DECinfo%frozencore) then
+                call lsquit('CCSD right transformation is a test code incompatible with the &
+                     & frozen core approximation!',DECinfo%output) 
+             end if
+             write(DECinfo%output,*) 'WARNING: CCSD right transformation is highly ineffective!'
+             write(DECinfo%output,*) 'WARNING: We recommend that you use the left transformation &
+                  & instead (.USE_LEFT_TRANSFO in **CCRESPONSE section)'
+          end if
+
+
+       end if RightTransfo
+
     end if CCresponse
 
 
     ! Check consistency of lofex input
     LoFEx: if (DECinfo%do_lofex) then
-      if (DECinfo%full_molecular_cc) then
-         call lsquit('*LOFEX requires **DEC, not **CC',DECinfo%output)
-      end if
-      if (.not. DECinfo%CCexci) then
-         call lsquit('*LOFEX requires .NEXCIT under *CCRESPONSE',DECinfo%output)
-      end if
-      if (DECinfo%F12) then
-         call lsquit('*LOFEX and F12 are not compatible ',DECinfo%output)
-      end if
-      if (DECinfo%use_canonical) then
-         call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
-      end if
-      if(matrix_type/=mtype_dense) then
-         call lsquit('LOFEX is only implemented for dense matrices!',-1)
-      end if
+       if (DECinfo%full_molecular_cc) then
+          call lsquit('*LOFEX requires **DEC, not **CC',DECinfo%output)
+       end if
+       if (.not. DECinfo%CCexci) then
+          call lsquit('*LOFEX requires .NEXCIT under *CCRESPONSE',DECinfo%output)
+       end if
+       if (DECinfo%F12) then
+          call lsquit('*LOFEX and F12 are not compatible ',DECinfo%output)
+       end if
+       if (DECinfo%use_canonical) then
+          call lsquit('*LOFEX requires local orbitals (remove .CANONICAL) ',DECinfo%output)
+       end if
+       if(matrix_type/=mtype_dense) then
+          call lsquit('LOFEX is only implemented for dense matrices!',-1)
+       end if
 
-      select case(DECinfo%ccmodel)
-      case(MODEL_RICC2,MODEL_CCSD)
-         !everything is fine
-      case(MODEL_CCS)
-         ! print warning for developer choice only
-         write(DECinfo%output,*) "WARNING: This choice of model for LoFEx can only&
-           & be relevant for developers"
-         print *, "WARNING: This choice of model for LoFEx can only&
-           & be relevant for developers"
-      case default
-         call lsquit('*LOFEX not implemented for selected model',DECinfo%output)
-      end select
+       select case(DECinfo%ccmodel)
+       case(MODEL_RICC2,MODEL_CCSD)
+          !everything is fine
+       case(MODEL_CCS)
+          ! print warning for developer choice only
+          write(DECinfo%output,*) "WARNING: This choice of model for LoFEx can only&
+               & be relevant for developers"
+          print *, "WARNING: This choice of model for LoFEx can only&
+               & be relevant for developers"
+       case default
+          call lsquit('*LOFEX not implemented for selected model',DECinfo%output)
+       end select
 
-      ! check if absolute orbitals is required based on the requested list
-      DECinfo%use_abs_overlap=((DECinfo%lofex%list==1))
+       ! check if absolute orbitals is required based on the requested list
+       DECinfo%use_abs_overlap=((DECinfo%lofex%list==1))
 
-      ! use DECCO with LOFEX except with list 5 (ATOMIC EXTENT)
-      DEcinfo%decco = ((DECinfo%lofex%list/=5))
+       ! use DECCO with LOFEX except with list 5 (ATOMIC EXTENT)
+       DEcinfo%decco = ((DECinfo%lofex%list/=5))
 
-      ! Avoid distribution of full molecule quantities
-      DECinfo%force_distribution      = .true.
-      DECinfo%distribute_fullmolecule = .false.
+       ! Avoid distribution of full molecule quantities
+       DECinfo%force_distribution      = .true.
+       DECinfo%distribute_fullmolecule = .false.
 
-      if (DECinfo%lofex%nmacroit>1) DECinfo%lofex%save_ao_vectors = .true.
-      if (DECinfo%lofex%nmacroit<1) then
-         call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)
-      end if
+       if (DECinfo%lofex%nmacroit>1) DECinfo%lofex%save_ao_vectors = .true.
+       if (DECinfo%lofex%nmacroit<1) then
+          call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)
+       end if
 
-      if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
+       if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
     end if LoFEx
 
 
@@ -1406,7 +1428,7 @@ contains
 
        if(Decinfo%distribute_fullmolecule)then
           print*,"WARNING: memory distribution for the molecule type in a full&
-          & calculation is currently not implemented -> falling back to standart"
+               & calculation is currently not implemented -> falling back to standart"
           Decinfo%distribute_fullmolecule = .false.
        endif
 
@@ -1591,8 +1613,8 @@ contains
     if(DECinfo%RIMPIsplit<1) then
        call lsquit('RIMPISPLIT must be larger than zero!',-1)
     end if
-    
-    
+
+
     if(DECinfo%ccModel.NE.MODEL_SOSRIMP2)THEN       
        if(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
           WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
@@ -1626,7 +1648,7 @@ contains
        end if
        if(DECinfo%use_canonical) then
           call lsquit('NOAOFOCK keyword does not work with canonical orbitals!',-1)
-       end if       
+       end if
        if(DECinfo%check_lcm_orbitals) then
           call lsquit('NOAOFOCK keyword does not work with CHECKLCM keyword!',-1)
        end if
@@ -1640,7 +1662,7 @@ contains
        select case(DECinfo%ccmodel)
        case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX)
           call lsquit("The CC solver require the fock matrix to be stored. Remove &
-             & .NOAOFOCK keyword from input.",DECinfo%output)
+               & .NOAOFOCK keyword from input.",DECinfo%output)
        end select
     end if
 
@@ -1661,7 +1683,7 @@ contains
     if (DECinfo%ccmodel==MODEL_RICC2) then
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('RICC2 requires (pseudo)-canonical orbitals remove&
-             & .CCSDPREVENTCANONICAL',-1)
+               & .CCSDPREVENTCANONICAL',-1)
        end if
     end if
 
@@ -1672,11 +1694,11 @@ contains
        end if
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('CCS requires (pseudo)-canonical orbitals remove&
-             & .CCSDPREVENTCANONICAL',-1)
+               & .CCSDPREVENTCANONICAL',-1)
        end if
-      if (.not. DECinfo%CCexci) then
-         call lsquit('CCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
-      end if
+       if (.not. DECinfo%CCexci) then
+          call lsquit('CCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
+       end if
     end if
 
     IF(DECinfo%DecEnergyOnly)THEN
