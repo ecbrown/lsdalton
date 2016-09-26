@@ -119,9 +119,7 @@ MODULE lsparameters
   integer,parameter :: SET_TENSOR_DEBUG_TRUE        = 52
   integer,parameter :: F12_INTEGRAL_CALCULATION     = 53
   integer,parameter :: CANONMP2FULL                 = 54
-  integer,parameter :: PDMMGRIDINIT                 = 55
-  integer,parameter :: PDMMGRIDEXIT                 = 56
-  integer,parameter :: PDMMSLAVE                    = 57
+  !55-57 was removed used to be PDMM
   integer,parameter :: MATRIXTY2                    = 58
   integer,parameter :: SET_TENSOR_ALWAYS_SYNC_TRUE  = 59
   integer,parameter :: INIT_BG_BUF                  = 60

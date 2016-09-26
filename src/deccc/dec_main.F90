@@ -20,6 +20,10 @@ module dec_main_mod
   use Matrix_util!, only: get_AO_gradient
   use configurationType
   use background_buffer_module
+#ifdef VAR_MPI
+  use lsmpi_param,only: MPI_COMM_LSDALTON
+  use lsmpi_op
+#endif
   use IntegralInterfaceMOD
 
   !> F12routines
@@ -96,11 +100,6 @@ contains
     ! Delete molecule structure
     call molecule_finalize(molecule,.true.)
 
-    ! Deallocate BackGround Buffer
-    IF(mem_is_background_buf_init())THEN
-       call mem_free_background_alloc()
-    ENDIF
-
   end subroutine dec_main_prog_input
 
   subroutine SCFgradError(gradnorm)
@@ -156,10 +155,6 @@ contains
     IF(.NOT.DECinfo%NoDensity)THEN
        call mat_free(D)
     ENDIF
-    ! Deallocate BackGround Buffer
-    IF(mem_is_background_buf_init())THEN
-       call mem_free_background_alloc()
-    ENDIF
 
   end subroutine dec_main_prog_file
 
@@ -189,12 +184,25 @@ contains
     real(realk) :: tcpu1, twall1, tcpu2, twall2, EHF,Ecorr,Eerr,ES2
     real(realk) :: molgrad(3,Molecule%natoms)  
     integer :: funit 
+    integer(kind=8) :: bytes_to_alloc
      
 
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)    
 
     ! Set DEC memory
     call get_memory_for_dec_calculation()
+
+#ifdef VAR_MPI
+    IF(DECinfo%use_bg_buffer)THEN
+       IF(.NOT.mem_is_background_buf_init())THEN
+          !Allocate the Background buffer. We allocate one huge chunk of memory
+          !that we use in a standard fortran77 workarrat fashion to avoid 
+          !defragmentation
+          bytes_to_alloc = int(DECinfo%bg_memory*(1024.0**3), kind=8)
+          call mem_init_background_alloc_all_nodes(MPI_COMM_LSDALTON,bytes_to_alloc)
+       ENDIF
+    ENDIF
+#endif
 
     ! Perform SNOOP calculation and skip DEC calculation
     ! (at some point SNOOP and DEC might be merged)
@@ -296,6 +304,13 @@ contains
          'Job finished   : Date: ',values(3),'/',values(2),'/',values(1), &
          '   Time: ',values(5),':',values(6),':',values(7)
 
+#ifdef VAR_MPI
+    IF(DECinfo%use_bg_buffer)THEN
+       !Deallocate the Background buffer
+       call mem_free_background_alloc_all_nodes(MPI_COMM_LSDALTON)
+    ENDIF
+#endif
+
     write(DECinfo%output,*)
     write(DECinfo%output,*)
     write(DECinfo%output,'(/,4X,a)') '============================================================================='
@@ -306,7 +321,7 @@ contains
     end if
     write(DECinfo%output,'(4X,a,/)') '============================================================================='
     write(DECinfo%output,*)
-    write(DECinfo%output,*)
+    write(DECinfo%output,*)    
 
   end subroutine dec_main_prog
 
@@ -527,12 +542,13 @@ contains
      ! Local variables
      type(fullmolecule) :: molecule
      real(realk), pointer :: NTLMO(:,:), S(:,:)
-     real(realk) :: dummy_ener, global_thres
+     real(realk) :: dummy_ener, global_thres, ttot
      integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
 
+     call time_start_phase(PHASE_WORK,twall=ttot)
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
      call lofex_driver_mpi()
@@ -611,6 +627,7 @@ contains
            ! -----------------------------------------------
            call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
               & restart,use_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
+           lofex_data%excit(iexc) = lofex_data%exc_guess(iexc)
 
            ! MO Fock matrix and MO coef in molecule structure
            call molecule_generate_basis(molecule,config,NTLMO)
@@ -668,6 +685,10 @@ contains
      call lofex_final_print(lofex_data,use_ccs,DECinfo%output)
      call lofex_final_print(lofex_data,use_ccs,6)
      call free_lofex_data(lofex_data)
+     call time_start_phase(PHASE_WORK,ttot=ttot)
+     write(DECinfo%output,'(4x,a,f10.2,a)') "Total wall-time in LoFEx: ",ttot/60.0_realk," min."
+     write(DECinfo%output,*) 
+     write(DECinfo%output,*) 
 
      ! Restore input matrices
      call mem_dealloc(S)

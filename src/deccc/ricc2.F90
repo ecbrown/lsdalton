@@ -2957,6 +2957,11 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    exc = 0.0_realk
    if (present(excit)) exc = excit
 
+   ! Get CCS model by putting zeros in the doubles
+   if (DECinfo%ccresp%CCS_HACK) then
+      w2 = 0.0_realk
+      return
+   end if
 
    ! Calculate batch of 2 electron integrals depending on job ID
    ! -----------------------------------------------------------

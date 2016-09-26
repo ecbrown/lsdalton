@@ -120,14 +120,13 @@ module xcfun_host
     admm_ggacorr = .FALSE.
     IPOS = INDEX(DFTfuncString,'GGAKEY')
     if (IPOS.NE.0) then
-       !GGAkeyString = .TRUE.
+       !GGAkeyString = .TRUE.       
        call determine_nStrings(DFTfuncString(IPOS+7:),nStrings)
        
        allocate(DFTfuncStringSingle(nStrings))
        allocate(WeightSingle(nStrings))
        call trim_strings(DFTfuncString(IPOS+7:),nStrings,&
             & DFTfuncStringSingle,WeightSingle)
-       
     else if ((INDEX(DFTfuncString,'LDAERF')).NE.0) then
        nStrings = 3
        !ErfString = .true.
@@ -172,16 +171,28 @@ module xcfun_host
     ENDIF
 
     
-
     !XCFUNfunctional = xc_new_functional()
     do I=1,nStrings
        ierr = xc_set(XCFUNfunctional,DFTfuncStringSingle(I),WeightSingle(I))
-       IF(ierr.NE.0)THEN
-          print*,'The functional or parameter name:',DFTfuncStringSingle(I),'was not recognized'
-          print*,' by the XCFUN program '
-          write(lupri,*)'The functional or parameter name:',DFTfuncStringSingle(I),'was not recognized'
-          write(lupri,*)' by the XCFUN program '
-          call lsquit('xcfun_host_add_functional: error',lupri)
+       IF(DFTfuncStringSingle(I)(1:6).EQ.'GGAKEY')THEN
+          !The input string to xcfun_host_augment_func can easily be for instance
+          !GGAKEY BECKEX=1 BECKECAMX=-1 CAM_ALPHA=0.210 CAM_BETA=0.790 RANGESEP_MU=0.450
+          !So If the current functional string in xcfun_host_augment_func is 
+          !GGAKEY BECKECAMX=1 CAM_ALPHA=0.210 CAM_BETA=0.790 VWN5C=0.19 LYPC=0.81 EXX=1.0 RANGESEP_MU=0.45
+          !To combined functiona string in xcfun_host_augment_func will have structure
+          !GGAKEY BECKECAMX=1 CAM_ALPHA=... GGAKEY BECKEX=1 BECKECAMX=-1 CAM_ALPHA=...
+          print*,'WARNING Crappy hack to avoid the GGAKEY in the add_functional functionality '
+          print*,'WARNING Someone should fix this '
+          write(lupri,*)'WARNING Crappy hack to avoid the GGAKEY in the add_functional functionality '
+          write(lupri,*)'WARNING Someone should fix this '
+       ELSE
+          IF(ierr.NE.0)THEN
+             print*,'The functional or parameter name:',DFTfuncStringSingle(I),'was not recognized'
+             print*,' by the XCFUN program '
+             write(lupri,*)'The functional or parameter name:',DFTfuncStringSingle(I),'was not recognized'
+             write(lupri,*)' by the XCFUN program '
+             call lsquit('xcfun_host_add_functional: error',lupri)
+          ENDIF
        ENDIF
     enddo   
     !Test for the different types of functional (LDA,GGA,META)
@@ -274,7 +285,6 @@ module xcfun_host
     augmentedFunc(l1+2:l1+1+l2) = DFTfuncString(1:l2)
 
     weight = hfweight
-
     call xcfun_host_init(augmentedFunc,weight,lupri)
 
 #endif

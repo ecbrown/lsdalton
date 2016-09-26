@@ -435,12 +435,10 @@ contains
           ! CC model used in the expansion part of the fragment optimization
           read(input,*) myword
           call find_model_number_from_input(myword,DECinfo%fragopt_exp_model)
-
        case('.FRAGREDMODEL') 
           ! CC model used in the reduction part of the fragment optimization
           read(input,*) myword
           call find_model_number_from_input(myword,DECinfo%fragopt_red_model)
-
        case('.FRAG_EXP_SCHEME')
           ! Orbital list used in the expanion: (see define_frag_expansion for details)
           read(input,*) DECinfo%Frag_Exp_Scheme
@@ -974,6 +972,9 @@ contains
            DECinfo%ccresp%use_diis = .true.
            DECinfo%use_crop = .true.
 
+        case('.CCS_HACK')
+           DECinfo%ccresp%ccs_hack = .true.
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -1043,11 +1044,13 @@ contains
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
-        case('.NOT_TRACK_ROOTS')
-           DECinfo%lofex%track_roots = .false.
+        case('.TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .true.
         case('.FORCE_SPECTRUM')
            DECinfo%lofex%force_spectrum = .true.
-
+       case('.XOS_OPT_MODEL') 
+          read(input,*) myword
+          call find_model_number_from_input(myword,DECinfo%lofex%xos_opt_model)
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1065,6 +1068,7 @@ contains
   subroutine check_dec_input()
     implicit none
     integer :: nodtot
+    logical :: ChangeDefault
     nodtot = 1
 #ifdef VAR_MPI
     nodtot = infpar%nodtot
@@ -1132,15 +1136,23 @@ contains
     end if
 
     if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
-       write(DECinfo%output,'(4X,A)') ''
-       write(DECinfo%output,'(4X,A)') 'WARNING: User chose RI-MP2 as the final model,'
-       write(DECinfo%output,'(4X,A)') '         we therefore enforce RI-MP2 to be used'
-       write(DECinfo%output,'(4X,A)') '         also in the Fragment optimization and'
-       write(DECinfo%output,'(4X,A)') '         Pair estimates calculations.'
-       write(DECinfo%output,'(4X,A)') ''
-       DECinfo%PairEstimateModel = MODEL_RIMP2
-       DECinfo%fragopt_exp_model = MODEL_RIMP2
-       DECinfo%fragopt_red_model = MODEL_RIMP2
+       !MODIFY FOR MODEL (maybe) - remember MP2 is default 
+       ChangeDefault = .TRUE.
+       !In case of RI-MP2 as the final model, SOS-RIMP2 can be used for fragopt,pair est.  
+       IF(DECinfo%PairEstimateModel.EQ.MODEL_SOSRIMP2)ChangeDefault = .FALSE.
+       IF(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)ChangeDefault = .FALSE.
+       IF(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)ChangeDefault = .FALSE.
+       IF(ChangeDefault)THEN
+          write(DECinfo%output,'(4X,A)') ''
+          write(DECinfo%output,'(4X,A)') 'WARNING: User chose RI-MP2 as the final model,'
+          write(DECinfo%output,'(4X,A)') '         we therefore enforce RI-MP2 to be used'
+          write(DECinfo%output,'(4X,A)') '         also in the Fragment optimization and'
+          write(DECinfo%output,'(4X,A)') '         Pair estimates calculations.'
+          write(DECinfo%output,'(4X,A)') ''
+          DECinfo%PairEstimateModel = MODEL_RIMP2
+          DECinfo%fragopt_exp_model = MODEL_RIMP2
+          DECinfo%fragopt_red_model = MODEL_RIMP2
+       ENDIF
     end if
 
     ! Repeat atomic fragment calcs after fragment optimization if:
@@ -1272,6 +1284,9 @@ contains
        end if
        if (DECinfo%ccresp%spectrum.and.DECinfo%ccmodel/=MODEL_RICC2) then
           call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
+       end if
+       if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
+          write(DECinfo%output,*) "WARNING: the .CCS_HACK keyword will have no effect"
        end if
     end if CCresponse
 
@@ -1516,6 +1531,7 @@ contains
 
     if(DECinfo%use_system_memory_info) call get_currently_available_memory(DECinfo%memory)
 
+#ifdef VAR_MPI
     if(DECinfo%use_bg_buffer.AND.(DECinfo%bg_memory<0.0E0_realk)) then
        DECinfo%bg_memory = 0.8_realk*DECinfo%memory
        write(DECinfo%output,'(4X,A)') ''
@@ -1527,16 +1543,20 @@ contains
        write(DECinfo%output,'(4X,A,F6.3,A)') 'Background buffer memory = ', DECinfo%bg_memory,' GB'
        write(DECinfo%output,'(4X,A)') ''
        write(DECinfo%output,'(4X,A)') 'You can specify the amount of BG buffer memory yourself:'
-#ifdef VAR_MPI
        write(DECinfo%output,'(4X,A)') 'E.g. if each MPI process has 16 GB of memory available, '
        write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
-#else
-       write(DECinfo%output,'(4X,A)') 'E.g. if there are 16 GB of memory available, '
-       write(DECinfo%output,'(4X,A)') 'and 8 GB should be used for the background buffer, then use'
-#endif
        write(DECinfo%output,'(4X,A)') '.BG_MEMORY'
        write(DECinfo%output,'(4X,A)') '8.0'
     end if
+#else
+    if(DECinfo%use_bg_buffer) then
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: Background buffer memory is only used in connection with'
+       write(DECinfo%output,'(4X,A)') '         MPI builds. It will have no effect in this calculation'
+       write(DECinfo%output,'(4X,A)') ''
+       DECinfo%use_bg_buffer = .false. ! deactivate background buffer for non-MPI builds
+    end if
+#endif
 
     ! Check in the case of a DEC calculation that the cc-restart-files are not written
     if((.not.DECinfo%full_molecular_cc).and.(.not.DECinfo%CCSDnosaferun))then
@@ -1572,6 +1592,30 @@ contains
        call lsquit('RIMPISPLIT must be larger than zero!',-1)
     end if
     
+    
+    if(DECinfo%ccModel.NE.MODEL_SOSRIMP2)THEN       
+       if(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment expansion procedure'
+       endif
+       if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment reduction procedure'
+       ENDIF
+    endif
+
+    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
+          !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
+          print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
+          print*,'.FRAG_REDOCC_SCHEME'
+          print*,'2'
+          print*,'.FRAG_REDVIR_SCHEME'
+          print*,'2'
+          call lsquit('SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions',-1)
+       ENDIF
+    endif
+
 
     ! Set FOTs for geometry opt.
     call set_geoopt_FOTs(DECinfo%FOT)
@@ -1763,7 +1807,8 @@ contains
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
-    write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%force_spectrum
+    write(lupri,*) 'lofex%force_spectrum',  DECinfo%lofex%force_spectrum
+    write(lupri,*) 'lofex%xos_opt_model',  DECinfo%lofex%xos_opt_model
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO

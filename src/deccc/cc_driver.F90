@@ -67,14 +67,14 @@ private
 
 ! File names for cc_restart
 character(4), dimension(3,2,4), parameter  :: cc_F_lab = reshape( &
-   &(/'t_11','t_12','t_1f',&
-   &  't_21','t_22','t_2f',&
+   &(/'ta11','ta12','ta1f',&
+   &  'ta21','ta22','ta2f',&
    &  'tb11','tb12','tb1f',&
    &  'tb21','tb22','tb2f',&
    &  'mb11','mb12','mb1f',&
    &  'mb21','mb22','mb2f',&
-   &  'x_11','x_12','x_1f',&
-   &  'x_21','x_22','x_2f'/), shape(cc_F_lab)) 
+   &  'ex11','ex12','ex1f',&
+   &  'ex21','ex22','ex2f'/), shape(cc_F_lab)) 
 character(14), parameter :: cc_fn = "cc_nfo.restart"
 integer, parameter       :: cc_fu = 9984
 integer, parameter       :: singles = 1
@@ -3586,7 +3586,7 @@ subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os
    ! allocate the buffer in the background
    use_bg      = DECinfo%use_bg_buffer
    bg_was_init = mem_is_background_buf_init()
-   print *,"BG was initialized",bg_was_init
+   !print *,"BG was initialized",bg_was_init
 
    if(use_bg)then
 
@@ -3598,18 +3598,7 @@ subroutine ccdriver_set_tensor_segments_and_alloc_workspace(MyLsitem,nb,no,nv,os
             call lspdm_init_global_buffer(.true.)
 #endif
          endif
-      else
-         !print *,"we need to alloc it !!!!"
-         if( local )then
-            call mem_init_background_alloc(bytes_to_alloc)
-#ifdef VAR_MPI
-         else
-            call mem_init_background_alloc_all_nodes(infpar%lg_comm,bytes_to_alloc)
-            call lspdm_init_global_buffer(.true.)
-#endif
-         endif
       endif
-
    endif
 
 end subroutine ccdriver_set_tensor_segments_and_alloc_workspace
