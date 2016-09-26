@@ -36,6 +36,7 @@ module lofex_tools
    public :: free_lofex_data
    public :: write_lofex_data
    public :: read_lofex_data
+   public :: lofex_update_wall_time
    public :: cc_response_get_tdscf_start_guess
    public :: lofex_get_starting_guess
    public :: lofex_transform_previous_roots
@@ -60,10 +61,18 @@ subroutine setup_lofex_data(lofex_data)
    type(lofex_item), intent(inout) :: lofex_data
    integer :: n,i
    logical :: do_last_spectrum, no_last_step
+   integer :: date(8)
 
+   ! FIXME: This info is not really used right now, consider deleting
    lofex_data%nNTO_pairs = 0
    lofex_data%nocc = 0
    lofex_data%nvir = 0
+
+   ! total wall time spent in lofex up to last check point (including restart)
+   lofex_data%tot_time = 0.0_realk 
+   ! initialize check point wall time
+   call date_and_time(values=date)
+   call ls_get_walltime(date,lofex_data%chk_time)
 
    n = DECinfo%ccresp%nexcit
    lofex_data%nexc = n ! total number of excited states to consider
@@ -138,6 +147,12 @@ subroutine write_lofex_data(lofex_data)
    integer :: funit, i
    character(40) :: filename
 
+   ! updat lofex time info before writing to file
+   call lofex_update_wall_time(lofex_data)
+
+   ! to avoid stupid problems
+   if (lofex_data%iexc>lofex_data%nexc) lofex_data%iexc=lofex_data%nexc
+
    funit = -1
    filename = "lofex_data.restart"
    call lsopen(funit,filename,'unknown','unformatted')
@@ -146,6 +161,7 @@ subroutine write_lofex_data(lofex_data)
    write(funit) int(lofex_data%nNTO_pairs, kind=long)
    write(funit) int(lofex_data%nocc, kind=long)
    write(funit) int(lofex_data%nvir, kind=long)
+   write(funit) lofex_data%tot_time
                  
    write(funit) int(lofex_data%nexc, kind=long)
    write(funit) int(lofex_data%iexc, kind=long)
@@ -165,6 +181,9 @@ end subroutine write_lofex_data
 
 
 !> \brief:  read lofex data structure from disk for restart
+!
+!  THIS ROUTINE NEEDS TO MATCH WITH write_lofex_data ABOVE !!!!
+!
 !> \author: Pablo Baudin
 !> \date:   Sep. 2016
 subroutine read_lofex_data(lofex_data)
@@ -173,6 +192,7 @@ subroutine read_lofex_data(lofex_data)
    integer :: funit, i, iexc
    character(40) :: filename
    logical :: file_exists
+   real(realk) :: ttot
 
    funit = -1
    filename = "lofex_data.restart"
@@ -186,6 +206,8 @@ subroutine read_lofex_data(lofex_data)
       call read_64bit_to_int(funit,lofex_data%nNTO_pairs)
       call read_64bit_to_int(funit,lofex_data%nocc)
       call read_64bit_to_int(funit,lofex_data%nvir)
+      read(funit) ttot
+      lofex_data%tot_time = lofex_data%tot_time + ttot
 
       call read_64bit_to_int(funit,lofex_data%nexc)
       if (lofex_data%nexc /= DECinfo%ccresp%nexcit) then
@@ -206,7 +228,7 @@ subroutine read_lofex_data(lofex_data)
 
       ! if the current state is already converged start with the next one
       iexc = lofex_data%iexc
-      if ( lofex_data%conv(iexc) .and. lofex_data%last_step_done(iexc) .and. (iexc < lofex_data%nexc) ) then 
+      if ( lofex_data%conv(iexc) .and. lofex_data%last_step_done(iexc)) then 
          lofex_data%iexc = lofex_data%iexc + 1
       end if
 
@@ -217,7 +239,35 @@ subroutine read_lofex_data(lofex_data)
 
    end if
 
+   ! printings
+   write(DECinfo%output,'(/x,a)') "LOFEX: Restart information:"
+   write(DECinfo%output,'(x,a,i4)') "LOFEX: Total number of states to compute  =",lofex_data%nexc
+   write(DECinfo%output,'(x,a,i4)') "LOFEX: Number of remaining states         =",lofex_data%nexc-(lofex_data%iexc-1)
+   write(DECinfo%output,'(x,a,f10.2)') "LOFEX: Time spent in previous runs (min.) =",lofex_data%tot_time/60.0_realk
+
 end subroutine read_lofex_data
+
+
+!> \brief:  update total wall time information in lofex_data structure
+!> \author: Pablo Baudin
+!> \date:   Sep. 2016
+subroutine lofex_update_wall_time(lofex_data)
+   implicit none
+   type(lofex_item), intent(inout) :: lofex_data
+   real(realk) oldt
+   integer :: date(8)
+
+   ! save wall time at last check point
+   oldt = lofex_data%chk_time
+
+   ! get current wall time
+   call date_and_time(values=date)
+   call ls_get_walltime(date,lofex_data%chk_time)
+
+   ! update total wall time in lofex
+   lofex_data%tot_time = lofex_data%tot_time + (lofex_data%chk_time - oldt)
+
+end subroutine lofex_update_wall_time
 
 
 !> \brief:  Read TDSCF excitation vectors from disk in AO basis,

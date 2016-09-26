@@ -4855,12 +4855,12 @@ end subroutine AddF12CcouplingCorrection
            lofex_data%conv(iexc)= .true.
         else
            write(output,'(/x,a,i4)')   "LOFEX: excitation energy NOT converged yet:",lofit
-           oldx = lofex_data%excit(iexc)
         end if
         write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
         write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
         write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
         write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
+        oldx = lofex_data%excit(iexc)
 
 
         ! check if the full molecule was included
@@ -5096,7 +5096,7 @@ end subroutine AddF12CcouplingCorrection
      integer :: nvir, nocc, ncor, nfco, norb, nato
      integer :: iexc, central_site, nto_oidx, nto_vidx
      logical, pointer :: occ_list(:), vir_list(:)
-     real(realk) :: exc_optmodel, dtw
+     real(realk) :: dtw
      type(decfrag) :: fragment
      type(tensor) :: t1, t2, vovo, tb1, tb2
 
@@ -5114,8 +5114,6 @@ end subroutine AddF12CcouplingCorrection
 
      ! Position of excited state under consideration
      iexc = lofex_data%iexc     
-     ! Store exc. energy for XOS opt. model (for printing later)
-     exc_optmodel = lofex_data%excit(iexc)
      ! Set central site to be the one where the occupied NTO is assigned.
      central_site = OccOrbitals(ncor+1)%centralatom
      ! logical list of orbitals to include in fragment

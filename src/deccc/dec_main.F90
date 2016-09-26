@@ -548,7 +548,6 @@ contains
      character(30) :: filename
      type(lofex_item) :: lofex_data
 
-     call time_start_phase(PHASE_WORK,twall=ttot)
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
      call lofex_driver_mpi()
@@ -684,11 +683,12 @@ contains
      ! -----------------------------
      call lofex_final_print(lofex_data,use_ccs,DECinfo%output)
      call lofex_final_print(lofex_data,use_ccs,6)
+     call write_lofex_data(lofex_data)
+     ttot = lofex_data%tot_time/60.0_realk
+     write(DECinfo%output,'(4x,a,f10.2,a)') "Total wall-time in LoFEx (includes restarts): ",ttot," min."
+     write(DECinfo%output,*) 
+     write(DECinfo%output,*) 
      call free_lofex_data(lofex_data)
-     call time_start_phase(PHASE_WORK,ttot=ttot)
-     write(DECinfo%output,'(4x,a,f10.2,a)') "Total wall-time in LoFEx: ",ttot/60.0_realk," min."
-     write(DECinfo%output,*) 
-     write(DECinfo%output,*) 
 
      ! Restore input matrices
      call mem_dealloc(S)
