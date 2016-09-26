@@ -322,6 +322,7 @@ contains
        write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of occ. alpha orbitals : ',molecule%nocca
        write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of occ. beta  orbitals : ',molecule%noccb
        write(DECinfo%output,'(4X,a,i6)')   'SUB: Number of virt. orbitals      : ',molecule%nvirt
+       write(DECinfo%output,'(4X,a,L)')    'SUB: Using frozen-core approx.     : ',DECinfo%frozencore
 
     else      ! full molecule
 
@@ -339,6 +340,7 @@ contains
        write(DECinfo%output,'(4X,a,i6)')   'FULL: Number of virt. orbitals      : ',molecule%nvirt
        write(DECinfo%output,'(4X,a,g9.2)') 'FULL: Local memory use type full    : ',memory_use
        write(DECinfo%output,'(4X,a,L)')    'FULL: Distribute matrices           : ',molecule%mem_distributed
+       write(DECinfo%output,'(4X,a,L)')    'FULL: Using frozen-core approx.     : ',DECinfo%frozencore
 
     end if
     write(DECinfo%output,*)
