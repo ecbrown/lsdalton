@@ -4768,6 +4768,7 @@ end subroutine AddF12CcouplingCorrection
      ! or by looking at the excitation energy difference.
      iexc = lofex_data%iexc
      oldx = lofex_data%excit(iexc) ! = zero or restart value
+     lofit = lofex_data%iter(iexc) ! just a shortcut
      call time_start_phase(PHASE_WORK,twall=ttot)
      xos_opt_loop: do iter=1,DECinfo%lofex%maxit
 
@@ -4876,18 +4877,6 @@ end subroutine AddF12CcouplingCorrection
         if (lofex_data%conv(iexc)) exit xos_opt_loop
 
 
-        ! crash calculation on purpose to test restart options
-        ! ----------------------------------------------------
-        if (DECinfo%CRASHCALC) then
-           print*,'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
-           print*,'This keyword is only used for debug and testing purposes'
-           print*,'We want to be able to test the .RESTART keyword'
-           WRITE(output,*)'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
-           WRITE(output,*)'This keyword is only used for debug and testing purposes'
-           WRITE(output,*)'We want to be able to test the .RESTART keyword'
-           call lsquit('CRASHCALC: testing LoFEx restart options',output)
-        end if
-
         ! check overlap matrix with guess. If the value is to small it means
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
@@ -4900,6 +4889,18 @@ end subroutine AddF12CcouplingCorrection
 
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)
+
+     ! crash calculation on purpose to test restart options
+     ! ----------------------------------------------------
+     if (DECinfo%CRASHCALC) then
+        print*,'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
+        print*,'This keyword is only used for debug and testing purposes'
+        print*,'We want to be able to test the .RESTART keyword'
+        WRITE(output,*)'LoFEx Calculation was intentionally crashed due to keyword .CRASHCALC'
+        WRITE(output,*)'This keyword is only used for debug and testing purposes'
+        WRITE(output,*)'We want to be able to test the .RESTART keyword'
+        call lsquit('CRASHCALC: testing LoFEx restart options',output)
+     end if
 
      ! If target model and XOS optimization model are different
      ! 1. Reset CC model to target model
