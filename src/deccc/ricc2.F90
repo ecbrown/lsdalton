@@ -60,7 +60,7 @@ module ricc2_module
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
 
-   public :: hack_calc_diplen
+   public :: hack_calc_diplen, hack_calc_dens
 
 contains
 
@@ -1432,6 +1432,49 @@ subroutine hack_calc_diplen(mol,lsit)
    call mem_dealloc(diplen_mo)
 
 end subroutine hack_calc_diplen
+
+subroutine hack_calc_dens(mol,lsit,no,nv,x1,m1)
+   implicit none
+   integer, intent(in) :: no, nv
+   !> Full molecule info
+   type(fullmolecule), intent(in) :: mol
+   !> Integral info
+   type(lsitem), intent(inout) :: lsit
+   real(realk), intent(in) :: x1(nv,no), m1(nv,no)
+
+   integer :: i, a, funit
+   real(realk), pointer :: dist_orb(:,:), dens_r(:,:), dens_l(:,:)
+   character(40) :: filename
+
+   call mem_alloc(dens_r,nv,no)
+   call mem_alloc(dens_l,nv,no)
+
+   call mem_alloc(dist_orb,nv,no)
+   call general_distance_table(nv,no,mol%carmomvirt,mol%carmomocc,dist_orb)
+
+   ! write it to diskA
+   filename = "hack_dens.plt"
+   funit =-1
+   call lsopen(funit,filename,'unknown','formatted')
+
+   write(funit,*) "nocc, nvir", no,nv
+   write(funit,*) "          dens_r                   dens_l                     a           i        distance"
+
+   do a=1,nv
+      do i=1,no
+         dens_r(a,i) = 2*x1(a,i) + m1(a,i)
+         dens_l(a,i) = x1(a,i)
+         write(funit,*) dens_r(a,i), dens_l(a,i), a, i, dist_orb(a,i)
+      end do
+   end do
+
+   call lsclose(funit,'KEEP')
+
+   call mem_dealloc(dist_orb)
+   call mem_dealloc(dens_r)
+   call mem_dealloc(dens_l)
+
+end subroutine hack_calc_dens
 
 !> \brief  Calculate doubles amplitudes and energy integrals for DEC-RI-CC2 model
 !> \Author Pablo Baudin

@@ -442,6 +442,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
             & frag=frag,excit=exc(i))
       end do
 
+      if (DECinfo%HACK) then
+         ! calculate and print CCS density matrices
+         call hack_calc_dens(mol,myls,no,nv,x1f(1)%p%p,mb1f(1)%p%p)
+      end if
+
       ! Get transition dipole moments
       ! -----------------------------
       call mem_alloc(rmom,nexc,3) ! right moments

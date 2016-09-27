@@ -4695,7 +4695,6 @@ end subroutine AddF12CcouplingCorrection
      if (DECinfo%HACK) then
         ! calculate and print dipole length integral
         call hack_calc_diplen(mol,lsit)
-        call lsquit("Hack dipole moment done!",DECinfo%output)
      end if
 
      call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
