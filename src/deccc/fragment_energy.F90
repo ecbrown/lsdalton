@@ -46,6 +46,8 @@ module fragment_energy_module
   use dec_tools_module, only: GetSortedList
   use lofex_tools
 
+  use ricc2_module ! only for hack, need to be deleted
+
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
         & lofex_fragment_driver,lofex_fragment_driver_mpi
@@ -4689,6 +4691,12 @@ end subroutine AddF12CcouplingCorrection
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
      output = DECinfo%output
+
+     if (DECinfo%HACK) then
+        ! calculate and print dipole length integral
+        call hack_calc_diplen(mol,lsit)
+        call lsquit("Hack dipole moment done!",DECinfo%output)
+     end if
 
      call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
      call mem_alloc(priority_list,norb,'lofex_fragment_driver: priority_list')

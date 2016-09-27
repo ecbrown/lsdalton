@@ -46,6 +46,7 @@ module ricc2_module
    use dec_tools_module
    use crop_tools_module
    use ccintegrals
+  use files
 
    private
 
@@ -58,6 +59,8 @@ module ricc2_module
    public :: get_ricc2_transition_dipole_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
+
+   public :: hack_calc_diplen
 
 contains
 
@@ -1353,6 +1356,82 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
 
 end subroutine get_ricc2_transition_dipole_moments
 
+
+subroutine hack_calc_diplen(mol,lsit)
+   implicit none
+   !> Full molecule info
+   type(fullmolecule), intent(inout) :: mol
+   !> Integral info
+   type(lsitem), intent(inout) :: lsit
+
+   integer :: no, nv, nm, nc, nb
+   integer :: output, i, p, q, funit
+   real(realk), pointer :: diplen_mo(:,:,:), diplen_ao(:,:,:)
+   real(realk), pointer :: dist_orb(:,:), w1(:)
+   character(40) :: filename
+
+
+   no = mol%nocc
+   nv = mol%nvirt
+   nm = mol%nMO
+   nc = mol%ncore
+   nb = mol%nbasis
+   output = DECinfo%output
+
+   ! get dipole length integrals in MO-basis
+   ! ---------------------------------------
+   call mem_alloc(diplen_ao,nb,nb,3)
+   call mem_alloc(diplen_mo,nm,nm,3)
+   call mem_alloc(w1,nb*nb)
+   diplen_ao = 0.0_realk
+   call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
+   do i=1,3
+      ! transform to MO basis
+      !
+      ! oo part
+      call dgemm('t','n',no,nb,nb,1.0_realk,mol%co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
+      call dgemm('n','n',no,no,nb,1.0_realk,w1,no,mol%co%p%p,nb,0.0_realk,diplen_mo(1:no,1:no,i),no)
+      !
+      ! ov part
+      call dgemm('t','n',no,nb,nb,1.0_realk,mol%co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
+      call dgemm('n','n',no,nv,nb,1.0_realk,w1,no,mol%cv%p%p,nb,0.0_realk,diplen_mo(1:no,no+1:nm,i),no)
+      !
+      ! vo part
+      call dgemm('t','n',nv,nb,nb,1.0_realk,mol%cv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
+      call dgemm('n','n',nv,no,nb,1.0_realk,w1,nv,mol%co%p%p,nb,0.0_realk,diplen_mo(no+1:nm,1:no,i),nv)
+      !
+      ! vv part 
+      call dgemm('t','n',nv,nb,nb,1.0_realk,mol%cv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
+      call dgemm('n','n',nv,nv,nb,1.0_realk,w1,nv,mol%cv%p%p,nb,0.0_realk,diplen_mo(no+1:nm,no+1:nm,i),nv)
+   end do
+   call mem_dealloc(diplen_ao)
+   call mem_dealloc(w1)
+
+   call mem_alloc(dist_orb,nb,nb)
+   call general_distance_table(no,no,mol%carmomocc,mol%carmomocc,dist_orb(1:no,1:no))
+   call general_distance_table(nv,no,mol%carmomvirt,mol%carmomocc,dist_orb(1+no:nm,1:no))
+   call general_distance_table(no,nv,mol%carmomocc,mol%carmomvirt,dist_orb(1:no,1+no:nm))
+   call general_distance_table(nv,nv,mol%carmomvirt,mol%carmomvirt,dist_orb(1+no:nm,1+no:nm))
+
+   ! write it to diskA
+   filename = "hack_diplen.plt"
+   funit =-1
+   call lsopen(funit,filename,'unknown','formatted')
+
+   write(funit,*) "                                diplen (x,y,z)                                &
+      &          p           q        distance"
+   do p=1,nm
+      do q=1,nm
+         write(funit,*) diplen_mo(p,q,1), diplen_mo(p,q,2),diplen_mo(p,q,3), p,q, dist_orb(p,q)
+      end do
+   end do
+
+   call lsclose(funit,'KEEP')
+
+   call mem_dealloc(dist_orb)
+   call mem_dealloc(diplen_mo)
+
+end subroutine hack_calc_diplen
 
 !> \brief  Calculate doubles amplitudes and energy integrals for DEC-RI-CC2 model
 !> \Author Pablo Baudin
