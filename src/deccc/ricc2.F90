@@ -1357,8 +1357,9 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
 end subroutine get_ricc2_transition_dipole_moments
 
 
-subroutine hack_calc_diplen(mol,lsit)
+subroutine hack_calc_diplen(iexc,mol,lsit)
    implicit none
+   integer, intent(in) :: iexc
    !> Full molecule info
    type(fullmolecule), intent(inout) :: mol
    !> Integral info
@@ -1413,11 +1414,12 @@ subroutine hack_calc_diplen(mol,lsit)
    call general_distance_table(no,nv,mol%carmomocc,mol%carmomvirt,dist_orb(1:no,1+no:nm))
    call general_distance_table(nv,nv,mol%carmomvirt,mol%carmomvirt,dist_orb(1+no:nm,1+no:nm))
 
-   ! write it to diskA
-   filename = "hack_diplen.plt"
+   ! write it to disk
+   write(filename,'(a,i3.3,a)') "hack_diplen_",iexc,".plt"
    funit =-1
    call lsopen(funit,filename,'unknown','formatted')
 
+   write(funit,*) "ncor, nval, nvir, ntot", nc, (no-nc), nv, nm
    write(funit,*) "                                diplen (x,y,z)                                &
       &          p           q        distance"
    do p=1,nm
@@ -1433,16 +1435,17 @@ subroutine hack_calc_diplen(mol,lsit)
 
 end subroutine hack_calc_diplen
 
-subroutine hack_calc_dens(mol,lsit,no,nv,x1,m1)
+subroutine hack_calc_dens(iexc,frag,mol,lsit,no,nv,x1,m1)
    implicit none
-   integer, intent(in) :: no, nv
+   integer, intent(in) :: iexc, no, nv
+   type(decfrag), intent(in) :: frag
    !> Full molecule info
    type(fullmolecule), intent(in) :: mol
    !> Integral info
    type(lsitem), intent(inout) :: lsit
    real(realk), intent(in) :: x1(nv,no), m1(nv,no)
 
-   integer :: i, a, funit
+   integer :: i, a, funit, io, iv
    real(realk), pointer :: dist_orb(:,:), dens_r(:,:), dens_l(:,:)
    character(40) :: filename
 
@@ -1453,7 +1456,7 @@ subroutine hack_calc_dens(mol,lsit,no,nv,x1,m1)
    call general_distance_table(nv,no,mol%carmomvirt,mol%carmomocc,dist_orb)
 
    ! write it to diskA
-   filename = "hack_dens.plt"
+   write(filename,'(a,i3.3,a)') "hack_dens_",iexc,".plt"
    funit =-1
    call lsopen(funit,filename,'unknown','formatted')
 
@@ -1464,7 +1467,9 @@ subroutine hack_calc_dens(mol,lsit,no,nv,x1,m1)
       do i=1,no
          dens_r(a,i) = 2*x1(a,i) + m1(a,i)
          dens_l(a,i) = x1(a,i)
-         write(funit,*) dens_r(a,i), dens_l(a,i), a, i, dist_orb(a,i)
+         io = frag%occAOSidx(i)
+         iv = frag%virtAOSidx(a)
+         write(funit,*) dens_r(a,i), dens_l(a,i), iv, io, dist_orb(iv,io)
       end do
    end do
 

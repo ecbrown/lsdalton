@@ -444,7 +444,8 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
 
       if (DECinfo%HACK) then
          ! calculate and print CCS density matrices
-         call hack_calc_dens(mol,myls,no,nv,x1f(1)%p%p,mb1f(1)%p%p)
+         i = lofex_data%iexc
+         call hack_calc_dens(i,frag,mol,myls,no,nv,x1f(1)%p%p,mb1f(1)%p%p)
       end if
 
       ! Get transition dipole moments
