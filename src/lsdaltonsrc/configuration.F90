@@ -723,10 +723,15 @@ DO
 !
 ! Wannier orbitals input sections
 !
-	IF (WORD(1:9)=='**WANNIER') THEN
-		config%wannier%do_wannier_scf = .true.
-		call wannier_read_dalton_input(config%wannier, word, lucmd, lupri)
-	ENDIF
+   IF (WORD(1:9)=='**WANNIER') THEN
+      config%wannier%do_wannier_scf = .true.
+      if (mod(config%molecule%nelectrons,2)==0) then
+         config%wannier%nocc = config%molecule%nelectrons/2
+         call wannier_read_dalton_input(config%wannier, word, lucmd, lupri)
+      else
+         call lsquit('wannier not available for open-shell systems',-1)
+      endif
+   ENDIF
 !
 
 !

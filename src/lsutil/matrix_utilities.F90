@@ -542,6 +542,7 @@ contains
      type(Matrix) :: DD,DDD,scr1
      integer :: i,ndim
 
+      call mat_assign(Dpur,D)
    ndim = D%nrow
    call mat_init(DD,ndim,ndim)
    call mat_init(DDD,ndim,ndim)
