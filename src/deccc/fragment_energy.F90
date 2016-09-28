@@ -4889,6 +4889,8 @@ end subroutine AddF12CcouplingCorrection
         ! the last state.
         if (lofex_data%overlap(iexc)<0.5_realk) then 
            lofex_data%conv(iexc)= .false.
+           ! reset iteration count (not very clear if its good or not...)
+           lofex_data%iter(iexc) = 0
            exit xos_opt_loop
         end if
 
