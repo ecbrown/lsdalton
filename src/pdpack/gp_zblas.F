@@ -11296,7 +11296,7 @@ c
 *     End of DZNRM2.
 *
       END
-#endif
+      
       DOUBLE PRECISION FUNCTION DZASUM(N,ZX,INCX)
 *     .. Scalar Arguments ..
       INTEGER INCX,N
@@ -11345,3 +11345,5 @@ c
       DZASUM = STEMP
       RETURN
       END
+
+#endif

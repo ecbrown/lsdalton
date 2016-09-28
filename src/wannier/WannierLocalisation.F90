@@ -73,12 +73,12 @@ contains
     
     ncell = 1
     do i=1, mos%periodicdims
-       ncell = ncell * (2*mos%cutoffs(i))
+       ncell = ncell * (2*mos%cutoffs(i)+1)
     enddo
     ndim = ncell * nbast
     
     call mat_init(fullmos, ndim, nbast)
-    call lts_tofull(mos, fullmos, maxval(mos%cutoffs))
+    call lts_tofull_mos(mos, fullmos, maxval(mos%cutoffs))
     
     call timings_start(timings, 'Localization: occupied')
     call orbspread_init(orbloc_info%orbspread_inp, orbloc_info%m(1), nocc)
@@ -126,7 +126,7 @@ contains
        call timings_stop(timings, 'Localization: virtual')
     endif
        
-    call lts_fromfull(fullmos,mos) 
+    call lts_fromfull_mos(fullmos,mos,mos%ncol,mos%nrow) 
     call mat_free(fullmos)
 
 ! debug
@@ -295,7 +295,7 @@ end subroutine w_localize_section
 	  character, intent(in) :: str
 
 	  if (.not. assertcond) then
-		  call lsquit(-1, 'str')
+		  call lsquit('str', -1)
 	  endif
   end subroutine
 
@@ -457,7 +457,7 @@ end subroutine w_localize_section
 !    call mat_zero(mo)
     call lts_copy(mos, 0, lstat, mo)
 	 if (.not. lstat) then
-		 call lsquit(-1, 'matrix not initiated. mod: wanniermain, sr. w_print_s00.')
+		 call lsquit('matrix not initiated. mod: wanniermain, sr. w_print_s00.', -1)
 	 endif
     
     call ltdom_init(dom_d0, blat%dims,cutoff)
@@ -466,7 +466,7 @@ end subroutine w_localize_section
 
     call lts_copy(smat_wannier, 0, lstat, tmp)
 	 if (.not. lstat) then
-		 call lsquit(-1, 'matrix not initiated. mod: wanniermain, sr. w_print_s00.')
+		 call lsquit('matrix not initiated. mod: wanniermain, sr. w_print_s00.',-1)
 	 endif
 	 write (*, *) 'The overlap matrix in MO basis'
 	 call mat_print(tmp, 1, tmp%nrow, 1, tmp%ncol, 6)
