@@ -106,7 +106,7 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit)
    ! print timings?
    pl = DECinfo%PL
 
-   call get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit)
+   call get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit,.false.)
 
    if (pl>1) then
       write(tlabel,'(a)') "CCS: Get MO b1-Fock Matrix"
@@ -129,7 +129,7 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit)
 end subroutine get_ccs_transfo
 
 
-subroutine get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit)
+subroutine get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit,trans)
 
    implicit none
 
@@ -147,6 +147,8 @@ subroutine get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit)
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> transpose of density matrix
+   logical, intent(in) :: trans
 
    !> Local variables
    real(realk), pointer :: w1(:), w2(:)
@@ -156,13 +158,23 @@ subroutine get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit)
 
    ! Get b1-transformed AO density matrix
    ! ------------------------------------
-   ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
-   !
-   ! w1[lambda,j] <= sum_b C[lambda,b] b[b,j]
-   call dgemm('n','n',nb,no,nv,1.0_realk,Cv,nb,b1,nv,0.0_realk,w1,nb)
-   !
-   ! w2[lambda,sigma] <= sum_j w1[lambda,j] C[sigma,j]^T
-   call dgemm('n','t',nb,nb,no,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
+   if (trans) then
+      ! P[lambda,sigma] = sum_{j,b} Co[lambda,j] b[b,j]^T Cv[sigma,b]^T
+      !
+      ! w1[lambda,b] <= sum_j Co[lambda,j] b[b,j]^T
+      call dgemm('n','t',nb,nv,no,1.0_realk,Co,nb,b1,nv,0.0_realk,w1,nb)
+      !
+      ! w2[lambda,sigma] <= sum_b w1[lambda,b] Cv[sigma,b]^T
+      call dgemm('n','t',nb,nb,nv,1.0_realk,w1,nb,Cv,nb,0.0_realk,w2,nb)
+   else
+      ! P[lambda,sigma] = sum_{j,b} Cv[lambda,b] b[b,j] Co[sigma,j]^T
+      !
+      ! w1[lambda,j] <= sum_b Cv[lambda,b] b[b,j]
+      call dgemm('n','n',nb,no,nv,1.0_realk,Cv,nb,b1,nv,0.0_realk,w1,nb)
+      !
+      ! w2[lambda,sigma] <= sum_j w1[lambda,j] Co[sigma,j]^T
+      call dgemm('n','t',nb,nb,no,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
+   end if
 
 
    ! get AO b1-transformed fock matrix in w1 (w2 contains the density matrix)

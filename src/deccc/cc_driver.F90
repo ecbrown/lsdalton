@@ -50,7 +50,6 @@ use orbital_operations
 use rpa_module
 use cc_tools_module
 use ricc2_module
-use ricc2_noddy_module
 use dec_tools_module
 
 
@@ -292,7 +291,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    if(ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
    select case(solver_ccmodel)
    case(MODEL_CCS)
-      ! ground state amplitudes are zwero
+      ! ground state amplitudes are zero
 
    case default
       fj = present(frag)
@@ -1208,7 +1207,9 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
          if(DECinfo%CCmultipliers)then
             ! MODIFY FOR NEW MODEL
             select case(ccmodel)
-            case(MODEL_RICC2,MODEL_CCS)
+            case(MODEL_CCS)
+               ! no ground state multipliers in CCS model
+            case(MODEL_RICC2)
                call tensor_free(m1_final)
             case default
                call tensor_free(m2_final)
@@ -2499,8 +2500,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          ! get right hand side for ground state CCS multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ccs_mult2')
-         call get_ccs_b1_transfo_fock(nb,no,nv,RHS(1)%p%p,r1%p%p,co%p%p,cv%p%p,mylsitem)
-         call tensor_scale(RHS(1),-1.0E0_realk)
+         call get_ccs_b1_transfo_fock(nb,no,nv,RHS(1)%p%p,r1%p%p,co%p%p,cv%p%p,mylsitem,.true.)
+         call tensor_scale(RHS(1),-2.0E0_realk)
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
@@ -2642,7 +2643,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: trafo_p6_in, trafo_p6_out
    logical                :: trafo_p7_in, trafo_p7_out
    logical                :: trafo_p8_in, trafo_p8_out
-   logical                :: prec, prec_not1, prec_in_b, decricc2
+   logical                :: prec, prec_not1, prec_in_b, decricc2, not_ccs
    integer(4)             :: atype,m2_orig_atype,atypeTMP
    character              :: intspec(5)
    integer :: RHSdoubles_idx, RHSsingles_idx,ierr
@@ -2724,6 +2725,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    prec             = .true.
    prec_not1        = .false.
    decricc2         = .false.
+   not_ccs          = .true.
 
   
 
@@ -2799,6 +2801,18 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       RHSsingles_idx = 1
       decricc2 = (.not.DECinfo%full_molecular_cc).and.(.not.DECinfo%do_lofex)
       if (decricc2) trafo_p4_out = .true.
+
+   case( MODEL_CCS )
+
+      use_singles = .true.
+      use_doubles = .false.
+      atype = TT_DenseReplicatedTensor
+      trafo_p2_out = .true.
+      RHSsingles_idx = 1
+      not_ccs = .false.
+      if (JOB/=SOLVE_EX_MULTIPLIERS) then
+         call lsquit("ERROR(ccsolver_par): Inconsistent input for CCS model",-1)
+      end if
 
    case(MODEL_RPA,MODEL_SOSEX)
 
@@ -2884,7 +2898,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          trafo_p8_out = .true.
       end if
 
-      if(use_singles)then
+      if(use_singles.and.not_ccs)then
          if(.not.present(p6)) then
             call lsquit('ccsolver: When solving for the ex multipliers, make sure the&
                & singles amplitudes are given in p6',DECinfo%output)
@@ -2892,11 +2906,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          trafo_p6_in  = .true.
          trafo_p6_out = .true.
       endif
+      if (job==SOLVE_EX_AMPLITUDES) trafo_p2_in = .true.
 
    case default
       call lsquit("ERROR(ccsolver_par):unknown jobid",-1)
    end select JobSpecificSettings
-   if (job==SOLVE_EX_AMPLITUDES) trafo_p2_in = .true.
 
    if( DECinfo%ccsolver_overwrite_prec )then
       prec      = DECinfo%use_preconditioner
@@ -2972,12 +2986,14 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    call ccsolver_get_basis(local,use_pnos,fock,Co_i,Cv_i,Uo,Uv,Co,Cv,oof,vvf,ovf,vof)
 
    ! Use diagonal fock matrix elements for RICC2
-   if (ccmodel == MODEL_RICC2) then
+   ! MODIFY FOR NEW MODEL
+   select case(ccmodel)
+   case(MODEL_RICC2, MODEL_CCS)
       call mem_alloc( focc,  no )
       call mem_alloc( fvirt, nv )
       do ii = 1, no; focc(ii)  = tensor_get_elm(oof,[ii,ii]); enddo
       do aa = 1, nv; fvirt(aa) = tensor_get_elm(vvf,[aa,aa]); enddo
-   end if
+   end select
 
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_prec1,&
       &labelttot = 'CCSOL: GET BASIS :', output = DECinfo%output)
@@ -3026,7 +3042,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    ! Get the T1 transformation outside of the iterations when the multipliers
    ! are to be obtained since the singles amplitudes do not change anymore
-   if( get_multipliers .and. use_singles )then
+   if( get_multipliers .and. use_singles .and. not_ccs)then
       call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.true.)
    endif
 
@@ -3292,7 +3308,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
                ccenergy = get_mp2_energy(t2(iter_idx),iajb)
 
-            case( MODEL_RICC2 )
+            case( MODEL_RICC2)
 
                ! Do nothing, the energy is calculated in the residual routine
 
@@ -3481,10 +3497,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    call tensor_free(Cv)
    call tensor_free(Co)
 
-   if (ccmodel == MODEL_RICC2) then
+   select case(ccmodel)
+   case(MODEL_RICC2, MODEL_CCS)
       call mem_dealloc( focc  )
       call mem_dealloc( fvirt )
-   end if
+   end select
 
 
    if( use_singles) call tensor_free(t1fock)
@@ -4047,7 +4064,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
          end do
       end do
 
-   case( MODEL_RICC2 ) 
+   case( MODEL_RICC2, MODEL_CCS ) 
 
       do i=1,nSS
          do j=1,i
