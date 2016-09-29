@@ -4649,7 +4649,7 @@ end subroutine AddF12CcouplingCorrection
      type(lofex_item), intent(inout) :: lofex_data
 
      !> local variables
-     real(realk) :: oldx, ttot, dtw
+     real(realk) :: old_str, ttot, dtw
      real(realk), pointer :: priority_list(:)
      integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
      integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
@@ -4775,6 +4775,7 @@ end subroutine AddF12CcouplingCorrection
      ! or by looking at the excitation energy difference.
      iexc = lofex_data%iexc
      lofex_data%oldx = lofex_data%excit(iexc) ! = zero or restart value
+     old_str = lofex_data%osc_str(iexc) ! = zero or restart value
      lofit = lofex_data%iter(iexc) ! just a shortcut
      call time_start_phase(PHASE_WORK,twall=ttot)
      xos_opt_loop: do iter=1,DECinfo%lofex%maxit
@@ -4858,18 +4859,38 @@ end subroutine AddF12CcouplingCorrection
         ! check convergence
         ! -----------------
         call time_start_phase(PHASE_WORK,dt=dtw)
-        if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
-           write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
-           lofex_data%conv(iexc)= .true.
+        if (DECinfo%lofex%force_spectrum) then
+           ! this option is checking only the oscillator strength, not
+           ! the excitation energy such that no time is spent on state
+           ! with small oscillator strength. It is only compatible with 
+           ! the root tracking option, not the projection out.
+           if (abs(old_str-lofex_data%osc_str(iexc))< DECinfo%lofex%thres) then
+              write(output,'(/x,a,i4)')   "LOFEX: oscillator strength converged in iter:",lofit
+              lofex_data%conv(iexc)= .true.
+           else
+              write(output,'(/x,a,i4)')   "LOFEX: oscillator strength NOT converged yet:",lofit
+           end if
+           write(output,'(x,a,i4)')    "LOFEX: state index         =",iexc
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy   =",lofex_data%excit(iexc)
+           write(output,'(x,a,F10.6)') "LOFEX: oscillator strength =",lofex_data%osc_str(iexc)
+           write(output,'(x,a,F10.6)') "LOFEX: strenght difference =", &
+              & abs(old_str-lofex_data%osc_str(iexc))
+           write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)    =",dtw/60.0_realk
+           old_str = lofex_data%osc_str(iexc)
         else
-           write(output,'(/x,a,i4)')   "LOFEX: excitation energy NOT converged yet:",lofit
+           if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
+              write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
+              lofex_data%conv(iexc)= .true.
+           else
+              write(output,'(/x,a,i4)')   "LOFEX: excitation energy NOT converged yet:",lofit
+           end if
+           write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
+           write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
+           write(output,'(x,a,F10.6)') "LOFEX: energy difference =", &
+              & abs(lofex_data%oldx-lofex_data%excit(iexc))
+           write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
+           lofex_data%oldx = lofex_data%excit(iexc)
         end if
-        write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
-        write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
-        write(output,'(x,a,F10.6)') "LOFEX: energy difference =", &
-           & abs(lofex_data%oldx-lofex_data%excit(iexc))
-        write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
-        lofex_data%oldx = lofex_data%excit(iexc)
 
 
         ! check if the full molecule was included

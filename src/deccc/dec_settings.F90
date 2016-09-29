@@ -1367,6 +1367,18 @@ contains
           print *, "WARNING: LoFEx turns on the frozencore approximation by default"
           DECinfo%frozencore = .true.
        end if
+
+       ! force spectrum option
+       if (DECinfo%lofex%force_spectrum) then
+          if (.not.DECinfo%ccresp%spectrum) then
+             call lsquit('.FORCE_SPECTRUM option requires the .SPECTRUM keyword under *CCRESPONSE',DECinfo%output)
+          end if
+          write(DECinfo%output,'(4X,A)') "WARNING: The force spectrum option in lofex checks only"
+          write(DECinfo%output,'(4X,A)') "   the oscillator strength, not the excitation energies."
+          write(DECinfo%output,'(4X,A)') "   It is highly experimental and it uses the track root"
+          write(DECinfo%output,'(4X,A)') "   option instead of projection of previous roots."
+          DECinfo%lofex%track_roots = .true.
+       end if
     end if LoFEx
 
 
