@@ -1282,8 +1282,15 @@ contains
              call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
           end if
        end if
-       if (DECinfo%ccresp%spectrum.and.DECinfo%ccmodel/=MODEL_RICC2) then
-          call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
+       if (DECinfo%ccresp%spectrum) then
+          select case(DECinfo%ccmodel)
+          case(MODEL_CCS,MODEL_RICC2)
+             ! everything is fine
+          case default
+             write(DECinfo%output,'(4X,A)') 'WARNING: Spectrum feature not implemented for ',&
+                & DECinfo%cc_models(DECinfo%ccmodel)
+             call lsquit('Spectrum feature not implemented for this model',DECinfo%output) 
+          end select
        end if
        if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
           write(DECinfo%output,'(4X,A)') "WARNING: the .CCS_HACK keyword will have no effect"

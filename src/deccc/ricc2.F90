@@ -51,12 +51,14 @@ module ricc2_module
    private
 
    public :: get_ccs_transfo
+   public :: get_ccs_b1_transfo_fock
    public :: get_ricc2_residual
    public :: get_ricc2_right_transfo
    public :: get_ricc2_left_transfo
    public :: get_RHS_ricc2_gs_multipliers
    public :: get_RHS_ricc2_ex_multipliers
    public :: get_ricc2_transition_dipole_moments
+   public :: get_ccs_transition_dipole_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
 
@@ -104,39 +106,7 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit)
    ! print timings?
    pl = DECinfo%PL
 
-   call mem_alloc(w1,nb*nb,"CCS w1")
-   call mem_alloc(w2,nb*nb,"CCS w2")
-
-   ! Get b1-transformed AO density matrix
-   ! ------------------------------------
-   ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
-   !
-   ! w1[lambda,j] <= sum_b C[lambda,b] b[b,j]
-   call dgemm('n','n',nb,no,nv,1.0_realk,Cv,nb,b1,nv,0.0_realk,w1,nb)
-   !
-   ! w2[lambda,sigma] <= sum_j w1[lambda,j] C[sigma,j]^T
-   call dgemm('n','t',nb,nb,no,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
-
-
-   ! get AO b1-transformed fock matrix in w1 (w2 contains the density matrix)
-   ! ------------------------------------------------------------------------
-   call ls_dzero(w1,nb*nb)
-   call dec_fock_transformation_fortran_array(nb,w1,w2,lsit,.false.,.false.)
-   
-   if (pl>1) then
-      write(tlabel,'(a)') "CCS: Get AO b1-Fock Matrix"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
-   ! Calculate MO b1-transformed Fock matrix
-   ! ---------------------------------------
-   ! w2[mu,i] <= sum_nu w1[mu,nu] Co[nu,i]
-   call dgemm('n','n',nb,no,nb,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
-   !
-   ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w2[mu,i]
-   call dgemm('t','n',nv,no,nb,1.0_realk,Cv,nb,w2,nb,0.0_realk,sigma1,nv)
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
+   call get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit)
 
    if (pl>1) then
       write(tlabel,'(a)') "CCS: Get MO b1-Fock Matrix"
@@ -157,6 +127,61 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit)
    end if
 
 end subroutine get_ccs_transfo
+
+
+subroutine get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit)
+
+   implicit none
+
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> the linear transformed vector
+   real(realk), intent(inout) :: sigma1(nv,no)
+   !> the singles trial excitation vector
+   real(realk), intent(in) :: b1(nv,no)
+   !> canonical MO coefficients 
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   real(realk), pointer :: w1(:), w2(:)
+
+   call mem_alloc(w1,nb*nb,"CCS w1")
+   call mem_alloc(w2,nb*nb,"CCS w2")
+
+   ! Get b1-transformed AO density matrix
+   ! ------------------------------------
+   ! P[lambda,sigma] = sum_{j,b} C[lambda,j] b[b,j] C[sigma,b]
+   !
+   ! w1[lambda,j] <= sum_b C[lambda,b] b[b,j]
+   call dgemm('n','n',nb,no,nv,1.0_realk,Cv,nb,b1,nv,0.0_realk,w1,nb)
+   !
+   ! w2[lambda,sigma] <= sum_j w1[lambda,j] C[sigma,j]^T
+   call dgemm('n','t',nb,nb,no,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
+
+
+   ! get AO b1-transformed fock matrix in w1 (w2 contains the density matrix)
+   ! ------------------------------------------------------------------------
+   call ls_dzero(w1,nb*nb)
+   call dec_fock_transformation_fortran_array(nb,w1,w2,lsit,.false.,.false.)
+   
+   ! Calculate MO b1-transformed Fock matrix
+   ! ---------------------------------------
+   ! w2[mu,i] <= sum_nu w1[mu,nu] Co[nu,i]
+   call dgemm('n','n',nb,no,nb,1.0_realk,w1,nb,Co,nb,0.0_realk,w2,nb)
+   !
+   ! sigma1[a,i] <= sum_mu Cv[mu,a]^T w2[mu,i]
+   call dgemm('t','n',nv,no,nb,1.0_realk,Cv,nb,w2,nb,0.0_realk,sigma1,nv)
+
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+
+end subroutine get_ccs_b1_transfo_fock
 
 
 !> \brief  Get RI-CC2 residual based on J. Chem. Phys., 113, 5154, (2000)
@@ -1152,6 +1177,123 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 end subroutine get_RHS_ricc2_ex_multipliers
 
 
+!> \brief  Calculate CCS transition dipole moments from one-particle density matrices
+!> \author Pablo Baudin
+!> \date   Sep. 2016
+subroutine get_ccs_transition_dipole_moments(nb,no,nv,nexc,x1,m1,excit,Co,Cv,rmom,lmom,lsit)
+
+   implicit none
+
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> Number of transition requested
+   integer, intent(in) :: nexc
+   !> the singles quantities
+   type(tensor), intent(inout) :: x1(nexc), m1(nexc)
+   !> excitation energies
+   real(realk), intent(in) :: excit(nexc)
+   !> canonical MO coefficients
+   real(realk), intent(in) :: co(nb,no), cv(nb,nv)
+   real(realk), intent(inout) :: rmom(nexc,3), lmom(nexc,3)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> local variables
+   real(realk), pointer :: diplen_mo(:,:,:), dens(:,:)
+   integer :: i,a, iexc, output, nm
+   real(realk), external :: ddot
+
+   ! Timings
+   real(realk) :: dtw, ttot, dteta, dtxi
+   character(80) :: tlabel
+
+   call time_start_phase(PHASE_WORK,twall=ttot)
+   output = DECinfo%output
+   nm = no + nv
+
+   ! get dipole length integrals in MO-basis
+   ! ---------------------------------------
+   call mem_alloc(diplen_mo,nm,nm,3,'ricc2 trans mom diplen_mo')
+   call get_MO_prop_integrals(no,nv,nm,nb,co,cv,co,cv,'DIPLEN ',diplen_mo,lsit)
+
+   call mem_alloc(dens,nm,nm,'ricc2 trans mom dens')
+   call ls_dzero(dens,nm*nm)
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   dtxi = 0.0_realk
+   dteta = 0.0_realk
+
+   ! loop over each transition
+   ! -------------------------
+   exc_loop: do iexc=1,nexc
+
+      ! get xi density matrix from transition moments multipliers
+      ! just the actual singles transition moments mult. for CCS
+      ! ---------------------------------------------------------
+      do i=1,no
+         do a=1,nv
+            dens(no+a,i) = m1(iexc)%p%p(a + (i-1)*nv)
+         end do
+      end do
+      call time_start_phase(PHASE_WORK,dt=dtw)
+      dtxi = dtxi + dtw
+
+      ! add eta density matrix from right eigenvectors
+      ! twice the right excitation vector for CCS
+      ! ----------------------------------------------
+      do a=1,nv
+         do i=1,no
+            dens(i,no+a) = dens(i,no+a) + 2.0_realk*x1(iexc)%p%p(a + (i-1)*nv)
+         end do
+      end do
+      call time_start_phase(PHASE_WORK,dt=dtw)
+      dteta = dteta + dtw
+
+      ! get left transition moments
+      ! ---------------------------
+      do i=1,3
+         lmom(iexc,i) = ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
+      end do
+
+      ! get xi density matrix from left eigenvectors
+      ! just the actual left excitation vector for CCS
+      ! ----------------------------------------------
+      call ls_dzero(dens,nm*nm)
+      do i=1,no
+         do a=1,nv
+            dens(no+a,i) = x1(iexc)%p%p(a + (i-1)*nv)
+         end do
+      end do
+      call time_start_phase(PHASE_WORK,dt=dtw)
+      dtxi = dtxi + dtw
+
+      ! get right transition moments
+      ! ----------------------------
+      do i=1,3
+         rmom(iexc,i) = ddot(nm*nm,dens,1,diplen_mo(:,:,i),1)
+      end do
+
+   end do exc_loop
+
+
+   ! free stuff
+   ! ----------
+   call mem_dealloc(diplen_mo)
+   call mem_dealloc(dens)
+
+   call time_start_phase(PHASE_WORK,ttot=ttot)
+   write(output,'(/,x,a)') "CCS transition dipole moments module:"
+   write(output,'(x,a)') "-------------------------------------"
+   write(output,'(/,6x,a,f10.2,a)') "xi  density matrix: ",dtxi/60.0_realk," min."
+   write(output,'(6x,a,f10.2,a)')   "eta density matrix: ",dteta/60.0_realk," min."
+   write(output,'(6x,a,f10.2,a)')   "total wall time   : ",ttot/60.0_realk," min."
+
+end subroutine get_ccs_transition_dipole_moments
+
+
 !> \brief  Calculate RI-CC2 transition dipole moments from one-particle density matrices
 !> \author Pablo Baudin
 !> \date   May 2016
@@ -1251,32 +1393,8 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    ! get dipole length integrals in MO-basis
    ! ---------------------------------------
    nm = no + nv
-   call mem_alloc(diplen_ao,nb,nb,3,'ricc2 trans mom diplen_ao')
    call mem_alloc(diplen_mo,nm,nm,3,'ricc2 trans mom diplen_mo')
-   call mem_alloc(w1,nb*nb,'ricc2 trans mom w1')
-   diplen_ao = 0.0_realk
-   call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
-   do i=1,3
-      ! transform to T1-transformed MO basis
-      !
-      ! oo part
-      call dgemm('t','n',no,nb,nb,1.0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
-      call dgemm('n','n',no,no,nb,1.0_realk,w1,no,yo%p%p,nb,0.0_realk,diplen_mo(1:no,1:no,i),no)
-      !
-      ! ov part
-      call dgemm('t','n',no,nb,nb,1.0_realk,Co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
-      call dgemm('n','n',no,nv,nb,1.0_realk,w1,no,Cv%p%p,nb,0.0_realk,diplen_mo(1:no,no+1:nm,i),no)
-      !
-      ! vo part
-      call dgemm('t','n',nv,nb,nb,1.0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
-      call dgemm('n','n',nv,no,nb,1.0_realk,w1,nv,yo%p%p,nb,0.0_realk,diplen_mo(no+1:nm,1:no,i),nv)
-      !
-      ! vv part 
-      call dgemm('t','n',nv,nb,nb,1.0_realk,xv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
-      call dgemm('n','n',nv,nv,nb,1.0_realk,w1,nv,Cv%p%p,nb,0.0_realk,diplen_mo(no+1:nm,no+1:nm,i),nv)
-   end do
-   call mem_dealloc(diplen_ao)
-   call mem_dealloc(w1)
+   call get_MO_prop_integrals(no,nv,nm,nb,co%p%p,cv%p%p,yo%p%p,xv%p%p,'DIPLEN ',diplen_mo,lsit)
 
    call mem_alloc(dens,nm,nm,'ricc2 trans mom dens')
    call ls_dzero(dens,nm*nm)
@@ -1356,6 +1474,57 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
 
 end subroutine get_ricc2_transition_dipole_moments
 
+
+!> Purpose: Transform one-electron integrals corresponding to Oper
+!           from AO basis to (T1-transformed) MO basis
+!> Author:  Pablo Baudin
+!> Date:    Sep. 2016
+subroutine get_MO_prop_integrals(no,nv,nm,nb,co,cv,yo,xv,Oper,array,lsit)
+
+   implicit none
+
+   ! orbital dimensions
+   integer, intent(in) :: no,nv,nm,nb
+   ! transformation matrices
+   real(realk), intent(in) :: co(nb,no), cv(nb,nv)
+   real(realk), intent(in) :: yo(nb,no), xv(nb,nv)
+   ! Operator identifier (eg DIPLEN, DIPVEL)
+   character(len=7), intent(in) :: Oper
+   ! one-electron integral array
+   real(realk), intent(inout) :: array(nm,nm,3)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   integer :: i
+   real(realk), pointer :: tmp1(:,:,:), tmp2(:)
+
+   call mem_alloc(tmp1,nb,nb,3,'trans mom AO int')
+   call mem_alloc(tmp2,nb*nb,'trans mom tmp2')
+   tmp1 = 0.0_realk
+   call ii_get_integral_full(DECinfo%output,6,lsit%setting,tmp1,nb,3,Oper)
+   do i=1,3
+      ! transform to T1-transformed MO basis
+      !
+      ! oo part
+      call dgemm('t','n',no,nb,nb,1.0_realk,Co,nb,tmp1(:,:,i),nb,0.0_realk,tmp2,no)
+      call dgemm('n','n',no,no,nb,1.0_realk,tmp2,no,yo,nb,0.0_realk,array(1:no,1:no,i),no)
+      !
+      ! ov part
+      call dgemm('t','n',no,nb,nb,1.0_realk,Co,nb,tmp1(:,:,i),nb,0.0_realk,tmp2,no)
+      call dgemm('n','n',no,nv,nb,1.0_realk,tmp2,no,Cv,nb,0.0_realk,array(1:no,no+1:nm,i),no)
+      !
+      ! vo part
+      call dgemm('t','n',nv,nb,nb,1.0_realk,xv,nb,tmp1(:,:,i),nb,0.0_realk,tmp2,nv)
+      call dgemm('n','n',nv,no,nb,1.0_realk,tmp2,nv,yo,nb,0.0_realk,array(no+1:nm,1:no,i),nv)
+      !
+      ! vv part 
+      call dgemm('t','n',nv,nb,nb,1.0_realk,xv,nb,tmp1(:,:,i),nb,0.0_realk,tmp2,nv)
+      call dgemm('n','n',nv,nv,nb,1.0_realk,tmp2,nv,Cv,nb,0.0_realk,array(no+1:nm,no+1:nm,i),nv)
+   end do
+   call mem_dealloc(tmp1)
+   call mem_dealloc(tmp2)
+
+end subroutine get_MO_prop_integrals
 
 subroutine hack_calc_diplen(iexc,mol,lsit)
    implicit none

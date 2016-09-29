@@ -234,7 +234,7 @@ end subroutine one_el_unrel_dens
 ! If needed, add quantities like excitation energies or excitation vectors to be outputs
 !
 !> \authors: Patrick Ettenhuber, Pablo Baudin
-subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
+subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
       & vovo,lrt1,loc,t1f,t2f,tb1f,tb2f,frag,mol,lofex_data)
 
    implicit none
@@ -242,7 +242,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
    !> CC model, orb. dimensions and print level
    integer, intent(in) :: ccmodel, nb,no,nv, ccPr
    !> lsitem info
-   type(lsitem), intent(inout) :: myls
+   type(lsitem), intent(inout) :: lsit
    !> long-range singles amplitudes
    logical, intent(in)    :: lrt1
    !> local calculation
@@ -270,9 +270,10 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
    type(tensor), pointer :: x1f(:), x2f(:), lx1f(:), lx2f(:)
    !> transition multipliers
    type(tensor), pointer :: mb1f(:), mb2f(:)
+   type(tensor) :: mp2_amp, fock_tn, Co_tn, Cv_tn
    logical :: fj, bg, dolosp
    integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc
-   type(tensor) :: mp2_amp, fock_tn, Co_tn, Cv_tn
+   real(realk) :: sc
 
    bg = mem_is_background_buf_init()
    nnod = 1
@@ -284,46 +285,38 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
    dolosp = DECinfo%do_lofex .and. DECinfo%ccresp%spectrum &
       & .and. (.not. DECinfo%lofex%force_spectrum)
 
-   ! Get excitation vectors and energies at CCS level and return
-   ! There is no correlation energy at the CCS level.
-   ! ------------------------------------------------------------
-   if(ccmodel == MODEL_CCS) then
-      call cc_response_solver_wrapper(ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc,bopt1=x1f, &
-         & frag=frag,mol=mol,lofex_data=lofex_data)
-      do i=1,nexc
-         call tensor_free(x1f(i))
-      end do
-      call mem_dealloc(x1f)
-      call mem_dealloc(exc)
-      return
-   end if
-
 
    ! Get ground state amplitudes and correlation energy
    ! --------------------------------------------------
    solver_ccmodel = ccmodel
    if(ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
-   fj = present(frag)
-   call get_symm_tensor_segmenting_simple(nnod,no,nv,os,vs,DECinfo%cc_solver_tile_mem, &
-      & DECinfo%tensor_segmenting_scheme)
+   select case(solver_ccmodel)
+   case(MODEL_CCS)
+      ! ground state amplitudes are zwero
 
-   if(DECinfo%use_pnos)then
-      call ccsolver_fort_interface(MODEL_MP2,Co,Cv,fock,nb,no,nv,myls,ccPr,&
-         & ecorr,vovo,lrt1,loc,SOLVE_AMPLITUDES,p4=mp2_amp,frag=frag)
-      if(fj)then
-         !GET THE MP2 CORRELATION DENSITY FOR THE CENTRAL ATOM
-         call calculate_MP2corrdens_frag(mp2_amp,frag) 
+   case default
+      fj = present(frag)
+      call get_symm_tensor_segmenting_simple(nnod,no,nv,os,vs,DECinfo%cc_solver_tile_mem, &
+         & DECinfo%tensor_segmenting_scheme)
+
+      if(DECinfo%use_pnos)then
+         call ccsolver_fort_interface(MODEL_MP2,Co,Cv,fock,nb,no,nv,lsit,ccPr,&
+            & ecorr,vovo,lrt1,loc,SOLVE_AMPLITUDES,p4=mp2_amp,frag=frag)
+         if(fj)then
+            !GET THE MP2 CORRELATION DENSITY FOR THE CENTRAL ATOM
+            call calculate_MP2corrdens_frag(mp2_amp,frag) 
+         endif
+         solver_job = SOLVE_AMPLITUDES_PNO
+      else
+         solver_job = SOLVE_AMPLITUDES
       endif
-      solver_job = SOLVE_AMPLITUDES_PNO
-   else
-      solver_job = SOLVE_AMPLITUDES
-   endif
 
-   ! Main call 
-   call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
-      & vovo,lrt1,loc,solver_job,p2=t1f,p4=t2f,p8=mp2_amp,frag=frag )
+      ! Main call 
+      call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
+         & vovo,lrt1,loc,solver_job,p2=t1f,p4=t2f,p8=mp2_amp,frag=frag )
 
-   if(DECinfo%use_pnos) call tensor_free( mp2_amp )
+      if(DECinfo%use_pnos) call tensor_free( mp2_amp )
+   end select
 
 
    ! Get ground state multipliers
@@ -333,12 +326,15 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
       ! MODIFY FOR NEW MODEL
       select case(solver_ccmodel)
       case(MODEL_CCSD)
-         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
             & vovo,lrt1,loc,SOLVE_GS_MULTIPLIERS,p2=tb1f,p4=tb2f,p6=t1f,p8=t2f,frag=frag )
 
       case(MODEL_RICC2)
-         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
             & vovo,lrt1,loc,SOLVE_GS_MULTIPLIERS,p2=tb1f,p6=t1f,frag=frag )
+
+      case(MODEL_CCS)
+         ! multipliers are zero
 
       case default
          call lsquit("ccsolver_job: unknown ccmodel for gs multipliers",DECinfo%output)
@@ -349,12 +345,12 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
 
    ! Get excitation vectors and energies
    ! -----------------------------------
-   if(DECinfo%CCexci) then
+   if (DECinfo%CCexci) then
       ! MODIFY FOR NEW MODEL
       select case(solver_ccmodel)
       case(MODEL_CCSD, MODEL_MP2, MODEL_CC2)
          ! TODO: remove x1f t1f for MP2 model and do not allocate in solver
-         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
             & bopt1=x1f,bopt2=x2f,t1=t1f,t2=t2f,aibj=VOVO,frag=frag,mol=mol,lofex_data=lofex_data)
          do i=1,nexc
             call tensor_free(x1f(i))
@@ -364,16 +360,29 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
          call mem_dealloc(x2f)
          call mem_dealloc(exc)
 
+      case(MODEL_CCS)
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
+            & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
+
+         ! for trans. moments calculation we need to keep the optimized vectors
+         if (.not.DECinfo%ccresp%spectrum) then
+            do i=1,nexc
+               call tensor_free(x1f(i))
+            end do
+            call mem_dealloc(x1f)
+            call mem_dealloc(exc)
+         end if
+
       case(MODEL_RICC2)
          ! for trans. moments calculation we first calculate the right eigenvectors
          if (DECinfo%ccresp%spectrum) DECinfo%ccresp%LHTR = .false.
-         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,exc, &
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
             & bopt1=x1f,t1=t1f,frag=frag,mol=mol,lofex_data=lofex_data)
 
          ! Use DIIS algorithm to obtain final vectors
          if (DECinfo%ccresp%use_diis) then
             do i=1,nexc
-               call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
+               call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
                   & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=x1f(i),p6=t1f,frag=frag,excit=exc(i))
             end do
             call print_cc_excit(solver_ccmodel,nexc,exc)
@@ -406,87 +415,124 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
    ! Get transition dipole moments
    ! -----------------------------
    if (DECinfo%ccresp%spectrum) then
-      if (DECinfo%ccmodel/=MODEL_RICC2) call lsquit("ccsolver_job: spectrum MODIFY &
-         &FOR NEW MODEL!",DECinfo%output)
 
-      ! use right vectors as starting guess for the left vectors
-      call mem_alloc(lx1f,nexc) 
-      call mem_alloc(lexc,nexc)
-      lexc = exc
-      do i=1,nexc
-         call tensor_minit(lx1f(i),[nv,no],local=loc,Ttype=TT_DenseReplicatedTensor,bg=bg,label='lx1f_ccsol')
-         call tensor_cp_data(x1f(i),lx1f(i))
-      end do
+      select case (solver_ccmodel) 
+      case(MODEL_CCS) 
 
-      ! Get left excitation amplitudes
-      ! ------------------------------
-      DECinfo%ccresp%LHTR = .true.
-      call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,myls,nexc,lexc, &
-         & bopt1=lx1f,t1=t1f,frag=frag,mol=mol,start_guess_provided=.true.,lofex_data=lofex_data)
-
-      ! Use DIIS algorithm to obtain final vectors
-      if (DECinfo%ccresp%use_diis) then
+         ! Get transition moments multipliers
+         ! ----------------------------------
+         call mem_alloc(mb1f,nexc)
          do i=1,nexc
-            call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
-               & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=lx1f(i),p6=t1f,frag=frag,excit=lexc(i))
+            ! normalize vector
+            sc = 1.0_realk/tensor_norm(x1f(i))
+            call tensor_scale(x1f(i),sc)
+
+            call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
+               & vovo,lrt1,loc,SOLVE_EX_MULTIPLIERS,p2=mb1f(i),p8=x1f(i),frag=frag,excit=exc(i))
          end do
-         call print_cc_excit(solver_ccmodel,nexc,exc)
-      end if
 
-      ! get tensors
-      call tensor_minit(Co_tn, [nb,no], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
-      call tensor_minit(Cv_tn, [nb,nv], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
-      call tensor_convert(Co,  Co_tn)
-      call tensor_convert(Cv,  Cv_tn)
-      call tensor_assoc(fock_tn,fock,[nb,nb],label='FortWrapperFock')
+         ! Get transition dipole moments
+         ! -----------------------------
+         call mem_alloc(rmom,nexc,3) ! right moments
+         call mem_alloc(lmom,nexc,3) ! left moments
+         call get_ccs_transition_dipole_moments(nb,no,nv,nexc,x1f,mb1f,exc,Co,Cv,rmom,lmom,lsit)
 
-      ! normalize vector (L1,L2)*(R1,R2) = 1
-      ! ------------------------------------
-      call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1f,x1f,lx1f,exc,lexc,fock_tn,Co_tn,Cv_tn,myls)
-      call mem_dealloc(lexc)
+         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom)
+
+         ! free stuff
+         ! ----------
+         call mem_dealloc(rmom)
+         call mem_dealloc(lmom)
+         do i=1,nexc
+            call tensor_free(x1f(i))
+            call tensor_free(mb1f(i))
+         end do
+         call mem_dealloc(x1f)
+         call mem_dealloc(mb1f)
+         call mem_dealloc(exc)
+
+      case(MODEL_RICC2)
+         ! use right vectors as starting guess for the left vectors
+         call mem_alloc(lx1f,nexc) 
+         call mem_alloc(lexc,nexc)
+         lexc = exc
+         do i=1,nexc
+            call tensor_minit(lx1f(i),[nv,no],local=loc,Ttype=TT_DenseReplicatedTensor,bg=bg,label='lx1f_ccsol')
+            call tensor_cp_data(x1f(i),lx1f(i))
+         end do
+
+         ! Get left excitation amplitudes
+         ! ------------------------------
+         DECinfo%ccresp%LHTR = .true.
+         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,lexc, &
+            & bopt1=lx1f,t1=t1f,frag=frag,mol=mol,start_guess_provided=.true.,lofex_data=lofex_data)
+
+         ! Use DIIS algorithm to obtain final vectors
+         if (DECinfo%ccresp%use_diis) then
+            do i=1,nexc
+               call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
+                  & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=lx1f(i),p6=t1f,frag=frag,excit=lexc(i))
+            end do
+            call print_cc_excit(solver_ccmodel,nexc,exc)
+         end if
+
+         ! get tensors
+         call tensor_minit(Co_tn, [nb,no], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+         call tensor_minit(Cv_tn, [nb,nv], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+         call tensor_convert(Co,  Co_tn)
+         call tensor_convert(Cv,  Cv_tn)
+         call tensor_assoc(fock_tn,fock,[nb,nb],label='FortWrapperFock')
+
+         ! normalize vector (L1,L2)*(R1,R2) = 1
+         ! ------------------------------------
+         call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1f,x1f,lx1f,exc,lexc,fock_tn,Co_tn,Cv_tn,lsit)
+         call mem_dealloc(lexc)
 
 
-      ! Get transition moments multipliers
-      ! ----------------------------------
-      call mem_alloc(mb1f,nexc)
-      do i=1,nexc
-         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,ecorr,&
-            & vovo,lrt1,loc,SOLVE_EX_MULTIPLIERS,p2=mb1f(i),p6=t1f,p7=tb1f,p8=x1f(i), &
-            & frag=frag,excit=exc(i))
-      end do
+         ! Get transition moments multipliers
+         ! ----------------------------------
+         call mem_alloc(mb1f,nexc)
+         do i=1,nexc
+            call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
+               & vovo,lrt1,loc,SOLVE_EX_MULTIPLIERS,p2=mb1f(i),p6=t1f,p7=tb1f,p8=x1f(i), &
+               & frag=frag,excit=exc(i))
+         end do
 
-      if (DECinfo%HACK) then
-         ! calculate and print CCS density matrices
-         i = lofex_data%iexc
-         call hack_calc_dens(i,frag,mol,myls,no,nv,x1f(1)%p%p,mb1f(1)%p%p)
-      end if
+         if (DECinfo%HACK) then
+            ! calculate and print CCS density matrices
+            i = lofex_data%iexc
+            call hack_calc_dens(i,frag,mol,lsit,no,nv,x1f(1)%p%p,mb1f(1)%p%p)
+         end if
 
-      ! Get transition dipole moments
-      ! -----------------------------
-      call mem_alloc(rmom,nexc,3) ! right moments
-      call mem_alloc(lmom,nexc,3) ! left moments
-      call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
-         & fock_tn,Co_tn,Cv_tn,rmom,lmom,myls)
+         ! Get transition dipole moments
+         ! -----------------------------
+         call mem_alloc(rmom,nexc,3) ! right moments
+         call mem_alloc(lmom,nexc,3) ! left moments
+         call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
+            & fock_tn,Co_tn,Cv_tn,rmom,lmom,lsit)
 
-      call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
+         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
 
-      ! free stuff
-      ! ----------
-      call tensor_deassoc(fock_tn)
-      call tensor_free(Cv_tn)
-      call tensor_free(Co_tn)
-      call mem_dealloc(rmom)
-      call mem_dealloc(lmom)
-      do i=1,nexc
-         call tensor_free(x1f(i))
-         call tensor_free(lx1f(i))
-         call tensor_free(mb1f(i))
-      end do
-      call mem_dealloc(x1f)
-      call mem_dealloc(lx1f)
-      call mem_dealloc(mb1f)
-      call mem_dealloc(exc)
+         ! free stuff
+         ! ----------
+         call tensor_deassoc(fock_tn)
+         call tensor_free(Cv_tn)
+         call tensor_free(Co_tn)
+         call mem_dealloc(rmom)
+         call mem_dealloc(lmom)
+         do i=1,nexc
+            call tensor_free(x1f(i))
+            call tensor_free(lx1f(i))
+            call tensor_free(mb1f(i))
+         end do
+         call mem_dealloc(x1f)
+         call mem_dealloc(lx1f)
+         call mem_dealloc(mb1f)
+         call mem_dealloc(exc)
+      case default
+         call lsquit("ccsolver_job: unknown ccmodel for spectrum",DECinfo%output)
+      end select
    end if
 
    ! in case spectrum spectrum was turned off, we put it back on now
@@ -2256,46 +2302,17 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
          endif
       endif
 
-      call tensor_init(t1fock,[nb,nb],bg=bg)
-      call tensor_init(yo,[nb,no],bg=bg)
-      call tensor_init(xv,[nb,nv],bg=bg)
-
-      call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.false.)
-      ! call the RHS with the t1 transformed fock matrix instead
-      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1fock,yo,xv,p6)
-
-      call tensor_free(xv)
-      call tensor_free(yo)
-      call tensor_free(t1fock)
+      ! call the RHS with p6 = ground state singles amplitudes
+      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1=p6)
 
    case(SOLVE_EX_MULTIPLIERS)
 
-      ! check if everying is present
-      if(.not.present(p6))then
-         ! p6 is used to store converged singles gs amplitudes
-         call lsquit("ERROR(ccsolver_fort_interface): t1f not in p6",6)
-      endif
-      if(.not.present(p7))then
-         ! p7 is used to store converged singles gs multipliers
-         call lsquit("ERROR(ccsolver_fort_interface): tb1f not in p7",6)
-      endif
-      if(.not.present(p8))then
-         ! p8 is used to store converged singles right exc. vectors
-         call lsquit("ERROR(ccsolver_fort_interface): rx1f not in p8",6)
-      endif
-
-      call tensor_init(t1fock,[nb,nb],bg=bg)
-      call tensor_init(yo,[nb,no],bg=bg)
-      call tensor_init(xv,[nb,nv],bg=bg)
-
-      call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.false.)
-      ! call the RHS with the t1 transformed fock matrix instead
-      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,t1fock,yo,xv,p6, &
-         & p7,p8,excit)
-
-      call tensor_free(xv)
-      call tensor_free(yo)
-      call tensor_free(t1fock)
+      ! call the RHS with:
+      !    p6 = ground state singles amplitudes (not present for CCS model)
+      !    p7 = ground state singles multipliers (not present for CCS model)
+      !    p8 = right excitation singles amplitudes
+      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, &
+         & t1=p6,tbar1=p7,r1=p8,excit=excit)
 
    end select
 
@@ -2325,9 +2342,6 @@ end subroutine ccsolver_fort_interface
 !      - local: force the tensors to be local dense tensors
 !
 ! Optional input:
-!      - t1fock: t1-transformed fock matrix
-!      - yo: t1-transformed MO coefficients (hole)
-!      - xv: t1-transformed MO coefficients (particle)
 !      - t1: optimized singles amplitudes
 !      - tbar1: optimized singles ground state multipliers
 !      - r1: optimized singles right excitation vector
@@ -2336,7 +2350,7 @@ end subroutine ccsolver_fort_interface
 ! Output:
 !      - RHS: will contain the appropriate right hand side on output
 subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, &
-      & t1fock,yo,xv,t1,tbar1,r1,excit)
+      & t1,tbar1,r1,excit)
    implicit none
    integer, intent(in) :: job, ccmodel
    type(tensor), pointer, intent(inout) :: RHS(:)
@@ -2344,17 +2358,14 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
    type(tensor), intent(inout) :: Co, Cv
    type(lsitem), intent(inout) :: mylsitem
    logical, intent(in) :: local
-   type(tensor), intent(in), optional :: t1fock
-   type(tensor), intent(in), optional :: yo, xv
    type(tensor), intent(inout), optional :: t1, tbar1, r1
    real(realk), intent(in), optional :: excit
 
-   integer      :: nv, no, nb
-   integer      :: vs,os
+   type(tensor) :: tmp, t1fock, yo, xv
    integer(kind=ls_mpik) :: nnod
-   type(tensor) :: tmp
-   logical      :: bg
-   character             :: intspec(5)
+   integer :: nv, no, nb, vs, os
+   logical :: bg
+   character :: intspec(5)
 
    nb = tensor_get_dims_idx(Co,1)
    no = tensor_get_dims_idx(Co,2)
@@ -2430,6 +2441,11 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
       case(MODEL_CCSD) !SINGLES AND DOUBLES RESIDUAL
 
          call mem_alloc(RHS,2)
+         call tensor_init(t1fock,[nb,nb],bg=bg)
+         call tensor_init(yo,[nb,no],bg=bg)
+         call tensor_init(xv,[nb,nv],bg=bg)
+
+         call get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,.false.)
 
          ! The Singles RHS
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHSccsdSMult')
@@ -2439,6 +2455,9 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          ! note that this is not zero since the AO fock needs to be the T1 transformed fock matrix for the multipliers
          call tensor_contract(RHS(1),'RHS(ai) = alpha * C(Na) T(iN)',Cv,tmp,alpha=-2.0E0_realk,force_sync=.true.)
          call tensor_free(tmp)
+         call tensor_free(xv)
+         call tensor_free(yo)
+         call tensor_free(t1fock)
 
          ! The Doubles RHS
          call tensor_minit(RHS(2), [nv,no,nv,no], local=local, Ttype=TT_TiledDistributedTensor, &
@@ -2474,6 +2493,14 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult2')
          call get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS(1),Co,Cv,excit,mylsitem)
+
+      case(MODEL_CCS)
+
+         ! get right hand side for ground state CCS multipliers
+         call mem_alloc(RHS,1)
+         call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ccs_mult2')
+         call get_ccs_b1_transfo_fock(nb,no,nv,RHS(1)%p%p,r1%p%p,co%p%p,cv%p%p,mylsitem)
+         call tensor_scale(RHS(1),-1.0E0_realk)
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
@@ -3922,7 +3949,30 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          call tensor_add(omega1(use_i),exc,t1(use_i))
 
       case default
-         call lsquit("ERROR(ccsolver_get_residual): job not implemented for RICC2",-1)
+         call lsquit("ERROR(ccsolver_get_residual): job not implemented for RICC2",DECinfo%output)
+      end select
+
+   case( MODEL_CCS )
+
+      select case(JOB)
+      case(SOLVE_AMPLITUDES)
+         call lsquit("CCS ground states amplitudes are zero, don't call this",DECinfo%output)
+
+      case(SOLVE_GS_MULTIPLIERS)
+         call lsquit("CCS ground states multipliers are zero, don't call this",DECinfo%output)
+
+      case(SOLVE_EX_MULTIPLIERS)
+         ! need minus the excitation energy
+         exc = -excit
+
+         ! here m1 are the optimized singles amplitudes while t1 are the multipliers
+         call get_ccs_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p,xo%p%p,yv%p%p,mylsitem)
+
+         ! add excit*M1 to the residual (the RHS is added later)
+         call tensor_add(omega1(use_i),excit,t1(use_i))
+
+      case default
+         call lsquit("ERROR(ccsolver_get_residual): job not implemented for CCS",DECinfo%output)
       end select
 
    case( MODEL_RPA,MODEL_SOSEX )
@@ -3936,6 +3986,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
       call lsquit("ERROR(ccsolver_par):wrong choice of ccmodel",DECinfo%output)
 
    end select SelectCoupledClusterModel
+
 end subroutine ccsolver_get_residual
 
 subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock_prec,ccmodel,local,prec)
