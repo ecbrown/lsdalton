@@ -439,12 +439,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call mat_diag_f(F(1),S,eival,Cmo)
               deallocate(eival)
 
-				  ! only molecule without density optimization
-              !do i=1,nbast
-              !   Cmo%elms((i-1)*nbast+i)=1.0_realk
-              !enddo
-              
-              call wannier_driver(Cmo,ls%input, ls%setting, config%wannier, &
+              call wannier_driver(Cmo,D(1),ls%input, ls%setting, config%wannier, &
                    & config%davidOrbLoc, config%decomp%nocc, nbast, lupri, luerr)
               call mat_free(Cmo)
               

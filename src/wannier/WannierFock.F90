@@ -1,4 +1,5 @@
-!> @file Computes the Wannier Fock matrix elements in AO basis
+!> @file WannierFock.F90
+!>Computes the Wannier Fock matrix elements in AO basis
 !> (without the orthogonalising potential)
 
 module wannier_fockAO
@@ -582,12 +583,8 @@ contains
 
     call ltdom_getdomain(dom_D, dens%cutoffs, incl_redundant=.true.)
     call ltdom_getdomain(dom_N, nf_cutoff, incl_redundant=.true.)
-    if (wconf%no_redundant .or. wconf%debug_level > 5) then
-       call ltdom_getdomain(dom_F, f_mat%cutoffs, incl_redundant=.true.)
-    else
-       call ltdom_getdomain(dom_F, f_mat%cutoffs, incl_redundant=.false.)
-    endif
-       
+    call ltdom_getdomain(dom_F, f_mat%cutoffs, incl_redundant=wconf%no_redundant)
+           
     !Matrix allocation
     call mat_init(dens0M,nbast,nbast)
     call mat_init(matJ_0L,nbast,nbast)
@@ -625,26 +622,6 @@ contains
              
              call wcopy_atompositions(molL, refcell)
              call wtranslate_molecule(molL, wu_indxtolatvec(blat, indxL))
-
-             if ((wconf%debug_level > 10) .and. &
-                  (indxM >= 0) .and. (indxM <=9) .and. &
-                  (indxL <= maxval(f_mat%cutoffs)/2) .and. &
-                  (indxL >= -maxval(f_mat%cutoffs)/2) ) then
-                call mat_init(h1, nbast, nbast)
-                call mat_zero(h1)
-                call copy_molecule(refcell,molM,lupri)
-                call wcopy_atompositions(molM, refcell)
-                call wtranslate_molecule(molM, wu_indxtolatvec(blat, indxM))
-                call typedef_setmolecules(lsset, refcell, 1, molL, 2, molM, 3)
-                call II_get_nucel_mat(lupri, luerr, lsset, H1)
-                                      
-                write (iounit,*) ''
-                write (iounit,'(A7,I2,A4,I2,A4,I4,A6,I4)') &
-                     'Z block', 0, '  L=',indxL, '  M=',indxM
-                call mat_print(H1,1,nbast,1,nbast,iounit)
-                call free_moleculeinfo(molM)
-                call mat_free(h1)
-             endif
              
              loopN: do n = 1, dom_N%nelms; indxN = dom_N%indcs(n)
                 

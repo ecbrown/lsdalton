@@ -40,6 +40,7 @@ subroutine wanniertypes_set_default(wannier)
   wannier%scf_shuklaMO = .false.
   wannier%nocc = -1
   wannier%localization = .false.
+  wannier%dens_start = .false.
 end subroutine wanniertypes_set_default
 
 !> @brief Read dalton input file. All keywords under **WANNIER
@@ -57,7 +58,7 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
   character(len = 70), intent(inout) :: keyword 
 
   character(len = 1) :: prompt
-  character(len = 7), dimension(1:19) :: kwordtable
+  character(len = 7), dimension(1:20) :: kwordtable
   integer :: filestatus, tmp
 
   kwordtable = [ &
@@ -76,6 +77,7 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
        & '.NO_ORT', & 
        & '.UNITAR', &
        & '.CONV_S', &
+       & '.DENS_S', &
        & '.SCF_KS', &
        & '.AO_SHU', &
        & '.MO_SHU', &
@@ -132,15 +134,20 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
               wannier%orthonormalise = .false.
            case('.UNITARY_SCF')
               wannier%unitary_scf = .true.
+              wannier%scf_shuklaAO = .false.
            case('.AO_SHUKLA')
               wannier%scf_shuklaAO = .true.
            case('.MO_SHUKLA')
               wannier%scf_shuklaMO = .true.
+              wannier%scf_shuklaAO = .false.
            case('.SCF_KSPACE')
-              wannier%scf_kspace = .true. 
+              wannier%scf_kspace = .true.
+              wannier%scf_shuklaAO = .false.
               read(lucmd, *) tmp
            case('.CONV_STARTGUESS')
               wannier%conv_start_guess = .true. 
+           case('.DENS_STARTGUESS')
+              wannier%dens_start = .true.
            case('.LOCALIZATION')
               wannier%localization = .true.
            case default

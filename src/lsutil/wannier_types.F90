@@ -56,6 +56,7 @@ type, public :: wannier_config
    logical :: orthonormalise
    logical :: unitary_scf
    logical :: conv_start_guess
+   logical :: dens_start
    logical :: scf_kspace 
    integer :: nbvk_scf_kspace
    logical :: scf_shuklaAO

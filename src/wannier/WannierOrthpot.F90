@@ -1,4 +1,5 @@
-!> @file Module for computing the Wannier orthogonalising potential
+!> @file WannierOrthpot.F90
+!> Module for computing the Wannier orthogonalising potential
 module wannier_orthpot
 
   use precision

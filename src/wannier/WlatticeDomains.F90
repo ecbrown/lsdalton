@@ -1,4 +1,5 @@
-!> @file Module for handeling the lattice domains. 
+!> @file WlatticeDomains.F90
+!> Module for handeling the lattice domains. 
 !>
 !> Usage example:	
 !> ...

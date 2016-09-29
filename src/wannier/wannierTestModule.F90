@@ -1,4 +1,5 @@
-!> @file Subroutines for testing s.r. connected to the Wannier scf code.
+!> @file wannierTestModule.F90
+!>Subroutines for testing s.r. connected to the Wannier scf code.
 module wannier_test_module
   !#ifdef RUN_WANNIER_TESTS
 
