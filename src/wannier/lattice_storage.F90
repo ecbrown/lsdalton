@@ -1,4 +1,5 @@
-!> @file Manages types that have a value for each lattice cell. Ex M^l where l
+!> @file lattice_storage.F90
+!> Manages types that have a value for each lattice cell. Ex M^l where l
 !> is a lattice index corresponding to a lattice coordinate v_l->(xl, yl, zl)
 !> as defined in wannier_utils.
 !>

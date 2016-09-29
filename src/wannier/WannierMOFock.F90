@@ -1,4 +1,5 @@
-!> @file Computes the Wannier Fock matrix elements in MO basis
+!> @file WannierMOFock.F90
+!>Computes the Wannier Fock matrix elements in MO basis
 !> (without the orthogonalising potential)
 
 module wannier_fockMO

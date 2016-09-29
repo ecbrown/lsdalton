@@ -1,4 +1,5 @@
-!> @file Main module for generation of A Priori Wannier Functions.
+!> @file WannierMain.F90
+!>Main module for generation of A Priori Wannier Functions.
 !
 module wannier_main
 
@@ -88,6 +89,7 @@ contains
   !> @author Karl R Leikanger
   !> @date 2015
   !> @param Cmo Starting guess molecular orbital coefficients
+  !> @param dens_mol Starting guess density matrix 
   !> @param daltoninp Contains information about the input
   !> @param lsset Contains information about the integral settings
   !> @param wconf Contains the Wannier configuration
@@ -95,11 +97,12 @@ contains
   !> @param nocc Number of occupied MOs
   !> @param lupri Default print-unit for output
   !> @param luerr Default print-unit for termination
-  subroutine wannier_driver(Cmo,daltoninp, lsset, wconf, orbloc_info,nocc,nbast, lupri, luerr)
+  subroutine wannier_driver(Cmo,dens_mol,daltoninp, lsset, wconf, orbloc_info,&
+       nocc,nbast, lupri, luerr)
 
     implicit none
     
-    type(matrix),intent(in)             :: Cmo
+    type(matrix),intent(in)             :: Cmo, dens_mol
     type(wannier_config), intent(inout) :: wconf
     type(RedSpaceItem)                  :: orbloc_info
     type(daltoninput), intent(inout)    :: daltoninp
@@ -126,6 +129,7 @@ contains
     integer :: fockmat_cutoff(3)
     !> Decomposition of the 1-pt operator
     type(lmatrixp) :: tmat, zmat
+    type(matrix),pointer :: dens_pt
 
     ! check configuration
     if (wconf%unitary_scf) then
@@ -157,7 +161,12 @@ contains
     call timings_init(timings, 100, lupri, 2)
     
     mos = w_init_cmat(Cmo, daltoninp%molecule, wconf%blat, nbast, wconf%ao_cutoff, lupri)
-
+    if (wconf%scf_shuklaAO) then
+       call lts_init(occmos, wconf%blat%dims, mos%cutoffs, nbast, nocc, &
+         & .true., .false.)  
+       call extract_occmo(mos,occmos,wconf,lupri,luerr)
+    endif
+    
     aoint%maxgab = w_init_maxgab( &
          & lsset, daltoninp%molecule, wconf%blat, nbast, timings, &
          & wconf%screening_thr, lupri, luerr)
@@ -179,15 +188,24 @@ contains
        call lts_print(mos,luerr)
     endif
 
-    if (wconf%orthonormalise) then
-       call wannier_orthogonalisation(mos,wconf,aoint%smat,nbast,lupri,luerr)
+    if (wconf%scf_shuklaAO) then
+       call wannier_orthogonalisation(occmos,wconf,aoint%smat,nbast,lupri,luerr)
        if (wconf%debug) then
           write (luerr,*) ''
-          write (Luerr,*) '*** Initial MO coefficients after orthogonalisation'
-          call lts_print(mos,luerr)
+          write (Luerr,*) '*** Initial occupied MO coefficients after orthogonalisation'
+          call lts_print(occmos,luerr)
        endif
     else
-       write(lupri,*) 'WARNING: initial Wannier orbitals NOT orthonormalised!'
+       if (wconf%orthonormalise) then
+          call wannier_orthogonalisation(mos,wconf,aoint%smat,nbast,lupri,luerr)
+          if (wconf%debug) then
+             write (luerr,*) ''
+             write (Luerr,*) '*** Initial MO coefficients after orthogonalisation'
+             call lts_print(mos,luerr)
+          endif
+       else
+          write(lupri,*) 'WARNING: initial Wannier orbitals NOT orthonormalised!'
+       endif
     endif
 
     if (wconf%debug) then
@@ -218,13 +236,31 @@ contains
    ! NB: the density matrix is expanded on twice as many lattice cells
    ! as the MO coefficients 
     dens = w_init_dens(mos, wconf%blat, wconf%no_redundant)
-    
-    call w_calc_dens(mos, wconf%blat, wconf%no_redundant, dens, nocc)
 
-    if (wconf%debug) then
-       write (luerr,*) ''
-       write (luerr,*) 'Test hermiticity of the density matrix'
-       call wtest_redundant(dens,luerr)
+    if (wconf%dens_start) then
+       write(luerr,*) 'Molecular density'
+       call mat_print(dens_mol,1,dens_mol%nrow,1,dens_mol%ncol,luerr)
+     !  call lts_zero(dens)
+     !  dens_pt => lts_get(dens,0)
+     !  dens_pt%elms(:) = dens_mol%elms(:)
+    endif
+    
+    if (wconf%scf_shuklaAO) then
+       call w_calc_dens(occmos, wconf%blat, wconf%no_redundant, dens, nocc)
+       if (wconf%debug) then
+          write (luerr,*) ''
+          write (luerr,*) 'Test hermiticity of the density matrix'
+          call wtest_redundant(dens,luerr)
+          call wtest_density(dens, aoint%smat, occmos, wconf, nocc, lupri, luerr)
+       endif
+    else
+       call w_calc_dens(mos, wconf%blat, wconf%no_redundant, dens, nocc)
+       if (wconf%debug) then
+          write (luerr,*) ''
+          write (luerr,*) 'Test hermiticity of the density matrix'
+          call wtest_redundant(dens,luerr)
+          call wtest_density(dens, aoint%smat, mos, wconf, nocc, lupri, luerr)
+       endif
     endif
 
     if (wconf%debug_level > 5) then
@@ -233,10 +269,6 @@ contains
        call lts_print(dens,luerr)
     endif
     
-    if (wconf%debug) then
-       call wtest_density(dens, aoint%smat, mos, wconf, nocc, lupri, luerr)
-    endif
-        
     if (wconf%dump_dens > 0) then
        call dump_lmatrixp_to_disk(dens,wconf%dump_dens)
        write (lupri,*) 'Maxiter set to 1 in agreement with dump dens option'
@@ -244,9 +276,6 @@ contains
     endif
     
     if (wconf%scf_shuklaAO) then
-       call lts_init(occmos, wconf%blat%dims, mos%cutoffs, nbast, nocc, &
-         & .true., .false.)  
-       call extract_occmo(mos,occmos,wconf,lupri,luerr)
        call wannier_scf_loop(occmos, fockmat, dens, nbast, nocc, aoint, tmat, zmat, fmmt, &
             & daltoninp%molecule, lsset, wconf, timings, &
             & fockmat_cutoff, lupri, luerr)
@@ -328,14 +357,18 @@ contains
   !> @author Karl R Leikanger and Elisa Rebolini
   !> @date 2015
   !> @param mos MO coefficients
+  !> @param fockmat Fock matrix in lattice storage
+  !> @param dens Density matrix in lattice storage
   !> @param nbast Number of basis functions
   !> @param nocc Number of occupied MOs
   !> @param aoint AO integrals
+  !> @param tmat Kinetic contribution to the Fock matrix
+  !> @param zmat Nuclei-electron attraction
   !> @param fmmt FMM tensor
   !> @param refcell Description of the reference cell
   !> @param lsset Information on the integral setttings
-  !> @param wconf Wannier configutation
   !> @param timings Timings for the calculation
+  !> @param wconf Wannier configuration
   !> @param fockmat_cutoff Cutoff for Fock matrix
   !> @param lupri Default print-unit for output
   !> @param luerr Default print-unit for termination
@@ -375,12 +408,12 @@ contains
     !stored in AO basis 
     if (need_orthpot) then
        call lts_init( &
-        & orthpot, wconf%blat%dims, mos%cutoffs, nbast, nbast, .true.)  
+            & orthpot, wconf%blat%dims, mos%cutoffs, nbast, nbast, .true.)
     endif
 
     call w_calc_fockmat( refcell, dens, lsset, aoint, fmmt, wconf, &
          & timings, fockmat, zmat, lupri, luerr)
-
+    
     if (wconf%debug_level > 5) then
        write (luerr,*) ''
        write (luerr,*) '***Fock Matrix'
@@ -445,9 +478,9 @@ contains
        else if (wconf%scf_shuklaMO) then
           ! Shukla's algorithm in MO space with P_0 only on the occupied
           call scf_shuklaMO(fockmat, mos, dens, aoint%smat, wconf, &
-            &  nocc, lupri, luerr)
+               &  nocc, lupri, luerr)
        else
-          ! add the orth. pot. to the Fock matrix and diagonalise it   
+          ! add the orth. pot. to the Fock matrix and diagonalise it
           call diag_f_to_get_cmo(fockmat, aoint%smat, orthpot, &
             & wconf%orthpot_strength, mos, timings, wconf, nocc, lupri, luerr)
        endif
@@ -463,7 +496,6 @@ contains
           !Test orthonormality of the MOS
           call wannier_test_mos(mos,aoint%smat,luerr)
        endif
-
        
        ! compute new density
        if (.not.(wconf%scf_shuklaMO)) then
@@ -476,9 +508,7 @@ contains
        ! compute new Fock matrix
        call w_calc_fockmat( refcell, dens, lsset, aoint, fmmt, wconf, &
             & timings, fockmat, zmat, lupri, luerr)
-
        call wtest_fockblockdiag(fockmat,mos,wconf,nocc,lupri,luerr)
-              
        
        ! compute new orth pot
        if (need_orthpot) then
@@ -590,9 +620,12 @@ contains
   !> Fill the matrix with molecular coeff in the refcell
   !> @author Elisa Rebolini
   !> @date Dec 2015
-  !> @param Cmo 
-  !> @param
-  !> @param
+  !> @param Cmo MO coefficients in lattice storage
+  !> @param refcell Molecule info of the reference cell
+  !> @param blat Definition of the Bravais lattice
+  !> @param nbast Nb of atomic basis functions per cell
+  !> @param nlayers MO cutoffs
+  !> @param lupri Default print-unit for output
   !> @return MO matrix on the lattice (lmatrixp type)
   function w_init_cmat(Cmo, refcell, blat, nbast, nlayers, lupri)
 
@@ -632,13 +665,20 @@ contains
 
   end function w_init_cmat
 
-  !> \brief Solve linear eq. FC = SCe and return C
+  !> @brief Solve linear eq. FC = SCe and return C
   !> BAsed on diag_f_to_get_d from the molecular code
-  !> \author E. Rebolini
-  !> \date Nov. 2015
-  !> \param Fockmat Fock/Kohn-Sham matrix
-  !> \param S Overlap matrix
-  !> \param Cmo New MO coefficients
+  !> @author E. Rebolini
+  !> @date Nov. 2015
+  !> @param Fockmat Fock/Kohn-Sham matrix
+  !> @param Smat Overlap matrix
+  !> @param Orthmat Orthogonalising potential in lattice storage
+  !> @param orth_strength Parameter lambda, strength of the orthogonalising potential
+  !> @param Cmo New MO coefficients
+  !> @param timings Timings for the calculation
+  !> @param nocc Number of occupied MOs
+  !> @param wconf Wannier configuration
+  !> @param lupri Default print-unit for output
+  !> @param luerr Default print-unit for termination
   subroutine diag_f_to_get_cmo(Fockmat,Smat,Orthmat,orth_strength,Cmo,timings,wconf,nocc,lupri,luerr)
 
     type(llmatrixp), intent(inout)    :: Orthmat
@@ -908,6 +948,14 @@ contains
 
   end subroutine select_cmo
 
+  !> @brief Extract the occupied MO coefficients
+  !> @author E. Rebolini
+  !> @date 2016
+  !> @param mos All MO coefficients in lattice storage
+  !> @param occmos Occupied MO coefficients in lattice storage
+  !> @param wconf Wannier configuration
+  !> @param lupri Default print-unit for output
+  !> @param luerr Default print-unit for termination
   subroutine extract_occmo(mos,occmos,wconf,lupri,luerr)
 
     type(lmatrixp), intent(inout)       :: mos, occmos
