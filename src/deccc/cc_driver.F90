@@ -270,7 +270,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
    type(tensor), pointer :: x1f(:), x2f(:), lx1f(:), lx2f(:)
    !> transition multipliers
    type(tensor), pointer :: mb1f(:), mb2f(:)
-   logical :: fj, bg
+   logical :: fj, bg, dolosp
    integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc
    type(tensor) :: mp2_amp, fock_tn, Co_tn, Cv_tn
 
@@ -279,6 +279,10 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
 #ifdef VAR_MPI
    nnod = infpar%lg_nodtot
 #endif
+
+   ! lofex + spectrum ?
+   dolosp = DECinfo%do_lofex .and. DECinfo%ccresp%spectrum &
+      & .and. (.not. DECinfo%lofex%force_spectrum)
 
    ! Get excitation vectors and energies at CCS level and return
    ! There is no correlation energy at the CCS level.
@@ -373,6 +377,15 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
                   & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=x1f(i),p6=t1f,frag=frag,excit=exc(i))
             end do
             call print_cc_excit(solver_ccmodel,nexc,exc)
+         end if
+
+         ! for lofex + spectrum, check convergence before actually calculating spectrum,
+         if (dolosp) then
+            if (abs(lofex_data%oldx-lofex_data%excit(lofex_data%iexc)) >= DECinfo%lofex%thres) then
+               ! excitation energy not converged so we don't calculate 
+               ! the spectrum data in that iteration
+               DECinfo%ccresp%spectrum = .false. ! turned back on at the end of this routine
+            end if
          end if
 
          ! for trans. moments calculation we need to keep the optimized vectors
@@ -476,6 +489,8 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,myls,ccPr,oof,vvf,ecorr, &
       call mem_dealloc(exc)
    end if
 
+   ! in case spectrum spectrum was turned off, we put it back on now
+   if (dolosp) DECinfo%ccresp%spectrum = .true.
 
 end subroutine ccsolver_job
 

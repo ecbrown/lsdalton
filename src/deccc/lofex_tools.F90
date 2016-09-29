@@ -77,6 +77,7 @@ subroutine setup_lofex_data(lofex_data)
    n = DECinfo%ccresp%nexcit
    lofex_data%nexc = n ! total number of excited states to consider
    lofex_data%iexc = 1 ! index of current state
+   lofex_data%oldx = 0.0_realk ! old excitation energy used for convergence checks
    call mem_alloc(lofex_data%conv,n) ! convergence status of all states
    call mem_alloc(lofex_data%excit,n) ! excitation energy for all states at target level
    call mem_alloc(lofex_data%exc_guess,n) ! excitation energy for all states at start guess level

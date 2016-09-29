@@ -4706,15 +4706,15 @@ end subroutine AddF12CcouplingCorrection
      vir_list(:) = .false.
 
      do_last_spectrum = .false.
-     if (DECinfo%ccresp%spectrum) then
-        if (DECinfo%lofex%force_spectrum) then
-           ! calculate transition strength in every lofex iteration
-        else
-           ! by default trans. strength are only calculated for the converged fragment
-           do_last_spectrum = .true.
-           DECinfo%ccresp%spectrum = .false.
-        end if
-     end if
+     !if (DECinfo%ccresp%spectrum) then
+     !   if (DECinfo%lofex%force_spectrum) then
+     !      ! calculate transition strength in every lofex iteration
+     !   else
+     !      ! by default trans. strength are only calculated for the converged fragment
+     !      do_last_spectrum = .true.
+     !      DECinfo%ccresp%spectrum = .false.
+     !   end if
+     !end if
 
 
      ! Initialized excitation orbitals space (XOS)
@@ -4774,7 +4774,7 @@ end subroutine AddF12CcouplingCorrection
      ! is the XOS converged ? either by including the full molecule
      ! or by looking at the excitation energy difference.
      iexc = lofex_data%iexc
-     oldx = lofex_data%excit(iexc) ! = zero or restart value
+     lofex_data%oldx = lofex_data%excit(iexc) ! = zero or restart value
      lofit = lofex_data%iter(iexc) ! just a shortcut
      call time_start_phase(PHASE_WORK,twall=ttot)
      xos_opt_loop: do iter=1,DECinfo%lofex%maxit
@@ -4858,7 +4858,7 @@ end subroutine AddF12CcouplingCorrection
         ! check convergence
         ! -----------------
         call time_start_phase(PHASE_WORK,dt=dtw)
-        if (abs(oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
+        if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
            write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
            lofex_data%conv(iexc)= .true.
         else
@@ -4866,9 +4866,10 @@ end subroutine AddF12CcouplingCorrection
         end if
         write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
         write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
-        write(output,'(x,a,F10.6)') "LOFEX: energy difference =",abs(oldx-lofex_data%excit(iexc))
+        write(output,'(x,a,F10.6)') "LOFEX: energy difference =", &
+           & abs(lofex_data%oldx-lofex_data%excit(iexc))
         write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
-        oldx = lofex_data%excit(iexc)
+        lofex_data%oldx = lofex_data%excit(iexc)
 
 
         ! check if the full molecule was included

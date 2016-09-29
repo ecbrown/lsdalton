@@ -1695,6 +1695,7 @@ module dec_typedef_module
      integer :: iexc
      real(realk) :: chk_time
      real(realk) :: tot_time
+     real(realk) :: oldx
      integer, pointer :: iter(:)
      logical, pointer :: conv(:)
      logical, pointer :: last_step_done(:)
