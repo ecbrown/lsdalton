@@ -103,7 +103,8 @@ MODULE IntegralInterfaceMOD
        & II_get_2int_ScreenRealMat,transformed_f2_to_f3,transform_D3_to_D2,&
        & ii_get_2int_batchscreenmat, II_get_nst_spec_expval,&
        & II_get_magderivKcont, II_get_2center_erifull,&
-       & II_get_exchangeEcontF12,II_get_CoulombEcontF12, II_get_QQRinfo
+       & II_get_exchangeEcontF12,II_get_CoulombEcontF12, II_get_QQRinfo, &
+       & II_get_prop_full
   private
 
 INTERFACE II_get_coulomb_mat
@@ -2085,6 +2086,94 @@ CALL LSTIMER('PropInt:'//Oper,TS,TE,LUPRI)
 call time_II_operations2(JOB_II_get_prop)
 
 END SUBROUTINE II_get_prop
+
+! version of ii_get_prop (above) free from matrix type
+recursive subroutine II_get_prop_full(LUPRI,LUERR,SETTING,Array,nbast,nOperatorComp,Oper)
+implicit none
+integer, intent(in) :: LUPRI,LUERR
+type(lssetting), intent(inout) :: SETTING
+real(realk), intent(inout) :: Array(nbast,nbast,nOperatorComp)
+integer, intent(in) :: nbast, nOperatorComp
+character(len=7), intent(in) :: Oper
+!
+integer :: I, Operparam
+real(realk), pointer :: TMPArray(:,:,:)
+real(realk) :: TS,TE
+
+call time_II_operations1()
+CALL LSTIMER('START ',TS,TE,LUPRI)
+!set threshold 
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
+call param_oper_paramfromString(Oper,Operparam)
+
+setting%scheme%do_prop = .TRUE.
+setting%scheme%propoper = Operparam
+
+select case(Oper)
+case('MAGMOM ')
+   !MAGMOM is a sum of 2 contributions ANGLON and LONMOM
+   !kinetic energy part of LONMOM
+   call II_get_prop_full(LUPRI,LUERR,SETTING,Array,nbast,nOperatorComp,'LONMOM1')
+   !nuclear potential energy part of LONMOM
+   call mem_alloc(TMPArray,nbast,nbast,nOperatorComp)
+   call II_get_prop_full(LUPRI,LUERR,SETTING,TMPArray,nbast,nOperatorComp,'LONMOM2')
+   call daxpy(nbast*nbast*nOperatorComp,1.0_realk,TMPArray,1,Array,1)
+!  ANGLON
+   call II_get_prop_full(LUPRI,LUERR,SETTING,TMPArray,nbast,nOperatorComp,'ANGLON ')
+   call daxpy(nbast*nbast*nOperatorComp,0.5_realk,TMPArray,1,Array,1)
+   call mem_dealloc(TMPArray)
+
+case('LONMOM2')
+   call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nOperatorComp)
+   CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
+        & Operparam,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   CALL retrieve_Output(lupri,setting,Array,setting%IntegralTransformGC)
+
+case('LONMOM ')
+   ! LONMOM is a sum of 2 contributions: LONMOM1 and LONMOM2
+   ! kinetic energy part 
+   call II_get_prop_full(LUPRI,LUERR,SETTING,Array,nbast,nOperatorComp,'LONMOM1')
+   ! nuclear potential energy part 
+   call mem_alloc(TMPArray,nbast,nbast,nOperatorComp)
+   call II_get_prop_full(LUPRI,LUERR,SETTING,TMPArray,nbast,nOperatorComp,'LONMOM2')
+   call daxpy(nbast*nbast*nOperatorComp,1.0_realk,TMPArray,1,Array,1)
+   call mem_dealloc(TMPArray)
+
+case('NST    ')
+   ! NST is a sum of 2 contributions: NSTLON and NSTNOL
+   ! lonodon(NSTLON) part 
+   call II_get_prop_full(LUPRI,LUERR,SETTING,Array,nbast,nOperatorComp,'NSTLON ')
+   ! nonlondon(NSTNOL) part
+   call mem_alloc(TMPArray,nbast,nbast,nOperatorComp)
+   call II_get_prop_full(LUPRI,LUERR,SETTING,TMPArray,nbast,nOperatorComp,'NSTNOL ')
+   call daxpy(nbast*nbast*nOperatorComp,1.0_realk,TMPArray,1,Array,1)
+   call mem_dealloc(TMPArray)
+
+case('1ELPOT ')
+   call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nOperatorComp)
+   CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
+        & Operparam,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   CALL retrieve_Output(lupri,setting,Array,setting%IntegralTransformGC)   
+
+case('PSO    ','NSTLON ','NSTNOL ')
+   call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nOperatorComp)
+   CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
+        & Operparam,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   CALL retrieve_Output(lupri,setting,Array,setting%IntegralTransformGC)   
+
+case default
+   call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nOperatorComp)
+   CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
+        & Operparam,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   CALL retrieve_Output(lupri,setting,Array,setting%IntegralTransformGC)
+
+end select
+
+setting%scheme%do_prop = .FALSE.
+CALL LSTIMER('PropInt:'//Oper,TS,TE,LUPRI)
+call time_II_operations2(JOB_II_get_prop)
+
+END SUBROUTINE II_get_prop_full
 
 !> \brief specific nuclei moment derivative 
 !> \author T. Kjaergaard
