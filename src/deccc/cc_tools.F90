@@ -100,6 +100,7 @@ contains
          case('DIPVEL ')
             write(DECinfo%output,'(//,x,a)') "Velocity gauge was used for the dipole moments integrals"
          case default
+            write(DECinfo%output,'(//,x,3a)') "Operator used: ",DECinfo%ccresp%Oper," => unkown results !!"
          end select
          write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Right transition dipole moments (a.u.):"
          write(DECinfo%output,'(x,a)') "------------------------------------------------"
@@ -133,21 +134,32 @@ contains
       case('DIPLEN ')
          write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (length gauge):"
          write(DECinfo%output,'(x,a)') "============================================="
+         write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
+         do i=1,nexc
+            osc = 0.0_realk
+            do j=1,3
+               osc = osc + strength(i,j)
+            end do
+            osc = 2.0_realk*excit(i)*osc/3.0_realk
+            if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
+            write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
+         end do
       case('DIPVEL ')
          write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (Velocity gauge):"
          write(DECinfo%output,'(x,a)') "==============================================="
-      case default
-      end select
-      write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
-      do i=1,nexc
-         osc = 0.0_realk
-         do j=1,3
-            osc = osc + strength(i,j)
+         write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
+         do i=1,nexc
+            osc = 0.0_realk
+            do j=1,3
+               osc = osc + strength(i,j)
+            end do
+            osc = 2.0_realk*osc/(3.0_realk*excit(i))
+            if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
+            write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
          end do
-         osc = 2.0_realk*excit(i)*osc/3.0_realk
-         if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
-         write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
-      end do
+      case default
+         ! no strength defined
+      end select
  
    end subroutine print_spectrum_info
 
