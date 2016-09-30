@@ -4,7 +4,7 @@
 ! - Ground state residual
 ! - Right and left linear transformations
 ! - Right-hand-side for ground state and transition multipliers
-! - Transition dipole moments from one-particle density matrices
+! - Transition moments from one-particle density matrices
 !
 !> \author Pablo Baudin
 
@@ -46,7 +46,10 @@ module ricc2_module
    use dec_tools_module
    use crop_tools_module
    use ccintegrals
+
+   !temp!!!!
   use files
+   !temp!!!!
 
    private
 
@@ -57,8 +60,8 @@ module ricc2_module
    public :: get_ricc2_left_transfo
    public :: get_RHS_ricc2_gs_multipliers
    public :: get_RHS_ricc2_ex_multipliers
-   public :: get_ricc2_transition_dipole_moments
-   public :: get_ccs_transition_dipole_moments
+   public :: get_ricc2_transition_moments
+   public :: get_ccs_transition_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
 
@@ -1189,10 +1192,10 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 end subroutine get_RHS_ricc2_ex_multipliers
 
 
-!> \brief  Calculate CCS transition dipole moments from one-particle density matrices
+!> \brief  Calculate CCS transition moments from one-particle density matrices
 !> \author Pablo Baudin
 !> \date   Sep. 2016
-subroutine get_ccs_transition_dipole_moments(nb,no,nv,nexc,x1,m1,excit,Co,Cv,rmom,lmom,lsit)
+subroutine get_ccs_transition_moments(nb,no,nv,nexc,x1,m1,excit,Co,Cv,rmom,lmom,lsit)
 
    implicit none
 
@@ -1227,10 +1230,10 @@ subroutine get_ccs_transition_dipole_moments(nb,no,nv,nexc,x1,m1,excit,Co,Cv,rmo
    output = DECinfo%output
    nm = no + nv
 
-   ! get dipole length integrals in MO-basis
-   ! ---------------------------------------
+   ! get property integrals in MO-basis
+   ! ----------------------------------
    call mem_alloc(diplen_mo,nm,nm,3,'ricc2 trans mom diplen_mo')
-   call get_MO_prop_integrals(no,nv,nm,nb,co,cv,co,cv,'DIPLEN ',diplen_mo,lsit)
+   call get_MO_prop_integrals(no,nv,nm,nb,co,cv,co,cv,diplen_mo,lsit)
 
    call mem_alloc(dens,nm,nm,'ricc2 trans mom dens')
    call ls_dzero(dens,nm*nm)
@@ -1297,19 +1300,19 @@ subroutine get_ccs_transition_dipole_moments(nb,no,nv,nexc,x1,m1,excit,Co,Cv,rmo
    call mem_dealloc(dens)
 
    call time_start_phase(PHASE_WORK,ttot=ttot)
-   write(output,'(/,x,a)') "CCS transition dipole moments module:"
-   write(output,'(x,a)') "-------------------------------------"
+   write(output,'(/,x,a)') "CCS transition moments module:"
+   write(output,'(x,a)')   "------------------------------"
    write(output,'(/,6x,a,f10.2,a)') "xi  density matrix: ",dtxi/60.0_realk," min."
    write(output,'(6x,a,f10.2,a)')   "eta density matrix: ",dteta/60.0_realk," min."
    write(output,'(6x,a,f10.2,a)')   "total wall time   : ",ttot/60.0_realk," min."
 
-end subroutine get_ccs_transition_dipole_moments
+end subroutine get_ccs_transition_moments
 
 
-!> \brief  Calculate RI-CC2 transition dipole moments from one-particle density matrices
+!> \brief  Calculate RI-CC2 transition moments from one-particle density matrices
 !> \author Pablo Baudin
 !> \date   May 2016
-subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
+subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
       & fock,Co_l,Cv_l,rmom,lmom,lsit)
 
    implicit none
@@ -1402,11 +1405,11 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    call tensor_free(t1fock) ! not needed here
 
 
-   ! get dipole length integrals in MO-basis
-   ! ---------------------------------------
+   ! get property integrals in MO-basis
+   ! ----------------------------------
    nm = no + nv
    call mem_alloc(diplen_mo,nm,nm,3,'ricc2 trans mom diplen_mo')
-   call get_MO_prop_integrals(no,nv,nm,nb,co%p%p,cv%p%p,yo%p%p,xv%p%p,'DIPLEN ',diplen_mo,lsit)
+   call get_MO_prop_integrals(no,nv,nm,nb,co%p%p,cv%p%p,yo%p%p,xv%p%p,diplen_mo,lsit)
 
    call mem_alloc(dens,nm,nm,'ricc2 trans mom dens')
    call ls_dzero(dens,nm*nm)
@@ -1478,20 +1481,20 @@ subroutine get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,e
    call mem_dealloc(dens)
 
    call time_start_phase(PHASE_WORK,ttot=ttot)
-   write(output,'(/,x,a)') "RI-CC2 transition dipole moments module:"
-   write(output,'(x,a)') "----------------------------------------"
+   write(output,'(/,x,a)') "RI-CC2 transition moments module:"
+   write(output,'(x,a)')   "---------------------------------"
    write(output,'(/,6x,a,f10.2,a)') "xi  density matrix: ",dtxi/60.0_realk," min."
    write(output,'(6x,a,f10.2,a)')   "eta density matrix: ",dteta/60.0_realk," min."
    write(output,'(6x,a,f10.2,a)')   "total wall time   : ",ttot/60.0_realk," min."
 
-end subroutine get_ricc2_transition_dipole_moments
+end subroutine get_ricc2_transition_moments
 
 
 !> Purpose: Transform one-electron integrals corresponding to Oper
 !           from AO basis to (T1-transformed) MO basis
 !> Author:  Pablo Baudin
 !> Date:    Sep. 2016
-subroutine get_MO_prop_integrals(no,nv,nm,nb,co,cv,yo,xv,Oper,array,lsit)
+subroutine get_MO_prop_integrals(no,nv,nm,nb,co,cv,yo,xv,array,lsit)
 
    implicit none
 
@@ -1500,8 +1503,6 @@ subroutine get_MO_prop_integrals(no,nv,nm,nb,co,cv,yo,xv,Oper,array,lsit)
    ! transformation matrices
    real(realk), intent(in) :: co(nb,no), cv(nb,nv)
    real(realk), intent(in) :: yo(nb,no), xv(nb,nv)
-   ! Operator identifier (eg DIPLEN, DIPVEL)
-   character(len=7), intent(in) :: Oper
    ! one-electron integral array
    real(realk), intent(inout) :: array(nm,nm,3)
    !> LS item with information needed for integrals
@@ -1513,7 +1514,8 @@ subroutine get_MO_prop_integrals(no,nv,nm,nb,co,cv,yo,xv,Oper,array,lsit)
    call mem_alloc(tmp1,nb,nb,3,'trans mom AO int')
    call mem_alloc(tmp2,nb*nb,'trans mom tmp2')
    tmp1 = 0.0_realk
-   call ii_get_integral_full(DECinfo%output,6,lsit%setting,tmp1,nb,3,Oper)
+
+   call II_get_prop_full(DECinfo%output,DECinfo%output,lsit%setting,tmp1,nb,3,DECinfo%ccresp%Oper)
    do i=1,3
       ! transform to T1-transformed MO basis
       !
@@ -1560,13 +1562,13 @@ subroutine hack_calc_diplen(iexc,mol,lsit)
    nb = mol%nbasis
    output = DECinfo%output
 
-   ! get dipole length integrals in MO-basis
+   ! get length integrals in MO-basis
    ! ---------------------------------------
    call mem_alloc(diplen_ao,nb,nb,3)
    call mem_alloc(diplen_mo,nm,nm,3)
    call mem_alloc(w1,nb*nb)
    diplen_ao = 0.0_realk
-   call ii_get_integral_full(output,6,lsit%setting,diplen_ao,nb,3,'DIPLEN ')
+   call II_get_prop_full(output,output,lsit%setting,diplen_ao,nb,3,DECinfo%ccresp%Oper)
    do i=1,3
       ! transform to MO basis
       !

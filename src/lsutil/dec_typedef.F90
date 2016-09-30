@@ -107,6 +107,9 @@ module dec_typedef_module
      !> Compute electronic spectrum (excitation energies,
      ! transition moments and oscillator strength)
      logical :: spectrum
+     !> String corresponding to a specific operator for the 
+     !  calculation of transition moments (default = dipole length DIPLEN)
+     character(len=7) :: oper
      !> Use Jacobian left-transformations when determining CC eigenvalues 
      !> (false by default such that we use right-transformations)
      logical :: LHTR
@@ -1770,6 +1773,7 @@ CONTAINS
     ! CC response
     DECinfo%CCexci = .false.
     DECinfo%ccresp%spectrum = .false.
+    DECinfo%ccresp%Oper = 'DIPLEN '
     DECinfo%ccresp%nexcit = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4

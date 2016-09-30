@@ -411,8 +411,8 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    end if
 
 
-   ! Get transition dipole moments
-   ! -----------------------------
+   ! Get transition moments
+   ! ----------------------
    if (DECinfo%ccresp%spectrum) then
 
       select case (solver_ccmodel) 
@@ -430,11 +430,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
                & vovo,lrt1,loc,SOLVE_EX_MULTIPLIERS,p2=mb1f(i),p8=x1f(i),frag=frag,excit=exc(i))
          end do
 
-         ! Get transition dipole moments
-         ! -----------------------------
+         ! Get transition moments
+         ! ----------------------
          call mem_alloc(rmom,nexc,3) ! right moments
          call mem_alloc(lmom,nexc,3) ! left moments
-         call get_ccs_transition_dipole_moments(nb,no,nv,nexc,x1f,mb1f,exc,Co,Cv,rmom,lmom,lsit)
+         call get_ccs_transition_moments(nb,no,nv,nexc,x1f,mb1f,exc,Co,Cv,rmom,lmom,lsit)
 
          call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom)
 
@@ -503,11 +503,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
             call hack_calc_dens(i,frag,mol,lsit,no,nv,x1f(1)%p%p,mb1f(1)%p%p)
          end if
 
-         ! Get transition dipole moments
+         ! Get transition moments
          ! -----------------------------
          call mem_alloc(rmom,nexc,3) ! right moments
          call mem_alloc(lmom,nexc,3) ! left moments
-         call get_ricc2_transition_dipole_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
+         call get_ricc2_transition_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
             & fock_tn,Co_tn,Cv_tn,rmom,lmom,lsit)
 
          call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)

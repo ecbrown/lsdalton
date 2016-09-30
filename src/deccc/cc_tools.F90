@@ -94,7 +94,13 @@ contains
       if (prt) then
          ! print right transition moments
          ! ------------------------------
-         write(DECinfo%output,'(//,x,a)') "Length gauge was used for the dipole moments integrals"
+         select case(DECinfo%ccresp%Oper)
+         case('DIPLEN ')
+            write(DECinfo%output,'(//,x,a)') "Length gauge was used for the dipole moments integrals"
+         case('DIPVEL ')
+            write(DECinfo%output,'(//,x,a)') "Velocity gauge was used for the dipole moments integrals"
+         case default
+         end select
          write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Right transition dipole moments (a.u.):"
          write(DECinfo%output,'(x,a)') "------------------------------------------------"
          write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
@@ -123,8 +129,15 @@ contains
 
       ! calculate and print oscillator strengths
       ! ----------------------------------------
-      write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (length gauge):"
-      write(DECinfo%output,'(x,a)') "============================================="
+      select case(DECinfo%ccresp%Oper)
+      case('DIPLEN ')
+         write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (length gauge):"
+         write(DECinfo%output,'(x,a)') "============================================="
+      case('DIPVEL ')
+         write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (Velocity gauge):"
+         write(DECinfo%output,'(x,a)') "==============================================="
+      case default
+      end select
       write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
       do i=1,nexc
          osc = 0.0_realk

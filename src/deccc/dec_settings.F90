@@ -928,6 +928,9 @@ contains
            DECinfo%ccresp%spectrum = .true.
            DECinfo%CCmultipliers = .true.
 
+        case('.OPERATOR')
+           read(input,*) DECinfo%ccresp%oper
+
         case('.USE_LEFT_TRANSFO')
            DECinfo%ccresp%LHTR = .true.
 
@@ -1831,6 +1834,7 @@ contains
     write(lupri,*) 'CCexci ', DECinfo%CCexci
     write(lupri,*) 'CCresp%Nexcit ',           DECinfo%ccresp%nexcit
     write(lupri,*) 'CCresp%spectrum ',         DECinfo%ccresp%spectrum
+    write(lupri,*) 'CCresp%Oper ',             DECinfo%ccresp%Oper
     write(lupri,*) 'CCresp%LHTR ',             DECinfo%ccresp%LHTR
     write(lupri,*) 'CCresp%Thres ',            DECinfo%ccresp%Thres
     write(lupri,*) 'CCresp%MaxSubspace ',      DECinfo%ccresp%MaxSubspace
