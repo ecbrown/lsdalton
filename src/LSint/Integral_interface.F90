@@ -2087,7 +2087,9 @@ call time_II_operations2(JOB_II_get_prop)
 
 END SUBROUTINE II_get_prop
 
-! version of ii_get_prop (above) free from matrix type
+!> Purpose: Version of II_get_prop (above) free from matrix type
+!> Author: Pablo Baudin
+!> Date: Sep. 2016
 recursive subroutine II_get_prop_full(LUPRI,LUERR,SETTING,Array,nbast,nOperatorComp,Oper)
 implicit none
 integer, intent(in) :: LUPRI,LUERR
@@ -2118,7 +2120,7 @@ case('MAGMOM ')
    call mem_alloc(TMPArray,nbast,nbast,nOperatorComp)
    call II_get_prop_full(LUPRI,LUERR,SETTING,TMPArray,nbast,nOperatorComp,'LONMOM2')
    call daxpy(nbast*nbast*nOperatorComp,1.0_realk,TMPArray,1,Array,1)
-!  ANGLON
+   !  ANGLON
    call II_get_prop_full(LUPRI,LUERR,SETTING,TMPArray,nbast,nOperatorComp,'ANGLON ')
    call daxpy(nbast*nbast*nOperatorComp,0.5_realk,TMPArray,1,Array,1)
    call mem_dealloc(TMPArray)
