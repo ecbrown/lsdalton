@@ -1056,6 +1056,8 @@ contains
        case('.XOS_OPT_MODEL') 
           read(input,*) myword
           call find_model_number_from_input(myword,DECinfo%lofex%xos_opt_model)
+       case('.PROJECTION_THRES') 
+          read(input,*) DECinfo%lofex%proj_thres
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1406,7 +1408,7 @@ contains
           write(DECinfo%output,'(4X,A)') "   the oscillator strength, not the excitation energies."
           write(DECinfo%output,'(4X,A)') "   It is highly experimental and it uses the track root"
           write(DECinfo%output,'(4X,A)') "   option instead of projection of previous roots."
-          DECinfo%lofex%track_roots = .true.
+          !DECinfo%lofex%track_roots = .true.
        end if
     end if LoFEx
 
@@ -1880,6 +1882,7 @@ contains
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
     write(lupri,*) 'lofex%force_spectrum',  DECinfo%lofex%force_spectrum
     write(lupri,*) 'lofex%xos_opt_model',  DECinfo%lofex%xos_opt_model
+    write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO

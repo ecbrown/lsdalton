@@ -806,8 +806,8 @@ contains
          vs = tensor_get_tdim_idx(t2,1)
       end if
 
-      ! meaningful vector should have norm higher than check_norm
-      check_norm = 1.0e-1
+      ! after orthonormalization a good vector should have a norm of at least
+      check_norm = 0.8_realk
 
       if (DECinfo%do_lofex) then
          if (DECinfo%lofex%track_roots) then
@@ -816,7 +816,7 @@ contains
             oldtarg = newtarg
          else
             ! get inverse of the overlap matrix between previous vectors
-            call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv,check_norm)
+            call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
          end if
       end if
 
@@ -1396,7 +1396,7 @@ contains
    end subroutine lofex_project_out_previous_roots
 
 
-   subroutine lofex_build_inv_overlap_matrix(n,incl,B,Sinv,check_norm)
+   subroutine lofex_build_inv_overlap_matrix(n,incl,B,Sinv)
 
       implicit none
 
@@ -1408,8 +1408,6 @@ contains
       type(tensor), intent(in) :: B(:)
       !> Invert of overlap matrix of previous roots
       real(realk), pointer, intent(inout) :: Sinv(:,:)
-      !> criterion for significant norm value
-      real(realk), intent(in) :: check_norm
 
       real(realk), pointer :: S(:,:)
       integer :: i,j, ii,jj,Neff
@@ -1421,7 +1419,7 @@ contains
       incl = .false.
       Neff = 0
       do i=1,n
-         if (tensor_norm(B(i))>1.0e-6_realk) then 
+         if (tensor_norm(B(i))>DECinfo%lofex%proj_thres) then 
             incl(i) = .true.
             Neff = Neff + 1
          end if
@@ -1448,7 +1446,8 @@ contains
 
       ! invert matrix
       call  mem_alloc(Sinv,Neff,Neff)
-      call invert_matrix(S,Sinv,Neff)
+      Sinv = 0.0_realk
+      if (Neff>0) call invert_matrix(S,Sinv,Neff)
       call mem_dealloc(S)
 
    end subroutine lofex_build_inv_overlap_matrix

@@ -2587,6 +2587,7 @@ contains
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)
     call ls_mpi_buffer(DECitem%lofex%xos_opt_model,Master)
+    call ls_mpi_buffer(DECitem%lofex%proj_thres,Master)
     call ls_mpi_buffer(DECitem%lofex%thres,Master)
     call ls_mpi_buffer(DECitem%lofex%maxit,Master)
     call ls_mpi_buffer(DECitem%lofex%navat,Master)

@@ -173,6 +173,9 @@ module dec_typedef_module
      logical :: save_ao_vectors
      !> Model to use for optimization of local excitation orbital space (XOS)
      integer :: xos_opt_model
+     !> Threshold use to find out if a previous root needs to be projected out
+     !from the current space, see cc_response_solver for usage
+     real(realk) :: proj_thres
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1792,7 +1795,6 @@ CONTAINS
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
-    DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
     DECinfo%lofex%maxit = 15
     DECinfo%lofex%navat = 10
@@ -1805,6 +1807,8 @@ CONTAINS
     DECinfo%lofex%track_roots = .false.
     DECinfo%lofex%force_spectrum = .false.
     DECinfo%lofex%save_ao_vectors = .false.
+    DECinfo%lofex%xos_opt_model = MODEL_RICC2
+    DECinfo%lofex%proj_thres = 1.0e-8_realk
 
     DECinfo%doDEC                  = .false.
 
