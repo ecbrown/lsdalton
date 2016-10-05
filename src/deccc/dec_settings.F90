@@ -358,7 +358,7 @@ contains
        ! Read LoFEx keywords
        ! -------------------
        case('*LOFEX')
-          call read_lofex_input(word,input,readword)
+          call read_lofex_input(word,input,readword,doRI)
 
 
 
@@ -991,7 +991,7 @@ contains
   !> \brief: Read *LOFEX part of LSDALTON.INP file and set type accordingly
   !> \author: Pablo Baudin
   !> \date: Feb. 2016
-  subroutine read_lofex_input(word,input,readword)
+  subroutine read_lofex_input(word,input,readword,doRI)
 
      implicit none
      !> Word read from input
@@ -1000,6 +1000,8 @@ contains
      integer, intent(in) :: input
      !> Logical for keeping track of when to read
      logical, intent(inout) :: readword
+     !> Logical for requirments of RI basis sets
+     logical, intent(inout) :: doRI
      character(len=80) :: myword
 
      ! If we are here it's because a LoFEx 
@@ -1061,6 +1063,23 @@ contains
         end select
 
      end do
+
+     ! depending on XOS optimization model, RI basis sets might be required
+     ! MODIFY FOR NEW MODEL
+     select case(DECinfo%lofex%xos_opt_model)
+     case(MODEL_RICC2) ! default
+        doRI = .true.
+     case(MODEL_CCSD)
+        ! no need for RI 
+     case default
+        write(DECinfo%output,*) 'Invalid XOS optimization model in LoFEx'
+        write(DECinfo%output,*) '   Default model is RICC2'
+        write(DECinfo%output,*) '   Other valid model is CCSD'
+        print *, 'Invalid XOS optimization model in LoFEx'
+        print *, '   Default model is RICC2'
+        print *, '   Other valid model is CCSD'
+        call lsquit('Invalid XOS optimization model in LoFEx',DECinfo%output)
+     end select
 
   end subroutine read_lofex_input
 
