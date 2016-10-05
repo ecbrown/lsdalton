@@ -437,7 +437,6 @@ contains
     fragment%Elag_err     = 0.0E0_realk
     fragment%E_AFOC       = 0.0E0_realk
 
-
     ! Information related to singles amplitudes - only relevant for CC2 and CCSD
     ! **************************************************************************
     ! By default we do not initialize any space for singles amplitudes
@@ -475,6 +474,10 @@ contains
        IF(Fragment%nauxbasis.GT.0)THEN
           write(DECinfo%output,'(a,i6)')   ' FRAGINIT: Aux Basis   : ',Fragment%nauxbasis
        ENDIF
+       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+          write(DECinfo%output,'(a,f10.3)')   ' FRAGINIT: DegreeOfOverlap   : ',Fragment%DegreeOfOverlap
+       ENDIF
+
        write(DECinfo%output,'(a,2f10.3)')   ' FRAGINIT: Dist AOS/AE : ',&
        &Fragment%DmaxAOS*bohr_to_angstrom,Fragment%DmaxAE*bohr_to_angstrom
        write(DECinfo%output,*)
@@ -3086,9 +3089,11 @@ contains
     logical,intent(in),optional :: esti
     logical, dimension(nvirt) :: virt_list
     logical, dimension(nocc) :: Occ_list
+    logical, dimension(nocc) :: Occ_list1
+    logical, dimension(nocc) :: Occ_list2
     logical :: pairfrag,estimated_frags
     logical,pointer :: EOSatoms(:),aux_list(:)
-    integer :: i,j,idx,n,atom1,atom2
+    integer :: i,j,idx,n,atom1,atom2,noverlap
     real(realk) :: pairdist
 
     ! Note: When we do this, the atomic fragment has to use MO coeff and dimensions for LOCAL orbitals
@@ -3193,6 +3198,25 @@ contains
           virt_list(fragment2%REDfrags(n)%virtAOSidx(i))=.true.
        end do
 
+       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+          occ_list1=.false.
+          occ_list2=.false.
+          !Degree of overlap 
+          do i=1,fragment1%noccAOS
+             occ_list1(fragment1%occAOSidx(i))=.true.
+          end do
+          do i=1,fragment2%noccAOS
+             occ_list2(fragment2%occAOSidx(i))=.true.
+          end do
+          noverlap = 0
+          do i=1,nocc
+             IF(occ_list1(i).AND.occ_list2(i)) noverlap = noverlap + 1
+          enddo
+          pairfragment%DegreeOfOverlap = (noverlap*1.0E0_realk)/COUNT(occ_list)
+       ELSE
+          pairfragment%DegreeOfOverlap = 42.0E0_realk
+       ENDIF
+
     else
        ! Pairs using union of FOT-adapted fragments
 
@@ -3212,6 +3236,25 @@ contains
        do i=1,fragment2%nvirtAOS
           virt_list(fragment2%virtAOSidx(i))=.true.
        end do
+
+       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+          occ_list1=.false.
+          occ_list2=.false.
+          !Degree of overlap 
+          do i=1,fragment1%noccAOS
+             occ_list1(fragment1%occAOSidx(i))=.true.
+          end do
+          do i=1,fragment2%noccAOS
+             occ_list2(fragment2%occAOSidx(i))=.true.
+          end do
+          noverlap = 0
+          do i=1,nocc
+             IF(occ_list1(i).AND.occ_list2(i)) noverlap = noverlap + 1
+          enddo
+          pairfragment%DegreeOfOverlap = (noverlap*1.0E0_realk)/COUNT(occ_list)
+       ELSE
+          pairfragment%DegreeOfOverlap = 42.0E0_realk
+       ENDIF
 
     end if ReducedPairs
 
@@ -3272,6 +3315,9 @@ contains
           write(DECinfo%output,'(1X,a,i4)') 'PCS: Number of aux basis functions    :', PairFragment%nauxbasis
        ENDIF
        write(DECinfo%output,'(1X,a,F12.3)') 'PCS: Pair distance (Angstrom)         :', PairDist*bohr_to_angstrom
+       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+          write(DECinfo%output,'(1X,a,F12.3)') 'PCS: Degree of Overlap                :', PairFragment%DegreeOfOverlap
+       ENDIF
        write(DECinfo%output,*)
     end if
 
@@ -6512,6 +6558,9 @@ contains
        joblist12%LMtime(i) = joblist1%LMtime(i)
     enddo
     do i=1,joblist1%njobs
+       joblist12%DegreeOfOverlap(i) = joblist1%DegreeOfOverlap(i)
+    enddo
+    do i=1,joblist1%njobs
        joblist12%workt(i) = joblist1%workt(i)
     enddo
     do i=1,joblist1%njobs
@@ -6567,6 +6616,9 @@ contains
     enddo
     do i=1,joblist2%njobs
        joblist12%LMtime(startidx+i) = joblist2%LMtime(i)
+    enddo
+    do i=1,joblist2%njobs
+       joblist12%DegreeOfOverlap(startidx+i) = joblist2%DegreeOfOverlap(i)
     enddo
     do i=1,joblist2%njobs
        joblist12%workt(startidx+i) = joblist2%workt(i)
@@ -7171,6 +7223,9 @@ contains
        jobs%LMtime(i) = oldjobs%LMtime(i)
     enddo
     do i=1,nold
+       jobs%DegreeOfOverlap(i) = oldjobs%DegreeOfOverlap(i)
+    enddo
+    do i=1,nold
        jobs%workt(i) = oldjobs%workt(i)
     enddo
     do i=1,nold
@@ -7386,6 +7441,9 @@ contains
     enddo
     do i=1,jobs%njobs
        jobscopy%LMtime(i)  = jobs%LMtime(i)
+    enddo
+    do i=1,jobs%njobs
+       jobscopy%DegreeOfOverlap(i)  = jobs%DegreeOfOverlap(i)
     enddo
     do i=1,jobs%njobs
        jobscopy%workt(i)   = jobs%workt(i)
@@ -8019,6 +8077,7 @@ contains
     myjob%nauxbasis(1) = myfragment%nauxbasis
     myjob%ntasks(1) = myfragment%ntasks
     myjob%jobsize(1) = myjob%nocc(1)*myjob%nvirt(1)*myjob%nbasis(1)
+    myjob%DegreeOfOverlap(1) = myfragment%DegreeOfOverlap
 
   end subroutine copy_fragment_info_job
 

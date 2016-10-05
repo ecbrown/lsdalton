@@ -57,9 +57,7 @@ use gpu_interfaces
 use reorder_frontend_module
 
 logical,pointer :: RIMP2eosP(:)
-logical,pointer :: RIMP2eosQ(:)
 logical,pointer :: RIMP2eosVirtP(:)
-logical,pointer :: RIMP2eosVirtQ(:)
 
 private
 
@@ -2379,12 +2377,8 @@ type(decfrag), intent(in) :: Fragment1, Fragment2,PairFragment
 integer :: noccEOS,a,ax,i
 call mem_alloc(RIMP2eosP,PairFragment%noccEOS,'RIMP2:eosPocc')
 call BuildEosArrayOcc(Fragment1, PairFragment,RIMP2eosP,PairFragment%noccEOS)
-call mem_alloc(RIMP2eosQ,PairFragment%noccEOS,'RIMP2:eosQocc')
-call BuildEosArrayOcc(Fragment2, PairFragment,RIMP2eosQ,PairFragment%noccEOS)
 call mem_alloc(RIMP2eosVirtP,PairFragment%nvirtEOS,'RIMP2:eosPvirt')
 call BuildEosArrayVirt(Fragment1, PairFragment,RIMP2eosVirtP,PairFragment%nvirtEOS)
-call mem_alloc(RIMP2eosVirtQ,PairFragment%nvirtEOS,'RIMP2:eosQvirt')
-call BuildEosArrayVirt(Fragment2, PairFragment,RIMP2eosVirtQ,PairFragment%nvirtEOS)
 
 end subroutine BuildRIMP2DoPair
 
@@ -2638,7 +2632,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    ELSE
       nLaplace = DECinfo%RIMP2_nLaplace     !default = 5 (FOT=4) 
    ENDIF
-
+   IF(nLaplace.EQ.0)call lsquit('Error please activate the use of Laplace Transformation',-1)
    ! For frozen core energy calculation, we never need core orbitals
    if(DECinfo%frozencore) nocctot = nocc
    nocctot8 = nocctot
@@ -2718,7 +2712,6 @@ subroutine SOSRIMP2_energy(MyFragment)
       ! CDIAGocc, CDIAGvirt:  MO coefficients for basis where Fock matrix is diagonal
       ! Uocc, Uvirt: Transform from diagonal basis to local basis (and vice versa)
       ! Note: Uocc and Uvirt have indices (local,diagonal)
-      
       call get_MP2_integral_transformation_matrices(MyFragment,CDIAGocc, CDIAGvirt, Uocc, Uvirt, &
            & EVocc, EVvirt)
 
@@ -2808,9 +2801,7 @@ subroutine SOSRIMP2_energy(MyFragment)
       call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
       IF(MyFragment%pairfrag)THEN
          call ls_mpi_buffer(RIMP2eosP,noccEOS,infpar%master)
-         call ls_mpi_buffer(RIMP2eosQ,noccEOS,infpar%master)
          call ls_mpi_buffer(RIMP2eosVirtP,nvirtEOS,infpar%master)
-         call ls_mpi_buffer(RIMP2eosVirtQ,nvirtEOS,infpar%master)
       ENDIF
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
       call LSMPI_BUFFER_SET_INCREM(incremLogIn,incremDPIn,incremIntegerIn,incremChaIn)
@@ -2827,13 +2818,9 @@ subroutine SOSRIMP2_energy(MyFragment)
       call ls_mpi_buffer(LaplaceW,nLaplace,infpar%master) 
       IF(MyFragment%pairfrag)THEN
          call mem_alloc(RIMP2eosP,noccEOS,'RIMP2:eosP_occS')
-         call mem_alloc(RIMP2eosQ,noccEOS,'RIMP2:eosQ_occS')
          call mem_alloc(RIMP2eosVirtP,nvirtEOS,'RIMP2:eosP_occS')
-         call mem_alloc(RIMP2eosVirtQ,nvirtEOS,'RIMP2:eosQ_occS')
          call ls_mpi_buffer(RIMP2eosP,noccEOS,infpar%master)
-         call ls_mpi_buffer(RIMP2eosQ,noccEOS,infpar%master)
          call ls_mpi_buffer(RIMP2eosVirtP,nvirtEOS,infpar%master)
-         call ls_mpi_buffer(RIMP2eosVirtQ,nvirtEOS,infpar%master)
       ENDIF
       call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
    endif StartUpSlaves
@@ -2897,6 +2884,7 @@ subroutine SOSRIMP2_energy(MyFragment)
         & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
         & TENSORTILING3C)
+
    call array2_free(CDIAGocc)
    call array2_free(CDIAGvirt)
    CALL LSTIMER('DECSOSRIMP2: CalphaMO',TS2,TE2,LUPRI,FORCEPRINT)
@@ -2905,7 +2893,6 @@ subroutine SOSRIMP2_energy(MyFragment)
    !=====================================================================================
    !  Major Step 2: Occupied partitioning energy 
    !=====================================================================================
-
    nsize2 = noccOut*(nvirt*i8)*NBA*nLaplace
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(Ctmp2,nsize2)
@@ -2918,20 +2905,23 @@ subroutine SOSRIMP2_energy(MyFragment)
         & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,async_id,&
         & cublas_handle,CtmpTmpArray)
    nsize = nba*nvirt*noccOut
+   CALL LSTIMER('DECSOSRIMP2: Ctmp2',TS2,TE2,LUPRI,FORCEPRINT)
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(Calpha3,nsize)
    ELSE
       call mem_alloc(Calpha3,nsize,'SOSRIMP2:Ctmp')
    ENDIF
-   ! Calpha3(alpha,a,i,l) = C(alpha,A,I)*U(I,i)*U(A,a)
+   ! Calpha3(alpha,a,i) = C(alpha,A,I)*U(I,i)*U(A,a)
    call BuildRIMP2OccFitCoeff(NBA,noccOut,nvirt,Calpha3,use_bg_buf,&
         & UseGPU,nocc,Calpha,UoccEOST,UvirtT,async_id,cublas_handle)
+   CALL LSTIMER('DECSOSRIMP2: Calpha3',TS2,TE2,LUPRI,FORCEPRINT)
    
    PairW = 0 !correspond to atomic fragment
    IF(MyFragment%pairfrag)PairW = 1  !Occupied partitioning pair
    call CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
         & CollaborateWithSlaves,NBA,use_bg_buf,UseGPU,async_id,cublas_handle,&
         & PairW,EnergySOS,nbasisAux,laplaceW)
+   CALL LSTIMER('DECSOSRIMP2: EnergyEval',TS2,TE2,LUPRI,FORCEPRINT)
    !$acc exit data delete(Calpha3,Ctmp2) if(UseGPU)
    IF(use_bg_buf)THEN
       call mem_pseudo_dealloc(Calpha3)
@@ -2966,6 +2956,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    call BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
               & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,&
               & cublas_handle,CtmpTmpArray)
+   CALL LSTIMER('DECSOSRIMP2: Ctmp2Virt',TS2,TE2,LUPRI,FORCEPRINT)
 
    nsize = nba*nvirtOut*nocc
    IF(use_bg_buf)THEN
@@ -2973,15 +2964,20 @@ subroutine SOSRIMP2_energy(MyFragment)
    ELSE
       call mem_alloc(Calpha3,nsize,'SOSRIMP2:Ctmp')
    ENDIF
-   ! Calpha3(alpha,a,i,l) = C(alpha,A,I)*U(I,i)*U(A,a)
+   ! Calpha3(alpha,a,i) = C(alpha,A,I)*U(I,i)*U(A,a)
    call BuildRIMP2VirtFitCoeff(NBA,nvirt,nvirtOut,Calpha3,use_bg_buf,&
         & UseGPU,nocc,Calpha,UoccT,UvirtEOST,async_id,cublas_handle)
+   CALL LSTIMER('DECSOSRIMP2: Calpha3Virt',TS2,TE2,LUPRI,FORCEPRINT)
    
    PairW = 0 !correspond to atomic fragment
    IF(MyFragment%pairfrag)PairW = 2 !Virtual pair
+   call ReorderCalphaVirtEnergyOS(Calpha3,Ctmp2,NBA,nvirtOut,nocc,&
+     & nLaplace,use_bg_buf,UseGPU,async_id,cublas_handle)
+
    call CalcEnergyCos(nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,mynum,numnodes,&
         & CollaborateWithSlaves,NBA,use_bg_buf,UseGPU,async_id,cublas_handle,&
         & PairW,EnergySOS,nbasisAux,laplaceW)
+   CALL LSTIMER('DECSOSRIMP2: EnergyVirt',TS2,TE2,LUPRI,FORCEPRINT)
    
    !$acc exit data delete(Calpha3,Ctmp2) if(UseGPU)
    IF(use_bg_buf)THEN
@@ -3124,9 +3120,7 @@ subroutine SOSRIMP2_energy(MyFragment)
 subroutine freeRIMP2DoPair()
 implicit none
 call mem_dealloc(RIMP2eosP)
-call mem_dealloc(RIMP2eosQ)
 call mem_dealloc(RIMP2eosVirtP)
-call mem_dealloc(RIMP2eosVirtQ)
 end subroutine FreeRIMP2DoPair
 
 !> Purpose: Build the intermediate: exp( - epsiolon_A*t_laplace)
@@ -6126,7 +6120,8 @@ subroutine energyJ(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergySOS,laplaceW)
 
 end subroutine energyJ
 
-subroutine CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW,UseGPU)
+subroutine CalcEnergyCOS1(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+     & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6135,56 +6130,88 @@ subroutine CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCO
   !> number of occupied orbitals
   integer,intent(in) :: noccOut
   !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBA
+  integer,intent(in) :: NBA,NBAmpi
   !> The modified fitting coefficients (include laplace transform)
-  real(realk),intent(in) :: Ctmp2(NBA,nvirt*noccOut,nLaplace)
+  real(realk),intent(in) :: Ctmp2(NBA*nvirt*noccOut*nLaplace)
   !> The standard fitting coefficients 
-  real(realk),intent(in) :: Calpha3(NBA,nvirt*noccOut)
+  real(realk),intent(in) :: Calpha3(NBAmpi*nvirt*noccOut)
   !> The laplace weight points
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
   !> should the energy be calculated on the GPU
   logical,intent(in) :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  !> use the background buffer?
+  logical,intent(in) :: use_bg_buf
   !
-  integer :: I,l,alpha,beta
-  real(realk) :: Wtmp
-  IF(UseGPU)THEN
-     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
-     !$ACC Wtmp) FIRSTPRIVATE(NBA,nLaplace,nvirt,noccOut) present(Ctmp2,&
-     !$ACC Calpha3,laplaceW,EnergyCOS) REDUCTION(+:EnergyCOS) 
-     do beta=1,NBA
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              Wtmp = 0.0E0_realk
-              do I=1,nvirt*noccOut
-                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Calpha3(beta,I)
-              enddo
-              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$ACC END PARALLEL LOOP
+  integer :: I,l,alpha,beta,A,OF,OF2,OF2B,OF3,OF3B,M,N,K
+  real(realk) :: ETMP,ETMP2,factorP
+  real(realk),pointer :: Wtmpmat(:)
+  real(realk),external :: DDOT
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(Wtmpmat,NBA*i8*NBAmpi*i8)
   ELSE
-     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-     !$OMP Wtmp) SHARED(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
-     !$OMP laplaceW) REDUCTION(+:EnergyCOS)
-     do beta=1,NBA
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              Wtmp = 0.0E0_realk
-              do I=1,nvirt*noccOut
-                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Calpha3(beta,I)
-              enddo
-              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$OMP END PARALLEL DO
+     call mem_alloc(Wtmpmat,NBA*NBA,'WtmpPmat')
   ENDIF
-end subroutine CalcEnergyCOSnonmpi
+  !$acc enter data create(Wtmpmat,ETMP,ETMP2) if(UseGPU)
+  M = NBA    !rows of Output Matrix
+  N = NBAmpi !columns of Output Matrix
+  K = nvirt  !summation dimension
+  !$acc kernels present(ETMP)
+  ETMP2 = 0.0E0_realk
+  !$acc end kernels
+  do l=1,nLaplace  
+     OF = (l-1)*NBA*nvirt*noccOut
+     factorP = 0.0E0_realk
+     do I=1,noccOut
+        OF2 = 1+(I-1)*NBA*nvirt+OF
+        OF2B = I*NBA*nvirt+OF
+        OF3 = 1+(I-1)*NBAmpi*nvirt
+        OF3B = I*NBAmpi*nvirt
+        !Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)**T
+        IF(UseGPU)THEN
+           call ls_dgemm_acc('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2:OF2B),M,Calpha3(OF3:OF3B),&
+                & N,factorP,Wtmpmat,M,&
+                & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                & async_id,cublas_handle)
+        ELSE
+           call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2),M,Calpha3(OF3),N,factorP,Wtmpmat,M)
+        ENDIF
+        factorP = 1.0E0_realk           
+     enddo
+     IF(UseGPU)THEN
+        !$acc kernels present(ETMP,ETMP2,Wtmpmat)
+        ETMP = 0.0E0_realk
+        do BETA=1,NBA*NBAmpi
+           ETMP = ETMP + Wtmpmat(BETA)*Wtmpmat(BETA)*laplaceW(l)
+        enddo
+        ETMP2 = ETMP2 + ETMP*laplaceW(l)
+        !$acc end kernels
+     ELSE
+        EnergyCOS = EnergyCOS + ddot(NBA*NBAmpi,Wtmpmat,1,Wtmpmat,1)*laplaceW(l)
+     ENDIF
+  enddo
+  IF(UseGPU)THEN
+     !$acc exit data delete(Wtmpmat,ETMP) copyout(ETMP2)
+     EnergyCOS = EnergyCOS + ETMP2
+  ENDIF
+  IF(use_bg_buf)THEN
+     call mem_pseudo_dealloc(Wtmpmat)
+  ELSE
+     call mem_dealloc(Wtmpmat)
+  ENDIF
+end subroutine CalcEnergyCOS1
 
-subroutine CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,EnergyCOS,laplaceW,UseGPU)
+subroutine CalcEnergyCOSPairOcc(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+     & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6193,84 +6220,189 @@ subroutine CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,E
   !> number of occupied orbitals
   integer,intent(in) :: noccOut
   !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBA
+  integer,intent(in) :: NBA,NBAmpi
   !> The modified fitting coefficients (include laplace transform)
-  real(realk),intent(in) :: Ctmp2(NBA,nvirt,noccOut,nLaplace)
+  real(realk),intent(in) :: Ctmp2(NBA*nvirt*noccOut*nLaplace)
   !> The standard fitting coefficients 
-  real(realk),intent(in) :: Calpha3(NBA,nvirt,noccOut)
+  real(realk),intent(in) :: Calpha3(NBAmpi*nvirt*noccOut)
   !> The laplace weight points
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
   !> should the energy be calculated on the GPU
   logical,intent(in) :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  !> use the background buffer?
+  logical,intent(in) :: use_bg_buf
   !
-  integer :: I,l,alpha,beta,A
-  real(realk) :: WtmpP,WtmpQ
+  integer :: I,l,alpha,beta,A,OF,OF2,OF2B,OF3,OF3B,M,N,K
+  real(realk) :: ETMP(1),ETMP2,factorP,factorQ
+  real(realk),pointer :: WtmpPmat(:),WtmpQmat(:)
+  real(realk),external :: DDOT
 
-  IF(UseGPU)THEN
-     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
-     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,nLaplace,nvirt,&
-     !$ACC noccOut) PRESENT(Ctmp2,Calpha3,laplaceW,RIMP2eosP,&
-     !$ACC RIMP2eosQ,EnergyCOS) REDUCTION(+:EnergyCOS)
-     do beta=1,NBA
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosP(I))THEN
-                    do A=1,nvirt
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosQ(I))THEN
-                    do A=1,nvirt
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              !WtmpP*WtmpQ + WtmpQ*WtmpP = 2*WtmpP*WtmpQ
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
-           enddo
-        enddo
-     enddo
-     !$ACC END PARALLEL LOOP
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(WtmpPmat,NBA*i8*NBAmpi*i8)
+     call mem_pseudo_alloc(WtmpQmat,NBA*i8*NBAmpi*i8)
   ELSE
-     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-     !$OMP WtmpP,WtmpQ) SHARED(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-     !$OMP Calpha3,laplaceW,RIMP2eosP,RIMP2eosQ) REDUCTION(+:EnergyCOS)
-     do beta=1,NBA
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosP(I))THEN
-                    do A=1,nvirt
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosQ(I))THEN
-                    do A=1,nvirt
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              !WtmpP*WtmpQ + WtmpQ*WtmpP = 2*WtmpP*WtmpQ
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
-           enddo
-        enddo
-     enddo
-     !$OMP END PARALLEL DO
+     call mem_alloc(WtmpPmat,NBA*NBAmpi,'WtmpPmat')
+     call mem_alloc(WtmpQmat,NBA*NBAmpi,'WtmpQmat')
   ENDIF
-end subroutine CalcEnergyCOSnonmpiPairOcc
+  !$acc enter data create(WtmpPmat,WtmpQmat,ETMP,ETMP2) if(UseGPU)
+  M = NBA    !rows of Output Matrix
+  N = NBAmpi !columns of Output Matrix
+  K = nvirt  !summation dimension
+  !$acc kernels present(ETMP2)
+  ETMP2 = 0.0E0_realk
+  !$acc end kernels
+  do l=1,nLaplace  
+     OF = (l-1)*NBA*nvirt*noccOut
+     factorP = 0.0E0_realk
+     factorQ = 0.0E0_realk
+     do I=1,noccOut
+        OF2 = 1+(I-1)*NBA*nvirt+OF
+        OF2B = I*NBA*nvirt+OF
+        OF3 = 1+(I-1)*NBAmpi*nvirt
+        OF3B = I*NBAmpi*nvirt
+        !Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)**T
+        IF(RIMP2eosP(I))THEN
+           IF(UseGPU)THEN
+              call ls_dgemm_acc('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2:OF2B),M,Calpha3(OF3:OF3B),&
+                   & N,factorP,WtmpPmat,M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                   & async_id,cublas_handle)
+           ELSE
+              call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2),M,Calpha3(OF3),N,factorP,WtmpPmat,M)
+           ENDIF
+           factorP = 1.0E0_realk           
+        ELSE
+           IF(UseGPU)THEN
+              call ls_dgemm_acc('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2:OF2B),M,Calpha3(OF3:OF3B),&
+                   & N,factorQ,WtmpQmat,M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                   & async_id,cublas_handle)
+           ELSE
+              call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2),M,Calpha3(OF3),N,factorQ,WtmpQmat,M)
+           ENDIF
+           factorQ = 1.0E0_realk
+        ENDIF
+     enddo
+     IF(UseGPU)THEN
+        !$acc kernels present(ETMP)
+        ETMP(1) = 0.0E0_realk
+        !$acc end kernels
+        call ls_ddot_acc(int(i8*NBA*NBAmpi,kind=8),WtmpPmat,1,WtmpQmat,1,ETMP,async_id,cublas_handle)
+        !$acc kernels present(ETMP)
+        ETMP2 = ETMP2 + 2.0E0_realk*ETMP(1)
+        !$acc end kernels
+     ELSE
+        EnergyCOS = EnergyCOS + 2.0E0_realk*ddot(NBA*NBAmpi,WtmpPmat,1,WtmpQmat,1)*laplaceW(l)
+     ENDIF
+  enddo
+  IF(UseGPU)THEN
+     !$acc exit data delete(WtmpPmat,WtmpQmat,ETMP) copyout(ETMP2)
+     EnergyCOS = EnergyCOS + ETMP2
+  ENDIF
+  IF(use_bg_buf)THEN
+     call mem_pseudo_dealloc(WtmpQmat)
+     call mem_pseudo_dealloc(WtmpPmat)
+  ELSE
+     call mem_dealloc(WtmpQmat)
+     call mem_dealloc(WtmpPmat)
+  ENDIF
+end subroutine CalcEnergyCOSPairOcc
 
-subroutine CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,EnergyCOS,laplaceW,UseGPU)
+!in Calpha3(NBA,nvirtOut,nocc) and Ctmp2(NBA,nvirtOut,nocc,nLaplace)
+!out Calpha3(NBA,nocc,nvirtOut) and Ctmp2(NBA,nocc,nvirtOut,nLaplace)
+subroutine ReorderCalphaVirtEnergyOS(Calpha3,Ctmp2,NBA,nvirtOut,nocc,&
+     & nLaplace,use_bg_buf,UseGPU,async_id,cublas_handle)
+  implicit none
+  integer,intent(in) :: NBA,nvirtOut,nocc,nLaplace
+  logical,intent(in) :: use_bg_buf
+  real(realk),intent(inout) :: Calpha3(NBA*nvirtOut*nocc)
+  real(realk),intent(inout) :: Ctmp2(NBA*nvirtOut*nocc*nLaplace)
+  !> should the energy be calculated on the GPU
+  logical,intent(in) :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  !
+  integer(kind=8) :: nsize
+  integer :: I,l,A,OFL,S2,E2,S3,E3,E4,S4,EFL
+  real(realk),pointer :: Calpha4(:)
+  
+  nsize = nba*nvirtOut*nocc
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(Calpha4,nsize)
+  ELSE
+     call mem_alloc(Calpha4,nsize,'SOSRIMP2:Ctmp4')
+  ENDIF
+  !$acc enter data create(Calpha4) if(UseGPU)
+  DO l=1,nLaplace
+     OFL = (l-1)*NBA*nvirtOut*nocc
+     DO I=1,nocc
+        DO A=1,nvirtOut
+           S2=1+(A-1)*NBA+(I-1)*NBA*nvirtOut+OFL
+           E2=A*NBA+(I-1)*NBA*nvirtOut+OFL
+           S4=1+(I-1)*NBA+(A-1)*NBA*nocc
+           E4=I*NBA+(A-1)*NBA*nocc
+           IF(UseGPU)THEN
+              call ls_dcopy_acc(NBA,Ctmp2(S2:E2),1,Calpha4(S4:E4),1,&
+                   & async_id,cublas_handle)
+           ELSE
+              call dcopy(NBA,Ctmp2(S2:E2),1,Calpha4(S4:E4),1)
+           ENDIF
+        ENDDO
+     ENDDO
+     EFL=l*NBA*nvirtOut*nocc
+     IF(UseGPU)THEN
+        call ls_dcopy_acc(NBA*nvirtOut*nocc,Calpha4,1,Ctmp2(OFL+1:EFL),1,&
+             & async_id,cublas_handle)
+     ELSE
+        call dcopy(NBA*nvirtOut*nocc,Calpha4,1,Ctmp2(OFL+1:EFL),1)
+     ENDIF
+  ENDDO
+  DO I=1,nocc
+     DO A=1,nvirtOut
+        S3=1+(A-1)*NBA+(I-1)*NBA*nvirtOut
+        E3=A*NBA+(I-1)*NBA*nvirtOut
+        S4=1+(I-1)*NBA+(A-1)*NBA*nocc
+        E4=I*NBA+(A-1)*NBA*nocc
+        IF(UseGPU)THEN
+           CALL ls_dcopy_acc(NBA,Calpha3(S3:E3),1,Calpha4(S4:E4),1,&
+                & async_id,cublas_handle)
+        ELSE
+           CALL dcopy(NBA,Calpha3(S3:E3),1,Calpha4(S4:E4),1)
+        ENDIF
+     ENDDO
+  ENDDO
+  IF(UseGPU)THEN
+     call ls_dcopy_acc(NBA*nvirtOut*nocc,Calpha4,1,Calpha3,1,&
+          & async_id,cublas_handle)
+  ELSE
+     call dcopy(NBA*nvirtOut*nocc,Calpha4,1,Calpha3,1)
+  ENDIF
+  !$acc exit data delete(Calpha4) if(UseGPU)
+  IF(use_bg_buf)THEN
+     call mem_pseudo_dealloc(Calpha4)
+  ELSE
+     call mem_dealloc(Calpha4)
+  ENDIF
+end subroutine ReorderCalphaVirtEnergyOS
+
+subroutine CalcEnergyCOSPairVirt(NBA,NBAmpi,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,EnergyCOS,&
+     & laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
   implicit none
   !> number of laplace quadrature points 
   integer,intent(in) :: nLaplace
@@ -6279,313 +6411,103 @@ subroutine CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3,
   !> number of occupied orbitals
   integer,intent(in) :: nocc
   !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBA
+  integer,intent(in) :: NBA,NBAmpi
   !> The modified fitting coefficients (include laplace transform)
-  real(realk),intent(in) :: Ctmp2(NBA,nvirtOut,nocc,nLaplace)
+  real(realk),intent(in) :: Ctmp2(NBA*nocc*nvirtOut*nLaplace)
   !> The standard fitting coefficients 
-  real(realk),intent(in) :: Calpha3(NBA,nvirtOut,nocc)
+  real(realk),intent(in) :: Calpha3(NBAmpi*nocc*nvirtOut)
   !> The laplace weight points
   real(realk),intent(in) :: laplaceW(nLaplace)
   !> The W(alpha,beta) to be given as output
   real(realk),intent(inout) :: EnergyCOS
   !> should the energy be calculated on the GPU
   logical,intent(in) :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  !> use the background buffer?
+  logical,intent(in) :: use_bg_buf
   !
-  integer :: I,l,alpha,beta,A
-  real(realk) :: WtmpP,WtmpQ
+  integer :: I,l,alpha,beta,A,OF,OF2,OF2B,OF3,OF3B,M,N,K
+  real(realk) :: ETMP(1),ETMP2,factorP,factorQ
+  real(realk),pointer :: WtmpPmat(:),WtmpQmat(:)
+  real(realk),external :: DDOT
 
-  IF(UseGPU)THEN
-     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
-     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,nLaplace,nvirtOut,&
-     !$ACC nocc) PRESENT(Ctmp2,Calpha3,laplaceW,RIMP2eosVirtP,&
-     !$ACC RIMP2eosVirtQ,EnergyCOS) REDUCTION(+:EnergyCOS)
-     do beta=1,NBA
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtP(A))THEN
-                    do I=1,nocc
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtQ(A))THEN
-                    do I=1,nocc
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
-           enddo
-        enddo
-     enddo
-     !$ACC END PARALLEL LOOP
-  ELSE     
-     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-     !$OMP WtmpP,WtmpQ) SHARED(NBA,nLaplace,nvirtOut,nocc,Ctmp2,&
-     !$OMP Calpha3,laplaceW,RIMP2eosVirtP,RIMP2eosVirtQ) REDUCTION(+:EnergyCOS)
-     do beta=1,NBA
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtP(A))THEN
-                    do I=1,nocc
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtQ(A))THEN
-                    do I=1,nocc
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Calpha3(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)
-           enddo
-        enddo
-     enddo
-     !$OMP END PARALLEL DO
-  ENDIF
-end subroutine CalcEnergyCOSnonmpiPairVirt
-
-subroutine CalcEnergyCOSmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW,UseGPU)
-  implicit none
-  !> number of laplace quadrature points 
-  integer,intent(in) :: nLaplace
-  !> number of virtual orbitals
-  integer,intent(in) :: nvirt
-  !> number of occupied orbitals
-  integer,intent(in) :: noccOut
-  !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBA
-  !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBAmpi
-  !> The modified fitting coefficients (include laplace transform)
-  real(realk),intent(in) :: Ctmp2(NBA,nvirt*noccOut,nLaplace)
-  !> The standard fitting coefficients recieved from another rank
-  real(realk),intent(in) :: Cmpi(NBAmpi,nvirt*noccOut)
-  !> The laplace weight points
-  real(realk),intent(in) :: laplaceW(nLaplace)
-  !> The W(alpha,beta) to be given as output
-  real(realk),intent(inout) :: EnergyCOS
-  !> should the energy be calculated on the GPU
-  logical,intent(in) :: UseGPU
-  !
-  integer :: I,l,alpha,beta
-  real(realk) :: Wtmp
-
-  IF(UseGPU)THEN
-     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
-     !$ACC Wtmp) FIRSTPRIVATE(NBA,NBAmpi,nLaplace,nvirt,noccOut) present(Ctmp2,&
-     !$ACC Cmpi,laplaceW,EnergyCOS) REDUCTION(+:EnergyCOS) 
-     do beta=1,NBAmpi
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              Wtmp = 0.0E0_realk
-              do I=1,nvirt*noccOut
-                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Cmpi(beta,I)
-              enddo
-              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$ACC END PARALLEL LOOP
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(WtmpPmat,NBA*i8*NBAmpi*i8)
+     call mem_pseudo_alloc(WtmpQmat,NBA*i8*NBAmpi*i8)
   ELSE
-     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-     !$OMP Wtmp) SHARED(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,&
-     !$OMP Cmpi,laplaceW) REDUCTION(+:EnergyCOS)
-     do beta=1,NBAmpi
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              Wtmp = 0.0E0_realk
-              do I=1,nvirt*noccOut
-                 Wtmp = Wtmp + Ctmp2(alpha,I,l)*Cmpi(beta,I)
-              enddo
-              EnergyCOS = EnergyCOS + Wtmp*Wtmp*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$OMP END PARALLEL DO
+     call mem_alloc(WtmpPmat,NBA*NBAmpi,'WtmpPmat')
+     call mem_alloc(WtmpQmat,NBA*NBAmpi,'WtmpQmat')
   ENDIF
-end subroutine CalcEnergyCOSmpi
-
-subroutine CalcEnergyCOSmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW,UseGPU)
-  implicit none
-  !> number of laplace quadrature points 
-  integer,intent(in) :: nLaplace
-  !> number of virtual orbitals
-  integer,intent(in) :: nvirt
-  !> number of occupied orbitals
-  integer,intent(in) :: noccOut
-  !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBA
-  !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBAmpi
-  !> The modified fitting coefficients (include laplace transform)
-  real(realk),intent(in) :: Ctmp2(NBA,nvirt,noccOut,nLaplace)
-  !> The standard fitting coefficients recieved from another rank
-  real(realk),intent(in) :: Cmpi(NBAmpi,nvirt,noccOut)
-  !> The laplace weight points
-  real(realk),intent(in) :: laplaceW(nLaplace)
-  !> The W(alpha,beta) to be given as output
-  real(realk),intent(inout) :: EnergyCOS
-  !> should the energy be calculated on the GPU
-  logical,intent(in) :: UseGPU
-  !
-  integer :: I,l,alpha,beta,A
-  real(realk) :: WtmpP,WtmpQ
-
+  !$acc enter data create(WtmpPmat,WtmpQmat,ETMP,ETMP2) if(UseGPU)
+  M = NBA    !rows of Output Matrix
+  N = NBAmpi !columns of Output Matrix
+  K = nocc   !summation dimension
+  !$acc kernels present(ETMP2)
+  ETMP2 = 0.0E0_realk
+  !$acc end kernels
+  do l=1,nLaplace  
+     OF = (l-1)*NBA*nocc*nvirtOut
+     factorP = 0.0E0_realk
+     factorQ = 0.0E0_realk
+     do A=1,nvirtOut
+        OF2 = 1+(A-1)*NBA*nocc+OF
+        OF2B = A*NBA*nocc+OF
+        OF3 = 1+(A-1)*NBAmpi*nocc
+        OF3B = A*NBAmpi*nocc
+        !Ctmp2(alpha,I,A,l)*Calpha3(beta,I,A)**T
+        IF(RIMP2eosVirtP(A))THEN
+           IF(UseGPU)THEN
+              call ls_dgemm_acc('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2:OF2B),M,Calpha3(OF3:OF3B),&
+                   & N,factorP,WtmpPmat,M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                   & async_id,cublas_handle)
+           ELSE
+              call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2),M,Calpha3(OF3),N,factorP,WtmpPmat,M)
+           ENDIF
+           factorP = 1.0E0_realk           
+        ELSE
+           IF(UseGPU)THEN
+              call ls_dgemm_acc('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2:OF2B),M,Calpha3(OF3:OF3B),&
+                   & N,factorQ,WtmpQmat,M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                   & async_id,cublas_handle)
+           ELSE
+              call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(OF2),M,Calpha3(OF3),N,factorQ,WtmpQmat,M)
+           ENDIF
+           factorQ = 1.0E0_realk
+        ENDIF
+     enddo
+     IF(UseGPU)THEN
+        !$acc kernels present(ETMP)
+        ETMP(1) = 0.0E0_realk
+        !$acc end kernels
+        call ls_ddot_acc(int(i8*NBA*NBAmpi,kind=8),WtmpPmat,1,WtmpQmat,1,ETMP,async_id,cublas_handle)
+        !$acc kernels present(ETMP)
+        ETMP2 = ETMP2 + 2.0E0_realk*ETMP(1)
+        !$acc end kernels
+     ELSE
+        EnergyCOS = EnergyCOS + 2.0E0_realk*ddot(NBA*NBAmpi,WtmpPmat,1,WtmpQmat,1)*laplaceW(l)
+     ENDIF
+  enddo
   IF(UseGPU)THEN
-     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
-     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,NBAmpi,nLaplace,nvirt,&
-     !$ACC noccOut) PRESENT(Ctmp2,Cmpi,laplaceW,RIMP2eosP,&
-     !$ACC RIMP2eosQ,EnergyCOS) REDUCTION(+:EnergyCOS)
-     do beta=1,NBAmpi
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosP(I))THEN
-                    do A=1,nvirt
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosQ(I))THEN
-                    do A=1,nvirt
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$ACC END PARALLEL LOOP
-  ELSE
-     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-     !$OMP WtmpP,WtmpQ) SHARED(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,&
-     !$OMP Cmpi,laplaceW,RIMP2eosP,RIMP2eosQ) REDUCTION(+:EnergyCOS)
-     do beta=1,NBAmpi
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosP(I))THEN
-                    do A=1,nvirt
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do I=1,noccOut
-                 IF(RIMP2eosQ(I))THEN
-                    do A=1,nvirt
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$OMP END PARALLEL DO
+     !$acc exit data delete(WtmpPmat,WtmpQmat,ETMP) copyout(ETMP2)
+     EnergyCOS = EnergyCOS + ETMP2
   ENDIF
-end subroutine CalcEnergyCOSmpiPairOcc
-
-subroutine CalcEnergyCOSmpiPairVirt(NBA,nLaplace,nvirtOut,nocc,Ctmp2,Cmpi,NBAmpi,EnergyCOS,laplaceW,UseGPU)
-  implicit none
-  !> number of laplace quadrature points 
-  integer,intent(in) :: nLaplace
-  !> number of virtual orbitals
-  integer,intent(in) :: nvirtOut
-  !> number of occupied orbitals
-  integer,intent(in) :: nocc
-  !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBA
-  !> number of auxiliary basis functions assigned to this node
-  integer,intent(in) :: NBAmpi
-  !> The modified fitting coefficients (include laplace transform)
-  real(realk),intent(in) :: Ctmp2(NBA,nvirtOut,nocc,nLaplace)
-  !> The standard fitting coefficients recieved from another rank
-  real(realk),intent(in) :: Cmpi(NBAmpi,nvirtOut,nocc)
-  !> The laplace weight points
-  real(realk),intent(in) :: laplaceW(nLaplace)
-  !> The W(alpha,beta) to be given as output
-  real(realk),intent(inout) :: EnergyCOS
-  !> should the energy be calculated on the GPU
-  logical,intent(in) :: UseGPU
-  !
-  integer :: I,l,alpha,beta,A
-  real(realk) :: WtmpP,WtmpQ
-
-  IF(UseGPU)THEN
-     !$ACC PARALLEL LOOP COLLAPSE(3) PRIVATE(I,l,alpha,beta,&
-     !$ACC WtmpP,WtmpQ) FIRSTPRIVATE(NBA,NBAmpi,nLaplace,nvirtOut,&
-     !$ACC nocc) PRESENT(Ctmp2,Cmpi,laplaceW,RIMP2eosVirtP,&
-     !$ACC RIMP2eosVirtQ,EnergyCOS) REDUCTION(+:EnergyCOS)
-     do beta=1,NBAmpi
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtP(A))THEN
-                    do I=1,nocc
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtQ(A))THEN
-                    do I=1,nocc
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$ACC END PARALLEL LOOP
+  IF(use_bg_buf)THEN
+     call mem_pseudo_dealloc(WtmpQmat)
+     call mem_pseudo_dealloc(WtmpPmat)
   ELSE
-     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(I,l,alpha,beta,&
-     !$OMP WtmpP,WtmpQ) SHARED(NBA,NBAmpi,nLaplace,nvirtOut,nocc,Ctmp2,&
-     !$OMP Cmpi,laplaceW,RIMP2eosVirtP,RIMP2eosVirtQ) REDUCTION(+:EnergyCOS)
-     do beta=1,NBAmpi
-        do alpha=1,NBA
-           do l=1,nLaplace           
-              WtmpP = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtP(A))THEN
-                    do I=1,nocc
-                       WtmpP = WtmpP + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              WtmpQ = 0.0E0_realk
-              do A=1,nvirtOut
-                 IF(RIMP2eosVirtQ(A))THEN
-                    do I=1,nocc
-                       WtmpQ = WtmpQ + Ctmp2(alpha,A,I,l)*Cmpi(beta,A,I)
-                    enddo
-                 ENDIF
-              enddo
-              EnergyCOS = EnergyCOS + 2.0E0_realk*WtmpP*WtmpQ*laplaceW(l)           
-           enddo
-        enddo
-     enddo
-     !$OMP END PARALLEL DO
+     call mem_dealloc(WtmpQmat)
+     call mem_dealloc(WtmpPmat)
   ENDIF
-end subroutine CalcEnergyCOSmpiPairVirt
+end subroutine CalcEnergyCOSPairVirt
 
 !> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure
 !> \author Thomas Kjaergaard
@@ -6640,9 +6562,9 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
   IF(PairW.EQ.0)THEN
      !$acc enter data copyin(EnergyCos) if(UseGPU) 
   ELSEIF(PairW.EQ.1)THEN
-     !$acc enter data copyin(EnergyCos,RIMP2eosP,RIMP2eosQ) if(UseGPU) 
+     !$acc enter data copyin(EnergyCos,RIMP2eosP) if(UseGPU) 
   ELSE
-     !$acc enter data copyin(EnergyCos,RIMP2eosVirtP,RIMP2eosVirtQ) if(UseGPU) 
+     !$acc enter data copyin(EnergyCos,RIMP2eosVirtP) if(UseGPU) 
   ENDIF
   IF(CollaborateWithSlaves)THEN
      call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nAuxMPI)
@@ -6660,16 +6582,16 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
 #endif
            IF(PairW.EQ.0)THEN
               !add to EnergyCOS 
-              call CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
-                   & EnergyCOS,laplaceW,UseGPU)
+              call CalcEnergyCOS1(NBA,NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+                   & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
            ELSEIF(PairW.EQ.1)THEN
               !add to EnergyCOS 
-              call CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
-                   & EnergyCOS,laplaceW,UseGPU)
+              call CalcEnergyCOSPairOcc(NBA,NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+                   & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
            ELSE
               !add to EnergyCOS 
-              call CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
-                   & EnergyCOS,laplaceW,UseGPU)
+              call CalcEnergyCOSPairVirt(NBA,NBA,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
+                   & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
            ENDIF
         ELSE
            node = inode-1
@@ -6690,16 +6612,16 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
            !$acc enter data copyin(Cmpi) if(UseGPU) 
            IF(PairW.EQ.0)THEN
               !add to EnergyCOS 
-              call CalcEnergyCOSmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
-                   & nbuf1,EnergyCOS,laplaceW,UseGPU)
+              call CalcEnergyCOS1(NBA,nbuf1,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
+                   & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
            ELSEIF(PairW.EQ.1)THEN
               !add to EnergyCOS 
-              call CalcEnergyCOSmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
-                   & nbuf1,EnergyCOS,laplaceW,UseGPU)
+              call CalcEnergyCOSPairOcc(NBA,nbuf1,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
+                   & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
            ELSE
               !add to EnergyCOS 
-              call CalcEnergyCOSmpiPairVirt(NBA,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
-                   & nbuf1,EnergyCOS,laplaceW,UseGPU)
+              call CalcEnergyCOSPairVirt(NBA,nbuf1,nLaplace,nvirt,noccOut,Ctmp2,Cmpi,&
+                   & EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
            ENDIF
            !$acc exit data delete(Cmpi) if(UseGPU) 
            IF(use_bg_buf)THEN
@@ -6712,24 +6634,24 @@ subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
   ELSE
      IF(PairW.EQ.0)THEN
         !add to EnergyCOS 
-        call CalcEnergyCOSnonmpi(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-             & Calpha3,EnergyCOS,laplaceW,UseGPU)
+        call CalcEnergyCOS1(NBA,NBA,nLaplace,nvirt,noccOut,Ctmp2,&
+             & Calpha3,EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
      ELSEIF(PairW.EQ.1)THEN
         !add to EnergyCOS 
-        call CalcEnergyCOSnonmpiPairOcc(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-             & Calpha3,EnergyCOS,laplaceW,UseGPU)
+        call CalcEnergyCOSPairOcc(NBA,NBA,nLaplace,nvirt,noccOut,Ctmp2,&
+             & Calpha3,EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
      ELSE
         !add to EnergyCOS 
-        call CalcEnergyCOSnonmpiPairVirt(NBA,nLaplace,nvirt,noccOut,Ctmp2,&
-             & Calpha3,EnergyCOS,laplaceW,UseGPU)
+        call CalcEnergyCOSPairVirt(NBA,NBA,nLaplace,nvirt,noccOut,Ctmp2,&
+             & Calpha3,EnergyCOS,laplaceW,UseGPU,async_id,cublas_handle,use_bg_buf)
      ENDIF
   ENDIF
   IF(PairW.EQ.0)THEN
      !$acc exit data copyout(EnergyCos) if(UseGPU)
   ELSEIF(PairW.EQ.1)THEN
-     !$acc exit data copyout(EnergyCos) delete(RIMP2eosP,RIMP2eosQ) if(UseGPU)
+     !$acc exit data copyout(EnergyCos) delete(RIMP2eosP) if(UseGPU)
   ELSE
-     !$acc exit data copyout(EnergyCos) delete(RIMP2eosVirtP,RIMP2eosVirtQ) if(UseGPU)
+     !$acc exit data copyout(EnergyCos) delete(RIMP2eosVirtP) if(UseGPU)
   ENDIF
 #ifdef VAR_MPI
   call time_start_phase( PHASE_IDLE )
@@ -7093,11 +7015,11 @@ subroutine ConstructWalphabetaAuxRedOwn(Wtmp,NBA,nLaplace,nvirt,nocc,&
      !$acc exit data copyout(Wtmp) if(UseGPU) 
   ELSE
      IF(PairW.EQ.1)THEN
-        CAll ConstructWalphabetaAuxRedOwnPair(Wtmp,NBA,nLaplace,nvirt,nocc,&
+        CAll ConstructWalphabetaAuxRedOwnPairP(Wtmp,NBA,nLaplace,nvirt,nocc,&
              & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,RIMP2eosP)
      ELSE
-        CAll ConstructWalphabetaAuxRedOwnPair(Wtmp,NBA,nLaplace,nvirt,nocc,&
-             & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,RIMP2eosQ)
+        CAll ConstructWalphabetaAuxRedOwnPairQ(Wtmp,NBA,nLaplace,nvirt,nocc,&
+             & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,RIMP2eosP)
      ENDIF
   ENDIF
 end subroutine ConstructWalphabetaAuxRedOwn
@@ -7105,7 +7027,7 @@ end subroutine ConstructWalphabetaAuxRedOwn
 !> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (no MPI) for P in PQ
 !> \author Thomas Kjaergaard
 !> \date 2016
-subroutine ConstructWalphabetaAuxRedOwnPair(Wtmp,NBA,nLaplace,nvirt,nocc,&
+subroutine ConstructWalphabetaAuxRedOwnPairP(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,DoEosP)
   use iso_c_binding, only: c_ptr
   implicit none
@@ -7170,7 +7092,77 @@ subroutine ConstructWalphabetaAuxRedOwnPair(Wtmp,NBA,nLaplace,nvirt,nocc,&
   enddo
   !$acc exit data copyout(Wtmp) if(UseGPU) 
 
-end subroutine ConstructWalphabetaAuxRedOwnPair
+end subroutine ConstructWalphabetaAuxRedOwnPairP
+
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (no MPI) for P in PQ
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine ConstructWalphabetaAuxRedOwnPairQ(Wtmp,NBA,nLaplace,nvirt,nocc,&
+     & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,DoEosP)
+  use iso_c_binding, only: c_ptr
+  implicit none
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: nocc
+  !> The modified fitting coefficients (include laplace transform)
+  real(realk),intent(in) :: Ctmp2(NBA*(nvirt*i8*nocc)*nLaplace)
+  !> The standard fitting coefficients 
+  real(realk),intent(in) :: Calpha3(NBA*nvirt*nocc)
+  !> The W(alpha,beta) to be given as output
+  real(realk),intent(inout) :: Wtmp(NBA*NBA*nLaplace)
+  !> Use the GPU ? 
+  logical,intent(in)     :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  logical,intent(in) :: DoEosP(nocc)
+  !
+  integer :: l,i,o,m,n,k,off1,off2,j,off1B,off2B,alpha,beta
+
+  !$acc enter data create(Wtmp) if(UseGPU) 
+
+  !$ACC PARALLEL LOOP PRIVATE(l) firstprivate(nLaplace,NBA) &
+  !$acc present(Wtmp)
+  do l=1,NBA*NBA*nLaplace
+     Wtmp(l) = 0.0E0_realk
+  enddo
+  !$ACC END PARALLEL LOOP 
+
+  do l=1,nLaplace
+     do i=1,nocc
+        IF(.NOT.DoEosP(i))THEN
+           off1 = 1+(i-1)*NBA*nvirt+(l-1)*NBA*nvirt*nocc
+           off1B = i*NBA*nvirt+(l-1)*NBA*nvirt*nocc
+           off2 = 1+(l-1)*NBA*NBA
+           off2B = l*NBA*NBA
+           M =  NBA        !rows of Output Matrix
+           N =  NBA        !columns of Output Matrix
+           K =  nvirt      !summation dimension
+           IF(UseGPU)THEN
+              call LS_DGEMM_ACC('N','T',M,N,K,1.0E0_8,Ctmp2(off1:off1B),M,&
+                   & Calpha3,N,1.0E0_8,Wtmp(off2:off2B),M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                   & async_id,cublas_handle)
+           ELSE
+              !W(alpha,beta,i) = Ctmp2(alpha,nvirt*nocc,l)*Calpha3(nvirt*nocc,beta)^T
+              call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(off1),M,Calpha3,N,1.0E0_realk,Wtmp(off2),M)
+           ENDIF
+        ENDIF
+     enddo
+  enddo
+  !$acc exit data copyout(Wtmp) if(UseGPU) 
+
+end subroutine ConstructWalphabetaAuxRedOwnPairQ
 
 !> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (MPI) 
 !> \author Thomas Kjaergaard
@@ -7231,11 +7223,11 @@ subroutine ConstructWalphabetaAuxRedMPI(Wtmp,NBA,nLaplace,nvirt,nocc,&
      !$acc exit data copyout(Wtmp) if(UseGPU)      
   ELSE
      IF(PairW.EQ.1)THEN
-        call ConstructWalphabetaAuxRedMPIpair(Wtmp,NBA,nLaplace,nvirt,nocc,&
+        call ConstructWalphabetaAuxRedMPIpairP(Wtmp,NBA,nLaplace,nvirt,nocc,&
              & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,RIMP2eosP)
      ELSE
-        call ConstructWalphabetaAuxRedMPIpair(Wtmp,NBA,nLaplace,nvirt,nocc,&
-             & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,RIMP2eosQ)
+        call ConstructWalphabetaAuxRedMPIpairQ(Wtmp,NBA,nLaplace,nvirt,nocc,&
+             & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,RIMP2eosP)
      ENDIF
   ENDIF
 
@@ -7244,7 +7236,7 @@ end subroutine ConstructWalphabetaAuxRedMPI
 !> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (MPI) 
 !> \author Thomas Kjaergaard
 !> \date 2016
-subroutine ConstructWalphabetaAuxRedMPIpair(Wtmp,NBA,nLaplace,nvirt,nocc,&
+subroutine ConstructWalphabetaAuxRedMPIpairP(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,DoEosP)
   use iso_c_binding, only: c_ptr
   implicit none
@@ -7310,7 +7302,78 @@ subroutine ConstructWalphabetaAuxRedMPIpair(Wtmp,NBA,nLaplace,nvirt,nocc,&
      enddo
   enddo
   !$acc exit data copyout(Wtmp) if(UseGPU) 
-end subroutine ConstructWalphabetaAuxRedMPIpair
+end subroutine ConstructWalphabetaAuxRedMPIpairP
+
+!> \brief Construct the W(alpha,beta) matrix used in the Auxiliary Reduction procedure (MPI) 
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine ConstructWalphabetaAuxRedMPIpairQ(Wtmp,NBA,nLaplace,nvirt,nocc,&
+     & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,DoEosP)
+  use iso_c_binding, only: c_ptr
+  implicit none
+  !> number of auxiliary basis functions assigned to this node
+  integer,intent(in) :: NBA
+  !> number of laplace quadrature points 
+  integer,intent(in) :: nLaplace
+  !> number of virtual orbitals
+  integer,intent(in) :: nvirt
+  !> number of occupied orbitals
+  integer,intent(in) :: nocc
+  !> number of auxiliary basis functions recieved from another rank
+  integer,intent(in) :: NBAmpi
+  !> The modified fitting coefficients (include laplace transform)
+  real(realk),intent(in) :: Ctmp2(NBA*nvirt*nocc*nLaplace)
+  !> The standard fitting coefficients recieved from another rank
+  real(realk),intent(in) :: Cmpi(NBAmpi*nvirt*nocc)
+  !> The W(alpha,beta) to be given as output
+  real(realk),intent(inout) :: Wtmp(NBA*NBAmpi*nLaplace)
+  !> Use the GPU ? 
+  logical,intent(in)     :: UseGPU
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  logical,intent(in) :: DoEosP(nocc)
+  !local variables
+  integer :: i,o,m,n,k,off1,off2,j,l,off1B,off2B,alpha,beta
+
+  !$acc enter data create(Wtmp) if(UseGPU) 
+
+  !$ACC PARALLEL LOOP PRIVATE(l) firstprivate(nLaplace,NBA,NBAmpi) &
+  !$acc present(Wtmp)
+  do l=1,NBA*NBAmpi*nLaplace
+     Wtmp(l) = 0.0E0_realk
+  enddo
+  !$ACC END PARALLEL LOOP 
+
+  do l=1,nLaplace
+     do i=1,nocc
+        IF(.NOT.DoEosP(i))THEN
+           off1 = 1+(i-1)*NBA*nvirt+(l-1)*NBA*nvirt*nocc
+           off1B = i*NBA*nvirt+(l-1)*NBA*nvirt*nocc
+           off2 = 1+(l-1)*NBA*NBAmpi
+           off2B = l*NBA*NBAmpi
+           M =  NBA        !rows of Output Matrix
+           N =  NBAmpi     !columns of Output Matrix
+           K =  nvirt      !summation dimension
+           IF(UseGPU)THEN
+              call LS_DGEMM_ACC('N','T',M,N,K,1.0E0_8,Ctmp2(off1:off1B),M,&
+                   & Cmpi,N,1.0E0_8,Wtmp(off2:off2B),M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                   & async_id,cublas_handle)
+           ELSE
+              !W(alpha,beta,i) = Ctmp2(alpha,nvirt*nocc,l)*Cmpi(nvirt*nocc,beta)^T
+              call dgemm('N','T',M,N,K,1.0E0_realk,Ctmp2(off1),M,Cmpi,N,1.0E0_realk,Wtmp(off2),M)
+           ENDIF
+        ENDIF
+     enddo
+  enddo
+  !$acc exit data copyout(Wtmp) if(UseGPU) 
+end subroutine ConstructWalphabetaAuxRedMPIpairQ
 
 !> \brief E = sum_{l,alpha,beta} W_P(alpha,beta,l)*W_Q(alpha,beta,l)*weight(l)
 !> \author Thomas Kjaergaard

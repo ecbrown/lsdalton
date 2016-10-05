@@ -562,14 +562,15 @@ contains
           DECinfo%RIMP2_Laplace       = .true.
        case('.RIMP2_FORCELAPLACE')
           DECinfo%RIMP2_ForceLaplace  = .true.
-       case('.RIMP2_MINIMAX')
-          !Use the Minimax quardature algorithm which was courteously provided 
+       case('.RIMP2_NOMINIMAX')
+          !Default is to Use the Minimax quardature 
+          !algorithm which was courteously provided 
           !by Seiichiro Ten-no. This algorithm was published in 
           !"Minimax approximation for the decomposition of energy denominators 
           !in Laplace transformed Møller–Plesset perturbation theories" 
           !> J.Chem.Phys., 129, 044112 (2008)
           !> Author of the Minimax quardature algorithm: Akio Takatsuka (2007)
-          DECinfo%MinimaxLaplace      = .true.
+          DECinfo%MinimaxLaplace      = .false.
        case('.RIMP2_NLAPLACE')
           read(input,*) DECinfo%RIMP2_nLaplace
        case('.RIMP2_NOOMP')
@@ -735,6 +736,14 @@ contains
        case('.PAIRMINDIST'); read(input,*) DECinfo%PairMinDist
        case('.PAIRFOTHR'); read(input,*) DECinfo%pairFOthr
        case('.NOTPAIRESTIMATE'); DECinfo%PairEstimate=.false.
+       case('.NONOVERLAPPINGPAIRS');
+          !special treatment of non overlapping pairs
+          !In case of RIMP2 this would mean using OS-RIMP2 for these 
+          !pairs
+          DECinfo%NONOVERLAPPINGPAIRS = .true.
+          DECinfo%RIMP2_Laplace =.true.
+       case('.NONOVERLAPPINGPAIRSTHR');
+          read(input,*) DECinfo%NONOVERLAPPINGPAIRSTHR
        case('.IGNOREPAIRESTIMATE'); DECinfo%PairEstimateIgnore=.true.
        case('.ONLYPAIRESTIMATE') 
           DECinfo%OnlyPairEstimate=.true.

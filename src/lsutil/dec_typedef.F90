@@ -699,6 +699,10 @@ module dec_typedef_module
      logical :: OnlyPairEstimate
      !> Carry out pair estimate, but anyway run all pairs.
      logical :: PairEstimateIgnore
+     !> special treatment of non overlapping pairs
+     logical :: NONOVERLAPPINGPAIRS
+     !> threshold for special treatment of non overlapping pairs
+     real(realk) :: NONOVERLAPPINGPAIRSTHR
      !> initiation radius of the estimated fragments
      real(realk) :: EstimateINITradius
      !> number of average atoms that will be included in the estimated fragments
@@ -1096,6 +1100,12 @@ module dec_typedef_module
      real(realk) :: Elag_err
      !> Atomic Fragment Optimization Correction 
      real(realk) :: E_AFOC
+     !> Degree Of Overlap 
+     !42.00 means not initialised
+     !1.00 means none of the atomic fragment have "unique" occ obitals 
+     !0.00 means the atomic fragment have no occ obitals in common
+     real(realk) :: DegreeOfOverlap 
+
 
      !> Contributions to the fragment Lagrangian energy from each individual
      !  occupied or virtual orbital.
@@ -1552,6 +1562,8 @@ module dec_typedef_module
      real(realk),pointer :: gpu_flops(:)
      !> Time used for local master
      real(realk),pointer :: LMtime(:)
+     !> Degree Of Overlap
+     real(realk),pointer :: DegreeOfOverlap(:)
      !> Measure of load distribution:
      !> ( work and communication times for nodes) / {(time for local master) * (number of nodes) }
      !> ( work times for nodes) / {(time for local master) * (number of nodes) }
@@ -1967,6 +1979,8 @@ CONTAINS
     DECinfo%PairEstimate            = .true.
     DECinfo%OnlyPairEstimate        = .false.
     DECinfo%PairEstimateIgnore      = .false.
+    DECinfo%NONOVERLAPPINGPAIRS     = .false.
+    DECinfo%NONOVERLAPPINGPAIRSTHR  = 1.0E-16_realk
     DECinfo%EstimateINITradius      = 2.0E0_realk/bohr_to_angstrom
     DECinfo%EstimateInitAtom        = 1
     DECinfo%PairEstimateModel       = MODEL_MP2
@@ -2023,7 +2037,7 @@ CONTAINS
     DECinfo%RIMP2_Laplace            = .false.
     DECinfo%RIMP2_ForceLaplace       = .false.
     DECinfo%RIMP2_nLaplace           = -1
-    DECinfo%MinimaxLaplace           = .false.
+    DECinfo%MinimaxLaplace           = .true.
     DECinfo%RIMP2_deactivateopenmp   = .false.
     DECinfo%DecEnergyOnly            = .false.
     DECinfo%ScaledOppositeSpin       = .false.

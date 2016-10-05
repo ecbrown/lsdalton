@@ -19,6 +19,7 @@ module dec_driver_module
 
   ! DEC DEPENDENCIES (within deccc directory) 
   ! *****************************************
+  use dec_print_module
   use dec_fragment_utils
   use array2_simple_operations !,only: array2_init, array2_free, array2_copy
   use orbital_operations!,only: get_number_of_orbitals_per_atom
@@ -566,6 +567,9 @@ contains
           call get_virtfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
        ELSE
           call get_occfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
+       ENDIF
+       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+          call PrintPairInfo(nfrags_pot,jobs,FragEnergiesOcc,MyMolecule%DistanceTable,.FALSE.)
        ENDIF
        call plot_pair_energies(nfrags_pot,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
             & MyMolecule,dofrag)
@@ -1682,6 +1686,9 @@ subroutine print_dec_info()
           case default
              !Do nothing
           end SELECT
+       ENDIF
+       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+          call PrintPairInfo(nfrags,estijobs,FragEnergiesPart,MyMolecule%DistanceTable,Esti)
        ENDIF
        call mem_dealloc(FragEnergiesPart)
     else 

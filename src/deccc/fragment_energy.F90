@@ -181,6 +181,7 @@ contains
     ! timings are allocated and deallocated behind the curtains
     real(realk),pointer :: times_ccsd(:), times_pt(:), h(:), t2p(:,:,:,:), t1p(:,:)
     logical :: print_frags,abc,pair,get_mp2, use_bg,CalculateEnergy,DecTimeEvalCCSD
+    logical :: SpecialTreatmentNonOverlappingPairs,Do_OSRIMP2
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
 
     integer :: ax, bx,ix, jx
@@ -192,7 +193,7 @@ contains
     get_mp2 = .false.
     if (present(add_mp2_opt)) get_mp2 = add_mp2_opt
     use_bg  = mem_is_background_buf_init()
-
+    SpecialTreatmentNonOverlappingPairs = .FALSE.
     ! Pairfragment?
     pair = MyFragment%pairfrag
     if(pair) then
@@ -297,8 +298,25 @@ contains
           call tensor_free(VOVO)
           call tensor_free(t2)
        else
-          ! calculate also RIMP2 integrals
-          call RIMP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt)
+          Do_OSRIMP2 = .FALSE.
+          IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+             IF(MyFragment%pairfrag.AND.MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRS)THEN
+                !Use opposite spin MP2 (coulomb only) contribution since the atomic fragments do 
+                !not overlap. 
+                Do_OSRIMP2 = .TRUE.                
+             ENDIF
+          ENDIF
+          IF(Do_OSRIMP2)THEN
+             call BuildRIMP2DoPair(Fragment1,Fragment2,MyFragment)
+             call SOSRIMP2_energy(MyFragment)
+             !The energy is saved in the wrong place with a factor from SOS-RIMP2
+             MyFragment%energies( FRAGMODEL_OCCRIMP2  ) = MyFragment%energies( FRAGMODEL_OCCSOSRIMP2  ) / DECinfo%SOS_COS
+             MyFragment%energies( FRAGMODEL_VIRTRIMP2 ) = MyFragment%energies( FRAGMODEL_VIRTSOSRIMP2 ) / DECinfo%SOS_COS
+             SpecialTreatmentNonOverlappingPairs = .TRUE. !no need to calc energy. 
+          ELSE
+             ! calculate also RIMP2 integrals
+             call RIMP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt)
+          ENDIF
        endif
 
        ! RIMP2-F12 Code
@@ -497,6 +515,7 @@ contains
     CalculateEnergy = .TRUE.
     IF(MyFragment%ccmodel.EQ.MODEL_SOSRIMP2)CalculateEnergy = .FALSE.
     IF(DECinfo%DECenergyOnly)CalculateEnergy = .FALSE.
+    IF(SpecialTreatmentNonOverlappingPairs)CalculateEnergy = .FALSE.
 
     IF(CalculateEnergy)THEN
        !In case of DECinfo%DECenergyOnly = .TRUE. then 
