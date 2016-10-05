@@ -300,7 +300,7 @@ contains
        else
           Do_OSRIMP2 = .FALSE.
           IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
-             IF(MyFragment%pairfrag.AND.MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRS)THEN
+             IF(MyFragment%pairfrag.AND.MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
                 !Use opposite spin MP2 (coulomb only) contribution since the atomic fragments do 
                 !not overlap. 
                 Do_OSRIMP2 = .TRUE.                

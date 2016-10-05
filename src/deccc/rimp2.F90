@@ -6153,7 +6153,7 @@ subroutine CalcEnergyCOS1(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
   logical,intent(in) :: use_bg_buf
   !
   integer :: I,l,alpha,beta,A,OF,OF2,OF2B,OF3,OF3B,M,N,K
-  real(realk) :: ETMP,ETMP2,factorP
+  real(realk) :: ETMP,factorP
   real(realk),pointer :: Wtmpmat(:)
   real(realk),external :: DDOT
   IF(use_bg_buf)THEN
@@ -6161,13 +6161,10 @@ subroutine CalcEnergyCOS1(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
   ELSE
      call mem_alloc(Wtmpmat,NBA*NBA,'WtmpPmat')
   ENDIF
-  !$acc enter data create(Wtmpmat,ETMP,ETMP2) if(UseGPU)
+  !$acc enter data create(Wtmpmat,ETMP) if(UseGPU)
   M = NBA    !rows of Output Matrix
   N = NBAmpi !columns of Output Matrix
   K = nvirt  !summation dimension
-  !$acc kernels present(ETMP)
-  ETMP2 = 0.0E0_realk
-  !$acc end kernels
   do l=1,nLaplace  
      OF = (l-1)*NBA*nvirt*noccOut
      factorP = 0.0E0_realk
@@ -6188,21 +6185,18 @@ subroutine CalcEnergyCOS1(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,&
         factorP = 1.0E0_realk           
      enddo
      IF(UseGPU)THEN
-        !$acc kernels present(ETMP,ETMP2,Wtmpmat)
+        !$acc kernels present(ETMP,EnergyCOS,Wtmpmat,laplaceW)
         ETMP = 0.0E0_realk
         do BETA=1,NBA*NBAmpi
-           ETMP = ETMP + Wtmpmat(BETA)*Wtmpmat(BETA)*laplaceW(l)
+           ETMP = ETMP + Wtmpmat(BETA)*Wtmpmat(BETA)
         enddo
-        ETMP2 = ETMP2 + ETMP*laplaceW(l)
+        EnergyCOS = EnergyCOS + ETMP*laplaceW(l)
         !$acc end kernels
      ELSE
         EnergyCOS = EnergyCOS + ddot(NBA*NBAmpi,Wtmpmat,1,Wtmpmat,1)*laplaceW(l)
      ENDIF
   enddo
-  IF(UseGPU)THEN
-     !$acc exit data delete(Wtmpmat,ETMP) copyout(ETMP2)
-     EnergyCOS = EnergyCOS + ETMP2
-  ENDIF
+  !$acc exit data delete(Wtmpmat,ETMP) if(UseGPU)
   IF(use_bg_buf)THEN
      call mem_pseudo_dealloc(Wtmpmat)
   ELSE
@@ -6243,7 +6237,7 @@ subroutine CalcEnergyCOSPairOcc(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,
   logical,intent(in) :: use_bg_buf
   !
   integer :: I,l,alpha,beta,A,OF,OF2,OF2B,OF3,OF3B,M,N,K
-  real(realk) :: ETMP(1),ETMP2,factorP,factorQ
+  real(realk) :: ETMP(1),factorP,factorQ
   real(realk),pointer :: WtmpPmat(:),WtmpQmat(:)
   real(realk),external :: DDOT
 
@@ -6254,13 +6248,10 @@ subroutine CalcEnergyCOSPairOcc(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,
      call mem_alloc(WtmpPmat,NBA*NBAmpi,'WtmpPmat')
      call mem_alloc(WtmpQmat,NBA*NBAmpi,'WtmpQmat')
   ENDIF
-  !$acc enter data create(WtmpPmat,WtmpQmat,ETMP,ETMP2) if(UseGPU)
+  !$acc enter data create(WtmpPmat,WtmpQmat,ETMP) if(UseGPU)
   M = NBA    !rows of Output Matrix
   N = NBAmpi !columns of Output Matrix
   K = nvirt  !summation dimension
-  !$acc kernels present(ETMP2)
-  ETMP2 = 0.0E0_realk
-  !$acc end kernels
   do l=1,nLaplace  
      OF = (l-1)*NBA*nvirt*noccOut
      factorP = 0.0E0_realk
@@ -6298,17 +6289,14 @@ subroutine CalcEnergyCOSPairOcc(NBA,NBAmpi,nLaplace,nvirt,noccOut,Ctmp2,Calpha3,
         ETMP(1) = 0.0E0_realk
         !$acc end kernels
         call ls_ddot_acc(int(i8*NBA*NBAmpi,kind=8),WtmpPmat,1,WtmpQmat,1,ETMP,async_id,cublas_handle)
-        !$acc kernels present(ETMP)
-        ETMP2 = ETMP2 + 2.0E0_realk*ETMP(1)
+        !$acc kernels present(ETMP,EnergyCOS,laplaceW)
+        EnergyCOS = EnergyCOS + 2.0E0_realk*ETMP(1)*laplaceW(l)
         !$acc end kernels
      ELSE
         EnergyCOS = EnergyCOS + 2.0E0_realk*ddot(NBA*NBAmpi,WtmpPmat,1,WtmpQmat,1)*laplaceW(l)
      ENDIF
   enddo
-  IF(UseGPU)THEN
-     !$acc exit data delete(WtmpPmat,WtmpQmat,ETMP) copyout(ETMP2)
-     EnergyCOS = EnergyCOS + ETMP2
-  ENDIF
+  !$acc exit data delete(WtmpPmat,WtmpQmat,ETMP) if(UseGPU)
   IF(use_bg_buf)THEN
      call mem_pseudo_dealloc(WtmpQmat)
      call mem_pseudo_dealloc(WtmpPmat)
@@ -6434,7 +6422,7 @@ subroutine CalcEnergyCOSPairVirt(NBA,NBAmpi,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3
   logical,intent(in) :: use_bg_buf
   !
   integer :: I,l,alpha,beta,A,OF,OF2,OF2B,OF3,OF3B,M,N,K
-  real(realk) :: ETMP(1),ETMP2,factorP,factorQ
+  real(realk) :: ETMP(1),factorP,factorQ
   real(realk),pointer :: WtmpPmat(:),WtmpQmat(:)
   real(realk),external :: DDOT
 
@@ -6445,13 +6433,10 @@ subroutine CalcEnergyCOSPairVirt(NBA,NBAmpi,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3
      call mem_alloc(WtmpPmat,NBA*NBAmpi,'WtmpPmat')
      call mem_alloc(WtmpQmat,NBA*NBAmpi,'WtmpQmat')
   ENDIF
-  !$acc enter data create(WtmpPmat,WtmpQmat,ETMP,ETMP2) if(UseGPU)
+  !$acc enter data create(WtmpPmat,WtmpQmat,ETMP) if(UseGPU)
   M = NBA    !rows of Output Matrix
   N = NBAmpi !columns of Output Matrix
   K = nocc   !summation dimension
-  !$acc kernels present(ETMP2)
-  ETMP2 = 0.0E0_realk
-  !$acc end kernels
   do l=1,nLaplace  
      OF = (l-1)*NBA*nocc*nvirtOut
      factorP = 0.0E0_realk
@@ -6489,17 +6474,14 @@ subroutine CalcEnergyCOSPairVirt(NBA,NBAmpi,nLaplace,nvirtOut,nocc,Ctmp2,Calpha3
         ETMP(1) = 0.0E0_realk
         !$acc end kernels
         call ls_ddot_acc(int(i8*NBA*NBAmpi,kind=8),WtmpPmat,1,WtmpQmat,1,ETMP,async_id,cublas_handle)
-        !$acc kernels present(ETMP)
-        ETMP2 = ETMP2 + 2.0E0_realk*ETMP(1)
+        !$acc kernels present(ETMP,EnergyCOS,laplaceW)
+        EnergyCOS = EnergyCOS + 2.0E0_realk*ETMP(1)*laplaceW(l)
         !$acc end kernels
      ELSE
         EnergyCOS = EnergyCOS + 2.0E0_realk*ddot(NBA*NBAmpi,WtmpPmat,1,WtmpQmat,1)*laplaceW(l)
      ENDIF
-  enddo
-  IF(UseGPU)THEN
-     !$acc exit data delete(WtmpPmat,WtmpQmat,ETMP) copyout(ETMP2)
-     EnergyCOS = EnergyCOS + ETMP2
-  ENDIF
+  enddo  
+  !$acc exit data delete(WtmpPmat,WtmpQmat,ETMP) IF(UseGPU)
   IF(use_bg_buf)THEN
      call mem_pseudo_dealloc(WtmpQmat)
      call mem_pseudo_dealloc(WtmpPmat)
