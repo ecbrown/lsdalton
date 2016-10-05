@@ -181,7 +181,7 @@ contains
     ! timings are allocated and deallocated behind the curtains
     real(realk),pointer :: times_ccsd(:), times_pt(:), h(:), t2p(:,:,:,:), t1p(:,:)
     logical :: print_frags,abc,pair,get_mp2, use_bg,CalculateEnergy,DecTimeEvalCCSD
-    logical :: SpecialTreatmentNonOverlappingPairs,Do_OSRIMP2
+    logical :: SpecialTreatmentNonOverlappingPairs,Do_OSRIMP2,saveNAF
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
 
     integer :: ax, bx,ix, jx
@@ -299,11 +299,20 @@ contains
           call tensor_free(t2)
        else
           Do_OSRIMP2 = .FALSE.
+          saveNAF = DECinfo%NAF
           IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
-             IF(MyFragment%pairfrag.AND.MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
-                !Use opposite spin MP2 (coulomb only) contribution since the atomic fragments do 
-                !not overlap. 
-                Do_OSRIMP2 = .TRUE.                
+             IF(MyFragment%pairfrag)THEN
+                IF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
+                   !Use opposite spin MP2 (coulomb only) contribution since the atomic fragments do 
+                   !not overlap. 
+                   Do_OSRIMP2 = .TRUE.
+                   WRITE(DECinfo%output,'(4X,A)')'Due to very low Degree of Overlap OS-LT-RIMP2 activated'
+                ELSEIF(.NOT.MyFragment%PairEsti.AND.MyFragment%DegreeOfOverlap.LT.0.5E0_realk)THEN
+                   !Use NAF Natural Auxiliary Functions
+                   DECinfo%NAF = .true.
+                   WRITE(DECinfo%output,'(4X,A,F20.13)')'Due to low Degree of Overlap NAF activated Threshold=',&
+                        & DECinfo%NAFTHRESHOLD
+                ENDIF
              ENDIF
           ENDIF
           IF(Do_OSRIMP2)THEN
@@ -317,6 +326,7 @@ contains
              ! calculate also RIMP2 integrals
              call RIMP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt)
           ENDIF
+          DECinfo%NAF = saveNAF
        endif
 
        ! RIMP2-F12 Code

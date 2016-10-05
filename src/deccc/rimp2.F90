@@ -168,7 +168,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: use_bg_buf,PerformLaplace,TensorTiling3C
    integer(kind=ls_mpik)  :: request5,request6
-   real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,EnergySOS
+   real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,EnergySOS,factor
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nsize4,nbasisAux8
    integer(kind=long) :: nocc8,nvirt8,noccEOS8,nbasis8,nvirtEOS8,nocctot8
    integer(kind=long) :: SaveMaxMemoryUsage,noccOut8
@@ -467,8 +467,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !        call stats_globalmem(6)
       ENDIF
       IF(use_bg_buf)THEN
-         !        IF(DECinfo%MemDebugPrint)call printBGinfo()
-         !        IF(DECinfo%MemDebugPrint)print*,'BG: alloc EVocc etc. ',nsize
          IF(PerformLaplace)THEN
             call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
             call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
@@ -517,10 +515,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          call mem_alloc(ABdecomp,nbasisAux,nbasisAux,'RIMP2:ABdecomp')
       ENDIF
-      !     IF(DECinfo%MemDebugPrint)THEN
-      !        print*,'SLAVE After Allocation of EVocc etc. nsize=',nsize
-      !        call stats_globalmem(6)
-      !     ENDIF
    ENDIF
 
    noccOut = noccEOS
@@ -535,30 +529,18 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       !deallocated in fragment_energy.F90 line 663 (April 2015)
       if(first_order) then
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nvirt]   
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor blad(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
          call tensor_ainit(blad,dimvirt,bg=.TRUE.)
          dimvirt = [nvirt,noccEOS,noccEOS,nocctot]   
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor djik(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
          call tensor_ainit(djik,dimvirt,bg=.TRUE.)
       endif
       if (.not.DECinfo%DECNP) then
          !deallocated in fragment_energy.F90 line 677 (April 2015)
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nocc]    
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor tvirtEOS(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
          call tensor_ainit(tvirtEOS,dimvirt,bg=.TRUE.)
          dimvirt = [nvirtEOS,nocc,nvirtEOS,nocctot] 
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor gvirtEOS(',dimvirt(1)*dimvirt(2)*dimvirt(3)*dimvirt(4),')'
          call tensor_ainit(gvirtEOS,dimvirt,bg=.TRUE.)
       end if
-      IF(DECinfo%MemDebugPrint)call printBGinfo()
-      IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
       call tensor_ainit(toccEOS,dimocc,bg=.TRUE.)
-      IF(DECinfo%MemDebugPrint)call printBGinfo()
-      IF(DECinfo%MemDebugPrint)print*,'BG: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
       call tensor_ainit(goccEOS,dimocc,bg=.TRUE.)
    ENDIF
 
@@ -577,8 +559,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !        call stats_globalmem(6)
       ENDIF
       IF(use_bg_buf)THEN
-         !       IF(DECinfo%MemDebugPrint)call printBGinfo()
-         !       IF(DECinfo%MemDebugPrint)print*,'BG: alloc EVocc etc. ',nsize
          IF(PerformLaplace)THEN
             call mem_pseudo_alloc(TauVirt,nvirt8,nLaplace*i8)
             call mem_pseudo_alloc(TauOcc,nocc8,nLaplace*i8)
@@ -627,10 +607,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
          call mem_alloc(ABdecomp,nbasisAux,nbasisAux,'RIMP2:ABdecomp')
       ENDIF
-      !     IF(DECinfo%MemDebugPrint)THEN
-      !        print*,'MASTER After Allocation of EVocc etc. nsize=',nsize
-      !        call stats_globalmem(6)
-      !     ENDIF
    ENDIF
 
    CALL LSTIMER('DECRIMP2: INIT ',TS2,TE2,LUPRI,FORCEPRINT)
@@ -985,12 +961,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
               & CtmpTmpArray,Ctmp)
          
          IF(.NOT.use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc tensor toccEOS(',dimocc(1)*dimocc(2)*dimocc(3)*dimocc(4),')'
             call tensor_ainit(toccEOS,dimocc)
          ENDIF
          !toccEOS(a,i,b,j) = sum_l -w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
          
+         factor = 0.0E0_realk
          !$acc enter data create(toccEOS%p%p) if(UseGPU)
          do l=1,nLaplace               
             offsetO = 1 + (l-1)*NBA*nvirt*noccOut
@@ -1006,28 +981,16 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             !Ctmp(NBA,ALOC,ILOC)**T*Ctmp(NBA,BLOC,JLOC,l)
             M = nvirt*noccOut          !rows of Output Matrix
             N = nvirt*noccOut          !columns of Output Matrix
-            K = NBA                    !summation dimension
-            IF(l.EQ.1)THEN
-               IF(UseGPU)THEN
-                  call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
-                       & K,0.0E0_realk,toccEOS%p%p,M,&
-                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
-                       & async_id,cublas_handle)
-               ELSE
-                  call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,0.0E0_realk,&
-                       & toccEOS%p%p,M)
-               ENDIF
-            ELSE !add to toccEOS
-               IF(UseGPU)THEN
-                  call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
-                       & K,1.0E0_realk,toccEOS%p%p,M,&
-                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
-                       & async_id,cublas_handle)
-               ELSE
-                  call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,1.0E0_realk,&
-                       & toccEOS%p%p,M)
-               ENDIF
+            K = NBA                    !summation dimension            
+            IF(UseGPU)THEN
+               call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
+                    & K,factor,toccEOS%p%p,M,&
+                    & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                    & async_id,cublas_handle)
+            ELSE
+               call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,toccEOS%p%p,M)
             ENDIF
+            factor = 1.0E0_realk
          enddo
          !$acc exit data copyout(toccEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU)
          !        CALL LSTIMER('RIMP2: TampLaplaceOcc',TS4,TE4,LUPRI,FORCEPRINT)
@@ -1065,36 +1028,16 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
 #endif
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc toccBloc(',nsize4,')'
             call mem_pseudo_alloc(toccBloc,nsize4)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc toccBdiag(',nsize4,')'
             call mem_pseudo_alloc(toccBdiag,nsize4)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc toccaiJ(',nsize3,')'
             call mem_pseudo_alloc(toccAlocilocJ,nsize3)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc toccAi(',nsize2,')'
             call mem_pseudo_alloc(toccAiloc,nsize2)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc toccAI(',nsize1,')'
             call mem_pseudo_alloc(toccAI,nsize1)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc toccBloc(',nsize4,')'
             call mem_alloc(toccBloc,nsize4,'RIMP2:toccBloc')
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc toccBdiag(',nsize4,')'
             call mem_alloc(toccBdiag,nsize4,'RIMP2:toccBdiag')
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc toccaiJ(',nsize3,')'
             call mem_alloc(toccAlocilocJ,nsize3,'RIMP2:toccaiJ')
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc toccAi(',nsize2,')'
             call mem_alloc(toccAiloc,nsize2,'RIMP2:toccAi')
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc toccAI(',nsize1,')'
             call mem_alloc(toccAI,nsize1,'RIMP2:toccAI')
          ENDIF
 
@@ -1219,30 +1162,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          endif
 
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc toccAI(',size(toccAI),')'
             call mem_pseudo_dealloc(toccAI)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc toccAi(',size(toccAiloc),')'
             call mem_pseudo_dealloc(toccAiloc)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc toccaiJ(',size(toccAlocilocJ),')'
             call mem_pseudo_dealloc(toccAlocilocJ)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc toccBdiag(',size(toccBdiag),')'
             call mem_pseudo_dealloc(toccBdiag)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc toccAI(',size(toccAI),')'
             call mem_dealloc(toccAI)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc toccAi(',size(toccAiloc),')'
             call mem_dealloc(toccAiloc)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc toccaiJ(',size(toccAlocilocJ),')'
             call mem_dealloc(toccAlocilocJ)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc toccBdiag(',size(toccBdiag),')'
             call mem_dealloc(toccBdiag)
          ENDIF
 
@@ -1254,12 +1181,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call manual_1243_reordering_dp(dimVOOV,1.0E0_realk,toccBloc,0.0E0_realk,toccEOS%p%p)
 
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc toccBloc(',size(toccBloc),')'
             call mem_pseudo_dealloc(toccBloc)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc toccBloc(',size(toccBloc),')'
             call mem_dealloc(toccBloc)
          ENDIF
       ENDIF
@@ -1309,6 +1232,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 
             !tvirtEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
             !$acc enter data create(tvirtEOS%p%p) if(UseGPU)
+            factor = 0.0E0_realk
             do l=1,nLaplace               
                offsetO = 1 + (l-1)*NBA*nvirtOut*nocc
                offsetO2 = l*NBA*nvirtOut*nocc
@@ -1325,27 +1249,15 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                M = nvirtOut*nocc          !rows of Output Matrix
                N = nvirtOut*nocc          !columns of Output Matrix
                K = NBA                    !summation dimension
-               IF(l.EQ.1)THEN
-                  IF(UseGPU)THEN
-                     call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
-                          & K,0.0E0_realk,tvirtEOS%p%p,M,&
-                          & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
-                          & async_id,cublas_handle)
-                  ELSE
-                     call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,0.0E0_realk,&
-                          & tvirtEOS%p%p,M)
-                  ENDIF
-               ELSE !add to toccEOS
-                  IF(UseGPU)THEN
-                     call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
-                          & K,1.0E0_realk,tvirtEOS%p%p,M,&
-                          & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
-                          & async_id,cublas_handle)
-                  ELSE
-                     call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,1.0E0_realk,&
-                          & tvirtEOS%p%p,M)
-                  ENDIF
+               IF(UseGPU)THEN
+                  call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
+                       & K,factor,tvirtEOS%p%p,M,&
+                       & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                       & async_id,cublas_handle)
+               ELSE
+                  call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,tvirtEOS%p%p,M)
                ENDIF
+               factor = 1.0E0_realk
             enddo
             !$acc exit data copyout(tvirtEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU)
             !           CALL LSTIMER('RIMP2: TampLaplaceVirt',TS4,TE4,LUPRI,FORCEPRINT)
@@ -1381,36 +1293,16 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
 #endif
             
             IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc tvirtabij(',nsize4,')'
                call mem_pseudo_alloc(tvirt4,nsize4)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc tvirtabiJ(',nsize4,')'
                call mem_pseudo_alloc(tvirt3,nsize4)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc tvirtabI(',nsize3,')'
                call mem_pseudo_alloc(tvirt2,nsize3)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc tvirtAb(',nsize2,')'
                call mem_pseudo_alloc(tvirtAbloc,nsize2)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc tvirtAB(',nsize1,')'
                call mem_pseudo_alloc(tvirtAB,nsize1)
             ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc tvirtabij(',nsize4,')'
                call mem_alloc(tvirt4,nsize4,'RIMP2:tvirtabij4')
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc tvirtabiJ(',nsize4,')'
                call mem_alloc(tvirt3,nsize4,'RIMP2:tvirtabiJ')
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc tvirtabI(',nsize3,')'
                call mem_alloc(tvirt2,nsize3,'RIMP2:tvirtabI')
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc tvirtAb(',nsize2,')'
                call mem_alloc(tvirtAbloc,nsize2,'RIMP2:tvirtAbloc')
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc tvirtAB(',nsize1,')'
                call mem_alloc(tvirtAB,nsize1,'RIMP2:tvirtAB')
             ENDIF
 
@@ -1533,30 +1425,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             endif
 
             IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tvirtAB(',size(tvirtAB),')'
                call mem_pseudo_dealloc(tvirtAB)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tvirtAb(',size(tvirtAbloc),')'
                call mem_pseudo_dealloc(tvirtAbloc)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tvirt2(',size(tvirt2),')'
                call mem_pseudo_dealloc(tvirt2)
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tvirt3(',size(tvirt3),')'
                call mem_pseudo_dealloc(tvirt3)
             ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc tvirtAB(',size(tvirtAB),')'
                call mem_dealloc(tvirtAB)
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc tvirtAb(',size(tvirtAbloc),')'
                call mem_dealloc(tvirtAbloc)
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc tvirt2(',size(tvirt2),')'
                call mem_dealloc(tvirt2)
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc tvirt3(',size(tvirt3),')'
                call mem_dealloc(tvirt3)
             ENDIF
 
@@ -1567,12 +1443,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call manual_1324_reordering_dp(dimVVOO,1.0E0_realk,tvirt4,0.0E0_realk,tvirtEOS%p%p)
             
             IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tvirt4(',size(tvirt4),')'
                call mem_pseudo_dealloc(tvirt4)
             ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc tvirt4(',size(tvirt4),')'
                call mem_dealloc(tvirt4)
             ENDIF
          ENDIF
@@ -1594,18 +1466,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       !     CALL LSTIMER('START ',TS3,TE3,LUPRI,FORCEPRINT)
       nsize = nba*nvirt*noccOut
       IF(use_bg_buf)THEN
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize,')'
          call mem_pseudo_alloc(Calpha2,nsize)
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha3(',nsize,')'
          call mem_pseudo_alloc(Calpha3,nsize)
       ELSE
-         IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-         IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize,')'
          call mem_alloc(Calpha2,nsize,'RIMP2:Calha2')
-         IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-         IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha3(',nsize,')'
          call mem_alloc(Calpha3,nsize,'RIMP2:Calha3')
       ENDIF
 
@@ -1681,18 +1545,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
 
       IF(use_bg_buf)THEN
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha3(',size(Calpha3),')'
          call mem_pseudo_dealloc(Calpha3)
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha2(',size(Calpha2),')'
          call mem_pseudo_dealloc(Calpha2)
       ELSE
-         IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-         IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha3(',size(Calpha3),')'
          call mem_dealloc(Calpha3)
-         IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-         IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha2(',size(Calpha2),')'
          call mem_dealloc(Calpha2)
       ENDIF
       !     CALL LSTIMER('RIMP2: goccEOS',TS3,TE3,LUPRI,FORCEPRINT)
@@ -1712,18 +1568,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          nsize = nba*nvirtOut*nocctot
          nsize2 = nba*nvirtOut*nocctot
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha3(',nsize,')'
             call mem_pseudo_alloc(Calpha3,nsize)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize2,')'
             call mem_pseudo_alloc(Calpha2,nsize2)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha3(',nsize,')'
             call mem_alloc(Calpha3,nsize,'RIMP2:Calha3C')
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize2,')'
             call mem_alloc(Calpha2,nsize2,'RIMP2:Calha2B')
          ENDIF
 
@@ -1789,12 +1637,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          IF(fc)THEN
             nsize4 = nba*nvirtOut*nocctot
             IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha4(',nsize4,')'
                call mem_pseudo_alloc(Calpha4,nsize4)
             ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha4(',nsize4,')'
                call mem_alloc(Calpha4,nsize4,'RIMP2:Calha4B')
             ENDIF
 
@@ -1821,12 +1665,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             ENDIF
 
             IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha4(',size(Calpha4),')'
                call mem_pseudo_dealloc(Calpha4)
             ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha4(',size(Calpha4),')'
                call mem_dealloc(Calpha4)
             ENDIF
          ELSE
@@ -1871,28 +1711,16 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          ENDIF
 
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha2(',size(Calpha2),')'
             call mem_pseudo_dealloc(Calpha2)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha3(',size(Calpha3),')'
             call mem_pseudo_dealloc(Calpha3)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha2(',size(Calpha2),')'
             call mem_dealloc(Calpha2)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha3(',size(Calpha3),')'
             call mem_dealloc(Calpha3)
          ENDIF
          IF(.NOT.first_order)THEN
             IF(use_bg_buf)THEN
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha(',size(Calpha),')'
                call mem_pseudo_dealloc(Calpha)
             ELSE
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha(',size(Calpha),')'
                call mem_dealloc(Calpha)
             ENDIF
          ENDIF   
@@ -1907,12 +1735,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          if (NBA > 0) then
             !$acc exit data delete(Calpha) if(UseGPU)
             if(use_bg_buf)then
-               IF(DECinfo%MemDebugPrint)call printBGinfo()
-               IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha(',size(Calpha),')'
                call mem_pseudo_dealloc(Calpha)
             else
-               IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-               IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha(',size(Calpha),')'
                call mem_dealloc(Calpha)
             endif
          endif
@@ -1943,18 +1767,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       end if
       call time_start_phase(PHASE_WORK)
       if (.not. Master) then
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tensor goccEOS'
          call tensor_free(goccEOS)
-         IF(DECinfo%MemDebugPrint)call printBGinfo()
-         IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tensor toccEOS'
          call tensor_free(toccEOS)
          if (.not. DECinfo%DECNP) then
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tensor gvirtEOS'
             call tensor_free(gvirtEOS)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc tensor tvirtEOS'
             call tensor_free(tvirtEOS)
          end if
       endif
@@ -1972,18 +1788,10 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          nsize2 = nba*MAX(nvirt8*noccEOS8,nocctot8*nocctot8)
          nsize3 = nba*MAX(nvirt8*noccEOS8,nocc8*nocctot8)
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize2,')'
             call mem_pseudo_alloc(Calpha2,nsize2)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha3(',nsize3,')'
             call mem_pseudo_alloc(Calpha3,nsize3)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize2,')'
             call mem_alloc(Calpha2,nsize2,'RIMP2:Calha2D')
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha3(',nsize3,')'
             call mem_alloc(Calpha3,nsize3,'RIMP2:Calha3D')
          ENDIF
 
@@ -2043,24 +1851,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%p%p,M)
          endif
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc CalphaOcc(',size(CalphaOcc),')'
             call mem_pseudo_dealloc(CalphaOcc)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha3(',size(Calpha3),')'
             call mem_pseudo_dealloc(Calpha3)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha2(',size(Calpha2),')'
             call mem_pseudo_dealloc(Calpha2)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc CalphaOcc(',size(CalphaOcc),')'
             call mem_dealloc(CalphaOcc)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha3(',size(Calpha3),')'
             call mem_dealloc(Calpha3)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha2(',size(Calpha2),')'
             call mem_dealloc(Calpha2)
          ENDIF
          !        CALL LSTIMER('RIMP2: djik',TS3,TE3,LUPRI,FORCEPRINT)
@@ -2079,23 +1875,15 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !        CALL LSTIMER('START ',TS3,TE3,LUPRI,FORCEPRINT)
          nsize = nba*nvirt*MAX(nocc,nvirt)
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',nsize,')'
             call mem_pseudo_alloc(Calpha2,nsize)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize,')'
             call mem_alloc(Calpha2,nsize,'RIMP2:Calha2E')
          ENDIF
          !(alphaAux,nvirtEOS,noccAOS) = (alphaAux;nvirt,noccAOS)*Uvirt(nvirt,nvirtEOS)
          nsize = nba*nvirtEOS*nocc
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha3(',nsize,')'
             call mem_pseudo_alloc(Calpha3,nsize)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha3(',nsize,')'
             call mem_alloc(Calpha3,nsize,'RIMP2:Calha3E')
          ENDIF
          !$acc enter data create(Calpha2,Calpha3) if(useGPU)
@@ -2154,30 +1942,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaVV,K,0.0E0_realk,blad%p%p,M)
          endif
          IF(use_bg_buf)THEN
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc CalphaVV(',size(CalphaVV),')'
             call mem_pseudo_dealloc(CalphaVV)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha3(',size(Calpha3),')'
             call mem_pseudo_dealloc(Calpha3)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha2(',size(Calpha2),')'
             call mem_pseudo_dealloc(Calpha2)
-            IF(DECinfo%MemDebugPrint)call printBGinfo()
-            IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha(',size(Calpha),')'
             call mem_pseudo_dealloc(Calpha)
          ELSE
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc CalphaVV(',size(CalphaVV),')'
             call mem_dealloc(CalphaVV)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha3(',size(Calpha3),')'
             call mem_dealloc(Calpha3)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha2(',size(Calpha2),')'
             call mem_dealloc(Calpha2)
-            IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-            IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha(',size(Calpha),')'
             call mem_dealloc(Calpha)
          ENDIF
          !        CALL LSTIMER('RIMP2: blad',TS3,TE3,LUPRI,FORCEPRINT)
@@ -2216,11 +1988,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    ENDIF
 
    IF(use_bg_buf)THEN
-      IF(DECinfo%MemDebugPrint)call printBGinfo()
-      IF(DECinfo%MemDebugPrint)print*,'BG: dealloc ABdecomp(',size(ABdecomp),')'
       call mem_pseudo_dealloc(ABdecomp) 
-      IF(DECinfo%MemDebugPrint)call printBGinfo()
-      IF(DECinfo%MemDebugPrint)print*,'BG: Before dealloc Evocc etc'
       !Order is important
       IF(first_order)THEN
          call mem_pseudo_dealloc(CoccTmp) 
@@ -2245,11 +2013,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call mem_pseudo_dealloc(TauVirt)
       ENDIF
    ELSE
-      IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-      IF(DECinfo%MemDebugPrint)print*,'STD: dealloc ABdecomp(',size(ABdecomp),')'
       call mem_dealloc(ABdecomp) 
-      IF(DECinfo%MemDebugPrint)print*,'STD: Before dealloc EVocc etc'
-      IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
       !Order is not important
       IF(PerformLaplace)THEN
          call mem_dealloc(TauVirt)
@@ -2271,8 +2035,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call mem_dealloc(UoccallT) 
          call mem_dealloc(CDIAGoccALL) 
       endif
-      IF(DECinfo%MemDebugPrint)print*,'STD: After dealloc EVocc etc'
-      IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
    ENDIF
 
 #ifdef VAR_CUBLAS

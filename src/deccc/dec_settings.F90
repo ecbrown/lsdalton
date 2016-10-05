@@ -1528,6 +1528,24 @@ contains
        endif
     endif
 
+    if(DECinfo%NAFthreshold.LT.0) then
+       !NAF threshold not chosen 
+       IF(DECinfo%FOT.GE.0.9999999999E-3_realk)THEN
+          !FOT = 1.000000E-3 or higher 
+          DECinfo%NAFthreshold = 1.0E-2_realk
+       ELSEIF(DECinfo%FOT.GE.0.9999999999E-4_realk)THEN
+          !DEFAULT 
+          !FOT = 1.000000E-4 to 9.999E-4
+          DECinfo%NAFthreshold = 1.0E-3_realk
+       ELSEIF(DECinfo%FOT.GE.0.9999999999E-5_realk)THEN
+          !FOT = 1.000000E-5 to 9.999E-5
+          DECinfo%NAFthreshold = 1.0E-4_realk
+       ELSE
+          !FOT = below 1.0000E-5
+          DECinfo%NAFthreshold = 1.0E-5_realk
+       ENDIF
+    endif
+
     ! Never use gradient and density at the same time (density is a subset of gradient)
     if(DECinfo%density .and. DECinfo%gradient) then
        call lsquit('Density and gradient cannot both be turned on at the same time! &

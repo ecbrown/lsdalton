@@ -2027,7 +2027,7 @@ CONTAINS
     !  RIMP2 settings defauls
     DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
-    DECinfo%NAFthreshold             = 1e-6_realk !modified according to FOT
+    DECinfo%NAFthreshold             = -1.0e0_realk
     DECinfo%RIMPSubGroupSize         = 0
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.
