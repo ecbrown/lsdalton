@@ -436,7 +436,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call mem_alloc(lmom,nexc,3) ! left moments
          call get_ccs_transition_moments(nb,no,nv,nexc,x1f,mb1f,exc,Co,Cv,rmom,lmom,lsit)
 
-         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom)
+         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
          ! free stuff
          ! ----------

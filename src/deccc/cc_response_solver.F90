@@ -2090,7 +2090,7 @@ contains
       ! The CCS file needs to have a different name not to be overwritten
       ! in the first lofex iteration as it is needed to generate the 
       ! orbital space (NTLMO) and starting vector for each new state.
-      if (ccmodel==MODEL_CCS) then
+      if ((ccmodel==MODEL_CCS).and.(DECinfo%full_molecular_cc)) then
          filename = "ccs_rsp_eigenvecs_ao.restart"
       else
          filename = "cc_rsp_eigenvecs_ao.restart"

@@ -572,6 +572,11 @@ contains
      ! -----------------------------------------------------
      if (use_ccs) then
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
+
+        if (DECinfo%ccresp%spectrum) then
+           ! setup oscillator strength from full CCS in lofex_data from file
+           call lofex_setup_ccs_full_strength(lofex_data)
+        end if
      end if
 
      if (.not.DECinfo%lofex%track_roots) then
@@ -760,7 +765,7 @@ contains
         DECinfo%use_singles=.true. 
         DECinfo%ccmodel = MODEL_CCS
         DECinfo%ccmultipliers = .false.
-        DECinfo%ccresp%spectrum = .false.
+        if (.not. DECinfo%lofex%add_ccs_contrib) DECinfo%ccresp%spectrum = .false.
         DECinfo%ccresp%save_vectors = .false.
         DECinfo%lofex%save_ao_vectors = .true.
 

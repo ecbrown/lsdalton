@@ -1058,6 +1058,9 @@ contains
           call find_model_number_from_input(myword,DECinfo%lofex%xos_opt_model)
        case('.PROJECTION_THRES') 
           read(input,*) DECinfo%lofex%proj_thres
+       case('.ADD_CCS_CONTRIB') 
+           DECinfo%lofex%add_ccs_contrib = .true.
+           DECinfo%lofex%use_ccs = .true.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1877,6 +1880,7 @@ contains
     write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
     write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
+    write(lupri,*) 'lofex%add_ccs_contrib',  DECinfo%lofex%add_ccs_contrib
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots

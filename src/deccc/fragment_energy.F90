@@ -4662,7 +4662,8 @@ end subroutine AddF12CcouplingCorrection
      !> Main LoFEx fragment
      type(decfrag) :: fragment
      logical :: full_mol, do_last_spectrum
-     integer :: funit, iexc, lofit, save_ccmodel
+     integer :: funit, iexc, lofit, save_ccmodel, save_ccmodel2
+     real(realk) :: ccs_exc_xos, ccs_osc_xos
      character(40) :: filename
 
 
@@ -4832,6 +4833,16 @@ end subroutine AddF12CcouplingCorrection
 
         ! Solve amplitudes and eigenvalue equation for fragment
         ! -----------------------------------------------------
+        if (DECinfo%lofex%add_ccs_contrib) then
+           ! first get CCS values
+           save_ccmodel2 = fragment%ccmodel
+           fragment%ccmodel = MODEL_CCS
+           call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
+           fragment%ccmodel = save_ccmodel2
+           ccs_exc_xos = lofex_data%excit(iexc)
+           if (DECinfo%ccresp%spectrum) ccs_osc_xos = lofex_data%osc_str(iexc)
+
+        end if
         call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
         if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
            call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
@@ -4892,6 +4903,21 @@ end subroutine AddF12CcouplingCorrection
            lofex_data%oldx = lofex_data%excit(iexc)
         end if
 
+        if (DECinfo%lofex%add_ccs_contrib) then
+           ! some printings now
+           write(output,'(/x,a,F10.6)') "CCS_ADD: Target model energy in XOS = ",lofex_data%excit(iexc) 
+           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in XOS    = ",ccs_exc_xos
+           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in full   = ",lofex_data%exc_guess(iexc)
+           write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected excitation energ = ", &
+              & lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
+           if (DECinfo%ccresp%spectrum) then
+              write(output,'(/x,a,F10.6)') "CCS_ADD: Target model strength in XOS = ",lofex_data%osc_str(iexc) 
+              write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in XOS    = ",ccs_osc_xos
+              write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in full   = ",lofex_data%osc_guess(iexc)
+              write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected oscillat. strength = ", &
+                 & lofex_data%osc_guess(iexc) + (lofex_data%osc_str(iexc) - ccs_osc_xos)
+           end if
+        end if
 
         ! check if the full molecule was included
         ! ---------------------------------------

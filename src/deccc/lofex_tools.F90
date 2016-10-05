@@ -48,6 +48,7 @@ module lofex_tools
    public :: lofex_set_orbital_space2
    public :: lofex_write_singles_amplitudes
    public :: lofex_driver_mpi
+   public :: lofex_setup_ccs_full_strength
 
    private
 
@@ -81,6 +82,7 @@ subroutine setup_lofex_data(lofex_data)
    call mem_alloc(lofex_data%conv,n) ! convergence status of all states
    call mem_alloc(lofex_data%excit,n) ! excitation energy for all states at target level
    call mem_alloc(lofex_data%exc_guess,n) ! excitation energy for all states at start guess level
+   call mem_alloc(lofex_data%osc_guess,n) ! oscillator strength for all states at start guess level
    call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
    call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
 
@@ -101,6 +103,7 @@ subroutine setup_lofex_data(lofex_data)
       lofex_data%last_step_done(i) = .false.
       lofex_data%excit(i) = 0.0_realk
       lofex_data%exc_guess(i) = 0.0_realk
+      lofex_data%osc_guess(i) = 0.0_realk
       lofex_data%osc_str(i) = 0.0_realk
       lofex_data%overlap(i) = 0.0_realk
       lofex_data%iter(i) = 0
@@ -132,6 +135,7 @@ subroutine free_lofex_data(lofex_data)
    call mem_dealloc(lofex_data%last_step_done) 
    call mem_dealloc(lofex_data%excit) 
    call mem_dealloc(lofex_data%exc_guess) 
+   call mem_dealloc(lofex_data%osc_guess) 
    call mem_dealloc(lofex_data%osc_str) 
    call mem_dealloc(lofex_data%overlap) 
    call mem_dealloc(lofex_data%iter) 
@@ -171,6 +175,7 @@ subroutine write_lofex_data(lofex_data)
       write(funit) lofex_data%last_step_done(i)
       write(funit) lofex_data%excit(i)
       write(funit) lofex_data%exc_guess(i)
+      write(funit) lofex_data%osc_guess(i)
       write(funit) lofex_data%osc_str(i)
       write(funit) lofex_data%overlap(i)
       write(funit) int(lofex_data%iter(i), kind=long)
@@ -222,6 +227,7 @@ subroutine read_lofex_data(lofex_data)
          read(funit) lofex_data%last_step_done(i)
          read(funit) lofex_data%excit(i)
          read(funit) lofex_data%exc_guess(i)
+         read(funit) lofex_data%osc_guess(i)
          read(funit) lofex_data%osc_str(i)
          read(funit) lofex_data%overlap(i)
          call read_64bit_to_int(funit,lofex_data%iter(i))
@@ -270,6 +276,35 @@ subroutine lofex_update_wall_time(lofex_data)
 
 end subroutine lofex_update_wall_time
 
+
+subroutine lofex_setup_ccs_full_strength(lofex_data)
+   implicit none
+   type(lofex_item), intent(inout) :: lofex_data
+   integer :: funit, i, ii, nexc
+   character(40) :: filename
+   logical :: file_exists
+
+   funit = -1
+   filename = "oscillator_strengths.ccs"
+   inquire(file=filename,exist=file_exists)
+
+   if (file_exists) then
+      call lsopen(funit,filename,'unknown','unformatted')
+
+      rewind(funit)
+      call read_64bit_to_int(funit,nexc)
+      do i=1,nexc
+         call read_64bit_to_int(funit,ii)
+         if (ii/=i) call lsquit("problem in lofex_setup_ccs_full_strength",DECinfo%output)
+         read(funit) lofex_data%osc_guess(i)
+      end do
+      call lsclose(funit,'DELETE')
+
+   else
+      call lsquit("problem in lofex_setup_ccs_full_strength 2",DECinfo%output)
+   end if
+
+end subroutine lofex_setup_ccs_full_strength
 
 !> \brief:  Read TDSCF excitation vectors from disk in AO basis,
 !           transform to MO basis and put on disk for starting guess.

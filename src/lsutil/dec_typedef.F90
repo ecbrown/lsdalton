@@ -161,6 +161,8 @@ module dec_typedef_module
      real(realk) :: list_step
      !> Use CCS information to generate NTOs (default is to use TDHF)
      logical :: use_ccs
+     !> Add CCS contribution from outside the XOS (dirty)
+     logical :: add_ccs_contrib
      !> Plot NTOs generated
      logical :: plot_ntos
      !> number of macroiteration in lofex
@@ -1707,6 +1709,7 @@ module dec_typedef_module
      logical, pointer :: last_step_done(:)
      real(realk), pointer :: excit(:)
      real(realk), pointer :: exc_guess(:)
+     real(realk), pointer :: osc_guess(:)
      real(realk), pointer :: osc_str(:)
      real(realk), pointer :: overlap(:)
   end type lofex_item
@@ -1802,6 +1805,7 @@ CONTAINS
     DECinfo%lofex%list_thres = 10.0_realk
     DECinfo%lofex%list_step = 5.0_realk
     DECinfo%lofex%use_ccs = .false.
+    DECinfo%lofex%add_ccs_contrib = .false.
     DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .false.

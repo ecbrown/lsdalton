@@ -21,6 +21,7 @@ module cc_tools_module
    use reorder_frontend_module
    use tensor_interface_module
    use gpu_interfaces
+   use files
 #ifdef VAR_OPENACC
    use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
 #endif
@@ -77,8 +78,9 @@ contains
       type(lofex_item), intent(inout), optional :: lofex_data
 
       real(realk) :: strength(nexc,3), osc
-      integer :: i, j
+      integer :: i, j, funit
       logical :: prt
+      character(40) :: filename
 
       prt = (DECinfo%PL>0)
       prt = .true. !temp
@@ -160,6 +162,46 @@ contains
       case default
          ! no strength defined
       end select
+
+      ! hacky stuff :/
+      if (DECinfo%lofex%add_ccs_contrib .and. DECinfo%ccmodel==MODEL_CCS .and. DECinfo%full_molecular_cc) then
+         ! We should be in here only when performing the full CCS calculation to get the starting guess
+         ! before a lofex calculation is done at a higher level (eg CC2 or CCSD).
+         ! to evaluate long-range corrections, the osc-str on the full system is saved to file 
+         ! and hopefully deleted later on.
+
+         funit = -1
+         filename = "oscillator_strengths.ccs"
+         call lsopen(funit,filename,'unknown','unformatted')
+
+         rewind(funit)
+         write(funit) int(nexc, kind=long)
+         select case(DECinfo%ccresp%Oper)
+         case('DIPLEN ')
+            do i=1,nexc
+               osc = 0.0_realk
+               do j=1,3
+                  osc = osc + strength(i,j)
+               end do
+               osc = 2.0_realk*excit(i)*osc/3.0_realk
+               write(funit) int(i, kind=long), osc
+            end do
+         case('DIPVEL ')
+            do i=1,nexc
+               osc = 0.0_realk
+               do j=1,3
+                  osc = osc + strength(i,j)
+               end do
+               osc = 2.0_realk*osc/(3.0_realk*excit(i))
+               write(funit) int(i, kind=long), osc
+            end do
+         case default
+            call lsquit("This is bad!!!", DECinfo%output)
+         end select
+         call lsclose(funit,'KEEP')
+      end if
+
+
  
    end subroutine print_spectrum_info
 
