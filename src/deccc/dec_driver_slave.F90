@@ -693,7 +693,7 @@ contains
     !> CC model 
     integer,intent(in) :: ccmodel
     logical :: dividegroup
-    real(realk) :: rifactor
+    real(realk) :: rifactor,mem
 
     ! Divide local group into two smaller groups if:
     ! number of tasks < (#nodes in local group)*(magic factor)
@@ -712,13 +712,27 @@ contains
 
     dividegroup = .false.
     WHichModel: if(ccmodel==MODEL_RIMP2) then 
-
        ! RIMP2
-       rifactor = real(no)*real(nv)/real(DECinfo%RIMPIsplit)
-       if(real(infpar%lg_nodtot) > rifactor ) then
-          dividegroup=.true.
-       end if
-
+       !ntasks is set equal to N_aux
+       !Determine memory per node for Calpha + (alpha|ai) + (alpha|beta)
+       Mem = 2*real(no)*real(nv)*ntasks+real(ntasks)*ntasks
+       IF(Mem.GT.1.250E8_realk)THEN
+          print*,'memory req. greater then 10 GB per node'
+          !memory req. greater then 10 GB per node -> nodivide
+       ELSE
+          !memory less then 10 GB per node 
+          IF(Mem.LT.2.50E8_realk)THEN
+             !less then 2 GB pr node -> divide
+             print*,'memory less then 2 GB per node => divide to have bigger chunk'
+             dividegroup=.true.
+          ELSE
+             print*,'memory greater then 2 GB per node: use criteria'
+             rifactor = real(no)*real(nv)/real(DECinfo%RIMPIsplit)
+             if(real(infpar%lg_nodtot) > rifactor ) then
+                dividegroup=.true.
+             end if
+          ENDIF
+       ENDIF
     else
 
        ! Not RIMP2
@@ -774,7 +788,9 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
   if(MyFragment%ccmodel==MODEL_MP2) then ! MP2
      call get_optimal_batch_sizes_for_mp2_integrals(MyFragment,DECinfo%first_order,bat,.false.,.false.,memoryneeded)
   elseif(MyFragment%ccmodel==MODEL_RIMP2) then ! RIMP2
-     !do nothing ntasks is not used anyway
+     !set ntasks equal to N_aux
+     ntasks = MyFragment%nauxbasis
+!     print*,'set taks equal to N_aux  ',MyFragment%nauxbasis
      ccsdtasks = .FALSE.
   elseif(MyFragment%ccmodel==MODEL_SOSRIMP2) then ! SOS-RIMP2
      !do nothing ntasks is not used anyway

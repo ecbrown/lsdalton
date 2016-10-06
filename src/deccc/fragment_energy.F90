@@ -302,16 +302,29 @@ contains
           saveNAF = DECinfo%NAF
           IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
              IF(MyFragment%pairfrag)THEN
-                IF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
-                   !Use opposite spin MP2 (coulomb only) contribution since the atomic fragments do 
-                   !not overlap. 
-                   Do_OSRIMP2 = .TRUE.
-                   WRITE(DECinfo%output,'(4X,A)')'Due to very low Degree of Overlap OS-LT-RIMP2 activated'
-                ELSEIF(.NOT.MyFragment%PairEsti.AND.MyFragment%DegreeOfOverlap.LT.0.5E0_realk)THEN
-                   !Use NAF Natural Auxiliary Functions
-                   DECinfo%NAF = .true.
-                   WRITE(DECinfo%output,'(4X,A,F20.13)')'Due to low Degree of Overlap NAF activated Threshold=',&
-                        & DECinfo%NAFTHRESHOLD
+                IF(MyFragment%PairEsti)THEN
+                   !Pair Estimates
+                   IF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
+                      Do_OSRIMP2 = .TRUE.
+                      WRITE(DECinfo%output,'(4X,A)')'Due to very low Degree of Overlap OS-LT-RIMP2 activated'
+                   ELSEIF(MyFragment%pairdist.GT.DECinfo%PAIRESTIOSMP2DIST)THEN
+                      Do_OSRIMP2 = .TRUE.
+                      WRITE(DECinfo%output,'(4X,A,F10.3)')'Activate OS-LT-RIMP2 due to a Rpq distance greater than ',&
+                           & DECinfo%PAIRESTIOSMP2DIST 
+                   ENDIF
+                ELSE
+                   !Normal Pair Fragments
+                   IF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
+                      !Use opposite spin MP2 (coulomb only) contribution since the atomic fragments do 
+                      !not overlap. 
+                      Do_OSRIMP2 = .TRUE.
+                      WRITE(DECinfo%output,'(4X,A)')'Due to very low Degree of Overlap OS-LT-RIMP2 activated'
+                   ELSEIF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSNAFTHR)THEN
+                      !Use NAF Natural Auxiliary Functions
+                      DECinfo%NAF = .true.
+                      WRITE(DECinfo%output,'(4X,A,F20.13)')'Due to low Degree of Overlap NAF activated with Threshold=',&
+                           & DECinfo%NAFTHRESHOLD
+                   ENDIF
                 ENDIF
              ENDIF
           ENDIF
@@ -4379,7 +4392,7 @@ end subroutine AddF12CcouplingCorrection
           !Modified SOS-RI-MP2 energy used to better target the ccmodel
           !SOS-RI-MP2 correlation energy is in general bigger 
           !and therefore giver bigger fragments
-          Eocc = 0.5E0_realk*energies(FRAGMODEL_OCCSOSRIMP2)
+          Eocc = DECinfo%SOSRIMP2FRAGOPTFACTOR*energies(FRAGMODEL_OCCSOSRIMP2)
        ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
@@ -4442,7 +4455,7 @@ end subroutine AddF12CcouplingCorrection
           !Modified SOS-RI-MP2 energy used to better target the ccmodel
           !SOS-RI-MP2 correlation energy is in general bigger 
           !and therefore giver bigger fragments
-          Evirt = 0.5E0_realk*energies(FRAGMODEL_VIRTSOSRIMP2)
+          Evirt = DECinfo%SOSRIMP2FRAGOPTFACTOR*energies(FRAGMODEL_VIRTSOSRIMP2)
        ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
@@ -4506,7 +4519,7 @@ end subroutine AddF12CcouplingCorrection
           !Modified SOS-RI-MP2 energy used to better target the ccmodel
           !SOS-RI-MP2 correlation energy is in general bigger 
           !and therefore giver bigger fragments
-          Elag = 0.5E0_realk*energies(FRAGMODEL_OCCSOSRIMP2)
+          Elag = DECinfo%SOSRIMP2FRAGOPTFACTOR*energies(FRAGMODEL_OCCSOSRIMP2)
        ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2

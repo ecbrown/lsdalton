@@ -2694,8 +2694,9 @@ subroutine SOSRIMP2_energy(MyFragment)
    ENDIF
       
    EnergySOS = -2.0E0_realk*EnergySOS
-   write(decinfo%output,*)'Occ EnergySOS',EnergySOS
-
+   if(DECinfo%PL>0) THEN
+      write(decinfo%output,*)'Occ EnergySOS',EnergySOS
+   endif
    !cos denotes the component of the opposite-spin energy contribution
    IF(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)THEN
       !This does not really make sense. 

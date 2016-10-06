@@ -2712,6 +2712,7 @@ contains
     call ls_mpi_buffer(DECitem%AtomicExtent,Master)
     call ls_mpi_buffer(DECitem%AuxReduction,Master)
     call ls_mpi_buffer(DECitem%AuxReductionThresh,Master)
+    call ls_mpi_buffer(DECitem%SOSRIMP2FRAGOPTFACTOR,Master)
     call ls_mpi_buffer(DECitem%MPMP2,Master)
     !RIMP2 settings
     call ls_mpi_buffer(DECitem%FullAuxAtomicExtent,Master)
@@ -2797,6 +2798,8 @@ contains
     call ls_mpi_buffer(DECitem%pairestimateignore,Master)
     call ls_mpi_buffer(DECitem%NONOVERLAPPINGPAIRS,Master)
     call ls_mpi_buffer(DECitem%NONOVERLAPPINGPAIRSTHR,Master)
+    call ls_mpi_buffer(DECitem%NONOVERLAPPINGPAIRSNAFTHR,Master)
+    call ls_mpi_buffer(DECitem%PAIRESTIOSMP2DIST,Master)
     call ls_mpi_buffer(DECitem%pair_distance_threshold,Master)
     call ls_mpi_buffer(DECitem%PairMinDist,Master)
     call ls_mpi_buffer(DECitem%checkpairs,Master)

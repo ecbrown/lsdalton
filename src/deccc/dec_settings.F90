@@ -517,6 +517,12 @@ contains
           ! DECinfo%AuxReductionThresh=0.1 the actual threshold used in 
           ! the code is DECinfo%FOT*0.1 = 1e-5 (for FOT=1e-4) 
           read(input,*) DECinfo%AuxReductionThresh
+       case('.SOSRIMP2FRAGOPTFACTOR') 
+          ! When using DEC-SOS-RIMP2 for fragment optimization
+          ! The energy used in the fragment optimization 
+          ! is SOSRIMP2FRAGOPTFACTOR*Energy_SOSRIMP2
+          ! (default is 0.5) 
+          read(input,*) DECinfo%SOSRIMP2FRAGOPTFACTOR
        case('.NOOCCREDUCTION') 
           ! Do not reduce occupied space in fragment reduction
           DECinfo%NoOccReduction=.true.
@@ -743,7 +749,18 @@ contains
           DECinfo%NONOVERLAPPINGPAIRS = .true.
           DECinfo%RIMP2_Laplace =.true.
        case('.NONOVERLAPPINGPAIRSTHR');
+          !Degree of overlap at which pairs are treated using OS-MP2
+          !Requires .NONOVERLAPPINGPAIRS keyword
           read(input,*) DECinfo%NONOVERLAPPINGPAIRSTHR
+       case('.NONOVERLAPPINGPAIRSNAFTHR');
+          !Degree of overlap at which pairs are treated using NAF
+          !Requires .NONOVERLAPPINGPAIRS keyword
+          read(input,*) DECinfo%NONOVERLAPPINGPAIRSNAFTHR
+       case('.PAIRESTIOSMP2DIST');
+          !Input in Angstrom. Distance at which pair estimates are treated with OS-MP2
+          !Requires .NONOVERLAPPINGPAIRS keyword
+          read(input,*) DECinfo%PAIRESTIOSMP2DIST
+          DECinfo%PAIRESTIOSMP2DIST = DECinfo%PAIRESTIOSMP2DIST/bohr_to_angstrom
        case('.IGNOREPAIRESTIMATE'); DECinfo%PairEstimateIgnore=.true.
        case('.ONLYPAIRESTIMATE') 
           DECinfo%OnlyPairEstimate=.true.
@@ -1536,7 +1553,7 @@ contains
        ELSEIF(DECinfo%FOT.GE.0.9999999999E-4_realk)THEN
           !DEFAULT 
           !FOT = 1.000000E-4 to 9.999E-4
-          DECinfo%NAFthreshold = 1.0E-3_realk
+          DECinfo%NAFthreshold = 2.0E-3_realk
        ELSEIF(DECinfo%FOT.GE.0.9999999999E-5_realk)THEN
           !FOT = 1.000000E-5 to 9.999E-5
           DECinfo%NAFthreshold = 1.0E-4_realk

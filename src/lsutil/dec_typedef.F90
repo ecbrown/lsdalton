@@ -486,6 +486,10 @@ module dec_typedef_module
      logical :: AuxReduction
      ! The threshold (compared to FOT) used in the Reduction of auxiliary orbitals
      real(realk) :: AuxReductionThresh
+     ! When using DEC-SOS-RIMP2 for fragment optimization 
+     ! The energy used in the fragment optimization 
+     ! is SOSRIMP2FRAGOPTFACTOR*Energy_SOSRIMP2
+     real(realk) :: SOSRIMP2FRAGOPTFACTOR
 
      !> Massively parallel MP2 (Full Molecular canonical MP2)
      logical :: MPMP2
@@ -703,6 +707,10 @@ module dec_typedef_module
      logical :: NONOVERLAPPINGPAIRS
      !> threshold for special treatment of non overlapping pairs
      real(realk) :: NONOVERLAPPINGPAIRSTHR
+     !> threshold for special treatment of non overlapping pairs using NAF
+     real(realk) :: NONOVERLAPPINGPAIRSNAFTHR
+     !> Distance threshold for special treatment of pair estimates using OS-MP2
+     real(realk) :: PAIRESTIOSMP2DIST
      !> initiation radius of the estimated fragments
      real(realk) :: EstimateINITradius
      !> number of average atoms that will be included in the estimated fragments
@@ -1532,6 +1540,7 @@ module dec_typedef_module
      ! Atom 1 in fragment (dimension: njobs)
      integer,pointer :: atom1(:) 
      ! Atom 2 in fragment (dimension: njobs)   (NOTE: atom2=0 for atomic fragments)
+     ! TK: Actually looks like atom1(i)=atom2(i) for atomic fragments !
      integer,pointer :: atom2(:) 
      ! Size of job (dimension: njobs)
      integer,pointer :: jobsize(:) 
@@ -1981,6 +1990,8 @@ CONTAINS
     DECinfo%PairEstimateIgnore      = .false.
     DECinfo%NONOVERLAPPINGPAIRS     = .false.
     DECinfo%NONOVERLAPPINGPAIRSTHR  = 1.0E-16_realk
+    DECinfo%NONOVERLAPPINGPAIRSNAFTHR = 0.70E0_realk 
+    DECinfo%PAIRESTIOSMP2DIST       = 7.0E0_realk/bohr_to_angstrom
     DECinfo%EstimateINITradius      = 2.0E0_realk/bohr_to_angstrom
     DECinfo%EstimateInitAtom        = 1
     DECinfo%PairEstimateModel       = MODEL_MP2
@@ -2023,6 +2034,7 @@ CONTAINS
 
     DECinfo%AuxReduction             = .false.
     DECinfo%AuxReductionThresh       = 1.0E-2_realk 
+    DECinfo%SOSRIMP2FRAGOPTFACTOR    = 0.5E0_realk
 
     !  RIMP2 settings defauls
     DECinfo%FullAuxAtomicExtent      = .false.
