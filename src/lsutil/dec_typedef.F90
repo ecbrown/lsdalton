@@ -1984,7 +1984,7 @@ CONTAINS
     DECinfo%use_abs_overlap        = .false.
 
     ! -- Pair fragments
-    DECinfo%pair_distance_threshold = 1000.0E0_realk/bohr_to_angstrom
+    DECinfo%pair_distance_threshold = 30.0E0_realk/bohr_to_angstrom
     DECinfo%PairMinDist             = 3.0E0_realk/bohr_to_angstrom  ! 3 Angstrom
     DECinfo%pairFOthr               =  0.0_realk
     DECinfo%PairEstimate            = .true.
