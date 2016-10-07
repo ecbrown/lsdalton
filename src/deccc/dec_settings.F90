@@ -523,6 +523,9 @@ contains
           ! is SOSRIMP2FRAGOPTFACTOR*Energy_SOSRIMP2
           ! (default is 0.5) 
           read(input,*) DECinfo%SOSRIMP2FRAGOPTFACTOR
+       case('.SOSFACTOR') 
+          ! Change the Scaled opposite spin (SOS) scaling factor
+          read(input,*) DECinfo%SOS_COS
        case('.NOOCCREDUCTION') 
           ! Do not reduce occupied space in fragment reduction
           DECinfo%NoOccReduction=.true.
