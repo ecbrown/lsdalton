@@ -474,7 +474,7 @@ contains
        IF(Fragment%nauxbasis.GT.0)THEN
           write(DECinfo%output,'(a,i6)')   ' FRAGINIT: Aux Basis   : ',Fragment%nauxbasis
        ENDIF
-       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+       IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           write(DECinfo%output,'(a,f10.3)')   ' FRAGINIT: DegreeOfOverlap   : ',Fragment%DegreeOfOverlap
        ENDIF
 
@@ -3198,7 +3198,7 @@ contains
           virt_list(fragment2%REDfrags(n)%virtAOSidx(i))=.true.
        end do
 
-       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+       IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           occ_list1=.false.
           occ_list2=.false.
           !Degree of overlap 
@@ -3237,7 +3237,7 @@ contains
           virt_list(fragment2%virtAOSidx(i))=.true.
        end do
 
-       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+       IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           occ_list1=.false.
           occ_list2=.false.
           !Degree of overlap 
@@ -3316,7 +3316,7 @@ contains
           write(DECinfo%output,'(1X,a,i4)') 'PCS: Number of aux basis functions    :', PairFragment%nauxbasis
        ENDIF
        write(DECinfo%output,'(1X,a,F12.3)') 'PCS: Pair distance (Angstrom)         :', PairDist*bohr_to_angstrom
-       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+       IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           write(DECinfo%output,'(1X,a,F12.3)') 'PCS: Degree of Overlap                :', PairFragment%DegreeOfOverlap
        ENDIF
        write(DECinfo%output,*)

@@ -742,6 +742,7 @@ contains
        case('.PAIRMINDIST'); read(input,*) DECinfo%PairMinDist
        case('.PAIRFOTHR'); read(input,*) DECinfo%pairFOthr
        case('.NOTPAIRESTIMATE'); DECinfo%PairEstimate=.false.
+       case('.PRINTDEGREEOFOVERLAP'); DECinfo%PrintDegreeOfOverlap=.true.
        case('.NONOVERLAPPINGPAIRS');
           !special treatment of non overlapping pairs
           !In case of RIMP2 this would mean using OS-RIMP2 for these 

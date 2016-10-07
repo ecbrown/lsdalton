@@ -568,7 +568,7 @@ contains
        ELSE
           call get_occfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
        ENDIF
-       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+       IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           call PrintPairInfo(nfrags_pot,jobs,FragEnergiesOcc,MyMolecule%DistanceTable,.FALSE.)
        ENDIF
        call plot_pair_energies(nfrags_pot,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
@@ -1687,7 +1687,7 @@ subroutine print_dec_info()
              !Do nothing
           end SELECT
        ENDIF
-       IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+       IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           call PrintPairInfo(nfrags,estijobs,FragEnergiesPart,MyMolecule%DistanceTable,Esti)
        ENDIF
        call mem_dealloc(FragEnergiesPart)

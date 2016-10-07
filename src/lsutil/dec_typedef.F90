@@ -703,6 +703,8 @@ module dec_typedef_module
      logical :: OnlyPairEstimate
      !> Carry out pair estimate, but anyway run all pairs.
      logical :: PairEstimateIgnore
+     !> Print degree of overlap 
+     logical :: PrintDegreeOfOverlap
      !> special treatment of non overlapping pairs
      logical :: NONOVERLAPPINGPAIRS
      !> threshold for special treatment of non overlapping pairs
@@ -1988,6 +1990,7 @@ CONTAINS
     DECinfo%PairEstimate            = .true.
     DECinfo%OnlyPairEstimate        = .false.
     DECinfo%PairEstimateIgnore      = .false.
+    DECinfo%PrintDegreeOfOverlap    = .false.
     DECinfo%NONOVERLAPPINGPAIRS     = .false.
     DECinfo%NONOVERLAPPINGPAIRSTHR  = 1.0E-16_realk
     DECinfo%NONOVERLAPPINGPAIRSNAFTHR = 0.70E0_realk 

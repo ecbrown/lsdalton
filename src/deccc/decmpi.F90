@@ -2796,6 +2796,7 @@ contains
     call ls_mpi_buffer(DECitem%CorrDensScheme,Master)
     call ls_mpi_buffer(DECitem%use_abs_overlap,Master)
     call ls_mpi_buffer(DECitem%pairestimateignore,Master)
+    call ls_mpi_buffer(DECitem%PrintDegreeOfOverlap,Master)
     call ls_mpi_buffer(DECitem%NONOVERLAPPINGPAIRS,Master)
     call ls_mpi_buffer(DECitem%NONOVERLAPPINGPAIRSTHR,Master)
     call ls_mpi_buffer(DECitem%NONOVERLAPPINGPAIRSNAFTHR,Master)
