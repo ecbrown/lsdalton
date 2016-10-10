@@ -436,7 +436,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call mem_alloc(lmom,nexc,3) ! left moments
          call get_ccs_transition_moments(nb,no,nv,nexc,x1f,mb1f,exc,Co,Cv,rmom,lmom,lsit)
 
-         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
+         call print_spectrum_info(solver_ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
          ! free stuff
          ! ----------
@@ -510,7 +510,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call get_ricc2_transition_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
             & fock_tn,Co_tn,Cv_tn,rmom,lmom,lsit)
 
-         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
+         call print_spectrum_info(solver_ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
 
          ! free stuff
