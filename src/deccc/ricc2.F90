@@ -1952,11 +1952,9 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
       ! scaling for right vectors to satisfy:  R^T R = 1
       facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
       call tensor_scale(r1(iexc), facr)
-      r2 = facr*r2
 
       facl = 1.0_realk/( facr*(nrm1 + nrm2) )
       call tensor_scale(l1(iexc), facl)
-      l2 = facl*l2
 
       ! print info
       ! ----------

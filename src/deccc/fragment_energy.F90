@@ -4862,6 +4862,24 @@ end subroutine AddF12CcouplingCorrection
         end select
 
 
+        if (DECinfo%lofex%add_ccs_contrib) then
+           ! some printings now
+           write(output,'(/x,a,F10.6)') "CCS_ADD: Target model energy in XOS = ",lofex_data%excit(iexc) 
+           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in XOS    = ",ccs_exc_xos
+           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in full   = ",lofex_data%exc_guess(iexc)
+           write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected excitation energ = ", &
+              & lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
+           lofex_data%excit(iexc) = lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
+           if (DECinfo%ccresp%spectrum) then
+              write(output,'(/x,a,F10.6)') "CCS_ADD: Target model strength in XOS = ",lofex_data%osc_str(iexc) 
+              write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in XOS    = ",ccs_osc_xos
+              write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in full   = ",lofex_data%osc_guess(iexc)
+              write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected oscillat. strength = ", &
+                 & lofex_data%osc_guess(iexc) + (lofex_data%osc_str(iexc) - ccs_osc_xos)
+              lofex_data%osc_str(iexc) = lofex_data%osc_guess(iexc) + (lofex_data%osc_str(iexc) - ccs_osc_xos)
+           end if
+        end if
+
         ! check convergence
         ! -----------------
         call time_start_phase(PHASE_WORK,dt=dtw)
@@ -4896,22 +4914,6 @@ end subroutine AddF12CcouplingCorrection
               & abs(lofex_data%oldx-lofex_data%excit(iexc))
            write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
            lofex_data%oldx = lofex_data%excit(iexc)
-        end if
-
-        if (DECinfo%lofex%add_ccs_contrib) then
-           ! some printings now
-           write(output,'(/x,a,F10.6)') "CCS_ADD: Target model energy in XOS = ",lofex_data%excit(iexc) 
-           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in XOS    = ",ccs_exc_xos
-           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in full   = ",lofex_data%exc_guess(iexc)
-           write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected excitation energ = ", &
-              & lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
-           if (DECinfo%ccresp%spectrum) then
-              write(output,'(/x,a,F10.6)') "CCS_ADD: Target model strength in XOS = ",lofex_data%osc_str(iexc) 
-              write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in XOS    = ",ccs_osc_xos
-              write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in full   = ",lofex_data%osc_guess(iexc)
-              write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected oscillat. strength = ", &
-                 & lofex_data%osc_guess(iexc) + (lofex_data%osc_str(iexc) - ccs_osc_xos)
-           end if
         end if
 
         ! check if the full molecule was included
