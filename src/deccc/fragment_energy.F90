@@ -4693,11 +4693,6 @@ end subroutine AddF12CcouplingCorrection
      if (DECinfo%frozencore) nfco = ncor
      output = DECinfo%output
 
-     if (DECinfo%HACK) then
-        ! calculate and print dipole length integral
-        call hack_calc_diplen(lofex_data%iexc,mol,lsit)
-     end if
-
      call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
      call mem_alloc(priority_list,norb,'lofex_fragment_driver: priority_list')
      call mem_alloc(occ_list,nocc,'lofex_fragment_driver: occ_list')

@@ -958,13 +958,8 @@ contains
                case (MODEL_MP2)
                   call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
-                  !if (DECinfo%HACK) then
-                  !  call get_ricc2_right_transfo_dbg(nb,no,nv,t1%p%p,b1(i)%p%p,Ab1(i)%p%p,lambdaREAL(i), &
-                  !     & eocc,evir,Co%p%p,Cv%p%p,xv%p%p,yo%p%p,mylsitem)
-                  !else
-                     call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
-                        & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,lambdaREAL(i),mylsitem,t1fock%p%p)
-                  !end if
+                  call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
+                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,lambdaREAL(i),mylsitem,t1fock%p%p)
                case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
                case default

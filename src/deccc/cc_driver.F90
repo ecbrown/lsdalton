@@ -497,11 +497,6 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
                & frag=frag,excit=exc(i))
          end do
 
-         if (DECinfo%HACK) then
-            ! calculate and print CCS density matrices
-            i = lofex_data%iexc
-            call hack_calc_dens(i,frag,mol,lsit,no,nv,x1f(1)%p%p,mb1f(1)%p%p)
-         end if
 
          ! Get transition moments
          ! -----------------------------
