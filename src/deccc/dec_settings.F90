@@ -1742,8 +1742,8 @@ contains
 
     ! CCS
     if (DECinfo%ccmodel==MODEL_CCS) then
-       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
-          call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
+       if (.not.DECinfo%full_molecular_cc) then
+          call lsquit('CCS doesnot work with DEC!',-1)
        end if
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('CCS requires (pseudo)-canonical orbitals remove&

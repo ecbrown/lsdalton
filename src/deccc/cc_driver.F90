@@ -436,7 +436,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call mem_alloc(lmom,nexc,3) ! left moments
          call get_ccs_transition_moments(nb,no,nv,nexc,x1f,mb1f,exc,Co,Cv,rmom,lmom,lsit)
 
-         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
+         call print_spectrum_info(solver_ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
          ! free stuff
          ! ----------
@@ -510,7 +510,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call get_ricc2_transition_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
             & fock_tn,Co_tn,Cv_tn,rmom,lmom,lsit)
 
-         call print_spectrum_info(DECinfo%ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
+         call print_spectrum_info(solver_ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
 
          ! free stuff
@@ -668,7 +668,9 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
          if(DECinfo%CCmultipliers)then
             ! MODIFY FOR NEW MODEL
             select case(ccmodel)
-            case(MODEL_RICC2,MODEL_CCS)
+            case(MODEL_CCS)
+               ! no ground state multipliers in CCS model
+            case(MODEL_RICC2)
                call tensor_free(m1_final)
             case default
                call tensor_free(m2_final)
@@ -1263,6 +1265,7 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
       write(DECinfo%output,*)
       write(DECinfo%output,*)
       write(DECinfo%output,*)
+      !MODIFY FOR NEW MODEL
       if(ccmodel == MODEL_RPA)then
          write(DECinfo%output,'(1X,a,a,a,g20.10)') 'RPA ', &
             & CorrEnergyString(1:iCorrLen),' : ', ccenergies(cc_sol_o)
@@ -1298,7 +1301,6 @@ function ccsolver_justenergy(ccmodel,MyMolecule,nbasis,nocc,nvirt,mylsitem,&
 
    endif
 
-   !MODIFY FOR NEW MODEL
    write(DECinfo%output,*)
    write(DECinfo%output,*)
    write(DECinfo%output,'(4X,a)') '******************************************************************************'
@@ -2985,7 +2987,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
    call ccsolver_get_basis(local,use_pnos,fock,Co_i,Cv_i,Uo,Uv,Co,Cv,oof,vvf,ovf,vof)
 
-   ! Use diagonal fock matrix elements for RICC2
+   ! Use diagonal fock matrix elements for RICC2 and CCS
    ! MODIFY FOR NEW MODEL
    select case(ccmodel)
    case(MODEL_RICC2, MODEL_CCS)
@@ -3716,7 +3718,7 @@ function get_iter_idx(iter) result(iter_idx)
 end function get_iter_idx
 
 subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
-      & ppfock_prec,qqfock_prec,xo,xv,yo,yv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up, &
+      & ppfock_prec,qqfock_prec,co,xv,yo,cv,nb,MyLsItem,omega1,t1,pgmo_diag,pgmo_up, &
       & MOinfo,mo_ccsd,pno_cv,pno_s,nspaces,iter,local,use_pnos,restart,eocc,evir, &
       & frag,m1,m2,ec,excit)
 
@@ -3737,7 +3739,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
    !> fock matrix preconditioner (?)
    type(tensor), intent(inout) :: ppfock_prec, qqfock_prec
    !> T1- transformation matrices
-   type(tensor), intent(inout) :: xo,xv,yo,yv
+   type(tensor), intent(inout) :: co,xv,yo,cv
    !> number of basis function
    integer, intent(in) :: nb
    !> Integral information
@@ -3807,7 +3809,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
       case( SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO )
 
          call ccsd_residual_wrapper(ccmodel,omega2(use_i),t2(use_i),&
-            & fock,t1fock,iajb,no,nv,xo,xv,yo,yv,nb,&
+            & fock,t1fock,iajb,no,nv,co,xv,yo,cv,nb,&
             & MyLsItem,omega1(use_i),t1(use_i),pgmo_diag,pgmo_up,MOinfo,mo_ccsd,&
             & pno_cv,pno_s,nspaces, iter,local,use_pnos,restart,frag=frag)
 
@@ -3831,7 +3833,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             call tensor_minit(ml4,[nv,no,nv,no])
             call tensor_cp_data(m2,ml4)
             call get_ccsd_multipliers_simple(omega1(use_i)%p%p,o2%p%p,m1%p%p&
-               &,ml4%p%p,t1(use_i)%p%p,tl2%p%p,t1fock%p%p,xo%p%p,yo%p%p,xv%p%p,yv%p%p&
+               &,ml4%p%p,t1(use_i)%p%p,tl2%p%p,t1fock%p%p,co%p%p,yo%p%p,xv%p%p,cv%p%p&
                &,no,nv,nb,MyLsItem)
 
             !print *, "Debug print o2_aibj: "
@@ -3881,7 +3883,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
             !DEBUG DEBUG DEBUG
 
             call get_ccsd_multipliers_parallel(omega1(use_i),o2,iajb,m1&
-                &,m2,t1(use_i),tl2,t1fock,xo,yo,xv,yv&
+                &,m2,t1(use_i),tl2,t1fock,co,yo,xv,cv&
                 &,no,nv,nb,iter,MyLsItem)
 
             !DEBUG
@@ -3922,12 +3924,12 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
       select case(JOB)
       case(SOLVE_AMPLITUDES)
          call get_ricc2_residual(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p, &
-            & xo%p%p,yv%p%p,xv%p%p,yo%p%p,MyLsItem,ec)
+            & co%p%p,cv%p%p,xv%p%p,yo%p%p,MyLsItem,ec)
 
       case(SOLVE_GS_MULTIPLIERS)
          ! here m1 are the optimized singles amplitudes while t1 are the multipliers
          call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
-            & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,0.0_realk,mylsitem,t1fock%p%p)
+            & t1(use_i)%p%p,co%p%p,cv%p%p,xv%p%p,yo%p%p,0.0_realk,mylsitem,t1fock%p%p)
 
       case(SOLVE_EX_MULTIPLIERS)
          ! need minus the excitation energy
@@ -3935,7 +3937,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
          ! here m1 are the optimized singles amplitudes while t1 are the multipliers
          call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
-            & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,exc,mylsitem,t1fock%p%p)
+            & t1(use_i)%p%p,co%p%p,cv%p%p,xv%p%p,yo%p%p,exc,mylsitem,t1fock%p%p)
 
          ! add excit*M1 to the residual (the RHS is added later)
          call tensor_add(omega1(use_i),excit,t1(use_i))
@@ -3946,15 +3948,10 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          ! here m1 are the optimized singles amplitudes while t1 are the trial vectors
          if (DECInfo%ccresp%LHTR) then
             call get_ricc2_left_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
-               & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
+               & t1(use_i)%p%p,co%p%p,cv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
          else
-            !if (DECinfo%HACK) then
-            !   call get_ricc2_right_transfo_dbg(nb,no,nv,m1%p%p,t1(use_i)%p%p,omega1(use_i)%p%p,excit, &
-            !      & eocc,evir,xo%p%p,yv%p%p,xv%p%p,yo%p%p,mylsitem)
-            !else
-               call get_ricc2_right_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
-                  & t1(use_i)%p%p,xo%p%p,yv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
-            !end if
+            call get_ricc2_right_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,m1%p%p, &
+               & t1(use_i)%p%p,co%p%p,cv%p%p,xv%p%p,yo%p%p,excit,mylsitem,t1fock%p%p)
          end if
 
          ! update excitation energy
@@ -3979,11 +3976,8 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          call lsquit("CCS ground states multipliers are zero, don't call this",DECinfo%output)
 
       case(SOLVE_EX_MULTIPLIERS)
-         ! need minus the excitation energy
-         exc = -excit
-
-         ! here m1 are the optimized singles amplitudes while t1 are the multipliers
-         call get_ccs_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p,xo%p%p,yv%p%p,mylsitem)
+         ! here t1 are the transition moments multipliers
+         call get_ccs_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p,co%p%p,cv%p%p,mylsitem)
 
          ! add excit*M1 to the residual (the RHS is added later)
          call tensor_add(omega1(use_i),excit,t1(use_i))
