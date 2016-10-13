@@ -573,7 +573,7 @@ contains
      if (use_ccs) then
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
 
-        if (DECinfo%ccresp%spectrum) then
+        if (DECinfo%ccresp%spectrum.and.DECinfo%lofex%add_ccs_contrib) then
            ! setup oscillator strength from full CCS in lofex_data from file
            call lofex_setup_ccs_full_strength(lofex_data)
         end if
