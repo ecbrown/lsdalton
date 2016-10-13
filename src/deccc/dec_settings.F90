@@ -1627,9 +1627,16 @@ contains
     if(DECinfo%use_bg_buffer) then
        write(DECinfo%output,'(4X,A)') ''
        write(DECinfo%output,'(4X,A)') 'WARNING: Background buffer memory is only used in connection with'
-       write(DECinfo%output,'(4X,A)') '         MPI builds. It will have no effect in this calculation'
+       write(DECinfo%output,'(4X,A)') '         MPI builds. We turn it off now!'
        write(DECinfo%output,'(4X,A)') ''
        DECinfo%use_bg_buffer = .false. ! deactivate background buffer for non-MPI builds
+    end if
+    if(DECinfo%EarlyBackgroundBuffer) then
+       write(DECinfo%output,'(4X,A)') ''
+       write(DECinfo%output,'(4X,A)') 'WARNING: Early background buffer memory is only used in connection with'
+       write(DECinfo%output,'(4X,A)') '         MPI builds. We turn it off now!'
+       write(DECinfo%output,'(4X,A)') ''
+       DECinfo%EarlyBackgroundBuffer = .false. ! deactivate background buffer for non-MPI builds
     end if
 #endif
 

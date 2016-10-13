@@ -1,4 +1,5 @@
-!> @file Timing module.
+!> @file timings_module.F90
+!> Timing module.
 !> @ brief Generic module to manage timings of diffenent tasks. Add times to 
 !> the diffenent taskt f.eks. in subsequent iterations.
 !>

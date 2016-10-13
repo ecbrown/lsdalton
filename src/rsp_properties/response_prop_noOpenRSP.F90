@@ -295,6 +295,7 @@ end subroutine excitation_energy_driver
 !> \brief Get natural transition orbitals
 !> \author Pablo Baudin
 !> \date Oct. 2015
+!> FIXME: Avoid using both, matrix types and full matrices
 !
 ! NTOs are obtain as SVD of the TD-SCF transition density matrix as described in:
 !    J. Chem. Phys. 118, 4775 (2003)
@@ -313,15 +314,16 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    type(configItem), intent(in) :: config
 
    ! Local variables
-   type(Matrix) :: Uocc, Vvir, NTO, C
-   type(Matrix) :: tempm1, tempm2
+   type(Matrix) :: tmp1, C, NTO_mat
 
    type(pltinfo) :: myplt
 
    real(realk) :: norm, xvec, yvec, thres
    real(realk), pointer :: optwrk(:), sv(:)
+   real(realk), pointer :: tmp2(:,:), Uocc(:,:), Vvir(:,:)
+   real(realk), pointer :: CMO(:,:), NTO(:,:)
 
-   integer :: nexci,nocc,nvir,ndim,ncor,nval,nsv
+   integer :: nexci,nocc,nvir,ndim,nsv
    integer :: lupri,luerr,funit
    integer :: p,q,a,i,n,PL,nplt
    integer :: INFO, lwork
@@ -343,19 +345,21 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    end if
 
    ndim = S%nrow
-   ncor = count_ncore(ls)
    nocc = config%decomp%nocc
-   nval = nocc - ncor
    nvir = ndim - nocc
-   nsv = min(nval,nvir)
+   nsv = min(nocc,nvir)
    nexci = config%decomp%cfg_rsp_nexcit
      
    call mat_init(C,ndim,ndim)
    call util_get_cmo(C)
+   call mem_alloc(CMO,ndim,ndim)
+   call mat_to_full(C, 1.0_realk, CMO)
+   call mat_free(C)
+
    call mem_alloc(sv,nsv)
-   call mat_init(Vvir,nvir,nvir)
-   call mat_init(Uocc,nval,nval)
-   call mat_init(NTO,ndim,ndim)
+   call mem_alloc(Vvir,nvir,nvir)
+   call mem_alloc(Uocc,nocc,nocc)
+   call mem_alloc(NTO,ndim,ndim)
 
    if (PL>=1) then
       write(lupri,'(//,5x,a)') "GENERATION OF NATURAL TRANSITION ORBITALS"
@@ -364,28 +368,25 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
 
    do n=1,nexci
       ! Get Excitation vector in MO basis:
-      ! **********************************
-      call util_scriptPx('N',D,S,xsol(n))
-
       ! X_mo = C^T S X_ao S C
-      ! ********************* 
-      call mat_init(tempm1,ndim,ndim)
-      call util_ao_to_mo(S,xsol(n),tempm1,.false.)
-      call mat_trans(tempm1,xsol(n))
-      call mat_free(tempm1)
+      ! ----------------------------------
+      call mat_init(tmp1,ndim,ndim)
+      call util_ao_to_mo(S,xsol(n),tmp1,.false.)
+      call mat_trans(tmp1,xsol(n))
+      call mat_free(tmp1)
 
 
       ! Get transition density matrix
       ! *****************************
-      call mat_init(tempm2,nval,nvir)
-      do i=1,nval
+      call mem_alloc(tmp2,nocc,nvir)
+      do i=1,nocc
          do a=1,nvir
-            p = ncor + i
+            p = i
             q = a + nocc
-            xvec = xsol(n)%elms(q + (p-1)*ndim)
-            yvec = xsol(n)%elms(p + (q-1)*ndim)
+            call mat_get_elm(xsol(n), q, p, xvec)
+            call mat_get_elm(xsol(n), p, q, yvec)
             norm = (xvec + yvec)/dabs(xvec + yvec)
-            tempm2%elms(i + (a-1)*nval) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+            tmp2(i,a) = norm*dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
          end do
       end do
 
@@ -394,17 +395,13 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       ! (Core orbitals are kept frozen)
       ! ********************************************
       call mem_alloc(optwrk,1)
-      call dgesvd('A','A',nval,nvir,tempm2%elms,nval, &
-         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,-1,INFO)
+      call dgesvd('A','A',nocc,nvir,tmp2,nocc,SV,Uocc,nocc,Vvir,nvir,optwrk,-1,INFO)
       lwork = optwrk(1)
       call mem_dealloc(optwrk)
       call mem_alloc(optwrk,lwork)
-      call dgesvd('A','A',nval,nvir,tempm2%elms,nval, &
-         & SV,Uocc%elms,nval,Vvir%elms,nvir,optwrk,lwork,INFO)
+      call dgesvd('A','A',nocc,nvir,tmp2,nocc,SV,Uocc,nocc,Vvir,nvir,optwrk,lwork,INFO)
       call mem_dealloc(optwrk)
-      call mat_free(tempm2)
-      !print*,'mat_sqnorm(Uvir) =',mat_sqnorm2(Uvir)
-      !print*,'mat_sqnorm(Vocc) =',mat_sqnorm2(Vocc)
+      call mem_dealloc(tmp2)
 
       if (INFO<0) then
          print *, "SVD Illlegal value for argument ",-INFO," for excitation",n
@@ -417,20 +414,13 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       ! Get transformation matrices from basis to NTOs
       ! **********************************************
 
-      ! The core part is canonical
-      NTO%elms(1:ncor*ndim) = C%elms(1:ncor*ndim)
-
-      ! The valence part: sum_i C_[alpha,i] U_[j,i]
-      i = 1 + ncor*ndim
-      a = ndim*nocc
-      call dgemm('n','n',ndim,nval,nval,1.0E0_realk,C%elms(i:a),ndim, &
-         & Uocc%elms,nval,0.0E0_realk,NTO%elms(i:a),ndim)
+      ! The occupied part: sum_i C_[alpha,i] U_[j,i]
+      call dgemm('n','n',ndim,nocc,nocc,1.0E0_realk,CMO(:,1:nocc),ndim, &
+         & Uocc,nocc,0.0E0_realk,NTO(:,1:nocc),ndim)
 
       ! The virtual part: sum_a C_[alpha,a] V_[a,b]
-      i = 1 + nocc*ndim
-      a = ndim*ndim
-      call dgemm('n','t',ndim,nvir,nvir,1.0E0_realk,C%elms(i:a),ndim, &
-         & Vvir%elms,nvir,0.0E0_realk,NTO%elms(i:a),ndim)
+      call dgemm('n','t',ndim,nvir,nvir,1.0E0_realk,CMO(:,nocc+1:ndim),ndim, &
+         & Vvir,nvir,0.0E0_realk,NTO(:,nocc+1:ndim),ndim)
 
       if (PL>=1) then
          write(lupri,'(/,x,a,i5)') 'NTO: Squared singular values of NTOs of excited state no.',n
@@ -459,7 +449,8 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
          write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
          call lsopen(funit,filename,'unknown','unformatted')
          write(funit) int(nsv,kind=long), sv
-         call mat_write_to_disk(funit,NTO)
+         write(funit) int(ndim, kind=long), int(ndim, kind=long)
+         write(funit) NTO
          call lsclose(funit,'KEEP')
          if (PL>=1) write(lupri,'(/,x,a,i5,2a,/)') 'NTO: NTOs of state ',n,' writen to disk: ',filename
       end if
@@ -469,30 +460,33 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       ! ***************************************************
       if (plot) then
 
+         call mat_init(NTO_mat,ndim,ndim)
+         call mat_set_from_full(NTO,1.0_realk,NTO_mat)
+
          ! create occupied NTO files
          do i=1,nplt
-            p = ncor + i
-            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',p,'_exc',n,'.plt'
-            myplt%iorb = p
-            call construct_plt_file_driver(MyPlt,NTO,ls)
+            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',i,'_exc',n,'.plt'
+            myplt%iorb = i
+            call construct_plt_file_driver(MyPlt,NTO_mat,ls)
          end do
 
          ! create virtual NTO files
          do i=1,nplt
-            p = nocc + i
-            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',p,'_exc',n,'.plt'
-            myplt%iorb = p
-            call construct_plt_file_driver(MyPlt,NTO,ls)
+            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',i,'_exc',n,'.plt'
+            myplt%iorb = i
+            call construct_plt_file_driver(MyPlt,NTO_mat,ls)
          end do
+
+         call mat_free(NTO_mat)
       end if
 
    end do
 
    call mem_dealloc(sv)
-   call mat_free(Vvir)
-   call mat_free(Uocc)
-   call mat_free(C)
-   call mat_free(NTO)
+   call mem_dealloc(Vvir)
+   call mem_dealloc(Uocc)
+   call mem_dealloc(CMO)
+   call mem_dealloc(NTO)
 
 end subroutine get_natural_transition_orbitals
 

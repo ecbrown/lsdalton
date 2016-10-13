@@ -1,76 +1,77 @@
- THIS IS A DEBUG BUILD
+     THIS IS A DEBUG BUILD
   
      ******************************************************************    
-     **********  LSDALTON - An electronic structure program  **********    
+     **********  LSDalton - An electronic structure program  **********    
      ******************************************************************    
   
   
-      This is output from LSDALTON 2016.alpha
+    This is output from LSDalton 1.0
   
   
-      IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
-      THE FOLLOWING PAPER SHOULD BE CITED:
-      
-      K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
-      L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
-      P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
-      J. J. Eriksen, P. Ettenhuber, B. Fernandez,
-      L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
-      A. Halkier, C. Haettig, H. Heiberg,
-      T. Helgaker, A. C. Hennum, H. Hettema,
-      E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
-      M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
-      D. Jonsson, P. Joergensen, J. Kauczor,
-      S. Kirpekar, T. Kjaergaard, W. Klopper,
-      S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
-      A. Krapp, K. Kristensen, A. Ligabue,
-      O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
-      C. Neiss, C. B. Nielsen, P. Norman,
-      J. Olsen, J. M. H. Olsen, A. Osted,
-      M. J. Packer, F. Pawlowski, T. B. Pedersen,
-      P. F. Provasi, S. Reine, Z. Rinkevicius,
-      T. A. Ruden, K. Ruud, V. Rybkin,
-      P. Salek, C. C. M. Samson, A. Sanchez de Meras,
-      T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
-      K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
-      P. R. Taylor, A. M. Teale, E. I. Tellgren,
-      D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
-      O. Vahtras, M. A. Watson, D. J. D. Wilson,
-      M. Ziolkowski, and H. AAgren,
-      "The Dalton quantum chemistry program system",
-      WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
   
   
-                                                
-      LSDALTON authors in alphabetical order (main contribution(s) in parenthesis)
-      ----------------------------------------------------------------------------
-      Vebjoern Bakken,         University of Oslo,        Norway    (Geometry optimizer)
-      Radovan Bast,            KTH Stockholm,             Sweden    (CMake, Testing)
-      Pablo Baudin,            Aarhus University,         Denmark   (DEC,CCSD)
-      Sonia Coriani,           University of Trieste,     Italy     (Response)
-      Patrick Ettenhuber,      Aarhus University,         Denmark   (CCSD)
-      Trygve Helgaker,         University of Oslo,        Norway    (Supervision)
-      Stinne Hoest,            Aarhus University,         Denmark   (SCF optimization)
-      Ida-Marie Hoeyvik,       Aarhus University,         Denmark   (Orbital localization, SCF optimization)
-      Robert Izsak,            University of Oslo,        Norway    (ADMM)
-      Branislav Jansik,        Aarhus University,         Denmark   (Trilevel, orbital localization)
-      Poul Joergensen,         Aarhus University,         Denmark   (Supervision)
-      Joanna Kauczor,          Aarhus University,         Denmark   (Response solver)
-      Thomas Kjaergaard,       Aarhus University,         Denmark   (Response, Integrals, DEC, SCF, Readin, MPI, Scalapack)
-      Andreas Krapp,           University of Oslo,        Norway    (FMM, dispersion-corrected DFT)
-      Kasper Kristensen,       Aarhus University,         Denmark   (Response, DEC)
-      Patrick Merlot,          University of Oslo,        Norway    (ADMM)
-      Cecilie Nygaard,         Aarhus University,         Denmark   (SOEO)
-      Jeppe Olsen,             Aarhus University,         Denmark   (Supervision)
-      Simen Reine,             University of Oslo,        Norway    (Integrals, geometry optimizer)
-      Vladimir Rybkin,         University of Oslo,        Norway    (Geometry optimizer, dynamics)
-      Pawel Salek,             KTH Stockholm,             Sweden    (FMM, DFT functionals)
-      Andrew M. Teale,         University of Nottingham   England   (E-coefficients)
-      Erik Tellgren,           University of Oslo,        Norway    (Density fitting, E-coefficients)
-      Andreas J. Thorvaldsen,  University of Tromsoe,     Norway    (Response)
-      Lea Thoegersen,          Aarhus University,         Denmark   (SCF optimization)
-      Mark Watson,             University of Oslo,        Norway    (FMM)
-      Marcin Ziolkowski,       Aarhus University,         Denmark   (DEC)
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
   
   
      NOTE:
@@ -88,178 +89,123 @@
      for further information.
   
   
- Who compiled             | pablo
- Host                     | pablo-AU
- System                   | Linux-3.13.0-37-generic
- CMake generator          | Unix Makefiles
- Processor                | x86_64
- 64-bit integers          | OFF
- MPI                      | OFF
- Fortran compiler         | /usr/bin/gfortran
- Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
- C compiler               | /usr/bin/gcc
- C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
- C++ compiler             | /usr/bin/g++
- C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
- BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                          | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
-                          | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
-                          | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
-                          | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
-                          | ib/x86_64-linux-gnu/libm.so
- LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                          | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
-                          | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
- Static linking           | OFF
- Last Git revision        | c8d042e9e3dfe511caa17da5e1337996ae6e55fe
- Git branch               | pablo/local_exci
- Configuration time       | 2015-11-08 13:47:28.426546
- The Functional chosen is a GGA type functional
- The Functional chosen contains no exact exchange contribution
+     Who compiled             | pablo
+     Host                     | pablo-AU
+     System                   | Linux-4.6.5-040605-generic
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C++ compiler             | /usr/bin/g++
+     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                              | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                              | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                              | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                              | ib/x86_64-linux-gnu/libm.so
+     LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                              | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
+     Static linking           | OFF
+     Last Git revision        | 061c0cd31623339685f71be119e3c92c5f603f51
+     Git branch               | master
+     Configuration time       | 2016-10-13 16:29:34.752403
+  
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains no exact exchange contribution
 
-Start simulation
-     Date and time (Linux)  : Sun Nov  8 13:56:47 2015
+         Start simulation
+     Date and time (Linux)  : Thu Oct 13 16:33:42 2016
      Host name              : pablo-AU                                
                       
- -----------------------------------------
-          PRINTING THE MOLECULE.INP FILE 
- -----------------------------------------
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
                       
-  BASIS                                   
-  6-31G                                   
-  Hydrogen Peroxide                       
-                                          
-  AtomTypes=2 Generators=0                                    
-  Charge=8.0 Atoms=2                                          
-  O    -0.00000000  1.40784586 -0.09885600                    
-  O     0.00000000 -1.40784586 -0.09885600                    
-  Charge=1.0 Atoms=2                                          
-  H     0.69081489  1.72614891  1.56891868                    
-  H    -0.69081489 -1.72614891  1.56891868                    
+    BASIS                                   
+    6-31G                                   
+    Hydrogen Peroxide                       
+                                            
+    AtomTypes=2 Generators=0                                                                                                
+    Charge=8.0 Atoms=2                                                                                                      
+    O    -0.00000000  1.40784586 -0.09885600                                                                                
+    O     0.00000000 -1.40784586 -0.09885600                                                                                
+    Charge=1.0 Atoms=2                                                                                                      
+    H     0.69081489  1.72614891  1.56891868                                                                                
+    H    -0.69081489 -1.72614891  1.56891868                                                                                
                       
- -----------------------------------------
-          PRINTING THE LSDALTON.INP FILE 
- -----------------------------------------
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
                       
-  **GENERAL                                                                                           
-  .NOGCBASIS                                                                                          
-  **WAVE FUNCTIONS                                                                                    
-  .DFT                                                                                                
-  BLYP                                                                                                
-  *DENSOPT                                                                                            
-  .ARH DAVID                                                                                          
-  .CONVDYN                                                                                            
-  TIGHT                                                                                               
-  **RESPONS                                                                                           
-  .NEXCIT                                                                                             
-  2                                                                                                   
-  *NTO                                                                                                
-  .NOSAVE                                                                                             
-  .THRES                                                                                              
-  0.1                                                                                                 
-  .PLT                                                                                                
-  *SOLVER                                                                                             
-  .CONVDYN                                                                                            
-  TIGHT                                                                                               
-  *END OF INPUT                                                                                       
-  
-  MOLPRINT IS SET TO       0
-
-
-                    Cartesian Coordinates Linsca (au)
-                    ---------------------------------
-
-   Total number of coordinates: 12
-   Written in atomic units    
- 
-   1   O        x     -0.0000000000
-   2            y      1.4078458600
-   3            z     -0.0988560000
- 
-   4   O        x      0.0000000000
-   5            y     -1.4078458600
-   6            z     -0.0988560000
- 
-   7   H        x      0.6908148900
-   8            y      1.7261489100
-   9            z      1.5689186800
- 
-  10   H        x     -0.6908148900
-  11            y     -1.7261489100
-  12            z      1.5689186800
+    **GENERAL
+    .NOGCBASIS
+    **WAVE FUNCTIONS
+    .DFT
+    BLYP
+    *DENSOPT
+    .ARH DAVID
+    .CONVDYN
+    TIGHT
+    **RESPONS
+    .NEXCIT
+    2
+    *NTO
+    .THRES
+    0.1
+    .PLT
+    *SOLVER
+    .CONVDYN
+    TIGHT
+    *END OF INPUT
  
  
- BASISSETLIBRARY  : REGULAR  
-   
-BASISSETLIBRARY
- Number of Basisset           1
- BASISSET:  6-31G                                             
-  CHARGES:    8.0000    1.0000
                       
-   
-  CALLING BUILD BASIS WITH DEFAULT REGULAR   BASIS
-   
- OPENING FILE/home/pablo/Work/lsdalton_exci/build_serial/basis/6-31G
- PRINT MOLECULE AND BASIS IN FULL INPUT
-                      
-THE MOLECULE
- --------------------------------------------------------------------
- Molecular Charge                    :    0.0000
-    Regular basisfunctions             :       22
-    Valence basisfunctions             :        0
-    Primitive Regular basisfunctions   :       52
-    Primitive Valence basisfunctions   :        0
- --------------------------------------------------------------------
+    Atoms and basis sets
+      Total number of atoms        :      4
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 O      8.000 6-31G                     22        9 [10s4p|3s2p]                                 
+          2 O      8.000 6-31G                     22        9 [10s4p|3s2p]                                 
+          3 H      1.000 6-31G                      4        2 [4s|2s]                                      
+          4 H      1.000 6-31G                      4        2 [4s|2s]                                      
+    ---------------------------------------------------------------------
+    total         18                               52       22
+    ---------------------------------------------------------------------
                       
                       
- --------------------------------------------------------------------
-  atom  charge  Atomicbasis    Phantom   nPrimREG  nContREG
- --------------------------------------------------------------------
-     1   8.000  6-31G           F             22           9
-     2   8.000  6-31G           F             22           9
-     3   1.000  6-31G           F              4           2
-     4   1.000  6-31G           F              4           2
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       22
+      Primitive Regular basisfunctions   :       52
+    --------------------------------------------------------------------
                       
- The cartesian centers in Atomic units. 
-  ATOM  NAME  ISOTOPE            X                 Y                 Z     
-     1  O           1       -0.00000000        1.40784586       -0.09885600
-     2  O           1        0.00000000       -1.40784586       -0.09885600
-     3  H           1        0.69081489        1.72614891        1.56891868
-     4  H           1       -0.69081489       -1.72614891        1.56891868
-                      
-                      
-Atoms and basis sets
-  Total number of atoms        :      4
-  THE  REGULAR   is on R =   1
----------------------------------------------------------------------
-  atom label  charge basisset                prim     cont   basis
----------------------------------------------------------------------
-      1 O      8.000 6-31G                     22        9 [10s4p|3s2p]                                 
-      2 O      8.000 6-31G                     22        9 [10s4p|3s2p]                                 
-      3 H      1.000 6-31G                      4        2 [4s|2s]                                      
-      4 H      1.000 6-31G                      4        2 [4s|2s]                                      
----------------------------------------------------------------------
-total         18                               52       22
----------------------------------------------------------------------
-                      
- Configuration:
- ==============
+    Configuration:
+    ==============
     This is a Single core calculation. (no OpenMP)
     This is a serial calculation (no MPI)
- The Functional chosen is a GGA type functional
- The Functional chosen contains no exact exchange contribution
-   
-  The Exchange-Correlation Grid specifications:
-  Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme
-                      (J. Chem. Phys. (1995) 102, 346).
-                      Implies also that the angular integration quality becomes Z-dependant
-  Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme
-                      Chem. Phys. Lett. (1996) vol. 213 page 257,
-                      Combined with a blockwise handling of grid points
-                      J. Chem. Phys. (2004) vol 121, page 2915.
-                      Useful for large molecules.
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains no exact exchange contribution
+     
+    The Exchange-Correlation Grid specifications:
+    Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme
+                        (J. Chem. Phys. (1995) 102, 346).
+                        Implies also that the angular integration quality becomes Z-dependant
+    Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme
+                        Chem. Phys. Lett. (1996) vol. 213 page 257,
+                        Combined with a blockwise handling of grid points
+                        J. Chem. Phys. (2004) vol 121, page 2915.
+                        Useful for large molecules.
 
-  We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
+    We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
 
      DFT LSint Radial integration threshold:   0.5012D-13
      DFT LSint integration order range     :   [  5:  35]
@@ -268,250 +214,94 @@ total         18                               52       22
      Threshold for number of electrons     :   0.10D-02
      The Exact Exchange Factor             : 0.0000D+00
 
-Density subspace min. method    : None                    
-Density optimization : Augmented RH optimization          
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
 
- Maximum size of Fock/density queue in averaging:           7
+    Maximum size of Fock/density queue in averaging:    7
  
- Due to the tightend SCF convergence threshold we also tighten the integral Threshold
- with a factor:   9.9999999999999992E-002
+    Due to the tightend SCF convergence threshold we also tighten the integral Threshold
+    with a factor:      0.100000
 
-Dynamic convergence threshold for gradient:   0.42E-05
-We perform the calculation in the standard input basis
- 
+    Dynamic convergence threshold for gradient:   0.42E-05
+    We perform the calculation in the standard input basis
+     
     The Overall Screening threshold is set to              :  1.0000E-09
     The Screening threshold used for Coulomb               :  1.0000E-11
     The Screening threshold used for Exchange              :  1.0000E-09
     The Screening threshold used for One-electron operators:  1.0000E-16
- The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
 
- End of configuration!
+    End of configuration!
 
 
- First density: Atoms in molecule guess
+    First density: Atoms in molecule guess
 
- The Coulomb energy contribution    127.27048625130607     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -127.27048625130607     
-Total Number of grid points:       48788
+    Total Number of grid points:       48788
 
-  Max allocated memory, Grid                    2.520 MB
+    Max allocated memory, Grid                    2.520 MB
 
-  KS electrons/energy:   18.00000961259050  -20.03707744900363 rel.err: 0.53E-06
-  Iteration 0 energy:  -151.52853662562859     
- Preparing to do S^1/2 decomposition...
-Matrix S     has nnz=       266 sparsity:     54.959 %
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-  Relative convergence threshold for solver:   1.0000000000000000E-002
-  SCF Convergence criteria for gradient norm:   4.2426406871192848E-006
-** Get Fock matrix number   1
- The Coulomb energy contribution    89.172424708271180     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -89.172424708271180     
-  KS electrons/energy:   18.00000262844458  -15.52412832956463 rel.err: 0.15E-06
-**************************************************************************************###
- it        E(HF)            dE(HF)         exit      alpha RHshift    OAO gradient     ###
-******************************************************************  ********************###
-  1   -147.6600244767    0.00000000000    0.00      0.00000    0.00    2.84E+00  ###
-***********************************************************************************************%%%
- Trust Radius   Max element     Norm     RHshift       Ratio  Dpar/Dtot  Ndens(FIFO)    SCF it %%%
-***********************************************************************************************%%%
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm   2.8388150207629383     
-    2 step norm =  0.500 trust radius =   0.500 mu =  -5.08 micro it. =   7  %#%
-No. of matmuls in get_density:    38
- >>>  CPU Time used in SCF iteration is   1.06 seconds
- >>> wall Time used in SCF iteration is   1.06 seconds
-** Get Fock matrix number   2
- The Coulomb energy contribution    96.505683344310995     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -96.505683344310995     
-  KS electrons/energy:   18.00000289679306  -16.34670002552001 rel.err: 0.16E-06
-  2   -149.9736823916   -2.31365791489    0.00      0.00000   -0.00    1.77E+00  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm   1.7700589536378870     
-    3 step norm =  0.500 trust radius =   0.500 mu =  -1.63 micro it. =   9  %#%
-No. of matmuls in get_density:    75
- >>>  CPU Time used in SCF iteration is   1.06 seconds
- >>> wall Time used in SCF iteration is   1.06 seconds
-** Get Fock matrix number   3
- The Coulomb energy contribution    104.61820253628296     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -104.61820253628296     
-  KS electrons/energy:   18.00000355550018  -17.24951762318977 rel.err: 0.20E-06
-  3   -151.1628633402   -1.18918094863    0.00      0.00000   -0.00    6.57E-01  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm  0.65705718161620030     
-    4 step norm =  0.500 trust radius =   0.500 mu =  -0.11 micro it. =  14  %#%
-No. of matmuls in get_density:   106
- >>>  CPU Time used in SCF iteration is   1.06 seconds
- >>> wall Time used in SCF iteration is   1.06 seconds
-** Get Fock matrix number   4
- The Coulomb energy contribution    109.04772523875056     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -109.04772523875056     
-  KS electrons/energy:   18.00000379426623  -17.72539653389201 rel.err: 0.21E-06
-  4   -151.4366882906   -0.27382495041    0.00      0.00000   -0.00    1.44E-01  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm  0.14352248690717309     
-    5 step norm =  0.218 trust radius =   0.500 mu =   0.00 micro it. =  16  %#%
-No. of matmuls in get_density:   117
- >>>  CPU Time used in SCF iteration is   1.07 seconds
- >>> wall Time used in SCF iteration is   1.07 seconds
-** Get Fock matrix number   5
- The Coulomb energy contribution    110.10133428241110     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -110.10133428241110     
-  KS electrons/energy:   18.00000397214556  -17.83770455149354 rel.err: 0.22E-06
-  5   -151.4580527968   -0.02136450622    0.00      0.00000   -0.00    1.35E-02  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm   1.3509623070208854E-002
-    6 step norm =  0.034 trust radius =   0.500 mu =   0.00 micro it. =  17  %#%
-No. of matmuls in get_density:   119
- >>>  CPU Time used in SCF iteration is   1.08 seconds
- >>> wall Time used in SCF iteration is   1.08 seconds
-** Get Fock matrix number   6
- The Coulomb energy contribution    110.08743668844224     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -110.08743668844224     
-  KS electrons/energy:   18.00000398298977  -17.83645113971554 rel.err: 0.22E-06
-  6   -151.4583713724   -0.00031857561    0.00      0.00000   -0.00    3.29E-03  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm   3.2914800917138434E-003
-    7 step norm =  0.003 trust radius =   0.500 mu =   0.00 micro it. =  16  %#%
-No. of matmuls in get_density:   111
- >>>  CPU Time used in SCF iteration is   1.06 seconds
- >>> wall Time used in SCF iteration is   1.07 seconds
-** Get Fock matrix number   7
- The Coulomb energy contribution    110.09966736727458     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -110.09966736727458     
-  KS electrons/energy:   18.00000398588312  -17.83738451632599 rel.err: 0.22E-06
-  7   -151.4583787628   -0.00000739041    0.00      0.00000   -0.00    2.21E-04  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm   2.2051460401572608E-004
-    8 step norm =  0.000 trust radius =   0.500 mu =   0.00 micro it. =  16  %#%
-No. of matmuls in get_density:   111
- >>>  CPU Time used in SCF iteration is   1.06 seconds
- >>> wall Time used in SCF iteration is   1.06 seconds
-** Get Fock matrix number   8
- The Coulomb energy contribution    110.10057848620144     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -110.10057848620144     
-  KS electrons/energy:   18.00000398584243  -17.83750056680708 rel.err: 0.22E-06
-  8   -151.4583787954   -0.00000003256    0.00      0.00000   -0.00    4.03E-05  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm   4.0334604935121720E-005
-    9 step norm =  0.000 trust radius =   0.500 mu =   0.00 micro it. =  14  %#%
-No. of matmuls in get_density:    98
- >>>  CPU Time used in SCF iteration is   1.06 seconds
- >>> wall Time used in SCF iteration is   1.06 seconds
-** Get Fock matrix number   9
- The Coulomb energy contribution    110.10040517901781     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -110.10040517901781     
-  KS electrons/energy:   18.00000398582691  -17.83748687539988 rel.err: 0.22E-06
-  9   -151.4583787965   -0.00000000106    0.00      0.00000   -0.00    4.56E-06  ###
-** Make average of the last F and D matrices
-Matrix AO D  has nnz=       484 sparsity:    100.000 %
-Matrix AO F  has nnz=       472 sparsity:     97.521 %
-Matrix OAO D has nnz=       484 sparsity:    100.000 %
-Matrix OAO F has nnz=       484 sparsity:    100.000 %
-** Get new density 
- OAO gradnorm   4.5649806040979194E-006
-   10 step norm =  0.000 trust radius =   0.500 mu =   0.00 micro it. =  11  %#%
-No. of matmuls in get_density:    80
- >>>  CPU Time used in SCF iteration is   1.05 seconds
- >>> wall Time used in SCF iteration is   1.06 seconds
-** Get Fock matrix number  10
- The Coulomb energy contribution    110.10038538347715     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -110.10038538347715     
-  KS electrons/energy:   18.00000398582569  -17.83748379240241 rel.err: 0.22E-06
- 10   -151.4583787965   -0.00000000001    0.00      0.00000   -0.00    1.98E-07  ###
-SCF converged in     10 iterations
- >>>  CPU Time used in **ITER is  10.62 seconds
- >>> wall Time used in **ITER is  10.64 seconds
+    Iteration 0 energy:     -151.528536625629
+ 
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  4.24264069E-06
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1   -147.6600244767    0.00000000000    0.00      0.00000    0.00    2.839E+00 ###
+      2   -149.9736823916   -2.31365791489    0.00      0.00000   -0.00    1.770E+00 ###
+      3   -151.1628633402   -1.18918094863    0.00      0.00000   -0.00    6.571E-01 ###
+      4   -151.4366882906   -0.27382495041    0.00      0.00000   -0.00    1.435E-01 ###
+      5   -151.4580527968   -0.02136450622    0.00      0.00000   -0.00    1.351E-02 ###
+      6   -151.4583713724   -0.00031857561    0.00      0.00000   -0.00    3.291E-03 ###
+      7   -151.4583787628   -0.00000739041    0.00      0.00000   -0.00    2.205E-04 ###
+      8   -151.4583787954   -0.00000003256    0.00      0.00000   -0.00    4.033E-05 ###
+      9   -151.4583787965   -0.00000000106    0.00      0.00000   -0.00    4.565E-06 ###
+     10   -151.4583787965   -0.00000000001    0.00      0.00000   -0.00    1.984E-07 ###
+    SCF converged in     10 iterations
+    >>>  CPU Time used in SCF iterations is  10.72 seconds
+    >>> wall Time used in SCF iterations is  10.72 seconds
 
-Total no. of matmuls in SCF optimization:       1016
+    Total no. of matmuls in SCF optimization:       1016
  Postponing calculation of HOMO-LUMO gap to response part...
 
-********************************************************
- it       dE(HF)          exit   RHshift    RHinfo 
-********************************************************
-  1    0.00000000000    0.0000    0.0000    0.0000000
-  2   -2.31365791489    0.0000   -0.0000    0.0000000
-  3   -1.18918094863    0.0000   -0.0000    0.0000000
-  4   -0.27382495041    0.0000   -0.0000    0.0000000
-  5   -0.02136450622    0.0000   -0.0000    0.0000000
-  6   -0.00031857561    0.0000   -0.0000    0.0000000
-  7   -0.00000739041    0.0000   -0.0000    0.0000000
-  8   -0.00000003256    0.0000   -0.0000    0.0000000
-  9   -0.00000000106    0.0000   -0.0000    0.0000000
- 10   -0.00000000001    0.0000   -0.0000    0.0000000
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -2.31365791489    0.0000   -0.0000    0.0000000
+      3   -1.18918094863    0.0000   -0.0000    0.0000000
+      4   -0.27382495041    0.0000   -0.0000    0.0000000
+      5   -0.02136450622    0.0000   -0.0000    0.0000000
+      6   -0.00031857561    0.0000   -0.0000    0.0000000
+      7   -0.00000739041    0.0000   -0.0000    0.0000000
+      8   -0.00000003256    0.0000   -0.0000    0.0000000
+      9   -0.00000000106    0.0000   -0.0000    0.0000000
+     10   -0.00000000001    0.0000   -0.0000    0.0000000
 
-======================================================================
-                   LINSCF ITERATIONS:
-  It.nr.               Energy                 OAO Gradient norm
-======================================================================
-    1          -147.66002447668097374844      0.283881502076294D+01
-    2          -149.97368239156918434674      0.177005895363789D+01
-    3          -151.16286334019423520658      0.657057181616200D+00
-    4          -151.43668829060879943427      0.143522486907173D+00
-    5          -151.45805279682761579352      0.135096230702089D-01
-    6          -151.45837137243373149431      0.329148009171384D-02
-    7          -151.45837876284639378355      0.220514604015726D-03
-    8          -151.45837879540903259112      0.403346049351217D-04
-    9          -151.45837879646532542210      0.456498060409792D-05
-   10          -151.45837879647768886571      0.198387380811096D-06
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1          -147.66002447668097374844      0.283881502076294D+01
+        2          -149.97368239156918434674      0.177005895363789D+01
+        3          -151.16286334019423520658      0.657057181616200D+00
+        4          -151.43668829060879943427      0.143522486907173D+00
+        5          -151.45805279682761579352      0.135096230702089D-01
+        6          -151.45837137243373149431      0.329148009171384D-02
+        7          -151.45837876284639378355      0.220514604015726D-03
+        8          -151.45837879540903259112      0.403346049351217D-04
+        9          -151.45837879646532542210      0.456498060409792D-05
+       10          -151.45837879647768886571      0.198387380811096D-06
 
-      SCF converged !!!! 
-         >>> Final results from LSDALTON <<<
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
 
 
-      Final DFT energy:                     -151.458378796478
-      Nuclear repulsion:                      36.151288508275
-      Electronic energy:                    -187.609667304753
+          Final DFT energy:                     -151.458378796478
+          Nuclear repulsion:                      36.151288508275
+          Electronic energy:                    -187.609667304753
 
 
 
@@ -521,64 +311,31 @@ Total no. of matmuls in SCF optimization:       1016
 
  Use MO orbital energy differences to find  first guess for eigenvectors/values
   ** RSP_SOLVER MICROITERATION NUMBER           1
- The Coulomb energy contribution    3.9951233793235758E-002
- The Coulomb energy contribution    7.3674970692505139E-003
- The Exchange energy contribution   -0.0000000000000000     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -3.9951233793235758E-002
- The Fock energy contribution   -7.3674970692505139E-003
  Dynamic response convergence threshold set to   9.9111303357584746E-005
 Residual norm for vector   1 is:   0.126720E+00    and eigenvalue =   0.17722430   It =   1 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.715028E-01    and eigenvalue =   0.21256445   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
- The Coulomb energy contribution   0.60017722044967481     
- The Coulomb energy contribution    7.1982865834661680E-002
- The Exchange energy contribution   -0.0000000000000000     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution  -0.60017722044967481     
- The Fock energy contribution   -7.1982865834661680E-002
 Residual norm for vector   1 is:   0.376876E-01    and eigenvalue =   0.17473855   It =   2 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.182262E-01    and eigenvalue =   0.21130019   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
- The Coulomb energy contribution    7.3785409191574405E-002
- The Coulomb energy contribution    6.7536952528844008E-002
- The Exchange energy contribution   -0.0000000000000000     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution   -7.3785409191574405E-002
- The Fock energy contribution   -6.7536952528844008E-002
 Residual norm for vector   1 is:   0.479195E-02    and eigenvalue =   0.17428335   It =   3 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.651148E-02    and eigenvalue =   0.21114149   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
- The Coulomb energy contribution   0.10961168411126856     
- The Coulomb energy contribution   0.29362545882484509     
- The Exchange energy contribution   -0.0000000000000000     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution  -0.10961168411126856     
- The Fock energy contribution  -0.29362545882484509     
 Residual norm for vector   1 is:   0.427430E-03    and eigenvalue =   0.17427442   It =   4 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.128037E-02    and eigenvalue =   0.21113069   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
- The Coulomb energy contribution   0.15852650414578073     
- The Coulomb energy contribution   0.13207353886539838     
- The Exchange energy contribution   -0.0000000000000000     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution  -0.15852650414578073     
- The Fock energy contribution  -0.13207353886539838     
 Residual norm for vector   1 is:   0.159643E-04    and eigenvalue =   0.17427429   It =   5 CONV = T
 Residual norm for vector   2 is:   0.121116E-03    and eigenvalue =   0.21112985   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
- The Coulomb energy contribution   0.13195010144505723     
- The Exchange energy contribution   -0.0000000000000000     
- The Fock energy contribution  -0.13195010144505723     
 Residual norm for vector   1 is:   0.159643E-04    and eigenvalue =   0.17427429   It =   6 CONV = T
 Residual norm for vector   2 is:   0.111883E-04    and eigenvalue =   0.21112985   It =   6 CONV = T
 
@@ -592,7 +349,7 @@ Residual norm for vector   2 is:   0.111883E-04    and eigenvalue =   0.21112985
  NTO: Squared singular values of NTOs of excited state no.    1
  NTO: (Only values greater than 10.00% are printed)
 
-    1       1.00954      99.90801 %
+    1       1.00954      99.90791 %
  Using molecule-specific PLT gridbox with default parameters
  Gridbox parameters are:
 X1,Y1,Z1:     -6.690814972        -7.726149082        -6.098855972    
@@ -609,7 +366,7 @@ Number of gridpoints:           114586
  NTO: Squared singular values of NTOs of excited state no.    2
  NTO: (Only values greater than 10.00% are printed)
 
-    1       0.99250      99.17039 %
+    1       0.99250      99.17036 %
  Using molecule-specific PLT gridbox with default parameters
  Gridbox parameters are:
 X1,Y1,Z1:     -6.690814972        -7.726149082        -6.098855972    
@@ -638,111 +395,45 @@ Number of gridpoints:           114586
 
 
   End of excitation energy calculation
- >>>  CPU Time used in LSDALTON RSP is  21.24 seconds
- >>> wall Time used in LSDALTON RSP is  21.28 seconds
+    >>>  CPU Time used in LSDALTON RSP is  21.67 seconds
+    >>> wall Time used in LSDALTON RSP is  21.67 seconds
  *****************************************************
- **     CPU-TIME USED IN LSDALTON RESPONSE:    21.237610000000000         **
+ **     CPU-TIME USED IN LSDALTON RESPONSE:    21.667999999999999         **
  *****************************************************
- >>>  CPU Time used in *SCF is  31.86 seconds
- >>> wall Time used in *SCF is  31.92 seconds
+    Total no. of matmuls used:                      1419
+    Total no. of Fock/KS matrix evaluations:          11
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                          4.220 MB
+      Max allocated memory, type(matrix)                 285.968 kB
+      Max allocated memory, real(realk)                    4.182 MB
+      Max allocated memory, integer                      352.896 kB
+      Max allocated memory, logical                      195.792 kB
+      Max allocated memory, character                      2.480 kB
+      Max allocated memory, AOBATCH                       37.888 kB
+      Max allocated memory, ODBATCH                        9.680 kB
+      Max allocated memory, LSAOTENSOR                     9.728 kB
+      Max allocated memory, SLSAOTENSOR                    9.568 kB
+      Max allocated memory, ATOMTYPEITEM                  76.528 kB
+      Max allocated memory, ATOMITEM                       2.048 kB
+      Max allocated memory, LSMATRIX                       4.480 kB
+      Max allocated memory, OverlapT                     163.584 kB
+      Max allocated memory, integrand                    258.048 kB
+      Max allocated memory, integralitem                 921.600 kB
+      Max allocated memory, IntWork                       53.368 kB
+      Max allocated memory, Overlap                        2.842 MB
+      Max allocated memory, ODitem                         7.040 kB
+      Max allocated memory, LStensor                      30.310 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
 
-Total no. of matmuls used:                      1429
-Total no. of Fock/KS matrix evaluations:          11
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                  Memory statistics          
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (TOTAL):                     0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (type(matrix)):              0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (real):                      0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MPI):                       0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (complex):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integer):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (logical):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (character):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (AOBATCH):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ODBATCH):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (LSAOTENSOR):                0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (SLSAOTENSOR):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (GLOBALLSAOTENSOR):          0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ATOMTYPEITEM):              0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ATOMITEM):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (LSMATRIX):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (DECORBITAL):                0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (DECFRAG):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (overlapType):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (BATCHTOORB):                0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (DECAOBATCHINFO):            0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MYPOINTER):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (fragmentAOS):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ARRAY2):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ARRAY4):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ARRAY):                     0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (PNOSpaceInfo):              0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MP2DENS):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (TRACEBACK):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MP2GRAD):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (type(lvec_data)):           0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (type(lattice_cell)):        0 byte  - Should be zero - otherwise a leakage is present
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                  Additional Memory information          
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (linkshell):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integrand):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integralitem):              0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (intwork):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (overlap):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ODitem):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (lstensor):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (FMM   ):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (XC    ):                    0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                          3.759 MB
-  Max allocated memory, type(matrix)                 285.968 kB
-  Max allocated memory, real(realk)                    3.721 MB
-  Max allocated memory, MPI                            0.000 Byte
-  Max allocated memory, complex(complexk)              0.000 Byte
-  Max allocated memory, integer                      352.896 kB
-  Max allocated memory, logical                      195.792 kB
-  Max allocated memory, character                      2.480 kB
-  Max allocated memory, AOBATCH                       15.360 kB
-  Max allocated memory, DECORBITAL                     0.000 Byte
-  Max allocated memory, DECFRAG                        0.000 Byte
-  Max allocated memory, BATCHTOORB                     0.000 Byte
-  Max allocated memory, DECAOBATCHINFO                 0.000 Byte
-  Max allocated memory, MYPOINTER                      0.000 Byte
-  Max allocated memory, fragmentAOS                    0.000 Byte
-  Max allocated memory, ARRAY2                         0.000 Byte
-  Max allocated memory, ARRAY4                         0.000 Byte
-  Max allocated memory, ARRAY                          0.000 Byte
-  Max allocated memory, PNOSpaceInfo                   0.000 Byte
-  Max allocated memory, MP2DENS                        0.000 Byte
-  Max allocated memory, TRACEBACK                      0.000 Byte
-  Max allocated memory, MP2GRAD                        0.000 Byte
-  Max allocated memory, ODBATCH                        9.680 kB
-  Max allocated memory, LSAOTENSOR                     9.728 kB
-  Max allocated memory, SLSAOTENSOR                    9.568 kB
-  Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
-  Max allocated memory, ATOMTYPEITEM                  76.528 kB
-  Max allocated memory, ATOMITEM                       2.048 kB
-  Max allocated memory, LSMATRIX                       1.792 kB
-  Max allocated memory, OverlapT                     163.584 kB
-  Max allocated memory, linkshell                      0.000 Byte
-  Max allocated memory, integrand                    258.048 kB
-  Max allocated memory, integralitem                 829.440 kB
-  Max allocated memory, IntWork                       53.368 kB
-  Max allocated memory, Overlap                        2.842 MB
-  Max allocated memory, ODitem                         7.040 kB
-  Max allocated memory, LStensor                      30.310 kB
-  Max allocated memory, FMM                            0.000 Byte
-  Max allocated memory, XC                             0.000 Byte
-  Max allocated memory, Lvec_data                      0.000 Byte
-  Max allocated memory, Lattice_cell                   0.000 Byte
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is  33.30 seconds
+    >>> wall Time used in LSDALTON is  33.30 seconds
 
-  Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
-  This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is  32.75 seconds
- >>> wall Time used in LSDALTON is  32.81 seconds
-
-End simulation
-     Date and time (Linux)  : Sun Nov  8 13:57:20 2015
+    End simulation
+     Date and time (Linux)  : Thu Oct 13 16:34:15 2016
      Host name              : pablo-AU                                

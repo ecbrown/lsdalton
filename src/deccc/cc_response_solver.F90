@@ -45,10 +45,10 @@ contains
       !> Number of atomic/occupied/virtual orbitals
       integer,intent(in) :: nb,no,nv
       !> Fock matrix in AO basis
-      real(realk),intent(in) :: fAO(nb,nb)
+      real(realk),intent(in), target :: fAO(nb,nb)
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
-      real(realk),intent(inout) :: Co_f(nb,no),Cv_f(nb,nv)
+      real(realk),intent(inout), target :: Co_f(nb,no),Cv_f(nb,nv)
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem
       !> Number of excitation energies
@@ -56,12 +56,12 @@ contains
       !> converged excitation energies (output)
       real(realk), intent(inout), pointer :: excit(:)
       !> optimized excitation vectors in output
-      type(tensor),intent(inout),pointer,optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(inout),pointer, optional :: bopt1(:), bopt2(:)
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout),optional :: t1,t2
+      type(tensor),intent(inout), optional :: t1,t2
       !> Two-electron integrals (ai|bj) stored as (a,i,b,j) (NO T1-transformation!)
-      type(tensor),intent(inout),optional :: aibj
+      type(tensor),intent(inout), optional :: aibj
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
@@ -417,7 +417,7 @@ contains
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
-            & read_guess,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
+            & t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
@@ -541,7 +541,7 @@ contains
    !> \date   Nov. 2015
    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
          & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
-         & read_guess,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
+         & t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
 
       implicit none
 
@@ -575,16 +575,14 @@ contains
       logical, intent(in) :: use_doubles
       !> print level
       integer, intent(in) :: pl
-      !> Is the starting guess from file or from right solutions?
-      logical, intent(in) :: read_guess
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout), optional :: t1,t2
       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
       type(tensor),intent(inout), optional :: iajb
       !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout), optional :: b1(:), b2(:)
-      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(inout), pointer, optional :: b1(:), b2(:)
+      type(tensor),intent(inout), pointer, optional :: bopt1(:), bopt2(:)
       type(tensor),intent(in), pointer, optional :: b1_prev(:)
 
       type(tensor), pointer :: bopt1tmp(:)
@@ -768,8 +766,8 @@ contains
       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
       type(tensor),intent(inout), optional :: iajb
       !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout), optional :: b1(:), b2(:)
-      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(inout), pointer, optional :: b1(:), b2(:)
+      type(tensor),intent(inout), pointer, optional :: bopt1(:), bopt2(:)
       !> (lofex only), optimized excitation vector from previous iterations
       type(tensor), intent(in), pointer, optional :: b1_prev(:)
       !> part of singles in excitation vector
@@ -1587,7 +1585,7 @@ contains
       !> Number of occupied/virtual orbitals in molecule
       integer,intent(in) :: nocc,nvirt
       !> Occ-occ and virt-virt Fock matrix blocks in MO basis
-      real(realk),intent(in) ::  eocc(nocc),evir(nvirt)
+      real(realk),intent(in), target ::  eocc(nocc),evir(nvirt)
       !> Eigenvalue lambda
       real(realk),intent(in) :: lambda
       !> Residual before preconditioning (singles "1" and doubles "2" components)

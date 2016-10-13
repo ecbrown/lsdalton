@@ -269,7 +269,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    type(tensor), pointer :: x1f(:), x2f(:), lx1f(:), lx2f(:)
    !> transition multipliers
    type(tensor), pointer :: mb1f(:), mb2f(:)
-   type(tensor) :: mp2_amp, fock_tn, Co_tn, Cv_tn
+   type(tensor) :: mp2_amp
    logical :: fj, bg, dolosp
    integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc
    real(realk) :: sc
@@ -475,16 +475,9 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
             call print_cc_excit(solver_ccmodel,nexc,exc)
          end if
 
-         ! get tensors
-         call tensor_minit(Co_tn, [nb,no], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
-         call tensor_minit(Cv_tn, [nb,nv], local=loc, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
-         call tensor_convert(Co,  Co_tn)
-         call tensor_convert(Cv,  Cv_tn)
-         call tensor_assoc(fock_tn,fock,[nb,nb],label='FortWrapperFock')
-
          ! normalize vector (L1,L2)*(R1,R2) = 1
          ! ------------------------------------
-         call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1f,x1f,lx1f,exc,lexc,fock_tn,Co_tn,Cv_tn,lsit)
+         call ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1f,x1f,lx1f,exc,lexc,fock,Co,Cv,lsit)
          call mem_dealloc(lexc)
 
 
@@ -503,16 +496,13 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call mem_alloc(rmom,nexc,3) ! right moments
          call mem_alloc(lmom,nexc,3) ! left moments
          call get_ricc2_transition_moments(nb,no,nv,nexc,t1f,tb1f,x1f,lx1f,mb1f,exc, &
-            & fock_tn,Co_tn,Cv_tn,rmom,lmom,lsit)
+            & fock,Co,Cv,rmom,lmom,lsit)
 
          call print_spectrum_info(solver_ccmodel,nexc,exc,rmom,lmom,lofex_data=lofex_data)
 
 
          ! free stuff
          ! ----------
-         call tensor_deassoc(fock_tn)
-         call tensor_free(Cv_tn)
-         call tensor_free(Co_tn)
          call mem_dealloc(rmom)
          call mem_dealloc(lmom)
          do i=1,nexc
@@ -527,6 +517,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
       case default
          call lsquit("ccsolver_job: unknown ccmodel for spectrum",DECinfo%output)
       end select
+
    end if
 
    ! in case spectrum spectrum was turned off, we put it back on now
