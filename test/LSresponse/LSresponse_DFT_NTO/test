@@ -16,7 +16,7 @@ f.add(string = 'Nuclear repulsion',
 
 f.add(from_string = 'NTO: (Only values greater than',
       num_lines = 3,
-      abs_tolerance = 1.0e-5)
+      abs_tolerance = 1.0e-3)
 
 f.add(from_string = 'Transition Dipole Moments',
       num_lines = 5,
