@@ -67,7 +67,7 @@ module wannier_ao_integrals
 #endif
   implicit none
   private
-  public :: wcalc_nucpot, wcalc_nucattrc, wcalc_tmat, w_init_maxgab, wcalc_smat, wcalc_oneptoper
+  public :: wcalc_nucpot, wcalc_nucattrc, wcalc_tmat, w_init_maxgab, wcalc_smat, wcalc_oneptoper, wcalc_Z_nearfield
 contains
 
   ! TODO unnecc much mem loaded
@@ -75,10 +75,11 @@ contains
   !> @author Karl R. Leikanger
   !> @date 2015
   !> @param
+  !> @param fockmat_cutoff Size of the Fock matrix in terms of cells in each direction
   function wcalc_oneptoper(lsset, maxgab, refcell, blat, nbast, timings, nfcutoffs, &
-       & screening_thr, lupri, luerr)
+       & screening_thr, fockmat_cutoff, debug_level, no_redundant, lupri, luerr)
 
-    integer, intent(in) :: nbast, nfcutoffs(3), lupri, luerr
+    integer, intent(in) :: nbast, fockmat_cutoff(3), nfcutoffs(3), debug_level, lupri, luerr
     type(moleculeinfo), intent(in) :: refcell
     type(linteger), intent(in) :: maxgab
     type(lssetting), intent(inout) :: lsset
@@ -87,25 +88,38 @@ contains
     type(lmatrixp) :: wcalc_oneptoper
     real(realk), intent(in) :: screening_thr
     type(lmatrixp) :: tmat, zmat
+	 logical, intent(in) :: no_redundant 
 
+    !The cutoffs for the T matrix are set automatically in order to include all significant
+    !contributions
     tmat = wcalc_tmat( &
          & lsset, refcell, blat, nbast, timings, screening_thr, lupri, luerr)  
 
-    
-    zmat = wcalc_nucattrc(lsset, maxgab, refcell, &
-         & blat, nbast, timings, nfcutoffs, screening_thr, lupri, luerr)
+    !The cutoffs for the Z matrix are set automatically in order to include all significant
+    !contributions
+    !zmat = wcalc_nucattrc(lsset, maxgab, refcell, &
+    !     & blat, nbast, timings, nfcutoffs, screening_thr, lupri, luerr)
 
+    zmat = wcalc_Z_nearfield(lsset, maxgab, refcell, &
+         & blat, nbast, timings, nfcutoffs, fockmat_cutoff, screening_thr, no_redundant, &
+			& lupri, luerr)
     
-    write(luerr,*) 'Kinetic matrix'
-    call lts_print(tmat,luerr)
-
-    write(luerr,*) 'Vne matrix'
-    call lts_print(zmat,luerr)
-        
-    !todo fixme
+    if (debug_level > 5) then
+       write(luerr,*) 'Kinetic matrix'
+       call lts_print(tmat,luerr)
+       
+       write(luerr,*) 'Vne matrix'
+       call lts_print(zmat,luerr)
+    endif
+       
+    !Returns the sum of the Z and T matrix with the cutoffs set as the max of the two
     wcalc_oneptoper = lts_add(tmat, 1.0_realk, zmat, 1.0_realk)
     call lts_free(zmat)
     call lts_free(tmat)
+
+    !Redimension the matrix in order to fit the cutoffs of the Fock matrix
+    call lts_newcutoff(wcalc_oneptoper, fockmat_cutoff)  
+    
   end function wcalc_oneptoper
 
   !> @author Johannes Rekkedal
@@ -136,8 +150,7 @@ contains
     write (lupri, *) 'Calculating near-field  nuclear - nuclear repulsion energy...'
     call timings_start(timings, 'Enuc')
 
-    !call set_lstime_print(.false.)
-
+    
     call copy_molecule(refcell, moltmp, lupri)
     call ltdom_init(dom, blat%dims, maxval(nfcutoffs))
 
@@ -205,6 +218,80 @@ contains
 
   end subroutine wget_nucpot
 
+  !> @brief Initialise and compute the Z-matrix with the nearfield cutoffs
+  !> @author Elisa Rebolini
+  !> @date April 2016
+  !> @param
+  function wcalc_Z_nearfield(lsset, maxgab, refcell, blat, nbast, timings, nfcutoffs, &
+       fockmat_cutoffs, screening_thr, no_redundant, lupri, luerr) result(zmat)
+    
+    integer, intent(in)               :: nbast, nfcutoffs(3), fockmat_cutoffs(3), lupri, luerr
+    type(moleculeinfo), intent(in)    :: refcell
+    type(bravais_lattice), intent(in) :: blat
+    type(linteger), intent(in)        :: maxgab
+    type(lssetting), intent(inout)    :: lsset
+    type(timings_type), intent(inout) :: timings
+    type(lmatrixp)                    :: zmat
+    real(realk), intent(in)           :: screening_thr
+	 logical, intent(in)  :: no_redundant
+
+    type(lattice_domains_type) :: dom_F, dom_nf
+    integer                    :: l, indxl, m ,indxM
+    type(matrix),pointer       :: zmat_0L
+    type(matrix)               :: zmat_tmp, h1
+    type(moleculeinfo)         :: molL, molM
+    
+    !Initialisation of the Z matrix with the Fock matrix cutoffs
+    !Redundancy = .false. so that only the block Z_0,L with L>=0 are computed
+    call lts_init(zmat, blat%dims, fockmat_cutoffs, nbast, nbast, no_redundant) 
+
+    !Initialisation of the domains
+    call ltdom_init(dom_F, blat%dims, maxval(fockmat_cutoffs))
+    call ltdom_init(dom_nf, blat%dims, maxval(nfcutoffs))
+    call ltdom_getdomain(dom_nf, nfcutoffs, incl_redundant = .true.)
+    call ltdom_getdomain(dom_F, fockmat_cutoffs, incl_redundant = no_redundant)
+
+    !Copy reference cell for integral call
+    call copy_molecule(refcell, molL, lupri)
+    call copy_molecule(refcell, molM, lupri)
+
+    !Initialisation of tmp matrices
+    call mat_init(zmat_tmp, nbast, nbast)
+    call mat_init(h1, nbast, nbast)
+    
+    loopl: do l = 1, dom_F%nelms; indxL = dom_F%indcs(l)
+       ! get Zmat of cell indxL
+       call lts_mat_init(zmat, indxL)
+       zmat_0L => lts_get(zmat, indxL)
+       call mat_zero(zmat_0L)
+       !Translate cell L
+       call wcopy_atompositions(molL, refcell)
+       call wtranslate_molecule(molL, wu_indxtolatvec(blat, indxL))
+
+       call mat_zero(zmat_tmp)
+       loopm: do m = 1, dom_nf%nelms; indxM = dom_nf%indcs(m)
+          call wcopy_atompositions(molM, refcell)
+          call wtranslate_molecule(molM, wu_indxtolatvec(blat, indxM))
+          call typedef_setmolecules(lsset, refcell, 1, molL, 2, molM, 3)
+          call II_get_nucel_mat(lupri, luerr, lsset, H1)
+          call mat_daxpy(1._realk, H1, zmat_tmp)
+       enddo loopm
+       call mat_daxpy(1._realk, zmat_tmp, zmat_0L)
+    enddo loopl
+    
+    !Free the domains
+    call ltdom_free(dom_F)
+    call ltdom_free(dom_nf)
+
+    !Free moleculeinfo
+    call free_moleculeinfo(molL)
+    call free_moleculeinfo(molM)
+
+    !Free tmp matrices
+    call mat_free(zmat_tmp)
+    call mat_free(h1)
+  end function wcalc_Z_nearfield
+  
   !> @brief Init and calculate z-matrix. The cutoffs is automatically set to 
   !> include all non-negligible contributions according to the cutoff thrsh.
   !> @param
@@ -318,7 +405,8 @@ contains
   !> include all non-negligible contributions according to the cutoff thrsh.
   !> @author K Leikanger
   !> @date 2015
-  function wcalc_tmat(lsset, refcell, blat, nbast, timings, screening_thr, lupri, luerr) result(tmat)
+  function wcalc_tmat(lsset, refcell, blat, nbast, timings, screening_thr, &
+       & lupri, luerr) result(tmat)
     !use wannier_parameters, only: TTRESH
     type(lssetting), intent(inout) :: lsset
     type(moleculeinfo), intent(in) :: refcell

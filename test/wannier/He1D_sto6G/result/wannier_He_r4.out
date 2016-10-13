@@ -1,4 +1,3 @@
-     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -90,26 +89,26 @@
   
   
      Who compiled             | erebolini
-     Host                     | 1x-193-157-210-113.uio.no
-     System                   | Darwin-15.3.0
+     Host                     | 1x-193-157-252-57.uio.no
+     System                   | Darwin-15.6.0
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
      Fortran compiler         | /usr/local/bin/gfortran
-     Fortran compiler version | GNU Fortran (Homebrew gcc 5.3.0) 5.3.0
+     Fortran compiler version | GNU Fortran (GCC) 5.2.0
      C compiler               | /Applications/Xcode.app/Contents/Developer/usr/bin
                               | /gcc
-     C compiler version       | Apple LLVM version 7.0.2 (clang-700.1.81)
+     C compiler version       | Apple LLVM version 8.0.0 (clang-800.0.38)
      C++ compiler             | /Applications/Xcode.app/Contents/Developer/usr/bin
                               | /g++
-     C++ compiler version     | Apple LLVM version 7.0.2 (clang-700.1.81)
+     C++ compiler version     | Apple LLVM version 8.0.0 (clang-800.0.38)
      BLAS                     | /usr/lib/libblas.dylib
      LAPACK                   | /usr/lib/liblapack.dylib
      Static linking           | OFF
-     Last Git revision        | 02f5fd1909644958efe1f5ae9ed2cb0f63df84d5
-     Git branch               | wannier
-     Configuration time       | 2016-02-15 10:06:44.637881
+     Last Git revision        | 3b78af0750c56585eb52fed969eeb4bb6be83b36
+     Git branch               | elisa/wannier_shukla
+     Configuration time       | 2016-09-27 15:52:56.534075
   
  
 
@@ -123,9 +122,9 @@
     STO-6G                                  
                                             
                                             
-    Atomtypes=1 Angstrom Nosymmetry periodic                    
-    Charge=2. Atoms=1                                           
-    He  0.0  0.0   0.                                           
+    Atomtypes=1 Angstrom Nosymmetry periodic                                                                                
+    Charge=2. Atoms=1                                                                                                       
+    He 0.0 0.0 0.0                                                                                                          
                       
     ---------------------------------------------------
              PRINTING THE LSDALTON.INP FILE 
@@ -137,24 +136,21 @@
     .THRESH
     1.0D-18
     .NOLINK
-    .NO PS
     .NO CS
+    .NO PS
     **WAVE FUNCTIONS
     .HF
     *DENSOPT
     .START
     H1DIAG
     **WANNIER
-    .N_BVK_
-    15 15 15
     .NF_CUTOFF
     10 5 5
     .AO_CUTOFF
     7
-    .MAX_MULTIPOLE_MOMENT
-    5
     .SCREENING_THRESHOLD
     1.0e-16
+    .AO_SHUKLA
     *END OF INPUT
  
  
@@ -227,68 +223,102 @@
   ----- S - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
  Cutoff in layers (Lx, Ly, Lz) =           2           0           0
- *** Orthogonalisation of the starting guess MO ***
+ *** Orthogonalisation of the molecular orbitals ***
  Calculating T - matrix...
  >>>> Time consumption: T mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
   ----- T - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
  Cutoff in layers (Lx, Ly, Lz) =           2           0           0
- Calculating Z - matrix (nucl. attr.) ...
- >>>> Time consumption: Z mat                         ,  Walltime:     0.05,  CPUtime:     0.04.
-  ----- Z - matrix calculated ----- 
- Smallest element cutoff threshold for layers =  -36.000000000000000     
- Cutoff in layers (Lx, Ly, Lz) =           2           0           0
  Calculating near-field  nuclear - nuclear repulsion energy...
  >>>> Time consumption: Enuc                          ,  Walltime:     0.00,  CPUtime:     0.00.
+ Calculating T - matrix...
+ >>>> Time consumption: T mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
+  ----- T - matrix calculated ----- 
+ Smallest element cutoff threshold for layers =   9.9999999999999998E-017
+ Cutoff in layers (Lx, Ly, Lz) =           2           0           0
  
   ===== Entering Wannier SCF Loop =====
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.08,  CPUtime:     0.08.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.03,  CPUtime:     0.03.
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.75,  CPUtime:     0.74.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.07,  CPUtime:     0.07.
+ Orthogonalising potential added to the occupied orbitals only
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
  
- *****************************************************************************
+ Kinetic Energy                   2.8550680042533965     
+ Electron-nucleus Interaction    -9.8574945680150527     
+ Electron-electron Interaction    2.6061912646521441     
+ Nucleus-nucleus Interaction      1.5499432438342460     
+ 
+ HF energy E0                      -2.8462920552752662     
+ 
+ 
+ ****************************************************************************
  * Iteration            1
- *****************************************************************************
-
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.02,  CPUtime:     0.02.
- >>>> Time consumption: SCFLOOP - pot S F to full     ,  Walltime:     0.00,  CPUtime:     0.00.
+ ****************************************************************************
+ 
+ >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00,  CPUtime:     0.00.
  >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.00,  CPUtime:     0.00.
- Eigenvalues:
- Epsilon 1 =  -0.89502197
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.07,  CPUtime:     0.07.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.03,  CPUtime:     0.03.
+ *** Orthogonalisation of the molecular orbitals ***
  
- Electronic Contribution  -4.3962352513972878     
- Nuclear contribution      1.5499432438342460     
- HF energy                -2.8462920075630418     
- Change in EHF   2.8462920075630418     
+ Occupied Eigenvalues:
+ Epsilon 1 =  -0.89502202
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.76,  CPUtime:     0.75.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.07,  CPUtime:     0.07.
+ Orthogonalising potential added to the occupied orbitals only
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
  
- *****************************************************************************
+ Kinetic Energy                   2.8550680042533965     
+ Electron-nucleus Interaction    -9.8574945680150527     
+ Electron-electron Interaction    2.6061912646521441     
+ Nucleus-nucleus Interaction      1.5499432438342460     
+ 
+ 
+ Contribution from orthpot       -1.6303743061829757E-020
+ 
+ TESTING: lambda/2 * Tr(P0)         -1.5905531303589871E-020
+ TESTING: difference                 3.9821175823988666E-022
+ 
+ Lagrangian                      -2.8462920552752662        Change in L    -2.8462920552752662     
+ HF energy                       -2.8462920552752662        Change in EHF   0.0000000000000000     
+ 
+ Max off-diagonal Fock matrix element   0.0000000000000000     
+ 
+ ****************************************************************************
  * Iteration            2
- *****************************************************************************
-
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.02,  CPUtime:     0.02.
- >>>> Time consumption: SCFLOOP - pot S F to full     ,  Walltime:     0.00,  CPUtime:     0.00.
- >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.00,  CPUtime:     0.00.
- Eigenvalues:
- Epsilon 1 =  -0.89502197
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.07,  CPUtime:     0.07.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.03,  CPUtime:     0.03.
+ ****************************************************************************
  
- Electronic Contribution  -4.3962352513827785     
- Nuclear contribution      1.5499432438342460     
- HF energy                -2.8462920075485325     
- Change in EHF   1.4509282664221246E-011
+ >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.00,  CPUtime:     0.00.
+ *** Orthogonalisation of the molecular orbitals ***
+ 
+ Occupied Eigenvalues:
+ Epsilon 1 =  -0.89502202
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.78,  CPUtime:     0.76.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.07,  CPUtime:     0.07.
+ Orthogonalising potential added to the occupied orbitals only
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
+ 
+ Kinetic Energy                   2.8550680042533965     
+ Electron-nucleus Interaction    -9.8574945680150527     
+ Electron-electron Interaction    2.6061912646521441     
+ Nucleus-nucleus Interaction      1.5499432438342460     
+ 
+ 
+ Contribution from orthpot       -5.6773152465482636E-021
+ 
+ TESTING: lambda/2 * Tr(P0)         -7.8719905206249855E-021
+ TESTING: difference                -2.1946752740767219E-021
+ 
+ Lagrangian                      -2.8462920552752662        Change in L     0.0000000000000000     
+ HF energy                       -2.8462920552752662        Change in EHF   0.0000000000000000     
+ 
+ Max off-diagonal Fock matrix element   0.0000000000000000     
  
  Wannier SCF Converged
- Final HF energy  -2.8462920075485325     
+ Final HF energy  -2.8462920552752662        Final Lagrangian  -2.8462920552752662        Final orthpot contribution  -5.6773152465482636E-021
+ HF energy converged
+ Lagrangian converged
  
   ===== Exiting Wannier SCF Loop =====
- *** Localisation
- Number of orbitals too small to localize (0 or 1)
-    >>>  CPU Time used in Orbital Localization is   0.00 seconds
-    >>> wall Time used in Orbital Localization is   0.00 seconds
- >>>> Time consumption: Localization: occupied        ,  Walltime:     0.03,  CPUtime:     0.03.
- *** End localisation
 
  ===============================================================================================
             TIMINGS:                   Wannier SCF
@@ -297,15 +327,13 @@
  -----------------------------------------------------------------------------------------------
  >>> maxgab                                      0.00              0.00           1
  >>> S mat                                       0.00              0.00           1
- >>> T mat                                       0.00              0.00           1
- >>> Z mat                                       0.05              0.04           1
+ >>> T mat                                       0.00              0.00           2
  >>> Enuc                                        0.00              0.00           1
- >>> Fock - nearfield J                          0.22              0.22           3
- >>> Fock - HFX                                  0.08              0.08           3
- >>> SCFLOOP orthpot                             0.04              0.04           2
- >>> SCFLOOP - pot S F to full                   0.00              0.00           2
+ >>> Fock - nearfield J                          2.28              2.25           3
+ >>> Fock - HFX                                  0.22              0.21           3
+ >>> SCFLOOP orthpot                             0.00              0.00           3
+ >>> SCFLOOP - P0, S, F to full                  0.00              0.00           2
  >>> SCFLOOP - Diag F                            0.00              0.00           2
- >>> Localization: occupied                      0.03              0.03           1
  ===============================================================================================
  ===============================================================================================
 
@@ -317,19 +345,17 @@
  -----------------------------------------------------------------------------------------------
  >>> maxgab                                      0.00              0.00           1
  >>> S mat                                       0.00              0.00           1
- >>> T mat                                       0.00              0.00           1
- >>> Z mat                                       0.05              0.04           1
+ >>> T mat                                       0.00              0.00           2
  >>> Enuc                                        0.00              0.00           1
- >>> Fock - nearfield J                          0.22              0.22           3
- >>> Fock - HFX                                  0.08              0.08           3
- >>> SCFLOOP orthpot                             0.04              0.04           2
- >>> SCFLOOP - pot S F to full                   0.00              0.00           2
+ >>> Fock - nearfield J                          2.28              2.25           3
+ >>> Fock - HFX                                  0.22              0.21           3
+ >>> SCFLOOP orthpot                             0.00              0.00           3
+ >>> SCFLOOP - P0, S, F to full                  0.00              0.00           2
  >>> SCFLOOP - Diag F                            0.00              0.00           2
- >>> Localization: occupied                      0.03              0.03           1
  ===============================================================================================
  ===============================================================================================
 
-    Total no. of matmuls used:                     34257
+    Total no. of matmuls used:                     65888
     Total no. of Fock/KS matrix evaluations:           1
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
@@ -337,18 +363,18 @@
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
       Max allocated memory, TOTAL                        817.960 kB
-      Max allocated memory, type(matrix)                  11.768 kB
+      Max allocated memory, type(matrix)                  10.760 kB
       Max allocated memory, real(realk)                  780.600 kB
-      Max allocated memory, complex(complexk)              0.192 kB
+      Max allocated memory, complex(complexk)              0.224 kB
       Max allocated memory, integer                       37.364 kB
-      Max allocated memory, logical                        1.768 kB
+      Max allocated memory, logical                        2.040 kB
       Max allocated memory, character                      1.616 kB
       Max allocated memory, AOBATCH                        6.656 kB
       Max allocated memory, ODBATCH                        0.176 kB
       Max allocated memory, LSAOTENSOR                     0.608 kB
       Max allocated memory, SLSAOTENSOR                    0.184 kB
       Max allocated memory, ATOMTYPEITEM                  38.264 kB
-      Max allocated memory, ATOMITEM                       1.536 kB
+      Max allocated memory, ATOMITEM                       1.280 kB
       Max allocated memory, LSMATRIX                       1.008 kB
       Max allocated memory, OverlapT                       4.544 kB
       Max allocated memory, integrand                    258.048 kB
@@ -361,7 +387,7 @@
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   0.43 seconds
-    >>> wall Time used in LSDALTON is   0.46 seconds
+    >>>  CPU Time used in LSDALTON is   2.60 seconds
+    >>> wall Time used in LSDALTON is   2.66 seconds
 
     End simulation

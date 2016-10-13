@@ -2253,32 +2253,49 @@ Do SCF calculations for translation invariant systems using the Wannier - Rootha
 
 \begin{description}
 \item[\Key{AOCUTOFF}] \verb| | \newline
-	Determines the domain $\mathcal D_{AO}$ as the number of layers of cells around the reference cell along the x, y and z direction.
+  \verb|<NX NY NZ>| \newline
+  Determines the domain $\mathcal D_{AO}$ as the number of layers of cells
+  around the reference cell along the x, y and z direction. The molecular
+  coefficients are expanded only in the atomic orbitals in this domain.
 
-	The defaulth value is set to [2 2 2] .
+  The default value is set to [2 2 2] .
 	
 \item[\Key{ORTHPOT\_STRENGTH}] \verb| | \newline
-	The strength of the orthogonalizing potential $\lambda$.
+  \verb|lambda|
+  The strength of the orthogonalizing potential $\lambda$.
 
-	The default value is set to $10^4$.
+  The default value is set to $10^4$.
 
 \item[\Key{NF\_CUTOFF}] \verb| | \newline
-	The nearfield cutoff for the Coloumb interaction. Specified as a number o layers along the x, y and z axis arount the reference cell. 
+  \verb|<NX NY NZ>| \newline
+  The nearfield cutoff for the Coloumb interaction. Specified as a number of
+  layers along the x, y and z axis arount the reference cell.
+  The contribution to the Fock matrix is computed exactly is this domain.
 
-	The defaulth value is set to [5 5 5] .
-
-\item[\Key{N\_BVK\_}] \verb| | \newline
-
-	.. 
+  The default value is set to [5 5 5] .
 
 \item[\Key{SCREENING\_THRESHOLD}] \verb| | \newline
-
-	Integral screening threshold. 
-	
-	The defaulth value is set to $10^{-14}$.
+  Integral screening threshold. 
+  
+  The defaulth value is set to $10^{-14}$.
+  
+        
 \item[\Key{DEBUG\_MODE}] \verb| | \newline
+  \verb|N| \newline
+  Turns on debug mode, the higher the level, the more info will be printed in the
+  error output.
 
-	And so you code, \\
-	in debug mode.
-	
+\item[\Key{CONV\_STARTGUESS}] \verb| | \newline
+  The PBC calculation starts from the converged molecular orbitals of the
+  reference cell taken as a molecule
+
+\item[\Key{AO\_SHUKLA}] \verb| | \newline
+  Turns on the atomic-orbital formulation of Shukla's
+  algorithm~\cite{Shukla1996} (default).
+
+  Warning: The orthogonalizing potential is built on the occupied orbitals only.
+
+\item[\Key{MO\_SHUKLA}] \verb| | \newline
+  Turns on the molecular-orbital formulation of Shukla's algorithm~\cite{Shukla1996}.
+  
 \end{description}

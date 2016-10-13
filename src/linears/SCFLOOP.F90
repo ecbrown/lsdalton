@@ -140,19 +140,6 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
          cs00 = ls%setting%scheme%DFT%CS00
          ls%setting%scheme%DFT%CS00 = .FALSE.
          CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)         
-         !debug wannier
-         !if (F(1)%nrow >=7) then
-         !   write (*,*) 'Fmat section'
-         !   call mat_print(F(1),F(1)%nrow/2-2,F(1)%nrow/2+4,F(1)%nrow/2-2,F(1)%nrow/2+4,6)
-         !   write (*,*) 'H1mat'
-         !   call mat_print(H1,H1%nrow/2-2,H1%nrow/2+4,H1%nrow/2-2,H1%nrow/2+4,6)
-         !else
-         !   write (*,*) 'Fmat'
-         !   call mat_print(F(1),1,F(1)%nrow,1,F(1)%ncol,6)
-         !   write (*,*) 'H1mat'
-         !   call mat_print(H1,1,H1%nrow,1,H1%ncol,6)
-         !endif
-         !debug wannier
          ls%setting%scheme%DALINK = dalink     !Turn DaLink back on, if requested:
          ls%setting%scheme%DFT%CS00 = CS00
       else
