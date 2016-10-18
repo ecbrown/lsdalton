@@ -4649,7 +4649,7 @@ end subroutine AddF12CcouplingCorrection
      type(lofex_item), intent(inout) :: lofex_data
 
      !> local variables
-     real(realk) :: old_str, ttot, dtw
+     real(realk) :: old_str, tw1, tw2, dtw
      real(realk), pointer :: priority_list(:)
      integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
      integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
@@ -4773,7 +4773,7 @@ end subroutine AddF12CcouplingCorrection
      lofex_data%oldx = lofex_data%excit(iexc) ! = zero or restart value
      old_str = lofex_data%osc_str(iexc) ! = zero or restart value
      lofit = lofex_data%iter(iexc) ! just a shortcut
-     call time_start_phase(PHASE_WORK,twall=ttot)
+     call time_start_phase(PHASE_WORK,twall=tw1)
      xos_opt_loop: do iter=1,DECinfo%lofex%maxit
 
         ! it could be that the state is already converged from restart
@@ -4882,7 +4882,9 @@ end subroutine AddF12CcouplingCorrection
 
         ! check convergence
         ! -----------------
-        call time_start_phase(PHASE_WORK,dt=dtw)
+        call time_start_phase(PHASE_WORK,twall=tw2)
+        dtw = tw2 - tw1
+        tw1 = tw2
         if (DECinfo%lofex%force_spectrum) then
            ! this option is checking only the oscillator strength, not
            ! the excitation energy such that no time is spent on state
@@ -5026,11 +5028,11 @@ end subroutine AddF12CcouplingCorrection
      integer :: nvir, nocc, ncor, nfco, norb, nato
      integer :: iexc, central_site, nto_oidx, nto_vidx
      logical, pointer :: occ_list(:), vir_list(:)
-     real(realk) :: exc_optmodel, dtw
+     real(realk) :: exc_optmodel, dtw, ttot
      type(decfrag) :: fragment
      type(tensor) :: t1, t2, vovo, tb1, tb2
 
-     call time_start_phase(PHASE_WORK,dt=dtw)
+     call time_start_phase(PHASE_WORK,twall=ttot)
 
      ! Initialization
      ! --------------
@@ -5098,7 +5100,8 @@ end subroutine AddF12CcouplingCorrection
 
      ! Print information about excited state
      ! -------------------------------------
-     call time_start_phase(PHASE_WORK,dt=dtw)
+     dtw = ttot
+     call time_start_phase(PHASE_WORK,ttot=dtw)
      write(DECinfo%output,'(/x,a,i5)')   "LOFEX: state index                   =",iexc
      write(DECinfo%output,'(x,a,F10.6)') "LOFEX: exc. energy for target model  =",lofex_data%excit(iexc)
      write(DECinfo%output,'(x,a,F10.6)') "LOFEX: exc. energy for XOSopt model  =",exc_optmodel
@@ -5151,11 +5154,11 @@ end subroutine AddF12CcouplingCorrection
      integer :: nvir, nocc, ncor, nfco, norb, nato
      integer :: iexc, central_site, nto_oidx, nto_vidx
      logical, pointer :: occ_list(:), vir_list(:)
-     real(realk) :: dtw
+     real(realk) :: dtw, ttot
      type(decfrag) :: fragment
      type(tensor) :: t1, t2, vovo, tb1, tb2
 
-     call time_start_phase(PHASE_WORK,dt=dtw)
+     call time_start_phase(PHASE_WORK,twall=ttot)
 
      ! Initialization
      ! --------------
@@ -5222,7 +5225,8 @@ end subroutine AddF12CcouplingCorrection
 
      ! Print information about excited state
      ! -------------------------------------
-     call time_start_phase(PHASE_WORK,dt=dtw)
+     dtw = ttot
+     call time_start_phase(PHASE_WORK,ttot=dtw)
      write(DECinfo%output,'(/x,a,i5)')   "LOFEX: state index      =",iexc
      write(DECinfo%output,'(x,a,F10.6)') "LOFEX: Excitat. energy  =",lofex_data%excit(iexc)
      write(DECinfo%output,'(x,a,F10.6)') "LOFEX: Osc. strength    =",lofex_data%osc_str(iexc)

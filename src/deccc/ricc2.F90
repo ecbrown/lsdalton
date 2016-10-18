@@ -111,11 +111,6 @@ subroutine get_ccs_transfo(nb,no,nv,eocc,evir,sigma1,b1,co,cv,lsit)
 
    call get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit,.false.)
 
-   if (pl>1) then
-      write(tlabel,'(a)') "CCS: Get MO b1-Fock Matrix"
-      call time_start_phase(PHASE_WORK,dt=dtw,labeldt=tlabel)
-   end if
-
    ! Final contribution to transformed vector
    ! ----------------------------------------
    do a=1,nv

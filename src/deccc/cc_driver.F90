@@ -3117,8 +3117,13 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    call tensor_free(vof)
    call tensor_free(ovf)
 
-   if(DECinfo%PL>1)call time_start_phase( PHASE_WORK, at = time_work, ttot = time_start_guess,&
-      &labelttot = 'CCSOL: STARTING GUESS :', output = DECinfo%output, twall = time_main  )
+   if(DECinfo%PL>1) then
+      call time_start_phase( PHASE_WORK, at = time_work, ttot = time_start_guess,&
+         &labelttot = 'CCSOL: STARTING GUESS :', output = DECinfo%output, twall = time_main  )
+   else
+      call time_start_phase( PHASE_WORK, at = time_work, ttot = time_start_guess,&
+         & output = DECinfo%output, twall = time_main  )
+   end if
 
    ! Print Job Header
    ! ----------------
