@@ -1748,8 +1748,6 @@ contains
     if( MyMolecule%mem_distributed )then
        !if(matrix_type == mtype_dense) then
        !   call tensor_convert(MyMolecule%fock,F%elms)
-       !if(matrix_type == mtype_pdmm) then !pdmm_Marray is not known here!!!
-       !   call tensor_copy_data(MyMolecule%fock,pdmm_Marray(F%PDMID)%p)
        !else
           call lsquit("ERROR(check_lcm_against_canonical)this does not work with the selected matrix type (yet)",-1)
        !endif

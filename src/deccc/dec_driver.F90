@@ -903,13 +903,22 @@ subroutine print_dec_info()
       write(LU,'(4X,A)')'This wave function model can be changed using the .FRAGEXPMODEL keyword'
       write(LU,'(4X,A)')'.FRAGEXPMODEL'
       write(LU,'(4X,A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
+      IF(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
+         write(DECinfo%output,'(4X,A)') 'WARNING: The SOS-RI-MP2 energy multiplied by a factor 0.5,'
+         write(DECinfo%output,'(4X,A)') '         will be used for the Atomic Fragment expansion'
+      ENDIF
    ENDIF
+
    write(LU,'(4X,A,A)')'Wave function Model used for Atomic Fragment reduction scheme = ',&
         & DECinfo%cc_models(DECinfo%fragopt_red_model)
    IF(DECinfo%fragopt_red_model.NE.DECinfo%ccModel)THEN
       write(LU,'(4X,A)')'This wave function model can be changed using the .FRAGREDMODEL keyword'
       write(LU,'(4X,A)')'.FRAGREDMODEL'
       write(LU,'(4X,A1,A)')'.',DECinfo%cc_models(DECinfo%ccModel)
+      IF(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
+         write(DECinfo%output,'(4X,A)') 'WARNING: The SOS-RI-MP2 energy multiplied by a factor 0.5,'
+         write(DECinfo%output,'(4X,A)') '         will be used for the Atomic Fragment reduction'
+      ENDIF
    ENDIF
   ENDIF
   write(LU,*)

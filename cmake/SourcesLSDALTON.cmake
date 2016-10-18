@@ -101,7 +101,6 @@ set(LSUTIL_MATRIXO_SOURCES
     src/lsutil/matop_dense.F90
     src/lsutil/matop_dense_unrest.F90
     src/lsutil/matop_scalapack.F90
-    src/lsutil/matop_pdm.F90
     )
 set(LSUTIL_MATRIXO_C_SOURCES
     src/lsutil/matop_csr_aux.c
@@ -375,11 +374,15 @@ set(WANNIER_FORTRAN_SOURCES
 	 src/wannier/wannierTestModule.F90
 	 src/wannier/WannierOrthpot.F90
 	 src/wannier/WannierFock.F90
+	 src/wannier/WannierMOFock.F90
 	 src/wannier/WannierComplexUtils.F90
 	 src/wannier/WannierStartGuess.F90
 	 src/wannier/WannierBandstructure.F90
 	 src/wannier/WannierLocalisation.F90
 	 src/wannier/wannierHFenergy.F90
+	 src/wannier/WannierSCF.F90
+	 src/wannier/wannierDensity.F90
+	 src/wannier/WannierShukla.F90
 )
 set(PBC_FORTRAN_SOURCES
     src/pbc2/pbc_compare.F90

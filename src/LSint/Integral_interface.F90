@@ -33,7 +33,7 @@ MODULE IntegralInterfaceMOD
        & mat_daxpy, mat_init, mat_free, mat_write_to_disk, mat_print, mat_zero,&
        & mat_scal, mat_mul, mat_assign, mat_trans, mat_copy, mat_add, mat_trAB,&
        & mat_sqnorm2,mat_tr,mat_max_elm, mat_to_full, mat_set_from_full,mat_inv,&
-       & mat_is_scalapack_type
+       & mat_is_scalapack_type, mat_section, mat_insert_section
   use matrix_util, only: mat_get_isym, util_get_symm_part,util_get_antisymm_part, matfull_get_isym, mcweeney_purify, &
                          util_get_symm_and_antisymm_part_full
   use memory_handling, only: mem_alloc, mem_dealloc
@@ -286,6 +286,7 @@ ENDIF
 nbast = h%nrow
 CALL mat_init(tmp,nbast,nbast)
 CALL II_get_kinetic(LUPRI,LUERR,SETTING,tmp)
+
 IF (setting%scheme%intprint.GE.2) write(lupri,'(A46,F18.8)') 'Kinetic-energy-matrix dot product:',mat_dotproduct(tmp,tmp)
 
 factor = 1E0_realk 
@@ -7753,11 +7754,14 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
   LOGICAL,intent(in)    :: Dsym,setting_incremental_scheme
   !
   TYPE(MATRIX)          :: D_AO(ndmat),K(ndmat)
-  logical               :: default,inc_scheme,do_inc
+  logical               :: default,inc_scheme,do_inc,debug_wannier
   real(realk)           :: TS,TE,fac,maxelm
   integer               :: i
-
-
+  !debug wannier
+  integer               :: j,natom,nbast,nrow,iatom0,m,n,kRow
+  type(matrix)          :: D_IJ,Dsec,Ktmp,tmp
+  real(realk),pointer   :: int_0nLnm(:,:,:,:)
+  
   default = SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J.OR.SETTING%SCHEME%JENGINE &
        &      .OR. SETTING%SCHEME%LinK .OR. (matrix_type .EQ. mtype_unres_dense).OR. &
        &      SETTING%SCHEME%CAM
@@ -7931,6 +7935,7 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
               CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',2,4,.FALSE.,lupri)
            ENDIF
            call II_get_exchange_mat(LUPRI,LUERR,SETTING,incrDdiff,ndmat,Dsym,K)
+
            DO i=1,ndmat
               if (setting%scheme%intprint>0) then
                  IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D * K(incrDdiff))
@@ -7973,6 +7978,7 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
               CALL ls_attachDmatToSetting(D,ndmat,setting,'LHS',2,4,.FALSE.,lupri)
            ENDIF
            call II_get_exchange_mat(LUPRI,LUERR,SETTING,D,ndmat,Dsym,K)
+
            DO i=1,ndmat
               if (setting%scheme%intprint>0) then
                  WRITE(lupri,*)'The Exchange energy contribution ',-mat_dotproduct(D(i),K(i))
@@ -8000,6 +8006,81 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
      ENDDO
   endif
 
+contains
+  subroutine print_debug_wannier(D,F,K,setting,ndmat,lupri,luerr)
+
+    implicit none
+    
+    integer, intent(in)           :: ndmat,lupri,luerr
+    type(matrix), intent(in)      :: D(ndmat),F(ndmat),K(ndmat)
+    type(lssetting),intent(inout) :: setting
+
+    integer          :: nbast, natom, nrow, iAtom0, iounit, iounitk, i, j
+    character(len=4) :: filename,filenamek
+    
+    nrow = D(1)%nrow
+    natom = setting%molecule(1)%p%nAtoms
+    nbast = setting%molecule(1)%p%nbastReg/setting%molecule(1)%p%nAtoms
+
+    iAtom0 = natom/2 
+
+    iounit=100
+    write (filename,'(A4)') 'molJ'
+    open(UNIT=iounit,FILE=filename,FORM="FORMATTED",STATUS="REPLACE",ACTION="WRITE")
+    write(iounit,*) 'J_0L components'
+    write(iounit,*) 'J_0L = sum_MN D_0M (0 L | N N+M)'
+    if (nrow >= 15) then
+       write (iounit,*) ''
+       write (iounit,*) '***********************************************************'
+       write (iounit,*) 'Density block'
+       call mat_print(D(1),(iAtom0)*nbast+1,(iAtom0+1)*nbast,&
+            (iAtom0)*nbast+1,(iAtom0+1)*nbast,iounit)
+       write (iounit,*) '***********************************************************'
+    endif
+
+    iounitk=200
+    write (filenamek,'(A4)') 'molK'
+    open(UNIT=iounitk,FILE=filenamek,FORM="FORMATTED",STATUS="REPLACE",ACTION="WRITE")
+    write(iounitk,*) 'K_0L components'
+    write(iounitk,*) 'K_0L = sum_MN D_0M (0 N | L N+M)'
+    if (nrow >= 15) then
+       write (iounitk,*) ''
+       write (iounitk,*) '***********************************************************'
+       write (iounitk,*) 'Density block'
+       call mat_print(D(1),(iAtom0)*nbast+1,(iAtom0+1)*nbast,&
+            (iAtom0)*nbast+1,(iAtom0+1)*nbast,iounitk)
+       write (iounitk,*) '***********************************************************'
+    endif
+
+    
+    if (nrow >= 15) then
+       do i = -min(9,natom/2), min(9,natom/2)
+          do j = -min(9,natom/2), min(9,natom/2)
+             write (iounit,*) ''
+             write (iounit,*) 'Jmat',i,j
+             call mat_print(F(1),(iAtom0+i)*nbast+1,(iAtom0+i+1)*nbast,&
+                  (iAtom0+j)*nbast+1,(iAtom0+j+1)*nbast,iounit)
+             write(iounitk,*) ''
+             write (iounitk,*) 'Kmat',i,j
+             call mat_print(K(1),(iAtom0+i)*nbast+1,(iAtom0+i+1)*nbast,&
+                  (iAtom0+j)*nbast+1,(iAtom0+j+1)*nbast,iounitk)
+          enddo
+       enddo
+    else
+       write (luerr,*) 'Dmat'
+       call mat_print(D(1),1,D(1)%nrow,1,D(1)%ncol,luerr)
+       write (luerr,*) 'Jmat'
+       call mat_print(F(1),1,F(1)%nrow,1,F(1)%ncol,luerr)
+       write (luerr,*) 'Kmat '
+       call mat_print(K(1),1,K(1)%nrow,1,K(1)%ncol,luerr)
+       
+    endif
+    !debug wannier
+
+    close(iounit)
+    close(iounitk)
+  end subroutine print_debug_wannier
+  
 END SUBROUTINE II_get_Fock_mat_array
 
 !> \brief Calculates the Fock matrix

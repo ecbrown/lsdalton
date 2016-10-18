@@ -27,8 +27,6 @@ MODULE matrix_operations
   use matrix_operations_scalapack!, only: scalapack_mpi_set,scalapack_comm,&
      !&scalapack_mynum,scalapack_member,scalapack_nodtot,BLOCK_SIZE,mat_scalapack_dotproduct,&
      !&mat_scalapack_Tr,mat_scalapack_TrAB,mat_scalapack_outdia_sqnorm2,mat_scalapack_sqnorm2
-  use matrix_operations_pdmm!, only : mat_pdmm_dotproduct,mat_pdmm_TrAB,mat_pdmm_sqnorm2,&
-     !&pdmm_mpi_set,pdmm_comm,pdmm_mynum,pdmm_member,pdmm_nodtot,BLOCK_SIZE_PDM
   use matrix_op_unres_dense
   use matrix_operations_csr!, only: mat_csr_dotproduct,mat_csr_TrAB,mat_csr_Tr,mat_csr_outdia_sqnorm2,mat_csr_sqnorm2
 #ifdef VAR_MPI
@@ -50,8 +48,6 @@ MODULE matrix_operations
    integer, parameter :: mtype_csr         = 7
 !> Matrices are MPI memory distributed using scalapack
    integer, parameter :: mtype_scalapack   = 8
-!> Matrices are MPI memory distributed using TK scheme
-   integer, parameter :: mtype_pdmm        = 9
 !*****************
 !Possible matrix types - 
 !(Exploiting symmetry when operating sparse matrices is probably a vaste of effort - 
@@ -85,7 +81,7 @@ MODULE matrix_operations
    private
    public ::  matrixfiletype2, matrixfiletype, &
         & mtype_symm_dense, mtype_dense, mtype_unres_dense, mtype_csr,&
-        & mtype_scalapack, mtype_pdmm, matrix_type, &
+        & mtype_scalapack, matrix_type, &
         & SET_MATRIX_DEFAULT, mat_select_type, mat_finalize, mat_pass_info,&
         & mat_timings, mat_no_of_matmuls, mat_select_tmp_type, &
         & mat_init, mat_free, mat_get_nrow, mat_get_ncol, allocated_memory,&
@@ -120,10 +116,6 @@ MODULE matrix_operations
           String = 'csr        '
        case(mtype_scalapack)
           String = 'scalapack  '
-#ifdef VAR_ENABLE_TENSORS
-       case(mtype_pdmm)
-          String = 'pdmm       '
-#endif
        case default
           call lsquit("Unknown type of matrix",-1)
        end select
@@ -173,12 +165,6 @@ MODULE matrix_operations
                WRITE(lupri,'(4X,A)') 'Matrix type: mtype_csr'
             case(mtype_scalapack)
                WRITE(lupri,'(4X,A)') 'Matrix type: mtype_scalapack'
-            case(mtype_pdmm)
-#ifdef VAR_ENABLE_TENSORS
-               WRITE(lupri,'(4X,A)') 'Matrix type: mtype_pdmm'
-#else
-               call lsquit('matrix type pdmm requires VAR_ENABLE_TENSORS',-1)
-#endif
             case default
                call lsquit("Unknown type of matrix",-1)
             end select
@@ -289,33 +275,6 @@ MODULE matrix_operations
                 WRITE(lupri,'(4X,A,I5)')'Scalapack Grid initiation Block Size = ',BLOCK_SIZE
                 WRITE(lupri,'(4X,A,I5)')'Scalapack Grid initiation nprow      = ',nrow
                 WRITE(lupri,'(4X,A,I5)')'Scalapack Grid initiation npcol      = ',ncol
-#ifdef VAR_ENABLE_TENSORS
-             elseif(matrix_type.EQ.mtype_pdmm)then
-                IF(.NOT.present(nbast))then
-                   call lsquit('pdmm error in mat_select_type',-1)
-                ENDIF
-                print*,'TYPE PDMM HAVE BEEN SELECTED' 
-                !make possible subset 
-                call ls_mpibcast(infpar%PDMMGroupSize,infpar%master,MPI_COMM_LSDALTON)                
-                IF(infpar%PDMMGroupSize.NE.infpar%nodtot)THEN
-                   IF(pdmm_mpi_set)THEN
-                      !free communicator 
-                      call LSMPI_COMM_FREE(pdmm_comm)
-                      pdmm_mpi_set = .FALSE.
-                   ENDIF
-                   call init_mpi_subgroup(pdmm_nodtot,&
-                        & pdmm_mynum,pdmm_comm,pdmm_member,&
-                        & infpar%PDMMGroupSize,MPI_COMM_LSDALTON,lupri)
-                   pdmm_mpi_set = .TRUE.
-                ELSE
-                   pdmm_nodtot = infpar%nodtot
-                   pdmm_mynum = infpar%mynum
-                   pdmm_comm = MPI_COMM_LSDALTON
-                   pdmm_member = .TRUE.
-                ENDIF
-                CALL PDMM_GRIDINIT(nbast)
-                WRITE(lupri,'(4X,A,I5)')'PDMM initiation Block Size = ',BLOCK_SIZE_PDM
-#endif
              endif
           ELSE
              !slave
@@ -343,27 +302,6 @@ MODULE matrix_operations
                    scalapack_comm = MPI_COMM_LSDALTON
                    scalapack_member = .TRUE.
                 ENDIF
-#ifdef VAR_ENABLE_TENSORS
-             elseif(matrix_type.EQ.mtype_pdmm)then
-                call ls_mpibcast(infpar%PDMMGroupSize,infpar%master,&
-                     & MPI_COMM_LSDALTON)
-                IF(infpar%PDMMGroupSize.NE.infpar%nodtot)THEN
-                   IF(PDMM_mpi_set)THEN
-                      !free communicator 
-                      call LSMPI_COMM_FREE(pdmm_comm)
-                      PDMM_mpi_set = .FALSE.
-                   ENDIF
-                   call init_mpi_subgroup(pdmm_nodtot,&
-                        & pdmm_mynum,pdmm_comm,pdmm_member,&
-                        & infpar%PDMMGroupSize,MPI_COMM_LSDALTON,lupri)
-                   PDMM_mpi_set = .TRUE.
-                ELSE
-                   pdmm_nodtot = infpar%nodtot
-                   pdmm_mynum = infpar%mynum
-                   pdmm_comm = MPI_COMM_LSDALTON
-                   pdmm_member = .TRUE.
-                ENDIF
-#endif
              endif
           ENDIF
 #endif
@@ -376,7 +314,7 @@ MODULE matrix_operations
      end function mat_is_scalapack_type
 
 !> \brief Sets the global variable matrix_type that determines the matrix type
-!> It does not init SCALAPACK or PDMM module
+!> It does not init SCALAPACK module
 !> \author T. Kjaergaard
 !> \date 2015
 !> \param a Indicates the matrix type (see module documentation) 
@@ -449,11 +387,6 @@ MODULE matrix_operations
        if(matrix_type.EQ.mtype_scalapack)then
           CALL PDM_GRIDEXIT
        endif
-#ifdef VAR_ENABLE_TENSORS
-       if(matrix_type.EQ.mtype_pdmm)then
-          CALL PDMM_GRIDEXIT
-       endif
-#endif
 #endif
      END SUBROUTINE mat_finalize
 
@@ -552,10 +485,6 @@ MODULE matrix_operations
              call mat_csr_init(a,nrow,ncol)            
          case(mtype_scalapack)
              call mat_scalapack_init(a,nrow,ncol)            
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_init(a,nrow,ncol)            
-#endif
          case default
               call lsquit("mat_init not implemented for this type of matrix",-1)
          end select
@@ -604,10 +533,6 @@ MODULE matrix_operations
              call mat_csr_free(a)
          case(mtype_scalapack)
              call mat_scalapack_free(a)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_free(a)
-#endif
          case default
             call lsquit("mat_free not implemented for this type of matrix",-1)
          end select
@@ -723,10 +648,6 @@ MODULE matrix_operations
              call mat_csr_set_from_full(afull,alpha,a)
          case(mtype_scalapack)
             call mat_scalapack_set_from_full(afull,alpha,a)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call mat_pdmm_set_from_full(afull,alpha,a)
-#endif
          case(mtype_unres_dense)
             if(PRESENT(unres3))then
                if(unres3)then
@@ -790,10 +711,6 @@ MODULE matrix_operations
              call mat_csr_to_full(a, alpha, afull)
          case(mtype_scalapack)
             call mat_scalapack_to_full(a, alpha, afull)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call mat_pdmm_to_full(a, alpha, afull)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_to_full(a, alpha, afull)
          case default
@@ -931,10 +848,6 @@ MODULE matrix_operations
          select case(matrix_type)
          case(mtype_dense)
             call mat_dense_print(a, i, n, j, m, lu)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call mat_pdmm_print(a, i, n, j, m, lu)
-#endif
          case(mtype_scalapack)
 #ifdef VAR_SCALAPACK
             print*,'FALLBACK scalapack print'
@@ -983,10 +896,6 @@ MODULE matrix_operations
              call mat_csr_trans(a,b)
          case(mtype_scalapack)
              call mat_scalapack_trans(a,b)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_trans(a,b)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_trans(a,b)
          case default
@@ -1083,10 +992,6 @@ MODULE matrix_operations
            call mem_dealloc(U_full) 
            call mem_dealloc(work1)
            call mem_dealloc(IPVT)
-#ifdef VAR_ENABLE_TENSORS
-        case(mtype_pdmm)
-           call mat_pdmm_chol(a, b) 
-#endif
         case default
            call lsquit('error mat_chol not implemented',-1)
          end select
@@ -1111,10 +1016,6 @@ MODULE matrix_operations
            IF(INFO.NE.0)CALL LSQUIT('DPOTRF ERROR',-1)
         case(mtype_scalapack)
            call mat_scalapack_dpotrf(a)
-#ifdef VAR_ENABLE_TENSORS
-        case(mtype_pdmm)
-           call mat_pdmm_dpotrf(a)
-#endif
         case(mtype_unres_dense)
            INFO = 0
            CALL DPOTRF('U',A%nrow,A%elms,A%nrow,INFO)
@@ -1146,10 +1047,6 @@ MODULE matrix_operations
            CALL DPOTRS('U',A%nrow,B%ncol,A%elms,A%nrow,B%elms,B%nrow,INFO)
         case(mtype_scalapack)
            call mat_scalapack_dpotrs(a,b)
-#ifdef VAR_ENABLE_TENSORS
-        case(mtype_pdmm)
-           call mat_pdmm_dpotrs(a,b)
-#endif
         case(mtype_unres_dense)
            CALL DPOTRS('U',A%nrow,B%ncol,A%elms,A%nrow,B%elms,B%nrow,INFO)
            CALL DPOTRS('U',A%nrow,B%ncol,A%elmsb,A%nrow,B%elmsb,B%nrow,INFO)
@@ -1180,10 +1077,6 @@ MODULE matrix_operations
         case(mtype_scalapack)
 !           call mat_scalapack_dpotri(A)
            call lsquit('mat_scalapack_dpotri not implemented',-1)
-#ifdef VAR_ENABLE_TENSORS
-        case(mtype_pdmm)
-           call mat_pdmm_dpotri(a)
-#endif
         case(mtype_unres_dense)
            CALL DPOTRI('U',A%nrow,A%elms,A%nrow,INFO)           
            IF(INFO.NE.0)CALL LSQUIT('DPOTRI ERROR',-1)
@@ -1229,10 +1122,6 @@ MODULE matrix_operations
          select case(matrix_type)
          case(mtype_dense)
              call mat_dense_inv(a,a_inv)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_inv(a,a_inv)
-#endif
          case(mtype_scalapack)
             call mat_assign(A_inv,A)
             call mat_scalapack_inv(A_inv)
@@ -1314,10 +1203,6 @@ MODULE matrix_operations
              call mat_csr_assign(a,b)
           case(mtype_scalapack)
              call mat_scalapack_assign(a,b)
-#ifdef VAR_ENABLE_TENSORS
-          case(mtype_pdmm)
-             call mat_pdmm_assign(a,b)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_assign(a,b)
          case default
@@ -1346,10 +1231,6 @@ MODULE matrix_operations
              call mat_dense_mpicopy(a,slave, master)
          case(mtype_scalapack)
             call lsquit('mat_mpicopy scalapack error',-1)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call lsquit('mat_mpicopy pdmm error',-1)
-#endif
           case(mtype_csr)
              call mat_mpicopy_fallback(a,slave, master)
          case(mtype_unres_dense)
@@ -1464,10 +1345,6 @@ MODULE matrix_operations
              call mat_csr_copy(alpha,a,b)
          case(mtype_scalapack)
              call mat_scalapack_copy(alpha,a,b)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_copy(alpha,a,b)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_copy(alpha,a,b)
          case default
@@ -1536,10 +1413,6 @@ MODULE matrix_operations
              mat_TrAB = mat_csr_TrAB(a,b)
          case(mtype_scalapack)
              mat_TrAB = mat_scalapack_TrAB(a,b)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             mat_TrAB = mat_pdmm_TrAB(a,b)
-#endif
          case(mtype_unres_dense)
              mat_TrAB = mat_unres_dense_TrAB(a,b)
          case default
@@ -1604,10 +1477,6 @@ MODULE matrix_operations
             call mat_csr_mul(a,b,transa, transb,alpha,beta,c)
          case(mtype_scalapack)
             call mat_scalapack_mul(a,b,transa, transb,alpha,beta,c)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call mat_pdmm_mul(a, b, transa, transb, alpha, beta, c)
-#endif
          case default
             call lsquit("mat_mul not implemented for this type of matrix",-1)
          end select
@@ -1646,10 +1515,6 @@ MODULE matrix_operations
              call mat_csr_add(alpha,a,beta,b,c)
          case(mtype_scalapack)
              call mat_scalapack_add(alpha,a,beta,b,c)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_add(alpha,a,beta,b,c)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_add(alpha,a,beta,b,c)
          case default
@@ -1686,10 +1551,6 @@ MODULE matrix_operations
              call mat_csr_daxpy(alpha,x,y)
          case(mtype_scalapack)
              call mat_scalapack_daxpy(alpha,x,y)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_daxpy(alpha,x,y)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_daxpy(alpha,x,y)
          case default
@@ -1747,10 +1608,6 @@ MODULE matrix_operations
             mat_dotproduct = mat_csr_dotproduct(a,b)
          case(mtype_scalapack)
             mat_dotproduct = mat_scalapack_dotproduct(a,b)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            mat_dotproduct = mat_pdmm_dotproduct(a,b)
-#endif
          case(mtype_unres_dense)
              mat_dotproduct = mat_unres_dense_dotproduct(a,b)
          case default
@@ -1781,10 +1638,6 @@ MODULE matrix_operations
             mat_sqnorm2 = mat_csr_sqnorm2(a)
          case(mtype_scalapack)
             mat_sqnorm2 = mat_scalapack_sqnorm2(a)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            mat_sqnorm2 = mat_pdmm_sqnorm2(a)
-#endif
          case(mtype_unres_dense)
              mat_sqnorm2 = mat_unres_dense_sqnorm2(a)
          case default
@@ -1848,10 +1701,6 @@ MODULE matrix_operations
              call mat_csr_max_elm(a,val)
           case(mtype_scalapack)
              call mat_scalapack_max_elm(a,val,tmp)
-#ifdef VAR_ENABLE_TENSORS
-          case(mtype_pdmm)
-             call mat_pdmm_max_elm(a,val,tmp)
-#endif
          case(mtype_unres_dense)
              if (present(pos)) call lsquit('mat_max_elm(): position parameter not implemented!',-1)
              call mat_unres_dense_max_elm(a,val)
@@ -1882,10 +1731,6 @@ MODULE matrix_operations
              call mat_dense_min_elm(a,val,tmp)
           case(mtype_scalapack)
              call mat_scalapack_min_elm(a,val,tmp)
-#ifdef VAR_ENABLE_TENSORS
-          case(mtype_pdmm)
-             call mat_pdmm_min_elm(a,val,tmp)
-#endif
          case default
               call lsquit("mat_min_elm not implemented for this type of matrix",-1)
          end select
@@ -1979,12 +1824,6 @@ MODULE matrix_operations
             call time_mat_operations1
             call mat_dense_diag_f(F,S,eival,Cmo)
             call time_mat_operations2(JOB_mat_diag_f)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call time_mat_operations1
-            call mat_pdmm_diag_f(F,S,eival,Cmo)
-            call time_mat_operations2(JOB_mat_diag_f)
-#endif
          case(mtype_scalapack)
             call mat_init(A,F%nrow,F%ncol)
             call mat_init(B,S%nrow,S%ncol)
@@ -2040,12 +1879,6 @@ MODULE matrix_operations
             call time_mat_operations2(JOB_mat_dsyev)
             call mat_assign(S,B)
             call mat_free(B)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call time_mat_operations1
-            call mat_pdmm_dsyev(S,eival,ndim)
-            call time_mat_operations2(JOB_mat_dsyev)
-#endif
          case(mtype_csr)
             call mem_alloc(S_full,ndim,ndim)
             call mat_csr_to_full(S,1.0E0_realk,S_full)
@@ -2122,12 +1955,6 @@ MODULE matrix_operations
        call time_mat_operations1           
        CALL mat_scalapack_dsyevx(S,eival,ieig)
        call time_mat_operations2(JOB_mat_dsyevx)
-#ifdef VAR_ENABLE_TENSORS
-    case(mtype_pdmm)
-       call time_mat_operations1           
-       CALL mat_pdmm_dsyevx(S,eival,ieig)
-       call time_mat_operations2(JOB_mat_dsyevx)
-#endif
     case(mtype_unres_dense)
        call lsquit('mat_dsyevx mtype_unres_dense not implemented',-1)
        call time_mat_operations1           
@@ -2208,13 +2035,6 @@ MODULE matrix_operations
 #else
          call lsquit('matrix type scalapack requires VAR_SCALAPACK',-1)
 #endif
-#ifdef VAR_ENABLE_TENSORS
-      case(mtype_pdmm)
-         call mem_alloc(Bsecfull,fullrow,fullcol)
-         call mat_pdmm_retrieve_block(A,Bsecfull,fullrow,fullcol,from_row,from_col)
-         call mat_set_from_full(Bsecfull,1E0_realk,Asec)
-         call mem_dealloc(Bsecfull)
-#endif
       case default
          call lsquit("mat_section not implemented for this type of matrix",-1)
       end select
@@ -2270,15 +2090,6 @@ case(mtype_scalapack)
 #else
    call lsquit('matrix type scalapack requires VAR_SCALAPACK',-1)
 #endif
-#ifdef VAR_ENABLE_TENSORS
-case(mtype_pdmm)
-   fullrow = to_row - from_row + 1
-   fullcol = to_col - from_col + 1
-   call mem_alloc(Asecfull,fullrow,fullcol)
-   call mat_pdmm_to_full(Asec, 1.0E0_realk, Asecfull)
-   call mat_pdmm_create_block(A,Asecfull,fullrow,fullcol,from_row,from_col)
-   call mem_dealloc(Asecfull)
-#endif
 case default
   call lsquit("mat_insert_section not implemented for this type of matrix",-1)
 end select
@@ -2316,12 +2127,6 @@ end subroutine mat_insert_section
              call time_mat_operations1
              call mat_scalapack_add_identity(1E0_realk,0E0_realk,TMP,I)
              call time_mat_operations2(JOB_mat_identity)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call time_mat_operations1
-             call mat_pdmm_identity(I)
-             call time_mat_operations2(JOB_mat_identity)
-#endif
          case(mtype_unres_dense)
              call time_mat_operations1
              call mat_unres_dense_identity(I)
@@ -2370,10 +2175,6 @@ end subroutine mat_insert_section
             call mat_csr_add_identity(alpha, beta, B, C)
          case(mtype_scalapack)
             call mat_scalapack_add_identity(alpha, beta, B, C)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call mat_pdmm_add_identity(alpha, beta, B, C)
-#endif
          case(mtype_unres_dense)
             call mat_init(I, b%nrow, b%ncol)
             call mat_unres_dense_identity(I)
@@ -2417,10 +2218,6 @@ end subroutine mat_insert_section
              call mat_unres_dense_create_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
          case(mtype_scalapack)
               call mat_scalapack_create_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-              call mat_pdmm_create_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
-#endif
          case default
               call lsquit("mat_create_block not implemented for this type of matrix",-1)
          end select
@@ -2463,10 +2260,6 @@ end subroutine mat_insert_section
             call mat_scalapack_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
          case(mtype_unres_dense)
             call mat_unres_dense_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call mat_pdmm_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
-#endif
          case(mtype_csr)
 !            call mat_csr_add_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
             allocate(afull(a%nrow, a%ncol))
@@ -2519,10 +2312,6 @@ end subroutine mat_insert_section
              call mat_csr_retrieve_block_full(A,fullmat,fullrow,fullcol,insertrow,insertcol)
          case(mtype_scalapack)
             call mat_scalapack_retrieve_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-            call mat_pdmm_retrieve_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_retrieve_block(A,fullmat,fullrow,fullcol,insertrow,insertcol)
          case default
@@ -2554,10 +2343,6 @@ end subroutine mat_insert_section
              call mat_csr_scal(alpha, A)
          case(mtype_scalapack)
              call mat_scalapack_scal(alpha, A)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_scal(alpha, A)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_scal(alpha,A)
          case default
@@ -2662,10 +2447,6 @@ end subroutine mat_insert_section
              call mat_dense_zero(A)
          case(mtype_scalapack)
              call mat_scalapack_zero(A)
-#ifdef VAR_ENABLE_TENSORS
-         case(mtype_pdmm)
-             call mat_pdmm_zero(A)
-#endif
          case(mtype_unres_dense)
              call mat_unres_dense_zero(A)
          case(mtype_csr)
@@ -2908,10 +2689,6 @@ end subroutine set_lowertriangular_zero
            call mat_dense_extract_diagonal(diag,A)
       case(mtype_scalapack)
            call mat_scalapack_extract_diagonal(diag,A)
-#ifdef VAR_ENABLE_TENSORS
-      case(mtype_pdmm)
-           call mat_pdmm_extract_diagonal(diag,A)
-#endif
       case default
             call lsquit("mat_extract_diagonal not implemented for this type of matrix",-1)
       end select

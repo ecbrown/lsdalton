@@ -30,8 +30,6 @@ type infpar_struct
   integer :: ScalapackFORCEMEMDISTnbast
   !> Use MPI IO 
   logical :: ScalapackMPIIO
-  !> number of nodes used in PDMM
-  integer(kind=ls_mpik) :: pdmmGroupSize
 
   !> Are there more local jobs?
   logical :: lg_morejobs

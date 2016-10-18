@@ -428,17 +428,18 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
        
               ! a priori wannier calculation
            else if (config%wannier%do_wannier_scf) then
-              call wannier_get_startguess(H1,F,D,S,E,ls,config)
+              if (config%wannier%conv_start_guess) then
+                 call scfloop(H1,F,D,S,E,ls,config)
+              else
+                 call wannier_get_startguess(H1,F,D,S,E,ls,config)
+              endif
               call mat_init(Cmo,nbast,nbast)
               call mat_zero(Cmo)
               allocate(eival(nbast*2)) !DIMA: unrestricted! 
               call mat_diag_f(F(1),S,eival,Cmo)
               deallocate(eival)
-              !do i=1,nbast
-              !   Cmo%elms((i-1)*nbast+i)=1.0_realk
-              !enddo
-              
-              call wannier_driver(Cmo,ls%input, ls%setting, config%wannier, &
+
+              call wannier_driver(Cmo,D(1),ls%input, ls%setting, config%wannier, &
                    & config%davidOrbLoc, config%decomp%nocc, nbast, lupri, luerr)
               call mat_free(Cmo)
               
@@ -1002,7 +1003,6 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
 #ifdef VAR_SCALAPACK
   use matrix_operations_scalapack
 #endif
-  use matrix_operations_pdmm
   implicit none
   logical,intent(in)         :: OnMaster
   integer,intent(inout)      :: lupri,luerr
@@ -1052,12 +1052,6 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   ENDIF
 #endif
 
-#ifdef VAR_ENABLE_TENSORS
-  IF(pdmm_mpi_set)THEN
-     !free communicator
-     call LSMPI_COMM_FREE(pdmm_comm)
-  ENDIF
-#endif
 
   call lsmpi_finalize(lupri,.false.)
 #else

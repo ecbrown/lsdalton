@@ -76,12 +76,14 @@ contains
 
     ! Set output unit number to 0 for slaves
     DECinfo%output=0
-
-    IF(.NOT.DECinfo%EarlyBackgroundBuffer)THEN
-       ! Allocate BackGround Buffer 
-       !(if EarlyBackgroundBuffer=.true. it is already allocated) 
-       call BackGroundBufferAllocate()
+    
+#ifdef VAR_MPI
+    IF(DECinfo%use_bg_buffer.AND..NOT.mem_is_background_buf_init())THEN
+       WRITE(DECinfo%output,*)'The BackgroundBuffer is supposed to be allocated'
+       call lsquit('BackgroundBuffer not allocated in main_fragment_driver_slave',-1)
     ENDIF
+#endif
+
     ! GET FULL MOLECULAR INFO FROM MASTER
     ! ***********************************
 
@@ -287,47 +289,8 @@ contains
     call ls_free(MyLsitem)
 
     call molecule_finalize(MyMolecule,.false.)
-    ! Deallocate BackGround Buffer
-    call BackGroundBufferDeallocate()
 
   end subroutine main_fragment_driver_slave
-
-!> \brief allocate the background buffer framework
-!> \author Thomas Kjaergaard
-!> \date April 2015
-  subroutine BackGroundBufferAllocate()
-    implicit none
-    logical :: use_bg_buf
-    integer(kind=8) :: bytes_to_alloc
-    use_bg_buf = .FALSE.
-#ifdef VAR_MPI
-    IF(DECinfo%use_bg_buffer)use_bg_buf = .TRUE.
-#endif
-    IF(use_bg_buf)THEN
-       !DECinfo%memory is in GB we need it in bytes 
-       IF(DECinfo%PL.GT.0)THEN
-          print*,'Background buffer initilizes with ',DECinfo%bg_memory,' GB'
-          !WRITE(DECinfo%output,'(A,F10.2,A)')'Background buffer initilizes with ',DECinfo%bg_memory,' GB'
-          IF(DECinfo%bg_memory.LT.0.OR.DECinfo%bg_memory.GT.DECinfo%memory)THEN
-             print*,'DECinfo%bg_memory=',DECinfo%bg_memory
-             print*,'DECinfo%memory   =',DECinfo%memory
-             call lsquit('.BGMEMORY not set correctly',-1)
-          ENDIF
-       ENDIF
-       bytes_to_alloc = int(DECinfo%bg_memory*1.0E+9_realk,kind=8)
-       call mem_init_background_alloc(bytes_to_alloc)     
-    ENDIF
-  end subroutine BackGroundBufferAllocate
-
-!> \brief deallocate the background buffer framework
-!> \author Thomas Kjaergaard
-!> \date April 2015
-  subroutine BackGroundBufferDeallocate()
-    implicit none    
-    IF(mem_is_background_buf_init())THEN
-       call mem_free_background_alloc()
-    ENDIF
-  end subroutine BackGroundBufferDeallocate
 
 !> \brief For each local master: Carry out  fragment calculations (both single and pair)
 !> for those  fragments requested by main master.

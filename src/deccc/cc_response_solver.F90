@@ -45,10 +45,10 @@ contains
       !> Number of atomic/occupied/virtual orbitals
       integer,intent(in) :: nb,no,nv
       !> Fock matrix in AO basis
-      real(realk),intent(in) :: fAO(nb,nb)
+      real(realk),intent(in), target :: fAO(nb,nb)
       !> Occupied and virtual MO coefficients
       !> (in practice these are intent(in))
-      real(realk),intent(inout) :: Co_f(nb,no),Cv_f(nb,nv)
+      real(realk),intent(inout), target :: Co_f(nb,no),Cv_f(nb,nv)
       !> LS item structure
       type(lsitem), intent(inout) :: MyLsItem
       !> Number of excitation energies
@@ -56,12 +56,12 @@ contains
       !> converged excitation energies (output)
       real(realk), intent(inout), pointer :: excit(:)
       !> optimized excitation vectors in output
-      type(tensor),intent(inout),pointer,optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(inout),pointer, optional :: bopt1(:), bopt2(:)
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
-      type(tensor),intent(inout),optional :: t1,t2
+      type(tensor),intent(inout), optional :: t1,t2
       !> Two-electron integrals (ai|bj) stored as (a,i,b,j) (NO T1-transformation!)
-      type(tensor),intent(inout),optional :: aibj
+      type(tensor),intent(inout), optional :: aibj
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
@@ -125,7 +125,7 @@ contains
          call tensor_minit(iajb, [no,nv,no,nv], local=local, Ttype=type2, tdim=[os,vs,os,vs], bg=bg )
          ! Reorder (a,i,b,j) --> (i,a,j,b)
          call tensor_cp_data(aibj, iajb, order = [2,1,4,3])
-         call tensor_free(aibj)   ! avoid storing the same data twice (reset at the end)
+         if (.not. bg) call tensor_free(aibj)   ! avoid storing the same data twice (reset at the end)
       end if
 
       ! Convert Fock matrix and transformation matrices to tensor types
@@ -146,8 +146,10 @@ contains
       call tensor_free(Co_l)
       if (use_doubles) then
          ! Reinitialize (ai|bj) integrals in (a,i,b,j) order
-         call tensor_minit(aibj, [nv,no,nv,no], local=local, Ttype=aibj_type,tdim=[vs,os,vs,os],bg=bg)
-         call tensor_cp_data(iajb, aibj, order = [2,1,4,3])
+         if (.not. bg) then
+            call tensor_minit(aibj, [nv,no,nv,no], local=local, Ttype=aibj_type,tdim=[vs,os,vs,os],bg=bg)
+            call tensor_cp_data(iajb, aibj, order = [2,1,4,3])
+         end if
          call tensor_free(iajb)
       end if
 
@@ -221,6 +223,7 @@ contains
 
       ! Background buffering and local argument
       bg = mem_is_background_buf_init()
+      bg = .false. !FIXME: reactivate bg buffer if needed
       local = set_default_local_argument()
 
       ! MODIFY FOR NEW MODEL
@@ -399,9 +402,6 @@ contains
             call singles_startguess_orbs(nb,subdim,no,nv,eocc,evir,b1(1:subdim),eival)
          end if
       end if
-      ! For lofex we use last excitation as starting guess
-      ! except for first iter where CCS/TDHF energy is used
-      if (DECinfo%do_lofex) eival(1) = lofex_data%excit(lofex_data%iexc)
 
 
       ! LOFEX ONLY: read previous optimized excitation vectors
@@ -417,7 +417,7 @@ contains
       if (non_linear) then
          call non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
-            & read_guess,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
+            & t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
       else
          call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
             & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
@@ -541,7 +541,7 @@ contains
    !> \date   Nov. 2015
    subroutine non_linear_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
          & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles,pl, &
-         & read_guess,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
+         & t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev)
 
       implicit none
 
@@ -575,16 +575,14 @@ contains
       logical, intent(in) :: use_doubles
       !> print level
       integer, intent(in) :: pl
-      !> Is the starting guess from file or from right solutions?
-      logical, intent(in) :: read_guess
       !> Singles and doubles amplitudes
       !> (effectively intent(in) but need to be intent(inout) for practical purposes)
       type(tensor),intent(inout), optional :: t1,t2
       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
       type(tensor),intent(inout), optional :: iajb
       !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout), optional :: b1(:), b2(:)
-      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(inout), pointer, optional :: b1(:), b2(:)
+      type(tensor),intent(inout), pointer, optional :: bopt1(:), bopt2(:)
       type(tensor),intent(in), pointer, optional :: b1_prev(:)
 
       type(tensor), pointer :: bopt1tmp(:)
@@ -768,8 +766,8 @@ contains
       !> Two-electron integrals (ia|jb) stored as (i,a,j,b) (NO T1-transformation)
       type(tensor),intent(inout), optional :: iajb
       !> Singles and doubles trial and optimized vectors
-      type(tensor),intent(inout), optional :: b1(:), b2(:)
-      type(tensor),intent(inout), optional :: bopt1(:), bopt2(:)
+      type(tensor),intent(inout), pointer, optional :: b1(:), b2(:)
+      type(tensor),intent(inout), pointer, optional :: bopt1(:), bopt2(:)
       !> (lofex only), optimized excitation vector from previous iterations
       type(tensor), intent(in), pointer, optional :: b1_prev(:)
       !> part of singles in excitation vector
@@ -797,6 +795,7 @@ contains
 
       ! Tensor info for singles and doubles
       bg = mem_is_background_buf_init()
+      bg = .false. !FIXME: reactivate bg buffer if needed
       local = set_default_local_argument()
       type1=TT_DenseReplicatedTensor
       if(use_doubles) then 
@@ -825,7 +824,7 @@ contains
       do i=1,M
 
          if (nprev>0) then
-            call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i),check_norm)
+            call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i))
          end if
 
          ! Normalize b(i)
@@ -1077,9 +1076,11 @@ contains
                end do
 
                ! calculate overlap with target vector to check for root flipping
-               ! Normalize bopt1
-               sc = 1.0_realk/tensor_norm(btmp)
-               call tensor_scale(btmp,sc)
+               if (.not.use_doubles) then
+                  ! Normalize bopt1
+                  sc = 1.0_realk/tensor_norm(btmp)
+                  call tensor_scale(btmp,sc)
+               end if
                overtmp = dabs(tensor_ddot(btmp,b1(1)))
                overtmp = overtmp*overtmp
 
@@ -1168,7 +1169,7 @@ contains
 
             ! project out previous roots from residual
             if (nprev>0) then
-               call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1,check_norm)
+               call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1)
             end if
 
             ! Residual norm
@@ -1182,7 +1183,7 @@ contains
 
             ! Check for convergence
             thres = DECinfo%ccresp%Thres
-            if (non_linear) thres = max(thres,abs(RefX(idx)-lambdaREAL(idx)))
+            if (non_linear) thres = max(thres,abs(RefX(p)-lambdaREAL(idx)))
             conv(p) = (res(p)<thres) 
             if (pl>0) then
                write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
@@ -1246,7 +1247,7 @@ contains
                end do
 
                if (nprev>0) then
-                  call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M),check_norm)
+                  call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M))
                end if
 
                ! Normalize b(M)
@@ -1354,7 +1355,7 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
-   subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V,check_norm)
+   subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V)
 
       implicit none
 
@@ -1368,8 +1369,6 @@ contains
       real(realk), intent(in) :: Sinv(:,:)
       !> vector to be orthogonalized
       type(tensor), intent(inout) :: V
-      !> criterion for significant norm value
-      real(realk), intent(in) :: check_norm
 
       real(realk) :: div, coef, factor
       integer :: i,j, ii, jj
@@ -1420,7 +1419,7 @@ contains
       incl = .false.
       Neff = 0
       do i=1,n
-         if (tensor_norm(B(i))>check_norm) then 
+         if (tensor_norm(B(i))>1.0e-6_realk) then 
             incl(i) = .true.
             Neff = Neff + 1
          end if
@@ -1592,7 +1591,7 @@ contains
       !> Number of occupied/virtual orbitals in molecule
       integer,intent(in) :: nocc,nvirt
       !> Occ-occ and virt-virt Fock matrix blocks in MO basis
-      real(realk),intent(in) ::  eocc(nocc),evir(nvirt)
+      real(realk),intent(in), target ::  eocc(nocc),evir(nvirt)
       !> Eigenvalue lambda
       real(realk),intent(in) :: lambda
       !> Residual before preconditioning (singles "1" and doubles "2" components)

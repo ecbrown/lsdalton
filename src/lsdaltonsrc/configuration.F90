@@ -723,10 +723,15 @@ DO
 !
 ! Wannier orbitals input sections
 !
-	IF (WORD(1:9)=='**WANNIER') THEN
-		config%wannier%do_wannier_scf = .true.
-		call wannier_read_dalton_input(config%wannier, word, lucmd, lupri)
-	ENDIF
+   IF (WORD(1:9)=='**WANNIER') THEN
+      config%wannier%do_wannier_scf = .true.
+      if (mod(config%molecule%nelectrons,2)==0) then
+         config%wannier%nocc = config%molecule%nelectrons/2
+         call wannier_read_dalton_input(config%wannier, word, lucmd, lupri)
+      else
+         call lsquit('wannier not available for open-shell systems',-1)
+      endif
+   ENDIF
 !
 
 !
@@ -1328,25 +1333,6 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE('.ZERO');       READ(LUCMD,*) zero
            call mat_zero_cutoff(zero)
         CASE('.SCALAPACK');  config%opt%cfg_prefer_SCALAPACK = .true.
-        CASE('.PDMM')
-#if defined(VAR_ENABLE_TENSORS) && defined(VAR_MPI)
-           config%opt%cfg_prefer_PDMM = .true.
-           !Set tensor synchronization to always, TODO: see if this can be optimized
-           call tensor_set_always_sync_true(.true.)
-           !Set the background buffer on, this will use additional memory
-           call lspdm_init_global_buffer(.true.)
-#else
-           call lsquit("ERROR(reading input): pdmm is not possible with this build",lupri)
-#endif
-        CASE('.PDMMBLOCKSIZE');  
-#ifdef VAR_MPI
-           print*,'PDMMBLOCKSIZE CHOSEN'
-           READ(LUCMD,*) infpar%inputBLOCKSIZE
-#endif
-        CASE('.PDMMGROUPSIZE');
-#ifdef VAR_MPI
-           READ(LUCMD,*) infpar%PDMMGroupSize
-#endif
 #ifdef VAR_MPI
         CASE('.SCALAPACKGROUPSIZE');
            READ(LUCMD,*) infpar%ScalapackGroupSize
@@ -4223,28 +4209,6 @@ IF(nthreads_test.NE.1)THEN
    call lsquit('OpenMP compilation inconsistency: use -DVAR_OMP',-1)
 ENDIF
 #endif
-
-!PDMM sanity check:
-!==================
-
-if (config%opt%cfg_prefer_PDMM) then
-   if (matrix_type == mtype_unres_dense) then
-      call lsquit('PDMM not implemented for unrestricted!',config%lupri)
-   else
-#ifdef VAR_MPI
-      WRITE(lupri,'(4X,A,I3,A)')'This is an MPI calculation using ',infpar%nodtot,' processes combined'
-      WRITE(lupri,'(4X,A)')'with PDMM for memory distribution and parallelization.'
-      CALL mat_select_type(mtype_pdmm,lupri,nbast)      
-#else
-      !no VAR_MPI
-      WRITE(lupri,'(4X,A)')'This is a Standard Serial compilation.'
-      WRITE(lupri,'(4X,A)')'.PDMM requires compilation using MPI.'
-      print*,'This is a Standard Serial compilation.'
-      print*,'.PDMM requires compilation using MPI.'
-      CALL LSQUIT('PDMM requires MPI - recompile using MPI and the -DVAR_MPI flag',config%lupri)
-#endif
-   endif
-endif
 
 !SCALAPACK sanity check:
 !==================

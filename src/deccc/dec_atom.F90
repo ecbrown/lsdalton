@@ -1407,6 +1407,7 @@ contains
 
      ! 1) DEFINE REDUCTION OF OCCUPIED SPACE:
      ! ======================================
+     ! WARNING if you change this you have to change dec_settings accordingly
      ! SCHEME 1:
      if (DECinfo%Frag_RedOcc_Scheme == 1) then
         ! The priority list for scheme one is based on energy contribution:

@@ -1,6 +1,7 @@
 subroutine lsmpi_init(OnMaster)
 #ifdef VAR_ENABLE_TENSORS
-   use tensor_interface_module,only: tensor_initialize_interface, tensor_comm_null
+   use tensor_interface_module,only: tensor_initialize_interface, &
+        & tensor_comm_null
 #endif
    use memory_handling, only: mem_allocated_global
    use background_buffer_module, only: max_n_pointers, buf_realk
@@ -17,7 +18,6 @@ subroutine lsmpi_init(OnMaster)
    use lsmpi_module
    use infpar_module
    use ls_env
-   use matrix_operations_pdmm
 #ifdef VAR_SCALAPACK  
    use matrix_operations_scalapack
 #endif
@@ -69,10 +69,6 @@ subroutine lsmpi_init(OnMaster)
    scalapack_mpi_set = .FALSE.
 #endif   
 
-#ifdef VAR_ENABLE_TENSORS
-   infpar%PDMMGroupSize = infpar%nodtot
-   pdmm_mpi_set = .FALSE.
-#endif
    infpar%master = int(0,kind=ls_mpik);
 
    !CHECK IF WE ARE ON THE MAIN MAIN MAIN MASTER PROCESS (NOT IN LOCAL GROUP,
@@ -246,6 +242,12 @@ subroutine lsmpi_slave(comm)
          ! DEC driver - main loop
       case(DEFAULTGROUPS);
          call lsmpi_default_mpi_group
+      case(PDMA4SLV);
+#ifdef VAR_ENABLE_TENSORS
+         call pdm_tensor_slave
+#else
+         call lsquit('tensors not enabled',-1)
+#endif
 #ifdef VAR_SCALAPACK
       case(GRIDINIT);
          IF(scalapack_member)THEN
@@ -263,14 +265,6 @@ subroutine lsmpi_slave(comm)
             !a member of this communicator
             call PDM_SLAVE()
          ENDIF
-#endif
-#ifdef VAR_ENABLE_TENSORS
-      case(PDMMGRIDINIT);
-         call PDMM_GRIDINIT_SLAVE
-      case(PDMMGRIDEXIT);
-         call PDMM_GRIDEXIT_SLAVE
-      case(PDMA4SLV);
-         call pdm_tensor_slave
 #endif
       case(INITSLAVETIME);
          call init_slave_timers_slave(comm)
@@ -317,10 +311,13 @@ subroutine lsmpi_slave(comm)
          stay_in_slaveroutine = .false.
       case(LSMPIQUIT);  
          stay_in_slaveroutine = .false.
+!      case()
+!         !call free_persistent_array()
+!         call lsmpi_finalize(6,.FALSE.)
+!         stay_in_slaveroutine = .false.
       case default
-         !call free_persistent_array()
-         call lsmpi_finalize(6,.FALSE.)
-         stay_in_slaveroutine = .false.
+         print*,'MPI JOB=',job,' not recognized in lsmpi_slave'
+         call lsquit('MPI JOB not recognized in lsmpi_slave',-1)
       end select
 
    end do
