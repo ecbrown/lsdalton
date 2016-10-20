@@ -1,0 +1,11 @@
+BASIS
+cc-pVDZ
+
+
+Atomtypes=1 Angstrom Nosymmetry periodic
+Charge=2. Atoms=2
+He  0.  0.  0.  
+He  3.  0.  0.
+a1 = 6 0 0 active
+a2 = 0 10 0 inactive
+a3 = 0 0 10 inactive

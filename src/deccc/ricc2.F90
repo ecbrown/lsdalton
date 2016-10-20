@@ -1308,7 +1308,7 @@ end subroutine get_ccs_transition_moments
 !> \author Pablo Baudin
 !> \date   May 2016
 subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
-      & fock,Co_l,Cv_l,rmom,lmom,lsit)
+      & fock_f,Co_f,Cv_f,rmom,lmom,lsit)
 
    implicit none
 
@@ -1325,10 +1325,10 @@ subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
    type(tensor), intent(inout) :: r1(nexc), l1(nexc), m1(nexc)
    !> excitation energies
    real(realk), intent(in) :: excit(nexc)
-   !> Fock matrix in AO basis
-   type(tensor), intent(in) :: fock
-   !> canonical MO coefficients
-   type(tensor), intent(in) :: Co_l, Cv_l
+   !> ao fock matrix
+   real(realk), intent(in), target :: fock_f(nb,nb)
+   !> transformation matrices to local basis
+   real(realk), intent(in), target :: Co_f(nb,no), Cv_f(nb,nv)
    real(realk), intent(inout) :: rmom(nexc,3), lmom(nexc,3)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
@@ -1336,6 +1336,7 @@ subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
    !> local variables
    type(tensor) :: xv, yo, Co, Cv, Uo, Uv
    type(tensor) :: t1fock, foo, fvv, fov, fvo
+   type(tensor) :: fock, Co_l, Cv_l
    real(realk), pointer :: eocc(:), evir(:)
    logical :: local, bg
    integer(tensor_standard_int) :: type1
@@ -1356,6 +1357,13 @@ subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
    local = set_default_local_argument()
    output = DECinfo%output
 
+   ! get tensors
+   call tensor_minit(Co_l, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+   call tensor_minit(Cv_l, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+   call tensor_convert(Co_f,  Co_l)
+   call tensor_convert(Cv_f,  Cv_l)
+   call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
+
    ! Move to pseudo-canonical basis and get orbital energies
    ! -------------------------------------------------------
    type1=tensor_get_type(t1)
@@ -1371,6 +1379,8 @@ subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
    call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='osc_fov' )
 
    call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+   call tensor_free(Cv_l)
+   call tensor_free(Co_l)
 
    ! get orbital energies
    call mem_alloc(eocc,no,'ricc2 trans mom eocc')
@@ -1398,6 +1408,7 @@ subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
    call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_osc')
    call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
    call tensor_free(t1fock) ! not needed here
+   call tensor_deassoc(fock)
 
 
    ! get property integrals in MO-basis
@@ -1747,7 +1758,7 @@ end subroutine dec_get_ricc2_doubles
 !
 !> \author Pablo Baudin
 !> \date   Jun. 2016
-subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,fock,Co_l,Cv_l,lsit)
+subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,fock_f,Co_f,Cv_f,lsit)
 
    implicit none
 
@@ -1760,9 +1771,9 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    !> left excitation energies
    real(realk), intent(in) :: lexc(nexc)
    !> ao fock matrix
-   type(tensor), intent(in)    :: fock
+   real(realk), intent(in), target :: fock_f(nb,nb)
    !> transformation matrices to local basis
-   type(tensor), intent(in) :: Co_l, Cv_l
+   real(realk), intent(in), target :: Co_f(nb,no), Cv_f(nb,nv)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
@@ -1777,6 +1788,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    ! Other stuff
    type(tensor) :: Uo, Uv, Co, Cv, yo, xv
    type(tensor) :: foo, fov, fvo, fvv, t1fock
+   type(tensor) :: fock, Co_l, Cv_l
    real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
    real(realk), pointer :: eocc(:), evir(:), tfov(:,:)
    real(realk), pointer :: t1tmp(:,:), r1tmp(:,:), l1tmp(:,:)
@@ -1803,6 +1815,14 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    nx = lsit%input%molecule%nbastAUX
    output = DECinfo%output
 
+   ! get tensors
+   call tensor_minit(Co_l, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+   call tensor_minit(Cv_l, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+   call tensor_convert(Co_f,  Co_l)
+   call tensor_convert(Cv_f,  Cv_l)
+   call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
+
+
    ! check difference between right and left excitation energies
    ! -----------------------------------------------------------
    do ii=1, nexc
@@ -1827,6 +1847,8 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='normal_fov' )
 
    call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+   call tensor_free(Cv_l)
+   call tensor_free(Co_l)
 
    ! get orbital energies
    call mem_alloc(eocc,no,"ricc2 normal eocc")
@@ -1851,6 +1873,8 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_normal')
    call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
    call tensor_free(t1fock) ! not needed here
+   call tensor_deassoc(fock)
+
 
 
    ! t1tmp[i,a] <= t1[a,i] (reordering)
