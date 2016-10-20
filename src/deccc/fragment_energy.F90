@@ -4948,6 +4948,13 @@ end subroutine AddF12CcouplingCorrection
      call mem_dealloc(occ_list)
      call mem_dealloc(vir_list)
 
+     ! catch issues with convergence
+     ! -----------------------------
+     if ((iter > DECinfo%lofex%maxit) .and. (.not. lofex_data%conv(iexc)) ) then
+        write(output,'(x,a)') "LOFEX: Reached maximum number of iterations in xos_opt_loop"
+        write(output,'(x,a)') "LOFEX: Increase .MAXIT under *LOFEX"
+        call lsquit("Reached maximum number of iterations in xos_opt_loop",output)
+     end if
      ! crash calculation on purpose to test restart options
      ! ----------------------------------------------------
      if (DECinfo%CRASHCALC) then

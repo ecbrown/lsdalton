@@ -680,7 +680,9 @@ contains
         end if
 
         if (.not. lofex_data%conv(iexc)) then
-           if (.not. DECinfo%lofex%track_roots) call lsquit("LOFEX: current state did not converge!")
+           if (.not. DECinfo%lofex%track_roots) then
+              call lsquit("LOFEX: current state did not converge!",DECInfo%output)
+           end if
            write(DECinfo%output,'(x,a)') "LOFEX: Max number of Macro-iteration reached."
            write(DECinfo%output,'(x,a)') "LOFEX: WARNING!! current state did NOT converge!!"
         end if
