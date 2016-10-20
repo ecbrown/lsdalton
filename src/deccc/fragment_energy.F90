@@ -4901,7 +4901,6 @@ end subroutine AddF12CcouplingCorrection
            write(output,'(x,a,F10.6)') "LOFEX: oscillator strength =",lofex_data%osc_str(iexc)
            write(output,'(x,a,F10.6)') "LOFEX: strenght difference =", &
               & abs(old_str-lofex_data%osc_str(iexc))
-           write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)    =",dtw/60.0_realk
            old_str = lofex_data%osc_str(iexc)
         else
            if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
@@ -4914,9 +4913,10 @@ end subroutine AddF12CcouplingCorrection
            write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
            write(output,'(x,a,F10.6)') "LOFEX: energy difference =", &
               & abs(lofex_data%oldx-lofex_data%excit(iexc))
-           write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)  =",dtw/60.0_realk
            lofex_data%oldx = lofex_data%excit(iexc)
         end if
+        write(output,'(x,a,F10.6)') "LOFEX: overlap with guess  =",lofex_data%overlap(iexc)
+        write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)    =",dtw/60.0_realk
 
         ! check if the full molecule was included
         ! ---------------------------------------
@@ -4934,9 +4934,11 @@ end subroutine AddF12CcouplingCorrection
         ! check overlap matrix with guess. If the value is to small it means
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
-        if (lofex_data%overlap(iexc)<0.5_realk) then 
+        if (lofex_data%overlap(iexc) < DECinfo%lofex%overlap_thr) then 
            lofex_data%conv(iexc)= .false.
            ! reset iteration count (not very clear if its good or not...)
+           write(output,'(x,a)') "LOFEX: Overlap with starting guess to small!"
+           write(output,'(x,a)') "LOFEX: Recalculating NTOs to generate new orbital space..."
            lofex_data%iter(iexc) = 0
            exit xos_opt_loop
         end if

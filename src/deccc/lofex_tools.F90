@@ -961,7 +961,10 @@ subroutine lofex_final_print(lofex_data,use_ccs,funit)
       write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
    end if
    do i=1,lofex_data%nexc
-      if (.not.lofex_data%conv(i)) cycle
+      if (.not.lofex_data%conv(i)) then
+         write(funit,'(8x,i7,4X,a)') i, "WARNING: State not converged!!"
+         cycle
+      end if
       exc = lofex_data%excit(i)
       if (DECinfo%ccresp%spectrum) then 
          write(funit,'(8x,i7,4X,3g15.7,f15.7)') i, exc, exc*hartree_to_eV, lofex_data%overlap(i), lofex_data%osc_str(i)

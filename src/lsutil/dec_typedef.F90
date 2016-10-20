@@ -178,6 +178,8 @@ module dec_typedef_module
      !> Threshold use to find out if a previous root needs to be projected out
      !from the current space, see cc_response_solver for usage
      real(realk) :: proj_thres
+     !> threshold to check overlap with starting guess
+     real(realk) :: overlap_thr
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1813,6 +1815,7 @@ CONTAINS
     DECinfo%lofex%save_ao_vectors = .false.
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-8_realk
+    DECinfo%lofex%overlap_thr = 0.5_realk
 
     DECinfo%doDEC                  = .false.
 

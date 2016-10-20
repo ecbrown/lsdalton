@@ -679,6 +679,11 @@ contains
            call lofex_append_new_root_to_file(iexc==1,nb,nroots_on_disk)
         end if
 
+        if (.not. lofex_data%conv(iexc)) then
+           if (.not. DECinfo%lofex%track_roots) call lsquit("LOFEX: current state did not converge!")
+           write(DECinfo%output,'(x,a)') "LOFEX: Max number of Macro-iteration reached."
+           write(DECinfo%output,'(x,a)') "LOFEX: WARNING!! current state did NOT converge!!"
+        end if
 
      end do exci
 
