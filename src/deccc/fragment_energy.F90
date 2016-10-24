@@ -4702,15 +4702,15 @@ end subroutine AddF12CcouplingCorrection
      vir_list(:) = .false.
 
      do_last_spectrum = .false.
-     !if (DECinfo%ccresp%spectrum) then
-     !   if (DECinfo%lofex%force_spectrum) then
-     !      ! calculate transition strength in every lofex iteration
-     !   else
-     !      ! by default trans. strength are only calculated for the converged fragment
-     !      do_last_spectrum = .true.
-     !      DECinfo%ccresp%spectrum = .false.
-     !   end if
-     !end if
+     if (DECinfo%ccresp%spectrum) then
+        if (DECinfo%lofex%force_spectrum) then
+           ! calculate transition strength in every lofex iteration
+        else
+           ! by default trans. strength are only calculated for the converged fragment
+           do_last_spectrum = .true.
+           DECinfo%ccresp%spectrum = .false.
+        end if
+     end if
 
 
      ! Initialized excitation orbitals space (XOS)
@@ -4922,7 +4922,13 @@ end subroutine AddF12CcouplingCorrection
         ! ---------------------------------------
         if (full_mol) then
            write(output,'(x,a)') "LOFEX: full orbital space has been included (quiting)"
-           lofex_data%conv(iexc)= .true.
+           if (lofex_data%conv(iexc)) then
+              ! set full_mol to false to specify that the converged
+              ! step was iter-1 (required only for last_step)
+              full_mol = .false.
+           else
+              lofex_data%conv(iexc)= .true.
+           endif
         end if
 
         ! save lofex data to disk for restart and exit if state is converged
@@ -4971,6 +4977,9 @@ end subroutine AddF12CcouplingCorrection
         call lsquit('CRASHCALC: testing LoFEx restart options',output)
      end if
 
+     ! The converged XOS was actually the previous one (except if full_mol)
+     if (.not. full_mol) lofex_data%iter(iexc) = lofit-1
+
      ! If target model and XOS optimization model are different
      ! 1. Reset CC model to target model
      ! 2. Calculate excitation energy for target model
@@ -4978,8 +4987,6 @@ end subroutine AddF12CcouplingCorrection
      if ((save_ccmodel/=DECinfo%ccmodel) .and. lofex_data%conv(iexc)) then
         DECinfo%ccmodel = save_ccmodel
         mol%ccmodel= save_ccmodel
-        ! The converged XOS was actually the previous one
-        lofex_data%iter(iexc) = lofit-1
         call lofex_calculate_target_model_exc_energy(mol,lsit, &
            & OccOrbitals,virOrbitals,lofex_data,track_ntos,priority_list)
      end if
@@ -4987,8 +4994,6 @@ end subroutine AddF12CcouplingCorrection
      ! calculated trans. strength for converged XOS
      ! --------------------------------------------
      if (do_last_spectrum .and. lofex_data%conv(iexc)) then
-        ! The converged XOS was actually the previous one
-        !lofex_data%iter(iexc) = lofit-1
         call lofex_calculate_spectrum(mol,lsit,OccOrbitals,VirOrbitals, &
            & lofex_data,track_ntos,priority_list)
      end if

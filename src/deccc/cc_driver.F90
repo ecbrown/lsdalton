@@ -283,6 +283,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    ! lofex + spectrum ?
    dolosp = DECinfo%do_lofex .and. DECinfo%ccresp%spectrum &
       & .and. (.not. DECinfo%lofex%force_spectrum)
+   dolosp = .false.
 
 
    ! Get ground state amplitudes and correlation energy
