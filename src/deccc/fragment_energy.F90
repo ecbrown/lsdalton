@@ -4936,9 +4936,13 @@ end subroutine AddF12CcouplingCorrection
         ! the last state.
         if (lofex_data%overlap(iexc) < DECinfo%lofex%overlap_thr) then 
            lofex_data%conv(iexc)= .false.
+           write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess to small!!"
+           write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"
+           write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
+           write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
+           write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
+           write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%overlap_thr
            ! reset iteration count (not very clear if its good or not...)
-           write(output,'(x,a)') "LOFEX: Overlap with starting guess to small!"
-           write(output,'(x,a)') "LOFEX: Recalculating NTOs to generate new orbital space..."
            lofex_data%iter(iexc) = 0
            exit xos_opt_loop
         end if
