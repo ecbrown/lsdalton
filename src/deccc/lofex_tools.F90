@@ -323,22 +323,25 @@ subroutine cc_response_get_tdscf_start_guess(mol,lsit)
    ! local variables
    real(realk), pointer :: S(:,:), C(:,:), vector(:,:)
    real(realk) :: energy
-   integer :: nb, nm, no, nv, nexc, funit, ix, job
+   integer :: nb, nm, no, nv, nexc, funit, ix, job, i, j
    logical :: file_exists
    character(40) :: filename
 
    ! check that scf_rsp_eigenvecs_ao.restart file is on disk
    ! -------------------------------------------------------
    inquire(file="scf_rsp_eigenvecs_ao.restart",exist=file_exists)
-   if (.not.file_exists) return
+   if (.not.file_exists) then
+      write(DECinfo%output,*) "CC excit: No starting guess from file"
+      return
+   else
+      write(DECinfo%output,*) "CC excit: Starting guess read from scf_rsp_eigenvecs_ao.restart"
+   end if
    job = 2
 
 
    ! get dimensions
    nb = mol%nbasis
-   no = mol%nocc
    nv = mol%nvirt
-   nm = mol%nMO
 
    ! get AO overlap
    call mem_alloc(S,nb,nb)
@@ -346,9 +349,22 @@ subroutine cc_response_get_tdscf_start_guess(mol,lsit)
       & S,nb,nb,AORdefault,AORdefault)
 
    ! get Orbital coefficients
-   call mem_alloc(C,nb,nm)
-   call tensor_convert(mol%Co, C(1:nb,1:no) )
-   call tensor_convert(mol%Cv, C(1:nb,no+1:no+nv) )
+   if (DECinfo%frozencore) then
+      no = mol%nval
+      nm = no + nv
+      call mem_alloc(C,nb,nm)
+      do j=1,no
+         do i=1,nb
+            C(i,j) = tensor_get_elm(mol%Co,[i,mol%ncore+j])
+         end do
+      end do
+   else
+      no = mol%nocc
+      nm = no + nv
+      call mem_alloc(C,nb,nm)
+      call tensor_convert(mol%Co, C(1:nb,1:no) )
+   end if
+   call tensor_convert(mol%Cv, C(1:nb,no+1:nm) )
 
    nexc = DECinfo%ccresp%nexcit
 
@@ -464,7 +480,7 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
 
    ! X_mo = C^T S X_ao S C
    ! ---------------------
-   call mem_alloc(tmp2,nb,nb)
+   call mem_alloc(tmp2,nm,nm)
    call contravariant_transfo(nm,nb,S,C,tmp1,tmp2)
    call mem_dealloc(tmp1)
 
@@ -732,7 +748,7 @@ subroutine lofex_transform_previous_roots(nb,nm,no,nv,S,C,nroots_on_disk)
       rewind(fu_mo)
 
       call mem_alloc(eivec,nb,nb)
-      call mem_alloc(tempm1,nb,nm)
+      call mem_alloc(tempm1,nm,nm)
       call mem_alloc(tempm2,nv,no)
 
       ! write to MO files the current number of roots
@@ -1374,9 +1390,9 @@ subroutine contravariant_transfo(nm,nb,S,C,X_ao,X_mo)
    call mem_alloc(X,nb,nm)
    call mem_alloc(SC,nb,nm)
 
-   call dec_simple_dgemm(nb,nm,nb,S,C,SC,'n','n')
-   call dec_simple_dgemm(nb,nm,nb,X_ao,SC,X,'n','n')
-   call dec_simple_dgemm(nm,nm,nb,SC,X,X_mo,'t','n')
+   call dec_simple_dgemm(nb,nb,nm,S,C,SC,'n','n')
+   call dec_simple_dgemm(nb,nb,nm,X_ao,SC,X,'n','n')
+   call dec_simple_dgemm(nm,nb,nm,SC,X,X_mo,'t','n')
 
    call mem_dealloc(X)
    call mem_dealloc(SC)

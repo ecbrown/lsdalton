@@ -209,7 +209,7 @@ contains
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
-      logical :: read_file, non_linear, local, bg, read_gues
+      logical :: read_file, non_linear, local, bg
 
       integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs, nprev
       integer(tensor_standard_int) :: type1, type2
@@ -1851,7 +1851,7 @@ contains
       if (DECinfo%do_lofex) then
 
          if (.not.present(frag)) then
-            if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+            write(DECinfo%output,*) "singles_startguess_from_files: &
                &Reading starting guess vectors failed, frag not present with lofex"
             read_file = .false.
             call lsclose(funit,"KEEP")
@@ -1932,7 +1932,7 @@ contains
 
             ! sanity checks
             if ( (nvector<nread) .or. (dim1/=nv) .or. (dim2/=no) ) then
-               if (DECinfo%PL>0) write(DECinfo%output,*) "singles_startguess_from_files: &
+               write(DECinfo%output,*) "singles_startguess_from_files: &
                   &Reading starting guess vectors failed, dimensions don't match"
                read_file = .false.
                call lsclose(funit,'KEEP')
