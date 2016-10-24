@@ -475,6 +475,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
             end do
             call print_cc_excit(solver_ccmodel,nexc,exc)
          end if
+         DECinfo%ccresp%LHTR = .false. ! restore
 
          ! normalize vector (L1,L2)*(R1,R2) = 1
          ! ------------------------------------

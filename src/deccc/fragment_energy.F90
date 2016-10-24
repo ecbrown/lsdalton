@@ -4709,6 +4709,7 @@ end subroutine AddF12CcouplingCorrection
            ! by default trans. strength are only calculated for the converged fragment
            do_last_spectrum = .true.
            DECinfo%ccresp%spectrum = .false.
+           DECinfo%ccmultipliers = .false.
         end if
      end if
 
@@ -4994,6 +4995,9 @@ end subroutine AddF12CcouplingCorrection
      ! calculated trans. strength for converged XOS
      ! --------------------------------------------
      if (do_last_spectrum .and. lofex_data%conv(iexc)) then
+        ! restore original values
+        DECinfo%ccresp%spectrum = .true. 
+        DECinfo%ccmultipliers = .true. 
         call lofex_calculate_spectrum(mol,lsit,OccOrbitals,VirOrbitals, &
            & lofex_data,track_ntos,priority_list)
      end if
@@ -5237,7 +5241,6 @@ end subroutine AddF12CcouplingCorrection
 
      ! Solve amplitudes and eigenvalue equation for fragment
      ! -----------------------------------------------------
-     DECinfo%ccresp%spectrum = .true. ! make sure we calculate osc. strength
      call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
 
 
