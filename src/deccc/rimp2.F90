@@ -48,7 +48,7 @@ use dec_fragment_utils
 use array2_simple_operations
 use array4_simple_operations
 use ri_util_module
-use iso_c_binding
+use iso_c_binding, only: c_ptr
 #ifdef VAR_OPENACC
 use openacc
 #endif
@@ -99,8 +99,6 @@ end subroutine decnp_RIMP2_integrals_and_amplitudes
 !> \date Marts 2014
 subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       & goccEOS, toccEOS,gvirtEOS, tvirtEOS, djik,blad)
-
-   use iso_c_binding, only: c_ptr
    implicit none
    !> Atomic fragment (or pair fragment)
    type(decfrag), intent(inout) :: MyFragment
@@ -1377,19 +1375,19 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                      N = nvirtOut               !columns of Output Matrix
                      K = nvirt                  !summation dimension
                      IF(DECinfo%DECNP)THEN
-                        IF(UseGPU1)THEN
-                           call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),M,&
-                                & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-                        ELSE
-                           call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
-                        ENDIF
+                      IF(UseGPU1)THEN
+                       call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),&
+                            & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+                      ELSE
+                       call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
+                      ENDIF
                      ELSE
-                        IF(UseGPU1)THEN
-                           call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),M,&
-                                & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-                        ELSE
-                           call dgemm('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
-                        ENDIF
+                      IF(UseGPU1)THEN
+                       call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),&
+                            & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+                      ELSE
+                       call dgemm('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
+                      ENDIF
                      ENDIF
                   ENDDO
                   !Done building tvirt2(ALOC,BLOC,IDIAG), transform to (ALOC,BLOC,ILOC)
@@ -1623,8 +1621,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                    K = nvirt      !summation dimension
                    !Calpha2(NBA,nvirtOut,nocctot) = Calpha(NBA,nvirt,nocctot)*UvirtT(nvirt,nvirtOut)
                    IF(UseGPU1)THEN
-                      call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,UvirtT,K,0.0E0_8,Calpha2(offsetO3:offsetO4),M,&
-                           & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+                    call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,UvirtT,K,0.0E0_8,Calpha2(offsetO3:offsetO4),&
+                           & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                    ELSE
                       call DGEMM('N','N',M,N,K,1.0E0_8,Calpha(offsetO),M,UvirtT,K,0.0E0_8,Calpha2(offsetO3),M)
                    ENDIF
@@ -1948,8 +1946,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             K = nvirt      !summation dimension
             !Calpha3(NBA,nvirtEOS,nocc) = Calpha2(NBA,nvirt,nocc)*UvirtEOST(nvirt,nvirtEOS)
             IF(UseGPU)THEN
-              call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3:offsetO4),M,&
-                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+              call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3:offsetO4),&
+                   & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
             ELSE
                call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3),M)
             ENDIF
@@ -2241,7 +2239,6 @@ end subroutine BuildEosArrayVirt
 !> \author Thomas Kjaergaard
 !> \date Marts 2016
 subroutine SOSRIMP2_energy(MyFragment)
-   use iso_c_binding, only: c_ptr
    implicit none
    !> Atomic fragment (or pair fragment)
    type(decfrag), intent(inout) :: MyFragment
@@ -3970,7 +3967,6 @@ end subroutine BuildTampLaplaceCPU
 !> \author Thomas Kjaergaard
 !> \date August 2015
 subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fragment2)
-   use iso_c_binding, only: c_ptr
    implicit none
    !> Atomic fragment (or pair fragment)
    type(decfrag), intent(inout) :: MyFragment
@@ -4838,7 +4834,6 @@ end subroutine RIMP2F12_EnergyCont
 !> \author Thomas Kjaergaard
 !> \date 2015
 subroutine PerformAuxReduction(MyFragment)
-   use iso_c_binding, only: c_ptr
    implicit none
    !> Atomic fragment (or pair fragment)
    type(decfrag), intent(inout) :: MyFragment
@@ -5429,7 +5424,6 @@ end subroutine PerformAuxReduction
 subroutine BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
      & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,async_id,cublas_handle,&
      & CtmpTmpArray,CtmpIn)
-  use iso_c_binding, only: c_ptr
   implicit none
   integer,intent(in) :: NBA,noccOut,nvirt,nLaplace,nocc
   integer(kind=8),intent(in) :: nvirt8,nocc8
@@ -5549,7 +5543,6 @@ end subroutine BuildLTRIMP2OccModifiedFitCoeff
 !> \date 2016
 subroutine BuildRIMP2OccFitCoeff(NBA,noccOut,nvirt,CalphaOut,use_bg_buf,&
      & UseGPU,nocc,Calpha,UoccEOST,UvirtT,async_id,cublas_handle)
-  use iso_c_binding, only: c_ptr
   implicit none
   integer,intent(in) :: NBA,noccOut,nvirt,nocc
   real(realk),intent(in) :: Calpha(NBA*nvirt*i8*nocc) 
@@ -5626,7 +5619,6 @@ end subroutine BuildRIMP2OccFitCoeff
 subroutine BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
      & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,cublas_handle,&
      & CtmpTmpArray,CtmpIn)
-  use iso_c_binding, only: c_ptr
   implicit none
   integer,intent(in) :: NBA,nocc,nvirtOut,nLaplace,nvirt
   integer(kind=8),intent(in) :: nvirt8,nocc8
@@ -5740,8 +5732,6 @@ end subroutine BuildLTRIMP2VirtModifiedFitCoeff
 !> \date 2016
 subroutine BuildRIMP2VirtFitCoeff(NBA,nvirt,nvirtOut,Calpha3,use_bg_buf,&
      & UseGPU,nocc,Calpha,UoccT,UvirtEOST,async_id,cublas_handle)
-
-  use iso_c_binding, only: c_ptr
   implicit none
   integer,intent(in) :: NBA,nocc,nvirtOut,nvirt
   real(realk),intent(in) :: Calpha(NBA*nvirt*i8*nocc) 
@@ -6290,7 +6280,6 @@ end subroutine CalcEnergyCOSPairVirt
 subroutine CalcEnergyCos(nLaplace,nvirt,noccOut,Ctmp2,Calpha3,mynum,numnodes,&
      & CollaborateWithSlaves,NBA,use_bg_buf,UseGPU,async_id,cublas_handle,&
      & PairW,EnergyCos,nbasisAux,laplaceW)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions
   integer,intent(in) :: nbasisAux
@@ -6444,7 +6433,6 @@ end subroutine CalcEnergyCos
 subroutine ConstructWalphabetaAuxRed(Walphabeta,nbasisAux,nLaplace,nvirt,noccOut,&
      & Ctmp2,Calpha3,mynum,numnodes,CollaborateWithSlaves,NBA,use_bg_buf,UseGPU,&
      & async_id,cublas_handle,PairW,TensorTiling3C)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions
   integer,intent(in) :: nbasisAux
@@ -6734,7 +6722,6 @@ end subroutine PlugWtmpIntoWfullMPI
 !> \date 2016
 subroutine ConstructWalphabetaAuxRedOwn(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,PairW)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions assigned to this node
   integer,intent(in) :: NBA
@@ -6804,7 +6791,6 @@ end subroutine ConstructWalphabetaAuxRedOwn
 !> \date 2016
 subroutine ConstructWalphabetaAuxRedOwnPairP(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,DoEosP)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions assigned to this node
   integer,intent(in) :: NBA
@@ -6874,7 +6860,6 @@ end subroutine ConstructWalphabetaAuxRedOwnPairP
 !> \date 2016
 subroutine ConstructWalphabetaAuxRedOwnPairQ(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Calpha3,UseGPU,async_id,cublas_handle,DoEosP)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions assigned to this node
   integer,intent(in) :: NBA
@@ -6944,7 +6929,6 @@ end subroutine ConstructWalphabetaAuxRedOwnPairQ
 !> \date 2016
 subroutine ConstructWalphabetaAuxRedMPI(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,PairW)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions assigned to this node
   integer,intent(in) :: NBA
@@ -7013,7 +6997,6 @@ end subroutine ConstructWalphabetaAuxRedMPI
 !> \date 2016
 subroutine ConstructWalphabetaAuxRedMPIpairP(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,DoEosP)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions assigned to this node
   integer,intent(in) :: NBA
@@ -7084,7 +7067,6 @@ end subroutine ConstructWalphabetaAuxRedMPIpairP
 !> \date 2016
 subroutine ConstructWalphabetaAuxRedMPIpairQ(Wtmp,NBA,nLaplace,nvirt,nocc,&
      & Ctmp2,Cmpi,NBAmpi,UseGPU,async_id,cublas_handle,DoEosP)
-  use iso_c_binding, only: c_ptr
   implicit none
   !> number of auxiliary basis functions assigned to this node
   integer,intent(in) :: NBA

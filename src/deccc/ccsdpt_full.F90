@@ -4,7 +4,7 @@
 !> \author: Janus Juul Eriksen
 !> \date: 2012-2014, Aarhus
 module ccsdpt_full_module
-  use, intrinsic :: iso_c_binding, only: c_loc, c_f_pointer, c_size_t
+  use, intrinsic :: iso_c_binding, only: c_loc, c_f_pointer, c_size_t, c_ptr
 
   use precision
   use Fundamental, only: bohr_to_angstrom

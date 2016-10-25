@@ -680,6 +680,8 @@ module dec_typedef_module
      integer,pointer :: frag_job_nr(:)
      !> Use hack to specify only pair fragment jobs
      logical         :: only_pair_frag_jobs
+     !> Zero if not in use - otherwise only do SELECTNPAIRFRAGMENTS pair jobs
+     integer :: SELECTNPAIRFRAGMENTS
      !> Not reduce occupied space in fragment reduction
      logical :: NoOccReduction
      !> Not reduce virtual space in fragment reduction
@@ -1957,6 +1959,7 @@ CONTAINS
     DECinfo%only_n_frag_jobs       =  0
     DECinfo%frag_job_nr            => null()
     DECinfo%only_pair_frag_jobs    =  .false.
+    DECinfo%SELECTNPAIRFRAGMENTS   = 0 
     DECinfo%NoOccReduction         =  .false.
     DECinfo%NoVirReduction         =  .false.
     ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments

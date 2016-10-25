@@ -16,6 +16,7 @@ module dec_driver_module
   use tensor_interface_module
   use background_buffer_module
   use lsparameters
+  use files
 
   ! DEC DEPENDENCIES (within deccc directory) 
   ! *****************************************
@@ -432,7 +433,7 @@ contains
     if(DECinfo%onlyPairEstimate) calcAF = .false.
 
     call create_dec_joblist_driver(calcAF,MyMolecule,mylsitem,nfrags_pot,nocc,nvirt,&
-         &OccOrbitals,virtOrbitals,AtomicFragments,dofrag,.false.,jobs)
+         &OccOrbitals,virtOrbitals,AtomicFragments,dofrag,.false.,jobs)    
 
     !Crash calculation on purpose to test restart option
     IF(DECinfo%CRASHCALC)THEN
@@ -529,13 +530,22 @@ contains
           end if
        end if
        if(DECinfo%only_n_frag_jobs > 1)then
-          do i=1,size(jobs%jobsdone)
-             jobs%jobsdone(i)  = .false.
-          enddo
-          do i=1,size(jobs%dofragopt)
-             jobs%dofragopt(i) = .false.
-          enddo
+          IF(associated(jobs%jobsdone))THEN
+             do i=1,size(jobs%jobsdone)
+                jobs%jobsdone(i)  = .false.
+             enddo
+             do i=1,size(jobs%dofragopt)
+                jobs%dofragopt(i) = .false.
+             enddo
+          ENDIF
        endif
+       if(DECinfo%SELECTNPAIRFRAGMENTS.GT.0)THEN
+          IF(associated(jobs%jobsdone))THEN
+             call SELECTNPAIRFRAGMENTSSUB(DECinfo%SELECTNPAIRFRAGMENTS,&
+                  &jobs%jobsdone,size(jobs%jobsdone),esti,jobs%atom1,jobs%atom2)
+          ENDIF
+       endif
+
        CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags_pot,MyMolecule,mylsitem,&
             & OccOrbitals,virtOrbitals,jobs,AtomicFragments,&
@@ -571,8 +581,10 @@ contains
        IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           call PrintPairInfo(nfrags_pot,jobs,FragEnergiesOcc,MyMolecule%DistanceTable,.FALSE.)
        ENDIF
-       call plot_pair_energies(nfrags_pot,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
-            & MyMolecule,dofrag)
+       IF(DECinfo%SELECTNPAIRFRAGMENTS.EQ.0)THEN
+          call plot_pair_energies(nfrags_pot,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
+               & MyMolecule,dofrag)
+       ENDIF
     end if
 
     call LSTIMER('START',tcpu2,twall2,DECinfo%output)
@@ -699,6 +711,66 @@ contains
 
   end subroutine main_fragment_driver
 
+  !> \brief Select some of the pairs to do
+  !> \author Thomas Kjaergaard
+  !> \date October 2016
+  subroutine SELECTNPAIRFRAGMENTSSUB(N,jobsdoneList,njobsdoneList,esti,atom1,atom2)
+    implicit none
+    integer,intent(in) :: N,njobsdoneList
+    logical,intent(inout) :: jobsdoneList(njobsdoneList)
+    logical,intent(in) :: esti
+    integer,intent(inout) :: atom1(njobsdoneList),atom2(njobsdoneList)
+    !local variables
+    integer :: Nstep,i,j,Atom1New(N),Atom2New(N),N2,funit,atomA,atomB
+    funit = -1
+    IF(esti)then       
+       !select
+       Nstep = njobsdoneList/N
+       do i=1,N
+          Atom1New(i) = atom1(1+(i-1)*Nstep)
+          Atom2New(i) = atom2(1+(i-1)*Nstep)
+          do j=2,Nstep
+             jobsdoneList(j+(i-1)*Nstep) = .TRUE.
+          enddo
+       enddo
+       do i=N*Nstep,njobsdoneList
+          jobsdoneList(i) = .TRUE.
+       enddo
+       !dump file selectedpairs.info
+       call lsopen(funit,'selectedpairs.info','unknown','unformatted')
+       rewind(funit)
+       write(funit) N
+       write(funit) atom1New
+       write(funit) atom2New
+       call lsclose(funit,'KEEP')
+    else
+       call lsopen(funit,'selectedpairs.info','old','unformatted')
+       rewind(funit)
+       read(funit) N2
+       IF(N.NE.N2)call lsquit('Dimension mismatch in selectedpairs.info',-1)
+       read(funit) atom1New
+       read(funit) atom2New
+       call lsclose(funit,'KEEP')
+       do i=1,njobsdoneList
+          jobsdoneList(i) = .TRUE.
+       enddo       
+       do j=1,N
+          atomA = atom1New(j)
+          atomB = atom2New(j)
+          jobloop: do i=1,njobsdoneList
+             if(atomA.EQ.atom1(i).AND.atomB.EQ.atom2(i))THEN
+                jobsdoneList(i) = .FALSE.
+                exit jobloop
+             endif
+          enddo jobloop
+       enddo
+    endif
+    
+  end subroutine SELECTNPAIRFRAGMENTSSUB
+
+  !> \brief Extract model eneergy from array of energies 
+  !> \author Kasper Kristensen
+  !> \date Unknown
   subroutine ObtainModelEnergyFromEnergies(ccmodel,energies,Ecorr,doSOS)
     implicit none
     integer,intent(in)        ::  ccmodel
@@ -810,6 +882,7 @@ contains
        call lsquit('main_fragment_driver: Needs implementation for model!',-1)
     end select
   end subroutine ObtainModelEnergyFromEnergies
+
 !> \brief Print info about DEC calculation.
 !> \author Kasper Kristensen
 !> \date November 2010
@@ -1019,7 +1092,7 @@ subroutine print_dec_info()
     type(joblist) :: singlejob
     real(realk) :: fragenergy(ndecenergies)
     real(realk) :: t1cpu, t2cpu, t1wall, t2wall, dt,masterwalltime0
-    real(realk) :: t0wall
+    real(realk) :: t0wall,t1cpuQ, t2cpuQ, t1wallQ, t2wallQ
     integer(kind=ls_mpik) ::master, sender, groupsize,IERR
     logical :: only_update,dofragopt,backup_files, AtomicFragmentAndEsti
 #ifdef VAR_MPI
@@ -1223,8 +1296,8 @@ subroutine print_dec_info()
        ! atomA=atomB  : Single fragment job
        ! atomA/=atomB : Pair fragment job
 
+       CALL LS_GETTIM(t1cpuQ,t1wallQ)
        if(atomA==atomB) then ! single
-
           if(jobs%dofragopt(jobdone)) then
              write(*, '(1X,a,i6,a,i15,a,i8)') 'Job: ', jobdone, ' of size ', jobs%jobsize(jobdone),&
                 &  ' is single fragment optimization: ', atomA
@@ -1274,22 +1347,23 @@ subroutine print_dec_info()
              FragEnergies(atomA,atomA,j) = AtomicFragments(atomA)%energies(j)
           end do
 
-       if(DECinfo%first_order) then  ! density and/or gradient
-        !Update the CCSD density
-        if(DECinfo%ccmodel == MODEL_CCSD)then
-          call update_CCSDdensity(AtomicFragments(atomA),grad,fullgrad)
-        endif
-       endif
+          if(DECinfo%first_order) then  ! density and/or gradient
+           !Update the CCSD density
+           if(DECinfo%ccmodel == MODEL_CCSD)then
+             call update_CCSDdensity(AtomicFragments(atomA),grad,fullgrad)
+           endif
+          endif
 
           ! Copy fragment information into joblist
           call copy_fragment_info_job(AtomicFragments(atomA),singlejob)
           singlejob%jobsdone(1) = .true.
           singlejob%esti(1) = jobs%esti(jobdone)
           singlejob%dofragopt(1) = jobs%dofragopt(jobdone)
-
+          CALL LS_GETTIM(t2cpuQ,t2wallQ)
+          singlejob%LMtime(1)  = t2wallQ - t1wallQ 
        else ! pair calculation
-
-
+          
+          
           ! Get energy (and possibly density or gradient)
           ! *********************************************
 
@@ -1347,15 +1421,17 @@ subroutine print_dec_info()
           singlejob%esti(1) = jobs%esti(jobdone)
           singlejob%dofragopt(1) = jobs%dofragopt(jobdone)
 
-       if(DECinfo%first_order) then  ! density and/or gradient
-        !Update the CCSD density
-        if(DECinfo%ccmodel == MODEL_CCSD)then
-          call update_CCSDdensity(PairFragment,grad,fullgrad)
-        endif
-       endif
+          if(DECinfo%first_order) then  ! density and/or gradient
+           !Update the CCSD density
+           if(DECinfo%ccmodel == MODEL_CCSD)then
+            call update_CCSDdensity(PairFragment,grad,fullgrad)
+           endif
+          endif
 
           call atomic_fragment_free(PairFragment)
 
+          CALL LS_GETTIM(t2cpuQ,t2wallQ)
+          singlejob%LMtime(1)  = t2wallQ - t1wallQ 
        end if
 
        ! Update stuff (same for single and pair)
@@ -1614,8 +1690,14 @@ subroutine print_dec_info()
           call read_fragment_energies_for_restart_driver(nfrags,FragEnergies,estijobs,esti)
        end if
 
+       if(DECinfo%SELECTNPAIRFRAGMENTS.GT.0)THEN
+          call SELECTNPAIRFRAGMENTSSUB(DECinfo%SELECTNPAIRFRAGMENTS,estijobs%jobsdone,&
+               & size(estijobs%jobsdone),esti,estijobs%atom1,estijobs%atom2)
+       endif
+
        ! Merge job list of atomic fragment optimization and estimated fragments (in this order)
        call concatenate_joblists(fragoptjobs,estijobs,jobs)
+
        CALL FLUSH(DECinfo%output)
        call fragment_jobs(nocc,nvirt,nfrags,MyMolecule,mylsitem,OccOrbitals,&
             & virtOrbitals,jobs,AtomicFragments,FragEnergies,esti,mastertime,&

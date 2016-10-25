@@ -793,8 +793,15 @@ contains
           call mem_alloc(DECinfo%frag_job_nr,DECinfo%only_n_frag_jobs)
           read(input,*)DECinfo%frag_job_nr(1:DECinfo%only_n_frag_jobs)
        case('.ONLY_PAIR_FRAG_JOBS'); DECinfo%only_pair_frag_jobs = .true.
-
-
+       case('.SELECTNPAIRFRAGMENTS')             
+          !Select for instance 100 pair fragments among the requested
+          !pair fragments
+          !It will chose homogenous (every Xth pair) in the size sorted pair estimate list
+          !When it later build the actual pairs it will calculate the same pairs (as the estimates)
+          !based on file selectedpairs.info
+          read(input,*) DECinfo%SELECTNPAIRFRAGMENTS
+          !Ignore Pair Estimate to ensure that all selected pairs are calculated 
+          DECinfo%PairEstimateIgnore=.true.
        ! FIRST ORDER PROPERTIES KEYWORD
        ! ******************************
        case('.UNRELAXDENSITY') 
