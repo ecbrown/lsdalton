@@ -1,4 +1,5 @@
-!> @file Manages types that have a value for each lattice cell. Ex M^l where l
+!> @file lattice_storage.F90
+!> Manages types that have a value for each lattice cell. Ex M^l where l
 !> is a lattice index corresponding to a lattice coordinate v_l->(xl, yl, zl)
 !> as defined in wannier_utils.
 !>
@@ -26,7 +27,7 @@ module lattice_storage
   use matrix_operations, only: mat_init, mat_free, mat_write_to_disk, &
        & mat_read_from_disk, mat_zero, mat_dotproduct, mat_trans, mat_add, &
        & mat_copy, mat_daxpy, mat_assign, mat_section, mat_print, mat_mul, &
-       & mat_insert_section
+       & mat_insert_section, mat_sqnorm2, mat_abs_max_elm
   use matrix_module, only: matrix, matrixp, mat_init_magic_value
   use memory_handling, only: mem_alloc, mem_dealloc
   use wannier_utils, only: wu_coortoindx, wu_indxtocoor, wu_lmax
@@ -42,13 +43,15 @@ module lattice_storage
        & lts_newcutoff, lts_store, lts_load, lts_tofull, lts_dotprod, &
        & lts_add, lts_zero, lts_axpy, lts_print, lts_fromfull, &
        & lts_mat_to_not_redundant, lts_copy, lts_section, &
-       & dump_lmatrixp_to_disk
+       & dump_lmatrixp_to_disk, lts_pyprint, &
+       & lts_fromfull_mos, lts_tofull_mos, lts_fnorm, lts_abs_max_elm, &
+		 & lts_swap_pointers
 
   !> @brief Returns a pointer to storage for the given cell. If the storage 
   !> is 1) not initiated, or 2) not allocated, a nullpointer is returned. The 
   !> usage is the same for all latticetypes lt_pt => get(ltype, cellindex).
   interface lts_get
-	  module procedure get_mat_indx, get_logical, get_integer, get_real, &
+     module procedure get_mat_indx, get_logical, get_integer, get_real, &
           & get_matarray, get_llmatrixp
   end interface lts_get
 
@@ -109,7 +112,7 @@ module lattice_storage
 
   !> @brief Sum of two matrices.
   interface lts_add
-     module procedure lst_mat_add
+     module procedure lts_mat_add
   end interface lts_add
 
   !> @brief Sum of two matrices.
@@ -117,10 +120,20 @@ module lattice_storage
      module procedure lts_mat_daxpy, lts_daxpy_llmatrixp_to_lmatrixp
   end interface lts_axpy
 
-  !> @brief set all elements to zero
+  !> @brief Set all elements to zero
   interface lts_zero
      module procedure lts_mat_zero, zero_llmatrixp
   end interface lts_zero
+
+  !> @brief Frobenius norm of matrix
+  interface lts_fnorm
+     module procedure lts_lmatrixp_fnorm, lts_llmatrixp_fnorm
+  end interface lts_fnorm
+
+  !> @brief max abs element of matrix
+  interface lts_abs_max_elm
+     module procedure lts_lmatrixp_abs_max_elm, lts_llmatrixp_abs_max_elm
+  end interface lts_abs_max_elm
 
   !> @brief If redundant elements are not included, transform to full matrix
   interface lts_tofull
@@ -128,13 +141,21 @@ module lattice_storage
   end interface lts_tofull
 
   interface lts_fromfull
-     module procedure lts_matrix_to_lmatrixp
+     module procedure lts_matrix_to_lmatrixp,lts_matrix_to_llmatrixp
   end interface lts_fromfull
 
   !> @brief Print contents of lattice type
   interface lts_print
      module procedure lts_mat_print, lts_llmatrixp_print
   end interface lts_print
+
+  interface lts_pyprint
+     module procedure lts_mat_print_python
+  end interface lts_pyprint
+
+  interface lts_swap_pointers
+	  module procedure lts_mat_swap_pointers
+  end interface
 
   !> @brief Lattice storage type for lmatrixp. Use for lattice storage of type M_mi,nj, m\neq 0
   !> @var lc Array of lmatrixp
@@ -964,8 +985,8 @@ contains
     endif
   end function lat2memindx
 
-	!> @brief Copy a matrix with a given index. Has bounds check. If the given 
-	!> outside the lattice or if it is not initialized, a zero pointer is returned.
+  !> @brief Copy a matrix with a given index. Has bounds check. If the given 
+  !> outside the lattice or if it is not initialized, a zero pointer is returned.
   !> @param
   !> @param
   !> @author KRL
@@ -1027,8 +1048,8 @@ contains
     endif
   end function get_matarray
 
-	!> @brief Copy a matrix with a given index. Has bounds check. If the given 
-	!> outside the lattice or if it is not initialized, a zero pointer is returned.
+  !> @brief Copy a matrix with a given index. Has bounds check. If the given 
+  !> outside the lattice or if it is not initialized, a zero pointer is returned.
   !> @param
   !> @param
   !> @author KRL
@@ -1066,14 +1087,14 @@ contains
   !> @author KRL
   !> @date 2015
   subroutine lts_section_lmatrixp(lmat, latindx, lstat, output, &
-		  & start_row, end_row, start_col, end_col, work)
+       & start_row, end_row, start_col, end_col, work)
 
     type(lmatrixp), intent(in) :: lmat
     type(matrix), intent(inout) :: output
     integer, intent(in) :: latindx, start_row, end_row, start_col, end_col
     logical, intent(out) :: lstat
-	 type(matrix), optional, pointer :: work
-    
+    type(matrix), optional, pointer :: work
+
     type(matrix), pointer :: ptr, w
 
     if (present(work)) then
@@ -1086,8 +1107,8 @@ contains
     elseif ((.not. lmat%redundant) .and. latindx<0) then
        call mat_init(w, output%nrow, output%ncol)
     endif
-	 if (((end_col - start_col + 1) /= output%ncol) .or. &
-		 & ((end_row - start_row + 1) /= output%nrow)) then
+    if (((end_col - start_col + 1) /= output%ncol) .or. &
+         & ((end_row - start_row + 1) /= output%nrow)) then
        call lsquit('Error in mod: lattice_storage, s.r. lts_section_lmatrixp. &
             & the matrix output and the specified section have different size.', -1)
     endif
@@ -1100,7 +1121,7 @@ contains
        call lsquit('Error in mod: lattice_storage, s.r. lts_section_lmatrixp. &
             & The matrix output has no allocated memory.', -1)
     endif
-    
+
     if (lmat%redundant) then
        ptr => get_mat_indx(lmat, latindx)
     else
@@ -1117,7 +1138,7 @@ contains
           call mat_section(ptr, start_row, end_row, start_col, end_col, output)
        endif
     endif
-    
+
     if (.not. present(work)) then
        if ((.not. lmat%redundant) .and. latindx<0) &
             & call mat_free(w)
@@ -1140,11 +1161,11 @@ contains
     type(matrix), intent(inout) :: output
     integer, intent(in) :: latindx
     logical, intent(out) :: lstat
-    
+
     type(matrix), pointer :: ptr
-    
+
     if ((lmat%nrow /= output%nrow) .or. &
-         & (lmat%nrow /= output%ncol)) then
+         & (lmat%ncol /= output%ncol)) then
        call lsquit('Error in mod: lattice_storage, s.r. lts_copy_lmatrixp. &
             & the matrix output have the different nrow or ncol from ltype.', -1)
     endif
@@ -1185,11 +1206,11 @@ contains
     type(matrix), intent(inout) :: output
     integer, intent(in) :: latindx1, latindx2
     logical, intent(out) :: lstat
-    
+
     type(matrix), pointer :: ptr
-    
+
     if ((llmat%nrow /= output%nrow) .or. &
-         & (llmat%nrow /= output%ncol)) then
+         & (llmat%ncol /= output%ncol)) then
        call lsquit('Error in mod: lattice_storage, s.r. lts_copy_matrix. &
             & the matrix output have the different nrow or ncol from ltype.', -1)
     endif
@@ -1197,7 +1218,7 @@ contains
        call lsquit('Error in mod: lattice_storage, s.r. lts_copy_matrix. &
             & The matrix output has no allocated memory.', -1)
     endif
-    
+
     ptr => get_mat_indx(get_llmat_indx(llmat, latindx1), latindx2)
     if (.not. associated(ptr)) then
        lstat = .false. 
@@ -1496,7 +1517,7 @@ contains
   !> @param imputmat1 1st matrix in dotprod.
   !> @param imputmat2 2nd matrix in dotprod.
   function lts_mat_dotprod(imputmat1, imputmat2) result(s)
-    
+
     type(lmatrixp), intent(in) :: imputmat1, imputmat2
     real(realk) :: s
     type(lattice_domains_type) :: dom
@@ -1509,7 +1530,7 @@ contains
 
     if ((imputmat1%nrow /= imputmat2%nrow) &
          & .or. (imputmat1%ncol /= imputmat2%ncol)) then
-       call lsquit('mod.: lattice_storage_module, s.r.:lst_mat_dotprod, &
+       call lsquit('mod.: lattice_storage_module, s.r.:lts_mat_dotprod, &
             & nrows and ncols must be equal for the two input matrices.', -1)
     endif
 
@@ -1594,7 +1615,7 @@ contains
   !> @date 2015
   !> @param imputmat1 1st matrix in dotprod.
   !> @param imputmat2 2nd matrix in dotprod.
-  function lst_mat_add(imputmat1, c1, imputmat2, c2) result(res)
+  function lts_mat_add(imputmat1, c1, imputmat2, c2) result(res)
 
     type(lmatrixp), intent(in) :: imputmat1, imputmat2
     real(realk), intent(in) :: c1, c2
@@ -1611,7 +1632,7 @@ contains
 
     if ((imputmat1%nrow /= imputmat2%nrow) &
          & .or. (imputmat1%ncol /= imputmat2%ncol)) then
-       call lsquit('mod.: lattice_storage_module, s.r.:lst_mat_add, &
+       call lsquit('mod.: lattice_storage_module, s.r.:lts_mat_add, &
             & nrows and ncols must be equal for the two input matrices.', -1)
     endif
 
@@ -1623,7 +1644,7 @@ contains
     ! todo fixme include the commented lines below instead of the one above!
     !	incl_red = imputmat2%redundant
     !	if ((.not. imputmat2%redundant) .and. imputmat1%redundant) then
-    !		call lsquit('mod.: lattice_storage_module, s.r.:lst_mat_axpy, &
+    !		call lsquit('mod.: lattice_storage_module, s.r.:lts_mat_axpy, &
     !			& Logical error: One of the imput matrices is anty antisymmetric while the &
     !			& is defned to be symmetric.', -1)
     !	endif
@@ -1700,7 +1721,7 @@ contains
     !			endif
     !		endif
     !	end function getptr
-  end function lst_mat_add
+  end function lts_mat_add
 
   !> @brief add an llmatrixp to a lmatrixp and return an llmatrixp
   !> Z = a*X + Y where X,Z are an llmatrixp, Y is an lmatrixp and a is a real 
@@ -1710,9 +1731,9 @@ contains
   !> @param llmat type(llmatrixp) X
   !> @param a 
   subroutine lts_daxpy_llmatrixp_to_lmatrixp (a, llmat, lmat)
-        
+
     implicit none
-    
+
     type(lmatrixp), intent(in)     :: lmat
     type(llmatrixp), intent(inout) :: llmat
     real(realk), intent(in)        :: a
@@ -1724,7 +1745,7 @@ contains
     logical                        :: assX, assY
 
     cutoff = maxval(lmat%cutoffs)
-    
+
     !> todo: check compatibility of the matrices
 
     ! Z_{k P, l Q} = a * X_{k P, l Q} + Y_{k 0, l Q-P}
@@ -1741,7 +1762,7 @@ contains
              do Q=1,domQ%nelms; indxQ = domQ%indcs(Q)
                 ! check if the distance between the cells is within the cutoffs
                 if (any(abs(wu_indxtocoor(indxP - indxQ)) > lmat%cutoffs)) cycle
-                
+
                 ! For symmetric matrices, elements are only stored if the cell 
                 ! index is positive (for lmatrixp) or is the first index is smaller
                 ! than the second for llmatrixp??
@@ -1768,7 +1789,7 @@ contains
                       call mat_copy(a,ptrX, ptrX) !scales X by factor a
                    endif
                 else
-                   
+
                 endif
              enddo
           enddo loopQ
@@ -1777,15 +1798,15 @@ contains
 
     call ltdom_free(domP)
     call ltdom_free(domQ)
-    
+
   end subroutine lts_daxpy_llmatrixp_to_lmatrixp
 
   !> @brief daxpy for lmatrixp type matrices
   !> Make Y = a*X + Y where X,Y are type(lmatrixp) and a is a parameter.
   !> Resize Y if the cutoffs are to small.
-	!> Only works if imputmat1%redundant and imputmat2%redundant is equal, 
-	!> or imputmat1%redundant=.false. and imputmat2%redundant=.true., not if
-	!> or imputmat1%redundant=.true. and imputmat2%redundant=.false.
+  !> Only works if imputmat1%redundant and imputmat2%redundant is equal, 
+  !> or imputmat1%redundant=.false. and imputmat2%redundant=.true., not if
+  !> or imputmat1%redundant=.true. and imputmat2%redundant=.false.
   !> @author Karl Leikanger
   !> @date 2015
   !> @param a
@@ -1808,11 +1829,11 @@ contains
 
     if ((inputmat1%nrow /= inputmat2%nrow) &
          & .or. (inputmat1%ncol /= inputmat2%ncol)) then
-       call lsquit('mod.: lattice_storage_module, s.r.:lst_mat_axpy, &
+       call lsquit('mod.: lattice_storage_module, s.r.:lts_mat_axpy, &
             & nrows and ncols must be equal for the two input matrices.', -1)
     endif
     if ((.not. inputmat2%redundant) .and. inputmat1%redundant) then
-       call lsquit('mod.: lattice_storage_module, s.r.:lst_mat_axpy, &
+       call lsquit('mod.: lattice_storage_module, s.r.:lts_mat_axpy, &
             & Logical error: One of the input matrices is antisymmetric while the &
             & output is defined to be symmetric.', -1)
     endif
@@ -1862,569 +1883,938 @@ contains
 
   end subroutine lts_mat_daxpy
 
-! TODO will not work if the matrix is stored!!
-!> @brief Set all initiated matrices to zero.
-!> @author Karl Roald Leikanger.
-!> @date 2015
-!> @param ltype Matrix to zero.
-subroutine lts_mat_zero(ltype)
-	type(lmatrixp), intent(inout) :: ltype
+  ! TODO will not work if the matrix is stored!!
+  !> @brief Set all initiated matrices to zero.
+  !> @author Karl Roald Leikanger.
+  !> @date 2015
+  !> @param ltype Matrix to zero.
+  subroutine lts_mat_zero(ltype)
+    type(lmatrixp), intent(inout) :: ltype
 
-	integer :: i
+    integer :: i
 
-	do i = 1, ltype%nelms
-		if (ltype%matalloc(i)) then 
-			call mat_zero(ltype%lc(i)%p)
-		endif
-	enddo
-end subroutine
+    do i = 1, ltype%nelms
+       if (ltype%matalloc(i)) then 
+          call mat_zero(ltype%lc(i)%p)
+       endif
+    enddo
+  end subroutine lts_mat_zero
 
-! TODO will not work if the matrix is stored!!
-!> @brief Set all initiated matrices to zero.
-!> @author Karl Roald Leikanger.
-!> @date 2015
-!> @param ltype Matrix to zero.
-subroutine zero_llmatrixp(ltype)
-	type(llmatrixp), intent(inout) :: ltype
+  ! TODO will not work if the matrix is stored!!
+  !> @brief Set all initiated matrices to zero.
+  !> @author Karl Roald Leikanger.
+  !> @date 2015
+  !> @param ltype Matrix to zero.
+  subroutine zero_llmatrixp(ltype)
+    type(llmatrixp), intent(inout) :: ltype
 
-	integer :: i
-	do i = 1, ltype%nelms 
-		call lts_mat_zero(ltype%lc(i)%p)
-	enddo
-end subroutine
+    integer :: i
+    do i = 1, ltype%nelms 
+       call lts_mat_zero(ltype%lc(i)%p)
+    enddo
+  end subroutine zero_llmatrixp
 
-! TODO will not work if the matrix is stored!!
-!> @brief Print all matrices.
-!> @author Karl Roald Leikanger.
-!> @date 2015
-!> @param lmatrixp to print.
-!> @param logical print unit.
-subroutine lts_mat_print(ltype, lpu)
+  !> @brief Compute Frobenius norm of lmatrixp matrix
+  !> @author Thomas Bondo Pedersen
+  !> @date June 2016
+  !> @param ltype lmatrixp matrix
+  !> @param fnorm Frobenius norm of ltype
+  subroutine lts_lmatrixp_fnorm(ltype, fnorm)
+    type(lmatrixp), intent(inout) :: ltype
+    real(realk), intent(out)      :: fnorm
+
+    type(lattice_domains_type) :: dom
+    integer :: l, indx_l
+    type(matrix), pointer :: ptr
+
+    fnorm=0.0e0_realk
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(ltype%cutoffs))
+    call ltdom_getdomain(dom, ltype%cutoffs, [0, 0, 0], ltype%redundant)
+    do l=1,dom%nelms; indx_l=dom%indcs(l)
+       ptr=>lts_get(ltype,indx_l)
+       if (associated(ptr)) then
+          fnorm=fnorm+mat_sqnorm2(ptr)
+       endif
+    enddo
+    call ltdom_free(dom)
+
+    fnorm=sqrt(fnorm)
+
+  end subroutine lts_lmatrixp_fnorm
+
+  !> @brief Compute Frobenius norm of llmatrixp matrix
+  !> @author Thomas Bondo Pedersen
+  !> @date June 2016
+  !> @param ltype llmatrixp matrix
+  !> @param fnorm Frobenius norm of ltype
+  subroutine lts_llmatrixp_fnorm(ltype, fnorm)
+    type(llmatrixp), intent(inout) :: ltype
+    real(realk), intent(out)       :: fnorm
+
+    type(lattice_domains_type) :: dom
+    integer :: l1, indx_l1, l2, indx_l2
+    type(matrix), pointer :: ptr
+
+    fnorm=0.0e0_realk
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(ltype%cutoffs))
+    call ltdom_getdomain(dom, ltype%cutoffs, [0, 0, 0], ltype%redundant)
+    if (ltype%redundant) then
+       do l2=1,dom%nelms; indx_l2=dom%indcs(l2)
+          do l1=1,dom%nelms; indx_l1=dom%indcs(l1)
+             ptr=>lts_get(ltype,indx_l1,indx_l2)
+             if (associated(ptr)) then
+                fnorm=fnorm+mat_sqnorm2(ptr)
+             endif
+          enddo
+       enddo
+    else
+       call lsquit('lts_llmatrixp_fnorm: not implemented for non-redundant storage',-1)
+    endif
+    call ltdom_free(dom)
+
+    fnorm=sqrt(fnorm)
+
+  end subroutine lts_llmatrixp_fnorm
+
+  !> @brief Return max abs value of lmatrixp object
+  !> @author Thomas Bondo Pedersen
+  !> @date June 2016
+  !> @param ltype lmatrixp object
+  !> @param val  abs max element
+  subroutine lts_lmatrixp_abs_max_elm(ltype,val)
+    type(lmatrixp), intent(inout) :: ltype
+    real(realk), intent(out) :: val
+
+    type(lattice_domains_type) :: dom
+    integer :: l, indx_l
+    type(matrix), pointer :: ptr
+    real(realk) :: v
+
+    val=0.0e0_realk
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(ltype%cutoffs))
+    call ltdom_getdomain(dom, ltype%cutoffs, [0, 0, 0], ltype%redundant)
+    do l=1,dom%nelms; indx_l=dom%indcs(l)
+       ptr=>lts_get(ltype,indx_l)
+       if (associated(ptr)) then
+          call mat_abs_max_elm(ptr,v)
+          val=max(val,v)
+       endif
+    enddo
+    call ltdom_free(dom)
+
+  end subroutine lts_lmatrixp_abs_max_elm
+
+  !> @brief Return max abs value of llmatrixp object
+  !> @author Thomas Bondo Pedersen
+  !> @date June 2016
+  !> @param ltype llmatrixp object
+  !> @param val  abs max element
+  subroutine lts_llmatrixp_abs_max_elm(ltype,val)
+    type(llmatrixp), intent(inout) :: ltype
+    real(realk), intent(out) :: val
+
+    type(lattice_domains_type) :: dom
+    integer :: l1, indx_l1, l2, indx_l2
+    type(matrix), pointer :: ptr
+    real(realk) :: v
+
+    val=0.0e0_realk
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(ltype%cutoffs))
+    call ltdom_getdomain(dom, ltype%cutoffs, [0, 0, 0], ltype%redundant)
+    if (ltype%redundant) then
+       do l2=1,dom%nelms; indx_l2=dom%indcs(l2)
+          do l1=1,dom%nelms; indx_l1=dom%indcs(l1)
+             ptr=>lts_get(ltype,indx_l1,indx_l2)
+             if (associated(ptr)) then
+                call mat_abs_max_elm(ptr,v)
+                val=max(val,v)
+             endif
+          enddo
+       enddo
+    else
+       call lsquit('lts_llmatrixp_abs_max_elm: not implemented for non-redundant storage',-1)
+    endif
+    call ltdom_free(dom)
+
+  end subroutine lts_llmatrixp_abs_max_elm
+
+  ! TODO will not work if the matrix is stored!!
+  !> @brief Print all matrices.
+  !> @author Karl Roald Leikanger.
+  !> @date 2015
+  !> @param lmatrixp to print.
+  !> @param logical print unit.
+  subroutine lts_mat_print(ltype, lpu)
+
+    type(lmatrixp), intent(inout) :: ltype
+    integer, intent(in) :: lpu
+
+    integer :: i, nrow, ncol, indx
+    type(lattice_domains_type) :: dom
+    type(matrix) :: mat
+    logical :: lstat
+
+    nrow = ltype%nrow
+    ncol = ltype%ncol
+
+    call ltdom_init(dom,ltype%periodicdims,maxval(ltype%cutoffs))
+    call ltdom_getdomain(dom,ltype%cutoffs, incl_redundant=.true.)
+
+    write (lpu, *) '---------------------------'
+    write (lpu, *) '- PRINTING type(lmatrixp) -'
+    write (lpu, *) '---------------------------'
+    do i = 1, dom%nelms
+       indx=dom%indcs(i)
+       write (lpu, *) '--- Cell coor: ', wu_indxtocoor(indx), ' ---'
+       call mat_init(mat,nrow,ncol)
+       call lts_copy(ltype, indx, lstat, mat)
+       if (lstat) then 
+          call mat_print(mat, 1, nrow, 1, ncol, lpu)
+       endif
+       write (lpu,*) ''
+       call mat_free(mat)
+    enddo
+    write (lpu, *) '---------------------------'
+    write (lpu, *) '---------------------------'
+    call ltdom_free(dom)
+  end subroutine lts_mat_print
+
+  subroutine lts_mat_print_python(ltype, lpu)
+    use matrix_operations, only: mat_print
+    use wlattice_domains, only: &
+         lattice_domains_type, ltdom_init, ltdom_getdomain, ltdom_free
     
-  type(lmatrixp), intent(inout) :: ltype
-  integer, intent(in) :: lpu
-  
-  integer :: i, nrow, ncol, indx
-  type(lattice_domains_type) :: dom
-  type(matrix) :: mat
-  logical :: lstat
-  
-  nrow = ltype%nrow
-  ncol = ltype%ncol
+    type(lmatrixp), intent(inout) :: ltype
+    integer, intent(in) :: lpu
 
-  call ltdom_init(dom,ltype%periodicdims,maxval(ltype%cutoffs))
-  call ltdom_getdomain(dom,ltype%cutoffs, incl_redundant=.true.)
-  
-  write (lpu, *) '---------------------------'
-  write (lpu, *) '- PRINTING type(lmatrixp) -'
-  write (lpu, *) '---------------------------'
-  do i = 1, dom%nelms
-     indx=dom%indcs(i)
-     write (lpu, *) '--- Cell coor: ', wu_indxtocoor(indx), ' ---'
-     call mat_init(mat,nrow,ncol)
-     call lts_copy(ltype, indx, lstat, mat)
-     if (lstat) then 
-        call mat_print(mat, 1, nrow, 1, ncol, lpu)
-     endif
-     write (lpu,*) ''
-     call mat_free(mat)
-  enddo
-  write (lpu, *) '---------------------------'
-  write (lpu, *) '---------------------------'
-  call ltdom_free(dom)
-end subroutine lts_mat_print
+    integer :: i, j,nrow, ncol, indx
+    type(lattice_domains_type) :: dom
+    type(matrix) :: mat
+    logical :: lstat
 
-!> @brief Print all matrices.
-!> @author Karl Roald Leikanger.
-!> @date 2015
-!> @param lmatrixp to print.
-!> @param logical print unit.
-subroutine lts_llmatrixp_print(lltype, lpu)
+    nrow = ltype%nrow
+    ncol = ltype%ncol
+
+    call ltdom_init(dom,ltype%periodicdims,maxval(ltype%cutoffs))
+    call ltdom_getdomain(dom,ltype%cutoffs, incl_redundant=.true.)
+
+    write (lpu, *) '---------------------------'
+    write (lpu, *) '- PRINTING type(lmatrixp) -'
+    write (lpu, *) '---------------------------'
+    do i = 1, dom%nelms
+       indx=dom%indcs(i)
+       write (lpu, *) '--- Cell coor: ', wu_indxtocoor(indx), ' ---'
+       call mat_init(mat,nrow,ncol)
+       call lts_copy(ltype, indx, lstat, mat)
+       if (lstat) then
+          do j = 0, mat%ncol-1
+             write(lpu,*) mat%elms(1+j*mat%ncol:(j+1)*mat%ncol)
+          enddo
+          !call mat_print(mat, 1, nrow, 1, ncol, lpu)
+       endif
+       write (lpu,*) ''
+       call mat_free(mat)
+    enddo
+    write (lpu, *) '---------------------------'
+    write (lpu, *) '---------------------------'
+    call ltdom_free(dom)
+  end subroutine lts_mat_print_python
+  
+  !> @brief Print all matrices.
+  !> @author Karl Roald Leikanger.
+  !> @date 2015
+  !> @param lmatrixp to print.
+  !> @param logical print unit.
+  subroutine lts_llmatrixp_print(lltype, lpu)
+
+    type(llmatrixp), intent(inout) :: lltype
+    integer, intent(in) :: lpu
+
+    integer :: i, j, nrow, ncol, indx1, indx2
+    type(matrix) :: mat
+    type(lattice_domains_type) :: dom
+    logical :: lstat
+
+    nrow = lltype%nrow
+    ncol = lltype%ncol
+
+    call ltdom_init(dom,lltype%periodicdims,maxval(lltype%cutoffs))
+    call ltdom_getdomain(dom,lltype%cutoffs, incl_redundant=.true.)
+
+    write (lpu, *) '---------------------------'
+    write (lpu, *) '- PRINTING type(llmatrixp) -'
+    write (lpu, *) '---------------------------'
+    do i = 1, dom%nelms; indx1=dom%indcs(i)
+       do j = 1, dom%nelms; indx2=dom%indcs(j)
+          write (lpu, *) '--- Cell coor L1: ', wu_indxtocoor(indx1), ' ---'
+          write (lpu, *) '---- Cell coor L2:', wu_indxtocoor(indx2), ' ---'
+          call mat_init(mat,nrow,ncol)
+          call lts_copy(lltype,indx1,indx2,lstat,mat)
+          if (lstat) then 
+             call mat_print(mat, 1, nrow, 1, ncol, lpu)
+          endif
+          write (lpu,*) ''
+          call mat_free(mat)
+       enddo
+    enddo
+    write (lpu, *) '---------------------------'
+    write (lpu, *) '---------------------------'
+
+    call ltdom_free(dom)
+  end subroutine lts_llmatrixp_print
+
+
+  ! todo test this routine
+  ! TODO will not work if the matrix is stored!!
+  !
+  !> @brief In case that redundant elements are not included, convert to full matrix.
+  !> @param
+  !> @param
+  !> @author KRL
+  !> @date 2015
+  function lts_mat_to_not_redundant(ltype, writetodisk) result(fullmat)
+
+    type(lmatrixp), intent(in) :: ltype
+    logical, intent(in), optional :: writetodisk
+    type(lmatrixp) :: fullmat
+
+    type(lattice_domains_type) :: dom
+    integer :: i, indx
+    type(matrix), pointer :: lt_pt,mat_tmp
+    logical :: wtd
+
+    if(present(writetodisk)) then
+       wtd = writetodisk
+    else 
+       wtd = .false.
+    endif
+
+    call lts_initmat(fullmat, ltype%periodicdims, ltype%cutoffs, ltype%nrow, &
+         & ltype%ncol, .true., wtd)
+
+    if (ltype%redundant) then
+       write (*, *) 'Warning: mod: lattice_storage_module, sr: lts_mat_to_full.'
+       write (*, *) 'The input matrix is allready in full format.'
+       do i = 1, ltype%nelms
+          if (ltype%matalloc(i)) then 
+             call mat_copy(1.0_realk, ltype%lc(i)%p, fullmat%lc(i)%p)
+          endif
+       enddo
+    else
+       call ltdom_init(dom, ltype%periodicdims, maxval(ltype%cutoffs))
+       call ltdom_getdomain(dom, ltype%cutoffs, incl_redundant=.false.)
+       do i = 1, dom%nelms; indx = dom%indcs(i)
+          lt_pt => lts_get(ltype, indx)
+          if (.not. associated(lt_pt)) cycle
+          call lts_mat_init(fullmat, indx)
+          mat_tmp => lts_get(fullmat,indx)
+          !call mat_copy(1.0_realk, lt_pt, lts_get(fullmat, indx))
+          call mat_copy(1.0_realk, lt_pt, mat_tmp)
+          if (indx == 0) cycle
+          call lts_mat_init(fullmat, -indx)
+          call mat_trans(lt_pt, lts_get(fullmat, -indx))
+       enddo
+       call ltdom_free(dom)
+    endif
+  end function lts_mat_to_not_redundant
+
+  !> @brief Take a lmatrixp matrix and convert to a type matrix.
+  !> NB: The size of the new matrix will be much larger since transl. symmetry is
+  !> no longer exploited.
+  !> @author Karl R Leikanger
+  !> @date 2015
+  !> @param ltype Initial lattice storage type(lmatrixp) M
+  !> @param fullmat Transformed matrix in full-space storage
+  !> @param cutoff Max cell index cell L1 where M_{L1 L2} needs to be computed
+  !>
+  !> Warning: As M_{L1,L2} is stored as M_{L2-L1} a cutoff of 2 on L1 and L2
+  !> leads to a cutoff of $ on L2-L1 
+  subroutine lts_lmatrixp_to_matrix(ltype, fullmat, cutoffs)
+
+    type(lmatrixp), intent(inout) :: ltype
+    type(matrix), intent(inout) :: fullmat
+    integer, intent(in) :: cutoffs(3)
+
+    integer :: m, n, k, l, l1, l2, indx1, indx2, r1, c1, mfull, nfull, shiftl1, shiftl2
+    type(lattice_domains_type) :: dom
+    type(matrix), pointer :: ptr
+    type(matrix) :: mattmp
+
+    m  =  ltype%nrow
+    n  =  ltype%ncol
+    mfull = fullmat%nrow
+    nfull = fullmat%ncol
+    !todo fix for non redundant???
+    shiftl1 = (mfull/m - 1)/2
+    shiftl2 = (nfull/n - 1)/2
+
+    ! Transformation A_{k L1, l L2} -> A_{K,L}
+    ! L1 and L2 run over all the latice indices
+    ! k runs from 1 to nrow and l from 1 to ncol
+    ! K and L are the indices in the full matrix and runs from 1 to M,N respectively
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(cutoffs))
+    call ltdom_getdomain(dom, cutoffs, incl_redundant = .true.)
+
+    if (.not. ltype%redundant) then 
+       call mat_init(mattmp, m, n)
+    endif
+    ! loop over all blocks in the matrix.
+    r1=0
+    c1=0
+    loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
+       loop2: do l2 = 1, dom%nelms; indx2 = dom%indcs(l2)
+
+          ! the index of the upper-left element of the block -1
+          r1 = (indx1 + shiftl1)*m
+          if (r1 >= mfull) cycle 
+          c1 = (indx2 + shiftl2)*n
+          if (c1 >= nfull) cycle
+
+          ! For symmetric matrices elements are only stored if the cell 
+          ! index is positive.
+          ! For a negative cell index the block is found by taking the 
+          ! transpose of the elements corresponding to the positive index
+          if ((.not. ltype%redundant) .and. (indx2 < indx1)) then
+             ptr => lts_get(ltype, indx1-indx2)
+             if (associated(ptr)) then
+                call mat_trans(ptr, mattmp)
+                call mat_insert_section(mattmp, r1+1, r1+m, c1+1, c1+n, fullmat)
+             else
+                ! set all elem in block to 0
+                do k = 1, m
+                   do l = 1, n
+                      fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
+                   enddo
+                enddo
+             endif
+             ! For non symmetric matrices we just copy the correct block 
+          else
+             ptr => lts_get(ltype, indx2-indx1)
+             if (associated(ptr)) then
+                call mat_insert_section(ptr, r1+1, r1+m, c1+1, c1+n, fullmat)
+             else
+                ! set all elem in block to 0
+                do k = 1, m
+                   do l = 1, n
+                      fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
+                   enddo
+                enddo
+             endif
+          endif
+       enddo loop2
+    enddo loop1
+
+    if (.not. ltype%redundant) then 
+       call mat_free(mattmp)
+    endif
+    call ltdom_free(dom)
+
+  end subroutine lts_lmatrixp_to_matrix
+
+  !> @brief Basically doing exactly the inverse of lts_lmatrixp_to_matrix.
+  !> Taking a type matrix object and converting it to a lmatrixp object
+  !> @author Karl R. Leikanger
+  !> @date 2015 
+  !> @param inputmat Matrix to be converted to lmatrixp. Must be realk otherwise 
+  !> the s.r. will crash.
+  !> @param output, must be initiated otherwise the s.r. will crash,
+  subroutine lts_matrix_to_lmatrixp(inputmat, ltype, cutoffs)
+
+    type(matrix), intent(in)      :: inputmat
+    type(lmatrixp), intent(inout) :: ltype
+    integer, intent(in)           :: cutoffs(3)
+
+    integer                    :: i, j, k, l, m, n, l1, indx1, l2, indx2, r1, c1
+    integer                    :: mfull, nfull, shiftl1, shiftl2
+    real(realk)                :: maxabsval
+    type(lattice_domains_type) :: dom
+    type(matrix), pointer      :: ptr
+    type(matrix)               :: mattmp
+
+    m = ltype%nrow
+    n = ltype%ncol
+    mfull = inputmat%nrow
+    nfull = inputmat%ncol
+    shiftl1 = (mfull/m - 1)/2
+    shiftl2 = (nfull/n - 1)/2
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(cutoffs)) 
+    call ltdom_getdomain(dom, cutoffs, incl_redundant = .true.)
+
+    call mat_init(mattmp, ltype%nrow, ltype%ncol)
+
+    ! loop over all blocks in the matrix. 
+    ! NB must be in the same order as in lts_mat_to_full
+    loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
+       loop2: do l2 = 1, dom%nelms; indx2 = dom%indcs(l2)
+
+          if ((.not. ltype%redundant) .and. (indx2 < indx1)) cycle
+
+          r1 = (indx1 + shiftl1)*m
+          if (r1>= mfull) cycle
+          c1 = (indx2 + shiftl2)*n
+          if (c1 >= nfull) cycle
+
+          ptr => lts_get(ltype, indx2 - indx1)
+          if (.not. associated(ptr)) then
+             call lts_mat_init(ltype, indx2-indx1)
+             ptr => lts_get(ltype, indx2-indx1)
+          endif
+          call mat_section(inputmat,r1+1,r1+m,c1+1,c1+n,mattmp)
+          call mat_copy(1.0_realk, mattmp, ptr)
+       enddo loop2
+    enddo loop1
+
+    call ltdom_free(dom)
+    call mat_free(mattmp)
+
+  end subroutine lts_matrix_to_lmatrixp
+
+
+
+  !> @brief Take a llmatrixp matrix and convert to a type matrix.
+  !> NB: The size of the new matrix will be much larger since transl. symmetry is
+  !> no longer exploited.
+  !> @author Karl R Leikanger
+  !> @date 2015
+  !> @param ltype type(llmatrixp) Non translational-invariant matrix in latiice storage
+  !> @param fullmat  Transformed matrix in full space
+  !> @param cutoff Max cell index L1 where M_{L1.L2} needs to be computed
+  subroutine lts_matrix_to_llmatrixp(fullmat,ltype,cutoffs) 
+
+    type(llmatrixp), intent(inout) :: ltype
+    type(matrix), intent(inout) :: fullmat
+    integer, intent(in) :: cutoffs(3)
+
+    integer :: m, n, k, l, l1, l2, indx1, indx2, r1, c1, mfull, nfull, shiftl1, shiftl2
+    type(lattice_domains_type) :: dom
+    type(matrix), pointer :: ptr
+    type(matrix) :: mattmp
+
+    m  =  ltype%nrow
+    n  =  ltype%ncol
+    mfull = fullmat%nrow
+    nfull = fullmat%ncol
+    shiftl1 = (mfull/m - 1)/2
+    shiftl2 = (nfull/n - 1)/2
+
+    ! Transformation A_{k L1, l L2} -> A_{K,L}
+    ! L1 and L2 run over all the latice indices
+    ! k runs from 1 to nrow and l from 1 to ncol
+    ! K and L are the indices in the full matrix and runs from 1 to M,N respectively
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(cutoffs))
+    call ltdom_getdomain(dom, cutoffs, incl_redundant = .true.)
+
+    call mat_init(mattmp, m, n)
+
+    ! loop over all blocks in the matrix. 
+    loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
+       loop2: do l2 = 1, dom%nelms; indx2 = dom%indcs(l2)
+          r1 = (indx1 + shiftl1)*m 
+          c1 = (indx2 + shiftl2)*n 
+          
+          ! For symmetric matrices elements are only stored if the cell 
+          ! index is positive.
+          ! For a negative cell index the block is found by taking the 
+          ! transpose of the elements corresponding to the positive index
+          if ((.not. ltype%redundant) .and. (indx1 < indx2)) cycle
+          ! For non symmetric matrices we just copy the correct block
+
+          ptr => lts_get(ltype, indx1, indx2)
+          if (.not.associated(ptr)) then
+             call lts_mat_init(ltype, indx1, indx2)
+             ptr => lts_get(ltype, indx1, indx2)
+             call mat_section(fullmat, r1+1, r1+m, c1+1, c1+n, mattmp)
+             call mat_copy(1.0_realk, mattmp, ptr)
+          else
+             ! set all elem in block to 0
+             do k = 1, m
+                do l = 1, n
+                   fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
+                enddo
+             enddo
+          endif
+       enddo loop2
+    enddo loop1
+
+    call mat_free(mattmp)
+    call ltdom_free(dom)
+
+    !write (6,*) 'Matrix before lts_tofull'
+    !call lts_print(ltype,6)
+    !write (6,*) 'Matrix after lts_tofull'
+    !call mat_print(fullmat,1,mfull,1,nfull,6)
+
+  end subroutine lts_matrix_to_llmatrixp
+
+  !> @brief Take a llmatrixp and convert it to a type matrix.
+  !> NB: The size of the new matrix will be much larger since transl. symmetry is
+  !> no longer exploited.
+  !> @author Karl R Leikanger
+  !> @date 2015
+  !> @param ltype type(llmatrixp) Non translational-invariant matrix in latiice storage
+  !> @param fullmat  Transformed matrix in full space
+  !> @param cutoff Max cell index L1 where M_{L1.L2} needs to be computed
+  subroutine lts_llmatrixp_to_matrix(ltype, fullmat, cutoffs) 
+
+    type(llmatrixp), intent(inout) :: ltype
+    type(matrix), intent(inout) :: fullmat
+    integer, intent(in) :: cutoffs(3)
+
+    integer :: m, n, k, l, l1, l2, indx1, indx2, r1, c1, mfull, nfull, shiftl1, shiftl2
+    type(lattice_domains_type) :: dom
+    type(matrix), pointer :: ptr
+    type(matrix) :: mattmp
+
+    m  =  ltype%nrow
+    n  =  ltype%ncol
+    mfull = fullmat%nrow
+    nfull = fullmat%ncol
+    shiftl1 = (mfull/m - 1)/2
+    shiftl2 = (nfull/n - 1)/2
+
+    ! Transformation A_{k L1, l L2} -> A_{K,L}
+    ! L1 and L2 run over all the latice indices
+    ! k runs from 1 to nrow and l from 1 to ncol
+    ! K and L are the indices in the full matrix and runs from 1 to M,N respectively
+
+    call ltdom_init(dom, ltype%periodicdims, maxval(cutoffs))
+    call ltdom_getdomain(dom, cutoffs, incl_redundant = .true.)
+
+    if (.not. ltype%redundant) then 
+       call mat_init(mattmp, m, n)
+    endif
+       
+    ! loop over all blocks in the matrix. 
+    loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
+       loop2: do l2 = 1, dom%nelms; indx2 = dom%indcs(l2)
+          r1 = (indx1 + shiftl1)*m 
+          c1 = (indx2 + shiftl2)*n 
+
+          ! For symmetric matrices elements are only stored if the cell 
+          ! index is positive.
+          ! For a negative cell index the block is found by taking the 
+          ! transpose of the elements corresponding to the positive index
+          if ((.not. ltype%redundant) .and. (indx1 < indx2)) then
+             ptr => lts_get(ltype, indx2,indx1)
+             if (associated(ptr)) then
+                call mat_trans(ptr, mattmp)
+                call mat_insert_section(mattmp, r1+1, r1+m, c1+1, c1+n, fullmat)
+             else
+                ! set all elem in block to 0
+                do k = 1, m
+                   do l = 1, n
+                      fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
+                   enddo
+                enddo
+             endif
+             ! For non symmetric matrices we just copy the correct block 
+          else
+             ptr => lts_get(ltype, indx1, indx2)
+             if (associated(ptr)) then
+                call mat_insert_section(ptr, r1+1, r1+m, c1+1, c1+n, fullmat)
+             else
+                ! set all elem in block to 0
+                do k = 1, m
+                   do l = 1, n
+                      fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
+                   enddo
+                enddo
+             endif
+          endif
+       enddo loop2
+    enddo loop1
+
+    if (.not. ltype%redundant) then 
+       call mat_free(mattmp)
+    endif
+    call ltdom_free(dom)
+
+    !write (6,*) 'Matrix before lts_tofull'
+    !call lts_print(ltype,6)
+    !write (6,*) 'Matrix after lts_tofull'
+    !call mat_print(fullmat,1,mfull,1,nfull,6)
+
+  end subroutine lts_llmatrixp_to_matrix
+
+  
+  !> @brief Transform the MOs from lattice storage to full space storage
+  subroutine lts_tofull_mos(ltype,fullmat,cutoff)
+
+    type(lmatrixp), intent(inout) :: ltype
+    type(matrix), intent(inout) :: fullmat
+    integer, intent(in) :: cutoff
+
+    integer :: m, n, k, l, l1, l2, indx1, indx2, r1, c1, mfull, nfull
+    integer :: shiftl1
+    type(lattice_domains_type) :: dom
+    type(matrix), pointer :: ptr
+
+    m  =  ltype%nrow
+    n  =  ltype%ncol
+    mfull = fullmat%nrow
+    nfull = fullmat%ncol
+    shiftl1 = (mfull/m - 1)/2
+
+    if (nfull /= n) then
+       call lsquit('it does not make sense to expand the MO elsewhere then the ref cell',-1)
+    endif
+
+    ! Transformation A_{k I, l J} -> A_{K,L}
+    ! I and J run over all the latice indices
+    ! k runs from 1 to nrow and l from 1 to ncol
+    ! K and L are the indices in the full matrix and runs from 1 to M,N respectively
+
+    call ltdom_init(dom, ltype%periodicdims, cutoff)
+    call ltdom_getdomain(dom, ltype%cutoffs, incl_redundant = .true.)
+
+    ! loop over all blocks in the matrix. 
+    r1=0
+    c1=0
+    loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
+
+       ! the index of the upper-left element of the block -1
+       r1 = (indx1 + shiftl1)*m
+       if (r1 >= mfull) cycle 
+
+       ! For symmetric matrices elements are only stored if the cell 
+       ! index is positive.
+       ! For a negative cell index the block is found by taking the 
+       ! transpose of the elements corresponding to the positive index
+       if (.not. ltype%redundant) then
+          call lsquit('MO coeff should always be stored redundantly',-1)
+       else
+          ptr => lts_get(ltype, - indx1 )
+          if (associated(ptr)) then
+             call mat_insert_section(ptr, r1+1, r1+m, c1+1, c1+n, fullmat)
+          else
+             ! set all elem in block to 0
+             do k = 1, m
+                do l = 1, n
+                   fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
+                enddo
+             enddo
+          endif
+       endif
+    enddo loop1
+
+    call ltdom_free(dom)
+
+  end subroutine lts_tofull_mos
+
+
+  !> @brief Transform MOs from lattice storage
+  !> C_{L mu, 0 p} is stored as C_{O mu, -L p}
+  !> when looping over cell indices it goes from -L, -L+1, ..., 0, 1, ..., L
+  !> Therefore we need to extra the middle row block
+  subroutine lts_fromfull_mos(inputmat, ltype, norb, nbas)
+
+    type(matrix), intent(in)      :: inputmat
+    type(lmatrixp), intent(inout) :: ltype
+    integer,intent(in)            :: norb,nbas  
+
+    integer                    :: i, j, k, l, m, n, l1, indx1, r1, c1
+    integer                    :: mfull, nfull, cutoff, shiftl1, slett
+    real(realk)                :: maxabsval
+    type(lattice_domains_type) :: dom
+    type(matrix), pointer      :: ptr
+    type(matrix)               :: mattmp,subtmp
+
+    m = ltype%nrow
+    n = ltype%ncol
+    mfull = inputmat%nrow
+    nfull = inputmat%ncol
+    shiftl1 = (mfull/m - 1)/2
+
+    c1 = 0
+
+    cutoff = maxval(ltype%cutoffs)
+
+    call ltdom_init(dom, ltype%periodicdims, cutoff)
+    call ltdom_getdomain(dom, ltype%cutoffs, incl_redundant = .true.)
+
+    call mat_init(mattmp, ltype%nrow, ltype%ncol)
+    if (n .ne. norb) then
+       call mat_init(subtmp, ltype%nrow, norb)
+    endif
     
-  type(llmatrixp), intent(inout) :: lltype
-  integer, intent(in) :: lpu
+    ! loop over all columns in the matrix. 
+    ! NB must be in the same order as in lts_mat_to_full
+
+    loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
+
+       r1 = (indx1 + shiftl1)*nbas
+       if (c1 >= nfull) cycle
+
+       ptr => lts_get(ltype, -indx1)
+       if (.not. associated(ptr)) then
+          call lts_mat_init(ltype, -indx1)
+          ptr => lts_get(ltype, -indx1)
+       endif
+       if (n == norb) then
+          call mat_section(inputmat,r1+1,r1+m,c1+1,c1+n,mattmp)
+       else
+          call mat_section(inputmat,r1+1,r1+m,c1+1,c1+norb,subtmp)
+          call mat_zero(mattmp)
+          call mat_insert_section(subtmp,1,m,1,norb,mattmp)
+       endif
+       call mat_copy(1.0_realk, mattmp, ptr)
+    enddo loop1
+
+    if (n .ne. norb) then
+       call mat_free(subtmp)
+    endif
+    call ltdom_free(dom)
+    call mat_free(mattmp)
+
+  end subroutine lts_fromfull_mos
+
+  ! todo change name lts_write_full_to_disk
+  subroutine dump_lmatrixp_to_disk(mat,natom,iCell)
+
+    type(lmatrixp), intent(inout)     :: mat
+    integer, intent(in)               :: natom
+    integer,optional, intent(in)      :: iCell
+    
+    integer                    :: iunit, nbast, l, indx_l
+    integer                    :: i, nrow, ncol
+    type(lattice_domains_type) :: dom
+    type(matrix)               :: matdump
+    logical                    :: fileexists
+    character(len=50)          :: filename
+
+    nbast = mat%nrow
+    nrow = nbast * natom
+    ncol = nbast * natom
+
+    call ltdom_init(dom, mat%periodicdims, maxval(mat%cutoffs))
+    call mat_init(matdump, nrow, ncol) ! TODO
+    call mat_zero(matdump)
+
+    call ltdom_getdomain(dom, mat%cutoffs, incl_redundant=.true.)
+    if (.not. present(icell)) then
+       looplayer: do l = 1, dom%nelms; indx_l = dom%indcs(l)
+          call dump_one_cell(indx_l,mat,matdump,natom,nbast,nrow,ncol)
+       enddo looplayer
+    else
+       call dump_one_cell(icell,mat,matdump,natom,nbast,nrow,nbast,natom/2+1)
+    endif
+
+    iunit = 100  ! lsopen chooses the unit number when larger than 99
+    if (.not.present(iCell)) then
+       write (filename, '(A12)') 'dens.restart'
+    else
+       write (filename,'(A13,I1)') 'dens.restart_',icell
+       write (*,'(A13,I1)') 'dens.restart_',icell
+    endif
+       !    write (fname, *) adjustl(filename)
+       ! 'REPLACE' keyword does not exist in lsopen. If file exists, delete it and
+       ! then reopen.
+    inquire(file=filename, exist=fileexists)
+    if (fileexists) then
+       call lsopen(iunit, filename, 'OLD', 'UNFORMATTED')
+       call lsclose(iunit, 'DELETE')
+    endif
+    call lsopen(iunit, filename, 'NEW', 'UNFORMATTED')
+    write (iunit) int(nrow, kind=long), int(ncol, kind=long)
+    write (iunit) (matdump%elms(i), i=1, nrow*ncol)
+    write (iunit) int(0, kind=long)  
+    call lsclose(iunit, 'KEEP')
+       
+    call mat_free(matdump)
+    call ltdom_free(dom)
+
+  contains
+    subroutine dump_one_cell(indx_l,mat,matdump,natom,nbast,nrow,ncol,iAtom0)
+      integer, intent(in) :: indx_l, natom, nbast, nrow, ncol
+      integer,optional,intent(in) :: iAtom0
+      type(lmatrixp), intent(in) :: mat
+      type(matrix),intent(inout) :: matdump
+
+      type(matrix) :: tmp
+      logical :: lstat
+      integer :: iatom, jatom, irow, jcol, i, j, ij
+
+      call mat_init(tmp, nbast, nbast)
+      call mat_zero(tmp)
+      ! todo much faster to use lts_get
+      call lts_copy(mat, indx_l, lstat, tmp)
+      if (.not. lstat) call lsquit('indx out of bound in dump_wannier',-1)
+      
+      if (.not. present(iAtom0)) then
+         loopatoms: do iatom = 1,natom
+            jatom = iatom + indx_l
+            if (jatom < 1 .or. jatom > natom) cycle
+            
+            irow = (iatom-1) * nbast
+            jcol = (jatom-1) * nbast
+            do i=1,nbast
+               do j=1,nbast
+                  ij = (i-1)*nbast + j
+                  matdump%elms((irow +i -1)*nrow + jcol + j ) = tmp%elms(ij)
+               enddo
+            enddo
+         enddo loopatoms
+      else
+         jatom = iAtom0
+         iatom = jatom + indx_l
+         if (iatom < 1 .or. iatom > natom) return
+         
+         irow = (iatom-1) * nbast
+         jcol = (jatom-1) * nbast
+         do i=1,nbast
+            do j=1,nbast
+               ij = (i-1)*nbast + j
+               matdump%elms((irow +i -1)*nrow + jcol + j ) = tmp%elms(ij) 
+            enddo
+         enddo
+      endif
+      call mat_free(tmp)
+    end subroutine dump_one_cell
+    
+  end subroutine dump_lmatrixp_to_disk! fodo change name lts_write_full_to_disk
   
-  integer :: i, j, nrow, ncol, indx1, indx2
-  type(matrix) :: mat
-  type(lattice_domains_type) :: dom
-  logical :: lstat
-  
-  nrow = lltype%nrow
-  ncol = lltype%ncol
+  !> @brief Very fast interchange of the contents of two lts_matrix types. Move data by swapping pointers and not copiyng data.
+  !> @param a inputmatrix
+  !> @param b inputmatrix
+  !> @author Karl R. Leikanger
+  !> @date 2016
+  subroutine lts_mat_swap_pointers(a, b)
+	  type(lmatrixp), intent(inout) :: a, b
 
-  call ltdom_init(dom,lltype%periodicdims,maxval(lltype%cutoffs))
-  call ltdom_getdomain(dom,lltype%cutoffs, incl_redundant=.false.)
+	  type(matrixp), pointer :: matpointer(:)
+	  integer :: i
+	  logical :: l, larr(7)
 
-  write (lpu, *) '---------------------------'
-  write (lpu, *) '- PRINTING type(llmatrixp) -'
-  write (lpu, *) '---------------------------'
-  do i = 1, dom%nelms; indx1=dom%indcs(i)
-     do j = 1, dom%nelms; indx2=dom%indcs(j)
-        write (lpu, *) '--- Cell coor L1: ', wu_indxtocoor(indx1), ' ---'
-        write (lpu, *) '---- Cell coor L2:', wu_indxtocoor(indx2), ' ---'
-        call mat_init(mat,nrow,ncol)
-        call lts_copy(lltype,indx1,indx2,lstat,mat)
-        if (lstat) then 
-           call mat_print(mat, 1, nrow, 1, ncol, lpu)
-        endif
-        write (lpu,*) ''
-        call mat_free(mat)
-     enddo
-  enddo
-  write (lpu, *) '---------------------------'
-  write (lpu, *) '---------------------------'
-
-  call ltdom_free(dom)
-end subroutine lts_llmatrixp_print
-
-
-! todo test this routine
-! TODO will not work if the matrix is stored!!
-!
-!> @brief In case that redundant elements are not included, convert to full matrix.
-!> @param
-!> @param
-!> @author KRL
-!> @date 2015
-function lts_mat_to_not_redundant(ltype, writetodisk) result(fullmat)
-  
-  type(lmatrixp), intent(in) :: ltype
-  logical, intent(in), optional :: writetodisk
-  type(lmatrixp) :: fullmat
-  
-  type(lattice_domains_type) :: dom
-  integer :: i, indx
-  type(matrix), pointer :: lt_pt,mat_tmp
-  logical :: wtd
-  
-  if(present(writetodisk)) then
-     wtd = writetodisk
-  else 
-     wtd = .false.
-  endif
-  
-  call lts_initmat(fullmat, ltype%periodicdims, ltype%cutoffs, ltype%nrow, &
-       & ltype%ncol, .true., wtd)
-  
-  if (ltype%redundant) then
-     write (*, *) 'Warning: mod: lattice_storage_module, sr: lts_mat_to_full.'
-     write (*, *) 'The input matrix is allready in full format.'
-     do i = 1, ltype%nelms
-        if (ltype%matalloc(i)) then 
-           call mat_copy(1.0_realk, ltype%lc(i)%p, fullmat%lc(i)%p)
-        endif
-     enddo
-  else
-     call ltdom_init(dom, ltype%periodicdims, maxval(ltype%cutoffs))
-     call ltdom_getdomain(dom, ltype%cutoffs, incl_redundant=.false.)
-     do i = 1, dom%nelms; indx = dom%indcs(i)
-        lt_pt => lts_get(ltype, indx)
-        if (.not. associated(lt_pt)) cycle
-        call lts_mat_init(fullmat, indx)
-        mat_tmp => lts_get(fullmat,indx)
-        !call mat_copy(1.0_realk, lt_pt, lts_get(fullmat, indx))
-        call mat_copy(1.0_realk, lt_pt, mat_tmp)
-        if (indx == 0) cycle
-        call lts_mat_init(fullmat, -indx)
-        call mat_trans(lt_pt, lts_get(fullmat, -indx))
-     enddo
-     call ltdom_free(dom)
-  endif
-end function lts_mat_to_not_redundant
-
-!> @brief Take a lmatrixp matrix and convert to a type matrix.
-!> NB: The size of the new matrix will be much larger since transl. symmetry is
-!> no longer exploited.
-!> @author Karl R Leikanger
-!> @date 2015
-!> @param ltype type(lmatrixp)
-subroutine lts_lmatrixp_to_matrix(ltype,fullmat,cutoff) !result(fullmat)
-  
-  type(lmatrixp), intent(inout) :: ltype
-  type(matrix), intent(inout) :: fullmat
-  integer, intent(in) :: cutoff
-
-  integer :: i, j, m, n, k, l, l1, l2, indx1, indx2, r1, c1, mfull, nfull
-  integer :: nshift_l1,nshift_l2
-  type(lattice_domains_type) :: dom1, dom2
-  type(matrix), pointer :: ptr
-  type(matrix) :: mattmp
-
-  m  =  ltype%nrow
-  n  =  ltype%ncol
-  mfull = fullmat%nrow
-  nfull = fullmat%ncol
-
-  ! cutoff=maxval(ltype%cutoffs)
-
-  ! Transformation A_{k I, l J} -> A_{K,L}
-  ! I and J run over all the latice indices
-  ! k runs from 1 to nrow and l from 1 to ncol
-  ! K and L are the indices in the full matrix and runs from 1 to M,N respectively
-
-  call ltdom_init(dom1, ltype%periodicdims, cutoff) 
-  call ltdom_init(dom2, ltype%periodicdims, cutoff) 
-
-  if (.not. ltype%redundant) then 
-     call mat_init(mattmp, m, n)
-  endif
-  ! loop over all blocks in the matrix. I think looping layer for layer may give 
-  ! more diagonal dominance for some matrices s.a. the fock matrix.
-  ! each time we enter a new layer, the index is shifted by the number of
-  ! lattices we went through so far shift_l in order not to overwrite the same
-  ! block over and over again
-  nshift_l1=0
-  nshift_l2=0
-  r1=0
-  c1=0
-  loop1: do l1 = 0, cutoff
-     call ltdom_getlayer(dom1, l1)
-     do i = 1, dom1%nelms; indx1 = dom1%indcs(i)
-        loop2: do l2 = 0, cutoff
-           call ltdom_getlayer(dom2, l2)
-           do j = 1, dom2%nelms; indx2 = dom2%indcs(j)
-              if (any(abs(wu_indxtocoor(indx1 - indx2)) > ltype%cutoffs)) then
-                 cycle
-              endif
-              
-              ! the index of the upper-left element of the block -1
-              r1 = (nshift_l1 + i - 1)*m
-              if (r1 >= mfull) cycle 
-              c1 = (nshift_l2 + j - 1)*n
-              if (c1 >= nfull) cycle
-              
-              ! For symmetric matrices elements are only stored if the cell 
-              ! index is positive.
-              ! For a negative cell index the block is found by taking the 
-              ! transpose of the elements corresponding to the positive index
-              if ((.not. ltype%redundant) .and. (indx1 < indx2)) then
-                 ptr => lts_get(ltype, abs(indx1 - indx2))
-                 if (associated(ptr)) then
-                    call mat_trans(ptr, mattmp)
-                    call mat_insert_section(mattmp, r1+1, r1+m, c1+1, c1+n, fullmat)
-                 else
-                    ! set all elem in block to 0
-                    do k = 1, m
-                       do l = 1, n
-                          fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
-                       enddo
-                    enddo
-                 endif
-                 ! For non symmetric matrices we just copy the correct block 
-              else
-                 ptr => lts_get(ltype, indx1 - indx2)
-                 if (associated(ptr)) then
-                    call mat_insert_section(ptr, r1+1, r1+m, c1+1, c1+n, fullmat)
-                 else
-                    ! set all elem in block to 0
-                    do k = 1, m
-                       do l = 1, n
-                          fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
-                       enddo
-                    enddo
-                 endif
-              endif
-           enddo
-           nshift_l2 = nshift_l2 + dom2%nelms
-        enddo loop2
-        nshift_l2 = 0
-     enddo
-     nshift_l1 = nshift_l1 + dom1%nelms
-  enddo loop1
-
-  if (.not. ltype%redundant) then 
-     call mat_free(mattmp)
-  endif
-  call ltdom_free(dom1)
-  call ltdom_free(dom2)
-
-end subroutine lts_lmatrixp_to_matrix
-
-!> @brief Take a lmatrixp matrix and convert to a type matrix.
-!> NB: The size of the new matrix will be much larger since transl. symmetry is
-!> no longer exploited.
-!> @author Karl R Leikanger
-!> @date 2015
-!> @param ltype type(lmatrixp)
-subroutine lts_llmatrixp_to_matrix(ltype,fullmat,cutoff) !result(fullmat)
-  
-  type(llmatrixp), intent(inout) :: ltype
-  type(matrix), intent(inout) :: fullmat
-  integer, intent(in) :: cutoff
-
-  integer :: i, j, m, n, k, l, l1, l2, indx1, indx2, r1, c1, mfull, nfull
-  integer :: nshift_l1,nshift_l2
-  type(lattice_domains_type) :: dom1, dom2
-  type(matrix), pointer :: ptr
-  type(matrix) :: mattmp
-
-  m  =  ltype%nrow
-  n  =  ltype%ncol
-  mfull = fullmat%nrow
-  nfull = fullmat%ncol
-
-  ! cutoff=maxval(ltype%cutoffs)
-
-  ! Transformation A_{k I, l J} -> A_{K,L}
-  ! I and J run over all the latice indices
-  ! k runs from 1 to nrow and l from 1 to ncol
-  ! K and L are the indices in the full matrix and runs from 1 to M,N respectively
-
-  call ltdom_init(dom1, ltype%periodicdims, cutoff) 
-  call ltdom_init(dom2, ltype%periodicdims, cutoff) 
-
-  if (.not. ltype%redundant) then 
-     call mat_init(mattmp, m, n)
-  endif
-  ! loop over all blocks in the matrix. I think looping layer for layer may give 
-  ! more diagonal dominance for some matrices s.a. the fock matrix.
-  ! each time we enter a new layer, the index is shifted by the number of
-  ! lattices we went through so far shift_l in order not to overwrite the same
-  ! block over and over again
-  nshift_l1=0
-  nshift_l2=0
-  loop1: do l1 = 0, cutoff
-     call ltdom_getlayer(dom1, l1)
-     do i = 1, dom1%nelms; indx1 = dom1%indcs(i)
-        loop2: do l2 = 0, cutoff
-           call ltdom_getlayer(dom2, l2)
-           do j = 1, dom2%nelms; indx2 = dom2%indcs(j)
-              if (any(abs(wu_indxtocoor(indx1 - indx2)) > ltype%cutoffs)) then
-                 cycle
-              endif
-              ! the index of the upper-left element of the block -1
-              r1 = (nshift_l1 + i - 1)*m 
-              c1 = (nshift_l2 + j - 1)*n 
-              
-              ! For symmetric matrices elements are only stored if the cell 
-              ! index is positive.
-              ! For a negative cell index the block is found by taking the 
-              ! transpose of the elements corresponding to the positive index
-              if ((.not. ltype%redundant) .and. (indx1 < indx2)) then
-                 ptr => lts_get(ltype, indx2,indx1)
-                 if (associated(ptr)) then
-                    call mat_trans(ptr, mattmp)
-                    call mat_insert_section(mattmp, r1+1, r1+m, c1+1, c1+n, fullmat)
-                 else
-                    ! set all elem in block to 0
-                    do k = 1, m
-                       do l = 1, n
-                          fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
-                       enddo
-                    enddo
-                 endif
-                 ! For non symmetric matrices we just copy the correct block 
-              else
-                 ptr => lts_get(ltype, indx1, indx2)
-                 if (associated(ptr)) then
-                    call mat_insert_section(ptr, r1+1, r1+m, c1+1, c1+n, fullmat)
-                 else
-                    ! set all elem in block to 0
-                    do k = 1, m
-                       do l = 1, n
-                          fullmat%elms(r1 + k + (c1 + l - 1)*mfull) = 0.0_realk
-                       enddo
-                    enddo
-                 endif
-              endif
-           enddo
-           nshift_l2 = nshift_l2 + dom2%nelms
-        enddo loop2
-        nshift_l2 = 0
-     enddo
-     nshift_l1 = nshift_l1 + dom1%nelms
-  enddo loop1
-
-  if (.not. ltype%redundant) then 
-     call mat_free(mattmp)
-  endif
-  call ltdom_free(dom1)
-  call ltdom_free(dom2)
-
-  !write (6,*) 'Matrix before lts_tofull'
-  !call lts_print(ltype,6)
-  !write (6,*) 'Matrix after lts_tofull'
-  !call mat_print(fullmat,1,mfull,1,nfull,6)
-  
-end subroutine lts_llmatrixp_to_matrix
-
-
-!> @brief Basically doing exactly the inverse of lts_lmatrixp_to_matrix.
-!> Taking a type matrix object and converting it to a lmatrixp object
-!> @author Karl R. Leikanger
-!> @date 2015 
-!> @param inputmat Matrix to be converted to lmatrixp. Must be realk otherwise 
-!> the s.r. will crash.
-!> @param output, must be initiated otherwise the s.r. will crash,
-!>
-!> todo It might be a good idea to average over redundant elements 
-!> (more stable results ??)
-subroutine lts_matrix_to_lmatrixp(inputmat, ltype)
-  
-  type(matrix), intent(in)      :: inputmat
-  type(lmatrixp), intent(inout) :: ltype
-
-  integer                    :: i, j, k, l, m, n, l1, indx1, l2, indx2, r1, c1
-  integer                    :: mfull, nfull, cutoff,nshift_l1,nshift_l2
-  real(realk)                :: maxabsval
-  type(lattice_domains_type) :: dom1,dom2
-  type(matrix), pointer      :: ptr
-  type(matrix)               :: mattmp
-
-  m = ltype%nrow
-  n = ltype%ncol
-  mfull = inputmat%nrow
-  nfull = inputmat%ncol
-  
-  cutoff = maxval(ltype%cutoffs)
-
-!  write(*,*) m,n,mfull,nfull,cutoff
-!  call mat_print(inputmat,1,mfull,1,nfull,6)
-  call ltdom_init(dom1, ltype%periodicdims, maxval(ltype%cutoffs)) 
-  call ltdom_init(dom2, ltype%periodicdims, maxval(ltype%cutoffs)) 
-  
-  call mat_init(mattmp, ltype%nrow, ltype%ncol)
-
-  ! loop over all blocks in the matrix. 
-  ! NB must be in the same order as in lts_mat_to_full
-  nshift_l1=0
-  nshift_l2=0
-  loop1: do l1 = 0, cutoff
-     call ltdom_getlayer(dom1, l1)
-     do i = 1, dom1%nelms; indx1 = dom1%indcs(i)
-
-        loop2: do l2=0, cutoff
-           call ltdom_getlayer(dom2, l2)
-           do j=1, dom2%nelms; indx2 = dom2%indcs(j)
-              
-              !write (*,*) 'indx1',indx1,'indx2',indx2
-              
-              if ((.not. ltype%redundant) .and. (indx1 < indx2)) cycle
-              if (any(abs(wu_indxtocoor(indx1-indx2)) > ltype%cutoffs)) cycle
-        
-              r1 = (nshift_l1 + i - 1)*m
-              if (r1>= mfull) cycle
-              c1 = (nshift_l2 + j - 1)*n
-              if (c1 >= nfull) cycle
-                        
-!!$              ! find the largest value in the block  ! todo test if this works !!
-!!$              maxabsval = 0
-!!$              do k = c1+1,c1+n
-!!$                 l = r1 + m*(k - 1)
-!!$                 maxabsval = max( &
-!!$                      & maxabsval, &
-!!$                      & maxval(abs(inputmat%elms(l : l + ltype%nrow - 1))) &
-!!$                      & )  ! todo m - 1 ??
-!!$              enddo
-              
-              ! only copy block if the largest (absolute) value is larger the threshold.
-              ptr => lts_get(ltype, indx1 - indx2)
-!              if (maxabsval > 10e-16_realk) then  ! todo set thr
-                 if (.not. associated(ptr)) then
-                    call lts_mat_init(ltype, indx1-indx2)
-                    ptr => lts_get(ltype, indx1-indx2)
-                 endif
-                 call mat_section(inputmat,r1+1,r1+m,c1+1,c1+n,mattmp)
-                 call mat_copy(1.0_realk, mattmp, ptr)
-                 ! otherwise, remove the cell if it is initiated
-!              else
-!                 if (associated(ptr)) then
-!                    call lts_mat_free(ltype, indx1-indx2)
-!                 endif
-!              endif
-           enddo
-           nshift_l2 = nshift_l2 + dom2%nelms
-        enddo loop2
-        nshift_l2=0
-     enddo
-     nshift_l1 = nshift_l1 + dom1%nelms
-  enddo loop1
-!  call lts_print(ltype,6)
-
-  !todo reset cutoffs of the ltype?
-
-  call ltdom_free(dom1)
-  call ltdom_free(dom2)
-  call mat_free(mattmp)
-end subroutine lts_matrix_to_lmatrixp
-
-subroutine lts_mat_mul_llmatrixp(mata, matb)
-	type(llmatrixp), intent(in) :: mata, matb
-
-end subroutine
-
-! fodo change name lts_write_full_to_disk
-subroutine dump_lmatrixp_to_disk(mat,natom,filename)
+	  larr = [ (a%nrow /= b%nrow), &
+	  		& (a%ncol /= b%ncol), &
+	  		& (a%redundant .neqv. b%redundant), &
+	  		& (a%nelms /= b%nelms), &
+	  		& any(a%cutoffs /= b%cutoffs), &
+	  		& (a%periodicdims /= b%periodicdims), &
+	  		& (a%write2disk .neqv. b%write2disk) ]
+	  if (any(larr)) then
+		  call lsquit('mod.: lattice_storage_module, s.r.:lts_mat_swap_pointers, &
+            & The lmatrixp imput matrices must be initialized in an equal way.', -1)
+	  endif
 	  
-	type(lmatrixp), intent(inout)     :: mat
-	integer, intent(in)               :: natom
-	character(len=*), intent(in)     :: filename
+	  matpointer => a%lc
+	  a%lc => b%lc
+	  b%lc => matpointer
 
-	integer                    :: iunit, nbast, irow, jcol, l, indx_l
-	integer                    :: iatom, jatom, i, j, ij, nrow, ncol
-	type(lattice_domains_type) :: dom
-	type(matrix)               :: tmp, matdump
-	logical                    :: lstat, fileexists
-	character(len=50)          :: fname
+	  do i = 1, a%nelms
+       l = a%matalloc(i)
+		 a%matalloc(i) = b%matalloc(i)
+		 b%matalloc(i) = l
+	  enddo
 
-	nbast = mat%nrow
-	nrow = nbast * natom
-	ncol = nbast * natom
-
-	call mat_init(tmp, nbast, nbast)
-	call ltdom_init(dom, mat%periodicdims, maxval(mat%cutoffs))
-	call mat_init(matdump, nrow, ncol) ! TODO
-	call mat_zero(matdump)
-
-	call ltdom_getdomain(dom, mat%cutoffs, incl_redundant=.true.)
-	looplayer: do l = 1, dom%nelms; indx_l = dom%indcs(l)
-		call mat_zero(tmp)
-		! todo much faster to use lts_get
-		call lts_copy(mat, indx_l, lstat, tmp)
-		if (.not. lstat) call lsquit(-1,'indx out of bound in dump_wannier')
-
-		loopatoms: do iatom = 1,natom
-			jatom = iatom + indx_l
-			if (jatom < 1 .or. jatom > natom) cycle
-			!write (*,*) 'layer',indx_l,'atom i',iatom,'atom j',jatom
-			irow = (iatom-1) * nbast
-			jcol = (jatom-1) * nbast
- 			do i=1,nbast
-				do j=1,nbast
-					ij = (i-1)*nbast + j
-              matdump%elms((irow +i -1)*nrow + jcol + j ) = tmp%elms(ij)
-				enddo
-			enddo
-		enddo loopatoms
-	enddo looplayer
-
-  write(*,*) 'Matrix to be dumped'
-  call mat_print(matdump,1,11,1,11,6)
-  
-	iunit = 100  ! lsopen chooses the unit number when larger than 99
-	write (fname, *) trim(filename)
-	write (fname, *) adjustl(filename)
-	! 'REPLACE' keyword does not exist in lsopen. If file exists, delete it and
-	! then reopen.
-	inquire(file=fname, exist=fileexists)
-	if (fileexists) then
-		call lsopen(iunit, fname, 'OLD', 'UNFORMATTED')
-		call lsclose(iunit, 'DELETE')
-	endif
-	call lsopen(iunit, fname, 'NEW', 'UNFORMATTED')
-	!call mat_write_to_disk(iunit, matdump)
-	!write (iunit, *) nrow, ncol
-	!write (iunit, *) matdump%elms(i), i=1, nrow*ncol
-	write (iunit) int(nrow, kind=long), int(ncol, kind=long)
-	write (iunit) (matdump%elms(i), i=1, nrow*ncol)
-	write (iunit) int(0, kind=long)  
-	call lsclose(iunit, 'KEEP')
-
-	call mat_free(tmp)
-	call mat_free(matdump)
-	call ltdom_free(dom)
-
-end subroutine dump_lmatrixp_to_disk! fodo change name lts_write_full_to_disk
+  end subroutine
 
 !subroutine lts_write_dens_to_full(mat,natom)
 !
@@ -2457,7 +2847,7 @@ end subroutine dump_lmatrixp_to_disk! fodo change name lts_write_full_to_disk
 !		call mat_zero(tmp)
 !		! todo much faster to use lts_get
 !		call lts_copy(mat, indx_l, lstat, tmp)
-!		if (.not. lstat) call lsquit(-1,'indx out of bound in dump_wannier')
+!		if (.not. lstat) call lsquit('indx out of bound in dump_wannier', -1)
 !
 !		loopatoms: do iatom = 1,natom
 !			jatom = iatom + indx_l
@@ -2494,6 +2884,6 @@ end subroutine dump_lmatrixp_to_disk! fodo change name lts_write_full_to_disk
 !	call mem_dealloc(matdump)
 !	call ltdom_free(dom)
 !
-!end subroutine
+!end subroutine lts_mat_swap_pointers
 
 end module

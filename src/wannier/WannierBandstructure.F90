@@ -31,7 +31,7 @@ module wannier_bandstructure_tools
        wtranslate_molecule, &
        wcopy_atompositions
   use wannier_test_module
-  use wannier_fock
+  use wannier_fockao
   use wannier_orthpot
   use matrix_operations, only: &
        mat_daxpy, &
@@ -51,7 +51,6 @@ module wannier_bandstructure_tools
   use memory_handling, only: mem_alloc
   use scfloop_module, only: & 
        scf_init, scf_shutdown
-  use TYPEDEFTYPE
   use configurationType
   use queue_module
   use queue_ops
@@ -104,7 +103,7 @@ contains
   !> @param kpoints A 3xN array containing N points in kspace
   !> @param kpath_resolution The # of intermediate samplings between kpoints
   subroutine wannier_bandstructure_sample_kspace(mos, nbast, aoint, fmmt, refcell, &
-       & lsset, wconf, timings, lupri, luerr, dens, kpoints, kpath_resolution)
+       & lsset, wconf, timings, lupri, luerr, dens, zmat, kpoints, kpath_resolution)
        
     integer, intent(in) :: nbast, lupri, luerr
     type(moleculeinfo), intent(in)      :: refcell
@@ -113,7 +112,7 @@ contains
     type(fmm_tensors), intent(inout)    :: fmmt
     type(wannier_config), intent(inout) :: wconf
     type(timings_type), intent(inout)   :: timings
-    type(lmatrixp), intent(inout)       :: mos, dens
+    type(lmatrixp), intent(inout)       :: mos, dens,zmat
     real(realk), intent(in) :: kpoints(:,:)
     
     type(lmatrixp)             :: fockmat
@@ -140,10 +139,11 @@ contains
     npoints = size(kpoints, 2)
 
     nkpoint = 1
+    n_bvk = wconf%n_bvk
+
     do i = 1, wconf%blat%dims
        nkpoint = nkpoint * n_bvk(i)
     enddo
-    n_bvk = wconf%n_bvk
 
 
     write(*,*) "#################################"
@@ -158,7 +158,7 @@ contains
          & .false., .false.)  ! todo set incl_redundant to false !! ??
 
     call w_calc_fockmat( refcell, dens, lsset, aoint, fmmt, wconf, &
-         & timings, fockmat, lupri, luerr)
+         & timings, fockmat, zmat, lupri, luerr)
 
     call lts_print(fockmat, 6)
 
@@ -173,7 +173,7 @@ contains
         !calculate eigevalues for each point in k-space
         !epsilon_k(:,:) = 0.0_complexk
         write(*,*) (j-1) + (i-1)*kpath_resolution, kpath(:, j)
-        call bloch_transform(fockmat,fockmat_k,kpath(:,j),nkpoint, nbast,wconf)
+        call bloch_transform(fockmat,fockmat_k,kpath(:,j),nkpoint, nbast,wconf, lupri,luerr)
 
 
         call wannier_zheev(fockmat_k, nbast, bands_k)

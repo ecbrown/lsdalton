@@ -39,7 +39,7 @@ f.add(from_string = 'E_disp',
 f.add(from_string = 'Molecular gradient',
       num_lines = 6,
       ignore_below = 1.0e-7,
-      rel_tolerance = 1.0e-8)
+      abs_tolerance = 1.0e-8)
 
 f.add(string = 'Potential energy',rel_tolerance = 1.0e-8)
 f.add(string = 'Energy conserv',
@@ -55,7 +55,7 @@ f.add(string = 'J_tot',
 f.add(from_string = 'Energy and conservation information',
       num_lines = 13,
       ignore_below = 1.0e-7,
-      rel_tolerance = 1.0e-6)
+      rel_tolerance = 1.0e-5)
 
 f.add(string = 'Energy drift',
       rel_tolerance = 1.0e-8)

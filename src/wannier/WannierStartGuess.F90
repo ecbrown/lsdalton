@@ -6,7 +6,8 @@ module wannier_startguess_module
   use wannier_complex_utils
   use lattice_storage
   use memory_handling, only: mem_alloc, mem_dealloc
-  use wannier_test_module, only:wtest_orthonormality_wspace
+  use wannier_test_module, only: &
+       wtest_orthonormality_wspace, wtest_orthogonalisation_kspace
   use matrix_module, only: matrix
   use matrix_operations!
   use wlattice_domains, only: ltdom_init, ltdom_free, ltdom_getdomain, &
@@ -16,7 +17,7 @@ module wannier_startguess_module
   implicit none
   private
   
-  public :: wannier_orthogonalisation
+  public :: wannier_orthogonalisation, wannier_kspace_lowdin, wannier_normalization
 
   
   !type :: bloch_arrays
@@ -41,17 +42,16 @@ contains
     integer,intent(in)                  :: nbast, lupri, luerr
     
     real(realk), pointer                      :: kpoint_array(:, :)
-    integer                                   :: n_bvk(3), nkpoint, i
+    integer                                   :: n_bvk(3), nkpoint, i, j
+    real(realk)                               :: killthr
     type(bloch_arrays), dimension(:), pointer :: bloch_mos
 
-    !wconf%debug = .true.
-    
-    write(lupri,*) '*** Orthogonalisation of the starting guess MO ***'
-    
+    write(lupri,*) '*** Orthogonalisation of the molecular orbitals ***'
+
     n_bvk = wconf%n_bvk
         
     if (n_bvk(1) == -1) then
-       call lsquit(-1, 'Error: n_bvk not set, needed in  sr:wannier_orthogonalisation')
+       call lsquit('Error: n_bvk not set, needed in  sr:wannier_orthogonalisation', -1)
     endif
         
     nkpoint = 1
@@ -66,29 +66,23 @@ contains
     !MOs at a given k-point
     allocate(bloch_mos(nkpoint))
     do i = 1, nkpoint
-       allocate(bloch_mos(i)%bloch_array(nbast, nbast))
+       allocate(bloch_mos(i)%bloch_array(mos%nrow, mos%ncol))
     enddo
 
-    !call lts_print(mos,6)
-    
     do i = 1, nkpoint
-       !write (*,*) 'k-point',kpoint_array(:, i)
-       call bloch_transform(mos, bloch_mos(i)%bloch_array, &
-            & kpoint_array(:, i), nkpoint, nbast, wconf)
-       call wannier_kspace_lowdin(bloch_mos(i)%bloch_array, nbast, smat, &
-            & kpoint_array(:,i), nkpoint, wconf, lupri, luerr )
-   enddo
+       call bloch_transform_mos(mos, bloch_mos(i)%bloch_array, &
+            & kpoint_array(:, i), nkpoint, nbast, wconf, lupri, luerr)
 
+       call wannier_kspace_lowdin(bloch_mos(i)%bloch_array, nbast, mos%ncol, smat, &
+            & kpoint_array(:,i), nkpoint, wconf, lupri, luerr )
+    enddo
+      
     !back transform performed outside the loop
     call wannier_transform_mos(mos, bloch_mos, kpoint_array, nkpoint, nbast, wconf) 
 
-    call wannier_normalization(mos,smat,nbast,wconf,lupri,luerr)
+    call wannier_normalization(mos, smat, nbast, wconf, lupri, luerr)
     
-    if (wconf%debug) then
-       write (luerr,*) 'Orthonormalised MOS in wspace' 
-       call lts_print(mos,luerr)
-    endif
-       
+    
     !deallocate bloch_arrays
     do i = 1, nkpoint
        deallocate(bloch_mos(i)%bloch_array)
@@ -98,7 +92,8 @@ contains
     call mem_dealloc(kpoint_array)
     
     if (wconf%debug) then
-       call wtest_orthonormality_wspace(mos,smat,nbast,wconf,lupri,luerr)
+       killthr=1.e-6_realk ! stop thr for orthonorm. check
+       call wtest_orthonormality_wspace(mos,smat,nbast,wconf,lupri,luerr,killthr)
     endif
        
   end subroutine wannier_orthogonalisation
@@ -113,16 +108,16 @@ contains
   !> @param[in] kpoint Coordinates of the k-point
   !> @param[in] nkpoint Number of k-points 
   !> @param[inout] wconf Configurtion settings for Wannier module
-  subroutine wannier_kspace_lowdin(mos_k,nbast,smat, kpoint, nkpoint, wconf, lupri, luerr)
-    integer, intent(in)                 :: nbast, lupri, luerr
-    complex(complexk), intent(inout)    :: mos_k(nbast,nbast)
-    type(wannier_config), intent(inout) :: wconf
-    type(lmatrixp), intent(in)          :: smat
-    real(realk), intent(in)             :: kpoint(3)
-    integer, intent(in)                 :: nkpoint
+  subroutine wannier_kspace_lowdin(mos_k,nbast,norb,smat, kpoint, nkpoint, wconf, lupri, luerr)
+    integer, intent(in)                       :: nbast, norb, lupri, luerr
+    complex(complexk), pointer, intent(inout) :: mos_k(:,:)
+    type(wannier_config), intent(inout)       :: wconf
+    type(lmatrixp), intent(in)                :: smat
+    real(realk), intent(in)                   :: kpoint(3)
+    integer, intent(in)                       :: nkpoint
 
     complex(complexk), parameter :: c1 = cmplx(1.0), c0 = cmplx(0.0)
-    complex(complexk) :: norm
+    complex(complexk) :: norm, sum
          
     complex(complexk), pointer, dimension(:,:)  :: smat_k, smat_k_inv, smat_k_pq
     complex(complexk), pointer, dimension(:,:)  :: tmp, tmp2, inv_sqrt_smat_k
@@ -130,76 +125,52 @@ contains
     real(realk)                                 :: norm_const
 
     norm = cmplx(sqrt(real(nkpoint, realk)))
-    norm_const = 1._realk / sqrt(real(nkpoint, realk))
+    norm_const = cmplx(1._realk / sqrt(real(nkpoint, realk)))
+
     
     !Initialization
-    call mem_alloc(smat_k, nbast, nbast) !Overlap matrix in k-space
-    call mem_alloc(smat_k_inv, nbast, nbast) !Invert overlap matrix in k-space
-    call mem_alloc(inv_sqrt_smat_k,nbast,nbast) !Square root of the inverse overlap matrix in k-space
-    
+    call mem_alloc(smat_k, nbast, nbast) !Overlap matrix in k-space AO
+    call mem_alloc(smat_k_inv, norb, norb) !Invert overlap matrix in k-space MO
+    call mem_alloc(inv_sqrt_smat_k,norb,norb) !Square root of the inverse overlap matrix in k-space MO
     smat_k(:,:) = 0.0_complexk
     smat_k_inv(:,:) = 0.0_complexk
     inv_sqrt_smat_k(:,:) = 0.0_complexk
     
     !Bloch transform of the overlap matrix S_mu,nu -> S(k)_mu,nu 
-    call bloch_transform(smat,smat_k,kpoint, nkpoint, nbast, wconf)
+    call bloch_transform(smat,smat_k,kpoint, nkpoint, nbast, wconf, lupri, luerr)
 
-    call mem_alloc(tmp,nbast,nbast)
+    !S^k_mu nu -> S^k_p q
+    call mem_alloc(tmp,norb,nbast)
     tmp(:,:) = 0.0_complexk
-    call mem_alloc(smat_k_pq,nbast,nbast)
+    call mem_alloc(smat_k_pq,norb,norb)
     smat_k_pq(:,:) = 0.0_complexk
-    call zgemm('c','n',nbast,nbast,nbast,c1,mos_k,nbast,smat_k,nbast,&
-         & c0,tmp,nbast)
-    call zgemm('n','n',nbast,nbast,nbast,norm, &
-         & tmp,nbast,mos_k,nbast,&
-         & c0,smat_k_pq,nbast)
+    call zgemm('c','n',norb,nbast,nbast,c1,mos_k,nbast,smat_k,nbast,&
+         & c0,tmp,norb)
+    call zgemm('n','n',norb,norb,nbast,c1, &
+         & tmp,norb,mos_k,nbast,&
+         & c0,smat_k_pq,norb)
     call mem_dealloc(tmp)
-
-    
-    if (wconf%debug) then
-       write(luerr,*) "transform k-point:", kpoint
-       write(luerr,*) mos_k
-       write(luerr,*) smat_k
-       write(luerr,*) smat_k_pq
-       call wannier_complex_print(smat_k_pq, nbast)
-
-       write (luerr,*) 'S in k-space'
-       do i =1,nbast
-          write (luerr,*) smat_k(i,:)
-       enddo
-    endif
     
     !Invert overlap matrix
-    call wannier_invert(smat_k_pq, smat_k_inv, nbast, wconf%debug)
+!    call wannier_invert_svd(smat_k_pq, smat_k_inv, norb, wconf%debug)
+    call wannier_invert(smat_k_pq, smat_k_inv, norb, wconf%debug)
+   
+    !Compute the square root
+    call wannier_sqrt(smat_k_inv,inv_sqrt_smat_k,norb,wconf)
+    !call wannier_sqrtinvert_svd(smat_k_pq,inv_sqrt_smat_k,norb,wconf%debug)
+ 
     
-    !Compute the sqaure root
-    call wannier_sqrt(smat_k_inv,inv_sqrt_smat_k,nbast,wconf)
-        
     !Orthogonalise the mos 
-    call mem_alloc(tmp,nbast,nbast)
+    call mem_alloc(tmp,nbast,norb)
     tmp(:,:) = 0.0_complexk
-    call zgemm('n','n',nbast,nbast,nbast,c1,mos_k,nbast,inv_sqrt_smat_k,nbast,&
+    call zgemm('n','n',nbast,norb,norb,c1,mos_k,nbast,inv_sqrt_smat_k,norb,&
          & c0,tmp,nbast) !transpose?
     mos_k(:,:) = tmp(:,:)
     call mem_dealloc(tmp)
-
+  
     !Test Orthogonalisation
     if (wconf%debug) then
-       call mem_alloc(tmp,nbast,nbast)
-       tmp(:,:) = 0.0_complexk
-       call mem_alloc(tmp2,nbast,nbast)
-       tmp2(:,:) = 0.0_complexk
-       call zgemm('c','n',nbast,nbast,nbast,c1,mos_k,nbast,smat_k,nbast,&
-            & c0,tmp,nbast)
-       call zgemm('n','n',nbast,nbast,nbast,c1,tmp,nbast,mos_k,nbast,&
-            & c0,tmp2,nbast)
-       write (luerr,*) 'Test Orthogonalisation in k space'
-       do i=1,nbast
-          write (luerr,*) tmp2(i,:)
-       enddo
-       write (luerr,*) ''
-       call mem_dealloc(tmp2)
-       call mem_dealloc(tmp)
+       call wtest_orthogonalisation_kspace(mos_k,smat_k,norb,nbast,lupri,luerr)
     endif
 
     !Free memory
@@ -225,23 +196,26 @@ contains
     integer,intent(in)                  :: nbast,lupri,luerr
 
     type(lattice_domains_type) :: dom
-    type(matrix) :: c_n,c_m, s_nm,tmp,mat_test
+    type(matrix) :: c_n,c_m, s_nm,tmp,mat_test,mat_id
     type(matrix), pointer :: c_n_ptr
     logical :: lstat_n, lstat_m, lstat_s
     integer :: n, m, indx_n, indx_m, i,j
     integer :: l1, l2, indx_l1, indx_l2
     integer :: indx_ml1, indx_ml2
+    integer :: norb
 
+    norb = mos%ncol
+    
     !Initailization of the domain d0
     call ltdom_init(dom, wconf%blat%dims, maxval(mos%cutoffs))
     call ltdom_getdomain(dom, mos%cutoffs, incl_redundant=.true.)
 
     !Allocation of the lattice matrices
-    call mat_init(c_n, mos%nrow, mos%ncol)
-    call mat_init(c_m, mos%nrow, mos%ncol)
-    call mat_init(s_nm, mos%nrow, mos%ncol)
-    call mat_init(tmp, mos%nrow, mos%ncol)
-    call mat_init(mat_test, mos%nrow, mos%ncol)
+    call mat_init(c_n, nbast, norb)
+    call mat_init(c_m, nbast, norb)
+    call mat_init(s_nm, nbast, nbast)
+    call mat_init(tmp, norb, nbast)
+    call mat_init(mat_test, norb, norb)
     call mat_zero(mat_test)
 
     !calculate inner product of wannier funcs.
@@ -253,24 +227,43 @@ contains
         call mat_zero(c_n) 
         call mat_zero(c_m)
 
-        call lts_copy(mos,indx_n,lstat_n,c_n)
-        call lts_copy(mos,indx_m,lstat_m,c_m)
+        call lts_copy(mos,-indx_n,lstat_n,c_n)
+        call lts_copy(mos,-indx_m,lstat_m,c_m)
         
         call mat_zero(s_nm)
-        call lts_copy(smat,indx_n-indx_m,lstat_s,s_nm)
+        call lts_copy(smat,indx_m-indx_n,lstat_s,s_nm)
      
-        !write(*,*) lstat_n, lstat_m, lstat_s
         if (.not. (lstat_M .and. lstat_N .and. lstat_S)) cycle
 
         call mat_mul(c_n, s_nm,'T','N',1.0_realk,0.0_realk,tmp)
         call mat_mul(tmp,c_m,'N','N',1.0_realk,1.0_realk,mat_test)
+        
       enddo
     enddo
 
-    if (wconf%debug) then
-       write(luerr,*) "Current normalization"
-       !call mat_print(mat_test,1,mos%nrow, 1,mos%ncol,6)
-       write(luerr,*) mat_test%elms
+    if (wconf%debug_level > 5) then
+       call mat_init(mat_id,norb,norb)
+       write (luerr,*) ''
+       write (luerr,*) "Deviation from normalization in Wannier space"
+       write (luerr,*) '   sum_MN C_M^T S_M,N C_N - Id'
+
+       write (lupri,*) ''
+       write (lupri,*) "Deviation from normalization in Wannier space"
+       write (lupri,*) '   sum_MN C_M^T S_M,N C_N - Id'
+       
+       call mat_identity(mat_id)
+       call mat_daxpy(-1.0_realk,mat_test,mat_id)
+
+       call mat_print(mat_id,1,norb,1,norb,luerr)
+       write (luerr,*) ''
+
+       call mat_print(mat_id,1,norb,1,norb,lupri)
+       write (lupri,*) ''
+       
+       call mat_free(mat_id)
+       write (luerr,*) "Renormalization of the coefficients in Wannier space"
+       write (luerr,*) ''
+       
     endif
     
     !normalize the coefficients
@@ -279,19 +272,13 @@ contains
 
       c_n_ptr => lts_get(mos, indx_n)
       if (.not. associated(c_n_ptr)) cycle
- 
-      write(luerr,*) c_n_ptr%elms
-      do i=1, nbast
-        do j=1, nbast
-          !write(*,*) (i-1)*nbast + j,&
-          !& i,j,c_n_ptr%elms((i-1)*nbast + j),"/", sqrt(mat_test%elms((i-1)*nbast + i))
-          c_n_ptr%elms((i-1)*nbast + j) = & 
-          & c_n_ptr%elms((i-1)*nbast + j)/sqrt(mat_test%elms((i-1)*nbast + i))
+
+      do j=1, norb
+         do i=1, nbast
+            c_n_ptr%elms((j-1)*nbast + i) = & 
+          & c_n_ptr%elms((j-1)*nbast + i)/sqrt(mat_test%elms((j-1)*norb + j))
         enddo
       enddo
-
-      !write(*,*) c_n_ptr%elms
-      !write(*,*) " "
     enddo
     
     !Free the lattice matrices
@@ -305,6 +292,5 @@ contains
     call ltdom_free(dom)
 
   end subroutine wannier_normalization
-  
-  
+
 end module wannier_startguess_module
