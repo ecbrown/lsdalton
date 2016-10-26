@@ -726,6 +726,10 @@ contains
     IF(esti)then       
        !select
        Nstep = njobsdoneList/N
+       IF(Nstep.EQ.1)THEN
+          WRITE(DECinfo%output,*)'Warning selecting ',N,' of ',njobsdoneList
+          WRITE(DECinfo%output,*)'Selecting the first ',N
+       ENDIF
        do i=1,N
           Atom1New(i) = atom1(1+(i-1)*Nstep)
           Atom2New(i) = atom2(1+(i-1)*Nstep)
