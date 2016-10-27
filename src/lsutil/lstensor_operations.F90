@@ -85,10 +85,10 @@ MODULE LSTENSOR_OPERATIONSMOD
        & Build_lstensor_from_full_5dim, Build_lstensor_from_full_3dim, &
        & Build_lstensor_from_full_2dim, ADD_FULL_2DIM_TO_LSTENSOR, &
        & determineODscreening, build_BatchGab, build_BatchGabK, &
-       & copy_batch_selms, BUILD_ATOMICODSCREEN,LSTAUXITEM,Build_mat_from_lst,&
+       & copy_batch_selms, BUILD_ATOMICODSCREEN,LSTAUXITEM,Build_mat_from_lst, &
        & lstensor_collect_allocinfo, lstensor_alloc_memdist,&
        & lstensor_buildatomicmat, lstensor_alloc_kac_memdist,&
-       & lstensor_family_reorder2D
+       & lstensor_family_reorder2D, getLSAOindeces
 
 CONTAINS
   !PRIMITIVE SUBROUTINES
@@ -7785,5 +7785,26 @@ subroutine build_atomicODScreen(AO1,AO2,nonscreenAB,natoms1,natoms2)
      AOTbatch(2) = AOTbatch(2) + nbat(2)
   ENDDO
 END subroutine BUILD_ATOMICODSCREEN
+
+SUBROUTINE getLSAOindeces(LSAO,n1,n2,n3,n4,sA,sB,sC,sD,batchA,batchB,batchC,batchD)
+implicit none
+TYPE(LSAOTENSOR), intent(IN) :: LSAO
+INTEGER,intent(OUT)          :: n1,n2,n3,n4,sA,sB,sC,sD
+INTEGER,intent(IN)           :: batchA,batchB,batchC,batchD
+!
+Integer :: maxBat,maxAng
+
+n1     = LSAO%nLocal(1)
+n2     = LSAO%nLocal(2)
+n3     = LSAO%nLocal(3)
+n4     = LSAO%nLocal(4)
+maxBat = LSAO%maxBat
+maxAng = LSAO%maxAng
+sA     = LSAO%startLocalOrb(1+(batchA-1)*maxAng)-1
+sB     = LSAO%startLocalOrb(1+(batchB-1)*maxAng+maxAng*maxBat)-1 
+sC     = LSAO%startLocalOrb(1+(batchC-1)*maxAng+2*maxAng*maxBat)-1 
+sD     = LSAO%startLocalOrb(1+(batchD-1)*maxAng+3*maxAng*maxBat)-1 
+
+END SUBROUTINE getLSAOindeces
 
 END MODULE LSTENSOR_OPERATIONSMOD

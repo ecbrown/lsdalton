@@ -7,6 +7,8 @@ use files
   use rspPrecond
   use rsp_util, only: util_scriptPx, get_rsp_trials_from_MO, MO_precond
   use TYPEDEFTYPE, only: LSSETTING !due to rsp_molcfg type def.
+  use excitation_IO, only: write_excitation_energies_and_vectors, &
+    &                      read_excitation_energies_and_vectors
   use response_wrapper_type_module, only: RSPSOLVERinputitem
   use lstiming
   use matrix_operations_aux, only: mat_zerohalf
@@ -89,7 +91,7 @@ contains
     molcfg%setting => setting
     molcfg%decomp => decomp
     molcfg%solver => solver
-
+    
   end subroutine init_rsp_molcfg
 
   !> \brief Initializations for solver
@@ -339,17 +341,9 @@ contains
              !call mat_print(eivecs(i),1,ndim,1,ndim,molcfg%lupri)
           enddo
           IF(.NOT.LINEQ_x)then
-             lurestart = -1
-             CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','unknown','UNFORMATTED')
-             rewind(lurestart)             
              WRITE(molcfg%lupri,*)'Write ',n_gd_or_exci,' excitation vectors to disk'
-             do i = 1,n_gd_or_exci
-                write(lurestart) int(i,kind=long), eival(i)
-                OnMaster=.TRUE.
-                call mat_write_to_disk(lurestart,eivecs(i),OnMaster)
-             enddo
+             call write_excitation_energies_and_vectors(eivecs,eival,n_gd_or_exci)
              molcfg%solver%rsp_eigenvecs = n_gd_or_exci
-             CALL LSCLOSE(lurestart,'KEEP')
           endif
           exit
        else if (exit_loop) then
@@ -465,7 +459,7 @@ contains
     type(Matrix) :: grad_x,Pgrad
     type(matrix),pointer :: Bvec_tmp(:)
     real(realk) :: norm,eivaldummy
-    integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2
+    integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2,startNB,endNB
     logical :: fileexists,OnMaster,UseExcitationVecs
     integer(kind=long) :: klong
     UseExcitationVecs = molcfg%solver%UseExcitationVecs
@@ -542,16 +536,17 @@ contains
           WRITE(molcfg%lupri,'(A,i5,A)')'Use the ',molcfg%solver%rsp_eigenvecs, &
              &' excitation vectors from the scf_rsp_eigenvecs_ao.restart file.'
           WRITE(molcfg%lupri,'(A,i5,A)')'ngd = ',ngd
-          OnMaster = .TRUE.
-          lurestart = -1
-          CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
-          rewind(lurestart)
+
           do i = 1, molcfg%solver%rsp_eigenvecs
-             read(lurestart) klong, eivaldummy
              call mat_init(Bvec_tmp(Nb_new+i),ndim,ndim)
-             call mat_read_from_disk(lurestart,Bvec_tmp(Nb_new+i),OnMaster)
           enddo
-          call LSCLOSE(lurestart,'KEEP') 
+
+          startNB = Nb_new+1
+          endNB   = Nb_new+molcfg%solver%rsp_eigenvecs
+
+          call read_excitation_energies_and_vectors(Bvec_tmp(startNB:endNB),eival(startNB:endNB),&
+     &                                              molcfg%solver%rsp_eigenvecs)
+
           Nb_new = Nb_new + molcfg%solver%rsp_eigenvecs
           ibx2 = Nb_new
        endif
@@ -618,7 +613,7 @@ contains
     logical                    :: fileexists,OnMaster
     integer                    :: j, lurestart
     integer(kind=long)         :: klong
-    real(realk)                :: eival
+    real(realk),pointer        :: eival(:)
     OnMaster = .TRUE.
     ndim = S%nrow
 
@@ -652,16 +647,10 @@ contains
        endif
        WRITE(molcfg%lupri,'(A,i5,A)')'Restart from ',molcfg%solver%rsp_restart_nexci, &
           & ' vectors from the scf_rsp_eigenvecs_ao.restart file.'
-       lurestart = -1
-       CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
-       rewind(lurestart)
-       do i = 1, molcfg%solver%rsp_restart_nexci
-          read(lurestart) klong, eival
-          call mat_read_from_disk(lurestart,Bvec_tmp(i),OnMaster)
-       enddo
-       print*,'REMOVE solutions to disk for restart molcfg%solver%rsp_restart_exci'
-       call LSCLOSE(lurestart,'DELETE') !Delete so it doesn't conflict with creation of
-    endif                               !new "scf_rsp_eigenvecs_ao.restart" after the calculation is done
+       call mem_alloc(eival,molcfg%solver%rsp_restart_nexci)
+       call read_excitation_energies_and_vectors(Bvec_tmp,eival,molcfg%solver%rsp_restart_nexci,delete=.TRUE.)
+       call mem_dealloc(eival)
+    endif
 !
 ! orthogonalize and remove linear dependent vectors
 ! Nb_new is updated inside orthonormalize

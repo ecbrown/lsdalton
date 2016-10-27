@@ -1,16 +1,30 @@
 !> @file 
 !> Contains OBJECT CONTAINING INFORMATION ABOUT THE INTEGRAL OUTPUT
 MODULE integraloutput_type
+  use ThermiteTensor_type
   use integraloutput_typetype
   use precision
   use lstensor_typetype
   use memory_handling
+  use Matrix_module, only: matrix
 
   private
   public :: nullifyIntegralOutput,initIntegralOutputDims,&
-       & initIntegralOutputPDM,initIntegralOutputDims1
+       & initIntegralOutputPDM,initIntegralOutputDims1,setIntegralOutput
+
+  INTERFACE setIntegralOutput
+    MODULE PROCEDURE setIntegralOutputMat
+  END INTERFACE setIntegralOutput
+
 
 CONTAINS
+SUBROUTINE setIntegralOutputMat(IntOut,M)
+implicit none
+TYPE(INTEGRALOUTPUT) :: IntOut
+TYPE(MATRIX)         :: M
+
+END SUBROUTINE setIntegralOutputMat
+
 SUBROUTINE nullifyIntegralOutput(IntOut)
 implicit none
 TYPE(INTEGRALOUTPUT) :: IntOut

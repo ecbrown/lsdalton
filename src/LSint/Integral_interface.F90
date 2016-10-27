@@ -23,11 +23,12 @@ MODULE IntegralInterfaceMOD
   use ls_Integral_Interface, only: ls_same_mats, ls_getintegrals, &
        & ls_freedmatfromsetting, ls_attachdmattosetting, ls_multipolemoment, &
        & ls_get_exchange_mat, ls_jengineclassicalgrad, &
-       & ls_jengine, ls_getnucscreenintegrals, setaobatch, &
+       & ls_jengine, ls_getnucscreenintegrals, &
        & ls_getscreenintegrals1,ls_setDefaultFragments, &
        & ls_get_coulomb_mat,ls_LHSSameAsRHSDmatToSetting,&
        & ls_LHSSameAsRHSDmatToSetting_deactivate,&
        & ls_get_coulomb_and_exchange_mat, ls_jengineclassicalmat
+  use ls_inputAO_mod, only: setaobatch
   use molecule_module, only: getMolecularDimensions
   use matrix_operations, only: mat_dotproduct, matrix_type, mtype_unres_dense,&
        & mat_daxpy, mat_init, mat_free, mat_write_to_disk, mat_print, mat_zero,&
@@ -79,6 +80,7 @@ MODULE IntegralInterfaceMOD
        & II_get_prop_expval,II_get_integral,II_get_integral_full,&
        & II_get_sphmom,II_carmom_to_shermom,II_get_3center_overlap,&
        & II_get_2center_eri,II_get_2center_mixed_eri,II_get_4center_eri,&
+       & II_get_hodi_eri_contract2_new, &
        & II_get_hodi_eri_4center,II_get_hodi_eri_contract1,II_get_hodi_eri_contract2,&
        & II_get_hodi_1el,II_get_hodi_1el_mat,II_get_hodi_1el_contract,II_precalc_ScreenMat, &
 #ifdef VAR_MPI
@@ -2074,6 +2076,23 @@ ELSEIF(Oper.EQ.'PSO    '.OR.(Oper.EQ.'NSTLON '.OR.Oper.EQ.'NSTNOL '))THEN
    CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
         & Operparam,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
    CALL retrieve_Output(lupri,setting,MatArray,setting%IntegralTransformGC)   
+!HACK
+ELSE IF (Oper.EQ.'DIPLEN') THEN
+   setting%scheme%do_prop = .FALSE.
+   DO i=1,nOperatorComp
+     call mat_zero(MatArray(i))
+   ENDDO
+   SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
+   SETTING%SCHEME%OD_MOM = .FALSE.
+   SETTING%SCHEME%MOM_CENTER = (/ 0E0_realk,0E0_realk,0E0_realk /)
+   SETTING%SCHEME%CMorder = 1
+   SETTING%SCHEME%CMstart = 1
+   call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nOperatorComp)
+   CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
+        & CarmomOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   CALL retrieve_Output(lupri,setting,MatArray,setting%IntegralTransformGC)
+   SETTING%SCHEME%CMorder = 0
+   SETTING%SCHEME%CMstart = 0
 ELSE
    call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nOperatorComp)
    CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
@@ -2964,6 +2983,216 @@ ENDIF
 END SUBROUTINE II_get_hodi_eri_contract1
 
 !> \brief Calculates the contraction between differentiated 4 center eri tensor in (ab|cd) and contraction matrix pair (Dac,Dbd) or (Dab,Dcd)
+!> \author S. Reine (additions by M. Ringholm)
+!> \date 2015-04-20 (additions: 2015-01-28)
+!> \param lupri Default print unit
+!> \param luerr Default error print unit
+!> \param setting Integral evalualtion settings
+!> \param results the resulting expectation values
+!> \param dmat_len_tuple number of contraction tuples
+!> \param n_contract_a number of components for each contraction tuple's LHS matrices
+!> \param n_contract_b number of components for each contraction tuple's RHS matrices
+!> \param ContractMatA the LHS contraction matrices
+!> \param ContractMatB the RHS contraction matrices
+!> \param contractA1 contraction AO index 1
+!> \param contractA2 contraction AO index 2
+!> \param contractB1 contraction AO index 1
+!> \param contractB2 contraction AO index 2
+!> \param DIM1 the dimension of orbital alpha
+!> \param DIM2 the dimension of orbital beta
+!> \param DIM3 the dimension of orbital delta
+!> \param DIM4 the dimension of orbital gamma
+!> \param DIM5 the number of differential components
+!> \param geoderiv Specifies the geoemetrical derivative order
+!> \param add Specifies if the ncontract should be added to the same output matrix (or not)
+SUBROUTINE II_get_hodi_eri_contract2_new(LUPRI,LUERR,SETTING,results, dmat_len_tuple, &
+                                     n_contract_a, n_contract_b, ContractMatA,ContractMatB,&
+     &                               contractA1,contractA2,contractB1,contractB2,&
+     &                               dim1,dim2,dim3,dim4,dim5,geoderiv,add)
+IMPLICIT NONE
+TYPE(LSSETTING)       :: SETTING
+real(realk)           :: results(:)
+INTEGER               :: dmat_len_tuple
+INTEGER               :: n_contract_a(dmat_len_tuple), n_contract_b(dmat_len_tuple)
+TYPE(Matrix)          :: ContractMatA(sum(n_contract_a)),ContractMatB(sum(n_contract_b))
+INTEGER               :: LUPRI,LUERR,ncontract,contractA1,contractA2,contractB1,contractB2,dim1,dim2,dim3,dim4,dim5
+Integer,optional      :: geoderiv
+Logical,optional      :: add
+!
+Logical               :: dogeoderiv,nofamily,doadd,contract1234,contract1324
+REAL(REALK),pointer   :: integrals(:,:,:,:,:)
+integer               :: i,j,k,l,m,n,mn,intSpec,geoOrder,n1,n2,n3,n4,nc,jj,kk,n_a,n_b,n_a_acc,n_b_acc,p
+real(realk),pointer   :: contractFullA(:,:,:),contractFullB(:,:,:)
+real(realk),parameter :: D1 = 1.0E0_realk
+
+IF (setting%IntegralTransformGC) call &
+     &lsquit('Error in II_get_hodi_eri_contract2 - IntegralTransformGC not implemented',lupri)
+
+doadd = .FALSE. !Specifices whether all contractions should combine to one matrix (or one for each contraction)
+IF (present(add)) doadd=add
+
+contract1234 = contractA1.EQ.1.AND.contractA2.EQ.2.AND.contractB1.EQ.3.AND.contractB2.EQ.4
+contract1324 = contractA1.EQ.1.AND.contractA2.EQ.3.AND.contractB1.EQ.2.AND.contractB2.EQ.4
+IF (contract1234) THEN !Coulomb-type
+  n1=dim1
+  n2=dim2
+  n3=dim3
+  n4=dim4
+ELSE IF (contract1324) THEN !Exchange type
+  n1=dim1
+  n2=dim3
+  n3=dim2
+  n4=dim4
+ELSE
+  call lsquit('Error in II_get_hodi_eri_contract2 - contraction scheme not implemented',lupri)
+ENDIF
+
+! write(*,*) 'n contract a', n_contract_a
+! write(*,*) 'n contract b', n_contract_b
+
+!Set full contraction matrices
+call mem_alloc(contractFullA,n1,n2,sum(n_contract_a))
+call mem_alloc(contractFullB,n3,n4,sum(n_contract_b))
+DO n=1,sum(n_contract_a)
+  call mat_to_full(ContractMatA(n),D1,contractFullA(:,:,n))
+ENDDO
+
+DO n=1,sum(n_contract_b)
+  call mat_to_full(ContractMatB(n),D1,contractFullB(:,:,n))
+ENDDO
+
+!Set full contraction matrices
+! nc=ncontract
+! IF (doadd) nc=1
+
+!set threshold 
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
+
+!Specify geometrical derivative order if any
+dogeoderiv = .FALSE.
+geoOrder   = 0
+IF (present(geoderiv)) THEN
+  dogeoderiv = geoderiv.NE.0
+  geoOrder   = geoderiv
+ENDIF
+
+IF (dogeoderiv) THEN
+  IF (geoderiv.GE.1) THEN
+    intSpec = GeoDerivSpec
+  ELSE
+     call lsquit('Error in II_get_hodi_eri_contract2 - only geometrical derivative integrals implemented',lupri)
+  ENDIF
+
+  IF (.NOT.setting%scheme%nofamily) CALL LSQUIT('II_get_hodi_eri_contract2 only working with .NOFAMILY keyword option',-1)
+ELSE
+  intSpec = RegularSpec
+ENDIF
+
+call initIntegralOutputDims(setting%output,dim1,dim2,dim3,dim4,dim5)
+call mem_alloc(integrals,dim1,dim2,dim3,dim4,dim5)
+call ls_dzero(integrals,dim1*dim2*dim3*dim4*dim5)
+ 
+CALL ls_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
+     &CoulombOperator,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
+
+IF(setting%IntegralTransformGC)THEN
+  call lsquit('Error in II_get_hodi_eri_contract2 - IntegralTransformGC not implemented',lupri)
+ELSE
+  CALL retrieve_Output(lupri,setting,integrals,setting%IntegralTransformGC)
+
+  
+  mn=0
+  
+  n_a_acc = 0
+  n_b_acc = 0
+  
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) 'contract full A', contractFullA
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) 'contract full B', contractFullB
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) 'integrals', integrals(:,:,:,:,1)
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+!   write(*,*) ' '
+  
+  
+  
+  DO p = 1, dmat_len_tuple
+!    write(*,*) 'dmat tuple', p
+  
+   DO n_a = 1, n_contract_a(p)
+   
+!    write(*,*) 'LHS mat', n_a + n_a_acc
+    
+    DO n_b = 1, n_contract_b(p)
+!     write(*,*) 'RHS mat', n_b + n_b_acc
+     DO m=1,dim5
+      mn=mn+1
+      IF (doadd) mn=m
+      DO l=1,n4
+       DO k=1,n3
+        DO j=1,n2
+         IF (contract1234) THEN
+           jj=j
+           kk=k
+         ELSE IF (contract1324) THEN
+           jj=k
+           kk=j
+         ENDIF
+         DO i=1,n1
+           results(mn) = results(mn) + contractFullA(jj,i,n_a + n_a_acc)* &
+                                       integrals(i,j,k,l,m)* &
+                                       contractFullB(kk,l,n_b + n_b_acc)
+         ENDDO
+        ENDDO
+       ENDDO
+      ENDDO
+!       if ((m <= 12) .AND. (n_a == 1) .AND. (n_b == 1)) then
+!       write(*,*) 'curr results at m =', m
+!       write(*,*) results
+!       write(*,*) ' '
+!       write(*,*) ' '
+!       write(*,*) ' '
+!       write(*,*) ' '
+!       write(*,*) ' '
+!       end if
+      
+     ENDDO
+    ENDDO
+    
+   ENDDO
+   n_b_acc = n_b_acc + n_contract_b(p)
+   n_a_acc = n_a_acc + n_contract_a(p)
+  ENDDO
+  call mem_dealloc(contractFullA)
+  call mem_dealloc(contractFullB)
+  call mem_dealloc(integrals)
+  
+!   write(*,*) 'TOTAL NUMBER OF ELEMENTS:', mn
+ENDIF
+
+END SUBROUTINE II_get_hodi_eri_contract2_new
+
+
+
+
+!> \brief Calculates the contraction between differentiated 4 center eri tensor in (ab|cd) and contraction matrix pair (Dac,Dbd) or (Dab,Dcd)
 !> \author S. Reine
 !> \date 2015-04-20
 !> \param lupri Default print unit
@@ -3316,6 +3545,13 @@ case ('nucel')
   Oper = NucpotOperator
 case ('overlap')
   Oper = OverlapOperator
+case ('dipole')
+  Oper = CarmomOperator
+  SETTING%SCHEME%OD_MOM = .FALSE.
+  SETTING%SCHEME%MOM_CENTER = (/ 0E0_realk,0E0_realk,0E0_realk /)
+  SETTING%SCHEME%CMorder = 1
+  SETTING%SCHEME%CMstart = 1
+  SETTING%SCHEME%CMimat  = 0
 ! intSpec = GeoDerivLHSSpec
 case ('kinetic')
   n2   = 1
@@ -3340,6 +3576,11 @@ ELSE
     setting%scheme%nofamily = nofamily
   ENDIF
 ENDIF
+select case(oneElType)
+case ('dipole')
+  SETTING%SCHEME%CMorder = 0
+  SETTING%SCHEME%CMstart = 0
+end select
 
 END SUBROUTINE II_get_hodi_1el
 
@@ -3417,6 +3658,13 @@ case ('nucel')
   Oper = NucpotOperator
 case ('overlap')
   Oper = OverlapOperator
+case ('dipole')
+  Oper = CarmomOperator
+  SETTING%SCHEME%OD_MOM = .FALSE.
+  SETTING%SCHEME%MOM_CENTER = (/ 0E0_realk,0E0_realk,0E0_realk /)
+  SETTING%SCHEME%CMorder = 1
+  SETTING%SCHEME%CMstart = 1
+  SETTING%SCHEME%CMimat  = 0
 ! intSpec = GeoDerivLHSSpec
 case ('kinetic')
   n2   = 1
@@ -3451,6 +3699,12 @@ ELSE
     setting%scheme%nofamily = nofamily
   ENDIF
 ENDIF
+
+select case(oneElType)
+case ('dipole')
+  SETTING%SCHEME%CMorder = 0
+  SETTING%SCHEME%CMstart = 0
+end select
 
 mn =0 
 DO n=1,ncontract

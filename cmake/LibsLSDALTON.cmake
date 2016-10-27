@@ -54,14 +54,14 @@ add_library(
     ${CUDA_GPU_INTERFACE_SOURCES}
     )
 
-target_link_libraries(cuda_gpu_interfaces lsutillib_precision)
+add_dependencies(cuda_gpu_interfaces lsutillib_precision)
 
 add_library(
     matrixmlib
     ${LSUTIL_MATRIXM_SOURCES}
     )
 
-target_link_libraries(matrixmlib cuda_gpu_interfaces)
+add_dependencies(matrixmlib cuda_gpu_interfaces)
 
 add_library(
     lsutillib_common1
@@ -69,56 +69,56 @@ add_library(
     ${LSUTIL_TYPE_SOURCES}
     )
 
-target_link_libraries(lsutillib_common1 matrixmlib)
+add_dependencies(lsutillib_common1 matrixmlib)
 
 add_library(
     lsutillib_common2
     ${LSUTIL_COMMON_SOURCES2}
     )
 
-target_link_libraries(lsutillib_common2 lsutillib_common1)
+add_dependencies(lsutillib_common2 lsutillib_common1)
 
 add_library(
     lsutillib_common3
     ${LSUTIL_COMMON_SOURCES3}
     )
 
-target_link_libraries(lsutillib_common3 lsutillib_common2)
+add_dependencies(lsutillib_common3 lsutillib_common2)
 
 add_library(
     lsutillib_common4
     ${LSUTIL_COMMON_SOURCES4}
     )
 
-target_link_libraries(lsutillib_common4 lsutillib_common3)
+add_dependencies(lsutillib_common4 lsutillib_common3)
 
 add_library(
     lsutillib_common5
     ${LSUTIL_COMMON_SOURCES5}
     )
 
-target_link_libraries(lsutillib_common5 lsutillib_common4)
+add_dependencies(lsutillib_common5 lsutillib_common4)
 
 add_library(
     lsutillib_common6
     ${LSUTIL_COMMON_SOURCES6}
     )
 
-target_link_libraries(lsutillib_common6 lsutillib_common5)
+add_dependencies(lsutillib_common6 lsutillib_common5)
 
 add_library(
     lsutillib_common7
     ${LSUTIL_COMMON_SOURCES7}
     )
 
-target_link_libraries(lsutillib_common7 lsutillib_common6)
+add_dependencies(lsutillib_common7 lsutillib_common6)
 
 add_library(
     lsutillib_common8
     ${LSUTIL_COMMON_SOURCES8}
     )
 
-target_link_libraries(lsutillib_common8 lsutillib_common7)
+add_dependencies(lsutillib_common8 lsutillib_common7)
 
 add_library(
     matrixolib
@@ -126,14 +126,14 @@ add_library(
     ${LSUTIL_MATRIXO_C_SOURCES}
     )
 
-target_link_libraries(matrixolib lsutillib_common8)
+add_dependencies(matrixolib lsutillib_common8)
 
 add_library(
     matrixulib
     ${LSUTIL_MATRIXU_SOURCES}
     )
 
-target_link_libraries(matrixulib matrixolib)
+add_dependencies(matrixulib matrixolib)
 
 if(ENABLE_RSP)
     set(ExternalProjectCMakeArgs
@@ -161,7 +161,7 @@ add_library(
     ${LSDALTON_FIXED_FORTRAN_SOURCES}
     )
 # Bin Gao: matrixulib needs subroutines in pdpacklib
-target_link_libraries(matrixulib pdpacklib)
+add_dependencies(matrixulib pdpacklib)
 
 
 add_library(
@@ -171,7 +171,7 @@ add_library(
 add_dependencies(lsutiltypelib_common lsutillib_common8)
 add_dependencies(lsutiltypelib_common matrixulib)
 
-target_link_libraries(lsutiltypelib_common pdpacklib)
+add_dependencies(lsutiltypelib_common pdpacklib)
 
 add_library(
     lsutillib
@@ -181,7 +181,7 @@ add_library(
 
 add_dependencies(lsutillib generate_binary_info)
 
-target_link_libraries(lsutillib lsutiltypelib_common)
+add_dependencies(lsutillib lsutiltypelib_common)
 
 add_library(
     xcfun_interface
@@ -236,16 +236,17 @@ add_library(
     ${DFTFUNC_F_SOURCES}
     )
 
-target_link_libraries(dftfunclib fmmlib)
+add_dependencies(dftfunclib fmmlib)
 
 add_library(
     lsintlib
     ${LSINT_SOURCES}
     )
 
-target_link_libraries(lsintlib dftfunclib)
+add_dependencies(lsintlib dftfunclib)
 add_dependencies(lsintlib xcfun_interface)
 add_dependencies(lsintlib pdpacklib)
+#add_dependencies(lsintlib lsutillib)
 add_dependencies(lsintlib lsutillib)
 add_dependencies(lsintlib xcfun_interface)
 
@@ -260,15 +261,15 @@ add_library(
     ${PBC_FORTRAN_SOURCES}
     )
 
-target_link_libraries(pbclib lsintlib)
+add_dependencies(pbclib lsintlib)
 
 add_library(
     wannierlib
 	 ${WANNIER_FORTRAN_SOURCES}
     )
 
-target_link_libraries(wannierlib lsintlib)
-target_link_libraries(wannierlib linearslib)
+add_dependencies(wannierlib lsintlib)
+add_dependencies(wannierlib linearslib)
 
 
 add_library(
@@ -276,21 +277,21 @@ add_library(
     ${DDYNAM_SOURCES}
     )
 
-target_link_libraries(ddynamlib lsintlib)
+add_dependencies(ddynamlib lsintlib)
 
 add_library(
     solverutillib
     ${SOLVERUTIL_SOURCES}
     )
 
-target_link_libraries(solverutillib lsintlib)
+add_dependencies(solverutillib lsintlib)
 
 add_library(
     rspsolverlib
     ${RSPSOLVER_SOURCES}
     )
 
-target_link_libraries(rspsolverlib solverutillib)
+add_dependencies(rspsolverlib solverutillib)
 
 if(ENABLE_RSP)
     set(ExternalProjectCMakeArgs
@@ -318,7 +319,7 @@ add_library(
     ${LINEARS_SOURCES}
     )
 
-target_link_libraries(linearslib rspsolverlib)
+add_dependencies(linearslib rspsolverlib)
 if(ENABLE_RSP)
 add_dependencies(linearslib ls-openrsp)
 add_dependencies(linearslib ls-matrix-defop)
@@ -331,17 +332,17 @@ if(ENABLE_DEC)
     ${DEC_SOURCES}
     )
 
-  target_link_libraries(declib lsutiltypelib_common)
-  target_link_libraries(declib lsutillib_common1)
-  target_link_libraries(declib lsutillib_common2)
-  target_link_libraries(declib lsutillib_common3)
-  target_link_libraries(declib lsutillib_common4)
-  target_link_libraries(declib lsutillib_common5)
-  target_link_libraries(declib lsutillib_common6)
-  target_link_libraries(declib lsutillib_common7)
-  target_link_libraries(declib lsutillib_common8)
-  target_link_libraries(declib lsintlib)
-  target_link_libraries(declib linearslib)
+  add_dependencies(declib lsutiltypelib_common)
+  add_dependencies(declib lsutillib_common1)
+  add_dependencies(declib lsutillib_common2)
+  add_dependencies(declib lsutillib_common3)
+  add_dependencies(declib lsutillib_common4)
+  add_dependencies(declib lsutillib_common5)
+  add_dependencies(declib lsutillib_common6)
+  add_dependencies(declib lsutillib_common7)
+  add_dependencies(declib lsutillib_common8)
+  add_dependencies(declib lsintlib)
+  add_dependencies(declib linearslib)
 endif()
 
 add_library(
@@ -349,14 +350,15 @@ add_library(
     ${RSP_PROPERTIES_SOURCES}
     )
 add_dependencies(rsp_propertieslib linearslib)
-target_link_libraries(rsp_propertieslib lsintlib)
+add_dependencies(rsp_propertieslib lsintlib)
+add_dependencies(rsp_propertieslib rspsolverlib)
 
 add_library(
     geooptlib
     ${GEOOPT_SOURCES}
     )
 
-target_link_libraries(geooptlib lsintlib)
+add_dependencies(geooptlib lsintlib)
 
 # QcMatrix
 if(ENABLE_QCMATRIX)
@@ -385,30 +387,30 @@ add_library(
     ${LSDALTONMAIN_FORTRAN_SOURCES}
     )
 
-target_link_libraries(lsdaltonmain pbclib)
-target_link_libraries(lsdaltonmain wannierlib)
-target_link_libraries(lsdaltonmain geooptlib)
-target_link_libraries(lsdaltonmain linearslib)
+add_dependencies(lsdaltonmain pbclib)
+add_dependencies(lsdaltonmain wannierlib)
+add_dependencies(lsdaltonmain geooptlib)
+add_dependencies(lsdaltonmain linearslib)
 if(ENABLE_DEC)
-  target_link_libraries(lsdaltonmain declib)
+  add_dependencies(lsdaltonmain declib)
 endif()
-target_link_libraries(lsdaltonmain ddynamlib)
-target_link_libraries(lsdaltonmain rsp_propertieslib)
-target_link_libraries(lsdaltonmain rspsolverlib)
-target_link_libraries(lsdaltonmain xcfun_interface)
+add_dependencies(lsdaltonmain ddynamlib)
+add_dependencies(lsdaltonmain rsp_propertieslib)
+add_dependencies(lsdaltonmain rspsolverlib)
+add_dependencies(lsdaltonmain xcfun_interface)
 if(ENABLE_QCMATRIX)
-    target_link_libraries(lsdaltonmain
+    add_dependencies(lsdaltonmain
                           ls_qcmatrix_wrapper
                           ${LS_QCMATRIX_LIBS})
 endif()
 if(ENABLE_OPENRSP)
-    target_link_libraries(lsdaltonmain
+    add_dependencies(lsdaltonmain
                           ls_openrsp_wrapper
                           ${OPENRSP_LIBS})
 endif()
 
 if(ENABLE_PCMSOLVER)
-    target_link_libraries(lsdaltonmain lspcm)
+    add_dependencies(lsdaltonmain lspcm)
     add_dependencies(lspcm pcmsolver)
     add_dependencies(lsdaltonmain  pcmsolver lspcm)
     add_dependencies(linearslib    pcmsolver lspcm)
@@ -476,15 +478,10 @@ if(NOT ENABLE_CHEMSHELL)
     endif()
 endif()
 
-
-
-MERGE_STATIC_LIBS(
-    lsint
-    lsintlib
-    )
-
 set(LSDALTON_LIBS)
-set(LSDALTON_LIBS ${LSDALTON_LIBS} rsp_propertieslib)
+set(LSDALTON_LIBS ${LSDALTON_LIBS}
+    lsdaltonmain
+)
 if(ENABLE_OPENRSP)
     set(LSDALTON_LIBS ${LSDALTON_LIBS} ls_openrsp_wrapper)
 endif()
@@ -495,9 +492,10 @@ if(ENABLE_PCMSOLVER)
 	set(LSDALTON_LIBS ${LSDALTON_LIBS} lspcm)
 endif()
 set(LSDALTON_LIBS ${LSDALTON_LIBS}
-    lsdaltonmain
     xcfun_interface
     geooptlib
+    wannierlib
+    rsp_propertieslib
     linearslib
     rspsolverlib
     solverutillib
@@ -508,7 +506,7 @@ endif()
 set(LSDALTON_LIBS ${LSDALTON_LIBS}
     pbclib
     ddynamlib
-    lsint
+    lsintlib
     dftfunclib
     fmmlib
     lsutillib
