@@ -281,14 +281,14 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       first_order=.FALSE.     
    ENDIF
 
-   IF(first_order)THEN 
-      !Perform Virtual canonical to Local transformation
-      VirtTrans = .TRUE. 
-   ELSE
-      !No Virtual canonical to Local transformation
-      VirtTrans = .FALSE.
-   ENDIF
-
+   !Perform Virtual pseudo-canonical to Local transformation
+   !if first order integrals are needed or if virtual partitioning is needed
+   !or if Atomic fragment - affect atomic fragment optimization
+   !otherwise skip the Virtual pseudo-canonical to Local transformation
+   VirtTrans = .FALSE.
+   IF(first_order)VirtTrans = .TRUE.
+   IF(.NOT.DECinfo%OnlyOccPart)VirtTrans = .TRUE.
+   IF(.NOT.MyFragment%PairFrag)VirtTrans = .TRUE.
    LUPRI = DECinfo%output
    CALL LSTIMER('START ',TS2,TE2,LUPRI)
    ChangedDefault = .FALSE.
