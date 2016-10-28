@@ -595,200 +595,205 @@ contains
    !> ajt feb10 For linsca, added comparison with excitation energies,
    !>           and projection
    subroutine rsp_solve_eq(mol, S0, D0, F0, sym, freq, neq, DSDp, FDSp, Dp, Fp)
-      !       in:          --------------------------------------------
-      !       out:                                                      ------
-      use RSPsolver, only: rsp_init, rsp_solver
-      use RSPsymsolver, only: rsp_sym_init, rsp_sym_solver
-      use COMPLEXSOLVER, only: rsp_complex_init, rsp_complex_solver
-      use COMPLEXSYMSOLVER, only: rsp_sym_complex_init, rsp_sym_complex_solver
-      !> mol/basis/decomp/thresh needed by integrals and solver
-      type(rsp_molcfg), intent(inout) :: mol
-      !> unperturbed overlap matrix
-      type(matrix),      intent(in) :: S0
-      !> unperturbed density matrix
-      type(matrix),      intent(in) :: D0
-      !> unperturbed Fock matrix
-      type(matrix),      intent(in) :: F0
-      !> FDSp anti:-1, symm:+1, general:0
-      integer,           intent(in) :: sym
-      !> frequency of equation
-      complex(realk),    intent(in) :: freq
-      !> number of equations
-      integer,           intent(in) :: neq
-      !> DSD-D residual (-RHS)
-      type(matrix),   intent(inout) :: DSDp(neq)
-      !> FDS-SDF residual (-RHS)
-      type(matrix),   intent(inout) :: FDSp(neq)
-      !-----------------------------------------
-      !> resulting perturbed density
-      type(matrix),   intent(inout) :: Dp(neq)
-      !> resulting perturbed Fock
-      type(matrix),   intent(inout) :: Fp(neq)
-      !-----------------------------------------
-      type(matrix)   :: DS
-      character*4    :: UNP(0)
-      integer        :: i, j
-      real(realk)    :: rhs_norm
-      type(matrix)   :: Xph(1)
-      logical, save  :: first = .true.
-      real(realk)    :: freq1(1) !duplicate but array(1)
-      ! for complex equations
-      logical, save  :: first_complex = .true.
-      real(realk)    :: gamma_saved
-      type(matrix)   :: reXph(1), imXph(1)
-      ! for resonant equations (real freq coincides with +-an excitation energy).
-      ! Excitation energies and densities are stored in solved_eqs.
-      ! Excitation and de-excitation should be projected out of the
-      ! right-hand-sides, and de-/excitation vectors should be passed to the solver
-      integer,pointer       :: iexci(:)     !indices in solved_eqs
-      type(matrix),   allocatable :: Vexci(:)     !resonant excitation vector(s)
-      complex(realk), allocatable :: tsmom(:,:,:) !transition moments
+     !       in:          --------------------------------------------
+     !       out:                                                      ------
+     use RSPsolver, only: rsp_init, rsp_solver
+     use RSPsymsolver, only: rsp_sym_init, rsp_sym_solver
+     use COMPLEXSOLVER, only: rsp_complex_init, rsp_complex_solver
+     use COMPLEXSYMSOLVER, only: rsp_sym_complex_init, rsp_sym_complex_solver
+     !> mol/basis/decomp/thresh needed by integrals and solver
+     type(rsp_molcfg), intent(inout) :: mol
+     !> unperturbed overlap matrix
+     type(matrix),      intent(in) :: S0
+     !> unperturbed density matrix
+     type(matrix),      intent(in) :: D0
+     !> unperturbed Fock matrix
+     type(matrix),      intent(in) :: F0
+     !> FDSp anti:-1, symm:+1, general:0
+     integer,           intent(in) :: sym
+     !> frequency of equation
+     complex(realk),    intent(in) :: freq
+     !> number of equations
+     integer,           intent(in) :: neq
+     !> DSD-D residual (-RHS)
+     type(matrix),   intent(inout) :: DSDp(neq)
+     !> FDS-SDF residual (-RHS)
+     type(matrix),   intent(inout) :: FDSp(neq)
+     !-----------------------------------------
+     !> resulting perturbed density
+     type(matrix),   intent(inout) :: Dp(neq)
+     !> resulting perturbed Fock
+     type(matrix),   intent(inout) :: Fp(neq)
+     !-----------------------------------------
+     type(matrix)   :: DS
+     character*4    :: UNP(0)
+     integer        :: i, j
+     real(realk)    :: rhs_norm
+     type(matrix)   :: Xph(1)
+     logical, save  :: first = .true.
+     real(realk)    :: freq1(1) !duplicate but array(1)
+     ! for complex equations
+     logical, save  :: first_complex = .true.
+     real(realk)    :: gamma_saved
+     type(matrix)   :: reXph(1), imXph(1)
+     ! for resonant equations (real freq coincides with +-an excitation energy).
+     ! Excitation energies and densities are stored in solved_eqs.
+     ! Excitation and de-excitation should be projected out of the
+     ! right-hand-sides, and de-/excitation vectors should be passed to the solver
+     integer,pointer       :: iexci(:)     !indices in solved_eqs
+     type(matrix),   allocatable :: Vexci(:)     !resonant excitation vector(s)
+     complex(realk), allocatable :: tsmom(:,:,:) !transition moments
 
-      ! KK fix
-      nullify(iexci)
-      ! ajt Since we are called from pert_dens only, this check is not really needed...
-      if (sym /= -1 .and. sym /= 0 .and. sym /= +1) &
-         call lsquit("rsp_solve_eq error: Argument 'sym' is not -1, 0 or 1",mol%lupri)
-      ! prepare the right-hand-sides
-      DS = D0*S0
-      call scf_eq_prep_rhs(mol, D0, DS, sym, neq, FDSp, DSDp, Fp, Dp)
-      ! check whether the frequency is resonant (+-excitation energy)
-      call scf_eq_find_resonances(mol, freq, iexci)
-      ! if resonant, project away the resonant component form FDSp,
-      ! while storing the +freq and -freq transition moments in tsmom
-      if (associated(iexci)) then
-         allocate(Vexci(size(iexci)))
-         allocate(tsmom(2, neq, size(iexci)))
-         do i=1, size(iexci)
-            call proj_resonant_rhs(S0, DS, sym, freq, neq,           &
-                                   rsp_eq_sol(iexci(i))%fld(1)%freq, &
-                                   rsp_eq_sol(iexci(i))%D,           &
-                                   FDSp, Fp, Vexci(i), tsmom(:,:,i))
-         end do
-      end if
-      ! call solver
-      do i=1, neq
-         rhs_norm = norm(FDSp(i))
-         ! in case norm defined differently, be slightly more conservative than solver (/10)
-         print *, 'before response solver: norm(RHS) = ', rhs_norm
-         if (rhs_norm < mol%solver%rsp_thresh / 10) then
-            print *, '=> skipping this equation'
-            Xph(1) = 0E0_realk * S0
-         else if (FDSp(i)%complex .or. abs(mol%solver%rsp_gamma) > 1e-20 &
-                 & .or. abs(aimag(freq)) > 1e-20 ) then
-            !on the first run, initialize the solvers
-            if (first_complex) then
+     ! KK fix
+     nullify(iexci)
+     ! ajt Since we are called from pert_dens only, this check is not really needed...
+     if (sym /= -1 .and. sym /= 0 .and. sym /= +1) &
+          call lsquit("rsp_solve_eq error: Argument 'sym' is not -1, 0 or 1",mol%lupri)
+     ! prepare the right-hand-sides
+     DS = D0*S0
+     call scf_eq_prep_rhs(mol, D0, DS, sym, neq, FDSp, DSDp, Fp, Dp)
+     ! check whether the frequency is resonant (+-excitation energy)
+     call scf_eq_find_resonances(mol, freq, iexci)
+     ! if resonant, project away the resonant component form FDSp,
+     ! while storing the +freq and -freq transition moments in tsmom
+     if (associated(iexci)) then
+        allocate(Vexci(size(iexci)))
+        allocate(tsmom(2, neq, size(iexci)))
+        do i=1, size(iexci)
+           call proj_resonant_rhs(S0, DS, sym, freq, neq,           &
+                rsp_eq_sol(iexci(i))%fld(1)%freq, &
+                rsp_eq_sol(iexci(i))%D,           &
+                FDSp, Fp, Vexci(i), tsmom(:,:,i))
+        end do
+     end if
+     ! call solver
+     do i=1, neq
+        rhs_norm = norm(FDSp(i))
+        ! in case norm defined differently, be slightly more conservative than solver (/10)
+        print *, 'before response solver: norm(RHS) = ', rhs_norm
+        if (rhs_norm < mol%solver%rsp_thresh / 10) then
+           print *, '=> skipping this equation'
+           Xph(1) = 0E0_realk * S0
+        else if (FDSp(i)%complex .or. abs(mol%solver%rsp_gamma) > 1e-20 &
+             & .or. abs(aimag(freq)) > 1e-20 ) then
+           !on the first run, initialize the solvers
+           !NO always initialise the solvers 
+           if (first_complex) then
               if (mol%solver%rsp_stdnew) then
-               call rsp_sym_init(2, 2, 2, 1, 2)
+                 call rsp_sym_init(2, 2, 2, 1, 2)
               endif
               if (mol%solver%rsp_cmplxnew .or. mol%solver%rsp_cpp) then
-               call rsp_sym_complex_init(1, 1, 1, 1, 1)
+                 call rsp_sym_complex_init(1, 1, 1, 1, 1)
               endif
-               IF(mol%solver%UseExcitationVecs)then
-                call rsp_init(2, 2, 2, 1, 2+mol%solver%rsp_eigenvecs)
-               ELSE
-                call rsp_init(2, 2, 2, 1, 2)
-               ENDIF
-                call rsp_complex_init(1, 1, 1, 1, 1)
-               first = .false.
-               first_complex = .false.
-            end if
-            ! if -RHS FDSp isn't complex, add a zero complex matrix to it
-            if (.not.FDSp(i)%complex) &
-               FDSp(i) = FDSp(i) + (0E0_realk,1E0_realk)*(0*FDSp(i))
-            !configure the frequency and damping factor
-            freq1(1) = real(freq)
-            gamma_saved = mol%solver%rsp_gamma !save, for restore after solver
-            mol%solver%rsp_gamma = mol%solver%rsp_gamma + aimag(freq)
-            ! the solver currently doesn't seem to work with zero gamma
-            if (abs(mol%solver%rsp_gamma) < 1d-6) &
-               mol%solver%rsp_gamma = 2d-6
-            ! allocate the solution matrix Xph (Xp/2)
-            Xph(1) = 0*FDSp(i)
-            call mat_ensure_alloc(Xph(1), only_alloc=.true.)
-            !create aliases for the real and imaginary parts of FDSp and Xph
-            reXph(:) = (/mat_get_part(Xph(1), imag=.false.)/)
-            imXph(:) = (/mat_get_part(Xph(1), imag=.true. )/)
-            ! solve for the real and imaginary part of the FDSp simlultaneously
-            if (mol%solver%rsp_cmplxnew .or. mol%solver%rsp_cpp) then
-               call rsp_sym_complex_solver(mol, F0, D0, S0, 1,          &
-                               (/mat_get_part(FDSp(i), imag=.false.)/), &
-                               freq1, 1, reXph(:), imXph(:), .true.,    &
-                               gdi=(/mat_get_part(FDSp(i), imag=.true.)/))
-            else
-               call rsp_complex_solver(mol, F0, D0, S0, 1,               &
-                               (/mat_get_part(FDSp(i), imag=.false.)/),  &
-                               freq1, 1, reXph(1:1), imXph(1:1), .true., &
-                               gdi=(/mat_get_part(FDSp(i), imag=.true.)/))
-            endif 
-            !clear re and im aliases of FDSp and Xph
-            reXph = 0
-            imXph = 0
-            !restore gamma to avoid breaking other code
-            mol%solver%rsp_gamma = gamma_saved
-         else
-            if (first) then
+              IF(mol%solver%UseExcitationVecs)then
+                 call rsp_init(2, 2, 2, 1, 2+mol%solver%rsp_eigenvecs)
+              ELSE
+                 call rsp_init(2, 2, 2, 1, 2)
+              ENDIF
+              call rsp_complex_init(1, 1, 1, 1, 1)
+              first = .false.
+              first_complex = .false.
+           end if
+           ! if -RHS FDSp isn't complex, add a zero complex matrix to it
+           if (.not.FDSp(i)%complex) &
+                FDSp(i) = FDSp(i) + (0E0_realk,1E0_realk)*(0*FDSp(i))
+           !configure the frequency and damping factor
+           freq1(1) = real(freq)
+           gamma_saved = mol%solver%rsp_gamma !save, for restore after solver
+           mol%solver%rsp_gamma = mol%solver%rsp_gamma + aimag(freq)
+           ! the solver currently doesn't seem to work with zero gamma
+           if (abs(mol%solver%rsp_gamma) < 1d-6) &
+                mol%solver%rsp_gamma = 2d-6
+           ! allocate the solution matrix Xph (Xp/2)
+           Xph(1) = 0*FDSp(i)
+           call mat_ensure_alloc(Xph(1), only_alloc=.true.)
+           !create aliases for the real and imaginary parts of FDSp and Xph
+           reXph(:) = (/mat_get_part(Xph(1), imag=.false.)/)
+           imXph(:) = (/mat_get_part(Xph(1), imag=.true. )/)
+           ! solve for the real and imaginary part of the FDSp simlultaneously
+           if (mol%solver%rsp_cmplxnew .or. mol%solver%rsp_cpp) then
+              call rsp_sym_complex_solver(mol, F0, D0, S0, 1,          &
+                   (/mat_get_part(FDSp(i), imag=.false.)/), &
+                   freq1, 1, reXph(:), imXph(:), .true.,    &
+                   gdi=(/mat_get_part(FDSp(i), imag=.true.)/))
+           else
+              call rsp_complex_solver(mol, F0, D0, S0, 1,               &
+                   (/mat_get_part(FDSp(i), imag=.false.)/),  &
+                   freq1, 1, reXph(1:1), imXph(1:1), .true., &
+                   gdi=(/mat_get_part(FDSp(i), imag=.true.)/))
+           endif
+           !clear re and im aliases of FDSp and Xph
+           reXph = 0
+           imXph = 0
+           !restore gamma to avoid breaking other code
+           mol%solver%rsp_gamma = gamma_saved
+        else
+           if (first) then
               if ((mol%solver%rsp_stdnew) .and. (abs(real(freq)) .gt.  1E-6_realk)) then
-               call rsp_sym_init(1, 1, 1, 1, 1)
+                 call rsp_sym_init(1, 1, 1, 1, 1)
               endif
-            !to be fixed when new solver contains projections
-               call rsp_init(1, 1, 1, 1, 1)
-               first = .false.
-            end if
-            freq1(1) = real(freq)
-            Xph(1) = 0*Dp(i)
-            call mat_ensure_alloc(Xph(1))
-            ! if non-resonant, no excitation vectors to pass
-            if (.not.associated(iexci)) then
-               if (mol%solver%rsp_stdnew) then
-                  if (abs(real(freq)) .gt.  1E-6_realk) then
-                     call rsp_sym_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
-                                               freq1(1:1), Xph(1))
-                  else
-                     call rsp_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
-                                     freq1(1:1), Xph(1))
-                  endif
-               else
-               call rsp_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
-                               freq1(1:1), Xph(1))
-               endif
-            else !if resonant, pass excitation vectors Vexci
-               call rsp_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
-                               freq1(1:1), Xph(1), Xproject=Vexci)
-            end if
-         end if
-         ! if (anti-)symmetric Dp (static with anti-/symmetric FDSp,DSDp),
-         ! make sure Dp it comes out completely symmetric
-         if (sym /= 0 .and. freq==0 .and. .not.mol%solver%rsp_complex) then
-            Dp(i) = 1/2E0_realk * Dp(i) + 2E0_realk * DS*Xph(1)
-            Dp(i) = Dp(i) - 1E0_realk*sym * trans(Dp(i))
-         else
-            Dp(i) = Dp(i) + 2E0_realk * (DS*Xph(1) - Xph(1)*trans(DS))
-         end if
-         Xph(1) = 0
-         FDSp(i) = 0
-      end do
-      ! if this is a projected resonant equation, add contribution from
-      ! the opposite (de-)excitation (then deallocate)
-      if (associated(iexci)) then
-         Vexci(:) = 0 !free excitation vectors
-         deallocate(Vexci)
-         deallocate(iexci)
-         deallocate(tsmom)
-      end if
-      DS = 0
-      ! add last contribution G(Dp) to Fp
-      call rsp_twoint(mol, UNP, (/D0, Dp/), (/neq/), Fp)
+              !to be fixed when new solver contains projections
+              call rsp_init(1, 1, 1, 1, 1)
+              first = .false.
+           end if
+           freq1(1) = real(freq)
+           Xph(1) = 0*Dp(i)
+           call mat_ensure_alloc(Xph(1))
+           ! if non-resonant, no excitation vectors to pass
+           if (.not.associated(iexci)) then
+              if (mol%solver%rsp_stdnew) then
+                 if (abs(real(freq)) .gt.  1E-6_realk) then
+                    call rsp_sym_init(1, 1, 1, 1, 1)
+                    call rsp_sym_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
+                         freq1(1:1), Xph(1))
+                 else
+                    call rsp_init(1, 1, 1, 1, 1)                     
+                    call rsp_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
+                         freq1(1:1), Xph(1))
+                 endif
+              else
+                 call rsp_init(1, 1, 1, 1, 1)                     
+                 call rsp_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
+                      freq1(1:1), Xph(1))
+              endif
+           else !if resonant, pass excitation vectors Vexci
+              call rsp_init(1, 1, 1, 1, 1)                     
+              call rsp_solver(mol, D0, S0, F0, .true., 1, FDSp(i:i), &
+                   freq1(1:1), Xph(1), Xproject=Vexci)
+           end if
+        end if
+        ! if (anti-)symmetric Dp (static with anti-/symmetric FDSp,DSDp),
+        ! make sure Dp it comes out completely symmetric
+        if (sym /= 0 .and. freq==0 .and. .not.mol%solver%rsp_complex) then
+           Dp(i) = 1/2E0_realk * Dp(i) + 2E0_realk * DS*Xph(1)
+           Dp(i) = Dp(i) - 1E0_realk*sym * trans(Dp(i))
+        else
+           Dp(i) = Dp(i) + 2E0_realk * (DS*Xph(1) - Xph(1)*trans(DS))
+        end if
+        Xph(1) = 0
+        FDSp(i) = 0
+     end do
+     ! if this is a projected resonant equation, add contribution from
+     ! the opposite (de-)excitation (then deallocate)
+     if (associated(iexci)) then
+        Vexci(:) = 0 !free excitation vectors
+        deallocate(Vexci)
+        deallocate(iexci)
+        deallocate(tsmom)
+     end if
+     DS = 0
+     ! add last contribution G(Dp) to Fp
+     call rsp_twoint(mol, UNP, (/D0, Dp/), (/neq/), Fp)
 #ifdef SYS_AIX
-      !ajt Xlf for some reason does copy-in-copy-out of Dp and Fp, which will
-      !    offset type(matrix)%init_self_ptr, resulting in memory-leak.
-      !    So nullify here, and re-associate after return to pert_dens
-      do i = 1,neq
-         nullify(Dp(i)%init_self_ptr)
-         nullify(Fp(i)%init_self_ptr)
-      end do
+     !ajt Xlf for some reason does copy-in-copy-out of Dp and Fp, which will
+     !    offset type(matrix)%init_self_ptr, resulting in memory-leak.
+     !    So nullify here, and re-associate after return to pert_dens
+     do i = 1,neq
+        nullify(Dp(i)%init_self_ptr)
+        nullify(Fp(i)%init_self_ptr)
+     end do
 #endif
-   end subroutine
+   end subroutine rsp_solve_eq
 
 
    !> Private subroutine for preparing right-hand-sides before calling the solver
