@@ -289,6 +289,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(first_order)VirtTrans = .TRUE.
    IF(.NOT.DECinfo%OnlyOccPart)VirtTrans = .TRUE.
    IF(.NOT.MyFragment%PairFrag)VirtTrans = .TRUE.
+   IF(DECinfo%PL.GT.2)THEN
+      IF(.NOT.VirtTrans)WRITE(DECinfo%output,*)'Virtual pseudo-canonical to Local transformation deactivated'
+   ENDIF
    LUPRI = DECinfo%output
    CALL LSTIMER('START ',TS2,TE2,LUPRI)
    ChangedDefault = .FALSE.
@@ -1158,8 +1161,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                 N = noccOut   !columns of Output Matrix
                 K = nvirt     !summation dimension
                 if(UseGPU1)THEN
-                 call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO:offsetO2),M,&
-                      & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+                 call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO:offsetO2),&
+                      & M,int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                 else
                  call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO),M)
                 endif
@@ -1178,19 +1181,19 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             N = noccOut          !columns of Output Matrix
             K = nocc             !summation dimension
             IF(DECinfo%DECNP)THEN
-               if(UseGPU1)THEN
-                  call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccT,K,0.0E0_realk,toccBdiag(offsetV:offsetV2),M,&
-                       & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)                  
-               else
-                  call dgemm('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccT,K,0.0E0_realk,toccBdiag(offsetV),M)
-               endif
+             if(UseGPU1)THEN
+              call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccT,K,0.0E0_realk,toccBdiag(offsetV:offsetV2),M,&
+                   & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)                  
+             else
+              call dgemm('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccT,K,0.0E0_realk,toccBdiag(offsetV),M)
+             endif
             ELSE
-               if(UseGPU1)THEN
-                  call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccEOST,K,0.0E0_realk,toccBdiag(offsetV:offsetV2),M,&
-                       & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-               else
-                  call dgemm('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccEOST,K,0.0E0_realk,toccBdiag(offsetV),M)
-               endif
+             if(UseGPU1)THEN
+              call ls_dgemm_acc('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccEOST,K,0.0E0_realk,toccBdiag(offsetV:offsetV2),&
+                   & M,int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+             else
+              call dgemm('N','N',M,N,K,1.0E0_realk,toccAlocilocJ,M,UoccEOST,K,0.0E0_realk,toccBdiag(offsetV),M)
+             endif
             ENDIF
          ENDDO
          !$acc exit data delete(toccAI,toccAiloc,toccAlocilocJ) if(UseGPU1)
@@ -1484,15 +1487,15 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   K = nvirt                  !summation dimension
                   IF(DECinfo%DECNP)THEN
                      IF(UseGPU1)THEN
-                      call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),M,&
-                           & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+                      call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),&
+                           & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                      ELSE
                       call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
                      ENDIF
                   ELSE
                      IF(UseGPU1)THEN
-                      call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),M,&
-                           & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+                      call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),&
+                           & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                      ELSE
                       call dgemm('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
                      ENDIF
@@ -2057,8 +2060,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             K = nvirt      !summation dimension
             !Calpha3(NBA,nvirtEOS,nocc) = Calpha2(NBA,nvirt,nocc)*UvirtEOST(nvirt,nvirtEOS)
             IF(UseGPU)THEN
-              call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3:offsetO4),M,&
-                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+              call ls_dgemm_acc('N','N',M,N,K,1.0E0_8,Calpha2(offsetO:offsetO2),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3:offsetO4),&
+                   & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
             ELSE
                call DGEMM('N','N',M,N,K,1.0E0_8,Calpha2(offsetO),M,UvirtEOST,K,0.0E0_8,Calpha3(offsetO3),M)
             ENDIF
@@ -2505,6 +2508,9 @@ subroutine SOSRIMP2_energy(MyFragment)
    IF(first_order)VirtTrans = .TRUE.
    IF(.NOT.DECinfo%OnlyOccPart)VirtTrans = .TRUE.
    IF(.NOT.MyFragment%PairFrag)VirtTrans = .TRUE.
+   IF(DECinfo%PL.GT.2)THEN
+      IF(.NOT.VirtTrans)WRITE(DECinfo%output,*)'SOSRIMP2: Virtual pseudo-canonical to Local transformation deactivated'
+   ENDIF
    LUPRI = DECinfo%output
    CALL LSTIMER('START ',TS2,TE2,LUPRI)
    ChangedDefault = .FALSE.
@@ -5113,7 +5119,7 @@ subroutine PerformAuxReduction(MyFragment)
    fc =.false.
    first_order = .FALSE.
    VirtTrans = .FALSE.
-   
+
    call getMolecularDimensions(MyFragment%mylsitem%SETTING%MOLECULE(1)%p,nAtomsAux,nBasis2,nBasisAux)
    if(natoms.NE.natomsAux)call lsquit('Error in RIMP2 natoms dim mismatch',-1)
 
@@ -5668,9 +5674,9 @@ subroutine BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctm
               IF(UseGPU)THEN
                  offsetOA2=offsetOA+NBA-1
                  call LS_DSCAL_ACC(NBA,TauVirt(ADIAG,l),&
-                      & Ctmp2(offsetO:offsetO2),1,async_id,cublas_handle) 
+                      & Ctmp2(offsetOA:offsetOA2),1,async_id,cublas_handle) 
               ELSE
-                 call DSCAL(NBA,TauVirt(ADIAG,l),Ctmp2(offsetO)) 
+                 call DSCAL(NBA,TauVirt(ADIAG,l),Ctmp2(offsetOA),1) 
               ENDIF
            enddo
         enddo
