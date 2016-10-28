@@ -1152,23 +1152,23 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                ENDIF
  
                IF(VirtTrans)THEN
-                  !Transform first virtual index (ADIAG,ILOC) => (ALOC,ILOC)
-                  !Build toccAlocilocJ(nvirt,noccOut,nocc)
-                  M = nvirt     !rows of Output Matrix
-                  N = noccOut   !columns of Output Matrix
-                  K = nvirt     !summation dimension
-                  if(UseGPU1)THEN
-                     call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO:offsetO2),M,&
-                          & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
-                  else
-                     call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO),M)
-                  endif
+                !Transform first virtual index (ADIAG,ILOC) => (ALOC,ILOC)
+                !Build toccAlocilocJ(nvirt,noccOut,nocc)
+                M = nvirt     !rows of Output Matrix
+                N = noccOut   !columns of Output Matrix
+                K = nvirt     !summation dimension
+                if(UseGPU1)THEN
+                 call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO:offsetO2),M,&
+                      & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
+                else
+                 call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlocilocJ(offsetO),M)
+                endif
                ELSE
-                  if(UseGPU1)THEN
-                     call ls_dcopy_acc(nvirt*noccOut,toccAiloc,1,toccAlocilocJ(offsetO:offsetO2),1,async_id,cublas_handle)
-                  else
-                     call dcopy(nvirt*noccOut,toccAiloc,1,toccAlocilocJ(offsetO),1) 
-                  endif
+                if(UseGPU1)THEN
+                 call ls_dcopy_acc(nvirt*noccOut,toccAiloc,1,toccAlocilocJ(offsetO:offsetO2),1,async_id,cublas_handle)
+                else
+                 call dcopy(nvirt*noccOut,toccAiloc,1,toccAlocilocJ(offsetO),1) 
+                endif
                ENDIF
             ENDDO
             !toccAilocJ is now complete and we can transform J to jloc
