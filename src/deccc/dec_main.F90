@@ -770,7 +770,12 @@ contains
         DECinfo%full_molecular_cc = .true.
         DECinfo%do_lofex = .false.
         DECinfo%use_singles=.true. 
-        DECinfo%ccmodel = MODEL_CCS
+        if (DECinfo%lofex%cc2_hack) then
+           ! get CC2 NTOs instead of CCS
+           DECinfo%ccmodel = MODEL_RICC2
+        else
+           DECinfo%ccmodel = MODEL_CCS
+        end if
         DECinfo%ccmultipliers = .false.
         if (.not. DECinfo%lofex%add_ccs_contrib) DECinfo%ccresp%spectrum = .false.
         DECinfo%ccresp%save_vectors = .false.
