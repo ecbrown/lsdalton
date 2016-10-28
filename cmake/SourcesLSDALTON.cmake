@@ -52,6 +52,7 @@ set(LSUTIL_TYPE_SOURCES
     )
 #These are allowed to depend on the above files
 set(LSUTIL_COMMON_SOURCES2
+    src/lsutil/ThermiteTensorType.F90
     src/lsutil/IntegralOutputType.F90
     src/lsutil/lstensorType.F90
     )
@@ -134,11 +135,13 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/dft_operations.F90
     src/lsutil/dftMem.F90
     src/lsutil/Basisinfo_operations.F90
+    src/lsutil/ls_shell.F90
     src/lsutil/IntegralOutput_operations.F90
     src/lsutil/lsutil_scalapack.F90
     src/lsutil/TYPE-OP.F90
     src/lsutil/GCtrans.F90
     src/lsutil/Build_AOBATCH.F90
+    src/lsutil/excit_IO.F90
     )
 set(LSUTILLIB_SOURCES
     src/lsutil/lowdin.F90
@@ -459,6 +462,8 @@ set(LSINT_SOURCES
     src/LSint/ThermiteMem.F90
     src/LSint/dalton-input.F90
     src/LSint/linsolv_df.F90
+    src/LSint/ls_BuildInputAO.F90
+    src/LSint/ThermiteTensor.F90
     src/LSint/ls_IntegralInterface.F90
     src/LSint/pari.F90
     src/LSint/lsmpi.F90

@@ -691,12 +691,12 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                                 ls%setting,                     &
                                 config%decomp,                  &
                                 config%response%rspsolverinput, &
-                                config%ls_openrsp_cfg,          &
+                                config%ls_openrsp_input,        &
 !FIXME: unrestricted??
                                 F(1),                           &
                                 D(1),                           &
                                 S)
-            call ls_openrsp_finalize(config%ls_openrsp_cfg)
+            call ls_openrsp_finalize(config%ls_openrsp_input)
             config%do_openrsp = .false.
         end if
 #endif

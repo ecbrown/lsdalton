@@ -255,7 +255,7 @@ SUBROUTINE read_dalton_input(LUPRI,config)
 ! READ THE INPUT FOR THE INTEGRAL 
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: ls_openrsp_init, &
-                              ls_openrsp_input
+                              ls_openrsp_read
 #endif
 use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
 
@@ -860,10 +860,14 @@ DO
    if (WORD=='**OPENRSP') then
        config%do_openrsp = .true.
        ! initializes the OpenRSP interface
-       call ls_openrsp_init(config%ls_openrsp_cfg)
+       call ls_openrsp_init(config%ls_openrsp_input)
        ! processes input
        READWORD = .true.
-       call ls_openrsp_input(config%ls_openrsp_cfg, LUCMD, LUPRI, READWORD, WORD)
+       call ls_openrsp_read(config%ls_openrsp_input, &
+                            LUCMD,                   &
+                            LUPRI,                   &
+                            READWORD,                &
+                            WORD)
    end if
 #endif
 

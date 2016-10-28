@@ -1,5 +1,6 @@
-!> \brief a backend matrix module for QcMatrix library, which will invoke
-!>        the type(Matrixp) module of LSDALTON
+!> @file
+!> A backend matrix module for QcMatrix library, which will invoke the
+!> type(Matrixp) module of LSDALTON
 !> \author Bin Gao
 !> \date 2015-02-20
 module qcmatrix_backend
