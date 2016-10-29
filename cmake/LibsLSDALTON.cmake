@@ -482,24 +482,26 @@ set(LSDALTON_LIBS)
 set(LSDALTON_LIBS ${LSDALTON_LIBS}
     lsdaltonmain
 )
-if(ENABLE_OPENRSP)
-    set(LSDALTON_LIBS ${LSDALTON_LIBS} ls_openrsp_wrapper)
-endif()
-if(ENABLE_QCMATRIX)
-    set(LSDALTON_LIBS ${LSDALTON_LIBS} ls_qcmatrix_wrapper)
-endif()
-if(ENABLE_PCMSOLVER)
-	set(LSDALTON_LIBS ${LSDALTON_LIBS} lspcm)
-endif()
 set(LSDALTON_LIBS ${LSDALTON_LIBS}
     xcfun_interface
     geooptlib
     wannierlib
     rsp_propertieslib
     linearslib
+    )
+if(ENABLE_OPENRSP)
+    set(LSDALTON_LIBS ${LSDALTON_LIBS} ls_openrsp_wrapper)
+endif()
+if(ENABLE_QCMATRIX)
+    set(LSDALTON_LIBS ${LSDALTON_LIBS} ls_qcmatrix_wrapper)
+endif()
+set(LSDALTON_LIBS ${LSDALTON_LIBS}
     rspsolverlib
     solverutillib
     )
+if(ENABLE_PCMSOLVER)
+	set(LSDALTON_LIBS ${LSDALTON_LIBS} lspcm)
+endif()
 if(ENABLE_DEC)
   set(LSDALTON_LIBS ${LSDALTON_LIBS} declib)
 endif()
