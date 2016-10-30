@@ -2070,16 +2070,16 @@ contains
      real(realk), pointer :: lowdin_charge(:,:), ShalfC(:,:)
      real(realk) :: tpr
 
-     integer :: no, nv, nx, nb, i, j, ista, iend, natoms, tmp
+     integer :: no, nv, nm, nb, i, j, ista, iend, natoms, tmp
 
      no = MyMolecule%nocc
      nv = MyMolecule%nvirt
-     nx = MyMolecule%nMO
+     nm = MyMolecule%nMO
      nb = MyMolecule%nbasis
      natoms = mymolecule%natoms
 
      call mem_alloc(lowdin_charge,natoms,2)
-     call mem_alloc(ShalfC,nb,nx)
+     call mem_alloc(ShalfC,nb,nm)
 
      ! Get Lowdin matrix S^{1/2} C
      call Get_matrix_for_lowdin_analysisFull(MyMolecule,lsit,ShalfC)
@@ -2101,16 +2101,16 @@ contains
 
 
      ! get distance table between MOs and atoms
-     call mem_alloc(dist_atom_orb,natoms,nx)
+     call mem_alloc(dist_atom_orb,natoms,nm)
      call general_distance_table(natoms,no,MyMolecule%AtomCenters, &
         & MyMolecule%carmomocc,dist_atom_orb(:,1:no))
      call general_distance_table(natoms,nv,MyMolecule%AtomCenters, &
-        & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nx))
+        & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nm))
 
       
      if (present(list)) then
         list = huge(0.0E0_realk)
-        do i=1,nx
+        do i=1,nm
            do j=1,natoms
               track_list(i) = i
 
@@ -2123,29 +2123,29 @@ contains
                  & dist_atom_orb(j,i)/lowdin_charge(j,2))
            end do
         end do
-        call real_inv_sort_with_tracking(list, track_list, nx)
+        call real_inv_sort_with_tracking(list, track_list, nm)
 
         ! invert track list small --> large
-        do i=1,nx/2
+        do i=1,nm/2
            tmp = track_list(i)
-           track_list(i) = track_list(nx-i+1)
-           track_list(nx-i+1) = tmp
+           track_list(i) = track_list(nm-i+1)
+           track_list(nm-i+1) = tmp
 
            tpr = list(i)
-           list(i) = list(nx-i+1)
-           list(nx-i+1) = tpr
+           list(i) = list(nm-i+1)
+           list(nm-i+1) = tpr
         end do
 
         ! print list
         print *, "orbital list"
-        do i=1,nx
+        do i=1,nm
            print *, "orbital ",list(i)
         end do
 
      else
-        call mem_alloc(list_to_sort,nx)
+        call mem_alloc(list_to_sort,nm)
         list_to_sort = huge(0.0E0_realk)
-        do i=1,nx
+        do i=1,nm
            do j=1,natoms
               track_list(i) = i
 
@@ -2158,14 +2158,14 @@ contains
                  & dist_atom_orb(j,i)/lowdin_charge(j,2))
            end do
         end do
-        call real_inv_sort_with_tracking(list_to_sort, track_list, nx)
+        call real_inv_sort_with_tracking(list_to_sort, track_list, nm)
         call mem_dealloc(list_to_sort)
 
         ! invert track list small --> large
-        do i=1,nx/2
+        do i=1,nm/2
            tmp = track_list(i)
-           track_list(i) = track_list(nx-i+1)
-           track_list(nx-i+1) = tmp
+           track_list(i) = track_list(nm-i+1)
+           track_list(nm-i+1) = tmp
         end do
 
      end if

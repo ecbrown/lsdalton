@@ -4745,6 +4745,11 @@ end subroutine AddF12CcouplingCorrection
      case(5,6)
         ! do nothing here, we are not relying on a list but on the atomic extent
 
+     case(7)
+        ! Use NTO eigenvalues as list
+        if (.not. DECinfo%lofex%cc2_hack) call lsquit("ERROR(lofex_fragment_driver): inconsitency")
+        call get_lofex_cc2_hack_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
+
      case default
         call lsquit("ERROR(lofex_fragment_driver): lofex_list not defined",output)
      end select

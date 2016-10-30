@@ -31,6 +31,7 @@ module lofex_tools
    ! DEC DEPENDENCIES (within deccc directory) 
    ! *****************************************
    use dec_fragment_utils
+   use dec_tools_module
 
    public :: setup_lofex_data
    public :: free_lofex_data
@@ -49,6 +50,7 @@ module lofex_tools
    public :: lofex_write_singles_amplitudes
    public :: lofex_driver_mpi
    public :: lofex_setup_ccs_full_strength
+   public :: get_lofex_cc2_hack_list
 
    private
 
@@ -1009,6 +1011,79 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
    write(output,*) "LOFEX: CC2 hack NTOs succesfully read from file"
 
 end subroutine read_lofex_cc2_nto_hack
+subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
+   implicit none
+   integer, intent(in) :: iexc, nm, nc, no, nv
+   integer, intent(inout) :: track(nm)
+   real(realk), intent(inout) :: list(nm)
+
+   integer :: funit, dimo, dimv, dimb, i, nval
+   real(realk), pointer :: oval(:), vval(:)
+   logical :: exists
+   character(len=40) :: filename
+
+   funit = -1
+   write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+   inquire(file=filename,exist=exists)
+   if (exists) then
+
+      call lsopen(funit,filename,'old','unformatted')
+      call read_64bit_to_int(funit,dimo) 
+      call read_64bit_to_int(funit,dimv) 
+      call read_64bit_to_int(funit,dimb) 
+      call mem_alloc(oval,dimo)
+      call mem_alloc(vval,dimv)
+
+      read(funit) oval, vval
+      call lsclose(funit,'KEEP')
+   else
+      call lsquit("get_lofex_cc2_hack_list: file missing "//filename,DECInfo%output)
+   end if
+
+   if (dimv /= nv) then
+      call lsquit("get_lofex_cc2_hack_list: dim mismatch 1",DECInfo%output)
+   end if
+
+   ! set up list
+   nval = no - nc
+   if (dimo == no)  then
+      ! assuming no frozencore
+      do i=1,no
+         track(i) = i
+         list(i) = oval(i)
+      end do
+   else if(dimo == nval) then
+      ! assuming frozen core
+      do i=1,nc
+         track(i) = i
+         list(i) = 0.0_realk
+      end do
+      do i=1,nval
+         track(nc+i) = nc + i
+         list(nc+i) = oval(i)
+      end do
+   else
+      call lsquit("get_lofex_cc2_hack_list: dim mismatch 2",DECInfo%output)
+   end if
+
+   do i=1,nv
+      track(no+i) = no + i
+      list(no+i) = vval(i)
+   end do
+
+   call mem_dealloc(oval)
+   call mem_dealloc(vval)
+
+   ! sort list, largest elmts first
+   call real_inv_sort_with_tracking(list, track, nm)
+
+   write(DECinfo%output,*) 
+   write(DECinfo%output,*) "LOFEX: Using following ordered list:"
+   do i=1,nm
+      write(DECinfo%output,*) list(i), track(i)
+   end do
+
+end subroutine get_lofex_cc2_hack_list
 
 !> \brief: final print of lofex information
 !> \author: Pablo Baudin
@@ -1084,10 +1159,11 @@ subroutine lofex_append_new_root_to_file(first_state,nb,nroots_on_disk)
 
    real(realk), pointer :: eivec(:,:)
    real(realk) :: eival
-   integer :: funit, i, a, k, p, q, nrow, ncol
+   integer :: funit, i, a, k, p, q, nrow, ncol, output
    logical :: file_exists
    character(40) :: filename
 
+   output = DECinfo%output
 
    ! read last cc vector containing only the last root
    filename = "cc_rsp_eigenvecs_ao.restart"
@@ -1102,7 +1178,7 @@ subroutine lofex_append_new_root_to_file(first_state,nb,nroots_on_disk)
 
       call read_64bit_to_int(funit,k)
       if (k>1) call lsquit("lofex_append_new_root_to_file: file dimension&
-         & don't match",DECinfo%output)
+         & don't match",output)
 
       call read_64bit_to_int(funit,k)
       read(funit) eival ! excitation energy corresponding to vector
@@ -1112,7 +1188,7 @@ subroutine lofex_append_new_root_to_file(first_state,nb,nroots_on_disk)
          read(funit) eivec
       else
          call lsquit("lofex_append_new_root_to_file: read from disk:&
-            & dimension mismatch",DECinfo%output)
+            & dimension mismatch",output)
       end if
       call lsclose(funit,'KEEP') 
 
@@ -1127,7 +1203,7 @@ subroutine lofex_append_new_root_to_file(first_state,nb,nroots_on_disk)
       else if (file_exists) then
          call lsopen(funit,filename,'OLD','UNFORMATTED',POSIN='APPEND')
       else
-         call lsquit("lofex_append_new_root_to_file: inconsistency 1")
+         call lsquit("lofex_append_new_root_to_file: inconsistency 1",output)
       end if
 
       write(funit) int(nb,kind=long), int(nb,kind=long)
@@ -1139,7 +1215,7 @@ subroutine lofex_append_new_root_to_file(first_state,nb,nroots_on_disk)
       nroots_on_disk = nroots_on_disk + 1
 
    else
-      call lsquit("lofex_append_new_root_to_file: inconsistency 2")
+      call lsquit("lofex_append_new_root_to_file: inconsistency 2",output)
    end if
 
    ! delete MO file to avoid restart issues
@@ -1178,6 +1254,10 @@ subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nt
 
    ! Set central site to be the one where the occupied NTO is assigned.
    central_site = OccOrbitals(ncor+1)%centralatom
+   if (DECInfo%lofex%cc2_hack) then
+      ! order is reversed most important one is last
+      central_site = OccOrbitals(nocc-1)%centralatom
+   end if
 
    ! By definition we include the EOS orbitals (except frozen core)
    ! 1) For Occupied orbitals:
@@ -1194,10 +1274,17 @@ subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nt
    end do
 
    ! All NTOs also need to be included
-   nto_oidx = ncor + 1
-   nto_vidx = nocc + 1
-   occ_list(nto_oidx) = .true.
-   vir_list(1) = .true.
+   if (DECinfo%lofex%cc2_hack) then
+      nto_oidx = nocc - 1
+      nto_vidx = nocc + nvir - 1
+      occ_list(nto_oidx) = .true.
+      vir_list(nvir - 1) = .true.
+   else
+      nto_oidx = ncor + 1
+      nto_vidx = nocc + 1
+      occ_list(nto_oidx) = .true.
+      vir_list(1) = .true.
+   end if
 
 end subroutine lofex_init_orbital_space
 

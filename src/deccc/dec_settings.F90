@@ -1418,6 +1418,11 @@ contains
           write(DECinfo%output,'(4X,A)') "   option instead of projection of previous roots."
           !DECinfo%lofex%track_roots = .true.
        end if
+
+       if (DECinfo%lofex%cc2_hack) then
+          write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
+          DECinfo%lofex%list = 7
+       end if
     end if LoFEx
 
 
