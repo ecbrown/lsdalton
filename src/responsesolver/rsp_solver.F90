@@ -162,7 +162,6 @@ contains
     !for restart
     integer :: lurestart,nXproject,nrhsTK
     logical :: UseExcitationVecs
-
     IF(LINEQ_x)THEN
        !Test that the RHS is not zero. 
        normRHS = 0.0E0_realk
@@ -479,6 +478,7 @@ contains
     type(Matrix) :: grad_x,Pgrad
     type(matrix),pointer :: Bvec_tmp(:)
     real(realk) :: norm,eivaldummy
+    real(realk) :: eivalTmp(rsp_number_of_omegas+molcfg%solver%rsp_eigenvecs)
     integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2,startNB,endNB
     logical :: fileexists,OnMaster,UseExcitationVecs
     integer(kind=long) :: klong
@@ -563,8 +563,8 @@ contains
 
           startNB = Nb_new+1
           endNB   = Nb_new+molcfg%solver%rsp_eigenvecs
-
-          call read_excitation_energies_and_vectors(Bvec_tmp(startNB:endNB),eival(startNB:endNB),&
+          
+          call read_excitation_energies_and_vectors(Bvec_tmp(startNB:endNB),eivalTmp(startNB:endNB),&
      &                                              molcfg%solver%rsp_eigenvecs)
 
           Nb_new = Nb_new + molcfg%solver%rsp_eigenvecs
