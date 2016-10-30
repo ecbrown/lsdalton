@@ -4948,7 +4948,7 @@ end subroutine AddF12CcouplingCorrection
            write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
            write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
            write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
-           write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%overlap_thr
+           write(output,'(x,a,F10.2)') "       Current value is: ",DECinfo%lofex%overlap_thr
            ! reset iteration count (not very clear if its good or not...)
            lofex_data%iter(iexc) = 0
            exit xos_opt_loop

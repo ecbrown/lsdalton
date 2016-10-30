@@ -397,6 +397,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
             end if
          end if
 
+         if ((DECinfo%lofex%cc2_hack) .and. DECinfo%full_molecular_cc) then
+            ! calculate improved CC2 NTOs and store to disk
+            call ricc2_nto_hack(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+         end if
+
          ! for trans. moments calculation we need to keep the optimized vectors
          if (.not.DECinfo%ccresp%spectrum) then
             do i=1,nexc

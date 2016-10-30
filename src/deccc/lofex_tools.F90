@@ -535,12 +535,14 @@ subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,use_ccs,iter,lofex_data)
    integer :: job, funit, ix
    character(40) :: filename
 
+   ix = lofex_data%iexc
    ! define which vector should be read
    ! ----------------------------------
    if (iter==1) then
       if (use_ccs) then
          job=1 ! read ccs vector
          filename = "ccs_rsp_eigenvecs_ao.restart"
+         print *, "just checking 2", ix
       else
          job=2 ! read tdscf vector
          filename = "scf_rsp_eigenvecs_ao.restart"
@@ -549,7 +551,6 @@ subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,use_ccs,iter,lofex_data)
       job=3 ! read cc correlated vector
       filename = "cc_rsp_eigenvecs_ao.restart"
    end if
-   ix = lofex_data%iexc
 
    call mem_alloc(vector,nv,no) 
    call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,lofex_data%exc_guess(ix))
@@ -844,6 +845,11 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
    output = DECinfo%output
 
+   if (DECinfo%lofex%cc2_hack) then
+      call read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
+      return
+   end if
+
    ! try to read space from file
    ! ---------------------------
    if (restart.and.(iter==1)) then
@@ -928,6 +934,81 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
 end subroutine lofex_generate_mixed_orbital_space
 
+subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
+   implicit none
+   integer, intent(in) :: nb,nm,nc,no,nv,iexc
+   real(realk), intent(inout) :: NTLMO(nb,nm)
+
+   integer :: funit, dimo, dimv, dimb, nval, output, nfc
+   real(realk), pointer :: oval(:), vval(:), To(:,:), Tv(:,:), CMO(:,:)
+   character(len=40) :: filename
+   logical :: exists
+
+   output = DECinfo%output
+   funit = -1
+   write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+   inquire(file=filename,exist=exists)
+   if (exists) then
+
+      call lsopen(funit,filename,'old','unformatted')
+      call read_64bit_to_int(funit,dimo) 
+      call read_64bit_to_int(funit,dimv) 
+      call read_64bit_to_int(funit,dimb) 
+      call mem_alloc(oval,dimo)
+      call mem_alloc(vval,dimv)
+
+      read(funit) oval, vval
+      call mem_dealloc(oval)
+      call mem_dealloc(vval)
+      call mem_alloc(To,dimb,dimo)
+      call mem_alloc(Tv,dimb,dimv)
+      read(funit) To
+      read(funit) Tv
+
+      call lsclose(funit,'KEEP')
+   else
+      call lsquit("read_lofex_cc2_nto_hack file missing "//filename,output)
+   end if
+
+   nval = no - nc
+   if (dimb /= nb) then
+      call lsquit("read_lofex_cc2_nto_hack dim mismatch 1",output)
+   end if
+   if (dimv /= nv) then
+      call lsquit("read_lofex_cc2_nto_hack dim mismatch 2",output)
+   end if
+   if ((dimo /= no) .and. (dimo /= nval))  then
+      call lsquit("read_lofex_cc2_nto_hack dim mismatch 3",output)
+   end if
+
+   nfc = 0
+   if (DECInfo%frozencore) then
+      nfc = nc
+      !get core part from CMOs
+      call mem_alloc(CMO,nb,nm)
+      funit = -1
+      call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+      call read_64bit_to_int(funit,dimo) 
+      call read_64bit_to_int(funit,dimv) 
+      if (dimo==nb .and. dimv==nm ) then
+         read(funit) CMO
+      else
+         call lsquit("read_lofex_cc2_nto_hack: read CMOs, dimension mismatch",DECinfo%output)
+      end if
+      call lsclose(funit,'KEEP')
+      NTLMO(:,1:nfc) = CMO(:,1:nfc)
+      call mem_dealloc(CMO)
+   end if
+
+   NTLMO(:,nfc+1:no) = To
+   NTLMO(:,no+1:nm) = Tv
+
+   call mem_dealloc(To)
+   call mem_dealloc(Tv)
+
+   write(output,*) "LOFEX: CC2 hack NTOs succesfully read from file"
+
+end subroutine read_lofex_cc2_nto_hack
 
 !> \brief: final print of lofex information
 !> \author: Pablo Baudin
