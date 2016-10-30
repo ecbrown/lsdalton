@@ -111,16 +111,16 @@ ELSEIF(L .GT. 1)THEN
   V0 = 0
   IF (M .LT. 0) V0 = 1 
   FACNRM = D1
-  IF (M .NE. 0) FACNRM = SQRT(D2*FACULT(LUPRI,L+MABS)*&
-                         &FACULT(LUPRI,L-MABS))/(FACULT(LUPRI,L)*(D2**MABS))
+  IF (M .NE. 0) FACNRM = SQRT(D2*FACULT(L+MABS,LUPRI)*&
+                         &FACULT(L-MABS,LUPRI))/(FACULT(L,LUPRI)*(D2**MABS))
   FACNRM = FACNRM*DM1**((0-MOD(0,2))/2)*D2**(-0)
   FACNRM = FACNRM/SQRT(FACUL2(LUPRI,2*L-1))
   DO T = 0, L - MABS, 2
    DO U = 0, T, 2
     DO V = V0, MABS, 2
           !        almost 6.4.48 in the book
-     FAC3 = FACNRM*BINOM(LUPRI,L,T/2)*BINOM(LUPRI,L-T/2,MABS+T/2)&
-          &                    *BINOM(LUPRI,T/2,U/2)*BINOM(LUPRI,MABS,V)
+     FAC3 = FACNRM*BINOM(L,T/2,LUPRI)*BINOM(L-T/2,MABS+T/2,LUPRI)&
+          &                    *BINOM(T/2,U/2,LUPRI)*BINOM(MABS,V,LUPRI)
      DO A = 0, MIN(0,T+MABS-U-V) 
       DO B = 0, MIN(0,U+V)
        DO C = 0, MIN(0,L-T-MABS)
@@ -394,7 +394,7 @@ CALL LS_DZERO(PL(0),LVAL1)
 DO K = 0, ANGMOM/2
    FAC = (-1)**K
    PL(ANGMOM-2*K) = (FAC/(2**ANGMOM))&
-   &  *BINOM(lupri,ANGMOM,K)*BINOM(lupri,2*(ANGMOM-K),ANGMOM)
+   &  *BINOM(ANGMOM,K,LUPRI)*BINOM(2*(ANGMOM-K),ANGMOM,LUPRI)
 ENDDO
 !IF(IPRINT .GT. 10)THEN
 !   CALL LSHEADER(lupri,'Legendre polynomial')
@@ -419,16 +419,16 @@ ENDDO
 
 CALL LS_DZERO(TRAMAT,nXYZ*nLM)
 DO M = 0, ANGMOM
-   CM = SQRT(D2*FACULT(LUPRI,ANGMOM-M)/FACULT(LUPRI,ANGMOM+M))
+   CM = SQRT(D2*FACULT(ANGMOM-M,LUPRI)/FACULT(ANGMOM+M,LUPRI))
    IF (M .EQ. 0) CM = D1
 !   IF (MINTEG.EQ. 2) CM = CM/SQRT(FACUL2(2*ANGMOM-1))
    DO K = MOD(ANGMOM - M,2), ANGMOM - M, 2
       IF (M .GT. 0) PL(K) = (K+1)*PL(K+1)
       CMK = CM*PL(K)
       DO I = 0, (ANGMOM - K - M)/2
-         CMKI = CMK*BINOM(lupri,(ANGMOM - K - M)/2,I)
+         CMKI = CMK*BINOM((ANGMOM - K - M)/2,I,LUPRI)
          DO J = 0, I
-            CMKIJ = CMKI*BINOM(lupri,I,J)
+            CMKIJ = CMKI*BINOM(I,J,LUPRI)
             DO N = 0, M
                IX = ANGMOM - 2*J - M + N
                IX = IX*(IX + 1)/2 + LVAL1 - M - 2*I

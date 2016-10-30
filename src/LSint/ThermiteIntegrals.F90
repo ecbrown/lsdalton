@@ -2064,6 +2064,8 @@ SUBROUTINE initTUVitem(sharedTUV,Input,OD_LHS,OD_RHS,LUPRI,IPRINT)
       & + input%MMorder + input%CMorder + Input%magderorderP+Input%magderorderQ
  IF(INPUT%Operator.EQ.KineticOperator)THEN
     maxJ = maxJ+2
+ ELSE IF(INPUT%Operator.EQ.DipoleOperator)THEN
+    maxJ = maxJ+1
  ENDIF
  IF(INPUT%PropRequireBoys.GT.-1)maxJ = maxJ+INPUT%PropRequireBoys
  NTABFJ000=NODES*(MAXJ+ORDER)
@@ -2236,12 +2238,12 @@ END SUBROUTINE freeTUVitem
 !> S(200) S(110) S(101) S(020) S(011) S(002)
 !> S(300) S(210) S(201) S(120) S(111) S(102) S(030) S(021) S(012) S(003)
 !>
-SUBROUTINE getMomtuv(INTEGRAL,INPUT,PQ,nprim,LUPRI,IPRINT,CARTORDER)
+SUBROUTINE getMomtuv(INTEGRAL,INPUT,PQ,nprim,LUPRI,IPRINT,CARTORDER,STARTORDER)
  implicit none
  TYPE(Integrand),intent(in)         :: PQ
  TYPE(Integralitem),intent(inout)   :: integral
  TYPE(IntegralInput),intent(in)     :: Input
- INTEGER,intent(in)                 :: LUPRI,nprim,IPRINT,CARTORDER
+ INTEGER,intent(in)                 :: LUPRI,nprim,IPRINT,CARTORDER,STARTORDER
 !
  INTEGER                 :: J,T,U,V
  INTEGER                 :: ntuv,I,idir,ituv,tuvstart
@@ -2263,7 +2265,7 @@ SUBROUTINE getMomtuv(INTEGRAL,INPUT,PQ,nprim,LUPRI,IPRINT,CARTORDER)
 !ANDREAS: added JSTART terms
  ntuv=(JMAX+1)*(JMAX+2)*(JMAX+3)/6-Jstart*(jstart+1)*(Jstart+2)/6
 !ANDREAS
- nEFG=(CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6
+ nEFG=(CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6-STARTORDER*(STARTORDER+1)*(STARTORDER+2)/6
  INTEGRAL%nTUV=ntuv
  INTEGRAL%nEFG=nefg
 
@@ -2315,7 +2317,7 @@ SUBROUTINE getMomtuv(INTEGRAL,INPUT,PQ,nprim,LUPRI,IPRINT,CARTORDER)
          ENDDO
        ENDDO
        !      CALL LS_DZERO(INTEGRAL%Rtuv,nTUV*nPrim*nEFG)
-       CALL MultipoleRecurrence(INTEGRAL%Rtuv,JMAX,JSTART,CARTORDER,&
+       CALL MultipoleRecurrence(INTEGRAL%Rtuv,JMAX,JSTART,STARTORDER,CARTORDER,&
             & distance(:,1),distance(:,2),distance(:,3),&
             & Xorder,Yorder,Zorder,NPrim,nTUV,nEFG,&
             & PQ%P%p%Exponents,lupri)
@@ -2333,7 +2335,7 @@ SUBROUTINE getMomtuv(INTEGRAL,INPUT,PQ,nprim,LUPRI,IPRINT,CARTORDER)
     IF (IPRINT .GE. 20) THEN
        CALL LSHEADER(LUPRI,'Hermite integrals M(t,u,v)')
        efg=0
-       DO C=0,CARTORDER
+       DO C=STARTORDER,CARTORDER
           DO e = C,0,-1
              DO f = C-e,0,-1
                 g=C-e-f
@@ -2387,12 +2389,12 @@ END SUBROUTINE getMomtuv
 !> \f[ M^{e+1}_{t} = t M^{e}_{t-1}+X_{PC}M^{e}_{t}+\frac{1}{2p}M^{e}_{t+1} \f] 
 !> starting with \f$ M^{0}_{000} = \sqrt{\frac{\pi}{p}} \f$
 !>
-SUBROUTINE multipoleRecurrence(OUTPUT,JMAX,JSTART,CARTORDER,&
+SUBROUTINE multipoleRecurrence(OUTPUT,JMAX,JSTART,STARTORDER,CARTORDER,&
     & Xpq,Ypq,Zpq,Xorder,Yorder,Zorder,NPrim,nTUV,nEFG,&
     & EXPONENTS,lupri)
  IMPLICIT NONE
  INTEGER,intent(in)       :: Xorder,Yorder,Zorder,nTUV,nEFG,Jmax,nprim,JSTART
-INTEGER,intent(in)       :: CARTORDER
+INTEGER,intent(in)       :: STARTORDER,CARTORDER
  real(realk),intent(inout):: OUTPUT(NTUV*nPrim*nEFG)
  real(realk),intent(in)   :: Xpq(nPrim),Ypq(nPrim),Zpq(nPrim),EXPONENTS(nPrim)
 !
@@ -2457,7 +2459,7 @@ INTEGER,intent(in)       :: CARTORDER
  ENDIF
  efg=0
  !Nefg=(CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6
- DO C=0,CARTORDER
+ DO C=STARTORDER,CARTORDER
     DO e = C,0,-1
        DO f = C-e,0,-1
           g=C-e-f

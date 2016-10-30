@@ -3339,8 +3339,8 @@ ENDIF
 #endif
 
 CALL extractDifferentiated_PA(Integral%IN,INTEGRAL%OUT,l1,l2,ijkdiff,ijk,dim1,&
-     & nComp*P%nCartesianMomentComp,iOrder,P%single,P%orbital1%TYPE_empty,P%orbital2%TYPE_empty,&
-     & LUPRI,IPRINT)
+     & nComp*P%nCartesianMomentComp,iOrder,P%single,&
+     &P%orbital1%TYPE_empty,P%orbital2%TYPE_empty,LUPRI,IPRINT)
 !
 Integral%nAng = ijk
 Integral%ngeoDeriv = nComp*P%nCartesianMomentComp
@@ -3363,6 +3363,7 @@ END SUBROUTINE extractDifferentiated
 !> \param ijk Number of undifferentiated ijk-components
 !> \param dim1 The number of contracted functions multiplied by the number of orbitals (of the other electron)
 !> \param derivComp The number of directional derivative components
+!> \param nDipoleComp The number of multipole moment components
 !> \param geoderivorder The order of differentiation (of current electron)
 !> \param single True if only one AO
 !> \param empty1 True if orbital 1 is type_empty
@@ -3378,7 +3379,7 @@ Real(realk),intent(INOUT) :: DirectionalDiff(dim1,derivComp,ijk)
 Logical,intent(IN)      :: single,empty1,empty2
 Integer,intent(IN)      :: LUPRI,IPRINT
 !
-Integer :: increment(2),icent,ncent,iComp
+Integer :: increment(2),icent,ncent,iComp,iDipoleComp
 Integer :: iX,iY,iZ,jX,jY,jZ
 Integer :: ijkIndex(0:l1+geoderivorder,0:l1+geoderivorder,0:l1+geoderivorder,&
      & 0:l2+geoderivorder,0:l2+geoderivorder,0:l2+geoderivorder)
@@ -4283,10 +4284,9 @@ nP     = P%nPrimitives*P%nPasses
 nQ     = Q%nPrimitives*Q%nPasses
 ioffP  = startP*(startP+1)*(startP+2)/6
 ioffQ  = startQ*(startQ+1)*(startQ+2)/6
-!sPQ    = startP+Q%startAngmom
 sPQ    = PQ%startAngmom
 ioffPQ = sPQ*(sPQ+1)*(sPQ+2)/6
-endPQ  = maxQ + P%endAngmom
+endPQ  = PQ%endAngmom
 ntuvP  = (endP+1)*(endP+2)*(endP+3)/6-ioffP
 ntuvQ  = (endQ+1)*(endQ+2)*(endQ+3)/6-ioffQ
 ntuvPQ = (endPQ+1)*(endPQ+2)*(endPQ+3)/6-ioffPQ
@@ -4313,6 +4313,8 @@ ELSE
       IF (Q%segmented) THEN         
 #ifdef VAR_LSDEBUGINT
          IF(Q%nPrimitives*Q%nPasses*nP*ntuvPQ*nEFG.GT.allocIntmaxTUVdim)THEN
+            write(lupri,*) 'allocIntmaxTUVdim',Q%nPrimitives*Q%nPasses*nP*ntuvPQ*nEFG,allocIntmaxTUVdim
+            write(lupri,*) 'allocIntmaxTUVdim',Q%nPrimitives,Q%nPasses,nP,ntuvPQ,nEFG
             call lsquit('DirectcontractEQseg alloc error1',lupri)
          ENDIF
          IF(Q%nPasses*nP*ntuvP*ijk.GT.allocIntmaxTUVdim)THEN
@@ -5709,7 +5711,7 @@ Integer               :: LUPRI,IPRINT,iAngmom
 real(realk),parameter :: signP = 1.0_realk
 !
 Real(realk),pointer :: Ecoeffs(:)
-Integer             :: l1,l2,ijk1,ijk2,ijk,ijkcart,iPrimP,nETUV,nPrim1,nPrim2
+Integer             :: l1,l2,ijk1,ijk2,ijk,ijkcart,iPrimP,nETUV,nPrim1,nPrim2,iComp
 Integer             :: nOperatorComp,der
 Real(realk),parameter  :: D1=1.0E0_realk,D0=0.0E0_realk
 Real(realk),dimension(:),pointer :: ptemp
@@ -5748,6 +5750,7 @@ ELSE
    Integral%OUT => ptemp
 ENDIF
 
+!   IF (IPRINT.GT. 50) THEN
    IF (IPRINT.GT. 50) THEN
       CALL PrintTensor(Integral%IN,'ContractEcoeff      ',&
            &Integral%nPrim,Integral%nOrb,Integral%nAng,Lupri,&
@@ -6443,10 +6446,15 @@ do iPassType=1,nPassTypes
    maxOrbTEMP = Alloc%maxTotOrbLHSA(iAlloc)*ndmat*Alloc%maxTotOrbRHSA(iPassType)*MaxPassesForType(iPassType)
    maxOrb = MAX(maxorb,maxOrbTEMP)
 enddo
-CARTORDER = MAX(INPUT%GEODERIVORDER,INPUT%MAGDERIVORDER,INPUT%MMORDER,INPUT%CMORDER)
+CARTORDER = MAX(INPUT%MAGDERIVORDER,INPUT%MMORDER,INPUT%CMORDER)
+IF(INPUT%GEODERIVORDER.EQ.1)CARTORDER=max(CARTORDER,1)
 CARTORDER=CARTORDER+Input%PropmaxM+Input%PropmaxD
 IF(Input%PropRequireBoys.GT.-1)CARTORDER=CARTORDER+Input%PropRequireBoys
 nEFG = (CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6
+IF (INPUT%GEODERIVORDER.GE.0 .AND. INPUT%CMORDER.GE.0) THEN
+  CARTORDER = min(INPUT%GEODERIVORDER,INPUT%CMORDER)
+  nEFG = nEFG * (CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6
+ENDIF
 maxTUVdim = maxTUVdim*nEFG
 IF(INPUT%PROPTYPE.EQ.42)THEN
    maxTUVdim = maxTUVdim*9
@@ -6592,19 +6600,25 @@ TYPE(Integrand)         :: PQ
 TYPE(Integralitem)      :: integral
 TYPE(Integralinput)     :: input
 INTEGER                 :: LUPRI,IPRINT
+!
+logical :: mulmom
 
-IF(PQ%Operator.NE.CarmomOperator.AND.PQ%Operator.NE.MulmomOperator)THEN
+Integral%operator = PQ%Operator
+
+mulmom = PQ%Operator.EQ.CarmomOperator .OR. PQ%Operator.EQ.MulmomOperator
+
+IF(.NOT.mulmom)THEN !Default
    CALL GET_WTUV(INTEGRAL,INPUT,PQ,LUPRI,IPRINT,PQ%Operator)
 ELSE
    SELECT CASE(PQ%Operator)
    CASE (CarmomOperator)
       !Cartesian multipole order. Center at input%origo
       !Default is 0,0,0 center of coordinat system.
-      CALL GETMOMTUV(INTEGRAL,INPUT,PQ,PQ%nPrimitives,LUPRI,IPRINT,INPUT%CMORDER)
+      CALL GETMOMTUV(INTEGRAL,INPUT,PQ,PQ%nPrimitives,LUPRI,IPRINT,INPUT%CMORDER,INPUT%CMSTART)
    CASE (MulmomOperator)
       !multipolemoments. Same as Carmom but center of the multipole 
       !moment integral is the center of the contracted ODbatch.
-      CALL GETMOMTUV(INTEGRAL,INPUT,PQ,PQ%nPrimitives,LUPRI,IPRINT,INPUT%MMORDER)
+      CALL GETMOMTUV(INTEGRAL,INPUT,PQ,PQ%nPrimitives,LUPRI,IPRINT,INPUT%MMORDER,0)
    CASE DEFAULT
       WRITE(LUPRI,'(1X,A,A16)') 'Programming error! Not a case in Build_HermiteTUV:',PQ%Operator
       CALL LSQUIT('Programming error! Not a case in Build_HermiteTUV',LUPRI)
@@ -6643,24 +6657,17 @@ Integer                 :: der,ntuvFull,fullOP,ioffP,addDer
 Logical                 :: kinetic,facone,efP,efQ
 
 kinetic = INPUT%operator .EQ. KineticOperator
-!efP     = PQ%P%p%type_elField
-!efQ     = PQ%Q%p%type_elField
 !
 NPrim=PQ%nPrimitives
 JMAX=PQ%endAngmom
 Jstart=PQ%startAngmom
 
-addDer = 0
+JMAX=PQ%endAngmom
+Jstart=PQ%startAngmom
 IF (kinetic) THEN
-   addDer = 2
-!ELSE IF (efP) THEN
-!   addDer = 1
-!ELSE IF (efQ) THEN
-!   addDer = 1
+  JMAX = JMAX+2
+  Jstart = Jstart+2
 ENDIF
-
-JMAX=PQ%endAngmom + addDer
-Jstart=PQ%startAngmom + addDer
 
 #ifdef VAR_LSDEBUGINT
 IF(nPrim*(JMAX+1).GT.allocIntmaxTUVdim)THEN
@@ -6752,8 +6759,10 @@ IF (kinetic) THEN
   Jstart=PQ%startAngmom
   ntuv=(JMAX+1)*(JMAX+2)*(JMAX+3)/6-Jstart*(Jstart+1)*(Jstart+2)/6
   ioffP = Jstart*(Jstart+1)*(Jstart+2)/6
-  CALL WTUV_extract_kinetic(Integral%Rtuv,wtuv,Integral%TUV%TUVindex,&
-     &                      Jstart,jmax,nPrim,ioffP,fullOP,ntuvfull,ntuv,1,facone,LUPRI,IPRINT)
+  IF (kinetic) THEN
+    CALL WTUV_extract_kinetic(Integral%Rtuv,wtuv,Integral%TUV%TUVindex,&
+       &                      Jstart,jmax,nPrim,ioffP,fullOP,ntuvfull,ntuv,1,facone,LUPRI,IPRINT)
+  ENDIF
   INTEGRAL%nTUV=ntuv
 ENDIF
 

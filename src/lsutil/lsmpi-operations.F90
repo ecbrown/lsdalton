@@ -1524,6 +1524,7 @@ call LS_MPI_BUFFER(scheme%CONTANG,Master) !Used contracted-angular AO ordering r
 !* JOB REQUESTS
 call LS_MPI_BUFFER(scheme%DO3CENTEROVL,Master)
 call LS_MPI_BUFFER(scheme%DO2CENTERERI,Master)
+call LS_MPI_BUFFER(scheme%CMstart,Master)
 call LS_MPI_BUFFER(scheme%CMORDER,Master)
 call LS_MPI_BUFFER(scheme%CMIMAT,Master)
 call LS_MPI_BUFFER(scheme%MIXEDOVERLAP,Master)
