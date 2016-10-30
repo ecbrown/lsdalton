@@ -259,6 +259,7 @@ set(DEC_SOURCES
     src/deccc/dec_main.F90
     src/deccc/dec_settings.F90
     src/deccc/dec_utils.F90
+    src/deccc/dec_print.F90
     src/deccc/dec_tools.F90
     src/deccc/full_driver_f12contractions.F90
     src/deccc/fullmolecule.F90
