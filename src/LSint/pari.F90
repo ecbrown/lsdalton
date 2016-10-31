@@ -364,13 +364,17 @@ CONTAINS
          nAuxA,nAuxB,nRegA,nRegB,regCSfull,auxCSfull,lupri,luerr)
 
     if (present(alpha_beta_mo)) then
+       ! alpha and beta on A
        call getQR(alphabeta(1:nAuxA,1:nAuxA),alpha_beta_mo,iAtomA,iAtomA,nAuxA,&
             nAuxA,setting,molecule,atoms,regCSfull,auxCSfull,lupri,luerr)
        if (.not.(iAtomA.eq.iAtomB)) then
+          ! alpha on A, beta on B
           call getQR(alphabeta(1:nAuxA,1+nAuxA:nAux),alpha_beta_mo,iAtomA,iAtomB,&
-            nAuxA,nAuxB,setting,molecule,atoms,regCSfull,auxCSfull,lupri,luerr)
-          call getQR(alphabeta(1+nAuxA:nAux,1:nAuxA),alpha_beta_mo,iAtomA,iAtomB,&
-            nAuxA,nAuxB,setting,molecule,atoms,regCSfull,auxCSfull,lupri,luerr)
+               nAuxA,nAuxB,setting,molecule,atoms,regCSfull,auxCSfull,lupri,luerr)
+          ! alpha on B, beta on A
+          call getQR(alphabeta(1+nAuxA:nAux,1:nAuxA),alpha_beta_mo,iAtomB,iAtomA,&
+               nAuxB,nAuxA,setting,molecule,atoms,regCSfull,auxCSfull,lupri,luerr)
+          ! alpha and beta on B
           call getQR(alphabeta(1+nAuxA:nAux,1+nAuxA:nAux),alpha_beta_mo,&
                iAtomB,iAtomB,nAuxB,nAuxB,setting,molecule,atoms,&
                regCSfull,auxCSfull,lupri,luerr)
