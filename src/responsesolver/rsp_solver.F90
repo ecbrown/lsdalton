@@ -7,8 +7,8 @@ use files
   use rspPrecond
   use rsp_util, only: util_scriptPx, get_rsp_trials_from_MO, MO_precond
   use TYPEDEFTYPE, only: LSSETTING !due to rsp_molcfg type def.
-  use excitation_IO, only: write_excitation_energies_and_vectors, &
-    &                      read_excitation_energies_and_vectors
+  use excitation_IO!, only: write_excitation_energies_and_vectors, &
+!    &                      read_excitation_energies_and_vectors
   use response_wrapper_type_module, only: RSPSOLVERinputitem
   use lstiming
   use matrix_operations_aux, only: mat_zerohalf
@@ -354,8 +354,11 @@ contains
               !WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> Final solution i''th', i
               !call mat_print(eivecs(i),1,ndim,1,ndim,molcfg%lupri)
            enddo
-           IF(.NOT.LINEQ_x)then
-              WRITE(molcfg%lupri,*)'Write ',n_gd_or_exci,' excitation vectors to disk'
+           IF(LINEQ_x)then
+              WRITE(molcfg%lupri,'(A,I5,A)')'Write ',rsp_number_of_sols,' response vectors to disk'
+              call write_lineq_vectors(rsp_number_of_sols,eivecs)
+           ELSE
+              WRITE(molcfg%lupri,'(A,I5,A)')'Write ',n_gd_or_exci,' excitation vectors to disk'
               call write_excitation_energies_and_vectors(eivecs,eival,n_gd_or_exci)
               molcfg%solver%rsp_eigenvecs = n_gd_or_exci
            endif
@@ -479,20 +482,24 @@ contains
     type(matrix),pointer :: Bvec_tmp(:)
     real(realk) :: norm,eivaldummy
     real(realk) :: eivalTmp(rsp_number_of_omegas+molcfg%solver%rsp_eigenvecs)
-    integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2,startNB,endNB
-    logical :: fileexists,OnMaster,UseExcitationVecs
+    integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2,startNB,endNB,nlineqvecs
+    logical :: fileexists,OnMaster,UseExcitationVecs,fileexists2
     integer(kind=long) :: klong
     UseExcitationVecs = molcfg%solver%UseExcitationVecs
     ndim = S%nrow
+    nextra = 0
     IF(UseExcitationVecs)THEN
        INQUIRE(file='scf_rsp_eigenvecs_ao.restart',EXIST=fileexists)
        if (fileexists) then
           nextra = molcfg%solver%rsp_eigenvecs
-       else
-          nextra = 0
        endif
-    ELSE
-       nextra = 0
+    ENDIF
+    IF(molcfg%solver%Restartlineq)THEN
+       INQUIRE(file='scf_rsp_lineqvecs_ao.restart',EXIST=fileexists2)
+       if (fileexists2) then
+          call read_nlineq_vectors(nlineqvecs)
+          nextra = nextra + nlineqvecs
+       endif
     ENDIF    
     call mem_alloc(Bvec_tmp,ngd+nextra)
 !
@@ -572,6 +579,21 @@ contains
        endif
     ENDIF
 
+    IF(molcfg%solver%Restartlineq)THEN
+     if (fileexists2) then
+        WRITE(molcfg%lupri,'(A,I5,A)')'Use ',nlineqvecs,&
+             & ' vectors from previous linear eq. from the scf_rsp_lineqvecs_ao.restart file.'
+      do i = 1,nlineqvecs
+         call mat_init(Bvec_tmp(Nb_new+i),ndim,ndim)
+      enddo
+      startNB = Nb_new+1
+      endNB   = Nb_new+nlineqvecs          
+      call read_lineq_vectors(nlineqvecs,Bvec_tmp(startNB:endNB))
+      Nb_new = Nb_new + nlineqvecs
+      ibx2 = Nb_new
+     endif
+    ENDIF
+    
 !
 ! orthogonalize and remove linear dependent vectors
 ! Nb_new is updated inside orthonormalize
