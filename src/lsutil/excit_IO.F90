@@ -6,7 +6,9 @@ use matrix_operations, only: mat_write_to_disk, mat_read_from_disk
 use files, only: lsopen, lsclose
 use memory_handling, only: mem_alloc,mem_dealloc
 
-public :: write_excitation_energies_and_vectors,read_excitation_energies_and_vectors
+public :: write_excitation_energies_and_vectors,&
+     & read_excitation_energies_and_vectors,&
+     & write_lineq_vectors,read_lineq_vectors,read_nlineq_vectors
 
 private
 CONTAINS
@@ -18,9 +20,9 @@ CONTAINS
 !> \param nexci the number of excitation
 subroutine  write_excitation_energies_and_vectors(eivecs,eival,nexci)
 implicit none
+integer,intent(IN)      :: nexci
 type(matrix),intent(IN) :: eivecs(nexci)
 real(realk),intent(IN)  :: eival(nexci)
-integer,intent(IN)      :: nexci
 !
 logical :: onMaster
 integer :: lurestart,i
@@ -47,9 +49,9 @@ end subroutine  write_excitation_energies_and_vectors
 !> \param delete the number of excitation
 subroutine read_excitation_energies_and_vectors(eivecs,eival,nexci,selectedExci,delete)
 implicit none
+integer,intent(IN)         :: nexci
 type(matrix),intent(INOUT) :: eivecs(nexci)
 real(realk),intent(OUT)    :: eival(nexci)
-integer,intent(IN)         :: nexci
 integer,optional,target    :: selectedExci(nexci)
 logical,optional           :: delete
 !
@@ -105,5 +107,85 @@ ELSE
   CALL LSCLOSE(lurestart,'KEEP')
 ENDIF
 end subroutine  read_excitation_energies_and_vectors
+
+!> Subroutine to write the calculated response vectors to file
+!> \param eivecs the response vector
+!> \param nexci the number of response vector
+subroutine  write_lineq_vectors(nexci,eivecs)
+implicit none
+integer,intent(IN)      :: nexci
+type(matrix),intent(IN) :: eivecs(nexci)
+!
+logical :: onMaster,fileexists2
+integer :: lurestart,i
+integer(kind=long) :: nexci_disk,nexciOLD
+INQUIRE(file='scf_rsp_lineqvecs_ao.restart',EXIST=fileexists2)
+OnMaster=.TRUE.
+lurestart = -1
+IF(fileexists2)THEN
+   CALL LSOPEN(lurestart,'scf_rsp_lineqvecs_ao.restart','OLD','UNFORMATTED')
+   rewind(lurestart)
+   read(lurestart) nexciOLD
+   rewind(lurestart)
+   nexci_disk = nexci+nexciOLD
+   write(lurestart) nexci_disk
+   CALL LSCLOSE(lurestart,'KEEP')
+   CALL LSOPEN(lurestart,'scf_rsp_lineqvecs_ao.restart','OLD','UNFORMATTED',POSIN='APPEND')
+ELSE
+   CALL LSOPEN(lurestart,'scf_rsp_lineqvecs_ao.restart','unknown','UNFORMATTED')
+   nexci_disk = nexci
+   write(lurestart) nexci_disk
+ENDIF
+do i = 1,nexci
+   call mat_write_to_disk(lurestart,eivecs(i),OnMaster)
+enddo
+CALL LSCLOSE(lurestart,'KEEP')
+end subroutine  write_lineq_vectors
+
+!> Subroutine to read the response vectors from file
+!> \param eivecs the response vetors
+!> \param nexci the number of respoonse
+subroutine read_lineq_vectors(nexci,eivecs)
+implicit none
+integer,intent(IN)         :: nexci
+type(matrix),intent(INOUT) :: eivecs(nexci)
+!
+logical :: onMaster,doDelete
+integer :: lurestart,i,max_exci
+integer(kind=long) :: nexci_disk,i_long
+   
+OnMaster=.TRUE.
+lurestart = -1
+CALL LSOPEN(lurestart,'scf_rsp_lineqvecs_ao.restart','unknown','UNFORMATTED')
+rewind(lurestart)
+read(lurestart) nexci_disk
+IF (nexci_disk.NE.int(nexci,kind=long)) THEN
+   call lsquit('Error in read_lineq vectors.',-1)
+ENDIF
+do i = 1,nexci
+   call mat_read_from_disk(lurestart,eivecs(i),OnMaster)
+enddo
+CALL LSCLOSE(lurestart,'KEEP')
+end subroutine  read_lineq_vectors
+
+!> Subroutine to read the response vectors from file
+!> \param eivecs the response vetors
+!> \param nexci the number of respoonse
+subroutine read_nlineq_vectors(nexci)
+implicit none
+integer,intent(INOUT)         :: nexci
+!
+logical :: onMaster
+integer :: lurestart
+integer(kind=long) :: nexci_disk
+   
+OnMaster=.TRUE.
+lurestart = -1
+CALL LSOPEN(lurestart,'scf_rsp_lineqvecs_ao.restart','unknown','UNFORMATTED')
+rewind(lurestart)
+read(lurestart) nexci_disk
+nexci = nexci_disk
+CALL LSCLOSE(lurestart,'KEEP')
+end subroutine  read_nlineq_vectors
 
 end module excitation_IO

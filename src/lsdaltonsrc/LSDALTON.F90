@@ -563,6 +563,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               Write(lupri,*)'==============================================='
               Write(lupri,'(4X,A,ES20.9)')'Exicted state Energy   :',E(1)
               Write(lupri,*)'==============================================='
+              config%response%rspsolverinput%rsp_restart_nexci = &
+                   & config%decomp%cfg_rsp_nexcit
+              config%response%rspsolverinput%rsp_restart_exci = .true.
+              config%response%rspsolverinput%Restartlineq = .TRUE.     
               CALL Print_Memory_info(lupri,'after get_excitation_energy')
 #else
               call lsquit('Exicted state Energy requires VAR_RSP',lupri)
