@@ -154,7 +154,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
    real(realk), pointer   :: work1(:),Etmp2222(:)
-   real(realk)            :: RCOND,Emin,Emax
+   real(realk)            :: RCOND,Emin,Emax,saveIntThresh
    integer(kind=ls_mpik)  :: COUNT,TAG,IERR,request,Receiver,sender,J,COUNT2
    real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPUTIME,WALLTIMESTART,WALLTIMEEND,WTIME
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate
@@ -220,6 +220,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(MyFragment%PairEsti)THEN
       !Do not calculate Virtual energy
       PerformVirtualPartitioningEnergy = .FALSE.
+      saveIntThresh = DECinfo%IntegralThreshold
+      DECinfo%IntegralThreshold = 1.0E-6_realk
    ELSEIF(DECinfo%OnlyOccPart)THEN
       PerformVirtualPartitioningEnergy = .FALSE.
    ENDIF
@@ -346,7 +348,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    IF(DECinfo%RIMP2_Laplace)THEN      
       IF(MyFragment%PairEsti)THEN
          !Use fewer laplace points for Pair Estimates 
-         nLaplace = MIN(3,DECinfo%RIMP2_nLaplace-2) !default = 3 (FOT=4) 
+         nLaplace = MIN(4,DECinfo%RIMP2_nLaplace-1) !default = 4 (FOT=4) 
       ELSE
          nLaplace = DECinfo%RIMP2_nLaplace     !default = 5 (FOT=4) 
       ENDIF
@@ -2219,6 +2221,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    write(*,'(A,g10.3,A)')"DECRIMP2 time COMM",time_c," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2 time IDLE",time_i," seconds"
 #endif
+   IF(MyFragment%PairEsti)THEN
+      DECinfo%IntegralThreshold = saveIntThresh
+   ENDIF
 end subroutine RIMP2_integrals_and_amplitudes
 
 !> Purpose: build RIMP2 module DoPair logical array
@@ -2332,7 +2337,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
    real(realk), pointer   :: work1(:),Etmp2222(:)
-   real(realk)            :: RCOND,Emin,Emax
+   real(realk)            :: RCOND,Emin,Emax,saveIntThresh
    integer(kind=ls_mpik)  :: COUNT,TAG,IERR,request,Receiver,sender,J,COUNT2
    real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPUTIME,WALLTIMESTART,WALLTIMEEND,WTIME
    real(realk) :: tcpu_start,twall_start, tcpu_end,twall_end,MemEstimate,twmpi2
@@ -2397,6 +2402,8 @@ subroutine SOSRIMP2_energy(MyFragment)
    IF(MyFragment%PairEsti)THEN
       !Do not calculate Virtual energy
       PerformVirtualPartitioningEnergy = .FALSE.
+      saveIntThresh = DECinfo%IntegralThreshold
+      DECinfo%IntegralThreshold = 1.0E-6_realk
    ELSEIF(DECinfo%OnlyOccPart)THEN
       PerformVirtualPartitioningEnergy = .FALSE.
    ENDIF
@@ -2500,7 +2507,7 @@ subroutine SOSRIMP2_energy(MyFragment)
 
    IF(MyFragment%PairEsti)THEN
       !Use fewer laplace points for Pair Estimates 
-      nLaplace = MIN(3,DECinfo%RIMP2_nLaplace-2) !default = 3 (FOT=4) 
+      nLaplace = MIN(4,DECinfo%RIMP2_nLaplace-1) !default = 4 (FOT=4) 
    ELSE
       nLaplace = DECinfo%RIMP2_nLaplace     !default = 5 (FOT=4) 
    ENDIF
@@ -2967,6 +2974,9 @@ subroutine SOSRIMP2_energy(MyFragment)
    write(*,'(A,g10.3,A)')"DECSOSRIMP2 time COMM",time_c," seconds"
    write(*,'(A,g10.3,A)')"DECSOSRIMP2 time IDLE",time_i," seconds"
 #endif
+   IF(MyFragment%PairEsti)THEN
+      DECinfo%IntegralThreshold = saveIntThresh
+   ENDIF
  end subroutine SOSRIMP2_energy
 
 !> Purpose: free RIMP2 module DoPair logical array

@@ -3140,9 +3140,6 @@ contains
     if(DECinfo%PL>0) write(DECinfo%output,'(5X,a,F12.3)') 'Pair distance (Angstrom)      = '&
          &, PairDist*bohr_to_angstrom
 
-
-    pairfragment%pairesti = estimated_frags !Is the Fragment a pair estimate ? 
-
     ! Find EOS atoms for pair: Union of EOS atoms for fragment1 and fragment2
     ! ***********************************************************************
 
@@ -3286,6 +3283,7 @@ contains
     pairfragment%pairfrag=.true.
     call atomic_fragment_init_orbital_specific(0,nvirt, nocc, virt_list, &
          & occ_list,OccOrbitals,virtOrbitals,MyMolecule,mylsitem,pairfragment,DoBasis,pairfrag)
+    pairfragment%pairesti = estimated_frags !Is the Fragment a pair estimate ? 
 
 
     ! Set remaining information special for pair
