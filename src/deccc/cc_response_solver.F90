@@ -2087,7 +2087,6 @@ contains
          filename = "ccs_rsp_eigenvecs_ao.restart"
       else if ((DECinfo%lofex%cc2_hack) .and. (DECinfo%full_molecular_cc)) then
          filename = "ccs_rsp_eigenvecs_ao.restart"
-         print *, "just checking"
       else
          filename = "cc_rsp_eigenvecs_ao.restart"
       end if

@@ -544,7 +544,6 @@ subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,use_ccs,iter,lofex_data)
       if (use_ccs) then
          job=1 ! read ccs vector
          filename = "ccs_rsp_eigenvecs_ao.restart"
-         print *, "just checking 2", ix
       else
          job=2 ! read tdscf vector
          filename = "scf_rsp_eigenvecs_ao.restart"
@@ -1077,11 +1076,11 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
    ! sort list, largest elmts first
    call real_inv_sort_with_tracking(list, track, nm)
 
-   write(DECinfo%output,*) 
-   write(DECinfo%output,*) "LOFEX: Using following ordered list:"
-   do i=1,nm
-      write(DECinfo%output,*) list(i), track(i)
-   end do
+   !write(DECinfo%output,*) 
+   !write(DECinfo%output,*) "LOFEX: Using following ordered list:"
+   !do i=1,nm
+   !   write(DECinfo%output,*) list(i), track(i)
+   !end do
 
 end subroutine get_lofex_cc2_hack_list
 
