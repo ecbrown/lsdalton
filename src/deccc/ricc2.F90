@@ -2305,19 +2305,39 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    real(realk), intent(in) :: denso(no,no), densv(nv,nv)
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
 
-   real(realk), pointer :: Uo(:,:), Uv(:,:)
+   real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
    real(realk), pointer :: To(:,:), Tv(:,:)
-   real(realk), pointer :: oval(:), vval(:)
+   real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
    character(40) :: filename
    integer :: funit, i
 
    ! solve eigenvalue problems
+   ! *************************
+   call mem_alloc(UoTMP,no,no)
+   call mem_alloc(ovalTMP,no)
+   call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
+   ! Order such that largest eigenvalue comes first
    call mem_alloc(Uo,no,no)
    call mem_alloc(oval,no)
-   call solve_eigenvalue_problem_unitoverlap(no,denso,oval,Uo)
+   do i=1,no
+      Uo(:,i) = UoTMP(:,no-i+1)
+      oval(i) = ovalTMP(no-i+1)
+   end do
+   call mem_dealloc(UoTMP)
+   call mem_dealloc(ovalTMP)
+
+   call mem_alloc(UvTMP,nv,nv)
+   call mem_alloc(vvalTMP,nv)
+   call solve_eigenvalue_problem_unitoverlap(nv,densv,vvalTMP,UvTMP)
+   ! Order such that largest eigenvalue comes first
    call mem_alloc(Uv,nv,nv)
    call mem_alloc(vval,nv)
-   call solve_eigenvalue_problem_unitoverlap(nv,densv,vval,Uv)
+   do i=1,nv
+      Uv(:,i) = UvTMP(:,nv-i+1)
+      vval(i) = vvalTMP(nv-i+1)
+   end do
+   call mem_dealloc(UvTMP)
+   call mem_dealloc(vvalTMP)
 
    ! get transformation matrices
    call mem_alloc(To,nb,no)

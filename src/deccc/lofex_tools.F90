@@ -1254,10 +1254,6 @@ subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nt
 
    ! Set central site to be the one where the occupied NTO is assigned.
    central_site = OccOrbitals(ncor+1)%centralatom
-   if (DECInfo%lofex%cc2_hack) then
-      ! order is reversed most important one is last
-      central_site = OccOrbitals(nocc-1)%centralatom
-   end if
 
    ! By definition we include the EOS orbitals (except frozen core)
    ! 1) For Occupied orbitals:
@@ -1274,17 +1270,10 @@ subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nt
    end do
 
    ! All NTOs also need to be included
-   if (DECinfo%lofex%cc2_hack) then
-      nto_oidx = nocc - 1
-      nto_vidx = nocc + nvir - 1
-      occ_list(nto_oidx) = .true.
-      vir_list(nvir - 1) = .true.
-   else
-      nto_oidx = ncor + 1
-      nto_vidx = nocc + 1
-      occ_list(nto_oidx) = .true.
-      vir_list(1) = .true.
-   end if
+   nto_oidx = ncor + 1
+   nto_vidx = nocc + 1
+   occ_list(nto_oidx) = .true.
+   vir_list(1) = .true.
 
 end subroutine lofex_init_orbital_space
 
