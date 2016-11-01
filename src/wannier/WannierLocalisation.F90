@@ -22,9 +22,9 @@ module wannier_localisation
   use matrix_module, only: &
        matrix
   use timings_module, only: &
-	  timings_start, &
-	  timings_stop, &
-	  timings_type
+       timings_start, &
+       timings_stop, &
+       timings_type
   use wannier_utils, only: &
        wu_indxtolatvec, &
        wcopy_atompositions, &
@@ -36,7 +36,8 @@ module wannier_localisation
        mat_mul, &
        mat_zero, &
        mat_assign, &
-       mat_print
+       mat_print, &
+       mat_tr
   use configurationType
   use davidson_settings
   use decompMod, only: orbspread_data
@@ -59,7 +60,7 @@ contains
   !   dealloc. the cartesian moment tensors are stored as orbloc_info%orbspread_inp%r(1:3)
   !   (x, y, z )and orbloc_info%orbspread_inp%q (x^2 + y^2 + z^2).
   subroutine w_localisation( &
-       & mos, nbast, nocc, daltoninp, wconf, lsset, orbloc_info, timings, lupri, luerr)
+       & mos, nbast, nocc, daltoninp, wconf, lsset, orbloc_info, timings, lupri, luerr, print_info)
     type(lmatrixp),intent(inout)        :: mos
     type(wannier_config), intent(inout) :: wconf
     type(RedSpaceItem)                  :: orbloc_info
@@ -67,73 +68,174 @@ contains
     type(lssetting), intent(inout)      :: lsset
     type(timings_type), intent(inout)   :: timings
     integer, intent(in)                 :: lupri, luerr, nbast, nocc
+    logical, intent(in), optional       :: print_info
     
     integer :: ncell, i, ndim, nvirt
-    type(matrix) :: fullmos, occmos, virtmos
-    
+    type(matrix) :: fullmos
+    real(realk), pointer :: x(:), y(:), z(:)
+    real(realk) :: xtot, ytot, ztot
+    logical do_print
+
+    if (present(print_info)) then
+       do_print=print_info
+    else
+       do_print=.true.
+    endif
+
+    nvirt = mos%ncol-nocc
     ncell = 1
     do i=1, mos%periodicdims
        ncell = ncell * (2*mos%cutoffs(i)+1)
     enddo
     ndim = ncell * nbast
-    
-    call mat_init(fullmos, ndim, nbast)
+    call mat_init(fullmos, ndim, mos%ncol)
     call lts_tofull_mos(mos, fullmos, maxval(mos%cutoffs))
-    
+
+    write(lupri,'(/,a)') '********** Localisation of occupied and virtual Wannier orbitals **********'
+    write(lupri,'(a)') 'Localisation functional: powers of the second central moment'
+    write(lupri,'(a,i5,a,i5,a)') 'Total number of basis functions:',ndim,' (per unit cell:',nbast,')'
+    write(lupri,'(a,i5,3x,a,i5)') 'Number of occupied orbitals:',nocc,'Number of virtual orbitals:',nvirt
+    if (orbloc_info%m(1)==1) then
+       write(lupri,'(a,i3,a)') 'Power for occupied space, m=',orbloc_info%m(1),' (Boys localisation)'
+    else
+       write(lupri,'(a,i3)')   'Power for occupied space, m=',orbloc_info%m(1)
+    endif
+    if (orbloc_info%m(2)==1) then
+       write(lupri,'(a,i3,a)') 'Power for virtual space,  m=',orbloc_info%m(1),' (Boys localisation)'
+    else
+       write(lupri,'(a,i3)')   'Power for virtual space,  m=',orbloc_info%m(1)
+    endif
+
+    if (do_print) write(lupri,'(a)') '********** Localisation of occupied Wannier orbitals **********'
     call timings_start(timings, 'Localization: occupied')
     call orbspread_init(orbloc_info%orbspread_inp, orbloc_info%m(1), nocc)
     call w_calc_cartesian_moments( &
          & mos, 1, nocc, daltoninp%molecule, wconf%blat, lsset, &
          & orbloc_info%orbspread_inp, lupri, luerr)
-    !call mat_print(fullmos,1,ndim,1,nbast,6)
+    if (do_print) then
+       write(lupri,*) 'Initial occupied orbitals:'
+       call mem_alloc(x,nocc)
+       call mem_alloc(y,nocc)
+       call mem_alloc(z,nocc)
+       call mat_extract_diagonal(x,orbloc_info%orbspread_inp%R(1))
+       call mat_extract_diagonal(y,orbloc_info%orbspread_inp%R(2))
+       call mat_extract_diagonal(z,orbloc_info%orbspread_inp%R(3))
+       do i=1,nocc
+          write(lupri,'(i3,a,f15.8,a,3f15.8)') &
+          i,' Spread=',sqrt(orbloc_info%orbspread_inp%spread2(i)),' Center=',x(i),y(i),z(i)
+       enddo
+       xtot=mat_tr(orbloc_info%orbspread_inp%R(1))
+       ytot=mat_tr(orbloc_info%orbspread_inp%R(2))
+       ztot=mat_tr(orbloc_info%orbspread_inp%R(3))
+    endif
     call w_localize_section( &
-         & nbast, 1, nocc, fullmos, orbloc_info,  orbloc_info%m(1), lupri)
-!!$    call mat_print(fullmos,1,ndim,1,nbast,6)
-!!$    write (*, *) 'carmom: x'
-!!$    call mat_print( &
-!!$         & orbloc_info%orbspread_inp%R(1), 1, &
-!!$         & orbloc_info%orbspread_inp%R(1)%nrow, &
-!!$         & 1, orbloc_info%orbspread_inp%R(1)%ncol, 6)
-!!$    write (*, *) 'carmom: y'
-!!$    call mat_print( &
-!!$         & orbloc_info%orbspread_inp%R(2), 1, &
-!!$         & orbloc_info%orbspread_inp%R(2)%nrow, &
-!!$         & 1, orbloc_info%orbspread_inp%R(2)%ncol, 6)
-!!$    write (*, *) 'carmom: z'
-!!$    call mat_print( &
-!!$         & orbloc_info%orbspread_inp%R(3), 1, &
-!!$         & orbloc_info%orbspread_inp%R(3)%nrow, &
-!!$         & 1, orbloc_info%orbspread_inp%R(3)%ncol, 6)
-!!$    write (*, *) 'carmom: x^2 + y^2 + z^2'
-!!$    call mat_print( &
-!!$         & orbloc_info%orbspread_inp%q, 1, &
-!!$         & orbloc_info%orbspread_inp%q%nrow, &
-!!$         & 1, orbloc_info%orbspread_inp%q%ncol, 6)
+         & ndim, 1, nocc, fullmos, orbloc_info,  orbloc_info%m(1), lupri)
+    if (do_print) then
+       write(lupri,*) 'Final occupied orbitals:'
+       call mat_extract_diagonal(x,orbloc_info%orbspread_inp%R(1))
+       call mat_extract_diagonal(y,orbloc_info%orbspread_inp%R(2))
+       call mat_extract_diagonal(z,orbloc_info%orbspread_inp%R(3))
+       do i=1,nocc
+          write(lupri,'(i3,a,f15.8,a,3f15.8)') &
+          i,' Spread=',sqrt(orbloc_info%orbspread_inp%spread2(i)),' Center=',x(i),y(i),z(i)
+       enddo
+       xtot=abs(xtot-mat_tr(orbloc_info%orbspread_inp%R(1)))
+       ytot=abs(ytot-mat_tr(orbloc_info%orbspread_inp%R(2)))
+       ztot=abs(ztot-mat_tr(orbloc_info%orbspread_inp%R(3)))
+       if (xtot>1.0e-8_realk .or. ytot>1.0e-8_realk .or. ztot>1.0e-8_realk) then
+          call lsquit('w_localisation: orbital rotation not unitary',lupri)
+       endif
+       call mem_dealloc(x)
+       call mem_dealloc(y)
+       call mem_dealloc(z)
+    endif
     call orbspread_free(orbloc_info%orbspread_inp) ! w.centers are diag(R(i)), i = 1, 2, 3 
     call timings_stop(timings, 'Localization: occupied')
     
-    if ( .not. (nocc == nbast)) then
-       
+    if (nvirt>0) then
+       if (do_print) write(lupri,'(a)') '********** Localisation of virtual Wannier orbitals **********'
        call timings_start(timings, 'Localization: virtual')
-       call orbspread_init(orbloc_info%orbspread_inp, orbloc_info%m(2), mos%nrow - nocc)
+       call orbspread_init(orbloc_info%orbspread_inp, orbloc_info%m(2), nvirt)
        call w_calc_cartesian_moments( &
             & mos, nocc + 1, mos%ncol, daltoninp%molecule, wconf%blat, lsset, &
             & orbloc_info%orbspread_inp, lupri, luerr)
+       if (do_print) then
+          write(lupri,*) 'Initial virtual orbitals:'
+          call mem_alloc(x,nvirt)
+          call mem_alloc(y,nvirt)
+          call mem_alloc(z,nvirt)
+          call mat_extract_diagonal(x,orbloc_info%orbspread_inp%R(1))
+          call mat_extract_diagonal(y,orbloc_info%orbspread_inp%R(2))
+          call mat_extract_diagonal(z,orbloc_info%orbspread_inp%R(3))
+          do i=1,nvirt
+             write(lupri,'(i3,a,f15.8,a,3f15.8)') &
+             i,' Spread=',sqrt(orbloc_info%orbspread_inp%spread2(i)),' Center=',x(i),y(i),z(i)
+          enddo
+          xtot=mat_tr(orbloc_info%orbspread_inp%R(1))
+          ytot=mat_tr(orbloc_info%orbspread_inp%R(2))
+          ztot=mat_tr(orbloc_info%orbspread_inp%R(3))
+       endif
        call w_localize_section( &
-            & nbast, nocc+1, mos%ncol, fullmos, orbloc_info,  orbloc_info%m(2), lupri)
+            & ndim, nocc+1, mos%ncol, fullmos, orbloc_info,  orbloc_info%m(2), lupri)
        !call mat_print(fullmos,1,ndim,1,nbast,6)
+       if (do_print) then
+          write(lupri,*) 'Final virtual orbitals:'
+          call mat_extract_diagonal(x,orbloc_info%orbspread_inp%R(1))
+          call mat_extract_diagonal(y,orbloc_info%orbspread_inp%R(2))
+          call mat_extract_diagonal(z,orbloc_info%orbspread_inp%R(3))
+          do i=1,nvirt
+             write(lupri,'(i3,a,f15.8,a,3f15.8)') &
+             i,' Spread=',sqrt(orbloc_info%orbspread_inp%spread2(i)),' Center=',x(i),y(i),z(i)
+          enddo
+          xtot=abs(xtot-mat_tr(orbloc_info%orbspread_inp%R(1)))
+          ytot=abs(ytot-mat_tr(orbloc_info%orbspread_inp%R(2)))
+          ztot=abs(ztot-mat_tr(orbloc_info%orbspread_inp%R(3)))
+          if (xtot>1.0e-8_realk .or. ytot>1.0e-8_realk .or. ztot>1.0e-8_realk) then
+             call lsquit('w_localisation: orbital rotation not unitary',lupri)
+          endif
+          call mem_dealloc(x)
+          call mem_dealloc(y)
+          call mem_dealloc(z)
+       endif
        call orbspread_free(orbloc_info%orbspread_inp)
        call timings_stop(timings, 'Localization: virtual')
     endif
        
     call lts_fromfull_mos(fullmos,mos,mos%ncol,mos%nrow) 
+    if (.false.) then
+       write(luerr,*) 'w_localisation: final fullmos:'
+       do i=1,ncell
+          write(luerr,*) 'block ',i
+          call mat_print(fullmos,nbast*(i-1)+1,nbast*i,1,nocc+nvirt,luerr)
+       enddo
+       write(luerr,*) 'w_localisation: final mos:'
+       call lts_print(mos,luerr)
+       call orbspread_init(orbloc_info%orbspread_inp, orbloc_info%m(2), mos%ncol)
+       call w_calc_cartesian_moments( &
+            & mos, 1, mos%ncol, daltoninp%molecule, wconf%blat, lsset, &
+            & orbloc_info%orbspread_inp, lupri, luerr)
+       write(lupri,*) 'w_localisation: check: all final orbital spreads'
+       call mem_alloc(x,mos%ncol)
+       call mem_alloc(y,mos%ncol)
+       call mem_alloc(z,mos%ncol)
+       call mat_extract_diagonal(x,orbloc_info%orbspread_inp%R(1))
+       call mat_extract_diagonal(y,orbloc_info%orbspread_inp%R(2))
+       call mat_extract_diagonal(z,orbloc_info%orbspread_inp%R(3))
+       do i=1,mos%ncol
+          write(lupri,'(i3,a,f15.8,a,3f15.8)') &
+          i,' Spread=',sqrt(orbloc_info%orbspread_inp%spread2(i)),' Center=',x(i),y(i),z(i)
+       enddo
+       call mem_dealloc(x)
+       call mem_dealloc(y)
+       call mem_dealloc(z)
+       call orbspread_free(orbloc_info%orbspread_inp)
+    endif
     call mat_free(fullmos)
 
 ! debug
-       		
 
-		! Debug : compare with get_wannier_overlap
-		! call w_print_s00(mol_mos, aoint%smat, wconf%blat, nbast, mos)
+    ! Debug : compare with get_wannier_overlap
+    ! call w_print_s00(mol_mos, aoint%smat, wconf%blat, nbast, mos)
 
 end subroutine w_localisation
 
@@ -146,12 +248,15 @@ subroutine w_localize_section(nbast, cstart, cend, fullmos, orbloc_info, m, lupr
   integer, intent(in) :: cstart, cend, nbast, m, lupri
   
   type(matrix) :: mos_section
-  
+
+  if (nbast /= fullmos%nrow) then
+     write(lupri,*) 'w_localize_section: nbast=',nbast,' fullmos%nrow=',fullmos%nrow,' -- must be the same'
+     call lsquit('dimension mismatch in w_localize_section',lupri)
+  endif
+
   call mat_init(mos_section, nbast, cend-cstart+1)
   call mat_section(fullmos, 1, nbast, cstart, cend, mos_section) 
-  
   call wannier_localization_drv(mos_section, m, orbloc_info, lupri)
-		
   call mat_insert_section(mos_section, 1, nbast, cstart, cend, fullmos)
   call mat_free(mos_section)
   
@@ -190,8 +295,9 @@ end subroutine w_localize_section
    type(bravais_lattice), intent(in) :: blat
    type(lssetting), intent(inout) :: setting
    type(orbspread_data), intent(inout) :: orbspread_inp
-   integer :: lupri, luerr, cmofirst, cmolast
+   integer, intent(in) :: lupri, luerr, cmofirst, cmolast
 
+   real(realk), pointer :: tmpv(:)
    type(matrix) :: carmom_tmp(10) 
    type(matrix) :: tmp, tmp2, cmo1, cmo2
    type(matrix), pointer :: w
@@ -202,7 +308,7 @@ end subroutine w_localize_section
    character :: str
 
    m = cmolast - cmofirst + 1
-   n = cmo%ncol
+   n = cmo%nrow
 
 #ifdef assertions
    str = 'mod: wannier_localization, s.r: w_calc_cartesian_moments: &
@@ -287,6 +393,16 @@ end subroutine w_localize_section
    call free_moleculeinfo(mol1)
    call free_moleculeinfo(mol2)
    call ltdom_free(dom)
+
+   ! spread2
+   call mem_alloc(tmpv,m)
+   call mat_extract_diagonal(orbspread_inp%spread2,orbspread_inp%Q)
+   do i1=1,3
+      call mat_extract_diagonal(tmpv,orbspread_inp%R(i1))
+      tmpv=tmpv**2
+      call daxpy(m,-1.0E0_realk,tmpv,1,orbspread_inp%spread2,1)
+   enddo
+   call mem_dealloc(tmpv)
 
  end subroutine w_calc_cartesian_moments
 
