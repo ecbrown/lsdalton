@@ -496,6 +496,7 @@ set(LSDALTON_OWN_BLAS_SOURCES
 set(LSDALTON_OWN_LAPACK_SOURCES
     src/pdpack/gp_dlapack.F
     src/pdpack/gp_zlapack.F
+    src/pdpack/gp_zgesvd.F
     )
 # backend matrix module of QcMatrix library
 if(ENABLE_QCMATRIX)
