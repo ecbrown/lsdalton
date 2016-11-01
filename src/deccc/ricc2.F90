@@ -2163,14 +2163,11 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
       ! Batch over occupied index I
       ! ===========================
-      !call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
-      w1size = nv*no*no*nv
-      w2size = max(nv*no*no*nv, nx*no*nv)
+      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
       call mem_alloc(r2,w2size,"ricc2 normal r2")
       call mem_alloc(w1,w1size,"ricc2 normal w1")
-      nrm4 = 0.0_realk
 
-      bdim = no
+      nrm4 = 0.0_realk
       nbat=(no-1)/bdim + 1 ! number of batches
       bd = bdim ! batch dimension
       bsta = 1  ! starting index in full space
@@ -2210,8 +2207,9 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
       call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
 
-      ! get density matrices
-      ! --------------------
+
+      ! get density matrices (virtual part => batch over occupied orbs)
+      ! ---------------------------------------------------------------
       nbat=(no-1)/bdim + 1 ! number of batches
       bd = bdim ! batch dimension
       bsta = 1  ! starting index in full space
@@ -2225,33 +2223,19 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
          ! get doubles contributions to density matrices
-         ! FIXME TO USE BATCHING
-         do i=1,no
-            do j=1,no
-               do a=1,nv
-                  do b=1,nv
-                     do k=1,no
-                        pos1 = a + (i-1)*nv + (b-1)*nv*no + (k-1)*nv*no*nv
-                        pos2 = a + (j-1)*nv + (b-1)*nv*no + (k-1)*nv*no*nv
-                        denso(i,j) = denso(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
-                     end do
-                  end do
-                  denso(i,j) = denso(i,j) + r1(iexc)%p%p(a + (i-1)*nv)*r1(iexc)%p%p(a + (j-1)*nv)
-               end do
-            end do
-         end do
-
          do a=1,nv
             do b=1,nv
-               do i=1,no
+               do i=1,bd
                   do j=1,no
                      do c=1,nv
-                        pos1 = a + (i-1)*nv + (c-1)*nv*no + (j-1)*nv*no*nv
-                        pos2 = b + (i-1)*nv + (c-1)*nv*no + (j-1)*nv*no*nv
+                        pos1 = a + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
+                        pos2 = b + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
                         densv(a,b) = densv(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
                      end do
                   end do
-                  densv(a,b) = densv(a,b) + r1(iexc)%p%p(a + (i-1)*nv)*r1(iexc)%p%p(b + (i-1)*nv)
+                  pos1 = a + (bsta + i - 2)*nv
+                  pos2 = b + (bsta + i - 2)*nv
+                  densv(a,b) = densv(a,b) + r1(iexc)%p%p(pos1)*r1(iexc)%p%p(pos2)
                end do
             end do
          end do
@@ -2259,6 +2243,48 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
          bsta = bsta + bd ! starting index for next iteration
 
       end do BatchI2
+
+
+      call mem_dealloc(r2)
+      call mem_dealloc(w1)
+      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,7)
+      call mem_alloc(r2,w2size,"ricc2 normal r2")
+      call mem_alloc(w1,w1size,"ricc2 normal w1")
+      ! get density matrices (occupied part => batch over virtual orbs)
+      ! ---------------------------------------------------------------
+      nbat=(nv-1)/bdim + 1 ! number of batches
+      bd = bdim ! batch dimension
+      bsta = 1  ! starting index in full space
+      BatchA: do ibat=1,nbat
+
+         if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimenstion of last batch
+
+         ! get right excitation doubles amplitudes
+         ! ---------------------------------------
+         call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+            & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+         ! get doubles contributions to density matrices
+         do i=1,no
+            do j=1,no
+               do a=1,bd
+                  do b=1,nv
+                     do k=1,no
+                        pos1 = a + (i-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
+                        pos2 = a + (j-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
+                        denso(i,j) = denso(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
+                     end do
+                  end do
+                  pos1 = bsta + a - 1 + (i-1)*nv
+                  pos2 = bsta + a - 1 + (j-1)*nv
+                  denso(i,j) = denso(i,j) + r1(iexc)%p%p(pos1)*r1(iexc)%p%p(pos2)
+               end do
+            end do
+         end do
+
+         bsta = bsta + bd ! starting index for next iteration
+
+      end do BatchA
 
       ! get and store NTOs to disk
       ! --------------------------
@@ -2348,16 +2374,16 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
    call mem_dealloc(Uv)
 
-   write(DECinfo%output,*)
-   write(DECinfo%output,*) "LOFEX: CC2 NTOs occ val: state =", iexc
-   do i=1,no
-      write(DECinfo%output,*) oval(i)
-   end do
-   write(DECinfo%output,*)
-   write(DECinfo%output,*) "LOFEX: CC2 NTOs vir val: state =", iexc
-   do i=1,nv
-      write(DECinfo%output,*) vval(i)
-   end do
+   !write(DECinfo%output,*)
+   !write(DECinfo%output,*) "LOFEX: CC2 NTOs occ val: state =", iexc
+   !do i=1,no
+   !   write(DECinfo%output,*) oval(i)
+   !end do
+   !write(DECinfo%output,*)
+   !write(DECinfo%output,*) "LOFEX: CC2 NTOs vir val: state =", iexc
+   !do i=1,nv
+   !   write(DECinfo%output,*) vval(i)
+   !end do
 
 
    ! store on disk
