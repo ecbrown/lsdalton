@@ -511,7 +511,7 @@ contains
   subroutine  dswap(x, a, b, n)
     implicit  none
     integer, intent(in)        :: n
-    integer, intent(INout)     :: a, b
+    integer, intent(IN)        :: a, b
     real(realk), intent(inout) :: x(n)
 
     real(realk)                :: tmp
@@ -526,7 +526,7 @@ contains
   subroutine  d2swap(x, a, b, n)
     implicit  none
     integer, intent(in)               :: n
-    integer, intent(INOUT)            :: a, b
+    integer, intent(IN)               :: a, b
     real(realk), intent(inout)        :: x(n,n)
 
     real(realk),pointer        :: tmp(:)
