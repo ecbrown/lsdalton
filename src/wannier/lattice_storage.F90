@@ -1376,7 +1376,7 @@ contains
     type(linteger), intent(inout) :: ltype
     integer, intent(in) :: newcutoffs_inp(3)
 
-    integer :: layer, i, j, k, newcutoffs(3), inew, iold, indx, nelms, iter(3)
+    integer :: layer, i, j, k, coor(3), newcutoffs(3), inew, iold, indx, nelms, iter(3)
     integer, pointer :: newlc(:)
     logical :: oldexists, initnew
 
@@ -1396,8 +1396,8 @@ contains
     do k = - iter(3), iter(3)
        do j = - iter(2), iter(2)
           do i = - iter(1), iter(1)
-
-             indx = wu_coortoindx([i, j, k])
+             coor = [i,j,k]
+             indx = wu_coortoindx(coor)
              if (.not. ltype%redundant) then
                 if (indx < 0) cycle
              endif
@@ -1443,7 +1443,7 @@ contains
     type(lmatrixp), intent(inout) :: ltype
     integer, intent(in) :: newcutoffs_inp(3)
 
-    integer :: layer, i, j, k, newcutoffs(3), inew, iold, indx, nelms, iter(3)
+    integer :: layer, i, j, k, coor(3), newcutoffs(3), inew, iold, indx, nelms, iter(3)
     type(matrixp), pointer :: newlc(:)
     logical, pointer :: newmatalloc(:)
     logical :: oldexists, initnew
@@ -1467,7 +1467,9 @@ contains
 
     do k = - iter(3), iter(3)
        do j = - iter(2), iter(2)
-          do i = - iter(1), iter(1); indx = wu_coortoindx([i, j, k])
+          do i = - iter(1), iter(1)
+             coor = [i,j,k]
+             indx = wu_coortoindx(coor)
              if (.not. ltype%redundant) then
                 if (indx < 0) cycle
              endif
