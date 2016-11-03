@@ -1048,6 +1048,9 @@ contains
         case('.USE_CC2') 
            DECinfo%lofex%use_ccs = .true.
            DECinfo%lofex%cc2_hack = .true.
+        case('.USE_CCS2') 
+           DECinfo%lofex%use_ccs = .true.
+           DECinfo%lofex%ccs2_hack = .true.
         case('.NO_PLOT_NTOS') 
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
@@ -1422,6 +1425,9 @@ contains
        if (DECinfo%lofex%cc2_hack) then
           write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
           DECinfo%lofex%list = 7
+       end if
+       if (DECinfo%lofex%ccs2_hack) then
+          DECinfo%lofex%list = 8
        end if
     end if LoFEx
 
@@ -1898,6 +1904,7 @@ contains
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
     write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
     write(lupri,*) 'lofex%cc2_hack',  DECinfo%lofex%cc2_hack
+    write(lupri,*) 'lofex%ccs2_hack',  DECinfo%lofex%ccs2_hack
     write(lupri,*) 'lofex%add_ccs_contrib',  DECinfo%lofex%add_ccs_contrib
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit

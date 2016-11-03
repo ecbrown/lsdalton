@@ -162,6 +162,8 @@ module dec_typedef_module
      !> Use CC2 information to generate NTOs (default is to use TDHF)
      !  JUST FOR ANALYSIS PURPOSES
      logical :: cc2_hack
+     !> Use hybrid CCS-CC2 information to generate NTOs
+     logical :: ccs2_hack
      !> Use CCS information to generate NTOs (default is to use TDHF)
      logical :: use_ccs
      !> Add CCS contribution from outside the XOS (dirty)
@@ -1811,6 +1813,7 @@ CONTAINS
     DECinfo%lofex%list_step = 5.0_realk
     DECinfo%lofex%use_ccs = .false.
     DECinfo%lofex%cc2_hack = .false.
+    DECinfo%lofex%ccs2_hack = .false.
     DECinfo%lofex%add_ccs_contrib = .false.
     DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1

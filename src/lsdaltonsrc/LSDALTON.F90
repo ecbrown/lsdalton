@@ -155,6 +155,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   ! Init LSdalton calculation and get lsitem and config structures, and perform
   ! basic tests
   call init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
+  call flush(lupri)
 
 #ifdef HAS_PCMSOLVER
         !
