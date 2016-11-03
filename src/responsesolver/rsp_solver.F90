@@ -169,7 +169,11 @@ contains
        !WARNING n_gd_or_exci and rsp_number_of_rhs should be the same! I think this is Crap code!!
        IF(n_gd_or_exci.NE.rsp_number_of_rhs)nrhsTK=n_gd_or_exci
        do i=1,nrhsTK
+          !Verify that the RHS is properly projectet.
+          write(molcfg%lupri,'(4X,A)')'Projecting RHS of RSP SOLVER'
+          call util_scriptPx('T',D,S,GD(i))
           normRHS = mat_dotproduct(GD(i),GD(i))
+          write(molcfg%lupri,'(4X,A,F16.8)')'new Norm of RHS = ',normRHS
        enddo
     ELSE
        normRHS = 1.0E0_realk

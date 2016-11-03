@@ -1353,6 +1353,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE('.TIME');                  call SET_LSTIME_PRINT(.TRUE.)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.
         CASE('.GCBASIS');               config%decomp%cfg_gcbasis    = .true. ! left for backward compatibility
+        CASE('.TESTLINEARDEP');         config%decomp%testlineardep  = .true. ! test linear dependencies
         CASE('.NOGCBASIS');             config%decomp%cfg_gcbasis    = .false.
         CASE('.FORCEGCBASIS');          config%INTEGRAL%FORCEGCBASIS = .true.
         CASE('.TESTMPICOPY');           config%doTestMPIcopy         = .true.
