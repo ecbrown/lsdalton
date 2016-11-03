@@ -149,7 +149,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:),Walphabeta(:),Ealpha(:)
    real(realk),pointer :: WalphabetaP(:),WalphabetaQ(:),AlphaCDInt(:)
-   logical :: ABdecompCreate,useGPU,useGPU1,useGPU2,CtmpTmpArray
+   logical :: ABdecompCreate,useGPU,useGPU1,useGPU2
    integer,pointer :: IPVT(:)
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
@@ -973,10 +973,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call mem_alloc(Ctmp,nsize2,'RIMP2:Ctmp')
          ENDIF
          ! Ctmp2(alpha,a,i,l) = TauVirt(A,l)*TauOcc(I,l)*C(alpha,A,I)*U(I,i)*U(A,a)
-         CtmpTmpArray = .TRUE.  !Use Ctmp as tmp array and keep on GPU
-         call BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
+         call BuildLTRIMP2OccModifiedFitCoeff2(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
               & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle,&
-              & CtmpTmpArray,Ctmp)
+              & Ctmp)
          
          IF(.NOT.use_bg_buf)THEN
             call tensor_ainit(toccEOS,dimocc)
@@ -1278,10 +1277,9 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   call mem_alloc(Ctmp,nsize1,'RIMP2:CtmpC')
                ENDIF
                !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)*U(I,i)
-               CtmpTmpArray = .TRUE.  !Use Ctmp as tmp array and keep on GPU
-               call BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
+               call BuildLTRIMP2VirtModifiedFitCoeff2(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
                     & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,&
-                    & cublas_handle,CtmpTmpArray,Ctmp)
+                    & cublas_handle,Ctmp)
                
                IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt)
                
@@ -2332,7 +2330,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    real(realk),pointer :: toccAI(:),toccAiloc(:),toccAlocilocJ(:),toccBdiag(:),toccBloc(:)
    real(realk),pointer :: tvirtAB(:),tvirtAbloc(:),Walphabeta(:),Ealpha(:)
    real(realk),pointer :: WalphabetaP(:),WalphabetaQ(:)
-   logical :: ABdecompCreate,useGPU,CtmpTmpArray
+   logical :: ABdecompCreate,useGPU
    integer,pointer :: IPVT(:)
    integer,pointer :: nbasisAuxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
    TYPE(MOLECULARORBITALINFO) :: orbitalInfo
@@ -2778,10 +2776,9 @@ subroutine SOSRIMP2_energy(MyFragment)
       call mem_alloc(Ctmp2,nsize2,'SOSRIMP2:Ctmp')
    ENDIF
    ! Ctmp2(alpha,a,i,l) = TauVirt(A,l)*TauOcc(I,l)*C(alpha,A,I)*U(I,i)*U(A,a)
-   CtmpTmpArray = .FALSE.
    call BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
         & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,&
-        & cublas_handle,CtmpTmpArray)
+        & cublas_handle)
    nsize = nba*nvirt*noccOut
    IF(use_bg_buf)THEN
       call mem_pseudo_alloc(Calpha3,nsize)
@@ -2829,10 +2826,9 @@ subroutine SOSRIMP2_energy(MyFragment)
          call mem_alloc(Ctmp2,nsize2,'SOSRIMP2:Ctmp')
       ENDIF
       !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)*U(I,i)
-      CtmpTmpArray = .FALSE. 
       call BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
            & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,&
-           & cublas_handle,CtmpTmpArray)
+           & cublas_handle)
       
       nsize = nba*nvirtOut*nocc
       IF(use_bg_buf)THEN
@@ -4953,7 +4949,7 @@ subroutine PerformAuxReduction(MyFragment)
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO
    integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn,nsize8
    logical :: useAlphaCD5,useAlphaCD6,first_order
-   logical :: use_bg_buf,useGPU,TensorTiling3C,CtmpTmpArray
+   logical :: use_bg_buf,useGPU,TensorTiling3C
    logical,pointer :: WhichAux(:)
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,Emin,Emax
@@ -5294,10 +5290,9 @@ subroutine PerformAuxReduction(MyFragment)
             call mem_alloc(Ctmp2,nsize2,'AuxRed:Ctmp')
          ENDIF
          ! Ctmp2(alpha,a,i,l) = TauVirt(A,l)*TauOcc(I,l)*C(alpha,A,I)*U(I,i)*U(A,a)
-         CtmpTmpArray = .FALSE. 
          !Copies Calpha to GPU and creates Ctmp2 on GPU
          call BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,UseGPU,&
-              & nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle,CtmpTmpArray)
+              & nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle)
          nsize = nba*nvirt*noccOut
          IF(use_bg_buf)THEN
             call mem_pseudo_alloc(Calpha3,nsize)
@@ -5359,12 +5354,9 @@ subroutine PerformAuxReduction(MyFragment)
             call mem_alloc(Ctmp2,nsize1,'AuxRed:Ctmp2D')
          ENDIF
          !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)*U(I,i)
-         CtmpTmpArray = .FALSE.
-         !
          !Copies creates Ctmp2 on GPU
          call BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
-              & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,cublas_handle,&
-              & CtmpTmpArray)
+              & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,cublas_handle)
 
          nsize = nba*nvirtOut*nocc
          IF(use_bg_buf)THEN
@@ -5498,8 +5490,7 @@ end subroutine PerformAuxReduction
 !> \author Thomas Kjaergaard
 !> \date 2016
 subroutine BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
-     & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle,&
-     & CtmpTmpArray,CtmpIn)
+     & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle)
   implicit none
   integer,intent(in) :: NBA,noccOut,nvirt,nLaplace,nocc
   integer(kind=8),intent(in) :: nvirt8,nocc8
@@ -5518,8 +5509,6 @@ subroutine BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctm
 #else
   integer,intent(in) :: async_id
 #endif
-  logical,intent(in) :: CtmpTmpArray
-  real(realk),optional,target :: CtmpIn(NBA*nvirt8*noccOut*nLaplace)  !intent(inout)
   !local variables 
   integer(kind=8) :: nsize1,nsize2
   real(realk),pointer :: TauOccU(:),TauVirtU(:),Ctmp(:)
@@ -5528,19 +5517,11 @@ subroutine BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctm
   nsize1 = noccOut*nvirt8*NBA*nLaplace
   nsize2 = noccOut*nvirt8*NBA*nLaplace
   IF(use_bg_buf)THEN
-     IF(CtmpTmpArray)THEN
-        Ctmp => CtmpIn
-     ELSE
-        call mem_pseudo_alloc(Ctmp,nsize2)
-     ENDIF
+     call mem_pseudo_alloc(Ctmp,nsize2)
      call mem_pseudo_alloc(TauVirtU,nvirt8*nvirt8)
      call mem_pseudo_alloc(TauOccU,nocc8*noccOut*i8)
   ELSE
-     IF(CtmpTmpArray)THEN
-        Ctmp => CtmpIn
-     ELSE
-        call mem_alloc(Ctmp,nsize2,'AuxRed:Ctmp')
-     ENDIF     
+     call mem_alloc(Ctmp,nsize2,'AuxRed:Ctmp')
      call mem_alloc(TauVirtU,nvirt*nvirt,'TauVirtU1')         
      call mem_alloc(TauOccU,nocc*noccOut,'TauOccU')                  
   ENDIF
@@ -5615,23 +5596,145 @@ subroutine BuildLTRIMP2OccModifiedFitCoeff(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctm
         enddo
      ENDIF
   enddo
-  IF(CtmpTmpArray)THEN
-     !Keep Ctmp on device
-     !$acc exit data delete(TauVirtU,TauOccU) if(UseGPU)
-  ELSE
-     !$acc exit data delete(TauVirtU,TauOccU,Ctmp) if(UseGPU)
-  ENDIF
+  !$acc exit data delete(TauVirtU,TauOccU,Ctmp) if(UseGPU)
   IF(use_bg_buf)THEN
      call mem_pseudo_dealloc(TauOccU)
      call mem_pseudo_dealloc(TauVirtU)
-     IF(.NOT.CtmpTmpArray)call mem_pseudo_dealloc(Ctmp)
+     call mem_pseudo_dealloc(Ctmp)
   ELSE
      call mem_dealloc(TauOccU)         
      call mem_dealloc(TauVirtU)         
-     IF(.NOT.CtmpTmpArray)call mem_dealloc(Ctmp)
+     call mem_dealloc(Ctmp)
   ENDIF
 
 end subroutine BuildLTRIMP2OccModifiedFitCoeff
+
+!> \brief Construct the Laplace transformed (or modified) EOS occupied fitting coeff
+!> 
+!> Occupied Partitioning Version:
+!> Ctmp(alpha,A,i,l) = TauOcc(I,l)*C(alpha,A,I)*U(I,i)
+!> Ctmp2(alpha,a,i,l) = TauVirt(A,l)*Ctmp(alpha,A,i,l)*U(A,a)
+!> 
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine BuildLTRIMP2OccModifiedFitCoeff2(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
+     & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle,&
+     & Ctmp)
+  implicit none
+  integer,intent(in) :: NBA,noccOut,nvirt,nLaplace,nocc
+  integer(kind=8),intent(in) :: nvirt8,nocc8
+  real(realk),intent(in) :: Calpha(NBA*nvirt8*nocc) 
+  real(realk),intent(inout) :: Ctmp2(NBA*nvirt8*noccOut*nLaplace) 
+  logical,intent(in) :: use_bg_buf,UseGPU,VirtTrans
+  real(realk),intent(in) :: TauOcc(nocc,nLaplace)
+  real(realk),intent(in) :: TauVirt(nvirt,nLaplace)
+  real(realk),intent(in) :: UvirtT(nvirt,nvirt)
+  real(realk),intent(in) :: UoccT(nocc,nocc),UoccEOST(nocc,noccOut)
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  real(realk),intent(inout) :: Ctmp(NBA*nvirt8*noccOut*nLaplace)  !intent(inout)
+  !local variables 
+  integer(kind=8) :: nsize1,nsize2
+  real(realk),pointer :: TauOccU(:),TauVirtU(:)
+  integer :: l,offsetO3,offsetO4,M,N,K,offsetO,offsetO2,I,offsetOA,offsetOA2,ADIAG
+  !FIXME can use Calpha3 as tmp array for Ctmp
+  nsize1 = noccOut*nvirt8*NBA*nLaplace
+  nsize2 = noccOut*nvirt8*NBA*nLaplace
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(TauVirtU,nvirt8*nvirt8)
+     call mem_pseudo_alloc(TauOccU,nocc8*noccOut*i8)
+  ELSE
+     call mem_alloc(TauVirtU,nvirt*nvirt,'TauVirtU1')         
+     call mem_alloc(TauOccU,nocc*noccOut,'TauOccU')                  
+  ENDIF
+  !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) copyin(Calpha) if(UseGPU)
+  do l=1,nLaplace
+     !Transformation of Occupied diagonal to EOS
+     !A. TauOccU(I,i) = TauOcc(I,l)*UoccEOST(I,i)
+     if (DECinfo%DECNP) then
+        !A. TauOccU(I,i) = TauOcc(I,l)*UoccT(I,i)
+        call BuildTauU(nocc,noccOut,nLaplace,TauOccU,TauOcc,UoccT,l,UseGPU)
+     else
+        !A. TauOccU(I,i) = TauOcc(I,l)*UoccEOST(I,i)
+        call BuildTauU(nocc,noccOut,nLaplace,TauOccU,TauOcc,UoccEOST,l,UseGPU)
+     endif
+     !B. Ctmp(alpha,A,i,l) = Calpha(alpha,A,I)*TauOccU(I,i)
+     offsetO3 = 1 + (l-1)*NBA*nvirt*noccOut
+     offsetO4 = l*NBA*nvirt*noccOut
+     M = NBA*nvirt !rows of Output Matrix
+     N = noccOut   !columns of Output Matrix
+     K = nocc      !summation dimension
+     IF(UseGPU)THEN
+        call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha,M,&
+             & TauOccU,K,0.0E0_8,Ctmp(offsetO3:offsetO4),M,&
+             & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+             & async_id,cublas_handle)
+     ELSE
+        call DGEMM('N','N',M,N,K,1.0E0_realk,Calpha,M,TauOccU,K,0.0E0_realk,Ctmp(offsetO3),M)
+     ENDIF
+     !Transformation of Virtual diagonal to AOS
+
+     IF(VirtTrans)THEN
+        !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtT(A,a)
+        call BuildTauU(nvirt,nvirt,nLaplace,TauVirtU,TauVirt,UvirtT,l,UseGPU)
+        !B. Ctmp2(alpha,a,i,l) = Ctmp(alpha,A,i,l)*TauVirtU(A,a)
+        do I=1,noccOut
+           offsetO = 1 + (I-1)*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+           M = NBA           !rows of Output Matrix
+           N = nvirt         !columns of Output Matrix
+           K = nvirt         !summation dimension
+           IF(UseGPU)THEN
+              offsetO2 = I*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+              call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Ctmp(offsetO:offsetO2),M,TauVirtU,K,&
+                   & 0.0E0_8,Ctmp2(offsetO:offsetO2),M,&
+                   & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                   & async_id,cublas_handle)
+           ELSE
+              call DGEMM('N','N',M,N,K,1.0E0_realk,Ctmp(offsetO),M,TauVirtU,K,0.0E0_realk,&
+                   & Ctmp2(offsetO),M)
+           ENDIF
+        enddo
+     ELSE
+        !B. Ctmp2(alpha,A,i,l) = Ctmp(alpha,A,i,l)*TauVirt(A,l)        
+        do I=1,noccOut
+           offsetO = 1 + (I-1)*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+           IF(UseGPU)THEN
+              offsetO2 = I*NBA*nvirt + (l-1)*NBA*nvirt*noccOut
+              call LS_DCOPY_ACC(NBA*nvirt,Ctmp(offsetO:offsetO2),1,&
+                   & Ctmp2(offsetO:offsetO2),1,async_id,cublas_handle) 
+           ELSE
+              call DCOPY(NBA*nvirt,Ctmp(offsetO),1,Ctmp2(offsetO),1) 
+           ENDIF
+           do ADIAG=1,nvirt
+              offsetOA=(ADIAG-1)*NBA+offsetO
+              IF(UseGPU)THEN
+                 offsetOA2=offsetOA+NBA-1
+                 call LS_DSCAL_ACC(NBA,TauVirt(ADIAG,l),&
+                      & Ctmp2(offsetOA:offsetOA2),1,async_id,cublas_handle) 
+              ELSE
+                 call DSCAL(NBA,TauVirt(ADIAG,l),Ctmp2(offsetOA),1) 
+              ENDIF
+           enddo
+        enddo
+     ENDIF
+  enddo
+  !Keep Ctmp on device
+  !$acc exit data delete(TauVirtU,TauOccU) if(UseGPU)
+  IF(use_bg_buf)THEN
+     call mem_pseudo_dealloc(TauOccU)
+     call mem_pseudo_dealloc(TauVirtU)
+  ELSE
+     call mem_dealloc(TauOccU)         
+     call mem_dealloc(TauVirtU)         
+  ENDIF
+
+end subroutine BuildLTRIMP2OccModifiedFitCoeff2
 
 !> \brief Construct the EOS occupied fitting coeff
 !> 
@@ -5725,8 +5828,7 @@ end subroutine BuildRIMP2OccFitCoeff
 !> \author Thomas Kjaergaard
 !> \date 2016
 subroutine BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
-     & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,cublas_handle,&
-     & CtmpTmpArray,CtmpIn)
+     & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,cublas_handle)
   implicit none
   integer,intent(in) :: NBA,nocc,nvirtOut,nLaplace,nvirt
   integer(kind=8),intent(in) :: nvirt8,nocc8
@@ -5741,8 +5843,6 @@ subroutine BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ct
   !> cublas handle for use with GPU
   type(c_ptr),intent(in) :: cublas_handle
   !> async id for use with GPU
-  logical,intent(in) :: CtmpTmpArray
-  real(realk),optional,target :: CtmpIn(NBA*nvirtOut*nocc8*nLaplace) !intent(inout)
 #ifdef VAR_OPENACC
   integer(kind=acc_handle_kind),intent(in) :: async_id
 #else
@@ -5756,19 +5856,11 @@ subroutine BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ct
   nsize2 = nvirtOut*(nocc*i8)*NBA*nLaplace
   nsize1 = nvirtOut*(nocc*i8)*NBA*nLaplace
   IF(use_bg_buf)THEN
-     IF(CtmpTmpArray)THEN
-        Ctmp => CtmpIn
-     ELSE
-        call mem_pseudo_alloc(Ctmp,nsize2)
-     ENDIF
+     call mem_pseudo_alloc(Ctmp,nsize2)
      call mem_pseudo_alloc(TauVirtU,nvirt8*nvirtOut)         
      call mem_pseudo_alloc(TauOccU,nocc8*nocc8)                  
   ELSE
-     IF(CtmpTmpArray)THEN
-        Ctmp => CtmpIn
-     ELSE
-        call mem_alloc(Ctmp,nsize2,'AuxRed:CtmpD')
-     ENDIF
+     call mem_alloc(Ctmp,nsize2,'AuxRed:CtmpD')
      call mem_alloc(TauVirtU,nvirt*nvirtOut,'AuxRed:TauVirtU')         
      call mem_alloc(TauOccU,nocc*nocc,'AuxRed:TauOccU')                  
   ENDIF
@@ -5818,22 +5910,119 @@ subroutine BuildLTRIMP2VirtModifiedFitCoeff(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ct
         call DGEMM('N','N',M,N,K,1.0E0_8,Ctmp(offsetO),M,TauOccU,K,0.0E0_8,Ctmp2(offsetO),M)
      ENDIF
   enddo
-  IF(CtmpTmpArray)THEN
-     !Keep Ctmp on device
-     !$acc exit data delete(TauVirtU,TauOccU) if(UseGPU)
-  ELSE
-     !$acc exit data delete(Ctmp,TauVirtU,TauOccU) if(UseGPU)
-  ENDIF
+  !$acc exit data delete(Ctmp,TauVirtU,TauOccU) if(UseGPU)
   IF(use_bg_buf)THEN
      call mem_pseudo_dealloc(TauOccU)                  
      call mem_pseudo_dealloc(TauVirtU)         
-     IF(.NOT.CtmpTmpArray)call mem_pseudo_dealloc(Ctmp)
+     call mem_pseudo_dealloc(Ctmp)
   ELSE
      call mem_dealloc(TauOccU)         
      call mem_dealloc(TauVirtU)         
-     IF(.NOT.CtmpTmpArray)call mem_dealloc(Ctmp)
+     call mem_dealloc(Ctmp)
   ENDIF
 end subroutine BuildLTRIMP2VirtModifiedFitCoeff
+
+!> \brief Construct the Laplace transformed (or modified) EOS virtual fitting coeff
+!> 
+!> Occupied Partitioning Version:
+!> Ctmp(alpha,a,I,l) = TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)
+!> Ctmp2(alpha,a,i,l) = TauOcc(I,l)*Ctmp(alpha,a,I,l)*U(I,i)
+!> 
+!> \author Thomas Kjaergaard
+!> \date 2016
+subroutine BuildLTRIMP2VirtModifiedFitCoeff2(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
+     & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,cublas_handle,&
+     & Ctmp)
+  implicit none
+  integer,intent(in) :: NBA,nocc,nvirtOut,nLaplace,nvirt
+  integer(kind=8),intent(in) :: nvirt8,nocc8
+  real(realk),intent(in) :: Calpha(NBA*nvirt8*nocc8) 
+  real(realk),intent(inout) :: Ctmp2(NBA*nvirtOut*nocc8*nLaplace) 
+  logical,intent(in) :: use_bg_buf,UseGPU
+  real(realk),intent(in) :: TauOcc(nocc,nLaplace)
+  real(realk),intent(in) :: TauVirt(nvirt,nLaplace)
+  real(realk),intent(in) :: UvirtT(nvirt,nvirt)
+  real(realk),intent(in) :: UvirtEOST(nvirt,nvirtOut)
+  real(realk),intent(in) :: UoccT(nocc,nocc)
+  !> cublas handle for use with GPU
+  type(c_ptr),intent(in) :: cublas_handle
+  !> async id for use with GPU
+  real(realk),intent(inout) :: Ctmp(NBA*nvirtOut*nocc8*nLaplace) !intent(inout)
+#ifdef VAR_OPENACC
+  integer(kind=acc_handle_kind),intent(in) :: async_id
+#else
+  integer,intent(in) :: async_id
+#endif
+  !local variables 
+  integer(kind=8) :: nsize1,nsize2
+  real(realk),pointer :: TauOccU(:),TauVirtU(:)
+  integer :: l,offsetO3,offsetO4,M,N,K,offsetO,offsetO2,I
+
+  nsize2 = nvirtOut*(nocc*i8)*NBA*nLaplace
+  nsize1 = nvirtOut*(nocc*i8)*NBA*nLaplace
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(TauVirtU,nvirt8*nvirtOut)         
+     call mem_pseudo_alloc(TauOccU,nocc8*nocc8)                  
+  ELSE
+     call mem_alloc(TauVirtU,nvirt*nvirtOut,'AuxRed:TauVirtU')         
+     call mem_alloc(TauOccU,nocc*nocc,'AuxRed:TauOccU')                  
+  ENDIF
+
+  !$acc enter data create(Ctmp,Ctmp2,TauVirtU,TauOccU) if(UseGPU)
+  do l=1,nLaplace
+     !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
+     if (DECinfo%DECNP) then
+        !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
+        call BuildTauU(nvirt,nvirtOut,nLaplace,TauVirtU,TauVirt,UvirtT,l,UseGPU)
+     else
+        !A. TauVirtU(A,a) = TauVirt(A,l)*UvirtEOST(A,a)
+        call BuildTauU(nvirt,nvirtOut,nLaplace,TauVirtU,TauVirt,UvirtEOST,l,UseGPU)
+     endif
+     !B. Ctmp(alpha,a,I,l) = Calpha(alpha,A,I)*TauVirtU(A,a)
+     do I=1,nocc
+        offsetO = 1 + (I-1)*NBA*nvirt
+        offsetO2 = I*NBA*nvirt
+        offsetO3 = 1 + (I-1)*NBA*nvirtOut + (l-1)*NBA*nvirtOut*nocc
+        offsetO4 = I*NBA*nvirtOut + (l-1)*NBA*nvirtOut*nocc
+        M = NBA        !rows of Output Matrix
+        N = nvirtOut   !columns of Output Matrix
+        K = nvirt      !summation dimension
+        IF(UseGPU)THEN
+           call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Calpha(offsetO:offsetO2),M,&
+                & TauVirtU,K,0.0E0_8,Ctmp(offsetO3:offsetO4),M,&
+                & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+                & async_id,cublas_handle)
+        ELSE
+           call DGEMM('N','N',M,N,K,1.0E0_8,Calpha(offsetO),M,TauVirtU,K,0.0E0_8,Ctmp(offsetO3),M)
+        ENDIF
+     enddo
+     !A. TauOccU(I,i) = TauOcc(I,l)*UoccT(I,i)
+     call BuildTauU(nocc,nocc,nLaplace,TauOccU,TauOcc,UoccT,l,UseGPU)
+     !B. Ctmp2(alpha,a,i,l) = Ctmp(alpha,a,I,l)*TauOccU(I,i)
+     offsetO = 1 + (l-1)*NBA*nvirtOut*nocc
+     offsetO2 = l*NBA*nvirtOut*nocc
+     M = NBA*nvirtOut  !rows of Output Matrix
+     N = nocc          !columns of Output Matrix
+     K = nocc          !summation dimension
+     IF(UseGPU)THEN
+        call LS_DGEMM_ACC('N','N',M,N,K,1.0E0_8,Ctmp(offsetO:offsetO2),M,&
+             & TauOccU,K,0.0E0_8,Ctmp2(offsetO:offsetO2),M,&
+             & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
+             & async_id,cublas_handle)
+     ELSE
+        call DGEMM('N','N',M,N,K,1.0E0_8,Ctmp(offsetO),M,TauOccU,K,0.0E0_8,Ctmp2(offsetO),M)
+     ENDIF
+  enddo
+  !Keep Ctmp on device
+  !$acc exit data delete(TauVirtU,TauOccU) if(UseGPU)
+  IF(use_bg_buf)THEN
+     call mem_pseudo_dealloc(TauOccU)                  
+     call mem_pseudo_dealloc(TauVirtU)         
+  ELSE
+     call mem_dealloc(TauOccU)         
+     call mem_dealloc(TauVirtU)         
+  ENDIF
+end subroutine BuildLTRIMP2VirtModifiedFitCoeff2
 
 !> \brief Construct the EOS virtual fitting coeff
 !> \author Thomas Kjaergaard
