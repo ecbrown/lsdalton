@@ -1041,7 +1041,7 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   call free_decinfo()
 #endif
 
-  if(OnMaster) call stats_mem(lupri)
+!  if(OnMaster) call stats_mem(lupri)
 
 #ifdef VAR_MPI
 
