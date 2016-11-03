@@ -284,7 +284,7 @@ contains
     type(matrix),pointer       :: q_ptm,c_ml,c_l2l,S_L
     type(matrix)               :: S_L2,tmp
     logical                    :: lstat_L2, lstat_L1L, lstat_L2L
-
+    
     nbas = projMO%nrow
     nocc = occMO%ncol
     
@@ -429,12 +429,17 @@ contains
     !Diagomalisation
     call mem_alloc(wr,nbas)
     call mem_alloc(wi,nbas)
+    call mem_alloc(vl,nbas,nbas)
     call mem_alloc(vr,nbas,nbas)
     call mem_alloc(work,4*nbas)
     vr(:,:) = 0.0_realk
     call dgeev('N','V', nbas, s2dim, nbas, wr, wi, vl, 1, vr, &
          nbas, work, 4*nbas, info)
-
+    if (info /= 0) then
+       write (*,*) 'DGEEV failed in remove_lindep with info =',info
+       call lsquit('DGEEV in remove_lindep',-1)
+    endif
+    
     call sort_virt(vr,wr,nbas,lupri,luerr)
 
     !Extract the virtual space eigenvectors and eigenvalues
@@ -460,6 +465,7 @@ contains
     call mat_free(matU)
     call mem_dealloc(wr)
     call mem_dealloc(wi)
+    call mem_dealloc(vl)
     call mem_dealloc(vr)
     call mem_dealloc(work)
     call mem_dealloc(s2dim)
