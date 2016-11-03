@@ -6703,7 +6703,7 @@ SUBROUTINE II_get_admm_exchange_mat(LUPRI,LUERR,SETTING,optlevel,D,F,dXC,ndmat,&
      & EdXC,dsym,Econt,ADMMBASISFILE)
 implicit none
 Integer,intent(in)            :: lupri,luerr,optlevel,ndmat
-real(realk),intent(out)       :: EdXC
+real(realk),intent(inout)     :: EdXC
 real(realk),intent(inout)     :: Econt(5)
 TYPE(Matrix),intent(in)       :: D
 TYPE(Matrix),intent(inout)    :: F,dXC
@@ -6746,7 +6746,10 @@ nelectrons = setting%molecule(1)%p%nelectrons
 !can be specified on input - default OFF for DFT. However, for HF this GGA correction 
 !term must be calculated here (as it can not be included in the regular XC evaluation)
 separateX = setting%scheme%admm_separateX.OR.(.NOT.setting%do_dft)
-!separateX = separateX.OR.setting%scheme%cam    !Hack for camb3lyp - for now SR
+IF(separateX.OR.setting%scheme%cam)THEN
+   WRITE(lupri,*)'WARNING setting separateX=.TRUE.  NOT EFFICIENT! '
+   separateX = .TRUE.
+ENDIF
 
 !Input driven specification the printing of the ADMM energy contributions (meant for debug purposes only) - default OFF
 PRINT_EK3 = setting%scheme%PRINT_EK3
@@ -6877,7 +6880,6 @@ setting%scheme%dft%igrid = Grid_Default
 !****Calculation of Level 3 XC matrix from level 2 Density matrix starts here
 call set_default_AOs(AORold,AODFdefault)  !Revert back to original settings and free stuff 
 setting%IntegralTransformGC = GC3     !Restore GC transformation to level 3
-
 IF (separateX) THEN
   CALL mat_init(F3(1),nbast,nbast)
   CALL mat_zero(F3(1))
