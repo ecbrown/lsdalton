@@ -2060,7 +2060,7 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
    type(tensor) :: fock, Co_l, Cv_l
    real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
    real(realk), pointer :: eocc(:), evir(:)
-   real(realk), pointer :: w1(:)
+   real(realk), pointer :: w1(:), r1tmp(:)
    real(realk), pointer :: denso(:,:), densv(:,:)
    integer(kind=long) :: w1size, w2size
 
@@ -2222,7 +2222,11 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
          call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
+         r1tmp => r1(iexc)%p%p
          ! get doubles contributions to density matrices
+         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2) &
+         !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,densv)
+         !$OMP DO
          do a=1,nv
             do b=1,nv
                do i=1,bd
@@ -2235,10 +2239,12 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
                   end do
                   pos1 = a + (bsta + i - 2)*nv
                   pos2 = b + (bsta + i - 2)*nv
-                  densv(a,b) = densv(a,b) + r1(iexc)%p%p(pos1)*r1(iexc)%p%p(pos2)
+                  densv(a,b) = densv(a,b) + r1tmp(pos1)*r1tmp(pos2)
                end do
             end do
          end do
+         !$OMP END DO
+         !$OMP END PARALLEL
 
          bsta = bsta + bd ! starting index for next iteration
 
@@ -2265,6 +2271,9 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
          ! get doubles contributions to density matrices
+         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2) &
+         !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,denso)
+         !$OMP DO
          do i=1,no
             do j=1,no
                do a=1,bd
@@ -2277,10 +2286,12 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
                   end do
                   pos1 = bsta + a - 1 + (i-1)*nv
                   pos2 = bsta + a - 1 + (j-1)*nv
-                  denso(i,j) = denso(i,j) + r1(iexc)%p%p(pos1)*r1(iexc)%p%p(pos2)
+                  denso(i,j) = denso(i,j) + r1tmp(pos1)*r1tmp(pos2)
                end do
             end do
          end do
+         !$OMP END DO
+         !$OMP END PARALLEL
 
          bsta = bsta + bd ! starting index for next iteration
 
