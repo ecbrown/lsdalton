@@ -985,6 +985,11 @@ subroutine print_dec_info()
      write(LU,'(4X,a,/)') '--------------------------'
      write(LU,'(4X,a,A5)') 'Full Molecular Auxiliary Atomic Extent              =           ',&
           & LogicString(Log2It(DECinfo%FullAuxAtomicExtent))
+     write(LU,'(4X,a,A5)') 'Auxiliary Reduction Procedure                       =           ',&
+          & LogicString(Log2It(DECinfo%AuxReduction))
+     IF(DECinfo%AuxReduction)THEN
+        write(lu,'(4X,A,F15.2)') 'Auxiliary Reduction Procedure threshold             = ', DECinfo%AuxReductionThresh
+     ENDIF
      write(LU,'(4X,a,A5)') 'Use Natural Auxiliary Functions (NAF)               =           ',&
           & LogicString(Log2It(DECinfo%NAF))
      write(LU,'(4X,a,A5)') 'Use Laplace Transform                               =           ',&
