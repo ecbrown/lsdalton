@@ -22,6 +22,8 @@ MODULE thermite_distributeGen
   use memory_handling
   use ThermiteMem_module
   use ls_util
+  use lsparameters
+  use math_fun, only: facult,binom
 TYPE derivativeInfo
 Integer :: Atom(4)
 !For each ngeoDerivcompP this returns the directional component (grad x,y,z=1,2,3, hessian xx,xy,xz,yy,yz,zz=1,2,3,4,5,6, etc.)
@@ -33,10 +35,7 @@ Integer, pointer :: AO(:,:)
 Integer          :: translate      !0 if no translational symmetry, n to translate other contibutions to n
 Integer          :: nDerviComp       !number of derivative components in each direction
 Integer          :: HODIorder        !order of derivative for hodi
-Integer, pointer :: pack2(:,:)       !triangular packing index for second derivatives
-Integer, pointer :: pack3(:,:,:)     !triangular packing index for third derivatives
-Integer, pointer :: pack4(:,:,:,:)   !triangular packing index for fourth derivatives
-!Integer, pointer :: pack5(:,:,:,:,:) !triangular packing index for fifth derivatives
+Integer, pointer :: packIndex(:)   !general order packing index
 END TYPE derivativeInfo
 
 private
@@ -47,835 +46,11 @@ public :: derivativeInfo,initDerivativeOverlapInfo,printDerivativeOverlapInfo,&
      & getInputDerivativeInfo, transposeQPorder
 
 CONTAINS
-!> \brief Initialize the derivative info
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param derivInfo The derivative info
-!> \param PQ The integrand
-!> \param Input The integral input
-SUBROUTINE initDerivativeOverlapInfo(derivInfo,PQ,Input)
-implicit none
-Type(integrand),intent(in)          :: PQ
-Type(IntegralInput),intent(in)      :: Input
-Type(derivativeInfo), intent(INOUT) :: derivInfo
-!
-Logical :: emptyA,emptyB,emptyC,emptyD,singleP,singleQ,emptyP,emptyQ
-Integer :: iP,iQ,nP,nQ,n,derP,derQ,nDer,iDerP,iDer,iDeriv,startDer,endDer,nAtom
-
-Logical :: dohodi,natom_set
-
-dohodi = (input%geoderOrderP.GT.0) .AND. (input%geoderOrderQ .GT.0)
-!
-derivInfo%atom = 0
-!
-!Set up translation (if no translation translate=0)
-IF ((PQ%P%p%type_nucleus.OR.PQ%Q%p%type_nucleus).AND..NOT.dohodi) THEN
-!  If one side is equal to nuclei we exploit translational symmetry
-  IF (PQ%P%p%type_nucleus) THEN
-    IF (PQ%P%p%orbital1%type_nucleus) THEN
-      derivInfo%translate = 1
-    ELSE
-      derivInfo%translate = 2
-    ENDIF
-  ELSE
-    IF (PQ%Q%p%orbital1%type_nucleus) THEN
-      derivInfo%translate = 3
-    ELSE
-      derivInfo%translate = 4
-    ENDIF
-  ENDIF
-ELSE
-  derivInfo%translate = 0
-ENDIF
-!
-emptyA=PQ%P%p%orbital1%type_empty
-emptyB=PQ%P%p%orbital2%type_empty
-emptyC=PQ%Q%p%orbital1%type_empty
-emptyD=PQ%Q%p%orbital2%type_empty
-emptyP  = emptyA.AND.emptyB
-emptyQ  = emptyC.AND.emptyD
-singleP = (emptyA.OR.emptyB).AND..NOT.(emptyA.AND.emptyB)
-singleQ = (emptyC.OR.emptyD).AND..NOT.(emptyC.AND.emptyD)
-
-derP = Input%geoderorderP
-derQ = Input%geoderorderQ
-nDer = Input%geoderivorder
-n    = getTotalGeoComp(nDer,derP.GT.0,derQ.GT.0,singleP,singleQ,emptyP,emptyQ)
-call getInputDerivativeInfo(nDer,startDer,endDer,input,emptyP,emptyQ)
-derivInfo%ngeoderivcomp = nDer
-derivInfo%derivComp     = n
-call mem_alloc(derivInfo%dirComp,nDer,n)
-call mem_alloc(derivInfo%AO,nDer,n)
-
-iDeriv = 0
-DO iDer=endDer,startDer,-1
-  iP = iDer
-  iQ = nDer - iDer
-  IF (iP.GT.derP) CYCLE
-  IF (iQ.GT.derQ) CYCLE
-
-  IF (emptyA.AND.emptyB) THEN
-    CALL setDerivativeComponents(derivInfo,nDer,iDeriv,0,0,iQ,emptyC,emptyD)
-  ELSEIF (emptyB) THEN
-    CALL setDerivativeComponents(derivInfo,nDer,iDeriv,iP,0,iQ,emptyC,emptyD)
-  ELSEIF (emptyA) THEN
-    CALL setDerivativeComponents(derivInfo,nDer,iDeriv,0,iP,iQ,emptyC,emptyD)
-  ELSE
-    DO iDerP=0,iP
-      CALL setDerivativeComponents(derivInfo,nDer,iDeriv,iP-iDerP,iDerP,iQ,emptyC,emptyD)
-    ENDDO
-  ENDIF
-ENDDO
-
-derivInfo%HODIorder = 0
-IF (dohodi) THEN
-  !Set nAtoms and test for consistency
-!Simen: This needs to be changed for MPI. I think the easiest is to pass down some local to 
-!Simen: global information
-  natom_set = .FALSE.
-  DO n=1,4
-    IF (.NOT.Input%AO(n)%p%Empty) THEN
-      IF (natom_set) THEN
-        IF (Input%AO(n)%p%natoms.NE.nAtom) CALL LSQUIT('Programming error: initDerivativeOverlapInfo natoms different',-1)
-      ELSE
-        nAtom=Input%AO(n)%p%natoms
-        natom_set = .TRUE.
-      ENDIF
-    ENDIF
-  ENDDO
-  N=3*nAtom
-  IF (derP.NE.derQ) CALL LSQUIT('Programming error: initDerivativeOverlapInfo derP.NE.derQ',-1)
-  derivInfo%HODIorder = derP
-! Sets up indices for quadratic to triangular packing packing i.e. from N*N to N*(N+1)/2,
-! N*N*N to N*(N+1)*N+2)/6, etc
-  IF (derP.EQ.2) THEN
-    call mem_alloc(derivInfo%pack2,N,N)
-    call get_packIndex2(derivInfo%pack2,N)
-  ELSE IF (derP.EQ.3) THEN
-    call mem_alloc(derivInfo%pack3,N,N,N)
-    call get_packIndex3(derivInfo%pack3,N)
-  ELSE IF (derP.EQ.4) THEN
-    call mem_alloc(derivInfo%pack4,N,N,N,N)
-    call get_packIndex4(derivInfo%pack4,N)
-! ELSE IF (derP.EQ.5) THEN
-!   call mem_alloc(derivInfo%pack5,derP,derP,derP,derP,derP)
-!   call get_packIndex5(derivInfo%pack5,derP)
-  ELSE IF (derP.GE.5) THEN
-    CALL LSQUIT('Programming error: initDerivativeOverlapInfo derP>4',-1)
-  ENDIF
-ENDIF
-contains 
-SUBROUTINE get_packIndex2(packindex,N)
-implicit none
-INTEGER,intent(IN)  :: N
-INTEGER,intent(OUT) :: packindex(N,N)
-!
-Integer :: i,j,iPack
-
-iPack = 0
-DO j=1,N
-  DO i=j,N
-    iPack=iPack+1
-    packindex(i,j) = iPack
-    packindex(j,i) = iPack
-  ENDDO
-ENDDO
-END SUBROUTINE get_packIndex2
-
-SUBROUTINE get_packIndex3(packindex,N)
-implicit none
-INTEGER,intent(IN)  :: N
-INTEGER,intent(OUT) :: packindex(N,N,N)
-!
-Integer :: i,j,k,iPack
-
-iPack = 0
-DO k=1,N
- DO j=k,N
-  DO i=j,N
-    iPack=iPack+1
-    packindex(i,j,k) = iPack
-    packindex(j,i,k) = iPack
-    packindex(i,k,j) = iPack
-    packindex(j,k,i) = iPack
-    packindex(k,i,j) = iPack
-    packindex(k,j,i) = iPack
-  ENDDO
- ENDDO
-ENDDO
-END SUBROUTINE get_packIndex3
-
-SUBROUTINE get_packIndex4(packindex,N)
-implicit none
-INTEGER,intent(IN)  :: N
-INTEGER,intent(OUT) :: packindex(N,N,N,N)
-!
-Integer :: i,j,k,l,iPack
-
-iPack = 0
-DO l=1,N
- DO k=l,N
-  DO j=k,N
-   DO i=j,N
-    iPack=iPack+1
-    packindex(i,j,k,l) = iPack
-    packindex(j,i,k,l) = iPack
-    packindex(i,k,j,l) = iPack
-    packindex(j,k,i,l) = iPack
-    packindex(k,i,j,l) = iPack
-    packindex(k,j,i,l) = iPack
-    packindex(i,j,l,k) = iPack
-    packindex(j,i,l,k) = iPack
-    packindex(i,k,l,j) = iPack
-    packindex(j,k,l,i) = iPack
-    packindex(k,i,l,j) = iPack
-    packindex(k,j,l,i) = iPack
-    packindex(i,l,j,k) = iPack
-    packindex(j,l,i,k) = iPack
-    packindex(i,l,k,j) = iPack
-    packindex(j,l,k,i) = iPack
-    packindex(k,l,i,j) = iPack
-    packindex(k,l,j,i) = iPack
-    packindex(l,i,j,k) = iPack
-    packindex(l,j,i,k) = iPack
-    packindex(l,i,k,j) = iPack
-    packindex(l,j,k,i) = iPack
-    packindex(l,k,i,j) = iPack
-    packindex(l,k,j,i) = iPack
-   ENDDO
-  ENDDO
- ENDDO
-ENDDO
-END SUBROUTINE get_packIndex4
-
-SUBROUTINE get_packIndex5(packindex,N)
-implicit none
-INTEGER,intent(IN)  :: N
-INTEGER,intent(OUT) :: packindex(N,N,N,N,N)
-!
-Integer :: i,j,k,l,m,iPack
-
-iPack = 0
-DO m=1,N
-DO l=m,N
- DO k=l,N
-  DO j=k,N
-   DO i=j,N
-    iPack=iPack+1
-    packindex(i,j,k,l,m) = iPack
-    packindex(j,i,k,l,m) = iPack
-    packindex(i,k,j,l,m) = iPack
-    packindex(j,k,i,l,m) = iPack
-    packindex(k,i,j,l,m) = iPack
-    packindex(k,j,i,l,m) = iPack
-    packindex(i,j,l,k,m) = iPack
-    packindex(j,i,l,k,m) = iPack
-    packindex(i,k,l,j,m) = iPack
-    packindex(j,k,l,i,m) = iPack
-    packindex(k,i,l,j,m) = iPack
-    packindex(k,j,l,i,m) = iPack
-    packindex(i,l,j,k,m) = iPack
-    packindex(j,l,i,k,m) = iPack
-    packindex(i,l,k,j,m) = iPack
-    packindex(j,l,k,i,m) = iPack
-    packindex(k,l,i,j,m) = iPack
-    packindex(k,l,j,i,m) = iPack
-    packindex(l,i,j,k,m) = iPack
-    packindex(l,j,i,k,m) = iPack
-    packindex(l,i,k,j,m) = iPack
-    packindex(l,j,k,i,m) = iPack
-    packindex(l,k,i,j,m) = iPack
-    packindex(l,k,j,i,m) = iPack
-    packindex(i,j,k,m,l) = iPack
-    packindex(j,i,k,m,l) = iPack
-    packindex(i,k,j,m,l) = iPack
-    packindex(j,k,i,m,l) = iPack
-    packindex(k,i,j,m,l) = iPack
-    packindex(k,j,i,m,l) = iPack
-    packindex(i,j,l,m,k) = iPack
-    packindex(j,i,l,m,k) = iPack
-    packindex(i,k,l,m,j) = iPack
-    packindex(j,k,l,m,i) = iPack
-    packindex(k,i,l,m,j) = iPack
-    packindex(k,j,l,m,i) = iPack
-    packindex(i,l,j,m,k) = iPack
-    packindex(j,l,i,m,k) = iPack
-    packindex(i,l,k,m,j) = iPack
-    packindex(j,l,k,m,i) = iPack
-    packindex(k,l,i,m,j) = iPack
-    packindex(k,l,j,m,i) = iPack
-    packindex(l,i,j,m,k) = iPack
-    packindex(l,j,i,m,k) = iPack
-    packindex(l,i,k,m,j) = iPack
-    packindex(l,j,k,m,i) = iPack
-    packindex(l,k,i,m,j) = iPack
-    packindex(l,k,j,m,i) = iPack
-    packindex(i,j,m,k,l) = iPack
-    packindex(j,i,m,k,l) = iPack
-    packindex(i,k,m,j,l) = iPack
-    packindex(j,k,m,i,l) = iPack
-    packindex(k,i,m,j,l) = iPack
-    packindex(k,j,m,i,l) = iPack
-    packindex(i,j,m,l,k) = iPack
-    packindex(j,i,m,l,k) = iPack
-    packindex(i,k,m,l,j) = iPack
-    packindex(j,k,m,l,i) = iPack
-    packindex(k,i,m,l,j) = iPack
-    packindex(k,j,m,l,i) = iPack
-    packindex(i,l,m,j,k) = iPack
-    packindex(j,l,m,i,k) = iPack
-    packindex(i,l,m,k,j) = iPack
-    packindex(j,l,m,k,i) = iPack
-    packindex(k,l,m,i,j) = iPack
-    packindex(k,l,m,j,i) = iPack
-    packindex(l,i,m,j,k) = iPack
-    packindex(l,j,m,i,k) = iPack
-    packindex(l,i,m,k,j) = iPack
-    packindex(l,j,m,k,i) = iPack
-    packindex(l,k,m,i,j) = iPack
-    packindex(l,k,m,j,i) = iPack
-    packindex(i,m,j,k,l) = iPack
-    packindex(j,m,i,k,l) = iPack
-    packindex(i,m,k,j,l) = iPack
-    packindex(j,m,k,i,l) = iPack
-    packindex(k,m,i,j,l) = iPack
-    packindex(k,m,j,i,l) = iPack
-    packindex(i,m,j,l,k) = iPack
-    packindex(j,m,i,l,k) = iPack
-    packindex(i,m,k,l,j) = iPack
-    packindex(j,m,k,l,i) = iPack
-    packindex(k,m,i,l,j) = iPack
-    packindex(k,m,j,l,i) = iPack
-    packindex(i,m,l,j,k) = iPack
-    packindex(j,m,l,i,k) = iPack
-    packindex(i,m,l,k,j) = iPack
-    packindex(j,m,l,k,i) = iPack
-    packindex(k,m,l,i,j) = iPack
-    packindex(k,m,l,j,i) = iPack
-    packindex(l,m,i,j,k) = iPack
-    packindex(l,m,j,i,k) = iPack
-    packindex(l,m,i,k,j) = iPack
-    packindex(l,m,j,k,i) = iPack
-    packindex(l,m,k,i,j) = iPack
-    packindex(l,m,k,j,i) = iPack
-    packindex(m,i,j,k,l) = iPack
-    packindex(m,j,i,k,l) = iPack
-    packindex(m,i,k,j,l) = iPack
-    packindex(m,j,k,i,l) = iPack
-    packindex(m,k,i,j,l) = iPack
-    packindex(m,k,j,i,l) = iPack
-    packindex(m,i,j,l,k) = iPack
-    packindex(m,j,i,l,k) = iPack
-    packindex(m,i,k,l,j) = iPack
-    packindex(m,j,k,l,i) = iPack
-    packindex(m,k,i,l,j) = iPack
-    packindex(m,k,j,l,i) = iPack
-    packindex(m,i,l,j,k) = iPack
-    packindex(m,j,l,i,k) = iPack
-    packindex(m,i,l,k,j) = iPack
-    packindex(m,j,l,k,i) = iPack
-    packindex(m,k,l,i,j) = iPack
-    packindex(m,k,l,j,i) = iPack
-    packindex(m,l,i,j,k) = iPack
-    packindex(m,l,j,i,k) = iPack
-    packindex(m,l,i,k,j) = iPack
-    packindex(m,l,j,k,i) = iPack
-    packindex(m,l,k,i,j) = iPack
-    packindex(m,l,k,j,i) = iPack
-   ENDDO
-  ENDDO
- ENDDO
-ENDDO
-ENDDO
-END SUBROUTINE get_packIndex5
-
-END SUBROUTINE initDerivativeOverlapInfo
-
-!> \brief Print the derivative info
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param derivInfo The derivative info
-!> \param LUPRI Default output unit
-SUBROUTINE printDerivativeOverlapInfo(derivInfo,LUPRI)
-implicit none
-TYPE(derivativeInfo), intent(IN) :: derivInfo
-Integer,intent(IN)               :: LUPRI
-!
-Integer :: iDer,ngeoderivcomp,derComp
-character(len=80) :: printformat
-
-CALL LSHEADER(LUPRI,'Derivative Info')
-IF (derivInfo%atom(1).EQ. 0) THEN
-  write(LUPRI,'(3X,A)') 'Atomic numbers not set'
-ELSE
-  write(LUPRI,'(3X,A,4I5)') 'Atomic numbers: ',derivInfo%atom
-ENDIF
-
-IF (derivInfo%translate.EQ. 0) THEN
-  write(LUPRI,'(3X,A)') 'No translational symmetry employed'
-ELSE
-  write(LUPRI,'(3X,A,I2)') 'Translation symmetry employed. Contributions subtracted to AO index number',derivInfo%translate
-ENDIF
-
-ngeoderivcomp = derivInfo%ngeoderivcomp
-derComp = derivInfo%derivComp
-WRITE(LUPRI,'(3X,A,I1,A,I4)') 'Derivative order ',ngeoderivcomp,', number of derivative components', derComp
-WRITE(LUPRI,'(5X,A)') 'Derivative index     Directional componants      AO index'
-write(printformat,'(A,I2,A,I1,A,I2,A,I1,A)') "(5X,I10,",25-4*ngeoderivcomp,"X,",ngeoderivcomp,"I4,",&
-     &                                         25-4*ngeoderivcomp,"X,",ngeoderivcomp,"I4)"
-DO iDer=1,derComp
-  WRITE(LUPRI,printformat) iDer,derivInfo%dirComp(:,iDer),derivInfo%AO(:,iDer)
-ENDDO
-
-END SUBROUTINE printDerivativeOverlapInfo
-
-!> \brief Sets up the derivative component information
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param derivInfo The derivative info
-!> \param nDer The derivative order
-!> \param iDeriv The derivative component
-!> \param derA The derivative order of orbital A
-!> \param derB The derivative order of orbital B
-!> \param derQ The derivative order of RHS overlap
-!> \param emptyC Specifies if orbital C is empty
-!> \param emptyD Specifies if orbital D is empty
-SUBROUTINE setDerivativeComponents(derivInfo,nDer,iDeriv,derA,derB,derQ,emptyC,emptyD)
-implicit none
-TYPE(derivativeInfo), intent(INOUT) :: derivInfo
-Integer,intent(INOUT)               :: iDeriv
-Integer,intent(IN)                  :: nDer,derA,derB,derQ
-Logical,intent(IN)                  :: emptyC,emptyD
-!
-Integer :: xA,yA,zA,xB,yB,zB
-DO xA=derA,0,-1
-  DO yA=derA-xA,0,-1
-    zA=derA-xA-yA
-    DO xB=derB,0,-1
-      DO yB=derB-xB,0,-1
-        zB=derB-xB-yB
-        CALL setDerivativeComp1(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,derQ,emptyC,emptyD)
-      ENDDO
-    ENDDO
-  ENDDO
-ENDDO
-END SUBROUTINE setDerivativeComponents
-
-!> \brief Sets up the derivative component information - continued 1
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param derivInfo The derivative info
-!> \param nDer The derivative order
-!> \param iDeriv The derivative component
-!> \param derA The derivative order of orbital A
-!> \param xA The x-directional cartesian component derivative order of orbital A
-!> \param yA The y-directional cartesian component derivative order of orbital A
-!> \param zA The z-directional cartesian component derivative order of orbital A
-!> \param derB The derivative order of orbital B
-!> \param xB The x-directional cartesian component derivative order of orbital B
-!> \param yB The y-directional cartesian component derivative order of orbital B
-!> \param zB The z-directional cartesian component derivative order of orbital B
-!> \param derQ The derivative order of RHS overlap
-!> \param emptyC Specifies if orbital C is empty
-!> \param emptyD Specifies if orbital D is empty
-SUBROUTINE setDerivativeComp1(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,derQ,emptyC,emptyD)
-implicit none
-TYPE(derivativeInfo), intent(INOUT) :: derivInfo
-Integer,intent(INOUT)               :: iDeriv
-Integer,intent(IN)                  :: nDer,derA,xA,yA,zA,derB,xB,yB,zB,derQ
-Logical,intent(IN)                  :: emptyC,emptyD
-!
-Integer :: iDer,endQ
-!
-endQ = min(derQ,nDer-derA-derB)
-IF (emptyC.AND.emptyD) THEN
-  CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,0,0)
-ELSEIF (emptyD) THEN
-  CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,endQ,0)
-ELSEIF (emptyC) THEN
-  CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,0,endQ)
-ELSE
-  DO iDer=endQ,0,-1
-    CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,iDer,endQ-iDer)
-  ENDDO
-ENDIF
-END SUBROUTINE setDerivativeComp1
-
-!> \brief Sets up the derivative component information - continued 2
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param derivInfo The derivative info
-!> \param nDer The derivative order
-!> \param iDeriv The derivative component
-!> \param derA The derivative order of orbital A
-!> \param xA The x-directional cartesian component derivative order of orbital A
-!> \param yA The y-directional cartesian component derivative order of orbital A
-!> \param zA The z-directional cartesian component derivative order of orbital A
-!> \param derB The derivative order of orbital B
-!> \param xB The x-directional cartesian component derivative order of orbital B
-!> \param yB The y-directional cartesian component derivative order of orbital B
-!> \param zB The z-directional cartesian component derivative order of orbital B
-!> \param derC The derivative order of orbital C
-!> \param derD The derivative order of orbital D
-SUBROUTINE setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,derC,derD)
-implicit none
-TYPE(derivativeInfo), intent(INOUT) :: derivInfo
-Integer,intent(INOUT)               :: iDeriv
-Integer,intent(IN)                  :: nDer,derA,xA,yA,zA,derB,xB,yB,zB,derC,derD
-!
-Integer :: xC,yC,zC,xD,yD,zD,direction(0:nDer,0:nDer,0:nDer),dir,iX,iY,iZ,nX,nY,nZ,iAO
-!
-dir = 0
-DO iX=nDer,0,-1
-  DO iY=nDer-iX,0,-1
-    iZ=nDer-iX-iY
-    dir = dir + 1
-    direction(iX,iY,iZ) = dir
-  ENDDO
-ENDDO
-!
-DO xC=derC,0,-1
-  DO yC=derC-xC,0,-1
-    zC=derC-xC-yC
-    DO xD=derD,0,-1
-      DO yD=derD-xD,0,-1
-        zD=derD-xD-yD
-        iDeriv = iDeriv + 1
-        nX = xA+xB+xC+xD
-        nY = yA+yB+yC+yD
-        nZ = zA+zB+zC+zD
-        iAO = 0
-        CALL setDerivAO(derivInfo%AO,iAO,xA,iDeriv,1)
-        CALL setDerivAO(derivInfo%AO,iAO,yA,iDeriv,1)
-        CALL setDerivAO(derivInfo%AO,iAO,zA,iDeriv,1)
-        CALL setDerivAO(derivInfo%AO,iAO,xB,iDeriv,2)
-        CALL setDerivAO(derivInfo%AO,iAO,yB,iDeriv,2)
-        CALL setDerivAO(derivInfo%AO,iAO,zB,iDeriv,2)
-        CALL setDerivAO(derivInfo%AO,iAO,xC,iDeriv,3)
-        CALL setDerivAO(derivInfo%AO,iAO,yC,iDeriv,3)
-        CALL setDerivAO(derivInfo%AO,iAO,zC,iDeriv,3)
-        CALL setDerivAO(derivInfo%AO,iAO,xD,iDeriv,4)
-        CALL setDerivAO(derivInfo%AO,iAO,yD,iDeriv,4)
-        CALL setDerivAO(derivInfo%AO,iAO,zD,iDeriv,4)
-        iAO = 0
-        CALL setDirComp(derivInfo%dirComp,iAO,xA,iDeriv,1)
-        CALL setDirComp(derivInfo%dirComp,iAO,yA,iDeriv,2)
-        CALL setDirComp(derivInfo%dirComp,iAO,zA,iDeriv,3)
-        CALL setDirComp(derivInfo%dirComp,iAO,xB,iDeriv,1)
-        CALL setDirComp(derivInfo%dirComp,iAO,yB,iDeriv,2)
-        CALL setDirComp(derivInfo%dirComp,iAO,zB,iDeriv,3)
-        CALL setDirComp(derivInfo%dirComp,iAO,xC,iDeriv,1)
-        CALL setDirComp(derivInfo%dirComp,iAO,yC,iDeriv,2)
-        CALL setDirComp(derivInfo%dirComp,iAO,zC,iDeriv,3)
-        CALL setDirComp(derivInfo%dirComp,iAO,xD,iDeriv,1)
-        CALL setDirComp(derivInfo%dirComp,iAO,yD,iDeriv,2)
-        CALL setDirComp(derivInfo%dirComp,iAO,zD,iDeriv,3)
-      ENDDO
-    ENDDO
-  ENDDO
-ENDDO
-END SUBROUTINE setDerivComp2
-
-!> \brief Sets up information about the AO-indices for a given deriviative index
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param AO The AO index (1-4) of each deriviative index
-!> \param iAO The directional derivative component (1 for gradients, 2 for Hessians, etc.)
-!> \param order The cartesian component derivative order
-!> \param iDeriv The (full) derivative index
-!> \param AOindex The AO index
-!> \param AOindex The directional derivative index (x=1,y=2,z=3)
-SUBROUTINE setDerivAO(AO,iAO,order,iDeriv,AOindex)
-implicit none
-Integer,pointer       :: AO(:,:)
-Integer,intent(INOUT) :: iAO
-Integer,intent(IN)    :: order,iDeriv,AOindex
-!
-Integer :: i
-DO i=1,order
-  iAO=iAO+1
-  AO(iAO,iDeriv)      = AOindex
-ENDDO
-END SUBROUTINE setDerivAO
-
-!> \brief Sets up information about the directional cartesian components for given deriviative index
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param dirComp The dirComp index (1-4) of each directional derivative cartesian component and deriviative index
-!> \param iAO The directional derivative component (1 for gradients, 2 for Hessians, etc.)
-!> \param order The cartesian component derivative order
-!> \param iDeriv The (full) derivative index
-!> \param dir The directional derivative index (x=1,y=2,z=3)
-SUBROUTINE setDirComp(dirComp,iAO,order,iDeriv,dir)
-implicit none
-Integer,pointer       :: dirComp(:,:)
-Integer,intent(INOUT) :: iAO
-Integer,intent(IN)    :: order,iDeriv,dir
-!
-Integer :: i
-DO i=1,order
-  iAO=iAO+1
-  dirComp(iAO,iDeriv) = dir
-ENDDO
-END SUBROUTINE setDirComp
-
-!> \brief Frees the derivative info
-!> \author S. Reine
-!> \date 2010-03-23
-!> \param derivInfo The derivative info
-SUBROUTINE freeDerivativeOverlapInfo(derivInfo)
-implicit none
-TYPE(derivativeInfo), intent(INOUT) :: derivInfo
-derivInfo%translate = 0
-derivInfo%ngeoderivcomp = 0
-derivInfo%derivComp = 0
-call mem_dealloc(derivInfo%dirComp)
-call mem_dealloc(derivInfo%AO)
-IF (derivInfo%HODIorder.EQ.2) call mem_dealloc(derivInfo%pack2)
-IF (derivInfo%HODIorder.EQ.3) call mem_dealloc(derivInfo%pack3)
-IF (derivInfo%HODIorder.EQ.4) call mem_dealloc(derivInfo%pack4)
-!IF (derivInfo%HODIorder.EQ.5) call mem_dealloc(derivInfo%pack5)
-END SUBROUTINE freeDerivativeOverlapInfo
-
-
-SUBROUTINE getDerivativeIndeces(derivInfo,npermute,maxPermute,Dim5,fac5,input,nAtoms,translate,iDeriv)
-implicit none
-TYPE(derivativeInfo), intent(INOUT) :: derivInfo
-INTEGER, INTENT(INOUT)         :: Dim5(maxPermute)
-Real(realk), INTENT(INOUT)     :: fac5(maxPermute)
-INTEGER, INTENT(INOUT)         :: npermute
-TYPE(integralInput),INTENT(IN) :: input
-LOGICAL, INTENT(IN)            :: translate
-INTEGER, INTENT(IN)            :: nAtoms,iDeriv,maxPermute
-!
-INTEGER :: iTrans,iDer,iAtom,i1,i2,i3,i4,it1,it2,it3,it4,iAtom1,iAtom2,iAtom3,iAtom4
-LOGICAL :: same12,same13,same23,same14,same24,same34
-real(realk),parameter :: D1=1.0E0_realk, D2=2.0E0_realk, D3=3.0E0_realk, D6=6.0E0_realk
-real(realk), pointer :: Dreal(:)
-
-
-call mem_alloc(Dreal,input%geoDerivOrder)
-DO iDer=1,input%geoDerivOrder
-  Dreal(iDer) = D1*iDer
-ENDDO
-
-IF (translate) iTrans = derivInfo%Atom(derivInfo%translate)
-
-fac5(:) = D1
-IF (input%geoDerivOrder.EQ. 1)THEN
-   iDer = derivInfo%dirComp(1,iDeriv)
-   iAtom = derivInfo%Atom(derivInfo%AO(1,iDeriv))
-   Dim5(1) = 3*(iAtom-1)+ider
-   fac5(1) = D1
-   IF (translate) THEN
-     nPermute = nPermute + 1
-     Dim5(2) = 3*(iTrans-1)+ider
-     fac5(nPermute) = -D1
-   ENDIF
-ELSEIF (input%geoDerivOrder.EQ. 2)THEN
-   iAtom1 = derivInfo%Atom(derivInfo%AO(1,iDeriv))
-   iAtom2 = derivInfo%Atom(derivInfo%AO(2,iDeriv))
-   i1 = 3*(iAtom1-1)+derivInfo%dirComp(1,iDeriv)
-   i2 = 3*(iAtom2-1)+derivInfo%dirComp(2,iDeriv)
-   same12 = (derivInfo%AO(1,iDeriv).EQ.derivInfo%AO(2,iDeriv))
-
-   Dim5(1) = derivInfo%pack2(i1,i2)
-   fac5(1) = derFac2(i1,i2,same12,.FALSE.)
-   nPermute=1
-
-   IF (translate) THEN
-     it1 = 3*(iTrans-1)+derivInfo%dirComp(1,iDeriv)
-     it2 = 3*(iTrans-1)+derivInfo%dirComp(2,iDeriv)
-!    same1t = iAtom1.EQ.iTrans
-!    same2t = iAtom2.EQ.iTrans
-!    
-!    nPermute=nPermute+1
-!    Dim5(1) = derivInfo%pack2(i1,it2)
-!    fac5(nPermute) = derFac2(i1,it2,.TRUE.,.TRUE.)
-!    
-!    
-!    xxxx 
-     IF (iAtom1.EQ.iAtom2) THEN
-       IF ((.NOT.same12).AND.(iAtom1.EQ.iTrans)) THEN
-         nPermute = nPermute - 1
-       ENDIF
-       it1 = 3*(iTrans-1)+derivInfo%dirComp(1,iDeriv)
-       it2 = 3*(iTrans-1)+derivInfo%dirComp(2,iDeriv)
-       Dim5(nPermute+1) = derivInfo%pack2(i1,it2)
-       Dim5(nPermute+2) = derivInfo%pack2(it1,i2)
-       Dim5(nPermute+3) = derivInfo%pack2(it1,it2)
-       Dim5(nPermute+4) = derivInfo%pack2(it2,it1)
-       fac5(nPermute+1) = -Dreal(1)
-       fac5(nPermute+2) = -Dreal(1)
-       nPermute = nPermute + 4
-       IF (same12.OR.(iAtom1.EQ.iTrans)) nPermute = nPermute-1
-     ELSE
-       Dim5(nPermute+1) = 3*nAtoms*(3*(iTrans-1)+i2-1) + 3*(iAtom1-1)+i1
-       Dim5(nPermute+2) = 3*nAtoms*(3*(iTrans-1)+i1-1) + 3*(iAtom2-1)+i2
-       fac5(nPermute+1) = -Dreal(1)
-       fac5(nPermute+2) = -Dreal(1)
-       IF (iAtom1.EQ.iTrans.AND.i1.EQ.i2) THEN
-         nPermute = nPermute - 1
-       ELSE
-         Dim5(nPermute+3) = 3*nAtoms*(3*(iAtom1-1)+i1-1) + 3*(iTrans-1)+i2
-         fac5(nPermute+3) = -Dreal(1)
-       ENDIF
-       IF (iAtom2.EQ.iTrans.AND.i1.EQ.i2) THEN
-         nPermute = nPermute - 1
-       ELSE
-         Dim5(nPermute+4) = 3*nAtoms*(3*(iAtom2-1)+i2-1) + 3*(iTrans-1)+i1
-         fac5(nPermute+4) = -Dreal(1)
-       ENDIF
-       Dim5(nPermute+5) = 3*nAtoms*(3*(iTrans-1)+i2-1) + 3*(iTrans-1)+i1
-       IF (i1.EQ.i2.AND.((iAtom1.EQ.iTrans).OR.(iAtom2.EQ.iTrans))) THEN
-         nPermute = nPermute - 1
-       ELSE
-         Dim5(nPermute+6) = 3*nAtoms*(3*(iTrans-1)+i1-1) + 3*(iTrans-1)+i2
-       ENDIF
-       nPermute = nPermute + 6
-     ENDIF
-   ENDIF
-ELSEIF (input%geoDerivOrder.EQ. 3)THEN
-   iAtom1 = derivInfo%Atom(derivInfo%AO(1,iDeriv))
-   iAtom2 = derivInfo%Atom(derivInfo%AO(2,iDeriv))
-   iAtom3 = derivInfo%Atom(derivInfo%AO(3,iDeriv))
-   i1 = 3*(iAtom1-1)+derivInfo%dirComp(1,iDeriv)
-   i2 = 3*(iAtom2-1)+derivInfo%dirComp(2,iDeriv)
-   i3 = 3*(iAtom3-1)+derivInfo%dirComp(3,iDeriv)
-   same12 = (derivInfo%AO(1,iDeriv).EQ.derivInfo%AO(2,iDeriv))
-   same13 = (derivInfo%AO(1,iDeriv).EQ.derivInfo%AO(3,iDeriv))
-   same23 = (derivInfo%AO(2,iDeriv).EQ.derivInfo%AO(3,iDeriv))
-
-   Dim5(1) = derivInfo%pack3(i1,i2,i3)
-   fac5(1) = derFac3(i1,i2,i3,same12,same13,same23,.FALSE.)
-   nPermute=1
-
-   IF (translate) THEN
-     call lsquit('Error in getDerivativeIndeces - geoDerivORder 3 and translate not implemented',-1)
-   ENDIF
-ELSEIF (input%geoDerivOrder.EQ. 4)THEN
-   iAtom1 = derivInfo%Atom(derivInfo%AO(1,iDeriv))
-   iAtom2 = derivInfo%Atom(derivInfo%AO(2,iDeriv))
-   iAtom3 = derivInfo%Atom(derivInfo%AO(3,iDeriv))
-   iAtom4 = derivInfo%Atom(derivInfo%AO(4,iDeriv))
-   i1 = 3*(iAtom1-1)+derivInfo%dirComp(1,iDeriv)
-   i2 = 3*(iAtom2-1)+derivInfo%dirComp(2,iDeriv)
-   i3 = 3*(iAtom3-1)+derivInfo%dirComp(3,iDeriv)
-   i4 = 3*(iAtom4-1)+derivInfo%dirComp(4,iDeriv)
-   same12 = (derivInfo%AO(1,iDeriv).EQ.derivInfo%AO(2,iDeriv))
-   same13 = (derivInfo%AO(1,iDeriv).EQ.derivInfo%AO(3,iDeriv))
-   same23 = (derivInfo%AO(2,iDeriv).EQ.derivInfo%AO(3,iDeriv))
-   same14 = (derivInfo%AO(1,iDeriv).EQ.derivInfo%AO(4,iDeriv))
-   same24 = (derivInfo%AO(2,iDeriv).EQ.derivInfo%AO(4,iDeriv))
-   same34 = (derivInfo%AO(3,iDeriv).EQ.derivInfo%AO(4,iDeriv))
-
-   Dim5(1) = derivInfo%pack4(i1,i2,i3,i4)
-   fac5(1) = derFac4(i1,i2,i3,i4,same12,same13,same23,same14,same24,same34,.FALSE.)
-   nPermute=1
-
-   IF (translate) THEN
-     call lsquit('Error in getDerivativeIndeces - geoDerivORder 4 and translate not implemented',-1)
-   ENDIF
-ELSE IF (input%geoDerivOrder.GE. 5)THEN
-  call lsquit('Error in getDerivativeIndeces - geoDerivORder > 4 not implemented',-1)
-ENDIF
-call mem_dealloc(Dreal)
-END SUBROUTINE getDerivativeIndeces
-
-FUNCTION derFac2(i1,i2,same12,minus)
-implicit none
-INTEGER,INTENT(IN)    :: i1,i2
-LOGICAL,INTENT(IN)    :: same12,minus
-Real(realk)           :: derFac2
-!
-Real(realk),parameter :: D1 = 1.0E0_realk, D2 = 2.0E0_realk
-logical :: permute12
-
-permute12 = (i1.EQ.i2).AND..NOT.same12
-
-derFac2 = D1
-IF (permute12) derFac2 = D2
-IF (minus) derFac2 = -derFac2
-
-END FUNCTION derFac2
-
-FUNCTION derFac3(i1,i2,i3,same12,same13,same23,minus)
-implicit none
-INTEGER,INTENT(IN)    :: i1,i2,i3
-LOGICAL,INTENT(IN)    :: same12,same13,same23,minus
-Real(realk)           :: derFac3
-!
-Real(realk),parameter :: D1 = 1.0E0_realk, D2 = 2.0E0_realk, D3 = 3.0E0_realk
-Real(realk)           :: fac12,fac13,fac23
-logical               :: allSame
-
-allSame = (i1.EQ.i2).AND.(i1.EQ.i3) !.AND. i2.EQ.i3
-!First four cases are when i1=i2=i3
-IF (allSame) THEN
-  IF (same12.AND.same13) THEN
-    derFac3 = D1
-  ELSEIF (same12.OR.same13.OR.same23) THEN
-    derFac3 = D3
-  ELSE
-    derFac3 = D2*D3
-  ENDIF
-!One or more i1,i2,i3 are different
-ELSE
-  fac12 = derFac2(i1,i2,same12,.FALSE.)
-  fac13 = derFac2(i1,i3,same13,.FALSE.)
-  fac23 = derFac2(i2,i3,same23,.FALSE.)
-  derFac3 = max(fac12,fac13,fac23)
-ENDIF
-IF (minus) derFac3 = -derFac3
-END FUNCTION derFac3
-
-FUNCTION derFac4(i1,i2,i3,i4,same12,same13,same23,same14,same24,same34,minus)
-implicit none
-INTEGER,INTENT(IN)    :: i1,i2,i3,i4
-LOGICAL,INTENT(IN)    :: same12,same13,same23,same14,same24,same34,minus
-Real(realk)           :: derFac4
-!
-Real(realk),parameter :: D1 = 1.0E0_realk, D2 = 2.0E0_realk, D3 = 3.0E0_realk, D4 = 4.0E0_realk
-Real(realk)           :: fac123,fac124,fac134,fac234,fac1234,fac1324,fac1423
-logical               :: allSame, pairWise
-
-allSame = (i1.EQ.i2).AND.(i1.EQ.i3).AND.(i1.EQ.i4)
-pairWise = ((i1.EQ.i2).AND.(i3.EQ.i4)).OR.((i1.EQ.i3).AND.(i2.EQ.i4)).OR.((i1.EQ.i4).AND.(i2.EQ.i3))
-!First four cases are when i1=i2=i3=i4
-IF (allSame) THEN
-  IF (same12.AND.same13.AND.same14) THEN !All AO indeces are equal
-    derFac4 = D1
-  ELSEIF ((same12.AND.same13).OR.(same12.AND.same14).OR.(same23.AND.same24)) THEN !Three AO indeces are equal
-    derFac4 = D4
-  ELSEIF ((same12.AND.same34).OR.(same13.AND.same24).OR.(same14.AND.same23)) THEN !Two AO indeces are pair-wise equal
-    derfac4 = D2*D3
-  ELSEIF  (same12.OR.same13.OR.same14.OR.same23.OR.same24.OR.same34) THEN !Two AO indeces are equal
-    derfac4 = D4*D3
-  ELSE !All different
-    derfac4 = D4*D3*D2
-  ENDIF
-ELSE IF (pairWise) THEN
-  fac1234 = derFac2(i1,i2,same12,.FALSE.)*derFac2(i3,i4,same34,.FALSE.)
-  fac1324 = derFac2(i1,i3,same13,.FALSE.)*derFac2(i2,i4,same24,.FALSE.)
-  fac1423 = derFac2(i1,i4,same14,.FALSE.)*derFac2(i2,i3,same23,.FALSE.)
-  derFac4 = max(fac1234,fac1324,fac1423)
-ELSE
-  fac123 = derFac3(i1,i2,i3,same12,same13,same23,.FALSE.)
-  fac124 = derFac3(i1,i2,i4,same12,same14,same24,.FALSE.)
-  fac134 = derFac3(i1,i3,i4,same13,same14,same34,.FALSE.)
-  fac234 = derFac3(i2,i3,i4,same23,same24,same34,.FALSE.)
-  derFac4 = max(fac123,fac124,fac134,fac234)
-ENDIF
-IF (minus) derFac4 = -derFac4
-END FUNCTION derFac4
-
-
-
-!> \brief new distributePQ to lstensor
-!> \author \latexonly T. Kj{\ae}rgaard  \endlatexonly
+!> \brief DistributePQ to lstensor
+!> \author \latexonly T. Kj{\ae}rgaard and S. Reine \endlatexonly
 !> \date 2009-02-05
 !> \param RES contains the result lstensor
-!i \param PQ contain info about the overlap distributions
+!> \param PQ contain info about the overlap distributions
 !> \param QPmat matrix containing calculated integrals
 !> \param dimQ dimension 1 of QPmat
 !> \param dimP dimension 2 of QPmat
@@ -899,356 +74,214 @@ TYPE(lstensor),intent(inout)    :: RES
 !
 REAL(REALK),pointer             :: QPMAT3(:),QPMAT4(:)
 type(overlap),pointer :: P,Q
-logical :: SamePQ,SameLHSaos,SameRHSaos,SameODs,nucleiP,nucleiQ,add
+logical :: SamePQ,SameLHSaos,SameRHSaos,SameODs,add
 Logical :: permuteAB,permuteCD,permuteOD,noContraction,RHScontraction
-integer :: nAngmomP,ndim5Q,ngeoderivcompP,ngeoderivcompQ,ndim5,nmat,nPasses,iDer,idim5,ndim5P
-integer :: iPass,iPassP,iPassQ,iDeriv,iDerivP,iDerivQ,nderiv,ndim5output,iAtom
+integer :: nAngmomP,ndim5,nDim5C,nmat,nPasses,iDer,idim5
+integer :: iPass,iPassP,iPassQ,iGeo,nGeo,iDeriv,iDerivP,iDerivQ,ndim5output,iAtom,nComp,iComp
 integer :: nA,nB,nC,nD,batchA,batchB,batchC,batchD,atomA,atomB,atomC,atomD
-integer :: indABCD,indABDC,indBACD,indBADC,indCDAB,indCDBA,indDCAB,indDCBA
-integer :: ndimMag
+integer :: fullatomA,fullatomB,fullatomC,fullatomD
+integer :: ndimMag,indABCD
 Real(realk),pointer :: ABCD(:),ABDC(:),BACD(:),BADC(:),CDAB(:),CDBA(:),DCAB(:),DCBA(:)
-Real(realk)  :: fac,center(3,1)
-logical :: antiAB,antiCD,AntipermuteAB,AntipermuteCD,translate,same12,same13,same23
+Real(realk)  :: fac,signAB,signCD
+logical :: antiAB,antiCD,translate,same12,same13,same23,dohodi
 Type(derivativeInfo) :: derivInfo
-integer :: n1,n2,n3,n4,sA,sB,sC,sD,CMimat,maxBat,maxAng,itrans,nDerivQ
+integer :: n1,n2,n3,n4,sA,sB,sC,sD,CMimat,itrans
 integer :: iAtom1,iAtom2,iAtom3,i1,i2,i3,iPermute,nPermute,nAtoms,iPack
 integer,pointer :: dim5(:)
 real(realk),pointer :: fac5(:)
 integer :: nDimGeo,nTranslate
+real(realk),parameter :: D1=1.0E0_realk
 
-antiAB=.FALSE.
-antiCD=.FALSE.
-nAngmomP       = PQ%P%p%nAngmom
-SamePQ         = PQ%samePQ
-SameLHSaos     = INPUT%SameLHSaos
-SameRHSaos     = INPUT%SameRHSaos
-SameODs        = INPUT%SameODs
-!Hack Simen should fix this:
-ngeoderivcompP = Input%ngeoderivcomp
-ngeoderivcompQ = 1
-ndim5P         = ngeoderivcompP
-ndim5Q         = ngeoderivcompQ*Input%nCartesianMomentComp
-IF(INPUT%CMimat.EQ.0)THEN
-   CMimat = INPUT%CMimat
-ELSE
-   CMimat = INPUT%CMimat
-ENDIF
 IF(PQ%reverseOrder)THEN
-   IF(INPUT%magderOrderQ.NE.1)THEN
-      !so far this is the only option when PQ%reverseOrder
-      CALL LSQUIT('PQ%reverseOrder.AND.INPUT%magderOrderQ.NE.1',lupri) 
-   ENDIF
-   antiCD=.TRUE.
-   ! we have magnetic differentiated on the RHS
-   ! we have reversed the order when we did the integral evaluation. 
-   ! Now we change it back to distribute correctly.
-   ! so QPmat2 have the ordering nA,nB,nC,nD,ndim5,nPasses
-   ! and we need to transpose it to get the ordering
-   ! nC,nD,nA,nB,ndim5,nPasses
    P => PQ%Q%p !this points to the actual LHS overlap 
    Q => PQ%P%p !this points to the actual RHS overlap 
-   IF(P%magderiv.EQ.1)ndim5P=ndim5P*3
-   IF(Q%magderiv.EQ.1)ndim5Q=ndim5Q*3
-   !this also mean we need to transpose.
-   nA     = P%orbital1%totOrbitals
-   nB     = P%orbital2%totOrbitals
-   nC     = Q%orbital1%totOrbitals
-   nD     = Q%orbital2%totOrbitals
-   nPasses = P%nPasses*Q%nPasses
+ELSE
+   P => PQ%P%p
+   Q => PQ%Q%p
+ENDIF
+
+nAngmomP    = PQ%P%p%nAngmom
+SamePQ      = PQ%samePQ
+SameLHSaos  = INPUT%SameLHSaos
+SameRHSaos  = INPUT%SameRHSaos
+SameODs     = INPUT%SameODs
+CMimat      = INPUT%CMimat
+
+!Total number of orbitals for given batches
+nA          = P%orbital1%totOrbitals
+nB          = P%orbital2%totOrbitals
+nC          = Q%orbital1%totOrbitals
+nD          = Q%orbital2%totOrbitals
+
+nPasses     = P%nPasses*Q%nPasses
+
+antiAB      = .FALSE.
+antiCD      = .FALSE.
+
+nGeo        = Input%ngeoderivcomp
+nComp       = input%nCartesianMomentComp
+IF ((P%magderiv.EQ.1).OR.(Q%magderiv.EQ.1)) nComp = nComp*3
+ndim5       = nGeo*nComp
+ndim5output = Lsoutput%ndim(5)
+
+IF(PQ%reverseOrder)THEN !Sepecial cases for magnetic differentiation
+   !so far this is the only option when PQ%reverseOrder
+   IF(INPUT%magderOrderQ.NE.1) CALL LSQUIT('PQ%reverseOrder.AND.INPUT%magderOrderQ.NE.1',lupri) 
+   antiCD=.TRUE.
+   ! For magnetic differentiated on the RHS we have reversed the order when we did the integral evaluation. 
+   ! Now we change it back to distribute correctly. As QPmat2 have the ordering nA,nB,nC,nD,ndim5,nPasses
+   ! and we need to transpose it to get the ordering nC,nD,nA,nB,ndim5,nPasses, i.e.  we need to transpose.
    call mem_workpointer_alloc(QPmat4,nA*nB*nC*nD*3*nPasses)
    call transposeQPorder(QPmat2,QPmat4,nA*nB,nC*nD,3,nPasses,lupri)
 ELSEIF(INPUT%magderOrderP.EQ.1)THEN 
    antiAB=.TRUE.
-   ! we have done the integral evaluation in the normal order on the LHS
-   P => PQ%P%p !this points to the actual LHS overlap 
-   Q => PQ%Q%p !this points to the actual RHS overlap 
-   IF(P%magderiv.EQ.1)ndim5P=ndim5P*3
-   IF(Q%magderiv.EQ.1)ndim5Q=ndim5Q*3
-   QPmat4 => QPmat2
-ELSE
-   P => PQ%P%p
-   Q => PQ%Q%p
+   QPmat4 => QPmat2 ! we have done the integral evaluation in the normal order on the LHS
+ELSE !DEFAULT
    QPmat4 => QPmat2
 ENDIF
-nA     = P%orbital1%totOrbitals
-nB     = P%orbital2%totOrbitals
-nC     = Q%orbital1%totOrbitals
-nD     = Q%orbital2%totOrbitals
-!ndim5          = ndim5P*ndim5Q
-nderiv         = Input%ngeoderivcomp
-ndim5          = Input%ngeoderivcomp*input%nCartesianMomentComp
-IF ((P%magderiv.EQ.1).OR.(Q%magderiv.EQ.1)) ndim5 = ndim5*3
-!nderiv         = ngeoderivcompP*ngeoderivcompQ 
-nDerivQ        = ngeoderivcompQ
-ndim5output    = Lsoutput%ndim(5)
-nPasses = P%nPasses*Q%nPasses
+
+
 
 nDimGeo = 1
 nTranslate = 0
 translate = .FALSE.
-if(input%geoDerivOrder.GE.1)then
-   CALL initDerivativeOverlapInfo(derivInfo,PQ,Input)
-   IF (IPRINT.GT. 50) THEN
-      CALL printDerivativeOverlapInfo(derivInfo,lupri)
-   ENDIF
+dohodi = input%geoDerivOrder.GE.1
+if (dohodi) THEN !Special case for geometrical derivative integrals
    IF (input%geoDerivOrder.GE.2) nAtoms = res%nAtom(1)
-   if(nderiv.GT.1)then
-     translate = derivInfo%translate.GT. 0
-   endif
-   IF (input%geoDerivOrder.EQ.1) THEN
-     nDimGeo = 1
-   ELSE IF (input%geoDerivOrder.EQ.2) THEN
-     nDimGeo = 2
-   ELSE IF (input%geoDerivOrder.EQ.3) THEN
-     nDimGeo = 6
-   ELSE IF (input%geoDerivOrder.EQ.4) THEN
-     nDimGeo = 24
-   ELSE 
-     call lsquit('nDimGeo not yet implemented for geoDerivOrder > 4 !',-1)
-   ENDIF
-   IF (translate) THEN
-     IF (input%geoDerivOrder.EQ.1) THEN
-       nTranslate = 1
-     ELSE IF (input%geoDerivOrder.EQ.2) THEN
-       nTranslate = 6
-     ELSE IF (input%geoDerivOrder.EQ.3) THEN
-       nTranslate = 0
-     ELSE IF (input%geoDerivOrder.EQ.4) THEN
-       nTranslate = 0
-     ELSE
-       call lsquit('Translational invariance not yet implemented for geoDerivOrder > 4 !',-1)
-     ENDIF
-   ENDIF
+   call initHODIinfo(derivInfo,PQ,Input,input%geoDerivOrder,nDimGeo,nTranslate,nAtoms,translate,nGeo,iprint,lupri)
 endif
+
 call mem_alloc(Dim5,nDimGeo+nTranslate)
 call mem_alloc(fac5,nDimGeo+nTranslate)
 
-if(Input%LinComCarmomType.GT.0)then 
-   !magnetic derivative overlaps and other integrals are a 
-   !special case which can be written as a 
-   !linear combination of cartesian momentum integrals
+if(Input%LinComCarmomType.GT.0)then !Special case for magnetic derivative integrals
    call mem_workpointer_alloc(QPmat3,nA*nB*3*nPasses)
-   if(Input%LinComCarmomType.EQ.1)then !magnetic derivative overlap integrals
-      call GDPQ_magderiv_crossproduct(QPmat4,nA*nB,Input%nCartesianMomentComp,&
-           & nPasses,QPmat3,3,P%distance12,lupri)
-   elseif(Input%LinComCarmomType.EQ.2)then !LHS half magnetic derivative overlap integrals
-      center(1,1) = P%orbital1%center(1)
-      center(2,1) = P%orbital1%center(2)
-      center(3,1) = P%orbital1%center(3)
-      call GDPQ_magderiv_crossproduct(QPmat4,nA*nB,Input%nCartesianMomentComp,&
-           & nPasses,QPmat3,3,center,lupri)
-   elseif(Input%LinComCarmomType.EQ.3)then !RHS half magnetic derivative overlap integrals
-      center(1,1) = - P%orbital2%center(1)
-      center(2,1) = - P%orbital2%center(2)
-      center(3,1) = - P%orbital2%center(3)
-      call GDPQ_magderiv_crossproduct(QPmat4,nA*nB,Input%nCartesianMomentComp,&
-           & nPasses,QPmat3,3,center,lupri)
-   else
-      call lsquit('unknown case in LinComCarmomType',-1)
-   endif
+   call GDPQ_magderiv_crossproduct_CarmomType(P,Input%LinComCarmomType,QPmat4,nA*nB,&
+     &       Input%nCartesianMomentComp,nPasses,QPmat3,3,lupri)
    IF(PQ%reverseOrder)call mem_dealloc(QPmat4)
-   ndim5 = 3
-   ndim5Q= 3
+   nComp = 3
 else
    QPmat3 => QPmat4
 endif
 
-nmat           = 1
-nucleiP        = (P%orbital1%type_nucleus.AND.P%orbital2%type_empty).OR. &
-     &           (P%orbital1%type_empty.AND.P%orbital2%type_nucleus)
-nucleiQ        = (Q%orbital1%type_nucleus.AND.Q%orbital2%type_empty).OR. &
-     &           (Q%orbital1%type_empty.AND.Q%orbital2%type_nucleus)
-add = INPUT%AddToIntegral
+nmat  = 1
+add   = INPUT%AddToIntegral
 iPass = 0
 DO iPassP=1,P%nPasses
-  atomA  = P%orb1atom(iPassP)
-  batchA = P%orb1batch(iPassP)
-  atomB  = P%orb2atom(iPassP)
-  batchB = P%orb2batch(iPassP)
-  IF(input%geoDerivOrder.GE.1)then
-    derivInfo%Atom(1)=P%orb1mol(iPassP)
-    derivInfo%Atom(2)=P%orb2mol(iPassP)
-  ELSE
-    iDer  = 1
-  ENDIF
-  IF (nucleiP) THEN
-    atomA = 1
-    atomB = 1
-  ENDIF
+  call get_orbital_atom_batch_numbering(P,iPassP,batchA,atomA,fullAtomA,batchB,atomB,fullAtomB)
+
   permuteAB  = SameLHSaos.AND.((batchA.NE.batchB).OR.(atomA.NE.atomB))
-  AntipermuteAB  = permuteAB.AND.antiAB
   DO iPassQ=1,Q%nPasses
     iPass = iPass + 1
-    atomC  = Q%orb1atom(iPassQ)
-    batchC = Q%orb1batch(iPassQ)
-    atomD  = Q%orb2atom(iPassQ)
-    batchD = Q%orb2batch(iPassQ)
-    IF(input%geoDerivOrder.GE.1)then
-       derivInfo%Atom(3)=Q%orb1mol(iPassQ)
-       derivInfo%Atom(4)=Q%orb2mol(iPassQ)
-    ELSE
-       iDer  = 1
-    ENDIF
-    IF (nucleiQ) THEN
-      atomC = 1
-      atomD = 1
-    ENDIF
+
+    call get_orbital_atom_batch_numbering(Q,iPassQ,batchC,atomC,fullAtomC,batchD,atomD,fullAtomD)
+
+    IF (dohodi) call setDerivinfoAtoms(derivInfo,fullAtomA,fullAtomB,fullAtomC,fullAtomD)
+
     permuteCD = SameRHSaos.AND.((batchC.NE.batchD).OR.(atomC.NE.atomD))
     permuteOD = SameODs.AND.( ((batchA.NE.batchC).OR.(atomA.NE.atomC)).OR.&
    &                          ((batchB.NE.batchD).OR.(atomB.NE.atomD)) )
 
-    AntipermuteCD  = permuteCD.AND.antiCD
+    !LStensor index for atom combination
     indABCD = res%index(atomA,atomB,atomC,atomD)
     IF(indABCD.NE.0)THEN 
-     ABCD => res%LSAO(indABCD)%elms
-     !    ABCD => res%LSAO(indABCD)%batch(batchA,batchB,batchC,batchD)%elms
-     n1 = res%LSAO(indABCD)%nLocal(1)
-     n2 = res%LSAO(indABCD)%nLocal(2)
-     n3 = res%LSAO(indABCD)%nLocal(3)
-     n4 = res%LSAO(indABCD)%nLocal(4)
-     maxBat = res%LSAO(indABCD)%maxBat
-     maxAng = res%LSAO(indABCD)%maxAng
-     sA = res%LSAO(indABCD)%startLocalOrb(1+(batchA-1)*maxAng)-1
-     sB = res%LSAO(indABCD)%startLocalOrb(1+(batchB-1)*maxAng+maxAng*maxBat)-1 
-     sC = res%LSAO(indABCD)%startLocalOrb(1+(batchC-1)*maxAng+2*maxAng*maxBat)-1 
-     sD = res%LSAO(indABCD)%startLocalOrb(1+(batchD-1)*maxAng+3*maxAng*maxBat)-1 
 
-     IF (permuteOD) THEN
-        indCDAB = res%index(atomC,atomD,atomA,atomB)
-        CDAB => res%LSAO(indCDAB)%elms
-     ENDIF
-     IF (permuteAB) THEN
-        indBACD = res%index(atomB,atomA,atomC,atomD)
-        BACD => res%LSAO(indBACD)%elms
-     ENDIF
-     IF (permuteOD.AND.permuteAB) THEN
-        indCDBA = res%index(atomC,atomD,atomB,atomA)
-        CDBA => res%LSAO(indCDBA)%elms
-     ENDIF
-     IF (permuteCD) THEN
-        indABDC = res%index(atomA,atomB,atomD,atomC)
-        ABDC => res%LSAO(indABDC)%elms
-     ENDIF
-     IF (permuteAB.AND.permuteCD) THEN
-        indBADC = res%index(atomB,atomA,atomD,atomC)
-        BADC => res%LSAO(indBADC)%elms
-     ENDIF
-     IF (permuteOD.AND.permuteCD) THEN
-        indDCAB = res%index(atomD,atomC,atomA,atomB)
-        DCAB => res%LSAO(indDCAB)%elms
-     ENDIF
-     IF (permuteOD.AND.permuteAB.AND.permuteCD) THEN
-        indDCBA = res%index(atomD,atomC,atomB,atomA)
-        DCBA => res%LSAO(indDCBA)%elms
-     ENDIF
-     DO iDeriv = 1,ndim5
-       IF(CMimat.EQ.0)THEN
-          iDim5=ideriv
-       ELSE
-          IF(iDeriv .NE. CMimat)CYCLE
-          iDim5=1
+     !Gets the atom-tuple orbital dimensions as well as the start indeces for given batch tuple,
+     !i.e. n1 corresponds to the number of orbitals on atomA. sA is the (local) start orbital -1 for 
+     !batchA (within the n1 elements for the atom
+     call getLSAOindeces(res%LSAO(indABCD),n1,n2,n3,n4,sA,sB,sC,sD,batchA,batchB,batchC,batchD)
+     !Return pointers to the actual tensor elements - inluding permutational symmetric blocks (if any)
+     call getLSAOelms(res,ABCD,ABDC,BADC,BACD,CDAB,CDBA,DCAB,DCBA,atomA,atomB,atomC,atomD,&
+   &                  permuteAB,permuteCD,permuteOD)
+
+     iDeriv=0
+     DO iGeo  = 1,nGeo    ! Geometrical derivative components
+      DO iComp = 1,nComp  ! Magnetic and Cartesian multipole moment components
+       iDeriv  = iDeriv+1 ! Mixed derivative component index
+       Dim5(1) = ideriv
+       fac5(1) = D1
+       IF(CMimat.NE.0)THEN !Special case where we ask for one particular Cartesian-moment derivative
+          IF(iComp .NE. CMimat)CYCLE
+          Dim5(1)=1 
        ENDIF
-       Dim5(1) = iDim5
        nPermute = 1
-       ! Takes care of all permutations d^2/dAxdBy = d^2/dBydAx and 
-       ! translations d/dDx = - d/dAx - d/dBx -d/dCx
-       call getDerivativeIndeces(derivInfo,npermute,nDimGeo+nTranslate,Dim5,fac5,input,nAtoms,translate,iDeriv)
-       DO iPermute=1,nPermute
-        iDim5 = Dim5(iPermute)
-        fac   = fac5(iPermute)
+       ! Sets up Dim5 and fac for HODI calculation to take care of all permutations 
+       ! d^2/dAxdBy = d^2/dBydAx and translations d/dDx = - d/dAx - d/dBx -d/dCx
+       call getDerivativeIndeces(derivInfo,npermute,nDimGeo+nTranslate,Dim5,fac5,input,nAtoms,iComp,nComp,translate,iGeo)
+       DO iPermute=1,nPermute !Includes (anti)permutational symmetries and translations
+        iDim5  = Dim5(iPermute)
+        iDer   = ideriv
+        fac    = fac5(iPermute)
+        signAB = D1
+        signCD = D1
+        IF (permuteAB.AND.antiAB) signAB = -D1 ! -1 for magnetic derivative of order 1 on center P
+        IF (permuteCD.AND.antiCD) signCD = -D1 ! -1 for magnetic derivative of order 1 on center Q
         IF (permuteOD.AND.permuteCD.AND.permuteAB) THEN
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intBADC(BADC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intCDAB(CDAB,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intDCAB(DCAB,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intCDBA(CDBA,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intDCBA(DCBA,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ELSE IF (permuteOD.AND.permuteCD) THEN
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intCDAB(CDAB,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intDCAB(DCAB,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ELSE IF (permuteOD.AND.permuteAB) THEN
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intCDAB(CDAB,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intCDBA(CDBA,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-        ELSE IF (antipermuteAB.AND.permuteCD) THEN
-           CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_AntiIntBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_intABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_AntiIntBADC(BADC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-        ELSE IF (permuteAB.AND.antipermuteCD) THEN
-           CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_IntBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_AntiIntABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_AntiIntBADC(BADC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ELSE IF (permuteAB.AND.permuteCD) THEN
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,signAB*fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,signCD*fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intBADC(BADC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-        ELSE IF (antipermuteAB) THEN
-           CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_AntiIntBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,signAB*signCD*fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ELSE IF (permuteAB) THEN
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-        ELSE IF (antipermuteCD) THEN
-           CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
-           CALL GDPQ_AntiIntABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,signAB*fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ELSE IF (permuteCD) THEN
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,signCD*fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ELSE IF (permuteOD) THEN
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
            CALL GDPQ_intCDAB(CDAB,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ELSE
            CALL GDPQ_intABCD(ABCD,n1,n2,n3,n4,sA,sB,sC,sD,&
-                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ideriv,nPasses,ndim5,lupri)
+                & QPmat3,fac,add,nA,nB,nC,nD,ndim5output,idim5,iPass,ider,nPasses,ndim5,lupri)
         ENDIF
        ENDDO !Permute
 #ifdef VAR_LSDEBUGINT
+!       IF (IPRINT.GT.40) THEN
        IF (IPRINT.GT.40) THEN
           IF (permuteOD.AND.permuteCD.AND.permuteAB) THEN
              CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
@@ -1269,30 +302,14 @@ DO iPassP=1,P%nPasses
              CALL GDPQ_printInt(BACD,'BACD',n2,n1,n3,n4,ndim5output,lupri)
              CALL GDPQ_printInt(CDAB,'CDAB',n3,n4,n1,n2,ndim5output,lupri)
              CALL GDPQ_printInt(CDBA,'CDBA',n3,n4,n2,n1,ndim5output,lupri)
-          ELSE IF (antipermuteAB.AND.permuteCD) THEN
-             CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
-             CALL GDPQ_printInt(BACD,'BACD',n2,n1,n3,n4,ndim5output,lupri)
-             CALL GDPQ_printInt(ABDC,'ABDC',n1,n2,n4,n3,ndim5output,lupri)
-             CALL GDPQ_printInt(BADC,'BADC',n2,n1,n4,n3,ndim5output,lupri)
-          ELSE IF (permuteAB.AND.antipermuteCD) THEN
-             CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
-             CALL GDPQ_printInt(BACD,'BACD',n2,n1,n3,n4,ndim5output,lupri)
-             CALL GDPQ_printInt(ABDC,'ABDC',n1,n2,n4,n3,ndim5output,lupri)
-             CALL GDPQ_printInt(BADC,'BADC',n2,n1,n4,n3,ndim5output,lupri)
           ELSE IF (permuteAB.AND.permuteCD) THEN
              CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
              CALL GDPQ_printInt(BACD,'BACD',n2,n1,n3,n4,ndim5output,lupri)
              CALL GDPQ_printInt(ABDC,'ABDC',n1,n2,n4,n3,ndim5output,lupri)
              CALL GDPQ_printInt(BADC,'BADC',n2,n1,n4,n3,ndim5output,lupri)
-          ELSE IF (antipermuteAB) THEN
-             CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
-             CALL GDPQ_printInt(BACD,'BACD',n2,n1,n3,n4,ndim5output,lupri)
           ELSE IF (permuteAB) THEN
              CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
              CALL GDPQ_printInt(BACD,'BACD',n2,n1,n3,n4,ndim5output,lupri)
-          ELSE IF (antipermuteCD) THEN
-             CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
-             CALL GDPQ_printInt(ABDC,'ABDC',n1,n2,n4,n3,ndim5output,lupri)
           ELSE IF (permuteCD) THEN
              CALL GDPQ_printInt(ABCD,'ABCD',n1,n2,n3,n4,ndim5output,lupri)
              CALL GDPQ_printInt(ABDC,'ABDC',n1,n2,n4,n3,ndim5output,lupri)
@@ -1304,13 +321,12 @@ DO iPassP=1,P%nPasses
           ENDIF
        ENDIF !IPRINT
 #endif
-!     ENDDO !iDerivQ
-!    ENDDO !iDerivP
-     ENDDO !iDeriv
+      ENDDO !iGeo
+     ENDDO !iComp
     ENDIF 
   ENDDO !iPassQ
 ENDDO !iPassP
-IF (nderiv.GT. 1) CALL freeDerivativeOverlapInfo(derivInfo)
+IF (nGeo.GT. 1) CALL freeDerivativeOverlapInfo(derivInfo)
 call mem_dealloc(fac5)
 call mem_dealloc(Dim5)
 IF(Input%LinComCarmomType.GT.0)THEN
@@ -1319,7 +335,43 @@ ELSEIF(PQ%reverseOrder)THEN
    call mem_workpointer_dealloc(QPmat4)
 ENDIF
 
+!MAIN ROUTINE generalDistributePQ ENDS here
+CONTAINS
+
+SUBROUTINE GDPQ_magderiv_crossproduct_CarmomType(P,LinComCarmomType,QPmat4,nAB,&
+     &       nCartesianMomentComp,nPasses,QPmat3,nMom,lupri)
+implicit none
+TYPE(Overlap),intent(IN) :: P
+Integer,intent(IN)       :: LinComCarmomType,nAB,nCartesianMomentComp,nPasses,nMom,lupri
+REAL(REALK),pointer      :: QPMAT3(:),QPMAT4(:)
+!
+Real(realk)  :: center(3,1)
+!
+!magnetic derivative overlaps and other integrals are a 
+!special case which can be written as a 
+!linear combination of cartesian momentum integrals
+if(LinComCarmomType.EQ.1)then !magnetic derivative overlap integrals
+   call GDPQ_magderiv_crossproduct(QPmat4,nAB,nCartesianMomentComp,&
+        & nPasses,QPmat3,nMom,P%distance12,lupri)
+elseif(LinComCarmomType.EQ.2)then !LHS half magnetic derivative overlap integrals
+   center(1,1) = P%orbital1%center(1)
+   center(2,1) = P%orbital1%center(2)
+   center(3,1) = P%orbital1%center(3)
+   call GDPQ_magderiv_crossproduct(QPmat4,nAB,nCartesianMomentComp,&
+        & nPasses,QPmat3,nMom,center,lupri)
+elseif(LinComCarmomType.EQ.3)then !RHS half magnetic derivative overlap integrals
+   center(1,1) = - P%orbital2%center(1)
+   center(2,1) = - P%orbital2%center(2)
+   center(3,1) = - P%orbital2%center(3)
+   call GDPQ_magderiv_crossproduct(QPmat4,nAB,nCartesianMomentComp,&
+        & nPasses,QPmat3,nMom,center,lupri)
+else
+   call lsquit('unknown LinComCarmomType in GDPQ_magderiv_crossproduct_CarmomType',-1)
+endif
+END SUBROUTINE GDPQ_magderiv_crossproduct_CarmomType
+
 end SUBROUTINE GeneraldistributePQ
+
 
 SUBROUTINE GDPQ_printInt(ABCD,text,n1,n2,n3,n4,n5,lupri)
   implicit none
@@ -1413,42 +465,6 @@ SUBROUTINE GDPQ_intABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,&
   ENDIF
 END SUBROUTINE GDPQ_intABDC
 
-SUBROUTINE GDPQ_AntiIntABDC(ABDC,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,ndim5output,&
-     & idim5output,iPass,iDeriv,nPasses,ndim5,lupri)
-  implicit none
-  Integer,intent(IN)      :: nA,nB,nC,nD,iPass,iDeriv,nPasses,ndim5,idim5output,ndim5output,lupri
-  Integer,intent(IN)      :: n1,n2,n3,n4,sA,sB,sC,sD
-  Real(realk),intent(IN)  :: CDAB(nC,nD,nA,nB,ndim5,nPasses),fac
-  Real(realk),intent(INOUT) :: ABDC(n1,n2,n4,n3,ndim5output)!(nP,nD,nC,ndim5output)
-  Logical,intent(IN)      :: add
-  !
-  Integer :: iA,iB,iC,iD
-  IF (.NOT.add) THEN
-     DO iC=1,nC
-        DO iD=1,nD
-           DO iB=1,nB
-              DO iA=1,nA
-                 ABDC(sA+iA,sB+iB,sD+iD,sC+iC,iDim5output) = fac*CDAB(iC,iD,iA,iB,iDeriv,iPass)
-              ENDDO
-           ENDDO
-        ENDDO
-     ENDDO
-  ELSE
-     !$OMP CRITICAL (GeneraldistributePQBlock)
-     DO iC=1,nC
-        DO iD=1,nD
-           DO iB=1,nB
-              DO iA=1,nA
-                 ABDC(sA+iA,sB+iB,sD+iD,sC+iC,iDim5output) = &
-                      & ABDC(sA+iA,sB+iB,sD+iD,sC+iC,iDim5output) + fac*CDAB(iC,iD,iA,iB,iDeriv,iPass)
-              ENDDO
-           ENDDO
-        ENDDO
-     ENDDO
-     !$OMP END CRITICAL (GeneraldistributePQBlock)
-  ENDIF
-END SUBROUTINE GDPQ_AntiIntABDC
-
 SUBROUTINE GDPQ_intDCAB(DCAB,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,&
     &                   ndim5output,idim5output,iPass,iDeriv,nPasses,ndim5,lupri)
   implicit none
@@ -1521,42 +537,6 @@ SUBROUTINE GDPQ_intBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,&
   ENDIF
 END SUBROUTINE GDPQ_intBACD
 
-SUBROUTINE GDPQ_AntiIntBACD(BACD,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,ndim5output,&
-     & idim5output,iPass,iDeriv,nPasses,ndim5,lupri)
-  implicit none
-  Integer,intent(IN)      :: nA,nB,nC,nD,iPass,iDeriv,nPasses,ndim5,idim5output,ndim5output,lupri
-  Integer,intent(IN)      :: n1,n2,n3,n4,sA,sB,sC,sD
-  Real(realk),intent(IN)  :: CDAB(nC,nD,nA,nB,ndim5,nPasses),fac
-  Real(realk),intent(INOUT) :: BACD(n2,n1,n3,n4,ndim5output)!(nB,nA,nQ,ndim5output)
-  Logical,intent(IN)      :: add
-  !
-  Integer :: iA,iB,iC,iD
-  IF (.NOT.add) THEN
-     DO iB=1,nB
-        DO iA=1,nA
-           DO iD=1,nD
-              DO iC=1,nC
-                 BACD(sB+iB,sA+iA,sC+iC,sD+iD,iDim5output) = fac*CDAB(iC,iD,iA,iB,iDeriv,iPass)
-              ENDDO
-           ENDDO
-        ENDDO
-     ENDDO
-  ELSE
-     !$OMP CRITICAL (GeneraldistributePQBlock)
-     DO iB=1,nB
-        DO iA=1,nA
-           DO iD=1,nD
-              DO iC=1,nC
-                 BACD(sB+iB,sA+iA,sC+iC,sD+iD,iDim5output) &
-                      & = BACD(sB+iB,sA+iA,sC+iC,sD+iD,iDim5output) - fac*CDAB(iC,iD,iA,iB,iDeriv,iPass)
-              ENDDO
-           ENDDO
-        ENDDO
-     ENDDO
-     !$OMP END CRITICAL (GeneraldistributePQBlock)
-  ENDIF
-END SUBROUTINE GDPQ_AntiIntBACD
-
 SUBROUTINE GDPQ_intBADC(BADC,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,ndim5output,&
      & idim5output,iPass,iDeriv,nPasses,ndim5,lupri)
   implicit none
@@ -1592,42 +572,6 @@ SUBROUTINE GDPQ_intBADC(BADC,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,nd
      !$OMP END CRITICAL (GeneraldistributePQBlock)
   ENDIF
 END SUBROUTINE GDPQ_intBADC
-
-SUBROUTINE GDPQ_AntiIntBADC(BADC,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,ndim5output,&
-     & idim5output,iPass,iDeriv,nPasses,ndim5,lupri)
-  implicit none
-  Integer,intent(IN)      :: nA,nB,nC,nD,iPass,iDeriv,nPasses,ndim5,idim5output,ndim5output,lupri
-  Integer,intent(IN)      :: n1,n2,n3,n4,sA,sB,sC,sD
-  Real(realk),intent(IN)  :: CDAB(nC,nD,nA,nB,ndim5,nPasses),fac
-  Real(realk),intent(INOUT) :: BADC(n2,n1,n4,n3,ndim5output)!(nB,nA,nD,nC,ndim5output)
-  Logical,intent(IN)      :: add
-  !
-  Integer :: iA,iB,iC,iD
-  IF (.NOT.add) THEN
-     DO iD=1,nD
-        DO iC=1,nC
-           DO iA=1,nA
-              DO iB=1,nB
-                 BADC(sB+iB,sA+iA,sD+iD,sC+iC,iDim5output) = fac*CDAB(iC,iD,iA,iB,iDeriv,iPass)
-              ENDDO
-           ENDDO
-        ENDDO
-     ENDDO
-  ELSE
-     !$OMP CRITICAL (GeneraldistributePQBlock)
-     DO iD=1,nD
-        DO iC=1,nC
-           DO iA=1,nA
-              DO iB=1,nB
-                 BADC(sB+iB,sA+iA,sD+iD,sC+iC,iDim5output) &
-                      & = BADC(sB+iB,sA+iA,sD+iD,sC+iC,iDim5output) - fac*CDAB(iC,iD,iA,iB,iDeriv,iPass)
-              ENDDO
-           ENDDO
-        ENDDO
-     ENDDO
-     !$OMP END CRITICAL (GeneraldistributePQBlock)
-  ENDIF
-END SUBROUTINE GDPQ_AntiIntBADC
 
 SUBROUTINE GDPQ_intDCBA(DCBA,n1,n2,n3,n4,sA,sB,sC,sD,CDAB,fac,add,nA,nB,nC,nD,ndim5output,&
      & idim5output,iPass,iDeriv,nPasses,ndim5,lupri)
@@ -2651,6 +1595,733 @@ ENDDO
 END SUBROUTINE JCONT_ABCD2
 
 END SUBROUTINE distributeJcont
+SUBROUTINE getLSAOelms(res,ABCD,ABDC,BADC,BACD,CDAB,CDBA,DCAB,DCBA,atomA,atomB,atomC,atomD,&
+     &                 permuteAB,permuteCD,permuteOD)
+implicit none
+TYPE(LSTENSOR),intent(INOUT) :: res
+Real(realk),pointer :: ABCD(:),ABDC(:),BADC(:),BACD(:),CDAB(:),CDBA(:),DCAB(:),DCBA(:)
+integer,intent(IN)  :: atomA,atomB,atomC,atomD
+logical,intent(IN)  :: permuteAB,permuteCD,permuteOD
+
+ABCD => res%LSAO(res%index(atomA,atomB,atomC,atomD))%elms
+
+IF (permuteOD) CDAB => res%LSAO(res%index(atomC,atomD,atomA,atomB))%elms
+IF (permuteAB) BACD => res%LSAO(res%index(atomB,atomA,atomC,atomD))%elms
+IF (permuteCD) ABDC => res%LSAO(res%index(atomA,atomB,atomD,atomC))%elms
+
+IF (permuteOD.AND.permuteAB) CDBA => res%LSAO(res%index(atomC,atomD,atomB,atomA))%elms
+IF (permuteAB.AND.permuteCD) BADC => res%LSAO(res%index(atomB,atomA,atomD,atomC))%elms
+IF (permuteOD.AND.permuteCD) DCAB => res%LSAO(res%index(atomD,atomC,atomA,atomB))%elms
+
+IF (permuteOD.AND.permuteAB.AND.permuteCD) DCBA => res%LSAO(res%index(atomD,atomC,atomB,atomA))%elms
+
+END SUBROUTINE getLSAOelms
+
+!****************************** HODI SPECIFIC ROUTINES ***********************************
+
+!> \brief Initialize the derivative info
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param derivInfo The derivative info
+!> \param PQ The integrand
+!> \param Input The integral input
+SUBROUTINE initDerivativeOverlapInfo(derivInfo,PQ,Input)
+implicit none
+Type(integrand),intent(in)          :: PQ
+Type(IntegralInput),intent(in)      :: Input
+Type(derivativeInfo), intent(INOUT) :: derivInfo
+!
+Logical :: emptyA,emptyB,emptyC,emptyD,singleP,singleQ,emptyP,emptyQ
+Integer :: iP,iQ,nP,nQ,n,derP,derQ,nDer,iDerP,iDer,iDeriv,startDer,endDer,nAtom
+Integer :: startP,endP,iA,iB
+
+Logical :: dohodi,natom_set
+
+dohodi = (input%geoderOrderP.GT.0) .AND. (input%geoderOrderQ .GT.0)
+!
+derivInfo%atom = 0
+!
+!Set up translation (if no translation translate=0)
+IF ((PQ%P%p%type_nucleus.OR.PQ%Q%p%type_nucleus).AND..NOT.dohodi) THEN
+!  If one side is equal to nuclei we exploit translational symmetry
+  IF (PQ%P%p%type_nucleus) THEN
+    IF (PQ%P%p%orbital1%type_nucleus) THEN
+      derivInfo%translate = 1
+    ELSE
+      derivInfo%translate = 2
+    ENDIF
+  ELSE
+    IF (PQ%Q%p%orbital1%type_nucleus) THEN
+      derivInfo%translate = 3
+    ELSE
+      derivInfo%translate = 4
+    ENDIF
+  ENDIF
+ELSE
+  derivInfo%translate = 0
+ENDIF
+!
+emptyA=PQ%P%p%orbital1%type_empty
+emptyB=PQ%P%p%orbital2%type_empty
+emptyC=PQ%Q%p%orbital1%type_empty
+emptyD=PQ%Q%p%orbital2%type_empty
+emptyP  = emptyA.AND.emptyB
+emptyQ  = emptyC.AND.emptyD
+singleP = (emptyA.OR.emptyB).AND..NOT.(emptyA.AND.emptyB)
+singleQ = (emptyC.OR.emptyD).AND..NOT.(emptyC.AND.emptyD)
+
+derP = Input%geoderorderP
+derQ = Input%geoderorderQ
+nDer = Input%geoderivorder
+n    = getTotalGeoComp(nDer,derP.GT.0,derQ.GT.0,singleP,singleQ,emptyP,emptyQ)
+call getInputDerivativeInfo(nDer,startDer,endDer,input,emptyP,emptyQ)
+derivInfo%ngeoderivcomp = nDer
+derivInfo%derivComp     = n
+call mem_alloc(derivInfo%dirComp,nDer,n)
+call mem_alloc(derivInfo%AO,nDer,n)
+
+iDeriv = 0
+DO iDer=endDer,startDer,-1
+  iP = iDer
+  iQ = nDer - iDer
+  IF (iP.GT.derP) CYCLE
+  IF (iQ.GT.derQ) CYCLE
+
+  IF (emptyA.OR.emptyB) THEN
+    iA = iP
+    iB = iP
+    IF (emptyA) iA=0
+    IF (emptyB) iB=0
+    CALL setDerivativeComponents(derivInfo,nDer,iDeriv,iA,iB,iQ,emptyC,emptyD)
+  ELSE
+    DO iDerP=0,iP
+      CALL setDerivativeComponents(derivInfo,nDer,iDeriv,iP-iDerP,iDerP,iQ,emptyC,emptyD)
+    ENDDO
+  ENDIF
+ENDDO
+
+derivInfo%HODIorder = 0
+IF (dohodi) THEN
+  !Set nAtoms and test for consistency
+!Simen: This needs to be changed for MPI. I think the easiest is to pass down some local to 
+!Simen: global information
+  natom_set = .FALSE.
+  DO n=1,4
+    IF (.NOT.Input%AO(n)%p%Empty) THEN
+      IF (natom_set) THEN
+        IF (Input%AO(n)%p%natoms.NE.nAtom) CALL LSQUIT('Programming error: initDerivativeOverlapInfo natoms different',-1)
+      ELSE
+        nAtom=Input%AO(n)%p%natoms
+        natom_set = .TRUE.
+      ENDIF
+    ENDIF
+  ENDDO
+  N=3*nAtom
+  IF (derP.NE.derQ) CALL LSQUIT('Programming error: initDerivativeOverlapInfo derP.NE.derQ',-1)
+  derivInfo%HODIorder = derP
+! Sets up indices for quadratic to triangular packing packing i.e. from N*N to N*(N+1)/2,
+! N*N*N to N*(N+1)*N+2)/6, etc
+  IF (derP.GE.2) THEN
+    call mem_alloc(derivInfo%packIndex,N**derP)
+    call get_packIndex(derivInfo%packIndex,N,derP)
+  ENDIF
+ENDIF
+contains 
+  !> \brief Calculates the full to packed index for given geometrical derivative order
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param packindex Returns the packed index for each full index entry
+  !> \param N the dimension (3*nAtoms)
+  !> \param Order The geometrical derivative order
+  SUBROUTINE get_packIndex(packindex,N,Order)
+  implicit none
+  INTEGER,intent(IN)    :: Order
+  INTEGER,intent(IN)    :: N
+  INTEGER,pointer       :: packindex(:)
+  !
+  Integer :: I(Order),iPack
+  integer,pointer :: Ndim(:)
+  
+  call mem_alloc(Ndim,order)
+  Ndim(:) = N
+  
+  iPack = 0
+  call DO_pack(packindex,I,1,Ndim,Order,Order,iPack,full_dimension(Ndim,order))
+  
+  call mem_dealloc(Ndim)
+  END SUBROUTINE get_packIndex
+  
+  !> \brief Recursive subroutine to make the triangular/packed loop
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param packindex Returns the packed index for each full index entry
+  !> \param I the full index
+  !> \param j the start index of the current entry
+  !> \param N the dimensions of each entry (3*nAtoms)
+  !> \param curr The current entry
+  !> \param Order The geometrical derivative order
+  !> \param iPack packed index
+  !> \param nPack # of packed indeces
+  RECURSIVE SUBROUTINE DO_pack(packindex,I,j,N,curr,Order,iPack,nPack)
+  implicit none
+  INTEGER,intent(IN)    :: j,Order,curr,nPack
+  INTEGER,intent(IN)    :: N(Order)
+  INTEGER,intent(INOUT) :: packindex(nPack)
+  INTEGER,intent(INOUT) :: iPack,I(Order)
+  !
+  integer         :: nPerm,iPerm,k
+  integer,pointer :: full(:)
+  
+  IF (curr.EQ.1) THEN
+    nPerm = facult(Order)
+    call mem_alloc(full,nPerm)
+    DO k=j,N(curr)
+      I(curr) = k
+      iPack = iPack + 1
+      iPerm = 0
+      ! Sets the full index for each permutation of indeces in I
+      call get_perm_full(full,iPerm,nPerm,I,N,Order,Order)
+      DO iPerm=1,nPerm
+        packIndex(full(iPerm)) = iPack
+      ENDDO
+    ENDDO
+    call mem_dealloc(full)
+  ELSE
+    DO k=j,N(curr)
+      I(curr) = k
+      CALL DO_pack(packindex,I,k,N,curr-1,Order,iPack,nPack)
+    ENDDO
+  ENDIF
+  END SUBROUTINE DO_pack
+  
+  !> \brief Return the full index of each permutation of the input index
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param full packed index for each permutation of the inpup full index
+  !> \param iPerm permutation index
+  !> \param nPerm # of permutations
+  !> \param I the full index
+  !> \param N the dimensions of each entry (3*nAtoms)
+  !> \param Order The geometrical derivative order
+  !> \param curr The current entry
+  RECURSIVE SUBROUTINE get_perm_full(full,iPerm,nPerm,I,N,Order,curr)
+  implicit none
+  integer,intent(IN)    :: nPerm,Order,curr
+  integer,intent(INOUT) :: iPerm
+  integer,intent(INOUT) :: full(nPerm)
+  Integer,intent(INOUT) :: I(order)
+  Integer,intent(IN)    :: N(order)
+  !
+  Integer :: k
+  
+  DO k=1,curr
+    call circulate_left(I,curr,order)
+    IF (curr.GT.2) THEN
+      call get_perm_full(full,iPerm,nPerm,I,N,Order,curr-1)
+    ELSE
+      iPerm = iPerm+1
+      full(iPerm) = full_index(I,N,order)
+    ENDIF
+  ENDDO
+  
+  END SUBROUTINE get_perm_full
+  
+  !> \brief Left-circulates the first m indeces to the left
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param I the full index
+  !> \param m the number of indeces to circulate
+  !> \param N the dimensions of I
+  SUBROUTINE circulate_left(I,m,N)
+  implicit none
+  Integer,intent(IN)    :: m,N
+  Integer,intent(INOUT) :: I(N)
+  !
+  Integer :: i1,ii
+  
+  i1 = I(1)
+  DO ii=1,m-1
+    I(ii) = I(ii+1)
+  ENDDO
+  I(m) = i1
+  END SUBROUTINE circulate_left
+    
+  !> \brief Returns the product of all elements
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param N the vector
+  !> \param d the dimensions of N
+  INTEGER FUNCTION full_dimension(N,d)
+  implicit none
+  integer,intent(IN) :: d
+  integer,intent(IN) :: N(d)
+  !
+  Integer :: id
+  
+  full_dimension = N(1)
+  DO id=2,d
+    full_dimension = full_dimension * N(id)
+  ENDDO
+  
+  END FUNCTION full_dimension
+
+END SUBROUTINE initDerivativeOverlapInfo
+
+!> \brief Returns the full index (1-dim representation of d-dim tensor)
+!> \author S. Reine
+!> \date 2016-05-28
+!> \param I the index vector
+!> \param N the size vector
+!> \param d the length of the vectors
+INTEGER FUNCTION full_index(I,N,d)
+implicit none
+integer,intent(IN) :: d
+integer,intent(IN) :: I(d),N(d)
+!
+Integer :: id
+
+full_index = I(d)-1
+DO id=d-1,1,-1
+  full_index = full_index * N(id+1) + I(id)-1
+ENDDO
+full_index = full_index + 1
+
+END FUNCTION full_index
+
+!> \brief Print the derivative info
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param derivInfo The derivative info
+!> \param LUPRI Default output unit
+SUBROUTINE printDerivativeOverlapInfo(derivInfo,LUPRI)
+implicit none
+TYPE(derivativeInfo), intent(IN) :: derivInfo
+Integer,intent(IN)               :: LUPRI
+!
+Integer :: iDer,ngeoderivcomp,derComp
+character(len=80) :: printformat
+
+CALL LSHEADER(LUPRI,'Derivative Info')
+IF (derivInfo%atom(1).EQ. 0) THEN
+  write(LUPRI,'(3X,A)') 'Atomic numbers not set'
+ELSE
+  write(LUPRI,'(3X,A,4I5)') 'Atomic numbers: ',derivInfo%atom
+ENDIF
+
+IF (derivInfo%translate.EQ. 0) THEN
+  write(LUPRI,'(3X,A)') 'No translational symmetry employed'
+ELSE
+  write(LUPRI,'(3X,A,I2)') 'Translation symmetry employed. Contributions subtracted to AO index number',derivInfo%translate
+ENDIF
+
+ngeoderivcomp = derivInfo%ngeoderivcomp
+derComp = derivInfo%derivComp
+WRITE(LUPRI,'(3X,A,I1,A,I4)') 'Derivative order ',ngeoderivcomp,', number of derivative components', derComp
+WRITE(LUPRI,'(5X,A)') 'Derivative index     Directional components      AO index'
+write(printformat,'(A,I2,A,I1,A,I2,A,I1,A)') "(5X,I10,",25-4*ngeoderivcomp,"X,",ngeoderivcomp,"I4,",&
+     &                                         25-4*ngeoderivcomp,"X,",ngeoderivcomp,"I4)"
+DO iDer=1,derComp
+  WRITE(LUPRI,printformat) iDer,derivInfo%dirComp(:,iDer),derivInfo%AO(:,iDer)
+ENDDO
+
+END SUBROUTINE printDerivativeOverlapInfo
+
+!> \brief Sets up the derivative component information
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param derivInfo The derivative info
+!> \param nDer The derivative order
+!> \param iDeriv The derivative component
+!> \param derA The derivative order of orbital A
+!> \param derB The derivative order of orbital B
+!> \param derQ The derivative order of RHS overlap
+!> \param emptyC Specifies if orbital C is empty
+!> \param emptyD Specifies if orbital D is empty
+SUBROUTINE setDerivativeComponents(derivInfo,nDer,iDeriv,derA,derB,derQ,emptyC,emptyD)
+implicit none
+TYPE(derivativeInfo), intent(INOUT) :: derivInfo
+Integer,intent(INOUT)               :: iDeriv
+Integer,intent(IN)                  :: nDer,derA,derB,derQ
+Logical,intent(IN)                  :: emptyC,emptyD
+!
+Integer :: xA,yA,zA,xB,yB,zB
+DO xA=derA,0,-1
+  DO yA=derA-xA,0,-1
+    zA=derA-xA-yA
+    DO xB=derB,0,-1
+      DO yB=derB-xB,0,-1
+        zB=derB-xB-yB
+        CALL setDerivativeComp1(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,derQ,emptyC,emptyD)
+      ENDDO
+    ENDDO
+  ENDDO
+ENDDO
+END SUBROUTINE setDerivativeComponents
+
+!> \brief Sets up the derivative component information - continued 1
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param derivInfo The derivative info
+!> \param nDer The derivative order
+!> \param iDeriv The derivative component
+!> \param derA The derivative order of orbital A
+!> \param xA The x-directional cartesian component derivative order of orbital A
+!> \param yA The y-directional cartesian component derivative order of orbital A
+!> \param zA The z-directional cartesian component derivative order of orbital A
+!> \param derB The derivative order of orbital B
+!> \param xB The x-directional cartesian component derivative order of orbital B
+!> \param yB The y-directional cartesian component derivative order of orbital B
+!> \param zB The z-directional cartesian component derivative order of orbital B
+!> \param derQ The derivative order of RHS overlap
+!> \param emptyC Specifies if orbital C is empty
+!> \param emptyD Specifies if orbital D is empty
+SUBROUTINE setDerivativeComp1(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,derQ,emptyC,emptyD)
+implicit none
+TYPE(derivativeInfo), intent(INOUT) :: derivInfo
+Integer,intent(INOUT)               :: iDeriv
+Integer,intent(IN)                  :: nDer,derA,xA,yA,zA,derB,xB,yB,zB,derQ
+Logical,intent(IN)                  :: emptyC,emptyD
+!
+Integer :: iDer,endQ
+!
+endQ = min(derQ,nDer-derA-derB)
+IF (emptyC.AND.emptyD) THEN
+  CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,0,0)
+ELSEIF (emptyD) THEN
+  CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,endQ,0)
+ELSEIF (emptyC) THEN
+  CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,0,endQ)
+ELSE
+  DO iDer=endQ,0,-1
+    CALL setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,iDer,endQ-iDer)
+  ENDDO
+ENDIF
+END SUBROUTINE setDerivativeComp1
+
+!> \brief Sets up the derivative component information - continued 2
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param derivInfo The derivative info
+!> \param nDer The derivative order
+!> \param iDeriv The derivative component
+!> \param derA The derivative order of orbital A
+!> \param xA The x-directional cartesian component derivative order of orbital A
+!> \param yA The y-directional cartesian component derivative order of orbital A
+!> \param zA The z-directional cartesian component derivative order of orbital A
+!> \param derB The derivative order of orbital B
+!> \param xB The x-directional cartesian component derivative order of orbital B
+!> \param yB The y-directional cartesian component derivative order of orbital B
+!> \param zB The z-directional cartesian component derivative order of orbital B
+!> \param derC The derivative order of orbital C
+!> \param derD The derivative order of orbital D
+SUBROUTINE setDerivComp2(derivInfo,nDer,iDeriv,derA,xA,yA,zA,derB,xB,yB,zB,derC,derD)
+implicit none
+TYPE(derivativeInfo), intent(INOUT) :: derivInfo
+Integer,intent(INOUT)               :: iDeriv
+Integer,intent(IN)                  :: nDer,derA,xA,yA,zA,derB,xB,yB,zB,derC,derD
+!
+Integer :: xC,yC,zC,xD,yD,zD,direction(0:nDer,0:nDer,0:nDer),dir,iX,iY,iZ,nX,nY,nZ,iAO
+!
+dir = 0
+DO iX=nDer,0,-1
+  DO iY=nDer-iX,0,-1
+    iZ=nDer-iX-iY
+    dir = dir + 1
+    direction(iX,iY,iZ) = dir
+  ENDDO
+ENDDO
+!
+DO xC=derC,0,-1
+  DO yC=derC-xC,0,-1
+    zC=derC-xC-yC
+    DO xD=derD,0,-1
+      DO yD=derD-xD,0,-1
+        zD=derD-xD-yD
+        iDeriv = iDeriv + 1
+        nX = xA+xB+xC+xD
+        nY = yA+yB+yC+yD
+        nZ = zA+zB+zC+zD
+        iAO = 0
+        CALL setDerivAO(derivInfo%AO,iAO,xA,iDeriv,1)
+        CALL setDerivAO(derivInfo%AO,iAO,yA,iDeriv,1)
+        CALL setDerivAO(derivInfo%AO,iAO,zA,iDeriv,1)
+        CALL setDerivAO(derivInfo%AO,iAO,xB,iDeriv,2)
+        CALL setDerivAO(derivInfo%AO,iAO,yB,iDeriv,2)
+        CALL setDerivAO(derivInfo%AO,iAO,zB,iDeriv,2)
+        CALL setDerivAO(derivInfo%AO,iAO,xC,iDeriv,3)
+        CALL setDerivAO(derivInfo%AO,iAO,yC,iDeriv,3)
+        CALL setDerivAO(derivInfo%AO,iAO,zC,iDeriv,3)
+        CALL setDerivAO(derivInfo%AO,iAO,xD,iDeriv,4)
+        CALL setDerivAO(derivInfo%AO,iAO,yD,iDeriv,4)
+        CALL setDerivAO(derivInfo%AO,iAO,zD,iDeriv,4)
+        iAO = 0
+        CALL setDirComp(derivInfo%dirComp,iAO,xA,iDeriv,1)
+        CALL setDirComp(derivInfo%dirComp,iAO,yA,iDeriv,2)
+        CALL setDirComp(derivInfo%dirComp,iAO,zA,iDeriv,3)
+        CALL setDirComp(derivInfo%dirComp,iAO,xB,iDeriv,1)
+        CALL setDirComp(derivInfo%dirComp,iAO,yB,iDeriv,2)
+        CALL setDirComp(derivInfo%dirComp,iAO,zB,iDeriv,3)
+        CALL setDirComp(derivInfo%dirComp,iAO,xC,iDeriv,1)
+        CALL setDirComp(derivInfo%dirComp,iAO,yC,iDeriv,2)
+        CALL setDirComp(derivInfo%dirComp,iAO,zC,iDeriv,3)
+        CALL setDirComp(derivInfo%dirComp,iAO,xD,iDeriv,1)
+        CALL setDirComp(derivInfo%dirComp,iAO,yD,iDeriv,2)
+        CALL setDirComp(derivInfo%dirComp,iAO,zD,iDeriv,3)
+      ENDDO
+    ENDDO
+  ENDDO
+ENDDO
+END SUBROUTINE setDerivComp2
+
+!> \brief Sets up information about the AO-indices for a given deriviative index
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param AO The AO index (1-4) of each deriviative index
+!> \param iAO The directional derivative component (1 for gradients, 2 for Hessians, etc.)
+!> \param order The cartesian component derivative order
+!> \param iDeriv The (full) derivative index
+!> \param AOindex The AO index
+!> \param AOindex The directional derivative index (x=1,y=2,z=3)
+SUBROUTINE setDerivAO(AO,iAO,order,iDeriv,AOindex)
+implicit none
+Integer,pointer       :: AO(:,:)
+Integer,intent(INOUT) :: iAO
+Integer,intent(IN)    :: order,iDeriv,AOindex
+!
+Integer :: i
+DO i=1,order
+  iAO=iAO+1
+  AO(iAO,iDeriv)      = AOindex
+ENDDO
+END SUBROUTINE setDerivAO
+
+!> \brief Sets up information about the directional cartesian components for given deriviative index
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param dirComp The dirComp index (1-4) of each directional derivative cartesian component and deriviative index
+!> \param iAO The directional derivative component (1 for gradients, 2 for Hessians, etc.)
+!> \param order The cartesian component derivative order
+!> \param iDeriv The (full) derivative index
+!> \param dir The directional derivative index (x=1,y=2,z=3)
+SUBROUTINE setDirComp(dirComp,iAO,order,iDeriv,dir)
+implicit none
+Integer,pointer       :: dirComp(:,:)
+Integer,intent(INOUT) :: iAO
+Integer,intent(IN)    :: order,iDeriv,dir
+!
+Integer :: i
+DO i=1,order
+  iAO=iAO+1
+  dirComp(iAO,iDeriv) = dir
+ENDDO
+END SUBROUTINE setDirComp
+
+!> \brief Frees the derivative info
+!> \author S. Reine
+!> \date 2010-03-23
+!> \param derivInfo The derivative info
+SUBROUTINE freeDerivativeOverlapInfo(derivInfo)
+implicit none
+TYPE(derivativeInfo), intent(INOUT) :: derivInfo
+derivInfo%translate = 0
+derivInfo%ngeoderivcomp = 0
+derivInfo%derivComp = 0
+call mem_dealloc(derivInfo%dirComp)
+call mem_dealloc(derivInfo%AO)
+IF (derivInfo%HODIorder.GE.2) call mem_dealloc(derivInfo%packIndex)
+END SUBROUTINE freeDerivativeOverlapInfo
+
+
+SUBROUTINE getDerivativeIndeces(derivInfo,npermute,maxPermute,Dim5,fac5,input,nAtoms,iComp,nComp,translate,iDeriv)
+implicit none
+TYPE(derivativeInfo), intent(INOUT) :: derivInfo
+INTEGER, INTENT(INOUT)         :: Dim5(maxPermute)
+Real(realk), INTENT(INOUT)     :: fac5(maxPermute)
+INTEGER, INTENT(INOUT)         :: npermute
+TYPE(integralInput),INTENT(IN) :: input
+LOGICAL, INTENT(IN)            :: translate
+INTEGER, INTENT(IN)            :: nAtoms,iComp,nComp,iDeriv,maxPermute
+!
+INTEGER :: i,nDer,iAtom,iTrans,iDer,i1,i2,i3,i4,it1,it2,it3,it4,iAtom1,iAtom2,iAtom3,iAtom4,iPermute
+LOGICAL :: same12,same13,same23,same14,same24,same34
+real(realk),parameter :: D1=1.0E0_realk, D2=2.0E0_realk, D3=3.0E0_realk, D6=6.0E0_realk
+real(realk), pointer :: Dreal(:)
+
+INTEGER,pointer :: Id(:),Nd(:)
+
+nDer = input%geoDerivOrder
+IF (nDer.EQ.0) RETURN  !Do nothing for undifferentiated case
+
+call mem_alloc(Id,nDer)
+call mem_alloc(Nd,nDer)
+
+DO i=1,nDer
+  iAtom = derivInfo%Atom(derivInfo%AO(i,iDeriv))
+  Id(i) = 3*(iAtom-1)+derivInfo%dirComp(i,iDeriv) !Translates to (iDir,iAtom) with iDir={X,Y,Z}
+  Nd(i) = 3*nAtoms
+ENDDO
+  
+fac5(:) = D1
+
+call mem_alloc(Dreal,input%geoDerivOrder)
+DO iDer=1,input%geoDerivOrder
+  Dreal(iDer) = D1*iDer
+ENDDO
+
+IF (translate) iTrans = derivInfo%Atom(derivInfo%translate)
+
+IF (input%geoDerivOrder.EQ. 1)THEN
+   iDer = derivInfo%dirComp(1,iDeriv)
+   iAtom1 = derivInfo%Atom(derivInfo%AO(1,iDeriv))
+   Dim5(1) = 3*(iAtom1-1)+ider
+   fac5(1) = D1
+   IF (translate) THEN
+     nPermute = nPermute + 1
+     Dim5(2) = 3*(iTrans-1)+ider
+     fac5(nPermute) = -D1
+   ENDIF
+ELSEIF (input%geoDerivOrder.GE. 2)THEN
+   Dim5(1) = derivInfo%packIndex(full_index(Id,Nd,nDer))
+   fac5(1) = derFac(Id,derivInfo%AO(:,iDeriv),input%geoDerivOrder,.FALSE.)
+   nPermute=1
+
+   IF (translate) THEN
+     call lsquit('Error in getDerivativeIndeces - geoDerivORder .GE. 2 and translate not implemented',-1)
+   ENDIF
+ENDIF
+
+!Index change to go from GEO to mixed EL/MAG-GEO indecing
+DO iPermute=1,nPermute
+ Dim5(iPermute) = iComp + (Dim5(iPermute)-1)*nComp
+ENDDO
+call mem_dealloc(Id)
+call mem_dealloc(Nd)
+call mem_dealloc(Dreal)
+
+CONTAINS
+  !> \brief Returns the derivative factor (due to different possible permutations of the derivative indeces)
+  !> \param I  the global 1-d derivative index 
+  !> \param AO the AO index: (ab|cd) has indeces (12|34)
+  !> \param N  the size of the vectors, i.e. 3*nAtoms got geometrical derivatives
+  !> \param minus indicates that there should be a factor -1 (for instance due to translational invariance)
+  FUNCTION derFac(I,AO,Order,minus)
+  implicit none
+  Integer,intent(IN) :: Order
+  Integer,intent(IN) :: I(Order),AO(Order)
+  Logical,intent(IN) :: minus
+  real(realk)        :: derFac
+  
+  derFac = derFacTuples(I,AO,Order)
+  IF (minus) derFac = - derFac
+  
+  END FUNCTION derFac
+
+  !> \brief Returns the derivative factor (due to permutations of the possible derivative indeces)
+  !> \param I  the global 1-d derivative index 
+  !> \param AO the AO index: (ab|cd) has indeces (12|34)
+  !> \param N  the size of the vectors, i.e. 3*nAtoms got geometrical derivatives
+  !> Picks up the unique subsets of global indeces I, e.g. (1,7,9,7) has three tuples (1),(7,7) and (9)
+  !> For each tuple it then makes a reduced AO index vector and multiply in their corresponding perturbation factors
+  FUNCTION derFacTuples(I,AO,N)
+  implicit none
+  Integer,intent(IN) :: N
+  Integer,intent(IN) :: I(N)
+  Integer,intent(IN) :: AO(N)
+  real(realk)        :: derFacTuples
+  !
+  integer :: k,m,startI,next,curr,nCurr
+  logical :: done,allUsed
+  logical,pointer :: used(:)
+  integer,pointer :: sAO(:)
+  
+  derFacTuples = 1E0_realk !Initialize to 1 to do multiplies for the various tuples
+
+  call mem_alloc(used,N)
+  call mem_alloc(sAO,N)
+
+  used(:) = .FALSE.
+
+  curr    = I(1)   !The current index value to match
+  used(1) = .TRUE. !All indeces that are accounted for are marked as used
+  nCurr   = 1      !Small index
+  sAO(1)  = AO(1)  !Maps the large AO index to the small one
+  next    = 2      !The start full index (for looping)
+
+  done = .FALSE.
+  DO WHILE (.NOT.done)
+
+!   Pick up the full to small AO index for the current tuple
+    startI = next
+    DO m=startI,N
+      IF (I(m) .EQ. curr) THEN
+        used(m)    = .TRUE.
+        nCurr      = nCurr + 1
+        sAO(nCurr) = AO(m)
+      ENDIF
+    ENDDO
+
+!   Multiply in the factor for the current tuple
+    derFacTuples = derFacTuples * derFacTuple(sAO,nCurr)
+
+!   Find the next tuple. If the next tuple only contains 1 element exit (as it will not effect the derivative factor)
+    allUsed = .TRUE.
+    DO m=startI,N
+      IF (.NOT.used(m)) THEN
+        curr    = I(m)
+        used(m) = .TRUE.
+        nCurr   = 1
+        sAO(1)  = AO(m)
+        DO k=m+1,N
+          IF (.NOT.used(k)) THEN
+            next = k
+            allUsed = .FALSE.
+            EXIT
+          ENDIF
+        ENDDO
+        EXIT
+      ENDIF
+    ENDDO
+    done = allUsed
+  ENDDO
+
+  call mem_dealloc(used)
+  call mem_dealloc(sAO)
+  
+  END FUNCTION derFacTuples
+
+  !> \brief Returns the derivative factor for a given tuple (with shared global derivative indeces)
+  !> \param AO the AO index: (ab|cd) has indeces (12|34), e.g. {1,1,2} mean 2nd and 1st derivative wrt. to a and b
+  !> \param N  the size of the vectors, i.e. 3*nAtoms got geometrical derivatives
+  !> For each tuple it computes the derivative factor due to possible permutations
+  FUNCTION derFacTuple(AO,N)
+  implicit none
+  Integer,intent(IN) :: N
+  Integer,intent(IN) :: AO(N)
+  real(realk)        :: derFacTuple
+  !
+  integer :: numAO(4),m
+
+  !Consistency checking
+  DO i=1,N
+    IF ((AO(i).LE.0).OR.(AO(i).GE.5)) call lsquit('Programmin error in HODI: derFacTuple',-1)
+  ENDDO
+    
+  !Count the number of AO indeces of the same value
+  numAO(:) = 0
+  DO i=1,N
+    numAO(AO(i)) = numAO(AO(i)) + 1
+  ENDDO
+
+  !Multiply in the binomial factor for each AO
+  derFacTuple = 1E0_realk * binom(N,numAO(1))
+  m=N-numAO(1)
+  DO i=2,4
+    derFacTuple = derFacTuple * binom(m,numAO(i))
+    m = m - numAO(i)
+  ENDDO
+  END FUNCTION derFacTuple
+  
+END SUBROUTINE getDerivativeIndeces
 
 SUBROUTINE getInputDerivativeInfo(derOrder,startDer,endDer,input,emptyP,emptyQ)
 implicit none
@@ -2665,6 +2336,51 @@ Logical,intent(IN)             :: emptyP,emptyQ
   IF ((INPUT%geoderOrderQ.EQ.0).OR.emptyQ) startDer = derOrder  !Ie. iDerLHS = derOrder, iDerRHS = 0
 
 END SUBROUTINE getInputDerivativeInfo
+
+
+SUBROUTINE setDerivInfoAtoms(derivInfo,AtomA,AtomB,AtomC,AtomD)
+implicit none
+TYPE(derivativeInfo),intent(INOUT) :: derivInfo
+INTEGER,intent(IN)                 :: AtomA,AtomB,AtomC,AtomD
+!Atomic index in the full molecule
+derivInfo%Atom(1)=AtomA
+derivInfo%Atom(2)=AtomB
+derivInfo%Atom(3)=AtomC 
+derivInfo%Atom(4)=AtomD 
+END SUBROUTINE setDerivInfoAtoms
+
+SUBROUTINE initHODIinfo(derivInfo,PQ,Input,geoDerivOrder,nDimGeo,nTranslate,nAtoms,&
+     &                  translate,nderiv,iprint,lupri)
+implicit none
+Type(derivativeInfo),intent(INOUT) :: derivInfo
+Type(integrand),intent(in)         :: PQ
+Type(IntegralInput),intent(in)     :: Input
+Integer,intent(IN)                 :: geoDerivOrder,nderiv,iprint,lupri
+Integer,intent(INOUT)              :: nDimGeo,nTranslate,nAtoms
+Logical,intent(INOUT)              :: translate
+
+
+CALL initDerivativeOverlapInfo(derivInfo,PQ,Input)
+
+IF (IPRINT.GT. 50) THEN
+   CALL printDerivativeOverlapInfo(derivInfo,lupri)
+ENDIF
+
+
+if(nderiv.GT.1) translate = derivInfo%translate.GT. 0
+nDimGeo = 1
+
+IF (translate) THEN
+  IF (input%geoDerivOrder.EQ.1) THEN
+    nTranslate = 1
+  ELSE IF (input%geoDerivOrder.EQ.2) THEN
+    nTranslate = 6
+  ELSE IF (input%geoDerivOrder.GE.3) THEN
+    nTranslate = 0
+  ENDIF
+ENDIF
+END SUBROUTINE initHODIinfo
+
 
 END MODULE thermite_distributeGen
 

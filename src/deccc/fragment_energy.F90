@@ -181,6 +181,7 @@ contains
     ! timings are allocated and deallocated behind the curtains
     real(realk),pointer :: times_ccsd(:), times_pt(:), h(:), t2p(:,:,:,:), t1p(:,:)
     logical :: print_frags,abc,pair,get_mp2, use_bg,CalculateEnergy,DecTimeEvalCCSD
+    logical :: SpecialTreatmentNonOverlappingPairs,Do_OSRIMP2,saveNAF
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
 
     integer :: ax, bx,ix, jx
@@ -192,7 +193,7 @@ contains
     get_mp2 = .false.
     if (present(add_mp2_opt)) get_mp2 = add_mp2_opt
     use_bg  = mem_is_background_buf_init()
-
+    SpecialTreatmentNonOverlappingPairs = .FALSE.
     ! Pairfragment?
     pair = MyFragment%pairfrag
     if(pair) then
@@ -297,8 +298,48 @@ contains
           call tensor_free(VOVO)
           call tensor_free(t2)
        else
-          ! calculate also RIMP2 integrals
-          call RIMP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt)
+          Do_OSRIMP2 = .FALSE.
+          saveNAF = DECinfo%NAF
+          IF(DECinfo%NONOVERLAPPINGPAIRS)THEN
+             IF(MyFragment%pairfrag)THEN
+                IF(MyFragment%PairEsti)THEN
+                   !Pair Estimates
+                   IF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
+                      Do_OSRIMP2 = .TRUE.
+                      WRITE(DECinfo%output,'(4X,A)')'Due to very low Degree of Overlap OS-LT-RIMP2 activated'
+                   ELSEIF(MyFragment%pairdist.GT.DECinfo%PAIRESTIOSMP2DIST)THEN
+                      Do_OSRIMP2 = .TRUE.
+                      WRITE(DECinfo%output,'(4X,A,F10.3)')'Activate OS-LT-RIMP2 due to a Rpq distance greater than ',&
+                           & DECinfo%PAIRESTIOSMP2DIST 
+                   ENDIF
+                ELSE
+                   !Normal Pair Fragments
+                   IF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSTHR)THEN
+                      !Use opposite spin MP2 (coulomb only) contribution since the atomic fragments do 
+                      !not overlap. 
+                      Do_OSRIMP2 = .TRUE.
+                      WRITE(DECinfo%output,'(4X,A)')'Due to very low Degree of Overlap OS-LT-RIMP2 activated'
+                   ELSEIF(MyFragment%DegreeOfOverlap.LT.DECinfo%NONOVERLAPPINGPAIRSNAFTHR)THEN
+                      !Use NAF Natural Auxiliary Functions
+                      DECinfo%NAF = .true.
+                      WRITE(DECinfo%output,'(4X,A,F20.13)')'Due to low Degree of Overlap NAF activated with Threshold=',&
+                           & DECinfo%NAFTHRESHOLD
+                   ENDIF
+                ENDIF
+             ENDIF
+          ENDIF
+          IF(Do_OSRIMP2)THEN
+             call BuildRIMP2DoPair(Fragment1,Fragment2,MyFragment)
+             call SOSRIMP2_energy(MyFragment)
+             !The energy is saved in the wrong place with a factor from SOS-RIMP2
+             MyFragment%energies( FRAGMODEL_OCCRIMP2  ) = MyFragment%energies( FRAGMODEL_OCCSOSRIMP2  ) / DECinfo%SOS_COS
+             MyFragment%energies( FRAGMODEL_VIRTRIMP2 ) = MyFragment%energies( FRAGMODEL_VIRTSOSRIMP2 ) / DECinfo%SOS_COS
+             SpecialTreatmentNonOverlappingPairs = .TRUE. !no need to calc energy. 
+          ELSE
+             ! calculate also RIMP2 integrals
+             call RIMP2_integrals_and_amplitudes(MyFragment,VOVOocc,t2occ,VOVOvirt,t2virt)
+          ENDIF
+          DECinfo%NAF = saveNAF
        endif
 
        ! RIMP2-F12 Code
@@ -497,6 +538,7 @@ contains
     CalculateEnergy = .TRUE.
     IF(MyFragment%ccmodel.EQ.MODEL_SOSRIMP2)CalculateEnergy = .FALSE.
     IF(DECinfo%DECenergyOnly)CalculateEnergy = .FALSE.
+    IF(SpecialTreatmentNonOverlappingPairs)CalculateEnergy = .FALSE.
 
     IF(CalculateEnergy)THEN
        !In case of DECinfo%DECenergyOnly = .TRUE. then 
@@ -4350,7 +4392,7 @@ end subroutine AddF12CcouplingCorrection
           !Modified SOS-RI-MP2 energy used to better target the ccmodel
           !SOS-RI-MP2 correlation energy is in general bigger 
           !and therefore giver bigger fragments
-          Eocc = 0.5E0_realk*energies(FRAGMODEL_OCCSOSRIMP2)
+          Eocc = DECinfo%SOSRIMP2FRAGOPTFACTOR*energies(FRAGMODEL_OCCSOSRIMP2)
        ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
@@ -4413,7 +4455,7 @@ end subroutine AddF12CcouplingCorrection
           !Modified SOS-RI-MP2 energy used to better target the ccmodel
           !SOS-RI-MP2 correlation energy is in general bigger 
           !and therefore giver bigger fragments
-          Evirt = 0.5E0_realk*energies(FRAGMODEL_VIRTSOSRIMP2)
+          Evirt = DECinfo%SOSRIMP2FRAGOPTFACTOR*energies(FRAGMODEL_VIRTSOSRIMP2)
        ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2
@@ -4477,7 +4519,7 @@ end subroutine AddF12CcouplingCorrection
           !Modified SOS-RI-MP2 energy used to better target the ccmodel
           !SOS-RI-MP2 correlation energy is in general bigger 
           !and therefore giver bigger fragments
-          Elag = 0.5E0_realk*energies(FRAGMODEL_OCCSOSRIMP2)
+          Elag = DECinfo%SOSRIMP2FRAGOPTFACTOR*energies(FRAGMODEL_OCCSOSRIMP2)
        ENDIF
     case(MODEL_LSTHCRIMP2)
        ! LS-THC-RI-MP2

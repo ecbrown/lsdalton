@@ -3125,7 +3125,7 @@ END SUBROUTINE II_get_RI_AlphaCD_3CenterInt2
 !> \date 2015
 SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      & SETTING,nAux,n1,n2,intspec,MaxnAux,nMO1,nMO2,AOtoMO,C1,C2,nthreads,dim1,&
-     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,use_bg_bufInput)
+     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,IntegralThreshold,use_bg_bufInput)
   IMPLICIT NONE
   Integer,intent(in)     :: LUPRI,LUERR,n1,n2,nAux,MaxnAux,nthreads
   integer,intent(in)     :: nMO1,nMO2,dim1,DECPRINTLEVEL
@@ -3133,11 +3133,11 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   TYPE(LSSETTING),intent(inout) :: SETTING
   character,intent(in)  :: intspec(4)
   logical,intent(in) :: AOtoMO,MemDebugPrint
-  real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2)  
+  real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2),IntegralThreshold  
   integer,intent(in) :: GindexToLocal(nAux)
   logical,optional :: use_bg_bufInput
   !
-  real(realk) :: TSTART,TEND
+  real(realk) :: TSTART,TEND,saveintTHRESHOLD
   real(realk),pointer :: TmpAlphaCD(:),w0(:)
   logical :: MasterWakeSlaves,RestricedSize,use_bg_buf
   integer :: Oper,MaxN,i,startF,N,M,K,TID
@@ -3269,17 +3269,16 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   !the master should not wake up the slaves
   MasterWakeSlaves = SETTING%SCHEME%MasterWakeSlaves
   SETTING%SCHEME%MasterWakeSlaves = .FALSE.
-  setting%output%FullAlphaCD = .TRUE.  
+  setting%output%FullAlphaCD = .TRUE.
+  saveintTHRESHOLD = SETTING%SCHEME%intTHRESHOLD
+  SETTING%SCHEME%intTHRESHOLD=IntegralThreshold
   IF(MemDebugPrint)THEN
      print*,'Memory stat before ls_getIntegrals1'
      call stats_globalmem(6)
   ENDIF
   call ls_setDefaultFragments(setting)
   call ls_getIntegrals1(ao(1),AOempty,ao(2),ao(3),Oper,RegularSpec,ContractedInttype,0,SETTING,LUPRI,LUERR)
-  IF(MemDebugPrint)THEN
-     print*,'Memory stat after ls_getIntegrals1'
-     call stats_globalmem(6)
-  ENDIF
+  SETTING%SCHEME%intTHRESHOLD = saveintTHRESHOLD
   setting%output%FullAlphaCD = .FALSE.
   SETTING%SCHEME%MasterWakeSlaves = MasterWakeSlaves
   call LSTIMER('AlphaCD',TSTART,TEND,LUPRI)

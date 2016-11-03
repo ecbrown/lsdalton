@@ -1,6 +1,7 @@
-!> \brief wrappers of OpenRSP library
-!> \author Bin Gao
-!> \date 2015-02-10
+!> @file
+!> Module containing wrapper functions for using OpenRSP library
+!> \author Bin Gao and Magnus Ringholm
+!> \date 2015-02-20
 module ls_openrsp_wrapper
 
     use precision, only: INTK, realk
@@ -12,156 +13,945 @@ module ls_openrsp_wrapper
                           QcMatBlockCreate_f,     &
                           QcMatSetExternalMat_f,  &
                           QcMatDestroy_f
+    use ls_qcmatrix_wrapper, only: NUM_COMPONENTS, &
+                                   IDX_BLOCKS
     use OpenRSP_f
     use ls_openrsp_perturbations
 
     implicit none
 
-    ! configuration for OpenRSP library wrappers
-    type, public :: openrsp_cfg_t
-!FIXME: only one type of property to be calculated for the time being
+    ! Input information for general response functions
+    type, public :: rspfun_input_t
         private
-        ! number of perturbation labels
-        integer(kind=INTK) :: num_pert = 0
-        ! perturbation labels
-        integer, pointer :: pert_labels(:)
-        ! number of frequencies
-        integer(kind=INTK) :: num_freqs = 0
-        ! frequencies
+        ! Number of properties to be calculated
+        integer(kind=INTK) :: num_props = 0
+        ! Length of perturbation tuple for each property, size is the number of
+        ! properties (num_props)
+        integer(kind=INTK), pointer :: len_tuple(:)
+        ! Ordered list of perturbation labels (perturbation tuple) for each
+        ! property, size is sum(len_tuple), the first label of each property is
+        ! the perturbation $a$
+        integer(kind=INTK), pointer :: pert_tuple(:)
+        ! Number of different frequency configurations for each property, size
+        ! is num_props
+        integer(kind=INTK), pointer :: num_freq_configs(:)
+        ! Complex frequencies of each perturbation label over all frequency
+        ! configurations, size is 2*dot_product(len_tuple,num_freq_configs),
+        ! and arranged as [num_freq_configs[i]][len_tuple[i]][2] (i runs from 0
+        ! to num_props-1) and the real and imaginary parts of each frequency are
+        ! consecutive in memory
         real(kind=realk), pointer :: pert_freqs(:)
-        ! k number of the kn rule
-        integer(kind=INTK) :: kn_rule = 0
-    end type openrsp_cfg_t
+        ! Number $k$ for the $(k, n)$ rule for each property (OpenRSP will
+        ! determine the number $n$), size is the number of properties (num_props)
+        integer(kind=INTK), pointer :: kn_rules(:)
+    end type rspfun_input_t
+
+    ! Input information for general residues
+    type, public :: residue_input_t
+        private
+        ! Order of residues, that is also the length of each excitation tuple
+        integer(kind=INTK) :: order_residue = 0
+        ! Number of excitation tuples that will be used for residue calculations
+        integer(kind=INTK) :: num_excit = 0
+        ! Indices of excitations of all tuples, size is ``order_residue``
+        ! :math:`\times` ``num_excit``, and arranged as
+        ! ``[num_excit][order_residue]``, where ``num_excit`` is the number of
+        ! excitation tuples that will be used for residue calculations; that is,
+        ! there will be ``order_residue`` frequencies of perturbation labels (or
+        ! sums of frequencies of perturbation labels) respectively equal to the
+        ! ``order_residue`` excitation energies per tuple
+        integer(kind=INTK), pointer :: idx_excit(:)
+        ! Number of properties to be calculated
+!FIXME: for now OpenRSP library only support 1 property in residue calculations
+        integer(kind=INTK) :: num_props = 0
+        ! Length of perturbation tuple for each property, size is the number of
+        ! properties (num_props)
+        integer(kind=INTK), pointer :: len_tuple(:)
+        ! Ordered list of perturbation labels (perturbation tuple) for each
+        ! property, size is sum(len_tuple), the first label of each property is
+        ! the perturbation $a$
+        integer(kind=INTK), pointer :: pert_tuple(:)
+        ! For each property and each excitation energy in the tuple, the number
+        ! of perturbation labels whose sum of frequencies equals to that
+        ! excitation energy, size is ``order_residue`` :math:`\times`
+        ! ``num_props``, and arragned as ``[num_props][order_residue]``; a
+        ! negative ``residue_num_pert[i][j]`` (``i`` runs from ``0`` to
+        ! ``num_props-1``) means that the sum of frequencies of perturbation
+        ! labels equals to ``-excit_energy[:][j]``
+        integer(kind=INTK), pointer :: residue_num_pert(:)
+        ! For each property and each excitation energy in the tuple, the indices
+        ! of perturbation labels whose sum of frequencies equals to that
+        ! excitation energy, size is ``sum(residue_num_pert)``, and arranged as
+        ! ``[residue_num_pert]``
+        integer(kind=INTK), pointer :: residue_idx_pert(:)
+        ! Number of different frequency configurations for each property, size
+        ! is num_props
+        integer(kind=INTK), pointer :: num_freq_configs(:)
+        ! Complex frequencies of each perturbation label (except for the
+        ! perturbation $a$) over all frequency configurations and excitation
+        ! tuples, size is
+        ! 2*dot_product(len_tuple,num_freq_configs)*num_excit,
+        ! and arranged as [num_excit][num_freq_configs[i]][len_tuple[i]][2] (i
+        ! runs from 0 to num_props-1) and the real and imaginary parts of each
+        ! frequency are consecutive in memory; notice that the (sums of)
+        ! frequencies of perturbation labels specified by ``residue_idx_pert``
+        ! should equal to the corresponding excitation energies for all
+        ! frequency configurations and excitation tuples
+        real(kind=realk), pointer :: pert_freqs(:)
+        ! Number $k$ for the $(k, n)$ rule for each property (OpenRSP will
+        ! determine the number $n$), size is the number of properties (num_props)
+        integer(kind=INTK), pointer :: kn_rules(:)
+    end type residue_input_t
+
+    ! information read from LSDALON.INP for calculations using the OpenRSP library
+    type, public :: openrsp_input_t
+        private
+!FIXME: not sure if the following memory management parameters should be here
+! Run in memory-calibration mode (default: FALSE)?
+logical :: mem_calibrate = .FALSE.
+! Set maximum number of matrices allowed to be managed by OpenRSP (default: FALSE)?
+logical :: use_max_mat = .FALSE.
+! Maximum number of matrices allowed (default is zero):
+integer(kind=INTK) :: max_mat = 0
+        ! Input information for general response functions
+        type(rspfun_input_t), pointer :: ls_rspfun_input
+        ! Input information for general residues
+        type(residue_input_t), pointer :: ls_residue_input
+    end type openrsp_input_t
 
     public :: ls_openrsp_init
-    public :: ls_openrsp_input
+    public :: ls_openrsp_read
     public :: ls_openrsp_run
     public :: ls_openrsp_finalize
 
+    private :: ls_openrsp_read_dims
+    private :: ls_openrsp_read_general
+
     contains
 
-    ! initializes the context of calculations using OpenRSP library
-    subroutine ls_openrsp_init(ls_openrsp_cfg)
-        type(openrsp_cfg_t), intent(inout) :: ls_openrsp_cfg
-        nullify(ls_openrsp_cfg%pert_labels)
-        nullify(ls_openrsp_cfg%pert_freqs)
+    !> \brief Initializes the context of calculations using OpenRSP library
+    !> \author Bin Gao
+    !> \date 2015-02-20
+    !> \return ls_openrsp_input Context of calculations using OpenRSP library
+    subroutine ls_openrsp_init(ls_openrsp_input)
+        type(openrsp_input_t), intent(inout) :: ls_openrsp_input
+        nullify(ls_openrsp_input%ls_rspfun_input)
+        nullify(ls_openrsp_input%ls_residue_input)
     end subroutine ls_openrsp_init
 
-    ! processes the input file
-    subroutine ls_openrsp_input(ls_openrsp_cfg, lucmd, lupri, readword, word)
-        type(openrsp_cfg_t), intent(inout) :: ls_openrsp_cfg
-!FIXME: uses (kind=4) for integers and logicals
+    !> \brief Reads the input file LSDALTON.INP
+    !> \author Bin Gao
+    !> \date 2016-10-20
+    !> \param lucmd Default input unit
+    !> \param lupri Default print unit
+    !> \return ls_openrsp_input Context of calculations using OpenRSP library
+!FIXME: LSDalton developers should be more familiar with readword and word
+    !> \return readword
+    !> \return word
+    subroutine ls_openrsp_read(ls_openrsp_input, lucmd, lupri, readword, word)
+        type(openrsp_input_t), intent(inout) :: ls_openrsp_input
+!FIXME: uses (kind=4) for integers
         integer, intent(in) :: lucmd
         integer, intent(in) :: lupri
         logical, intent(inout) :: readword
         character(80), intent(inout) :: word
-        character(2) prompt
-        integer(kind=INTK) freq_first
-        integer(kind=INTK) ipert, ifreq, jfreq
+        ! local variables
+        integer(kind=INTK) num_lines               !number of lines read
+        integer(kind=INTK) len_tuple               !length of perturbation tuple of each property
+        integer(kind=INTK) sum_len_tuple           !sum(len_tuple)
+        integer(kind=INTK) max_len_tuple           !max(len_tuple)
+        integer(kind=INTK) num_freq_configs        !number of different frequency configurations
+        integer(kind=INTK) dot_product_tuple_freq  !dot_product(len_tuple,num_freq_configs)
+        integer(kind=INTK) sum_residue_num_pert    !sum(residue_num_pert)
+        logical order_residue_got                  !if .ORDER read in *RESIDUE
+        logical idx_excit_got                      !if .EXCITATION read in *RESIDUE
+        integer(kind=4) ierr
         do while (readword)
-            read(lucmd,100,err=200,end=200) word
+            read(lucmd,100,err=900,end=900) word
             if (word=='*END OF INPUT') then
                 readword = .false.
                 exit
             end if
-            prompt = word(1:2)
             ! end of **OPENRSP
-            if (prompt=='**') then
+            if (word(1:2)=='**') then
                 readword = .false.
                 exit
             ! comments
-            else if ((prompt(1:1)=='!') .or. (prompt(1:1)=='#')) then
+            else if ((word(1:1)=='!') .or. (word(1:1)=='#')) then
                 cycle
-            else if (prompt(1:1)=='*') then
+            else if (word(1:1)=='*') then
                 select case (trim(word))
-                ! keywords for custom property specification
-                case ('*CUSTOM')
+                ! keywords for general response functions
+                case ('*RESPONSE FUNCTION')
+                    if (associated(ls_openrsp_input%ls_rspfun_input)) then
+                        call lsquit('ls_openrsp_read>> only one *RESPONSE FUNCTION allowed', &
+                                    lupri)
+                    end if
+                    ! determines the number of properties to be calculated
+                    allocate(ls_openrsp_input%ls_rspfun_input)
+                    call ls_openrsp_read_dims(lucmd,                                      &
+                                              lupri,                                      &
+                                              readword,                                   &
+                                              word,                                       &
+                                              ls_openrsp_input%ls_rspfun_input%num_props, &
+                                              sum_len_tuple,                              &
+                                              max_len_tuple,                              &
+                                              dot_product_tuple_freq)
+                    ! no keyword provided for general response functions
+                    if (ls_openrsp_input%ls_rspfun_input%num_props==0) then
+                        write(lupri,200) 'ls_openrsp_read>> no keyword provided for general response functions'
+                        deallocate(ls_openrsp_input%ls_rspfun_input)
+                        nullify(ls_openrsp_input%ls_rspfun_input)
+                    ! begins to read keywords for general response functions
+                    else
+                        ! allocates memory for properties
+                        allocate(ls_openrsp_input%ls_rspfun_input%len_tuple(  &
+                                 ls_openrsp_input%ls_rspfun_input%num_props), &
+                                 stat=ierr)
+                        if (ierr/=0) then
+                            call lsquit('ls_openrsp_read>> failed to allocate ls_rspfun_input%len_tuple', &
+                                        lupri)
+                        end if
+                        allocate(ls_openrsp_input%ls_rspfun_input%pert_tuple(sum_len_tuple), &
+                                 stat=ierr)
+                        if (ierr/=0) then
+                            call lsquit('ls_openrsp_read>> failed to allocate ls_rspfun_input%pert_tuple', &
+                                        lupri)
+                        end if
+                        allocate(ls_openrsp_input%ls_rspfun_input%num_freq_configs( &
+                                 ls_openrsp_input%ls_rspfun_input%num_props),       &
+                                 stat=ierr)
+                        if (ierr/=0) then
+                            call lsquit('ls_openrsp_read>> failed to allocate ls_rspfun_input%num_freq_configs', &
+                                        lupri)
+                        end if
+                        allocate(ls_openrsp_input%ls_rspfun_input%pert_freqs( &
+                                 2*dot_product_tuple_freq),                   &
+                                 stat=ierr)
+                        if (ierr/=0) then
+                            call lsquit('ls_openrsp_read>> failed to allocate ls_rspfun_input%pert_freqs', &
+                                        lupri)
+                        end if
+                        allocate(ls_openrsp_input%ls_rspfun_input%kn_rules(   &
+                                 ls_openrsp_input%ls_rspfun_input%num_props), &
+                                 stat=ierr)
+                        if (ierr/=0) then
+                            call lsquit('ls_openrsp_read>> failed to allocate ls_rspfun_input%kn_rules', &
+                                        lupri)
+                        end if
+                        call ls_openrsp_read_general(lucmd,                                             &
+                                                     lupri,                                             &
+                                                     readword,                                          &
+                                                     word,                                              &
+                                                     ls_openrsp_input%ls_rspfun_input%num_props,        &
+                                                     max_len_tuple,                                     &
+                                                     ls_openrsp_input%ls_rspfun_input%len_tuple,        &
+                                                     ls_openrsp_input%ls_rspfun_input%pert_tuple,       &
+                                                     ls_openrsp_input%ls_rspfun_input%num_freq_configs, &
+                                                     ls_openrsp_input%ls_rspfun_input%pert_freqs,       &
+                                                     ls_openrsp_input%ls_rspfun_input%kn_rules)
+                    end if
+                ! keywords for general residues
+                case ('*RESIDUE')
+                    if (associated(ls_openrsp_input%ls_residue_input)) then
+                        call lsquit('ls_openrsp_read>> only one *RESIDUE allowed', &
+                                    lupri)
+                    end if
+                    ! reads the order of residues and indices of excitations of
+                    ! all tuples
+                    allocate(ls_openrsp_input%ls_residue_input)
+                    order_residue_got = .false.
+                    idx_excit_got = .false.
                     do
-                        read(lucmd,100,err=200,end=200) word
+                        read(lucmd,100,err=910,end=910) word
                         if (word(1:2)=='**' .or. word=='*END OF INPUT') then
                             readword = .false.
                             exit
                         else if (word(1:1)=='!' .or. word(1:1)=='#') then
                             cycle
+                        else if (word(1:1)=='*') then
+                            exit
+                        ! probably we encounter $PROPERTY, so we backspace here
+                        else if (word(1:1)=='$') then
+                            backspace(lucmd)
+                            exit
                         else
                             select case (trim(word))
-                            case ('.PERT_LABELS')
-                                read(lucmd,*,err=200,end=200) ls_openrsp_cfg%num_pert
-                                allocate(ls_openrsp_cfg%pert_labels(ls_openrsp_cfg%num_pert))
-                                do ipert = 1, ls_openrsp_cfg%num_pert
-                                    read(lucmd,100,err=200,end=200) word
-                                    select case (trim(word))
-                                    case ('EL')
-                                        ls_openrsp_cfg%pert_labels(ipert) = OPENRSP_EL_PERT
-                                    case ('GEO')
-                                        ls_openrsp_cfg%pert_labels(ipert) = OPENRSP_GEO_PERT
-                                    case default
-                                        write(lupri,100) ' Label "'//trim(word)// &
-                                                         '" not recognized in .PERT_LABELS.'
-                                        call lsquit('ls_openrsp_input>> illegal label in .PERT_LABELS.', &
-                                                    lupri)
-                                    end select
-                                end do
-                            case ('.PERT_FREQS')
-                                if (ls_openrsp_cfg%num_pert==0) then
-                                    call lsquit('ls_openrsp_input>> .PERT_FREQS should be after .PERT_LABELS.', &
+                            case ('.ORDER')
+                                read(lucmd,*,err=920,end=920) &
+                                    ls_openrsp_input%ls_residue_input%order_residue
+                                if (ls_openrsp_input%ls_residue_input%order_residue<1) then
+                                    call lsquit('ls_openrsp_read>> invalid order of residues', &
                                                 lupri)
                                 end if
-                                read(lucmd,*,err=200,end=200) ls_openrsp_cfg%num_freqs
-                                ! the first is the frequency of the first perturbation label,
-                                ! as the sum of all other frequencies
-                                allocate(ls_openrsp_cfg%pert_freqs(2*(ls_openrsp_cfg%num_freqs+1)*ls_openrsp_cfg%num_pert))
-                                freq_first = 1
-                                do ifreq = 1, ls_openrsp_cfg%num_freqs
-                                    ls_openrsp_cfg%pert_freqs(freq_first) = 0.0
-                                    jfreq = freq_first+1
-                                    ls_openrsp_cfg%pert_freqs(jfreq) = 0.0
-                                    do ipert = 2, ls_openrsp_cfg%num_pert
-                                        jfreq = jfreq+1
-                                        ! reads frequencies from the second perturbation
-                                        read(lucmd,*,err=200,end=200) ls_openrsp_cfg%pert_freqs(jfreq)
-                                        ls_openrsp_cfg%pert_freqs(freq_first) = ls_openrsp_cfg%pert_freqs(freq_first) &
-                                                                              - ls_openrsp_cfg%pert_freqs(jfreq)
-                                        jfreq = jfreq+1
-                                        ls_openrsp_cfg%pert_freqs(jfreq) = 0.0
-                                    end do
-                                    freq_first = jfreq+1
-                                end do
-                            case ('.KN_RULE')
-                                read(lucmd,*,err=200,end=200) ls_openrsp_cfg%kn_rule
+                                order_residue_got = .true.
+                            case ('.EXCITATION')
+                                if (.not. order_residue_got) then
+                                    call lsquit('ls_openrsp_read>> .EXCITATION should be after .ORDER', &
+                                                lupri)
+                                end if
+                                read(lucmd,*,err=930,end=930) &
+                                    ls_openrsp_input%ls_residue_input%num_excit
+                                if (ls_openrsp_input%ls_residue_input%num_excit<1) then
+                                    call lsquit('ls_openrsp_read>> invalid number of excitation tuples', &
+                                                lupri)
+                                end if
+                                allocate(ls_openrsp_input%ls_residue_input%idx_excit(      &
+                                         ls_openrsp_input%ls_residue_input%num_excit*      &
+                                         ls_openrsp_input%ls_residue_input%order_residue), &
+                                         stat=ierr)
+                                if (ierr/=0) then
+                                    call lsquit('ls_openrsp_read>> failed to allocate idx_excit', &
+                                                lupri)
+                                end if
+                                read(lucmd,*,err=940,end=940) &
+                                    ls_openrsp_input%ls_residue_input%idx_excit
+                                if (any(ls_openrsp_input%ls_residue_input%idx_excit<1)) then
+                                    write(lupri,200) 'ls_openrsp_read>> .EXCITATION', &
+                                                     ls_openrsp_input%ls_residue_input%idx_excit
+                                    call lsquit('ls_openrsp_read>> illegal numbers in .EXCITATION', &
+                                                lupri)
+                                end if
+                                idx_excit_got = .true.
                             case default
-                                write(lupri,100) ' Keyword "'//trim(word)// &
-                                                 '" not recognized in *CUSTOM.'
-                                call lsquit('ls_openrsp_input>> illegal keyword in *CUSTOM.', &
+                                write(lupri,200) ' Keyword "'//trim(word)// &
+                                                 '" not recognized in *RESIDUE'
+                                call lsquit('ls_openrsp_read>> illegal keyword in *RESIDUE', &
                                             lupri)
                             end select
                         end if
                     end do
+                    if (idx_excit_got) then
+                        ! determines the number of properties to be calculated
+                        call ls_openrsp_read_dims(lucmd,                                           &
+                                                  lupri,                                           &
+                                                  readword,                                        &
+                                                  word,                                            &
+                                                  ls_openrsp_input%ls_residue_input%num_props,     &
+                                                  sum_len_tuple,                                   &
+                                                  max_len_tuple,                                   &
+                                                  dot_product_tuple_freq,                          &
+                                                  ls_openrsp_input%ls_residue_input%order_residue, &
+                                                  sum_residue_num_pert)
+                        ! no keyword provided for general residues
+                        if (ls_openrsp_input%ls_residue_input%num_props==0) then
+                            write(lupri,200) 'ls_openrsp_read>> no keyword provided for general residues'
+                            deallocate(ls_openrsp_input%ls_residue_input%idx_excit)
+                            nullify(ls_openrsp_input%ls_residue_input%idx_excit)
+                            deallocate(ls_openrsp_input%ls_residue_input)
+                            nullify(ls_openrsp_input%ls_residue_input)
+                        ! begins to read keywords for general residues
+                        else
+                            ! allocates memory for properties
+                            allocate(ls_openrsp_input%ls_residue_input%len_tuple(  &
+                                     ls_openrsp_input%ls_residue_input%num_props), &
+                                     stat=ierr)
+                            if (ierr/=0) then
+                                call lsquit('ls_openrsp_read>> failed to allocate ls_residue_input%len_tuple', &
+                                            lupri)
+                            end if
+                            allocate(ls_openrsp_input%ls_residue_input%pert_tuple(sum_len_tuple), &
+                                     stat=ierr)
+                            if (ierr/=0) then
+                                call lsquit('ls_openrsp_read>> failed to allocate ls_residue_input%pert_tuple', &
+                                            lupri)
+                            end if
+                            allocate(ls_openrsp_input%ls_residue_input%residue_num_pert( &
+                                     ls_openrsp_input%ls_residue_input%order_residue*    &
+                                     ls_openrsp_input%ls_residue_input%num_props),       &
+                                     stat=ierr)
+                            if (ierr/=0) then
+                                call lsquit('ls_openrsp_read>> failed to allocate ls_residue_input%residue_num_pert', &
+                                            lupri)
+                            end if
+                            allocate(ls_openrsp_input%ls_residue_input%residue_idx_pert( &
+                                     sum_residue_num_pert),                              &
+                                     stat=ierr)
+                            if (ierr/=0) then
+                                call lsquit('ls_openrsp_read>> failed to allocate ls_residue_input%residue_idx_pert', &
+                                            lupri)
+                            end if
+                            allocate(ls_openrsp_input%ls_residue_input%num_freq_configs( &
+                                     ls_openrsp_input%ls_residue_input%num_props),       &
+                                     stat=ierr)
+                            if (ierr/=0) then
+                                call lsquit('ls_openrsp_read>> failed to allocate ls_residue_input%num_freq_configs', &
+                                            lupri)
+                            end if
+                            allocate(ls_openrsp_input%ls_residue_input%pert_freqs( &
+                                     2*dot_product_tuple_freq*                     &
+                                     ls_openrsp_input%ls_residue_input%num_excit), &
+                                     stat=ierr)
+                            if (ierr/=0) then
+                                call lsquit('ls_openrsp_read>> failed to allocate ls_residue_input%pert_freqs', &
+                                            lupri)
+                            end if
+                            allocate(ls_openrsp_input%ls_residue_input%kn_rules(   &
+                                     ls_openrsp_input%ls_residue_input%num_props), &
+                                     stat=ierr)
+                            if (ierr/=0) then
+                                call lsquit('ls_openrsp_read>> failed to allocate ls_residue_input%kn_rules', &
+                                            lupri)
+                            end if
+                            call ls_openrsp_read_general(lucmd,                                              &
+                                                         lupri,                                              &
+                                                         readword,                                           &
+                                                         word,                                               &
+                                                         ls_openrsp_input%ls_residue_input%num_props,        &
+                                                         max_len_tuple,                                      &
+                                                         ls_openrsp_input%ls_residue_input%len_tuple,        &
+                                                         ls_openrsp_input%ls_residue_input%pert_tuple,       &
+                                                         ls_openrsp_input%ls_residue_input%num_freq_configs, &
+                                                         ls_openrsp_input%ls_residue_input%pert_freqs,       &
+                                                         ls_openrsp_input%ls_residue_input%kn_rules,         &
+                                                         ls_openrsp_input%ls_residue_input%residue_num_pert, &
+                                                         ls_openrsp_input%ls_residue_input%residue_idx_pert, &
+                                                         ls_openrsp_input%ls_residue_input%order_residue,    &
+                                                         ls_openrsp_input%ls_residue_input%num_excit)
+                        end if
+                    else
+                        write(lupri,200) 'ls_openrsp_read>> .EXCITATION not read in *RESIDUE'
+                        deallocate(ls_openrsp_input%ls_residue_input)
+                        nullify(ls_openrsp_input%ls_residue_input)
+                    end if
                 case default
-                    write(lupri,100) ' Keyword "'//trim(word)// &
+                    write(lupri,200) ' Keyword "'//trim(word)// &
                                      '" not recognized in **OPENRSP.'
-                    call lsquit('ls_openrsp_input>> illegal keyword in **OPENRSP.', &
+                    call lsquit('ls_openrsp_read>> illegal keyword in **OPENRSP.', &
                                 lupri)
                 end select
             end if
         end do
         return
-200     readword = .false.
+900     readword = .false.
         return
+910     call lsquit('ls_openrsp_read>> failed to read information of *RESIDUE', &
+                    lupri)
+920     call lsquit('ls_openrsp_read>> failed to read order of residue', &
+                    lupri)
+930     call lsquit('ls_openrsp_read>> failed to read number of excitation tuples', &
+                    lupri)
+940     call lsquit('ls_openrsp_read>> failed to read indices of excitations of all tuples', &
+                    lupri)
 100     format(A)
-    end subroutine ls_openrsp_input
+200     format(A,60I6)
+    end subroutine ls_openrsp_read
 
-    ! performs the calculations using OpenRSP library
-    subroutine ls_openrsp_run(nbast,          &
-                              lupri,          &
-                              luerr,          &
-                              mol_info,       &
-                              ls_setting,     &
-                              decomp,         &
-                              rspsolverinput, &
-                              ls_openrsp_cfg, &
-                              F,              &
-                              D,              &
+    !> \brief Reads the input file LSDALTON.INP, and gets dimension information of
+    !>        general response functions or residues
+    !> \author Bin Gao
+    !> \date 2016-10-20
+    !> \param lucmd Default input unit
+    !> \param lupri Default print unit
+    !> \param order_residue Order of residues
+!FIXME: LSDalton developers should be more familiar with readword and word
+    !> \return readword
+    !> \return word
+    !> \return num_props Number of properties to be calculated
+    !> \return sum_len_tuple Sum of lengths of perturbation tuples
+    !> \return max_len_tuple Maximum length of perturbation tuples
+    !> \return dot_product_tuple_freq Dot product of lengths of perturbation tuples
+    !>                                and numbers of frequency configurations
+    !> \return sum_residue_num_pert Sum of numbers of perturbations involved
+    !>                              in residue calculations
+    subroutine ls_openrsp_read_dims(lucmd,                  &
+                                    lupri,                  &
+                                    readword,               &
+                                    word,                   &
+                                    num_props,              &
+                                    sum_len_tuple,          &
+                                    max_len_tuple,          &
+                                    dot_product_tuple_freq, &
+                                    order_residue,          &
+                                    sum_residue_num_pert)
+!FIXME: uses (kind=4) for integers
+        integer, intent(in) :: lucmd
+        integer, intent(in) :: lupri
+        logical, intent(inout) :: readword
+        character(80), intent(inout) :: word
+        integer(kind=INTK), intent(out) :: num_props
+        integer(kind=INTK), intent(out) :: sum_len_tuple
+        integer(kind=INTK), intent(out) :: max_len_tuple
+        integer(kind=INTK), intent(out) :: dot_product_tuple_freq
+        integer(kind=INTK), optional, intent(in) :: order_residue
+        integer(kind=INTK), optional, intent(out) :: sum_residue_num_pert
+        ! local variables
+        integer(kind=INTK) num_lines         !number of lines read
+        integer(kind=INTK) len_tuple         !length of perturbation tuple of each property
+        integer(kind=INTK) num_freq_configs  !number of different frequency configurations
+        integer(kind=INTK) residue_num_pert  !for each property and each
+                                             !excitation energy in the tuple,
+                                             !the number of perturbation labels
+                                             !whose sum of frequencies equals to
+                                             !that excitation energy
+        logical perturbation_got             !if .PERTURBATION read
+        logical frequency_got                !if .FREQUENCY read
+        logical kn_rule_got                  !if .KN-RULE read
+        logical residue_got                  !if .residue_got read
+        integer(kind=INTK) iorder            !incremental recorder over order of residue
+        character(18) job_name               !name of the job
+        if (present(sum_residue_num_pert)) then
+            if (present(order_residue)) then
+                job_name = '*RESIDUE'
+            else
+                call lsquit('ls_openrsp_read_dims>> LSDALTON developers forgot to give the order of residue', &
+                            lupri)
+            end if
+        else
+            job_name = '*RESPONSE FUNCTION'
+        end if
+        num_props = 0
+        num_lines = 0
+        sum_len_tuple = 0
+        max_len_tuple = 0
+        dot_product_tuple_freq = 0
+        if (present(sum_residue_num_pert)) sum_residue_num_pert = 0
+        do
+            num_lines = num_lines+1
+            read(lucmd,100,err=910,end=910) word
+            if (word(1:2)=='**' .or. word=='*END OF INPUT') then
+                ! it is important to set readword as .false. here in case that
+                ! users do not provide any keyword in the secton of *RESPONSE
+                ! FUNCTION and the code can exit
+                readword = .false.
+                exit
+            else if (word(1:1)=='!' .or. word(1:1)=='#') then
+                cycle
+            else if (word(1:1)=='*') then
+                exit
+            ! we choose the following rule that every keyword $PROPERTY leads
+            ! the information of a new property
+            else if (trim(word)=='$PROPERTY') then
+                ! reads information of the new property
+                perturbation_got = .false.
+                frequency_got = .false.
+                num_freq_configs = 1  !default is a static property
+                kn_rule_got = .false.
+                if (present(sum_residue_num_pert)) residue_got = .false.
+                do
+                    num_lines = num_lines+1
+                    read(lucmd,100,err=910,end=910) word
+                    ! encounters the end of *RESPONSE FUNCTION, or the beginning
+                    ! of another property
+                    if (word(1:2)=='**' .or. &
+                        word=='*END OF INPUT' .or. &
+                        word(1:1)=='*' .or. &
+                        trim(word)=='$PROPERTY') then
+                        backspace(lucmd)
+                        num_lines = num_lines-1
+                        exit
+                    else
+                        select case (trim(word))
+                        case ('.PERTURBATION')
+                            if (perturbation_got) then
+                                write(lupri,200) 'Line after '//trim(job_name), &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> only one .PERTURBATION allowed', &
+                                            lupri)
+                            end if
+                            ! updates the sum of the length of perturbation
+                            ! tuple
+                            num_lines = num_lines+1
+                            read(lucmd,*,err=901,end=901) len_tuple
+                            if (len_tuple<1) then
+                                write(lupri,200) 'Line after '//trim(job_name), &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> invalid length of perturbation tuple', &
+                                            lupri)
+                            end if
+                            sum_len_tuple = sum_len_tuple+len_tuple
+                            if (max_len_tuple<len_tuple) then
+                                max_len_tuple = len_tuple
+                            end if
+                            perturbation_got = .true.
+                        case ('.FREQUENCY')
+                            if (frequency_got) then
+                                write(lupri,200) 'Line after '//trim(job_name), &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> only one .FREQUENCY allowed', &
+                                            lupri)
+                            end if
+                            if (.not. perturbation_got) then
+                                write(lupri,200) 'Line after '//trim(job_name), &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> .FREQUENCY should be after .PERTURBATION', &
+                                            lupri)
+                            end if
+                            ! updates the sum of the number of different
+                            ! frequency configurations for each property
+                            num_lines = num_lines+1
+                            read(lucmd,*,err=902,end=902) num_freq_configs
+                            if (num_freq_configs<1) then
+                                write(lupri,200) 'Line after '//trim(job_name), &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> invalid number of frequency configurations', &
+                                            lupri)
+                            end if
+                            frequency_got = .true.
+                        case ('.KN-RULE')
+                            if (kn_rule_got) then
+                                write(lupri,200) 'Line after '//trim(job_name), &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> only one .KN-RULE allowed', &
+                                            lupri)
+                            end if
+                            if (.not. perturbation_got) then
+                                write(lupri,200) 'Line after '//trim(job_name), &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> .KN-RULE should be after .PERTURBATION', &
+                                            lupri)
+                            end if
+                            kn_rule_got = .true.
+                        case ('.RESIDUE')
+                            if (present(sum_residue_num_pert)) then
+                                do iorder = 1, order_residue
+                                    num_lines = num_lines+1
+                                    read(lucmd,*,err=903,end=903) residue_num_pert
+                                    if (abs(residue_num_pert)==0) then
+                                        write(lupri,200) 'Line after '//trim(job_name), &
+                                                         num_lines
+                                        call lsquit('ls_openrsp_read_dims>> invalid number of perturbation labels for residues', &
+                                                    lupri)
+                                    end if
+                                    sum_residue_num_pert = sum_residue_num_pert &
+                                                         + abs(residue_num_pert)
+                                    num_lines = num_lines+1
+                                    read(lucmd,100,err=903,end=903) word
+                                end do
+                            else
+                                write(lupri,200) 'Line after *RESPONSE FUNCTION', &
+                                                 num_lines
+                                call lsquit('ls_openrsp_read_dims>> .RESIDUE not allowed in *RESPONSE FUNCTION', &
+                                            lupri)
+                            end if
+                            residue_got = .true.
+                        end select
+                    end if
+                end do
+                ! the new property added only after the perturbation tuple is
+                ! read
+                if (perturbation_got) then
+                    dot_product_tuple_freq = dot_product_tuple_freq &
+                                           + len_tuple*num_freq_configs
+                    num_props = num_props+1
+                else
+                    write(lupri,200) 'Line after '//trim(job_name), &
+                                     num_lines
+                    call lsquit('ls_openrsp_read_dims>> not found .PERTURBATION in $PROPERTY', &
+                                lupri)
+                end if
+                ! we also need information in .RESIDUE for residues
+                if (present(sum_residue_num_pert) .and. .not.residue_got) then
+                    write(lupri,200) 'Line after *RESIDUE', num_lines
+                    call lsquit('ls_openrsp_read_dims>> not found .RESIDUE in $PROPERTY', &
+                                lupri)
+                end if
+            end if
+        end do
+        ! backs to the beginning of input as regarding the general response
+        ! functions or residues
+910     if (num_props>0) then
+            do while (num_lines>0)
+                num_lines = num_lines-1
+                backspace(lucmd)
+            end do
+        end if
+        return
+901     write(lupri,200) 'Line after '//trim(job_name), num_lines
+        call lsquit('ls_openrsp_read_dims>> failed to read length of perturbation tuple', &
+                    lupri)
+902     write(lupri,200) 'Line after '//trim(job_name), num_lines
+        call lsquit('ls_openrsp_read_dims>> failed to read number of different frequency configurations', &
+                    lupri)
+903     write(lupri,200) 'Line after *RESIDUE', num_lines
+        call lsquit('ls_openrsp_read_dims>> failed to read information in .RESIDUE', &
+                    lupri)
+100     format(A)
+200     format(A,3I6)
+    end subroutine ls_openrsp_read_dims
+
+    !> \brief Reads the input file LSDALTON.INP, and gets information of general
+    !>        response functions or residues
+    !> \author Bin Gao
+    !> \date 2016-10-20
+    !> \param lucmd Default input unit
+    !> \param lupri Default print unit
+    !> \param num_props Number of properties to be calculated
+    !> \param max_len_tuple Maximum length of perturbation tuples
+    !> \param order_residue Order of residues
+    !> \param num_excit Number of excitation tuples that will be used for
+    !>                  residue calculations
+!FIXME: LSDalton developers should be more familiar with readword and word
+    !> \return readword
+    !> \return word
+    !> \return len_tuple Length of perturbation tuple for each property
+    !> \return pert_tuple Ordered list of perturbation labels (perturbation
+    !>                    tuple) for each property
+    !> \return num_freq_configs Number of different frequency configurations
+    !>                          for each property
+    !> \return pert_freqs Complex frequencies of each perturbation label over
+    !>                    all frequency configurations
+    !> \return kn_rules Number $k$ for the $(k, n)$ rule for each property
+    !> \return residue_num_pert For each property and each excitation energy
+    !>                          in the tuple, the number of perturbation labels
+    !>                          whose sum of frequencies equals to that excitation
+    !>                          energy
+    !> \return residue_idx_pert For each property and each excitation energy in
+    !>                          the tuple, the indices of perturbation labels
+    !>                          whose sum of frequencies equals to that excitation
+    !>                          energy
+    subroutine ls_openrsp_read_general(lucmd,            &
+                                       lupri,            &
+                                       readword,         &
+                                       word,             &
+                                       num_props,        &
+                                       max_len_tuple,    &
+                                       len_tuple,        &
+                                       pert_tuple,       &
+                                       num_freq_configs, &
+                                       pert_freqs,       &
+                                       kn_rules,         &
+                                       residue_num_pert, &
+                                       residue_idx_pert, &
+                                       order_residue,    &
+                                       num_excit)
+
+!FIXME: uses (kind=4) for integers
+        integer, intent(in) :: lucmd
+        integer, intent(in) :: lupri
+        logical, intent(inout) :: readword
+        character(80), intent(inout) :: word
+        integer(kind=INTK), intent(in) :: num_props
+        integer(kind=INTK), intent(in) :: max_len_tuple
+        integer(kind=INTK), intent(inout) :: len_tuple(:)
+        integer(kind=INTK), intent(inout) :: pert_tuple(:)
+        integer(kind=INTK), intent(inout) :: num_freq_configs(:)
+        real(kind=realk), intent(inout) :: pert_freqs(:)
+        integer(kind=INTK), intent(inout) :: kn_rules(:)
+        integer(kind=INTK), optional, intent(inout) :: residue_num_pert(:)
+        integer(kind=INTK), optional, intent(inout) :: residue_idx_pert(:)
+        integer(kind=INTK), optional, intent(in) :: order_residue
+        integer(kind=INTK), optional, intent(in) :: num_excit
+        ! local variables
+        logical, allocatable :: static_pert(:)  !static perturbation or not
+        logical frequency_got                   !if .FREQUENCY read
+        logical kn_rule_got                     !if .KN-RULE read
+        integer(kind=INTK) loc_num_excit        !number of excitation tuples
+        integer(kind=INTK) iorder               !incremental recorder over order of residue
+        integer(kind=INTK) iprop
+        integer(kind=INTK) ipert, jpert
+        integer(kind=INTK) ifreq, jfreq, afreq
+        integer(kind=INTK) iexcit
+        integer(kind=INTK) ires, jres, kres
+        integer(kind=4) ierr
+        character(18) job_name                  !name of the job
+        if (present(residue_num_pert) .and. present(residue_idx_pert)) then
+            if (present(order_residue) .and. present(num_excit)) then
+                loc_num_excit = num_excit
+                ires = 0
+                jres = 1
+                job_name = '*RESIDUE'
+            else
+                call lsquit('ls_openrsp_read_general>> LSDALTON developers forgot to give the order of residue', &
+                            lupri)
+            end if
+        else
+            loc_num_excit = 1
+            job_name = '*RESPONSE FUNCTION'
+        end if
+        ! static perturbation or not
+        allocate(static_pert(max_len_tuple), stat=ierr)
+        if (ierr/=0) then
+            call lsquit('ls_openrsp_read_general>> failed to allocate static_pert', &
+                        lupri)
+        end if
+        ! reads each property
+        iprop = 0
+        ipert = 0
+        ifreq = 0
+        do while (iprop<num_props)
+            read(lucmd,100,err=900,end=900) word
+            if (word(1:2)=='**' .or. word=='*END OF INPUT') then
+                readword = .false.
+                exit
+            else if (word(1:1)=='!' .or. word(1:1)=='#') then
+                cycle
+            else if (word(1:1)=='*') then
+                exit
+            else if (trim(word)=='$PROPERTY') then
+                iprop = iprop+1
+                ! reads information of a property
+                frequency_got = .false.
+                kn_rule_got = .false.
+                do
+                    read(lucmd,100,err=910,end=910) word
+                    ! encounters the end of *RESPONSE FUNCTION or *RESIDUE, or
+                    ! the beginning of another property
+                    if (word(1:2)=='**' .or. &
+                        word=='*END OF INPUT' .or. &
+                        word(1:1)=='*' .or. &
+                        trim(word)=='$PROPERTY') then
+                        backspace(lucmd)
+                        exit
+                    else if (word(1:1)=='!' .or. word(1:1)=='#') then
+                        cycle
+                    else
+                        select case (trim(word))
+                        case ('.PERTURBATION')
+                            read(lucmd,*,err=901,end=901) len_tuple(iprop)
+                            do jpert = 1, len_tuple(iprop)
+                                read(lucmd,100,err=903,end=903) word
+                                ipert = ipert+1
+                                call ls_openrsp_get_pert_label(word, &
+                                                               pert_tuple(ipert), &
+                                                               lupri)
+                                static_pert(jpert) = &
+                                    OPENRSP_PERT_STATIC(pert_tuple(ipert))
+                            end do
+                        case ('.FREQUENCY')
+                            read(lucmd,*,err=902,end=902) num_freq_configs(iprop)
+                            do iexcit = 1, loc_num_excit
+                                do jfreq = 1, num_freq_configs(iprop)
+                                   if (len_tuple(iprop)>=2) then
+                                       ! users do not give frequency for perturbation
+                                       ! $a$ (the first  perturbation)
+                                       afreq = ifreq+1
+                                       pert_freqs(afreq) = 0.0
+                                       ifreq = afreq+1
+                                       pert_freqs(ifreq) = 0.0
+                                       do jpert = 2, len_tuple(iprop)
+                                          ifreq = ifreq+1
+                                          if (static_pert(jpert)) then
+                                              pert_freqs(ifreq) = 0.0
+                                          ! users only give frequencies (real part) for
+                                          ! dynamic perturbations
+                                          else
+                                              read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
+                                              pert_freqs(afreq) = pert_freqs(afreq) &
+                                                                - pert_freqs(ifreq)
+                                          end if
+                                          ! sets the imaginary part as zero
+                                          ifreq = ifreq+1
+                                          pert_freqs(ifreq) = 0.0
+                                       end do
+                                   else
+                                       ! only perturbation $a$, users need to give
+                                       ! its frequency
+                                       ifreq = ifreq+1
+                                       if (static_pert(1)) then
+                                           pert_freqs(ifreq) = 0.0
+                                       else
+                                           read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
+                                       end if
+                                       ! sets the imaginary part as zero
+                                       ifreq = ifreq+1
+                                       pert_freqs(ifreq) = 0.0
+                                   end if
+                                end do
+                            end do
+                            frequency_got = .true.
+                        case ('.KN-RULE')
+                            read(lucmd,*,err=905,end=905) kn_rules(iprop)
+                            if (kn_rules(iprop)<0 .or. &
+                                kn_rules(iprop)>(len_tuple(iprop)-mod(len_tuple(iprop),2))/2) then
+                                write(lupri,200) 'ls_openrsp_read_general>> ', &
+                                                 kn_rules(iprop)
+                                call lsquit('ls_openrsp_read_general>> invalid k of (k,n) rule', &
+                                            lupri)
+                            end if
+                            kn_rule_got = .true.
+                        case ('.RESIDUE')
+                            if (present(residue_num_pert) .and. &
+                                present(residue_idx_pert)) then
+                                do iorder = 1, order_residue
+                                    ires = ires+1
+                                    read(lucmd,*,err=906,end=906) residue_num_pert(ires)
+                                    kres = jres+abs(residue_num_pert(ires))-1
+                                    read(lucmd,*,err=907,end=907) residue_idx_pert(jres:kres)
+                                    jres = kres+1
+                                end do
+                            else
+                                call lsquit('ls_openrsp_read_general>> .RESIDUE not allowed in *RESPONSE FUNCTION', &
+                                            lupri)
+                            end if
+                        case default
+                            write(lupri,200) ' Keyword "'//trim(word)// &
+                                             '" not recognized in $PROPERTY'
+                            call lsquit('ls_openrsp_read_general>> illegal keyword in $PROPERTY', &
+                                        lupri)
+                        end select
+                    end if
+                end do
+                ! when users do not specify any frequency (static) and (k,n)
+                ! rule
+910             if (.not. frequency_got) then
+                    num_freq_configs(iprop) = 1
+                    do jpert = 1, len_tuple(iprop)
+                        ifreq = ifreq+1
+                        pert_freqs(ifreq) = 0.0
+                        ifreq = ifreq+1
+                        pert_freqs(ifreq) = 0.0
+                    end do
+                end if
+                if (.not. kn_rule_got) then
+!FIXME: OpenRSP might provide some function for optimal k number
+                    kn_rules(iprop) = 0
+                end if
+            end if
+        end do
+        return
+900     readword = .false.
+        return
+901     write(lupri,200) '(Prop.) of '//trim(job_name), iprop
+        call lsquit('ls_openrsp_read_general>> failed to read length of perturbation tuple', &
+                    lupri)
+902     write(lupri,200) '(Prop.) of '//trim(job_name), iprop
+        call lsquit('ls_openrsp_read_general>> failed to read number of different frequency configurations', &
+                    lupri)
+903     write(lupri,200) '(Prop.,Pert.) of '//trim(job_name), iprop, jpert
+        call lsquit('ls_openrsp_read_general>> failed to read perturbation label', &
+                    lupri)
+904     write(lupri,200) '(Prop.,Freq.,Pert.) of '//trim(job_name), iprop, jfreq, jpert
+        call lsquit('ls_openrsp_read_general>> failed to read frequency', &
+                    lupri)
+905     write(lupri,200) '(Prop.) of '//trim(job_name), iprop
+        call lsquit('ls_openrsp_read_general>> failed to read (k,n) rule', &
+                    lupri)
+906     write(lupri,200) '(Prop.,Pert.,Order) of '//trim(job_name), iprop, jpert, iorder
+        call lsquit('ls_openrsp_read_general>> failed to read residue_num_pert', &
+                    lupri)
+907     write(lupri,200) '(Prop.,Pert.,Order) of '//trim(job_name), iprop, jpert, iorder
+        call lsquit('ls_openrsp_read_general>> failed to read residue_idx_pert', &
+                    lupri)
+100     format(A)
+200     format(A,3I6)
+    end subroutine ls_openrsp_read_general
+
+    !> \brief Performs the calculations using OpenRSP library
+    !> \author Bin Gao
+    !> \date 2016-10-20
+    !> \param nbast Number of basis sets
+    !> \param lupri Default print unit
+    !> \param luerr Default error print unit
+!FIXME: LSDalton developers should know what mol_info exactly is
+    !> \param mol_info
+    !> \param ls_setting Integral evalualtion settings
+    !> \param decomp Contains settings for decomposition and OAO decomposed overlap
+    !> \param rspsolverinput General information for response solver
+    !> \param ls_openrsp_input Context of calculations using OpenRSP library
+    !> \param F Fock matrix
+    !> \param D Density matrix
+    !> \param S Overlap matrix
+    subroutine ls_openrsp_run(nbast,            &
+                              lupri,            &
+                              luerr,            &
+                              mol_info,         &
+                              ls_setting,       &
+                              decomp,           &
+                              rspsolverinput,   &
+                              ls_openrsp_input, &
+                              F,                &
+                              D,                &
                               S)
         use molecule_typetype, only: MOLECULEINFO
         use molecule_type, only: molecule_get_num_atoms
@@ -170,12 +960,18 @@ module ls_openrsp_wrapper
         use response_wrapper_type_module, only: RSPSOLVERinputitem
         use Matrix_module, only: Matrix, &
                                  Matrixp
+        use matrix_operations, only: mat_init, &
+                                     mat_free
         use matrixp_operations, only: Matrixp_SetMat,    &
                                       Matrixp_Create,    &
                                       Matrixp_Duplicate, &
                                       Matrixp_Scale,     &
-                                      Matrixp_Destroy
+                                      Matrixp_Destroy,   &
+                                      Matrixp_Nullify
+        ! reads excited states for residues
+        use excitation_IO, only: read_excitation_energies_and_vectors
         use ls_openrsp_callback, only: openrsp_solver_cfg_t,         &
+                                       openrsp_nucham_cfg_t,         &
                                        openrsp_integral_cfg_t,       &
                                        ls_openrsp_init_cfg,          &
                                        OPENRSP_NUCHAM_NUM_PERT,      &
@@ -197,6 +993,11 @@ module ls_openrsp_wrapper
                                        OPENRSP_TWOOPER_PERT_ORDERS,  &
                                        ls_openrsp_two_oper_mat,      &
                                        ls_openrsp_two_oper_exp,      &
+                                       OPENRSP_XCFUN_NUM_PERT,       &
+                                       OPENRSP_XCFUN_PERT_LABELS,    &
+                                       OPENRSP_XCFUN_PERT_ORDERS,    &
+                                       ls_openrsp_xc_mat,            &
+                                       ls_openrsp_xc_exp,            &
                                        ls_openrsp_linear_rsp_solver
         integer, intent(in) :: nbast
         integer, intent(in) :: lupri
@@ -205,7 +1006,7 @@ module ls_openrsp_wrapper
         type(LSSETTING), target, intent(in) :: ls_setting
         type(decompItem), intent(in) :: decomp
         type(RSPSOLVERinputitem), intent(in) :: rspsolverinput
-        type(openrsp_cfg_t), intent(in) :: ls_openrsp_cfg
+        type(openrsp_input_t), intent(in) :: ls_openrsp_input
         type(Matrix), target, intent(in) :: F
         type(Matrix), target, intent(in) :: D
         type(Matrix), target, intent(in) :: S
@@ -213,15 +1014,17 @@ module ls_openrsp_wrapper
         integer num_atoms
         ! configuration for linear response equation/response eigenvalue solvers
         type(openrsp_solver_cfg_t) ls_rsp_solver_cfg
+        ! configuration for nuclear Hamiltonian
+        type(openrsp_nucham_cfg_t) ls_nucham_cfg
         ! configuration for integrals
         type(openrsp_integral_cfg_t) ls_integral_cfg
         ! encoded user context
         integer(kind=INTK) len_user_ctx
-        ! accumulated perturbation marker
-        integer(kind=INTK) acc_pert
         character(len=1), allocatable :: user_ctx(:)
         ! context of response theory calculations
         type(OpenRSP) open_rsp
+        ! number of components of perturbations up to their maximal orders
+        integer(kind=INTK), allocatable :: pert_num_comps(:)
         ! pointers to the unperturbed matrices
         type(Matrixp), pointer :: F_ptr
         type(Matrixp), pointer :: D_ptr
@@ -232,313 +1035,596 @@ module ls_openrsp_wrapper
         type(QcMat) F_unpert
         type(QcMat) D_unpert
         type(QcMat) S_unpert
-        ! response functions
-        integer(kind=INTK) size_rsp_funs
-        real(kind=realk), pointer :: rsp_funs(:)
-        ! incremental recorder over perturbations
-        integer(kind=INTK) ipert
+        ! values of properties (response functions or residues)
+        integer(kind=INTK) size_props
+        real(kind=realk), pointer :: val_props(:)
+        ! number of excited states for residues reading from file
+        integer(kind=INTK) num_excit_read
+        ! checks if file containing excited states exists or not
+        logical excit_file_exist
+        ! Excitation energies of all tuples, size is ``order_residue``
+        ! :math:`\times` ``num_excit``, and arranged as
+        ! ``[num_excit][order_residue]``, where ``num_excit`` is the number of
+        ! excitation tuples that will be used for residue calculations; that is,
+        ! there will be ``order_residue`` frequencies of perturbation labels (or
+        ! sums of frequencies of perturbation labels) respectively equal to the
+        ! ``order_residue`` excitation energies per tuple ``excit_energy[i][:]``
+        ! (``i`` runs from ``0`` to ``num_excit-1``)
+        real(kind=realk), pointer :: excit_energy_read(:)
+        real(kind=realk), pointer :: excit_energy(:)
+        ! Eigenvectors (obtained from the generalized eigenvalue problem) of all
+        ! excitation tuples, size is ``order_residue`` :math:`\times`
+        ! ``num_excit``, and also arranged in memory as
+        ! ``[num_excit][order_residue]`` so that each eigenvector has its
+        ! corresponding excitation energy in ``excit_energy``
+        type(Matrix), pointer :: eigen_vector_read(:)
+        type(Matrixp), pointer :: eigen_vector_matrixp(:)
+        type(QcMat), pointer :: eigen_vector(:)
+        ! incremental recorders
+        integer(kind=INTK) iext, jext, kext, iorder
         ! error information
         integer(kind=4) ierr
-        ! checks the context of calculations
-        if (.not.associated(ls_openrsp_cfg%pert_labels)) then
-            call lsquit('ls_openrsp_run>> perturbation labels not read', &
-                        lupri)
+        if (associated(ls_openrsp_input%ls_rspfun_input) .or. &
+            associated(ls_openrsp_input%ls_residue_input)) then
+            ! gets the number of atoms
+            call molecule_get_num_atoms(mol_info, num_atoms)
+            ! sets the configurations for linear response equation/response
+            ! eigenvalue solvers and integrals
+            call ls_openrsp_init_cfg(num_atoms,         &
+                                     nbast,             &
+                                     lupri,             &
+                                     luerr,             &
+                                     ls_setting,        &
+                                     decomp,            &
+                                     rspsolverinput,    &
+                                     F,                 &
+                                     D,                 &
+                                     S,                 &
+                                     ls_rsp_solver_cfg, &
+                                     ls_nucham_cfg,     &
+                                     ls_integral_cfg)
+            ! creates the context of response theory calculations
+            ierr = OpenRSPCreate_f(open_rsp)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPCreate_f()', &
+                            lupri)
+            end if
+            ! sets the information of perturbations
+            allocate(pert_num_comps(sum(OPENRSP_PERT_MAX_ORDERS)), stat=ierr)
+            if (ierr/=0) then
+                call lsquit('ls_openrsp_run>> failed to allocate pert_num_comps', &
+                            lupri)
+            end if
+            call ls_openrsp_get_pert_num_comps(num_atoms, pert_num_comps, lupri)
+            ierr = OpenRSPSetPerturbations_f(open_rsp,                &
+                                             OPENRSP_NUM_PERT,        &
+                                             OPENRSP_PERT_LABELS,     &
+                                             OPENRSP_PERT_MAX_ORDERS, &
+                                             pert_num_comps,          &
+                                             (/'F','I','X','M','E'/), &
+                                             ls_openrsp_get_pert_concatenation)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPSetPerturbations_f()', &
+                            lupri)
+            end if
+            deallocate(pert_num_comps)
+            ! encodes the configuration of nuclear Hamiltonian
+            len_user_ctx = size(transfer(ls_nucham_cfg, user_ctx))
+            allocate(user_ctx(len_user_ctx), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> memory for the configuration of nuclear Hamiltonian', &
+                            lupri)
+            end if
+            user_ctx = transfer(ls_nucham_cfg, user_ctx)
+            ! sets the nuclear Hamiltonian
+            ierr = OpenRSPSetNucHamilton_f(open_rsp,                   &
+                                           OPENRSP_NUCHAM_NUM_PERT,    &
+                                           OPENRSP_NUCHAM_PERT_LABELS, &
+                                           OPENRSP_NUCHAM_PERT_ORDERS, &
+                                           user_ctx,                   &
+                                           ls_openrsp_get_nuc_contrib, &
+                                           num_atoms)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPSetNucHamilton_f()', &
+                            lupri)
+            end if
+            deallocate(user_ctx)
+            ! encodes the configuration of integral calculations
+            len_user_ctx = size(transfer(ls_integral_cfg, user_ctx))
+            allocate(user_ctx(len_user_ctx), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> memory for the configuration of integral calculations', &
+                            lupri)
+            end if
+            user_ctx = transfer(ls_integral_cfg, user_ctx)
+            ! sets the context of overlap operator
+            ierr = OpenRSPSetOverlap_f(open_rsp,                    &
+                                       OPENRSP_OVERLAP_NUM_PERT,    &
+                                       OPENRSP_OVERLAP_PERT_LABELS, &
+                                       OPENRSP_OVERLAP_PERT_ORDERS, &
+                                       user_ctx,                    &
+                                       ls_openrsp_overlap_mat,      &
+                                       ls_openrsp_overlap_exp)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPSetOverlap_f()', &
+                            lupri)
+            end if
+            ! adds one-electron integrals
+            ierr = OpenRSPAddOneOper_f(open_rsp,                    &
+                                       OPENRSP_ONEOPER_NUM_PERT,    &
+                                       OPENRSP_ONEOPER_PERT_LABELS, &
+                                       OPENRSP_ONEOPER_PERT_ORDERS, &
+                                       user_ctx,                    &
+                                       ls_openrsp_one_oper_mat,     &
+                                       ls_openrsp_one_oper_exp)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPAddOneOper_f()', &
+                            lupri)
+            end if
+            ! adds two-electron integrals
+            ierr = OpenRSPAddTwoOper_f(open_rsp,                    &
+                                       OPENRSP_TWOOPER_NUM_PERT,    &
+                                       OPENRSP_TWOOPER_PERT_LABELS, &
+                                       OPENRSP_TWOOPER_PERT_ORDERS, &
+                                       user_ctx,                    &
+                                       ls_openrsp_two_oper_mat,     &
+                                       ls_openrsp_two_oper_exp)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPAddTwoOper_f()', &
+                            lupri)
+            end if
+            ! adds XC functionals
+            ierr = OpenRSPAddXCFun_f(open_rsp,                  &
+                                     OPENRSP_XCFUN_NUM_PERT,    &
+                                     OPENRSP_XCFUN_PERT_LABELS, &
+                                     OPENRSP_XCFUN_PERT_ORDERS, &
+                                     user_ctx,                  &
+                                     ls_openrsp_xc_mat,         &
+                                     ls_openrsp_xc_exp)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPAddXCFun_f()', &
+                            lupri)
+            end if
+            deallocate(user_ctx)
+            ! encodes the configuration of linear response equation solver
+            len_user_ctx = size(transfer(ls_rsp_solver_cfg, user_ctx))
+            allocate(user_ctx(len_user_ctx), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> memory for the configuration of linear response equation solver', &
+                            lupri)
+            end if
+            user_ctx = transfer(ls_rsp_solver_cfg, user_ctx)
+            ! sets the context of linear response equation solver
+            ierr = OpenRSPSetLinearRSPSolver_f(open_rsp, &
+                                               user_ctx, &
+                                               ls_openrsp_linear_rsp_solver)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPSetLinearRSPSolver_f()', &
+                            lupri)
+            end if
+            deallocate(user_ctx)
+            ! assembles the context of response theory calculations
+            ierr = OpenRSPAssemble_f(open_rsp)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPAssemble_f()', &
+                            lupri)
+            end if
+            ! writes the context of response theory calculations
+            ierr = OpenRSPWrite_f(open_rsp, 'ls_openrsp.log')
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPWrite_f()', lupri)
+            end if
+            ! sets the QcMat type unperturbed matrices
+            allocate(F_ptr)
+            call Matrixp_SetMat(F_ptr, F)
+            ierr = QcMatCreate_f(A=F_unpert)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatCreate_f(F)', lupri)
+            end if
+            ierr = QcMatBlockCreate_f(A=F_unpert, dim_block=NUM_COMPONENTS)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatBlockCreate_f(F)', lupri)
+            end if
+            ierr = QcMatSetExternalMat_f(A=F_unpert,                  &
+                                         idx_block_row=IDX_BLOCKS(1), &
+                                         idx_block_col=IDX_BLOCKS(2), &
+                                         data_type=QREALMAT,          &
+                                         A_ext=F_ptr)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(F)', lupri)
+            end if
+            allocate(D_ptr)
+!FIXME: only for closed shell
+            call Matrixp_SetMat(D_alpha, D)
+            call Matrixp_Create(D_ptr)
+            call Matrixp_Duplicate(D_alpha, COPY_PATTERN_AND_VALUE, D_ptr)
+            call Matrixp_Scale(1.0_realk, D_ptr)
+            ierr = QcMatCreate_f(A=D_unpert)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatCreate_f(D)', lupri)
+            end if
+            ierr = QcMatBlockCreate_f(A=D_unpert, dim_block=NUM_COMPONENTS)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatBlockCreate_f(D)', lupri)
+            end if
+            ierr = QcMatSetExternalMat_f(A=D_unpert,                  &
+                                         idx_block_row=IDX_BLOCKS(1), &
+                                         idx_block_col=IDX_BLOCKS(2), &
+                                         data_type=QREALMAT,          &
+                                         A_ext=D_ptr)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(D)', lupri)
+            end if
+            allocate(S_ptr)
+            call Matrixp_SetMat(S_ptr, S)
+            ierr = QcMatCreate_f(A=S_unpert)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatCreate_f(S)', lupri)
+            end if
+            ierr = QcMatBlockCreate_f(A=S_unpert, dim_block=NUM_COMPONENTS)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatBlockCreate_f(S)', lupri)
+            end if
+            ierr = QcMatSetExternalMat_f(A=S_unpert,                  &
+                                         idx_block_row=IDX_BLOCKS(1), &
+                                         idx_block_col=IDX_BLOCKS(2), &
+                                         data_type=QREALMAT,          &
+                                         A_ext=S_ptr)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(S)', lupri)
+            end if
         end if
-        if (.not.associated(ls_openrsp_cfg%pert_freqs)) then
-            call lsquit('ls_openrsp_run>> perturbation frequencies not read', &
-                        lupri)
-        end if
-        ! gets the number of atoms
-        call molecule_get_num_atoms(mol_info, num_atoms)
-        ! sets the configurations for linear response equation/response eigenvalue
-        ! solvers and integrals
-        call ls_openrsp_init_cfg(num_atoms,         &
-                                 nbast,             &
-                                 lupri,             &
-                                 luerr,             &
-                                 ls_setting,        &
-                                 decomp,            &
-                                 rspsolverinput,    &
-                                 F,                 &
-                                 D,                 &
-                                 S,                 &
-                                 ls_rsp_solver_cfg, &
-                                 ls_integral_cfg)
-        ! creates the context of response theory calculations
-        ierr = OpenRSPCreate_f(open_rsp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPCreate_f()', &
-                        lupri)
-        end if
-        ! sets the information of perturbations
-        ierr = OpenRSPSetPerturbations_f(open_rsp,                                &
-                                         OPENRSP_NUM_PERT,                        &
-                                         OPENRSP_PERT_LABELS,                     &
-                                         OPENRSP_PERT_MAX_ORDERS,                 &
-!FIXME: construct the number of components in other module files
-                                         (/3_INTK*num_atoms,                      &
-                                           9_INTK*num_atoms*num_atoms,            &
-                                           27_INTK*num_atoms*num_atoms*num_atoms, &
-                                           3_INTK,                                &
-                                           6_INTK,                                &
-                                           3_INTK, 6_INTK,                        &
-                                           3_INTK, 6_INTK/),                      &
-                                         (/'F','I','X','M','E'/),                 &
-                                         ls_openrsp_get_pert_concatenation)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPSetPerturbations_f()', &
-                        lupri)
-        end if
-        ! encodes the configuration of integral calculations
-        len_user_ctx = size(transfer(ls_integral_cfg, user_ctx))
-        allocate(user_ctx(len_user_ctx), stat=ierr)
-        if (ierr/=0) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> memory for the configuration of integral calculations', &
-                        lupri)
-        end if
-        user_ctx = transfer(ls_integral_cfg, user_ctx)
-        ! sets the nuclear Hamiltonian
-        ierr = OpenRSPSetNucHamilton_f(open_rsp,                   &
-                                       OPENRSP_NUCHAM_NUM_PERT,    &
-                                       OPENRSP_NUCHAM_PERT_LABELS, &
-                                       OPENRSP_NUCHAM_PERT_ORDERS, &
-                                       user_ctx,                   &
-                                       ls_openrsp_get_nuc_contrib, &
-                                       num_atoms)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPSetNucHamilton_f()', &
-                        lupri)
-        end if
-        ! sets the context of overlap operator
-        ierr = OpenRSPSetOverlap_f(open_rsp,                    &
-                                   OPENRSP_OVERLAP_NUM_PERT,    &
-                                   OPENRSP_OVERLAP_PERT_LABELS, &
-                                   OPENRSP_OVERLAP_PERT_ORDERS, &
-                                   user_ctx,                    &
-                                   ls_openrsp_overlap_mat,      &
-                                   ls_openrsp_overlap_exp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPSetOverlap_f()', &
-                        lupri)
-        end if
-        ! adds one-electron integrals
-        ierr = OpenRSPAddOneOper_f(open_rsp,                    &
-                                   OPENRSP_ONEOPER_NUM_PERT,    &
-                                   OPENRSP_ONEOPER_PERT_LABELS, &
-                                   OPENRSP_ONEOPER_PERT_ORDERS, &
-                                   user_ctx,                    &
-                                   ls_openrsp_one_oper_mat,     &
-                                   ls_openrsp_one_oper_exp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPAddOneOper_f()', &
-                        lupri)
-        end if
-        ! adds two-electron integrals
-        ierr = OpenRSPAddTwoOper_f(open_rsp,                    &
-                                   OPENRSP_TWOOPER_NUM_PERT,    &
-                                   OPENRSP_TWOOPER_PERT_LABELS, &
-                                   OPENRSP_TWOOPER_PERT_ORDERS, &
-                                   user_ctx,                    &
-                                   ls_openrsp_two_oper_mat,     &
-                                   ls_openrsp_two_oper_exp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPAddTwoOper_f()', &
-                        lupri)
-        end if
-        deallocate(user_ctx)
-        ! encodes the configuration of linear response equation solver
-        len_user_ctx = size(transfer(ls_rsp_solver_cfg, user_ctx))
-        allocate(user_ctx(len_user_ctx), stat=ierr)
-        if (ierr/=0) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> memory for the configuration of linear response equation solver', &
-                        lupri)
-        end if
-        user_ctx = transfer(ls_rsp_solver_cfg, user_ctx)
-        ! sets the context of linear response equation solver
-        ierr = OpenRSPSetLinearRSPSolver_f(open_rsp, &
-                                           user_ctx, &
-                                           ls_openrsp_linear_rsp_solver)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPSetLinearRSPSolver_f()', &
-                        lupri)
-        end if
-        deallocate(user_ctx)
-        ! assembles the context of response theory calculations
-        ierr = OpenRSPAssemble_f(open_rsp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPAssemble_f()', &
-                        lupri)
-        end if
-        ! writes the context of response theory calculations
-        ierr = OpenRSPWrite_f(open_rsp, "ls_openrsp.log")
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPWrite_f()', lupri)
-        end if
-        ! sets the QcMat type unperturbed matrices
-        allocate(F_ptr)
-        call Matrixp_SetMat(F_ptr, F)
-        ierr = QcMatCreate_f(A=F_unpert)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call QcMatCreate_f(F)', lupri)
-        end if
-        ierr = QcMatBlockCreate_f(A=F_unpert, dim_block=1_INTK)
-        if (ierr/=QSUCCESS) then
-            call lsquit('ls_openrsp_run>> call QcMatBlockCreate_f(F)', lupri)
-        end if
-        ierr = QcMatSetExternalMat_f(A=F_unpert,           &
-                                     idx_block_row=1_INTK, &
-                                     idx_block_col=1_INTK, &
-                                     data_type=QREALMAT,   &
-                                     A_ext=F_ptr)
-        if (ierr/=QSUCCESS) then
-            call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(F)', lupri)
-        end if
-        allocate(D_ptr)
-        !FIXME: only for closed shell
-        call Matrixp_SetMat(D_alpha, D)
-        call Matrixp_Create(D_ptr)
-        call Matrixp_Duplicate(D_alpha, COPY_PATTERN_AND_VALUE, D_ptr)
-        call Matrixp_Scale(1.0_realk, D_ptr)
-        ierr = QcMatCreate_f(A=D_unpert)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call QcMatCreate_f(D)', lupri)
-        end if
-        ierr = QcMatBlockCreate_f(A=D_unpert, dim_block=1_INTK)
-        if (ierr/=QSUCCESS) then
-            call lsquit('ls_openrsp_run>> call QcMatBlockCreate_f(D)', lupri)
-        end if
-        ierr = QcMatSetExternalMat_f(A=D_unpert,           &
-                                     idx_block_row=1_INTK, &
-                                     idx_block_col=1_INTK, &
-                                     data_type=QREALMAT,   &
-                                     A_ext=D_ptr)
-        if (ierr/=QSUCCESS) then
-            call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(D)', lupri)
-        end if
-        allocate(S_ptr)
-        call Matrixp_SetMat(S_ptr, S)
-        ierr = QcMatCreate_f(A=S_unpert)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call QcMatCreate_f(S)', lupri)
-        end if
-        ierr = QcMatBlockCreate_f(A=S_unpert, dim_block=1_INTK)
-        if (ierr/=QSUCCESS) then
-            call lsquit('ls_openrsp_run>> call QcMatBlockCreate_f()', lupri)
-        end if
-        ierr = QcMatSetExternalMat_f(A=S_unpert,           &
-                                     idx_block_row=1_INTK, &
-                                     idx_block_col=1_INTK, &
-                                     data_type=QREALMAT,   &
-                                     A_ext=S_ptr)
-        if (ierr/=QSUCCESS) then
-            call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(S)', lupri)
-        end if
-        ! gets the size of response tensors
-        size_rsp_funs = 1_INTK
 
-        acc_pert = 0
-
-        size_rsp_funs = 3**(count(ls_openrsp_cfg%pert_labels == OPENRSP_EL_PERT))
-        acc_pert = acc_pert + count(ls_openrsp_cfg%pert_labels == OPENRSP_EL_PERT)
-
-        do ipert = 1, count(ls_openrsp_cfg%pert_labels == OPENRSP_GEO_PERT)
-            size_rsp_funs = size_rsp_funs * (3 * num_atoms + ipert -1)/ipert
-        end do
-
-        acc_pert = acc_pert + count(ls_openrsp_cfg%pert_labels == OPENRSP_GEO_PERT)
-
-        if (.not.(acc_pert) == ls_openrsp_cfg%num_pert) then
-           call lsquit('ls_openrsp_run>> perturbation tuple contained unsupported perturbations', &
-                        lupri)
-        end if
-
-        allocate(rsp_funs(2*size_rsp_funs))
-        ! run the calculations using OpenRSP library
-        ierr = OpenRSPGetRSPFun_f(open_rsp,                     &
-                                  F_unpert,                     &
-                                  D_unpert,                     &
-                                  S_unpert,                     &
-                                  1_INTK,                       &
-                                  (/ls_openrsp_cfg%num_pert/),  &
-                                  ls_openrsp_cfg%pert_labels,   &
-                                  (/ls_openrsp_cfg%num_freqs/), &
-                                  ls_openrsp_cfg%pert_freqs,    &
-                                  (/ls_openrsp_cfg%kn_rule/),   &
-                                  size_rsp_funs,                &
-                                  rsp_funs)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPGetRSPFun_f()', lupri)
-        end if
+        ! general response functions
+        if (associated(ls_openrsp_input%ls_rspfun_input)) then
+            ! gets the size of response tensors
+            call ls_openrsp_get_size_props(ls_openrsp_input%ls_rspfun_input%num_props,        &
+                                           ls_openrsp_input%ls_rspfun_input%len_tuple,        &
+                                           ls_openrsp_input%ls_rspfun_input%pert_tuple,       &
+                                           ls_openrsp_input%ls_rspfun_input%num_freq_configs, &
+                                           ls_openrsp_input%ls_rspfun_input%pert_freqs,       &
+                                           num_atoms,                                         &
+                                           size_props,                                        &
+                                           lupri)
+            allocate(val_props(2*size_props), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,200) 'size of response functions', 2*size_props
+                call lsquit('ls_openrsp_run>> failed to allocate val_props', &
+                            lupri)
+            end if
+            ! run the calculations using OpenRSP library
+            ierr = OpenRSPGetRSPFun_f(open_rsp,                                          &
+                                      F_unpert,                                          &
+                                      D_unpert,                                          &
+                                      S_unpert,                                          &
+                                      ls_openrsp_input%ls_rspfun_input%num_props,        &
+                                      ls_openrsp_input%ls_rspfun_input%len_tuple,        &
+                                      ls_openrsp_input%ls_rspfun_input%pert_tuple,       &
+                                      ls_openrsp_input%ls_rspfun_input%num_freq_configs, &
+                                      ls_openrsp_input%ls_rspfun_input%pert_freqs,       &
+                                      ls_openrsp_input%ls_rspfun_input%kn_rules,         &
+                                      size_props,                                        &
+                                      val_props)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPGetRSPFun_f()', lupri)
+            end if
 !FIXME: check if closed shell restricted calculation
-        write(lupri,"()")
-        write(lupri,"(A)") "<<Response functions from OpenRSP>>="
-        write(lupri,110) 2.0_realk*rsp_funs(1:2*size_rsp_funs)
-        write(lupri,"(A)") "@"
-        write(lupri,"()")
+            write(lupri,'()')
+            write(lupri,'(A)') '<<Response functions from OpenRSP>>='
+            write(lupri,300) 2.0_realk*val_props(1:2*size_props)
+            write(lupri,'(A)') '@'
+            write(lupri,'()')
+            deallocate(val_props)
+            nullify(val_props)
+        end if
+
+        ! general residues
+        if (associated(ls_openrsp_input%ls_residue_input)) then
+            ! checks the validity of excitations
+            num_excit_read = maxval(ls_openrsp_input%ls_residue_input%idx_excit)
+            if (decomp%cfg_rsp_nexcit<num_excit_read) then
+                write(lupri,200) 'number of solved excited states', &
+                                 decomp%cfg_rsp_nexcit
+                write(lupri,200) 'required excited states for residues', &
+                                 ls_openrsp_input%ls_residue_input%idx_excit
+                call lsquit('ls_openrsp_run>> insufficient number of solved excited states', &
+                            lupri)
+            end if
+            ! reads excited states
+            inquire(file='scf_rsp_eigenvecs_ao.restart', exist=excit_file_exist)
+            if (.not. excit_file_exist) then
+                call lsquit('ls_openrsp_run>> scf_rsp_eigenvecs_ao.restart not exists', &
+                            lupri)
+            end if
+            allocate(excit_energy_read(num_excit_read), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,200) 'number of excited states reading from file', &
+                                 num_excit_read
+                call lsquit('ls_openrsp_run>> failed to allocate excit_energy_read', &
+                            lupri)
+            end if
+            allocate(eigen_vector_read(num_excit_read), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,200) 'number of excited states reading from file', &
+                                 num_excit_read
+                call lsquit('ls_openrsp_run>> failed to allocate eigen_vector_read', &
+                            lupri)
+            end if
+            do iext = 1, num_excit_read
+                call mat_init(eigen_vector_read(iext), nbast, nbast)
+            end do
+            call read_excitation_energies_and_vectors(eivecs=eigen_vector_read, &
+                                                      eival=excit_energy_read,  &
+                                                      nexci=num_excit_read)
+            ! prepares the excitations for residue calculations
+            allocate(excit_energy(ls_openrsp_input%ls_residue_input%num_excit*      &
+                                  ls_openrsp_input%ls_residue_input%order_residue), &
+                     stat=ierr)
+            if (ierr/=0) then
+                write(lupri,200) 'ls_openrsp_run>> number of excitation tuples', &
+                                 ls_openrsp_input%ls_residue_input%num_excit
+                write(lupri,200) 'ls_openrsp_run>> order of residues', &
+                                 ls_openrsp_input%ls_residue_input%order_residue
+                call lsquit('ls_openrsp_run>> failed to allocate excit_energy', &
+                            lupri)
+            end if
+            allocate(eigen_vector_matrixp(num_excit_read), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,200) 'number of excited states reading from file', &
+                                 num_excit_read
+                call lsquit('ls_openrsp_run>> failed to allocate eigen_vector_matrixp', &
+                            lupri)
+            end if
+            allocate(eigen_vector(ls_openrsp_input%ls_residue_input%num_excit*      &
+                                  ls_openrsp_input%ls_residue_input%order_residue), &
+                     stat=ierr)
+            if (ierr/=0) then
+                write(lupri,200) 'ls_openrsp_run>> number of excitation tuples', &
+                                 ls_openrsp_input%ls_residue_input%num_excit
+                write(lupri,200) 'ls_openrsp_run>> order of residues', &
+                                 ls_openrsp_input%ls_residue_input%order_residue
+                call lsquit('ls_openrsp_run>> failed to allocate eigen_vector', &
+                            lupri)
+            end if
+            ! we first save the Matrix of each excitation into a Matrixp type
+            do iext = 1, num_excit_read
+                call Matrixp_SetMat(eigen_vector_matrixp(iext), &
+                                    eigen_vector_read(iext))
+            end do
+            ! then set the Matrixp type of each excitation as an external matrix
+            ! of QcMat
+            jext = 0
+            do iext = 1, ls_openrsp_input%ls_residue_input%num_excit
+                do iorder = 1, ls_openrsp_input%ls_residue_input%order_residue
+                    jext = jext+1
+                    kext = ls_openrsp_input%ls_residue_input%idx_excit(jext)
+                    excit_energy(jext) = excit_energy_read(kext)
+                    ierr = QcMatCreate_f(A=eigen_vector(jext))
+                    if (ierr/=QSUCCESS) then
+                        write(lupri,100) ierr, jext
+                        call lsquit('ls_openrsp_run>> call QcMatCreate_f(eigen_vector)', &
+                                    lupri)
+                    end if
+                    ierr = QcMatBlockCreate_f(A=eigen_vector(jext), dim_block=NUM_COMPONENTS)
+                    if (ierr/=QSUCCESS) then
+                        write(lupri,100) ierr, jext
+                        call lsquit('ls_openrsp_run>> call QcMatBlockCreate_f(eigen_vector)', &
+                                    lupri)
+                    end if
+                    ierr = QcMatSetExternalMat_f(A=eigen_vector(jext),        &
+                                                 idx_block_row=IDX_BLOCKS(1), &
+                                                 idx_block_col=IDX_BLOCKS(2), &
+                                                 data_type=QREALMAT,          &
+                                                 A_ext=eigen_vector_matrixp(kext))
+                    if (ierr/=QSUCCESS) then
+                        write(lupri,100) ierr, jext, kext
+                        call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(eigen_vector)', &
+                                    lupri)
+                    end if
+                end do
+            end do
+            deallocate(excit_energy_read)
+            nullify(excit_energy_read)
+            ! gets the size of residues
+            call ls_openrsp_get_size_props(ls_openrsp_input%ls_residue_input%num_props,        &
+                                           ls_openrsp_input%ls_residue_input%len_tuple,        &
+                                           ls_openrsp_input%ls_residue_input%pert_tuple,       &
+                                           ls_openrsp_input%ls_residue_input%num_freq_configs, &
+                                           ls_openrsp_input%ls_residue_input%pert_freqs,       &
+                                           num_atoms,                                          &
+                                           size_props,                                         &
+                                           lupri)
+            size_props = size_props*ls_openrsp_input%ls_residue_input%num_excit
+            allocate(val_props(2*size_props), stat=ierr)
+            if (ierr/=0) then
+                write(lupri,200) 'size of residues', 2*size_props
+                call lsquit('ls_openrsp_run>> failed to allocate val_props', &
+                            lupri)
+            end if
+            ! run the calculations using OpenRSP library
+#if defined(OPENRSP_WITH_RESIDUE)
+            ierr = OpenRSPGetResidue_f(open_rsp,                                           &
+                                       F_unpert,                                           &
+                                       D_unpert,                                           &
+                                       S_unpert,                                           &
+                                       ls_openrsp_input%ls_residue_input%order_residue,    &
+                                       ls_openrsp_input%ls_residue_input%num_excit,        &
+                                       excit_energy,                                       &
+                                       eigen_vector,                                       &
+                                       ls_openrsp_input%ls_residue_input%num_props,        &
+                                       ls_openrsp_input%ls_residue_input%len_tuple,        &
+                                       ls_openrsp_input%ls_residue_input%pert_tuple,       &
+                                       ls_openrsp_input%ls_residue_input%residue_num_pert, &
+                                       ls_openrsp_input%ls_residue_input%residue_idx_pert, &
+                                       ls_openrsp_input%ls_residue_input%num_freq_configs, &
+                                       ls_openrsp_input%ls_residue_input%pert_freqs,       &
+                                       ls_openrsp_input%ls_residue_input%kn_rules,         &
+                                       size_props,                                         &
+                                       val_props)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPGetResidue_f()', lupri)
+            end if
+#endif
+            ! cleans up
+            do iext = 1, size(eigen_vector)
+                ierr = QcMatDestroy_f(A=eigen_vector(iext))
+                if (ierr/=QSUCCESS) then
+                    write(lupri,100) ierr, iext
+                    call lsquit('ls_openrsp_run>> call QcMatDestroy_f(eigen_vector)', &
+                                lupri)
+                end if
+            end do
+            deallocate(eigen_vector)
+            nullify(eigen_vector)
+            do iext = 1, num_excit_read
+                call mat_free(eigen_vector_read(iext))
+                call Matrixp_Nullify(eigen_vector_matrixp(iext))
+            end do
+            deallocate(eigen_vector_read)
+            nullify(eigen_vector_read)
+            deallocate(eigen_vector_matrixp)
+            nullify(eigen_vector_matrixp)
+            deallocate(excit_energy)
+            nullify(excit_energy)
+!FIXME: check if closed shell restricted calculation
+            write(lupri,'()')
+            write(lupri,'(A)') '<<Residues from OpenRSP>>='
+            write(lupri,300) 2.0_realk*val_props(1:2*size_props)
+            write(lupri,'(A)') '@'
+            write(lupri,'()')
+            deallocate(val_props)
+            nullify(val_props)
+        end if
+
         ! cleans up
-        deallocate(rsp_funs)
-        nullify(rsp_funs)
-        ierr = QcMatDestroy_f(A=F_unpert)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call QcMatDestroy_f(F)', lupri)
+        if (associated(ls_openrsp_input%ls_rspfun_input) .or. &
+            associated(ls_openrsp_input%ls_residue_input)) then
+            ierr = QcMatDestroy_f(A=F_unpert)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatDestroy_f(F)', lupri)
+            end if
+            ierr = QcMatDestroy_f(A=D_unpert)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatDestroy_f(D)', lupri)
+            end if
+            ierr = QcMatDestroy_f(A=S_unpert)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call QcMatDestroy_f(S)', lupri)
+            end if
+            deallocate(F_ptr)
+            nullify(F_ptr)
+            call Matrixp_Destroy(D_ptr)
+            deallocate(D_ptr)
+            nullify(D_ptr)
+            deallocate(S_ptr)
+            nullify(S_ptr)
+            ! destroys the context of response theory calculations
+            ierr = OpenRSPDestroy_f(open_rsp)
+            if (ierr/=QSUCCESS) then
+                write(lupri,100) ierr
+                call lsquit('ls_openrsp_run>> call OpenRSPDestroy_f()', lupri)
+            end if
         end if
-        ierr = QcMatDestroy_f(A=D_unpert)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call QcMatDestroy_f(D)', lupri)
-        end if
-        ierr = QcMatDestroy_f(A=S_unpert)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call QcMatDestroy_f(S)', lupri)
-        end if
-        deallocate(F_ptr)
-        nullify(F_ptr)
-        call Matrixp_Destroy(D_ptr)
-        deallocate(D_ptr)
-        nullify(D_ptr)
-        deallocate(S_ptr)
-        nullify(S_ptr)
-        ! destroys the context of response theory calculations
-        ierr = OpenRSPDestroy_f(open_rsp)
-        if (ierr/=QSUCCESS) then
-            write(lupri,100) ierr
-            call lsquit('ls_openrsp_run>> call OpenRSPDestroy_f()', lupri)
-        end if
-100     format("ls_openrsp_run>> ",8I8)
-110     format(3(" (",F16.10,",",F16.10,")"))
+100     format('ls_openrsp_run>> ',8I8)
+200     format('ls_openrsp_run>> ',A,60I8)
+300     format(3(' (',F16.10,',',F16.10,')'))
     end subroutine ls_openrsp_run
 
-    ! destroys the context of calculations using OpenRSP library
-    subroutine ls_openrsp_finalize(ls_openrsp_cfg)
-        type(openrsp_cfg_t), intent(inout) :: ls_openrsp_cfg
-        ls_openrsp_cfg%num_pert = 0
-        if (associated(ls_openrsp_cfg%pert_labels)) then
-            deallocate(ls_openrsp_cfg%pert_labels)
-            nullify(ls_openrsp_cfg%pert_labels)
+    !> \brief Destroys the context of calculations using OpenRSP library
+    !> \author Bin Gao
+    !> \date 2016-10-20
+    !> \return ls_openrsp_input Context of calculations using OpenRSP library
+    subroutine ls_openrsp_finalize(ls_openrsp_input)
+        type(openrsp_input_t), intent(inout) :: ls_openrsp_input
+        if (associated(ls_openrsp_input%ls_rspfun_input)) then
+            ls_openrsp_input%ls_rspfun_input%num_props = 0
+            if (associated(ls_openrsp_input%ls_rspfun_input%len_tuple)) then
+                deallocate(ls_openrsp_input%ls_rspfun_input%len_tuple)
+                nullify(ls_openrsp_input%ls_rspfun_input%len_tuple)
+            end if
+            if (associated(ls_openrsp_input%ls_rspfun_input%pert_tuple)) then
+                deallocate(ls_openrsp_input%ls_rspfun_input%pert_tuple)
+                nullify(ls_openrsp_input%ls_rspfun_input%pert_tuple)
+            end if
+            if (associated(ls_openrsp_input%ls_rspfun_input%num_freq_configs)) then
+                deallocate(ls_openrsp_input%ls_rspfun_input%num_freq_configs)
+                nullify(ls_openrsp_input%ls_rspfun_input%num_freq_configs)
+            end if
+            if (associated(ls_openrsp_input%ls_rspfun_input%pert_freqs)) then
+                deallocate(ls_openrsp_input%ls_rspfun_input%pert_freqs)
+                nullify(ls_openrsp_input%ls_rspfun_input%pert_freqs)
+            end if
+            if (associated(ls_openrsp_input%ls_rspfun_input%kn_rules)) then
+                deallocate(ls_openrsp_input%ls_rspfun_input%kn_rules)
+                nullify(ls_openrsp_input%ls_rspfun_input%kn_rules)
+            end if
+            deallocate(ls_openrsp_input%ls_rspfun_input)
+            nullify(ls_openrsp_input%ls_rspfun_input)
         end if
-        ls_openrsp_cfg%num_freqs = 0
-        if (associated(ls_openrsp_cfg%pert_freqs)) then
-            deallocate(ls_openrsp_cfg%pert_freqs)
-            nullify(ls_openrsp_cfg%pert_freqs)
+        if (associated(ls_openrsp_input%ls_residue_input)) then
+            ls_openrsp_input%ls_residue_input%num_props = 0
+            if (associated(ls_openrsp_input%ls_residue_input%idx_excit)) then
+                deallocate(ls_openrsp_input%ls_residue_input%idx_excit)
+                nullify(ls_openrsp_input%ls_residue_input%idx_excit)
+            end if
+            if (associated(ls_openrsp_input%ls_residue_input%len_tuple)) then
+                deallocate(ls_openrsp_input%ls_residue_input%len_tuple)
+                nullify(ls_openrsp_input%ls_residue_input%len_tuple)
+            end if
+            if (associated(ls_openrsp_input%ls_residue_input%pert_tuple)) then
+                deallocate(ls_openrsp_input%ls_residue_input%pert_tuple)
+                nullify(ls_openrsp_input%ls_residue_input%pert_tuple)
+            end if
+            if (associated(ls_openrsp_input%ls_residue_input%residue_num_pert)) then
+                deallocate(ls_openrsp_input%ls_residue_input%residue_num_pert)
+                nullify(ls_openrsp_input%ls_residue_input%residue_num_pert)
+            end if
+            if (associated(ls_openrsp_input%ls_residue_input%residue_idx_pert)) then
+                deallocate(ls_openrsp_input%ls_residue_input%residue_idx_pert)
+                nullify(ls_openrsp_input%ls_residue_input%residue_idx_pert)
+            end if
+            if (associated(ls_openrsp_input%ls_residue_input%num_freq_configs)) then
+                deallocate(ls_openrsp_input%ls_residue_input%num_freq_configs)
+                nullify(ls_openrsp_input%ls_residue_input%num_freq_configs)
+            end if
+            if (associated(ls_openrsp_input%ls_residue_input%pert_freqs)) then
+                deallocate(ls_openrsp_input%ls_residue_input%pert_freqs)
+                nullify(ls_openrsp_input%ls_residue_input%pert_freqs)
+            end if
+            if (associated(ls_openrsp_input%ls_residue_input%kn_rules)) then
+                deallocate(ls_openrsp_input%ls_residue_input%kn_rules)
+                nullify(ls_openrsp_input%ls_residue_input%kn_rules)
+            end if
+            deallocate(ls_openrsp_input%ls_residue_input)
+            nullify(ls_openrsp_input%ls_residue_input)
         end if
-        ls_openrsp_cfg%kn_rule = 0
     end subroutine ls_openrsp_finalize
 
 end module ls_openrsp_wrapper

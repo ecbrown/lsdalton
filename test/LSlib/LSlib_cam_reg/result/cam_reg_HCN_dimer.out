@@ -2,15 +2,57 @@
  config%integral%CAMalpha  0.19000000000000000     
  config%integral%CAMbeta  0.46000000000000002     
  config%integral%CAMmu  0.33000000000000002     
- The Functional chosen is a GGA type functional
- The Functional chosen contains an exact exchange contribution
- with the weight:   1.0000000000000000     
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains an exact exchange contribution
+    with the weight:  1.00000000E+00
+
+         Start simulation
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    STO-2G                                  
+    2 HCN molecules placed 20 atomic units a
+    STRUCTURE IS NOT OPTIMIZED. STO-2G basis
+    Atomtypes=3 Nosymmetry                                      
+    Charge=1. Atoms=2                                           
+    H   0.0   0.0    -1.0                                       
+    H   0.0  20.0    -1.0                                       
+    Charge=7. Atoms=2                                           
+    N   0.0   0.0     1.5                                       
+    N   0.0  20.0     1.5                                       
+    Charge=6. Atoms=2                                           
+    C   0.0   0.0     0.0                                       
+    C   0.0  20.0     0.0                                       
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **WAVE FUNCTIONS
+    .DFT
+     CAMB3LYP
+    *DFT INPUT
+    .GRID3
+    **INTEGRALS
+    .NOFAMILY
+    *END OF INPUT
  
 
 WARNING: Number of short HX and YX bond lengths:    2    2
 WARNING: If not intentional, maybe your coordinates were in Angstrom,
 WARNING: but "Angstrom" was not specified in .mol file
  
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       22
+      Primitive Regular basisfunctions   :       44
+    --------------------------------------------------------------------
+                      
 Starting lslib_test with nbast =      22, natoms =       6 and nelectrons =      28
                                    AO overlap matrix: RMS and index-weighted sum      0.2641368729     16.7188793394
                        One-electron AO-matrix matrix: RMS and index-weighted sum      3.6589055153   -222.9351273602
@@ -18,23 +60,13 @@ Starting lslib_test with nbast =      22, natoms =       6 and nelectrons =     
                    Coulomb AO-matrix matrix number 2: RMS and index-weighted sum     12.8192209496    805.7701977795
                   Exchange AO-matrix matrix number 1: RMS and index-weighted sum      0.3939263575    -22.6107390803
                   Exchange AO-matrix matrix number 2: RMS and index-weighted sum      0.7878527150    -45.2214781606
-    This is an OpenMP Gridgeneration calculation using  8 threads.
-Total Number of grid points:       36688
+    This is an OpenMP Gridgeneration calculation using  1 threads.
+    Total Number of grid points:       36688
 
-  Max allocated memory, Grid                    2.966 MB
+    Max allocated memory, Grid                    1.737 MB
 
-  KS electrons/energy:   67.53578971567663  -43.71122096195037 rel.err: 0.14E+01
-  KS electrons/energy:  135.07157943135326 -110.09181274813895 rel.err: 0.38E+01
                         XC AO-matrix matrix number 1: RMS and index-weighted sum      0.2596687572    -14.4738275335
                         XC AO-matrix matrix number 2: RMS and index-weighted sum      0.3249352199    -18.2279254819
- The Coulomb energy contribution    805.92897130608014     
- The Coulomb energy contribution    3223.7158852243206     
- The Exchange energy contribution    45.220284159880045     
- The Exchange energy contribution    180.88113663952018     
- The Fock energy contribution   -760.70868714619996     
- The Fock energy contribution   -3042.8347485847999     
-  KS electrons/energy:   67.53578971567659  -43.71122096195035 rel.err: 0.14E+01
-  KS electrons/energy:  135.07157943135317 -110.09181274813892 rel.err: 0.38E+01
                    Fock/KS AO-matrix matrix number 1: RMS and index-weighted sum      2.5566185949    142.8654049157
                    Fock/KS AO-matrix matrix number 2: RMS and index-weighted sum      8.3682690585    519.3856667768
         Coulomb AO-matrix matrix from eri (Mulliken): RMS and index-weighted sum      6.4096104748    402.8850988897
@@ -74,6 +106,9 @@ Total Number of grid points:       36688
                        Reorthonormalization gradient: RMS and index-weighted sum     68.5486043029     16.8459696624
            Coulomb gradient from diff-eri (Mulliken): RMS and index-weighted sum     53.5390059239     19.3369068460
                 Nuclear-electron attraction gradient: RMS and index-weighted sum     47.5913853407    -21.1176333738
+                         Electric-field contribution: RMS and index-weighted sum    390.3300765218   -481.3120561441
+                       Mixed EL-GEO 1/1 contribution: RMS and index-weighted sum     13.2686558975   -132.4225709002
+                       Mixed EL-GEO 1/2 contribution: RMS and index-weighted sum      8.4272172537    150.1541936538
                  Nuclear-electron attraction Hessian: RMS and index-weighted sum     23.8836025382    224.9540197734
         Reorthonormalization gradient using 1el_diff: RMS and index-weighted sum      2.5727903706     -0.2513921862
                                      Overlap Hessian: RMS and index-weighted sum      1.0304902278    -14.0330090978
@@ -82,99 +117,38 @@ Total Number of grid points:       36688
 
 *** LSlib tester completed ***
 
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                  Memory statistics          
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (TOTAL):                  3872 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (type(matrix)):           3872 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (real):                      0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MPI):                       0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (complex):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integer):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (logical):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (character):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (AOBATCH):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ODBATCH):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (LSAOTENSOR):                0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (SLSAOTENSOR):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (GLOBALLSAOTENSOR):          0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ATOMTYPEITEM):              0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ATOMITEM):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (LSMATRIX):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (DECORBITAL):                0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (DECFRAG):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (overlapType):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (BATCHTOORB):                0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (DECAOBATCHINFO):            0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MYPOINTER):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (fragmentAOS):               0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ARRAY2):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ARRAY4):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ARRAY):                     0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (PNOSpaceInfo):              0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MP2DENS):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (TRACEBACK):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (MP2GRAD):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (type(lvec_data)):           0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (type(lattice_cell)):        0 byte  - Should be zero - otherwise a leakage is present
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-                  Additional Memory information          
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (linkshell):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integrand):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integralitem):              0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (intwork):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (overlap):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (ODitem):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (lstensor):                  0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (FMM   ):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (XC    ):                    0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                         34.811 MB
-  Max allocated memory, type(matrix)                  43.360 kB
-  Max allocated memory, real(realk)                   33.863 MB
-  Max allocated memory, MPI                            0.000 Byte
-  Max allocated memory, complex(complexk)              0.000 Byte
-  Max allocated memory, integer                      305.512 kB
-  Max allocated memory, logical                        7.168 kB
-  Max allocated memory, character                      2.496 kB
-  Max allocated memory, AOBATCH                       26.624 kB
-  Max allocated memory, DECORBITAL                     0.000 Byte
-  Max allocated memory, DECFRAG                        0.000 Byte
-  Max allocated memory, BATCHTOORB                     0.000 Byte
-  Max allocated memory, DECAOBATCHINFO                 0.000 Byte
-  Max allocated memory, MYPOINTER                      0.000 Byte
-  Max allocated memory, fragmentAOS                    0.000 Byte
-  Max allocated memory, ARRAY2                         0.000 Byte
-  Max allocated memory, ARRAY4                         0.000 Byte
-  Max allocated memory, ARRAY                          0.000 Byte
-  Max allocated memory, PNOSpaceInfo                   0.000 Byte
-  Max allocated memory, MP2DENS                        0.000 Byte
-  Max allocated memory, TRACEBACK                      0.000 Byte
-  Max allocated memory, MP2GRAD                        0.000 Byte
-  Max allocated memory, ODBATCH                        9.856 kB
-  Max allocated memory, LSAOTENSOR                   393.984 kB
-  Max allocated memory, SLSAOTENSOR                   14.352 kB
-  Max allocated memory, GLOBALLSAOTENSOR               0.000 Byte
-  Max allocated memory, ATOMTYPEITEM                 114.792 kB
-  Max allocated memory, ATOMITEM                       3.072 kB
-  Max allocated memory, LSMATRIX                       3.024 kB
-  Max allocated memory, OverlapT                       1.018 MB
-  Max allocated memory, linkshell                      2.392 kB
-  Max allocated memory, integrand                    229.376 kB
-  Max allocated memory, integralitem                  19.085 MB
-  Max allocated memory, IntWork                        2.311 MB
-  Max allocated memory, Overlap                        3.904 MB
-  Max allocated memory, ODitem                         7.168 kB
-  Max allocated memory, LStensor                      33.992 MB
-  Max allocated memory, FMM                            0.000 Byte
-  Max allocated memory, XC                             0.000 Byte
-  Max allocated memory, Lvec_data                      0.000 Byte
-  Max allocated memory, Lattice_cell                   0.000 Byte
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):      3872 byte Should be zero, otherwise a leakage is present
+      Allocated memory (type(matrix)):           3872 byte  - Should be zero - otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                         34.873 MB
+      Max allocated memory, type(matrix)                  43.360 kB
+      Max allocated memory, real(realk)                   33.863 MB
+      Max allocated memory, integer                      271.987 kB
+      Max allocated memory, logical                        1.072 kB
+      Max allocated memory, character                      2.496 kB
+      Max allocated memory, AOBATCH                       26.624 kB
+      Max allocated memory, ODBATCH                        9.856 kB
+      Max allocated memory, LSAOTENSOR                   393.984 kB
+      Max allocated memory, SLSAOTENSOR                   14.352 kB
+      Max allocated memory, ATOMTYPEITEM                 114.792 kB
+      Max allocated memory, ATOMITEM                       3.072 kB
+      Max allocated memory, LSMATRIX                       3.024 kB
+      Max allocated memory, OverlapT                     149.952 kB
+      Max allocated memory, linkshell                      2.392 kB
+      Max allocated memory, integrand                     28.672 kB
+      Max allocated memory, integralitem                  12.902 MB
+      Max allocated memory, IntWork                      288.832 kB
+      Max allocated memory, Overlap                      487.988 kB
+      Max allocated memory, ODitem                         7.168 kB
+      Max allocated memory, LStensor                      33.992 MB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
 
-  Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
-  This is a non MPI calculation so naturally no memory is allocated on slaves!
- >>>  CPU Time used in LSDALTON is   6.22 seconds
- >>> wall Time used in LSDALTON is   1.61 seconds
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is   3.70 seconds
+    >>> wall Time used in LSDALTON is   3.73 seconds
 
-End simulation
+    End simulation

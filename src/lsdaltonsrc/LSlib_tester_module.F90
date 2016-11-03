@@ -30,6 +30,7 @@ SUBROUTINE LSlib_test_driver(OnMaster,lupri,luerr,meminfo_slaves)
   Integer,parameter   :: realk = 8
 #endif
   Real(realk),pointer :: Smat(:,:),Dmat(:,:,:),TempMat(:,:,:),TempGrad(:,:,:),DFD(:,:,:),h1(:,:),Fmat(:,:,:)
+  Real(realk),pointer :: TempElGrad(:,:,:)
   Real(realk),pointer :: TempHess(:,:,:,:,:)
   Real(realk),pointer :: TempCubic(:,:,:,:)
   Real(realk)         :: tmp1,tmp2,EXC(2),constant
@@ -48,6 +49,7 @@ nullify(Smat)
 nullify(Dmat)
 nullify(Fmat)
 nullify(TempGrad)
+nullify(TempElGrad)
 nullify(DFD)
 nullify(eri)
 allocate(h1(nbast,nbast))
@@ -57,6 +59,7 @@ allocate(Dmat(nbast,nbast,2))
 allocate(Fmat(nbast,nbast,2))
 allocate(DFD(nbast,nbast,2))
 allocate(TempGrad(3,nAtoms,2))
+allocate(TempElGrad(3,3*nAtoms,2))
 allocate(eri(nbast,nbast,nbast,nbast,1))
 
 #ifdef LSLIB_RESTART
@@ -842,6 +845,144 @@ DO j=1,natoms
 ENDDO
 write(lupri,'(A80,2F18.10)') 'Nuclear-electron attraction gradient: RMS and index-weighted sum',&
      &                     sqrt(tmp1/natoms/3),tmp2/natoms/3
+
+
+!*****************************************************************************
+!******                             Electric field integrals
+!*****************************************************************************
+
+deallocate(eri)
+nullify(eri)
+allocate(eri(nbast,nbast,1,1,3))
+call ls_dzero(eri,nbast*nbast*1*1*3)
+
+CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,0,3,lupri,luerr)
+
+call ls_dzero(TempGrad,3)
+
+iGrad = 0
+DO n=1,1
+  DO x=1,3
+   iGrad = iGrad+1
+   DO l=1,1
+    DO k=1,1
+     DO j=1,nbast
+      DO i=1,nbast
+       TempGrad(x,n,1) = TempGrad(x,n,1) + 2.0_realk*Dmat(i,j,1)*eri(i,j,k,l,iGrad)
+!      TempGrad(x,n,1) = TempGrad(x,n,1) + eri(i,j,k,l,iGrad)
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDDO
+  ENDDO
+ENDDO
+   
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+DO j=1,1
+  DO i=1,3
+    ij=ij+1
+    tmp1=tmp1+TempGrad(i,j,1)*TempGrad(i,j,1)
+    tmp2=tmp2+TempGrad(i,j,1)*ij
+  ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') 'Electric-field contribution: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/3),-tmp2/3
+
+
+!*****************************************************************************
+!******                             Mixed electric field and first-order geometrical derivative
+!*****************************************************************************
+
+deallocate(eri)
+nullify(eri)
+allocate(eri(nbast,nbast,1,1,3*3*nAtoms))
+call ls_dzero(eri,nbast*nbast*1*1*3*3*nAtoms)
+
+CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,1,3*3*nAtoms,lupri,luerr)
+
+call ls_dzero(TempElGrad,3*3*nAtoms)
+
+iGrad = 0
+DO n=1,3*nAtoms
+  DO x=1,3
+   iGrad = iGrad+1
+   DO l=1,1
+    DO k=1,1
+     DO j=1,nbast
+      DO i=1,nbast
+       TempElGrad(x,n,1) = TempElGrad(x,n,1) + 2.0_realk*Dmat(i,j,1)*eri(i,j,k,l,iGrad)
+!      TempElGrad(x,n,1) = TempElGrad(x,n,1) + eri(i,j,k,l,iGrad)
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDDO
+  ENDDO
+ENDDO
+   
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+DO j=1,1
+  DO k=1,3*nAtoms
+   DO i=1,3
+    ij=ij+1
+    tmp1=tmp1+TempElGrad(i,k,1)*TempElGrad(i,k,1)
+    tmp2=tmp2+TempElGrad(i,k,1)*ij
+    ENDDO
+  ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') 'Mixed EL-GEO 1/1 contribution: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/9/nAtoms),-tmp2/9/nAtoms
+
+
+!*****************************************************************************
+!******                             Mixed electric field and second-order geometrical derivative
+!*****************************************************************************
+
+deallocate(eri)
+nullify(eri)
+allocate(eri(nbast,nbast,1,1,3*9*nAtoms*nAtoms))
+call ls_dzero(eri,nbast*nbast*1*1*3*9*nAtoms*nAtoms)
+
+CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,2,3*9*nAtoms*nAtoms,lupri,luerr)
+
+deallocate(TempElGrad)
+allocate(TempElGrad(3,9*nAtoms*nAtoms,2))
+call ls_dzero(TempElGrad,3*9*nAtoms*nAtoms)
+
+iGrad = 0
+DO n=1,9*nAtoms*nAtoms
+  DO x=1,3
+   iGrad = iGrad+1
+   DO l=1,1
+    DO k=1,1
+     DO j=1,nbast
+      DO i=1,nbast
+       TempElGrad(x,n,1) = TempElGrad(x,n,1) + 2.0_realk*Dmat(i,j,1)*eri(i,j,k,l,iGrad)
+!      TempElGrad(x,n,1) = TempElGrad(x,n,1) + eri(i,j,k,l,iGrad)
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDDO
+  ENDDO
+ENDDO
+   
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+DO j=1,1
+  DO k=1,9*nAtoms*nAtoms
+   DO i=1,3
+    ij=ij+1
+    tmp1=tmp1+TempElGrad(i,k,1)*TempElGrad(i,k,1)
+    tmp2=tmp2+TempElGrad(i,k,1)*ij
+    ENDDO
+  ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') 'Mixed EL-GEO 1/2 contribution: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/27/nAtoms/nAtoms),-tmp2/27/nAtoms/nAtoms
 
 
 !*****************************************************************************

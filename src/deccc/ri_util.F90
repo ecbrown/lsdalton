@@ -105,7 +105,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   real(realk),pointer :: TMPAlphaBetaDecomp(:,:),AlphaCD3(:),NBAR(:,:)
   real(realk),pointer :: AlphaCD5(:),Calpha2(:),CalphaNAF(:)
   real(realk),pointer :: W(:,:),Wprime(:,:),NBARTMP(:,:)
-  real(realk) :: TS3,TE3,MemInGBCollected,MemInGBCollected2,TS,TE,SumSV,FullSumSV
+  real(realk) :: TS3,TE3,MemInGBCollected,MemInGBCollected2,TS,TE
   real(realk) :: MemForFullAOINT,MemForFullMOINT,maxsize,MemForPartialMOINT
   real(realk) :: TS4,TE4
   TYPE(MoleculeInfo),pointer      :: molecule1,molecule2,molecule3,molecule4
@@ -117,7 +117,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   integer :: GindexToLocal(nbasisAux),nbasisAuxMPI3(numnodes),NREDLOC,NRED
   integer :: MetricOper,AuxDimUsedInAOcode,dummyjob
   real(realk) :: epsilon,MaxMemoryUsageGB,MemoryEstimateGB
-  logical :: noOMP,noOMPsave
+  logical :: noOMP,noOMPsave,ForcePrint2
 #ifdef VAR_OMP
   integer, external :: OMP_GET_MAX_THREADS
 #endif
@@ -274,12 +274,8 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      IF(master)THEN
         IF(DECinfo%RIMP2_lowdin)THEN
            IF(use_bg_buf)THEN
-              IF(DECinfo%MemDebugPrint)call printBGinfo()
-              IF(DECinfo%MemDebugPrint)print*,'BG: alloc AlphaBeta(',nbasisAux8*nbasisAux8,')'
               call mem_pseudo_alloc(AlphaBeta,nbasisAux8,nbasisAux8)
            ELSE
-              IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-              IF(DECinfo%MemDebugPrint)print*,'STD: alloc AlphaBeta(',nbasisAux*nbasisAux,')'
               call mem_alloc(AlphaBeta,nbasisAux,nbasisAux,'RIUTIL:AlphaBeta')
            ENDIF
         ENDIF
@@ -315,12 +311,8 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         IF(DECinfo%RIMP2_lowdin)THEN
            call lowdin_diag_S_minus_sqrt(nbasisAux,AlphaBeta,AlphaBetaDecomp,lupri)
            IF(use_bg_buf)THEN
-              IF(DECinfo%MemDebugPrint)call printBGinfo()
-              IF(DECinfo%MemDebugPrint)print*,'BG: dealloc AlphaBeta(',size(AlphaBeta),')'
               call mem_pseudo_dealloc(AlphaBeta)
            ELSE
-              IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-              IF(DECinfo%MemDebugPrint)print*,'STD: dealloc AlphaBeta(',size(AlphaBeta),')'
               call mem_dealloc(AlphaBeta)
            ENDIF
         ELSE
@@ -368,15 +360,9 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      mylsitem%SETTING%MOLECULE(1)%p => mylsitem%INPUT%AUXMOLECULE
   ENDIF
 
-  IF(DECinfo%MemDebugPrint)print*,'STD: mem before II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim'
-  IF(DECinfo%MemDebugPrint)call stats_globalmem(6)  
-
   call II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim(mylsitem%setting,&
        & nAuxMPI,IndexToGlobal,numnodes,MaxnAuxMPI,intspec(1),&
        & GindexToLocal,nbasisAux)
-
-  IF(DECinfo%MemDebugPrint)print*,'STD: mem after II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim'
-  IF(DECinfo%MemDebugPrint)call stats_globalmem(6)  
 
   IF(DECinfo%FullAuxAtomicExtent)THEN
      mylsitem%SETTING%MOLECULE(1)%p => molecule1
@@ -390,8 +376,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            nbasisAuxMPI2(I) = nbasisAux/numnodes
         enddo
         MynbasisAuxMPI2 = nbasisAuxMPI2(mynum+1)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc TMPAlphaBetaDecomp(',MynbasisAuxMPI2*nbasisAux,')'
         call mem_alloc(TMPAlphaBetaDecomp,MynbasisAuxMPI2,nbasisAux,'RIUTIL:TMPAlphaBetaDecomp')
         call buildTMPAlphaBetaDecompTT(TMPAlphaBetaDecomp,AlphaBetaDecomp,&
              & MynbasisAuxMPI2,nbasisAux,mynum,numnodes)
@@ -399,8 +383,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nbasisAuxMPI2)
         ndimMax1 = nbasisAux/numnodes
         MynbasisAuxMPI2 = nbasisAuxMPI2(mynum+1)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc TMPAlphaBetaDecomp(',MynbasisAuxMPI2*nbasisAux,')'
         call mem_alloc(TMPAlphaBetaDecomp,MynbasisAuxMPI2,nbasisAux,'RIUTIL:TMPAlphaBetaDecomp')
         call buildTMPAlphaBetaDecomp(TMPAlphaBetaDecomp,AlphaBetaDecomp,&
              & MynbasisAuxMPI2,nbasisAux,mynum,ndimMax1,numnodes)
@@ -410,8 +392,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      IF(use_bg_buf)THEN
         !allocate now because I need to allocate in order due to push pop mechanisme
         nsize = NBA*nvirt*nocc     
-        IF(DECinfo%MemDebugPrint)call printBGinfo()
-        IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha(',nsize,')'
         call mem_pseudo_alloc(Calpha,nsize)
      ENDIF
      IF(PerformReduction.EQ.0)THEN 
@@ -442,8 +422,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      IF(use_bg_buf)THEN
         !allocate now because I need to allocate in order due to push pop mechanisme
         nsize = NBA*nvirt*nocc     
-        IF(DECinfo%MemDebugPrint)call printBGinfo()
-        IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha(',nsize,')'
         call mem_pseudo_alloc(Calpha,nsize)
      ENDIF
      !determine Internal or external AO to MO transform. 
@@ -562,7 +540,7 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   call II_get_RI_AlphaCD_3CenterIntFullOnAllNN(DECinfo%output,DECinfo%output,&
        & AlphaCD3,mylsitem%setting,nbasisAux,nbasis1,nbasis2,intspec(1:4),MaxNaux,&
        & nvirt,nocc,.TRUE.,Cvirt,Cocc,nthreads,dim1,GindexToLocal,DECinfo%PL,&
-       & DECinfo%MemDebugPrint,use_bg_buf)
+       & DECinfo%MemDebugPrint,DECinfo%IntegralThreshold,use_bg_buf)
 
   IF(DECinfo%FullAuxAtomicExtent)THEN
      mylsitem%SETTING%MOLECULE(1)%p => molecule1
@@ -622,45 +600,42 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
 #endif
   IF(PerformReduction.NE.0)THEN
      IF(DECinfo%NAF)THEN
+        ForcePrint2 = .TRUE.
+        CALL LSTIMER('START',TS3,TE3,LUPRI,ForcePrint2)
         
         ! Natural Auxiliary Functions 
-
+        
         IF(CollaborateWithSlaves)then 
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: dealloc TMPAlphaBetaDecomp(',size(TMPAlphaBetaDecomp),')'
            call mem_dealloc(TMPAlphaBetaDecomp)
         ENDIF
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc Wprime(',nbasisAux*nbasisAux,')'
         call mem_alloc(Wprime,nbasisAux,nbasisAux,'RIUTIL:Wprime')
-        call RIMP2_buildWprimeFromAlphaCD(AlphaCD3,nbasisAux,nocc,nvirt,Wprime,mynum,numnodes)
 #ifdef VAR_MPI
+        call RIMP2_buildWprimeFromAlphaCD(AlphaCD3,nbasisAux,nocc,&
+             & nvirt,Wprime,mynum,numnodes)
+        CALL LSTIMER('RIMP2_buildWprimeFromAlphaCD',TS3,TE3,LUPRI,ForcePrint2)
         !Reduction of Wprime
         call time_start_phase( PHASE_IDLE )
         call lsmpi_barrier(infpar%lg_comm)
         call time_start_phase( PHASE_COMM )
         call lsmpi_reduction(Wprime,nbasisAux,nbasisAux,infpar%master,infpar%lg_comm)
         call time_start_phase( PHASE_WORK )
+#else
+        call dgemm('N','T',nbasisAux,nbasisAux,nocc*nvirt,1.0E0_realk,&
+             & AlphaCD3,nbasisAux,AlphaCD3,nbasisAux,0.0E0_realk,Wprime,nbasisAux)
+        CALL LSTIMER('RIMP2_buildWprimeFromAlphaCDnoMPI',TS3,TE3,LUPRI,ForcePrint2)
 #endif
         IF(master)THEN
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: alloc W(',nbasisAux*nbasisAux,')'
            call mem_alloc(W,nbasisAux,nbasisAux,'RIUTIL:W')
            call NAF_buildW(W,Wprime,AlphaBetaDecomp,nbasisAux)
-           call NAF_SVD_W(W,Wprime,NBAR,nbasisAux,epsilon,NRED,SumSV,FullSumSV) 
+           CALL LSTIMER('NAF_buildW',TS3,TE3,LUPRI,ForcePrint2)
+           call NAF_SVD_W(W,Wprime,NBAR,nbasisAux,epsilon,NRED,numnodes) 
+           CALL LSTIMER('NAF_SVD_W',TS3,TE3,LUPRI,ForcePrint2)
            IF(DECinfo%PL.GT.2)THEN
               WRITE(DECinfo%output,*)'NAF: Auxiliary functions         = ',nbasisAux
               WRITE(DECinfo%output,*)'NAF: Natural Auxiliary functions = ',NRED
-              WRITE(DECinfo%output,*)'NAF: Sum of included eigenvalues = ',SumSV
-              WRITE(DECinfo%output,*)'NAF: Sum of neglected eigenvalues= ',FullSumSV-SumSV
-              WRITE(DECinfo%output,*)'NAF: Sum of all eigenvalues      = ',FullSumSV
            ENDIF
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Wprime(',size(W),')'
            call mem_dealloc(W)
         ENDIF
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc Wprime(',size(Wprime),')'
         call mem_dealloc(Wprime)
 #ifdef VAR_MPI
         !BCAST OF NBAR
@@ -671,8 +646,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         nbuf1 = NRED
         nbuf2 = nbasisAux
         IF(.NOT.master)THEN
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: alloc NBAR(',NRED*nbasisAux,')'
            call mem_alloc(NBAR,NRED,nbasisAux,'RIUTIL:NBAR')
         ENDIF
         call ls_mpibcast(NBAR,nbuf1,nbuf2,infpar%master,infpar%lg_comm)
@@ -688,56 +661,39 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            J=J+1
         enddo
         NREDLOC = nbasisAuxMPI3(mynum+1)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc NBARTMP(',NREDLOC*nbasisAux,')'
+        CALL LSTIMER('NRED_LOC',TS3,TE3,LUPRI,ForcePrint2)
         call mem_alloc(NBARTMP,NREDLOC,nbasisAux,'RIUTIL:NBARTMP')
         call buildNBARTMP(NBARTMP,NBAR,NREDLOC,NRED,nbasisAux,mynum,ndimMax2,numnodes)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc NBAR(',size(NBAR),')'
+        CALL LSTIMER('buildNBARTMP',TS3,TE3,LUPRI,ForcePrint2)
         call mem_dealloc(NBAR)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc W(',NREDLOC*nbasisAux,')'
         call mem_alloc(W,NREDLOC,nbasisAux,'RIUTIL:W2') !used as TMP
         M =  NREDLOC         !rows of Output Matrix
         N =  nbasisAux       !columns of Output Matrix
         K =  nbasisAux       !summation dimension
         call dgemm('N','N',M,N,K,1.0E0_realk,NBARTMP,M,AlphaBetaDecomp,K,0.0E0_realk,W,M)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc NBARTMP(',size(NBARTMP),')'
         call mem_dealloc(NBARTMP)
         M = NREDLOC          !rows of Output Matrix
         N = nvirt*nocc       !columns of Output Matrix
         K = nbasisAux        !summation dimension
         nsize = NREDLOC*nvirt*nocc
         IF(.NOT.use_bg_buf)THEN
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha(',nsize,')'
            call mem_alloc(Calpha,nsize,'RIUTIL:Calpha')
         ENDIF
         call dgemm('N','N',M,N,K,1.0E0_realk,W,M,AlphaCD3,K,0.0E0_realk,Calpha,M)
         IF(use_bg_buf)THEN
-           IF(DECinfo%MemDebugPrint)call printBGinfo()
-           IF(DECinfo%MemDebugPrint)print*,'BG: dealloc alphaCD3(',size(alphaCD3),')'
            call mem_pseudo_dealloc(alphaCD3)
            !This looks weird but Calpha is currently pointing to the first 1:NBA*nvirt*nocc elements
            !of a "permanent" memory array. I only need the first 1:NREDLOC*nvirt*nocc elements
            !so I shrink the array dimension by deassociating (NOT deallocating) and reassociate
-           IF(DECinfo%MemDebugPrint)call printBGinfo()
-           IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha(',size(Calpha),')'
            call mem_pseudo_dealloc(Calpha)
            nsize = NREDLOC*nvirt*nocc
-           IF(DECinfo%MemDebugPrint)call printBGinfo()
-           IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha(',nsize,')'
            call mem_pseudo_alloc(Calpha,nsize)
         ELSE
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: dealloc alphaCD3(',size(alphaCD3),')'
            call mem_dealloc(alphaCD3)
         ENDIF
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc W(',size(W),')'
         call mem_dealloc(W)
         NBA = NREDLOC
+        CALL LSTIMER('FINALNBARTMP',TS3,TE3,LUPRI,ForcePrint2)
      ELSE
         ! NOT Natural Auxiliary Functions 
 
@@ -745,8 +701,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         IF(CollaborateWithSlaves)then 
            nsize = NBA*nvirt*(nocc*i8)
            IF(.NOT.use_bg_buf)THEN 
-              IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-              IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha(',nsize,')'
               call mem_alloc(Calpha,nsize,'RIUTIL:Calpha2')
            ENDIF
            !Calpha = TMPAlphaBetaDecomp(MynbasisAuxMPI,nbasisAux)
@@ -754,14 +708,10 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            N =  nvirt*nocc       !columns of Output Matrix
            K =  nbasisAux        !summation dimension
            call dgemm('N','N',M,N,K,1.0E0_realk,TMPAlphaBetaDecomp,M,alphaCD3,K,0.0E0_realk,Calpha,M)
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: dealloc TMPAlphaBetaDecomp(',size(TMPAlphaBetaDecomp),')'
            call mem_dealloc(TMPAlphaBetaDecomp)
         ELSE !Serial version        
            nsize = nbasisAux*nvirt*nocc
            IF(.NOT.use_bg_buf)THEN
-              IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-              IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha(',nsize,')'
               call mem_alloc(Calpha,nsize,'RIUTIL:Calpha3')
            ENDIF
            M =  nbasisAux        !rows of Output Matrix
@@ -770,12 +720,8 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            call dgemm('N','N',M,N,K,1.0E0_realk,AlphaBetaDecomp,M,AlphaCD3,K,0.0E0_realk,Calpha,M)
         ENDIF
         IF(use_bg_buf)THEN
-           IF(DECinfo%MemDebugPrint)call printBGinfo()
-           IF(DECinfo%MemDebugPrint)print*,'BG: dealloc alphaCD3(',size(alphaCD3),')'
            call mem_pseudo_dealloc(alphaCD3)
         ELSE
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: dealloc alphaCD3(',size(alphaCD3),')'
            call mem_dealloc(alphaCD3)
         ENDIF
      ENDIF
@@ -789,15 +735,11 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
 !     print*,'NBA',NBA     
      IF(.NOT.use_bg_buf)THEN
         nsize = NBA*nvirt*(nocc*i8)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha(',nsize,')'
         call mem_alloc(Calpha,nsize,'RIUTIL:Calpha4')
      ENDIF
      call ls_dzero8(Calpha,nsize)
      IF(DECinfo%NAF)THEN
         nsize = nbasisAux*nbasisAux
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc Wprime(',nsize,')'
         call mem_alloc(Wprime,nbasisAux,nbasisAux,'RIUTIL:Wprime2')
         call ls_dzero8(Wprime,nsize)
      ENDIF
@@ -827,12 +769,8 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            !recieve
            nsize = nAuxMPI(inode)*nvirt*(nocc*i8)
            IF(use_bg_buf)THEN
-              IF(DECinfo%MemDebugPrint)call printBGinfo()
-              IF(DECinfo%MemDebugPrint)print*,'BG: dealloc alphaCD5(',size(alphaCD5),')'
               call mem_pseudo_alloc(AlphaCD5,nsize)
            ELSE
-              IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-              IF(DECinfo%MemDebugPrint)print*,'STD: alloc AlphaCD5(',nsize,')'
               call mem_alloc(AlphaCD5,nsize,'RIUTIL:AlphaCD5')
            ENDIF
 #ifdef VAR_MPI
@@ -852,23 +790,15 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
                    & Wprime,nbasisAux,inode,AlphaCD3,nAuxMPI(mynum+1),mynum)
            ENDIF
            IF(use_bg_buf)THEN
-              IF(DECinfo%MemDebugPrint)call printBGinfo()
-              IF(DECinfo%MemDebugPrint)print*,'BG: dealloc alphaCD5(',size(alphaCD5),')'
               call mem_pseudo_dealloc(AlphaCD5)
            ELSE
-              IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-              IF(DECinfo%MemDebugPrint)print*,'STD: dealloc alphaCD5(',size(alphaCD5),')'
               call mem_dealloc(AlphaCD5)
            ENDIF
         ENDIF
      ENDDO
      IF(use_bg_buf)THEN
-        IF(DECinfo%MemDebugPrint)call printBGinfo()
-        IF(DECinfo%MemDebugPrint)print*,'BG: dealloc alphaCD3(',size(alphaCD3),')'
         call mem_pseudo_dealloc(AlphaCD3)
      ELSE
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc alphaCD3(',size(alphaCD3),')'
         call mem_dealloc(AlphaCD3)
      ENDIF
 !     CALL LSTIMER('DF_Calpha:Calpha',TS3,TE3,LUPRI,ForcePrint)
@@ -881,24 +811,15 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         call time_start_phase( PHASE_WORK )
 #endif
         IF(master)THEN
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: alloc W(',nbasisAux*nbasisAux,')'
            call mem_alloc(W,nbasisAux,nbasisAux,'RIUTIL:WC')
            call NAF_buildW(W,Wprime,AlphaBetaDecomp,nbasisAux)           
-           call NAF_SVD_W(W,Wprime,NBAR,nbasisAux,epsilon,NRED,SumSV,FullSumSV) 
+           call NAF_SVD_W(W,Wprime,NBAR,nbasisAux,epsilon,NRED,numnodes) 
            IF(DECinfo%PL.GT.2)THEN
               WRITE(DECinfo%output,*)'NAF: Auxiliary functions         = ',nbasisAux
               WRITE(DECinfo%output,*)'NAF: Natural Auxiliary functions = ',NRED
-              WRITE(DECinfo%output,*)'NAF: Sum of included eigenvalues = ',SumSV
-              WRITE(DECinfo%output,*)'NAF: Sum of neglected eigenvalues= ',FullSumSV-SumSV
-              WRITE(DECinfo%output,*)'NAF: Sum of all eigenvalues      = ',FullSumSV
            ENDIF
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: dealloc W(',size(W),')'
            call mem_dealloc(W)
         ENDIF
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Wprime(',size(Wprime),')'
         call mem_dealloc(Wprime)
 #ifdef VAR_MPI
         call time_start_phase( PHASE_IDLE )
@@ -908,8 +829,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         nbuf1 = NRED
         nbuf2 = nbasisAux
         IF(.NOT.master)THEN
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: alloc NBAR(',NRED*nbasisAux,')'
            call mem_alloc(NBAR,NRED,nbasisAux,'RIUTIL:NBARC')
         ENDIF
         call ls_mpibcast(NBAR,nbuf1,nbuf2,infpar%master,infpar%lg_comm)
@@ -927,17 +846,11 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
         NREDLOC = nbasisAuxMPI3(mynum+1)
         nsize = NREDLOC*nvirt*nocc
         IF(.NOT.use_bg_buf)THEN
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: alloc CalphaNAF(',nsize,')'
            call mem_alloc(CalphaNAF,nsize,'RIUTIL:CalphaNAF')
         ENDIF
         call ls_dzero8(CalphaNAF,nsize)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: alloc NBARTMP(',NREDLOC*nbasisAux,')'
         call mem_alloc(NBARTMP,NREDLOC,nbasisAux,'RIUTIL:NBARTMPD')
         call buildNBARTMP(NBARTMP,NBAR,NREDLOC,NRED,nbasisAux,mynum,ndimMax2,numnodes)
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc NBAR(',size(NBAR),')'
         call mem_dealloc(NBAR)
         DO inode = 1,numnodes
            nbuf1 = nbasisAuxMPI2(inode) !dim1 of Calpha()
@@ -962,12 +875,8 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
               !recieve
               nsize = nbasisAuxMPI2(inode)*nvirt*nocc
               IF(use_bg_buf)THEN
-                 IF(DECinfo%MemDebugPrint)call printBGinfo()
-                 IF(DECinfo%MemDebugPrint)print*,'BG: alloc Calpha2(',size(Calpha2),')'
                  call mem_pseudo_alloc(Calpha2,nsize)
               ELSE
-                 IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-                 IF(DECinfo%MemDebugPrint)print*,'STD: alloc Calpha2(',nsize,')'
                  call mem_alloc(Calpha2,nsize,'RIUTIL:Calpha2D')
               ENDIF
 #ifdef VAR_MPI
@@ -985,29 +894,19 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
                    & CalphaNAF,NREDLOC,NBARTMP,nbasisAux,offset,&
                    & offset2,ndimMax1,numnodes)
               IF(use_bg_buf)THEN
-                 IF(DECinfo%MemDebugPrint)call printBGinfo()
-                 IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha2(',size(Calpha2),')'
                  call mem_pseudo_dealloc(Calpha2)
               ELSE
-                 IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-                 IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha2(',size(Calpha2),')'
                  call mem_dealloc(Calpha2)
               ENDIF
            ENDIF
         ENDDO
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc NBARTMP(',size(NBARTMP),')'
         call mem_dealloc(NBARTMP)
         NBA = NREDLOC
         IF(use_bg_buf)THEN
-           IF(DECinfo%MemDebugPrint)call printBGinfo()
-           IF(DECinfo%MemDebugPrint)print*,'BG: dealloc Calpha(',size(Calpha),')'
            call mem_pseudo_dealloc(Calpha)
            Calpha => CalphaNAF
            call lsquit('clearly not working',-1)
         ELSE
-           IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-           IF(DECinfo%MemDebugPrint)print*,'STD: dealloc Calpha(',size(Calpha),')'
            call mem_dealloc(Calpha)
            Calpha => CalphaNAF           
         ENDIF
@@ -1015,8 +914,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      ENDIF
      !allocated inside II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim
      IF(CollaborateWithSlaves.OR.DECinfo%RIMP2ForcePDMCalpha)THEN
-        IF(DECinfo%MemDebugPrint)call stats_globalmem(6)
-        IF(DECinfo%MemDebugPrint)print*,'STD: dealloc TMPAlphaBetaDecomp(',size(TMPAlphaBetaDecomp),')'
         call mem_dealloc(TMPAlphaBetaDecomp)        
      ENDIF
   ENDIF
@@ -1503,11 +1400,11 @@ subroutine buildNBARTMP(NBARTMP,NBAR,NREDLOC,NRED,nbasisAux,mynum,ndimMax,numnod
   ENDIF
 end subroutine buildNBARTMP
 
-subroutine NAF_SVD_W(W,TMP,NBAR,N,epsilon,nred,SumSV,FullSumSV)
+subroutine NAF_SVD_W(W,TMP,NBAR,N,epsilon,nred,numnodes)
   implicit none
-  integer,intent(in)        :: N
+  integer,intent(in)        :: N,numnodes
   real(realk),intent(in)    :: W(N,N)
-  real(realk),intent(inout) :: TMP(N,N),SumSV,FullSumSV
+  real(realk),intent(inout) :: TMP(N,N)
   real(realk),pointer       :: NBAR(:,:)
   real(realk),intent(in)    :: epsilon
   integer,intent(inout)     :: nred
@@ -1518,10 +1415,7 @@ subroutine NAF_SVD_W(W,TMP,NBAR,N,epsilon,nred,SumSV,FullSumSV)
   real(realk)            :: RCOND, dummy(2),maxSV,SVm1,idummy(2),SV(N)
 !
   real(realk),pointer :: W2(:,:)
-  logical :: doSVD
   infdiag = 0
-!  doSVD = .FALSE. ! do diagonalization instead (faster)
-
   !Perform a SVD  decomposition 
   ! W = U * SIGMA * transpose(V)
   ! where SIGMA is an M-by-N matrix which is zero except for 
@@ -1533,58 +1427,41 @@ subroutine NAF_SVD_W(W,TMP,NBAR,N,epsilon,nred,SumSV,FullSumSV)
   !call mem_alloc(U,n,N)  Use TMP
   !only the first min(m,n) rows of V**T (the transposed right singular
   !vectors) are returned in the array V;
-!  call mem_alloc(U,N,N)
   !S(n,m) = U(n,N) SV(N) VT(N,m)
-!!$  IF(doSVD)THEN
-!!$     call mem_alloc(VT,N,N)
-!!$     lwork = -1      !workspace query
-!!$     call dgesvd('S','S',N,N,W,N,SV,TMP,N,VT,N,dummy,lwork,INFO)
-!!$     lwork = dummy(1)
-!!$     call mem_alloc(work,lwork)
-!!$     call dgesvd('S','S',N,N,W,N,SV,TMP,N,VT,N,work,lwork,INFO)
-!!$     call mem_dealloc(VT)
-!!$     !content of W destroyed
-!!$     IF(INFO.NE.0)THEN
-!!$        print*,'dgesvd in NAF_SVD_W failed  INFO=',INFO
-!!$     ENDIF
-!!$     call mem_dealloc(work)
-!!$  ELSE
-     call my_dsyev('V', 'U', N, W, SV)
-!!$  ENDIF
-
-  nred = 0 
-  SumSV = 0.0E0_realk
-  FullSumSV = 0.0E0_realk
-  DO I=1,N
-     IF(DECinfo%PL.GT.2) print*,'W SV(I)',SV(I),'SV(I).GT.epsilon',SV(I).GT.epsilon
-     IF(SV(I).GT.epsilon)THEN
-        nred = nred + 1
-        SumSV = SumSV + SV(I)
-     ENDIF
-     FullSumSV = FullSumSV + SV(I)
-  ENDDO
-  call mem_alloc(NBAR,nred,N,'NAFSVDW:NBAR')
-  nred = 0
-!!$  IF(doSVD)THEN
-!!$     DO I=1,N
-!!$        IF(ABS(SV(I)).GT.epsilon)THEN
-!!$           nred = nred + 1
-!!$           DO J=1,N
-!!$              !NBAR(nred,J) = U(n,nmin)
-!!$              NBAR(nred,J) = TMP(J,I)
-!!$           ENDDO
-!!$        ENDIF
-!!$     ENDDO
-!!$  ELSE
+  call mem_alloc(VT,N,N)
+  lwork = -1      !workspace query
+  call dgesvd('S','S',N,N,W,N,SV,TMP,N,VT,N,dummy,lwork,INFO)
+  lwork = dummy(1)
+  call mem_alloc(work,lwork)
+  call dgesvd('S','S',N,N,W,N,SV,TMP,N,VT,N,work,lwork,INFO)
+  call mem_dealloc(VT)
+  !content of W destroyed
+  IF(INFO.NE.0)THEN
+     print*,'dgesvd in NAF_SVD_W failed  INFO=',INFO
+  ENDIF
+  call mem_dealloc(work)
+  IF(DECinfo%PL.GT.2)THEN
      DO I=1,N
-        IF(SV(I).GT.epsilon)THEN
-           nred = nred + 1
-           DO J=1,N
-              NBAR(nred,J) = W(J,I)
-           ENDDO
-        ENDIF
+        print*,'W SV(I)',SV(I),'SV(I).GT.epsilon',SV(I).GT.epsilon
      ENDDO
-!!$  ENDIF
+  ENDIF
+  nred = N
+  DO I=1,N
+     IF(SV(I).LT.epsilon)THEN
+        nred = I-1
+        EXIT
+     ENDIF
+  ENDDO
+#ifdef VAR_MPI
+  NRED=MAX(nred,numnodes)
+#endif
+  call mem_alloc(NBAR,nred,N,'NAFSVDW:NBAR')
+  DO I=1,NRED
+     DO J=1,N
+        !NBAR(nred,J) = U(n,nmin)
+        NBAR(I,J) = TMP(J,I)
+     ENDDO
+  ENDDO
 end subroutine NAF_SVD_W
 
 subroutine NAF_buildW(W,Wprime,AlphaBetaDecomp,N) 

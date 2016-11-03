@@ -1051,6 +1051,7 @@ implicit none
       CHARACTER :: PFMT*20, COLUMN*8
       real(realk) :: amax
       real(realk), PARAMETER :: ZERO=0E00_realk
+      real(realk), PARAMETER :: THRESH=0E-8_realk
       integer, parameter     :: KCOLP=4, KCOLN=6
       real(realk), PARAMETER :: FFMIN=1E-3_realk, FFMAX = 1E3_realk
       DATA COLUMN/'Column  '/, BLANK/' '/, ASA/' ', '0', '-'/
@@ -1064,7 +1065,7 @@ implicit none
             AMAX = MAX( AMAX, ABS(AMATRX(I,J)) )
         enddo
       enddo
-      IF (AMAX == ZERO) THEN
+      IF (AMAX .LT. THRESH) THEN
          WRITE (LUPRI,'(/T6,A)') 'Zero matrix.'
          RETURN
       END IF
@@ -1093,7 +1094,7 @@ implicit none
          WRITE (LUPRI,1000) (COLUMN,I,I = BEGIN,LAST)
          DO 1 K = ROWLOW,ROWHI
             DO 4 I = BEGIN,LAST
-               IF (AMATRX(K,I).NE.ZERO) GO TO 5
+               IF (ABS(AMATRX(K,I)).GT.THRESH) GO TO 5
     4       CONTINUE
          GO TO 1
     5       WRITE (LUPRI,PFMT) CTL,K,(AMATRX(K,I), I = BEGIN,LAST)

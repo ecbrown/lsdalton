@@ -147,6 +147,49 @@ call debugTestHODIoneContract(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontra
      &'fourth-order kinetic-integral derivative expectation')
 ENDIF
 
+!******** Fifth order *********
+IF (order.GE.5) THEN
+!Coulomb-type matrix - fifth-order geometrical derivative, single contraction
+call debugTestHodiContract1(LUPRI,LUERR,SETTING,ContractMat1,ncontract,3,4,nbast,nAtoms,5,.FALSE.,D2,&
+     &'fifth-order geometrical-derivative Coulomb matrix')
+
+!Exchange-type matrix - fifth-order geometrical derivative, single contraction
+call debugTestHodiContract1(LUPRI,LUERR,SETTING,ContractMat1,ncontract,2,4,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order geometrical-derivative exchange matrix')
+
+!Coulomb-type expectation - fifth-order geometrical derivative, double contraction
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,2,3,4,nbast,nAtoms,5,.FALSE.,D2,&
+     &'fifth-order geometrical-derivative Coulomb expectation')
+
+!Exchange-type expectation - fifth-order geometrical derivative, double contraction
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,3,2,4,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order geometrical-derivative exchange expectation')
+
+!Overlap-type matrix - fifth-order geometrical derivative
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order overlap derivative matrix')
+
+!Nuclear-electron repulsion-type matrix - fifth-order geometrical derivative
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order nuclear-electron repulsion derivative matrix')
+
+!kinetic-integral type matrix - fifth-order geometrical derivative
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order kinetic-integral derivative matrix')
+
+!Overlap-type matrix type expectation - fifth-order geometrical derivative
+call debugTestHODIoneContract(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order overlap derivative expectation')
+
+!Nuclear-electron repulsion type expectation - fifth-order geometrical derivative
+call debugTestHODIoneContract(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order nuclear-electron repulsion derivative expectation')
+
+!kinetic-integral type expectation - fifth-order geometrical derivative
+call debugTestHODIoneContract(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+     &'fifth-order kinetic-integral derivative expectation')
+ENDIF
+
 
 DO i=1,ncontract
   call mat_free(ContractMat1(i))
