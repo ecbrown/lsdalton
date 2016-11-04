@@ -364,6 +364,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
             & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
 
+         ! calculate hybrid CCS-CC2 NTOs and store to disk
+         if ((DECinfo%lofex%ccs2_hack) .and. DECinfo%full_molecular_cc) then
+            call ricc2_nto_hack(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+         end if
+
          ! for trans. moments calculation we need to keep the optimized vectors
          if (.not.DECinfo%ccresp%spectrum) then
             do i=1,nexc

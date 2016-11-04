@@ -4747,7 +4747,12 @@ end subroutine AddF12CcouplingCorrection
 
      case(7)
         ! Use NTO eigenvalues as list
-        if (.not. DECinfo%lofex%cc2_hack) call lsquit("ERROR(lofex_fragment_driver): inconsitency")
+        if (.not. DECinfo%lofex%cc2_hack) call lsquit("ERROR(lofex_fragment_driver): CC2hack inconsitency")
+        call get_lofex_cc2_hack_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
+
+     case(8)
+        ! Use NTO eigenvalues as list
+        if (.not. DECinfo%lofex%ccs2_hack) call lsquit("ERROR(lofex_fragment_driver): CCS2hack inconsitency")
         call get_lofex_cc2_hack_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
 
      case default

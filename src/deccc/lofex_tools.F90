@@ -1022,7 +1022,11 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
    character(len=40) :: filename
 
    funit = -1
-   write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+   if (DECinfo%lofex%ccs2_hack) then
+      write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",iexc
+   else
+      write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+   end if
    inquire(file=filename,exist=exists)
    if (exists) then
 
@@ -1036,11 +1040,19 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
       read(funit) oval, vval
       call lsclose(funit,'KEEP')
    else
-      call lsquit("get_lofex_cc2_hack_list: file missing "//filename,DECInfo%output)
+      if (DECinfo%lofex%ccs2_hack) then
+         call lsquit("get_lofex_ccs2_hack_list: file missing "//filename,DECInfo%output)
+      else
+         call lsquit("get_lofex_cc2_hack_list: file missing "//filename,DECInfo%output)
+      end if
    end if
 
    if (dimv /= nv) then
-      call lsquit("get_lofex_cc2_hack_list: dim mismatch 1",DECInfo%output)
+      if (DECinfo%lofex%ccs2_hack) then
+         call lsquit("get_lofex_ccs2_hack_list: dim mismatch 1",DECInfo%output)
+      else
+         call lsquit("get_lofex_cc2_hack_list: dim mismatch 1",DECInfo%output)
+      end if
    end if
 
    ! set up list
@@ -1062,7 +1074,11 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
          list(nc+i) = oval(i)
       end do
    else
-      call lsquit("get_lofex_cc2_hack_list: dim mismatch 2",DECInfo%output)
+      if (DECinfo%lofex%ccs2_hack) then
+         call lsquit("get_lofex_ccs2_hack_list: dim mismatch 2",DECInfo%output)
+      else
+         call lsquit("get_lofex_cc2_hack_list: dim mismatch 2",DECInfo%output)
+      end if
    end if
 
    do i=1,nv
