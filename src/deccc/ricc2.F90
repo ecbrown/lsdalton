@@ -2496,18 +2496,6 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      enddo
      call mem_dealloc(fvv_tmp)
 
-     ! Singles contribution to density matrices in CCS-NTO basis
-     ! (they are diagional by construction with NTO-eigenvalues on the diagonal)
-     denso=0.0_realk
-     do i=1,no
-        denso(i,i) = eivalo(i)
-     end do
-     densv=0.0_realk
-     do i=1,nv
-        densv(i,i) = eivalv(i)
-     end do
-
-
 
      ! Number of occupied/virtual orbitals to include in summation for doubles contribution 
      ! to density matrix
@@ -2556,7 +2544,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! Get b1 transformation matrices
      ! ------------------------------
-     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,CoCCS,CvCCS,xbv,ybo)
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,xbv,ybo)
      call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yoCCS,Bbar2_vo,xvCCS,ybo,lsit)
 
      ! Batch over occupied index I
@@ -2590,18 +2578,42 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! normalize excitation vectors
      ! ----------------------------
-     nrm3 = tensor_norm(r1(iexc))
-     nrm3 = nrm3*nrm3
+     nrm3=ddot(nv*no,R1CCS,1,R1CCS,1)
 
      ! scaling for right vectors to satisfy:  R^T R = 1
      facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
-     call tensor_scale(r1(iexc), facr)
+     do i=1,no
+        do a=1,nv
+           R1CCS(a,i) = facr*R1CCS(a,i)
+        end do
+     end do
+!     call tensor_scale(r1(iexc), facr)
      call mem_dealloc(Bbar1_vo)
      call mem_dealloc(Bbar2_vo)
 
+     ! Virtual density matrix after scaling
+     densv=0.0_realk
+     do a=1,nv
+        do b=1,nv
+           do i=1,no
+              densv(a,b) = densv(a,b) + r1ccs(a,i)*r1ccs(b,i)
+           end do
+        end do
+     end do
+
+     ! Occupied density matrix after scaling
+     denso=0.0_realk
+     do i=1,no
+        do j=1,no
+           do a=1,nv
+              denso(i,j) = denso(i,j) + r1ccs(a,i)*r1ccs(a,j)
+           end do
+        end do
+     end do
+
      ! Get b1 transformation matrices
      ! ------------------------------
-     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,CoCCS,CvCCS,xbv,ybo)
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,xbv,ybo)
 
      call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yoCCS,Bbar2_vo,xvCCS,ybo,lsit)
 
@@ -2622,7 +2634,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
         ! get doubles contributions to density matrices
         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2,ix) &
-        !$OMP SHARED(nv,no,bd,bsta,r1CCS,r2,densv,bdim,noEFF,nvEFF,ibat) 
+        !$OMP SHARED(nv,no,bd,bsta,r2,densv,bdim,noEFF,nvEFF,ibat) 
         !$OMP DO
         do a=1,nv
            do b=1,nv
@@ -2673,7 +2685,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
         ! get doubles contributions to density matrices
         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2,ax) &
-        !$OMP SHARED(nv,no,bd,bsta,R1CCS,r2,denso,bdim,noEFF,nvEFF,abat)
+        !$OMP SHARED(nv,no,bd,bsta,r2,denso,bdim,noEFF,nvEFF,abat)
         !$OMP DO
         do i=1,no
            do j=1,no
