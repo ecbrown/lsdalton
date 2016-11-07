@@ -2346,7 +2346,7 @@ end subroutine ricc2_nto_hack
 
 !> Calculate natural transition orbitals using density matrices with
 !> CCS information, but also some CC2-like terms.     
-subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
+subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock,Co,Cv,lsit)
 
   implicit none
 
@@ -2357,9 +2357,9 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   !> right excitation energies
   real(realk), intent(in) :: exc(nexc)
   !> ao fock matrix
-  real(realk), intent(in), target :: fock_f(nb,nb)
+  real(realk), intent(in), target :: fock(nb,nb)
   !> transformation matrices to local basis
-  real(realk), intent(in), target :: Co_f(nb,no), Cv_f(nb,nv)
+  real(realk), intent(in), target :: Co(nb,no), Cv(nb,nv)
   !> LS item with information needed for integrals
   type(lsitem), intent(inout) :: lsit
 
@@ -2371,11 +2371,10 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
 
   ! Other stuff
-  type(tensor) :: Co, Cv, yo, xv
-  real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
+  real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:),yo(:,:),xv(:,:)
   real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
-  real(realk), pointer :: w1(:), r1tmp(:)
-  real(realk), pointer :: denso(:,:), densv(:,:)
+  real(realk), pointer :: w1(:), r1tmp(:),Uo(:,:),Uv(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:)
   integer(kind=long) :: w1size, w2size
 
   real(realk) :: facr, nrm3, nrm4
@@ -2397,26 +2396,22 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   nx = lsit%input%molecule%nbastAUX
   output = DECinfo%output
 
-  ! We simply copy the input CCS-NTOs to tensor format
-  ! (no pseudocanonical basis or T1 transformation necessary
-  call tensor_minit(Co, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
-  call tensor_minit(Cv, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
-  call tensor_minit(yo, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperyo' )
-  call tensor_minit(xv, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperxv' )
-  call tensor_convert(Co_f,  Co)
-  call tensor_convert(Cv_f,  Cv)
-  call tensor_convert(Co_f,  yo)
-  call tensor_convert(Cv_f,  xv)
+  ! Copy of occ and virt orbitals
+  call mem_alloc(xv,nb,nv)
+  call mem_alloc(yo,nb,no)
+  xv = Cv
+  yo = Co
+
   ! Diagonal occ-occ and virt-virt Fock matrix elements
   call mem_alloc(foo_tmp,no,no)
-  call dec_simple_basis_transform1(nb,no,Co_f,fock_f,foo_tmp)
+  call dec_simple_basis_transform1(nb,no,Co,fock,foo_tmp)
   call mem_alloc(eocc,no,"ricc2 normal eocc")
   do ii = 1, no 
      eocc(ii) = foo_tmp(ii,ii)
   enddo
   call mem_dealloc(foo_tmp)
   call mem_alloc(fvv_tmp,nv,nv)
-  call dec_simple_basis_transform1(nb,nv,Cv_f,fock_f,fvv_tmp)
+  call dec_simple_basis_transform1(nb,nv,Cv,fock,fvv_tmp)
   call mem_alloc(evir,nv,"ricc2 normal evir")
   do aa = 1, nv 
      evir(aa) = fvv_tmp(aa,aa)
@@ -2426,7 +2421,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   ! get Bov and Bvo integrals
   ! -------------------------
-  call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+  call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit)
   call mem_dealloc(Bov)
 
   call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
@@ -2444,11 +2439,11 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
      call time_start_phase(PHASE_WORK,dt=dtw)
 
 
-!!$     ! Tranform to CCS basis
-!!$     ! *********************
+!!$     ! Tranform to CCS-NTO basis
+!!$     ! *************************
 !!$
 !!$     ! CCS occ and virt density matrices
-!!$          r1tmp => r1(iexc)%p%p
+!!$     r1tmp => r1(iexc)%p%p
 !!$
 !!$     call mem_alloc(denso,no,no)
 !!$     call mem_alloc(densv,nv,nv)
@@ -2489,22 +2484,21 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 !!$     !$OMP END PARALLEL
 !!$
 !!$        
-!!$     ! Get eigenvalues of CCS density matrix with smallest dimension 
-!!$     ! (e.g., if nv>no, then the first no eigenvalues of denso and denv are the same,
-!!$     !        while the remaining nv-no eigenvalues of densv er zero).
-!!$     if(nv .ge. no) then
-!!$        call mem_alloc(eivec,no,no)
-!!$        call mem_alloc(eival,no)
-!!$        call solve_eigenvalue_problem_unitoverlap(no,denso,eival,eivec)
-!!$     else
-!!$        call mem_alloc(eivec,nv,nv)
-!!$        call mem_alloc(eival,nv)
-!!$        call solve_eigenvalue_problem_unitoverlap(nv,densv,eival,eivec)
-!!$     end if
-!!$     call mem_dealloc(eivec)
-!!$     call mem_dealloc(eival)
+!!$     ! Get eigenvalues and eigenvectors of CCS density matrices
+!!$     call mem_alloc(Uo,no,no)
+!!$     call mem_alloc(eivalo,no)
+!!$     call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
+!!$     call mem_alloc(Uv,nv,nv)
+!!$     call mem_alloc(eivalv,nv)
+!!$     call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
 !!$
 !!$
+!!$     call mem_dealloc(Uo)
+!!$     call mem_dealloc(Uv)
+!!$     call mem_dealloc(eivalo)
+!!$     call mem_dealloc(eivalv)
+
+
 
 
 
@@ -2513,9 +2507,9 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      ! Get b1 transformation matrices
      ! ------------------------------
-     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
+     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co,Cv,xbv,ybo)
 
-     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo,Bbar2_vo,xv,ybo,lsit)
 
      ! Batch over occupied index I
      ! ===========================
@@ -2559,9 +2553,9 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      ! Get b1 transformation matrices
      ! ------------------------------
-     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
+     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co,Cv,xbv,ybo)
 
-     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo,Bbar2_vo,xv,ybo,lsit)
 
 
      ! get density matrices (virtual part => batch over occupied orbs)
@@ -2655,7 +2649,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      ! get and store NTOs to disk
      ! --------------------------
-     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p)
+     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
 
      ! deallocate transformed integrals
      ! --------------------------------
@@ -2683,10 +2677,8 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   call mem_dealloc(ybo)
   call mem_dealloc(xbv)
 
-  call tensor_free(yo)
-  call tensor_free(xv)
-  call tensor_free(Co)
-  call tensor_free(Cv)
+  call mem_dealloc(yo)
+  call mem_dealloc(xv)
 
 end subroutine riccs2_nto_hack
 
