@@ -2115,7 +2115,7 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   call mem_alloc(eocc,no,"ricc2 normal eocc")
   call mem_alloc(evir,nv,"ricc2 normal evir")
   do ii = 1, no 
-     eocc(ii) = tensor_get_elm(foo,[ii,ii]) 
+     eocc(ii) = tensor_get_elm(foo,[ii,ii])
   enddo
   do aa = 1, nv 
      evir(aa) = tensor_get_elm(fvv,[aa,aa]) 
@@ -2346,14 +2346,14 @@ end subroutine ricc2_nto_hack
 
 !> Calculate natural transition orbitals using density matrices with
 !> CCS information, but also some CC2-like terms.     
-subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock,Co,Cv,lsit)
+subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
   implicit none
 
   !> orbital dimensions and number of states
   integer, intent(in) :: nb, no, nv, nexc
-  !> singles ground states, right and left excitation amplitudes
-  type(tensor), intent(inout) :: t1, r1(nexc)
+  !> right singles excitation amplitudes
+  type(tensor), intent(inout) :: r1(nexc)
   !> right excitation energies
   real(realk), intent(in) :: exc(nexc)
   !> ao fock matrix

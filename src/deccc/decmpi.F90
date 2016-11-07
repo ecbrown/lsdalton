@@ -2596,6 +2596,7 @@ contains
     call ls_mpi_buffer(DECitem%lofex%list_step,Master)
     call ls_mpi_buffer(DECitem%lofex%cc2_hack,Master)
     call ls_mpi_buffer(DECitem%lofex%ccs2_hack,Master)
+    call ls_mpi_buffer(DECitem%lofex%cisd_hack,Master)
     call ls_mpi_buffer(DECitem%lofex%use_ccs,Master)
     call ls_mpi_buffer(DECitem%lofex%add_ccs_contrib,Master)
     call ls_mpi_buffer(DECitem%lofex%plot_ntos,Master)

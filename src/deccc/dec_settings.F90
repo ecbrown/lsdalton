@@ -1051,6 +1051,12 @@ contains
         case('.USE_CCS2') 
            DECinfo%lofex%use_ccs = .true.
            DECinfo%lofex%ccs2_hack = .true.
+        case('.USE_CIS(D)') 
+           ! Note: We use the same strategy and files and for ccs2_hack,
+           ! only at one place do we call a different subroutine
+           DECinfo%lofex%use_ccs = .true.
+           DECinfo%lofex%ccs2_hack = .true.
+           DECinfo%lofex%cisd_hack = .true.
         case('.NO_PLOT_NTOS') 
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
@@ -1905,6 +1911,7 @@ contains
     write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
     write(lupri,*) 'lofex%cc2_hack',  DECinfo%lofex%cc2_hack
     write(lupri,*) 'lofex%ccs2_hack',  DECinfo%lofex%ccs2_hack
+    write(lupri,*) 'lofex%cisd_hack',  DECinfo%lofex%cisd_hack
     write(lupri,*) 'lofex%add_ccs_contrib',  DECinfo%lofex%add_ccs_contrib
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
