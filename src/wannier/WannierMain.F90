@@ -550,7 +550,9 @@ contains
              iterate = .false.
              write (lupri,*) ''
              write (lupri,*) 'Wannier SCF Converged'
-             write (lupri,*) 'Final HF energy', EHF,'  Final Lagrangian',L,'  Final orthpot contribution',EP
+             write (lupri,*) ' Final HF energy', EHF
+             write (lupri,*) ' Final Lagrangian',L
+             write (lupri,*) ' Final orthpot contribution',EP
              if (abs(EHF- EHFold)<=threshHF) then
                 write(lupri,*) 'HF energy converged'
                 write (*,*) 'Wannier SCF Converged !!!'
