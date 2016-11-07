@@ -65,7 +65,7 @@ module ricc2_module
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
 
-   public :: ricc2_nto_hack
+   public :: ricc2_nto_hack, riccs2_nto_hack
    public :: hack_calc_diplen, hack_calc_dens
 
 contains
@@ -2085,90 +2085,59 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   nx = lsit%input%molecule%nbastAUX
   output = DECinfo%output
 
-  CCS2orCC2: if(DECinfo%lofex%ccs2_hack) then
-     ! We simply copy the input CCS-NTOs to tensor format
-     ! (no pseudocanonical basis or T1 transformation necessary
-     call tensor_minit(Co, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
-     call tensor_minit(Cv, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
-     call tensor_minit(yo, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperyo' )
-     call tensor_minit(xv, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperxv' )
-     call tensor_convert(Co_f,  Co)
-     call tensor_convert(Cv_f,  Cv)
-     call tensor_convert(Co_f,  yo)
-     call tensor_convert(Cv_f,  xv)
-     ! Diagonal occ-occ and virt-virt Fock matrix elements
-     call mem_alloc(foo_tmp,no,no)
-     call dec_simple_basis_transform1(nb,no,Co_f,fock_f,foo_tmp)
-     call mem_alloc(eocc,no,"ricc2 normal eocc")
-     do ii = 1, no 
-        eocc(ii) = foo_tmp(ii,ii)
-     enddo
-     call mem_dealloc(foo_tmp)
-     call mem_alloc(fvv_tmp,nv,nv)
-     call dec_simple_basis_transform1(nb,nv,Cv_f,fock_f,fvv_tmp)
-     call mem_alloc(evir,nv,"ricc2 normal evir")
-     do aa = 1, nv 
-        evir(aa) = fvv_tmp(aa,aa)
-     enddo
-     call mem_dealloc(fvv_tmp)
-
-  else
-
-     ! get tensors
-     call tensor_minit(Co_l, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
-     call tensor_minit(Cv_l, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
-     call tensor_convert(Co_f,  Co_l)
-     call tensor_convert(Cv_f,  Cv_l)
-     call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
+  ! get tensors
+  call tensor_minit(Co_l, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+  call tensor_minit(Cv_l, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+  call tensor_convert(Co_f,  Co_l)
+  call tensor_convert(Cv_f,  Cv_l)
+  call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
 
 
-     ! Move to pseudo-canonical basis and get orbital energies
-     ! -------------------------------------------------------
-     type1=tensor_get_type(t1)
-     call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='normal_Uo' )
-     call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='normal_Uv' )
-     ! create transformation matrices and get the basis
-     call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='normal_Co' )
-     call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='normal_Cv' )
-     ! get the fock matrix blocks
-     call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='normal_foo' )
-     call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='normal_fvv' )
-     call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='normal_fvo' )
-     call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='normal_fov' )
+  ! Move to pseudo-canonical basis and get orbital energies
+  ! -------------------------------------------------------
+  type1=tensor_get_type(t1)
+  call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='normal_Uo' )
+  call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='normal_Uv' )
+  ! create transformation matrices and get the basis
+  call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='normal_Co' )
+  call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='normal_Cv' )
+  ! get the fock matrix blocks
+  call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='normal_foo' )
+  call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='normal_fvv' )
+  call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='normal_fvo' )
+  call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='normal_fov' )
 
-     call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
-     call tensor_free(Cv_l)
-     call tensor_free(Co_l)
+  call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+  call tensor_free(Cv_l)
+  call tensor_free(Co_l)
 
-     ! get orbital energies
-     call mem_alloc(eocc,no,"ricc2 normal eocc")
-     call mem_alloc(evir,nv,"ricc2 normal evir")
-     do ii = 1, no 
-        eocc(ii) = tensor_get_elm(foo,[ii,ii]) 
-     enddo
-     do aa = 1, nv 
-        evir(aa) = tensor_get_elm(fvv,[aa,aa]) 
-     enddo
-     call tensor_free(foo)
-     call tensor_free(fvv)
-     call tensor_free(fov)
-     call tensor_free(fvo)
+  ! get orbital energies
+  call mem_alloc(eocc,no,"ricc2 normal eocc")
+  call mem_alloc(evir,nv,"ricc2 normal evir")
+  do ii = 1, no 
+     eocc(ii) = tensor_get_elm(foo,[ii,ii]) 
+  enddo
+  do aa = 1, nv 
+     evir(aa) = tensor_get_elm(fvv,[aa,aa]) 
+  enddo
+  call tensor_free(foo)
+  call tensor_free(fvv)
+  call tensor_free(fov)
+  call tensor_free(fvo)
 
 
-     ! get T1-transformed quantities
-     ! -----------------------------
-     call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
-     do iexc=1,nexc
-        call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.true.)
-     end do
-     call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_normal')
-     call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_normal')
-     call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_normal')
-     call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-     call tensor_free(t1fock) ! not needed here
-     call tensor_deassoc(fock)
-
-  end if CCS2orCC2
+  ! get T1-transformed quantities
+  ! -----------------------------
+  call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+  do iexc=1,nexc
+     call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.true.)
+  end do
+  call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_normal')
+  call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_normal')
+  call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_normal')
+  call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+  call tensor_free(t1fock) ! not needed here
+  call tensor_deassoc(fock)
 
 
   ! get Bov and Bvo integrals
@@ -2347,12 +2316,10 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   ! transform quantities back to the local basis
   ! --------------------------------------------
-  if(.not. DECinfo%lofex%ccs2_hack) then
-     call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
-     do iexc=1,nexc
-        call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.false.)
-     end do
-  end if
+  call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+  do iexc=1,nexc
+     call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.false.)
+  end do
 
   ! free everything
   ! ---------------
@@ -2368,12 +2335,313 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   call tensor_free(xv)
   call tensor_free(Co)
   call tensor_free(Cv)
-  if(.not. DECinfo%lofex%ccs2_hack) then
-     call tensor_free(Uo)
-     call tensor_free(Uv)
-  end if
+  call tensor_free(Uo)
+  call tensor_free(Uv)
 
 end subroutine ricc2_nto_hack
+
+
+
+
+
+!> Calculate natural transition orbitals using density matrices with
+!> CCS information, but also some CC2-like terms.     
+subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
+
+  implicit none
+
+  !> orbital dimensions and number of states
+  integer, intent(in) :: nb, no, nv, nexc
+  !> singles ground states, right and left excitation amplitudes
+  type(tensor), intent(inout) :: t1, r1(nexc)
+  !> right excitation energies
+  real(realk), intent(in) :: exc(nexc)
+  !> ao fock matrix
+  real(realk), intent(in), target :: fock_f(nb,nb)
+  !> transformation matrices to local basis
+  real(realk), intent(in), target :: Co_f(nb,no), Cv_f(nb,nv)
+  !> LS item with information needed for integrals
+  type(lsitem), intent(inout) :: lsit
+
+  !> Local variables
+  !  ---------------
+  !
+  !> 3-center integral array
+  real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), r2(:), l2(:)
+  real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
+
+  ! Other stuff
+  type(tensor) :: Uo, Uv, Co, Cv, yo, xv
+  type(tensor) :: foo, fov, fvo, fvv, t1fock
+  type(tensor) :: fock, Co_l, Cv_l
+  real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
+  real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
+  real(realk), pointer :: w1(:), r1tmp(:)
+  real(realk), pointer :: denso(:,:), densv(:,:)
+  integer(kind=long) :: w1size, w2size
+
+  real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
+  integer :: aa, ii, iexc, bd, bdim, bsta
+  integer :: ibat, nbat, bmax, nx, output
+  logical :: bg, local
+
+  integer(tensor_standard_int) :: type1
+  real(realk), external :: ddot
+  integer :: pos1, pos2, i,j,k,a,b,c
+
+  ! Timings
+  real(realk) :: dtw, ttot
+  character(80) :: tlabel
+
+  call time_start_phase(PHASE_WORK,twall=ttot)
+
+  ! Background buffering and local argument
+  bg = mem_is_background_buf_init()
+  local = set_default_local_argument()
+  nx = lsit%input%molecule%nbastAUX
+  output = DECinfo%output
+
+  ! We simply copy the input CCS-NTOs to tensor format
+  ! (no pseudocanonical basis or T1 transformation necessary
+  call tensor_minit(Co, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+  call tensor_minit(Cv, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+  call tensor_minit(yo, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperyo' )
+  call tensor_minit(xv, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperxv' )
+  call tensor_convert(Co_f,  Co)
+  call tensor_convert(Cv_f,  Cv)
+  call tensor_convert(Co_f,  yo)
+  call tensor_convert(Cv_f,  xv)
+  ! Diagonal occ-occ and virt-virt Fock matrix elements
+  call mem_alloc(foo_tmp,no,no)
+  call dec_simple_basis_transform1(nb,no,Co_f,fock_f,foo_tmp)
+  call mem_alloc(eocc,no,"ricc2 normal eocc")
+  do ii = 1, no 
+     eocc(ii) = foo_tmp(ii,ii)
+  enddo
+  call mem_dealloc(foo_tmp)
+  call mem_alloc(fvv_tmp,nv,nv)
+  call dec_simple_basis_transform1(nb,nv,Cv_f,fock_f,fvv_tmp)
+  call mem_alloc(evir,nv,"ricc2 normal evir")
+  do aa = 1, nv 
+     evir(aa) = fvv_tmp(aa,aa)
+  enddo
+  call mem_dealloc(fvv_tmp)
+
+
+  ! get Bov and Bvo integrals
+  ! -------------------------
+  call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+  call mem_dealloc(Bov)
+
+  call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
+  call mem_alloc(ybo,nb,no,"ricc2 normal ybo")
+
+  call mem_alloc(denso,no,no)
+  call mem_alloc(densv,nv,nv)
+  denso = 0.0_realk
+  densv = 0.0_realk
+
+  ! LOOP OVER FREQUENCIES
+  ! =====================
+  freq_loop: do iexc=1,nexc
+
+     call time_start_phase(PHASE_WORK,dt=dtw)
+
+
+     ! Tranform to CCS basis
+     ! *********************
+
+     ! CCS occ and virt density matrices
+     
+
+
+
+
+
+
+
+     ! Get b1 transformation matrices
+     ! ------------------------------
+     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
+
+     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+
+     ! Batch over occupied index I
+     ! ===========================
+     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
+     call mem_alloc(r2,w2size,"ricc2 normal r2")
+     call mem_alloc(w1,w1size,"ricc2 normal w1")
+
+     nrm4 = 0.0_realk
+     nbat=(no-1)/bdim + 1 ! number of batches
+     bd = bdim ! batch dimension
+     bsta = 1  ! starting index in full space
+     BatchI1: do ibat=1,nbat
+
+        if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
+
+        ! get right excitation doubles amplitudes
+        ! --------------------------------------
+        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+        ! The half factor on the doubles part is there to be consistent
+        ! with the response equations in which the doubles R2 are also
+        ! contracted with a factor half
+        nrm4 = nrm4 + 0.5_realk*ddot(nv*bd*nv*no,r2,1,r2,1)
+
+        bsta = bsta + bd ! starting index for next iteration
+
+     end do BatchI1
+
+
+     ! normalize excitation vectors
+     ! ----------------------------
+     nrm3 = tensor_norm(r1(iexc))
+     nrm3 = nrm3*nrm3
+
+     ! scaling for right vectors to satisfy:  R^T R = 1
+     facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
+     call tensor_scale(r1(iexc), facr)
+     call mem_dealloc(Bbar1_vo)
+     call mem_dealloc(Bbar2_vo)
+
+     ! Get b1 transformation matrices
+     ! ------------------------------
+     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
+
+     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+
+
+     ! get density matrices (virtual part => batch over occupied orbs)
+     ! ---------------------------------------------------------------
+     nbat=(no-1)/bdim + 1 ! number of batches
+     bd = bdim ! batch dimension
+     bsta = 1  ! starting index in full space
+     BatchI2: do ibat=1,nbat
+
+        if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
+
+        ! get right excitation doubles amplitudes
+        ! --------------------------------------
+        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+        r1tmp => r1(iexc)%p%p
+        ! get doubles contributions to density matrices
+        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2) &
+        !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,densv)
+        !$OMP DO
+        do a=1,nv
+           do b=1,nv
+              do i=1,bd
+                 do j=1,no
+                    do c=1,nv
+                       pos1 = a + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
+                       pos2 = b + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
+                       densv(a,b) = densv(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
+                    end do
+                 end do
+                 pos1 = a + (bsta + i - 2)*nv
+                 pos2 = b + (bsta + i - 2)*nv
+                 densv(a,b) = densv(a,b) + r1tmp(pos1)*r1tmp(pos2)
+              end do
+           end do
+        end do
+        !$OMP END DO
+        !$OMP END PARALLEL
+
+        bsta = bsta + bd ! starting index for next iteration
+
+     end do BatchI2
+
+
+     call mem_dealloc(r2)
+     call mem_dealloc(w1)
+     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,7)
+     call mem_alloc(r2,w2size,"ricc2 normal r2")
+     call mem_alloc(w1,w1size,"ricc2 normal w1")
+     ! get density matrices (occupied part => batch over virtual orbs)
+     ! ---------------------------------------------------------------
+     nbat=(nv-1)/bdim + 1 ! number of batches
+     bd = bdim ! batch dimension
+     bsta = 1  ! starting index in full space
+     BatchA: do ibat=1,nbat
+
+        if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimenstion of last batch
+
+        ! get right excitation doubles amplitudes
+        ! ---------------------------------------
+        call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+        ! get doubles contributions to density matrices
+        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2) &
+        !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,denso)
+        !$OMP DO
+        do i=1,no
+           do j=1,no
+              do a=1,bd
+                 do b=1,nv
+                    do k=1,no
+                       pos1 = a + (i-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
+                       pos2 = a + (j-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
+                       denso(i,j) = denso(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
+                    end do
+                 end do
+                 pos1 = bsta + a - 1 + (i-1)*nv
+                 pos2 = bsta + a - 1 + (j-1)*nv
+                 denso(i,j) = denso(i,j) + r1tmp(pos1)*r1tmp(pos2)
+              end do
+           end do
+        end do
+        !$OMP END DO
+        !$OMP END PARALLEL
+
+        bsta = bsta + bd ! starting index for next iteration
+
+     end do BatchA
+
+     ! get and store NTOs to disk
+     ! --------------------------
+     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p)
+
+     ! deallocate transformed integrals
+     ! --------------------------------
+     call mem_dealloc(Bbar1_vo)
+     call mem_dealloc(Bbar2_vo)
+     call mem_dealloc(w1)
+     call mem_dealloc(r2)
+  end do freq_loop
+
+
+  ! transform quantities back to the local basis
+  ! --------------------------------------------
+!!$     call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+!!$     do iexc=1,nexc
+!!$        call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.false.)
+!!$     end do
+
+  ! free everything
+  ! ---------------
+  call mem_dealloc(denso)
+  call mem_dealloc(densv)
+  call mem_dealloc(Bvo)
+  call mem_dealloc(eocc)
+  call mem_dealloc(evir)
+  call mem_dealloc(ybo)
+  call mem_dealloc(xbv)
+
+  call tensor_free(yo)
+  call tensor_free(xv)
+  call tensor_free(Co)
+  call tensor_free(Cv)
+
+end subroutine riccs2_nto_hack
+
+
+
+
 
 subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    implicit none
