@@ -2367,25 +2367,21 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   !  ---------------
   !
   !> 3-center integral array
-  real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), r2(:), l2(:)
+  real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), r2(:)
   real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
 
   ! Other stuff
-  type(tensor) :: Uo, Uv, Co, Cv, yo, xv
-  type(tensor) :: foo, fov, fvo, fvv, t1fock
-  type(tensor) :: fock, Co_l, Cv_l
+  type(tensor) :: Co, Cv, yo, xv
   real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
   real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
   real(realk), pointer :: w1(:), r1tmp(:)
   real(realk), pointer :: denso(:,:), densv(:,:)
   integer(kind=long) :: w1size, w2size
 
-  real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
+  real(realk) :: facr, nrm3, nrm4
   integer :: aa, ii, iexc, bd, bdim, bsta
   integer :: ibat, nbat, bmax, nx, output
   logical :: bg, local
-
-  integer(tensor_standard_int) :: type1
   real(realk), external :: ddot
   integer :: pos1, pos2, i,j,k,a,b,c
 
@@ -2448,12 +2444,67 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
      call time_start_phase(PHASE_WORK,dt=dtw)
 
 
-     ! Tranform to CCS basis
-     ! *********************
-
-     ! CCS occ and virt density matrices
-     
-
+!!$     ! Tranform to CCS basis
+!!$     ! *********************
+!!$
+!!$     ! CCS occ and virt density matrices
+!!$          r1tmp => r1(iexc)%p%p
+!!$
+!!$     call mem_alloc(denso,no,no)
+!!$     call mem_alloc(densv,nv,nv)
+!!$     denso = 0.0_realk
+!!$     densv = 0.0_realk
+!!$
+!!$     ! Virtual density matrix
+!!$     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,pos1,pos2) &
+!!$     !$OMP SHARED(nv,no,r1tmp,densv)
+!!$     !$OMP DO
+!!$     do a=1,nv
+!!$        do b=1,nv
+!!$           do i=1,no
+!!$              pos1 = a + (i - 1)*nv
+!!$              pos2 = b + (i - 1)*nv
+!!$              densv(a,b) = densv(a,b) + r1tmp(pos1)*r1tmp(pos2)
+!!$           end do
+!!$        end do
+!!$     end do
+!!$     !$OMP END DO
+!!$     !$OMP END PARALLEL
+!!$
+!!$     
+!!$     ! Occupied density matrix
+!!$     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,i,j,pos1,pos2) &
+!!$     !$OMP SHARED(nv,no,r1tmp,denso)
+!!$     !$OMP DO
+!!$     do i=1,no
+!!$        do j=1,no
+!!$           do a=1,nv
+!!$              pos1 = a + (i-1)*nv
+!!$              pos2 = a + (j-1)*nv
+!!$              denso(i,j) = denso(i,j) + r1tmp(pos1)*r1tmp(pos2)
+!!$           end do
+!!$        end do
+!!$     end do
+!!$     !$OMP END DO
+!!$     !$OMP END PARALLEL
+!!$
+!!$        
+!!$     ! Get eigenvalues of CCS density matrix with smallest dimension 
+!!$     ! (e.g., if nv>no, then the first no eigenvalues of denso and denv are the same,
+!!$     !        while the remaining nv-no eigenvalues of densv er zero).
+!!$     if(nv .ge. no) then
+!!$        call mem_alloc(eivec,no,no)
+!!$        call mem_alloc(eival,no)
+!!$        call solve_eigenvalue_problem_unitoverlap(no,denso,eival,eivec)
+!!$     else
+!!$        call mem_alloc(eivec,nv,nv)
+!!$        call mem_alloc(eival,nv)
+!!$        call solve_eigenvalue_problem_unitoverlap(nv,densv,eival,eivec)
+!!$     end if
+!!$     call mem_dealloc(eivec)
+!!$     call mem_dealloc(eival)
+!!$
+!!$
 
 
 
