@@ -846,10 +846,11 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
    output = DECinfo%output
 
-   if (DECinfo%lofex%cc2_hack) then
+   if (DECinfo%lofex%cc2_hack .or. DECinfo%lofex%ccs2_hack) then
       call read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
       return
    end if
+
 
    ! try to read space from file
    ! ---------------------------
@@ -947,7 +948,11 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
 
    output = DECinfo%output
    funit = -1
-   write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+   if(DECinfo%lofex%ccs2_hack) then
+      write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",iexc
+   else
+      write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+   end if
    inquire(file=filename,exist=exists)
    if (exists) then
 
@@ -1007,7 +1012,11 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
    call mem_dealloc(To)
    call mem_dealloc(Tv)
 
-   write(output,*) "LOFEX: CC2 hack NTOs succesfully read from file"
+   if(DECinfo%lofex%ccs2_hack) then
+      write(output,*) "LOFEX: CCS2 hack NTOs succesfully read from file"
+   else
+      write(output,*) "LOFEX: CC2 hack NTOs succesfully read from file"
+   end if
 
 end subroutine read_lofex_cc2_nto_hack
 subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
