@@ -48,7 +48,7 @@ use dec_fragment_utils
 use array2_simple_operations
 use array4_simple_operations
 use ri_util_module
-use iso_c_binding, only: c_ptr
+use iso_c_binding, only: c_ptr, c_size_t
 #ifdef VAR_OPENACC
 use openacc
 #endif
