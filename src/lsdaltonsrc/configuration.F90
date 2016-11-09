@@ -266,7 +266,7 @@ INTEGER            :: LUPRI
 type(ConfigItem), intent(inout) :: config
 INTEGER            :: LUCMD !Logical unit number for the daltoninput
 INTEGER            :: IDUMMY,IPOS,IPOS2,IPOS3,IPOSMU,COUNTER
-character(len=80)  :: WORD,TMPWORD,camalpha,cambeta,cammu
+character(len=80)  :: WORD,TMPWORD
 character(len=1024):: Func
 character(len=2)   :: PROMPT
 LOGICAL            :: DONE,file_exists,READWORD,LSDALTON,STARTGUESS,WAVE,exchangescale
@@ -914,20 +914,13 @@ if(config%solver%do_dft.OR.config%integral%ADMM_EXCHANGE)THEN
    call init_gridObject(config%integral%dft,config%integral%DFT%GridObject)
    call init_dftfunc(config%integral%DFT)
    IF (config%integral%CAM) THEN
-      write(CAMalpha,'(G23.16)') config%integral%CAMalpha
-      write(CAMbeta,'(G23.16)')  config%integral%CAMbeta
-      write(CAMmu,'(G23.16)')    config%integral%CAMmu
-      CAMalpha = trim(adjustl(CAMalpha))
-      CAMbeta  = trim(adjustl(CAMbeta))
-      CAMmu    = trim(adjustl(CAMmu))
       IF (USEXCFUN) THEN
          write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
                       & ' CAM_ALPHA=',config%integral%CAMalpha,&
                       & ' CAM_BETA=',config%integral%CAMbeta,&
                       & ' RANGESEP_MU=',config%integral%CAMmu
       ELSE
-         write(Func,'(A15,A18,A6,A18,A4,A18)') 'Camcompx alpha=',CAMalpha,&
-           & ' beta=',CAMbeta,' mu=',CAMmu
+        write(Func,'(A15,A8,A6,A18,A4,A18)') 'Camcompx'
       ENDIF
    ELSE
       Func = config%integral%admm_func
@@ -1040,7 +1033,9 @@ subroutine read_dft_input(config,lucmd,lupri)
                       & ' RANGESEP_MU=',CAMmu
                  XCfunString = trim(XCfunString)
               else
-                 XCfunString = WORD
+                !If not default camb3lyp parameter values we change them here
+                call dftSetCamParam(config%integral%CAMalpha,config%integral%CAMbeta,config%integral%CAMmu)
+                XCfunString = WORD
               endif
            ELSE
               config%integral%CAMalpha=0.19E0_realk

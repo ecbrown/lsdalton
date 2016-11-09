@@ -2419,6 +2419,7 @@ CONTAINS
                 ! X3(B)- X2(b): XC-correction
                 !****Calculation of Level 2 XC gradient
                 !     from level 2 Density matrix starts here
+                hfweight = setting%scheme%exchangeFactor
                 call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_ADMML2),hfweight,lupri)
                 !choose the ADMM Level 2 grid
                 setting%scheme%dft%igrid = Grid_ADMML2
@@ -2545,6 +2546,7 @@ CONTAINS
       logical                :: Dsym, copy_IntegralTransformGC
       logical                :: GC3,testNelectrons,grid_done
 
+      hfweight = setting%scheme%exchangeFactor
       IF(.NOT.setting%scheme%ADMM_EXCHANGE)THEN
          call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat,Cmat,Dmat,T)
       ELSE
@@ -2662,6 +2664,7 @@ CONTAINS
          call mat_zero(TMPT3)
          call set_default_AOs(AO3,AODFdefault)         
          call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3) 
+         !Transform level 2 XC matrix to level 3
          call mat_daxpy(1E0_realk,TMPT3,T)
 
          setting%scheme%dft%testNelectrons = testNelectrons

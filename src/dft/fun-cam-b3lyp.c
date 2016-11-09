@@ -62,11 +62,6 @@ Pawel Salek, 2004.06, Himmelbjerg.
 
 #define ELEMENTS(arr) (sizeof(arr)/sizeof(arr[0]))
 
-static real CamMuFactor = 0.33, CamAlpha = 0.19, CamBeta = 0.46;
-#define MU    CamMuFactor
-#define ALPHA CamAlpha
-#define BETA  CamBeta
-
 #define LYP_WEIGHT 0.81
 #define VWN_WEIGHT 0.19
 #define ADD_CORRELATION 1
@@ -115,7 +110,7 @@ static void camb3lyp_fourth(FunFourthFuncDrv *ds, real factor,
                             const FunDensProp* dp);
 
 Functional Camb3lypFunctional = {
-  "Camb3lyp",       /* name */
+  "Camb3lyp-pure",  /* name */
   camb3lyp_isgga,   /* gga-corrected */
   camb3lyp_read,
   camb3lyp_report,
@@ -184,7 +179,7 @@ static void
 camb3lyp_report(integer lupri)
 {
     lsfort_print(lupri,"CAM-B3LYP functional with alpha=%5.3f beta=%5.3f mu=%5.3f",
-               ALPHA, BETA, MU);
+               CAM_ALPHA, CAM_BETA, CAM_MU);
 }
 
 /* ===================================================================
@@ -195,7 +190,7 @@ camb3lyp_report(integer lupri)
 static real
 fun_a(real rho, real ex)
 {
-    real a = MU*sqrt(-2.0*ex)/(6.0*SQRT_PI*rho);
+    real a = CAM_MU*sqrt(-2.0*ex)/(6.0*SQRT_PI*rho);
     return a;
 }
 
@@ -375,7 +370,7 @@ camb3lyp_b_energy_small(real a)
     real res;
     a = 2*a; /* the expension derived for different a; correct for this. */
     res = 1-4.0/3.0*SQRT_PI*a + 2 * a*a - 2.0/3.0*a*a*a*a;
-    return 1-ALPHA -BETA*(1-res);
+    return 1-CAM_ALPHA -CAM_BETA*(1-res);
 }
 
 
@@ -386,7 +381,7 @@ camb3lyp_b_first_small(real a)
     a = 2*a; /* the expension derived for different a; correct for this. */
     if( fabs( a ) < 1e-35 ) a=1e-35;
     res = 4.0/3.0*(-SQRT_PI + 3 * a +(2*exp(-1/(a*a)) - 2.0)*a*a*a);
-    return 2*BETA*res;
+    return 2*CAM_BETA*res;
 }
 
 /* ===================================================================
@@ -406,7 +401,7 @@ camb3lyp_b_energy_large(real a)
     res = 0;
     for(i=0, ac = a2; i<MAX_LARGE_COEFS; i++, ac *= -a2)
         res += 1.0/(large_coefs[i]*ac);
-    return 1-ALPHA - BETA*(1-res);
+    return 1-CAM_ALPHA - CAM_BETA*(1-res);
 }
 
 
@@ -425,7 +420,7 @@ camb3lyp_b_first_large(real a)
         tmp += 1.0/(large_coefs1[i]*ac);
         ac *= -a2;
     }
-    return 2*tmp*BETA;
+    return 2*tmp*CAM_BETA;
 }
 
 /* ===================================================================
@@ -439,7 +434,7 @@ camb3lyp_b_energy_medium(real a)
 {
     real b = exp(-1/(4*a*a))-1;
     real c = 2*a*a*b + 0.5;
-    real res= 1-ALPHA - BETA*8.0/3.0*a*(SQRT_PI*erf(1/(2*a))+2*a*(b-c));
+    real res= 1-CAM_ALPHA - CAM_BETA*8.0/3.0*a*(SQRT_PI*erf(1/(2*a))+2*a*(b-c));
     return res;
 }
 
@@ -456,7 +451,7 @@ camb3lyp_b_first_medium(real a)
     real res = -2.666666666666667*a
         *(2*a*(t4/(2*pow(a,3.0))-4*a*t5-t1*t4)+2*t6-t3*t4)
         -2.666666666666667*(2*a*t6+SQRT_PI*erf(0.5*t1));
-    return BETA*res;
+    return CAM_BETA*res;
 }
 
 static real
@@ -479,7 +474,7 @@ camb3lyp_b_second_medium(real a)
     t1 = a*a;
     if(a>=5)  {
         static const real large_coefs[] = {  6, -48, 640,  -11520 };
-        return BETA*
+        return CAM_BETA*
             evaluate_series(ELEMENTS(large_coefs), large_coefs, t1)/
             (t1*t1);
     }
@@ -491,7 +486,7 @@ camb3lyp_b_second_medium(real a)
     t7 = -t3/a+0.5*t4*t3-4*a*t5;
     return -(8*a*(2*a*(t3/(4*pow(a,6.0))-2*t3*pow(a,-4.0)+t6-4*t5)
                   -t3/(2*pow(a,5.0))+4*t7+2*t4*t3)/3.0
-             +16*(2.0*a*t7+2.0*(t3-2*t1*t5-1.5)+t6)/3.0)*BETA;
+             +16*(2.0*a*t7+2.0*(t3-2*t1*t5-1.5)+t6)/3.0)*CAM_BETA;
 }
 
 static real
@@ -503,7 +498,7 @@ camb3lyp_b_third_medium(real a)
     if(a>=5)  {
         static const real large_coefs[] = {  -1.5, 8, -80,  1152 };
         real a2 = a*a;
-        return BETA*
+        return CAM_BETA*
             evaluate_series(ELEMENTS(large_coefs), large_coefs, a2)/
             (a2*a2*a);
     }
@@ -515,7 +510,7 @@ camb3lyp_b_third_medium(real a)
     t6 = t2-1;
     t7 = -t1*t2-2*t4*t2+t3*t2/4-4*t6;
     t8 = pow(a,-3.0);
-    return -8*BETA*
+    return -8*CAM_BETA*
         (a*(2*a*(t2/(8*pow(a,9))-5*t2/(2*pow(a,7))+15*t5*t2/2)
                  -t2/(4*pow(a,8))+6*t7-6*t4*t2+7*t3*t2/2)/3
          +(4*(-t2/a+t8*t2/2-4*a*t6)+2*a*t7+2*t8*t2-t5*t2/2));
@@ -531,7 +526,7 @@ camb3lyp_b_fourth_medium(real a)
         static const real large_coefs[] =
             { 0.3, -8.0/7.0, 80.0/9.0, -1152.0/11.0 };
         real a2 = a*a;
-        return BETA*
+        return CAM_BETA*
             evaluate_series(ELEMENTS(large_coefs), large_coefs, a2)/
             (a2*a2*a2);
     }
@@ -572,7 +567,7 @@ camb3lyp_b_fourth_medium(real a)
          -0.07052369794347*t2*SQRT_PI*pow(a,-11.0)+8.0*t8
          +2.0*a*(-37.5*t4*t2+21.25*t3*t2-2.375*t2*pow(a,-10.0)
                  +0.0625*t2*pow(a,-12.0)));
-    return BETA*res;
+    return CAM_BETA*res;
 #endif
 }
 
