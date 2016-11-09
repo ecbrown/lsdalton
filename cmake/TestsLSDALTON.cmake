@@ -253,6 +253,7 @@ add_lsdalton_test(LSint/LSDALTON_UHF_JENGINE                     "linsca")
 add_lsdalton_test(LSint/LSDALTON_UHF_JENGINE_LINK                "linsca;essential;ContinuousIntegration")
 add_lsdalton_test(LSint/LSDALTON_UHF_LINK                        "linsca")
 add_lsdalton_test(linsca/linsca_unrest_energy                    "linsca")
+add_lsdalton_runtest(linsca/linsca_unrest_trilevel               "linsca")
 add_lsdalton_test(linsca/linsca_unrest_dft_energy                "linsca")
 add_lsdalton_test(linsca/linsca_uhf_stability                    "linsca")
 
