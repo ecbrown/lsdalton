@@ -4,6 +4,10 @@
 !> \author Branislav Jansik documented by \latexonly T. Kj{\ae}rgaard\endlatexonly
 !> \date 2010-03-03
 module trilevel_module
+
+use configurationType
+use decompMod
+
 use precision
 use typedeftype
 use typedef
@@ -50,6 +54,7 @@ private
 public :: trilevel_atominfo_init, trilevel_gcbasis, trilevel_atominfo_free,&
      & trilevel_ATOMS_density, trilevel_full2valence, trilevel_readdens,&
      & trilevel_cmo_valence2full, trilevel_density_valence2full,&
+     & trilevel_cmo_valence2full_unres, trilevel_density_valence2full_unres,&
      & trilevel_atominfo, freeVbasis
 
 contains
@@ -531,15 +536,15 @@ integer       :: ang, charge
 
  select case(ang)
  case(0); occ(1:ElementTable(charge)%nocc_s)=&
-         &ElementTable(charge)%occ_s(1:ElementTable(charge)%nocc_s);
+      & ElementTable(charge)%occ_s(1:ElementTable(charge)%nocc_s);
  case(1); occ(1:ElementTable(charge)%nocc_p)=&
-         &ElementTable(charge)%occ_p(1:ElementTable(charge)%nocc_p);
+         & ElementTable(charge)%occ_p(1:ElementTable(charge)%nocc_p);
  case(2); occ(1:ElementTable(charge)%nocc_d)=&
-         &ElementTable(charge)%occ_d(1:ElementTable(charge)%nocc_d);
+      & ElementTable(charge)%occ_d(1:ElementTable(charge)%nocc_d);
  case(3); occ(1:ElementTable(charge)%nocc_f)=&
-         &ElementTable(charge)%occ_f(1:ElementTable(charge)%nocc_f);
-
+      & ElementTable(charge)%occ_f(1:ElementTable(charge)%nocc_f);
  case default
+    call lsquit('unknwon case in trilevel_set_occ',-1)
  end select
 end subroutine trilevel_set_occ
 
@@ -1203,7 +1208,9 @@ TYPE(basissetinfo) :: REGbasis
 Type(Matrix) :: D
 real(realk),pointer  :: occ(:), tmp(:,:)
 integer :: nAtoms, nAngmom, norb, ipos, charge,icharge
-integer :: itype, ang, i, nbast, kmult,R
+integer :: itype, ang, i, nbast, kmult,R,partialCharge
+logical :: RevertElement
+integer :: ActualCharge
 
  nbast = REGBASIS%nbast
  call mem_alloc(occ,nbast)
@@ -1214,6 +1221,7 @@ integer :: itype, ang, i, nbast, kmult,R
  R = REGBASIS%Labelindex
  ipos = 1
  do i=1, nAtoms
+    partialCharge = INT(ls%input%MOLECULE%ATOM(i)%partialcharge)
     IF(ls%input%MOLECULE%ATOM(i)%pointcharge)CYCLE
     IF(REGBASIS%labelindex .EQ. 0)THEN
        icharge = INT(ls%input%MOLECULE%ATOM(i)%charge) 
@@ -1224,15 +1232,67 @@ integer :: itype, ang, i, nbast, kmult,R
     nAngmom = REGBASIS%ATOMTYPE(itype)%nAngmom
     charge  = REGBASIS%ATOMTYPE(itype)%Charge
 
+    RevertElement = .FALSE.
+    ActualCharge = charge
+    IF(PartialCharge.LT.1)THEN
+       !neutral atoms or we add electrons
+       ActualCharge=charge-partialCharge
+    ELSE
+       !stripping electrons
+       IF(charge.LT.21)THEN
+          !H,He,Be,Li,....,Ar,K,Ca
+          !strip electrons
+          ActualCharge=charge-partialCharge
+       ELSEIF(charge.LT.31)THEN
+          !Sc Ti V Cr Mn Fe Co Ni Cu Zn
+          !strip 4s electrons
+          IF(PartialCharge.EQ.1)THEN
+             ![Ar] + 1 4s + X 4d
+             RevertElement = .TRUE.
+             ElementTableTmp=ElementTable(charge)
+             ElementTable(charge)%occ_s(4) = 0.5E0_realk
+          ELSEIF(PartialCharge.EQ.2)THEN
+             !strip both 2s electrons
+             ![Ar] + X 4d
+             RevertElement = .TRUE.
+             ElementTableTmp=ElementTable(charge)
+             ElementTable(charge)%occ_s(4) = 0.0E0_realk
+          ELSE
+             !strip both 2s electrons and a few d electrons
+             ![Ar] + (X-Y+2) 4d
+             ActualCharge=charge-partialCharge+2
+             RevertElement = .TRUE.
+             ElementTableTmp=ElementTable(ActualCharge)
+             ElementTable(ActualCharge)%occ_s(4) = 0.0E0_realk
+          ENDIF
+       ELSEIF(charge.LT.36)THEN
+          ! Ga Ge As Se Br Kr
+          !stripping P then S then D
+          IF(PartialCharge.GT.charge-30)THEN
+             !strip all p
+             call lsquit('Ga-Kr option not implemented fix me Thomas Kjaergaard',-1)
+          ELSE
+             !strip partial p electrons
+             ActualCharge=charge-partialCharge             
+          ENDIF
+       ELSE
+          call lsquit('Rb- option not implemented fix me Thomas Kjaergaard',-1)
+       ENDIF
+    ENDIF
+
     kmult = 1
     do ang = 0,nAngmom-1
        norb = REGBASIS%ATOMTYPE(itype)%SHELL(ang+1)%norb
        IF(.NOT. ls%input%MOLECULE%ATOM(i)%phantom) THEN
-          call trilevel_set_occ(occ(ipos:nbast),ang,charge)  
+          call trilevel_set_occ(occ(ipos:nbast),ang,ActualCharge)
        END IF
        ipos = ipos + (norb*kmult)
        kmult = kmult + 2
     enddo
+
+    IF(RevertElement)THEN
+       ElementTable(ActualCharge) = ElementTableTmp
+    ENDIF    
  enddo
 
  call mat_zero(D)
@@ -1332,8 +1392,122 @@ logical :: DENSELEVEL2
  call mem_dealloc(tDval)
 end subroutine trilevel_density_valence2full
 
+!> \brief convert the Density matrix from the valence basis to full basis
+!> \author Branislav Jansik and Thomas Kjaergaard
+!> \date 2010-03-03
+!> \param D full density matrix
+!> \param Dval valence density matrix
+!> \param list
+!> \param vlist
+!> \param len
+subroutine trilevel_density_valence2full_unres(D,Dval,list,vlist,len,DENSELEVEL2)
+implicit none
+Type(Matrix) :: D,Dval
+integer :: i,j,k,len
+integer :: l1,l2,lvi,lvj,vk,nDim
+integer, pointer :: vlist(:,:), list(:,:)
+logical :: DENSELEVEL2
+IF(matrix_type .NE.mtype_unres_dense)THEN
+   call lsquit('unres but not unres matrix type',-1)
+ENDIF
+call mat_zero(D) 
+call set_matop_timer_optlevel(2)
+nDim = list(len,2)
+do j=1,len
+   if (vlist(j,1).gt.vlist(j,2)) cycle
+   vk=0
+   do l1 = list(j,1),list(j,2)
+      do i=1,len
+         if (vlist(i,1).gt.vlist(i,2)) cycle
+         lvj=vlist(j,1)+vk
+         k=0
+         do l2 = list(i,1),list(i,2)
+            lvi =vlist(i,1)+k
+            D%elms(l2+(l1-1)*D%nrow) = Dval%elms(lvi+(lvj-1)*Dval%nrow)
+            D%elmsb(l2+(l1-1)*D%nrow) = Dval%elmsb(lvi+(lvj-1)*Dval%nrow)
+            k=k+1
+         enddo
+      enddo
+      vk=vk+1
+   enddo
+enddo
+call set_matop_timer_optlevel(3)
+end subroutine trilevel_density_valence2full_unres
+
 !> \brief convert the MO coefficients from the valence basis to full basis
 !> \author Branislav Jansik
+!> \date 2010-03-03
+!> \param CMO MO coefficients in full basis
+!> \param CMO MO coefficients in valence basis
+!> \param list
+!> \param vlist
+!> \param len
+subroutine trilevel_cmo_valence2full_unres(CMO,vCMO,list,vlist,len,DENSELEVEL2)
+implicit none
+Type(Matrix) :: CMO,vCMO
+integer :: i,j,k,lv,vk,len
+integer, pointer :: vlist(:,:), list(:,:)
+logical :: DENSELEVEL2
+integer :: nRows,nSecond,nRemainder
+
+IF(matrix_type .NE.mtype_unres_dense)THEN
+   call lsquit('unres but not unres matrix type',-1)
+ENDIF
+   
+call mat_zero(CMO) 
+
+call set_matop_timer_optlevel(2)
+
+!Build First Part of Level 3 CMO = tCMOTMP(1:CMO%nrow,1:vCMO%ncol)
+do i=1,len
+   if (vlist(i,1).gt.vlist(i,2)) cycle
+   vk = 0
+   do j= list(i,1),list(i,2)
+      lv = vlist(i,1) + vk
+      do k =1,vCMO%ncol
+         CMO%elms(j+(k-1)*CMO%nrow) = vCMO%elms(lv+(k-1)*vCMO%nrow)
+         CMO%elmsb(j+(k-1)*CMO%nrow) = vCMO%elmsb(lv+(k-1)*vCMO%nrow)
+      enddo
+      vk=vk+1
+   enddo
+enddo
+k = 0
+do i=1, len-1
+   if (vlist(i,1).gt.vlist(i,2)) cycle
+   do j=list(i,2)+1 , list(i+1,1)-1
+      k = k + 1
+   enddo
+enddo
+nSecond = k
+IF(nSecond.GT.0)THEN
+   !Build Second Part of Level 3 CMO
+   !tCMOTMP(1:CMO%nrow,vCMO%ncol+1:vCMO%ncol+nSecond)
+   !k = vCMO%nrow + 1;
+   k = 1
+   do i=1, len-1
+      if (vlist(i,1).gt.vlist(i,2)) cycle
+      do j=list(i,2)+1 , list(i+1,1)-1
+         CMO%elms(j+(vCMO%ncol+k-1)*CMO%nrow) = 1E0_realk
+         CMO%elmsb(j+(vCMO%ncol+k-1)*CMO%nrow) = 1E0_realk
+         k = k + 1
+      enddo
+   enddo
+ENDIF
+
+nRemainder = CMO%ncol - (vCMO%ncol+nSecond)
+IF(nRemainder.GT.0)THEN
+   nRows = CMO%nrow - list(len,2)
+   do j=1,nRows
+      CMO%elms(list(len,2)+j+(vCMO%ncol+nSecond+j-1)*CMO%nrow) = 1E0_realk
+      CMO%elmsb(list(len,2)+j+(vCMO%ncol+nSecond+j-1)*CMO%nrow) = 1E0_realk
+   enddo
+   !Build final part of Level 3 Mat 
+ENDIF
+call set_matop_timer_optlevel(3)
+end subroutine trilevel_cmo_valence2full_unres
+
+!> \brief convert the MO coefficients from the valence basis to full basis
+!> \author Thomas Kjaergaard and Branislav Jansik
 !> \date 2010-03-03
 !> \param CMO MO coefficients in full basis
 !> \param CMO MO coefficients in valence basis
@@ -1589,13 +1763,13 @@ nbast = ls%input%BASIS%BINFO(REGBASPARAM)%nbast
 !1. Do McWeeny purification
 !2. Perform a Fock matrix build followed by a diagonalization
 McWeeny = config%opt%MWPURIFYATOMSTART  !Option 1 
-DiagFmat = .FALSE.  !Option 2 
+DiagFmat = .FALSE.  !Option 2
 IF(McWeeny)THEN
    write(config%lupri,'(4X,A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
    Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
    call mat_init(Dpure,D(1)%nrow,D(1)%ncol)
    call mat_assign(Dpure,D(1))
-   call Robust_McWeeney_purify(S,Dpure,purify_failed,Nelectrons)     
+   call Robust_McWeeney_purify(S,Dpure,purify_failed,Nelectrons)
    DiagFmat = purify_failed !revert to diagonalization if fail
    if (.not.purify_failed) then
       trace = mat_dotproduct(Dpure,S)
@@ -1603,7 +1777,7 @@ IF(McWeeny)THEN
          call mat_assign(D(1),Dpure)
       else
          write(config%lupri,'(4X,A)')'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
-         write(config%lupri,'(4X,A,F10.3,A,F10.3)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
+         write(config%lupri,'(4X,A,F10.3,A,I10)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
          write(config%lupri,'(4X,A)')'We fall back to a diagonalization'
          DiagFmat = .TRUE.
       endif
@@ -1854,7 +2028,11 @@ type(LowAccuracyStartType)  :: LAStype
   !maxelm_save = cfg_max_element
   !thr_save = cfg_convergence_threshold !We don't need to converge hard on level 2
   config%opt%set_convergence_threshold = config%opt%cfg_convergence_threshold*config%opt%cfg_level2_convfactor
-
+  IF(config%opt%set_convergence_threshold.LT.1.0E-4_realk)THEN
+     !No reason to converge the level 2 SCF equations more than to 10^-3
+     config%opt%set_convergence_threshold = 1.0E-3_realk
+  ENDIF
+  
   !The matrix D is not idempotent. We have 2 options: 
   !1. Do McWeeny purification
   !2. Perform a Fock matrix build followed by a diagonalization
@@ -1902,7 +2080,11 @@ type(LowAccuracyStartType)  :: LAStype
         write(*,*) ' Iteration 0 energy:', E(1)
         write(config%lupri,'(4X,A,F22.12)') 'Iteration 0 energy:', E(1)
         write(config%decomp%lupri,*) ''
-        call mem_alloc(eival,nbast)
+        if (config%decomp%cfg_unres) then
+           call mem_alloc(eival,nbast*2)
+        else
+           call mem_alloc(eival,nbast)
+        endif
         call mat_diag_f(F(1),S,eival,Cmo)
         call mat_density_from_orbs(Cmo,Dval(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
         if (config%decomp%cfg_unres) then
@@ -2011,7 +2193,11 @@ type(LowAccuracyStartType)  :: LAStype
   !cfg_dd_local = .false.
   !cfg_convergence_threshold = thr_save
   ! get Valence Cmo
-  call mem_alloc(eival,nbast)
+   if (config%decomp%cfg_unres) then
+      call mem_alloc(eival,nbast*2)
+   else
+      call mem_alloc(eival,nbast)
+   endif
   call mat_diag_f(F(1),S,eival,Cmo)
   call mem_dealloc(eival)
 
@@ -2079,8 +2265,13 @@ type(LowAccuracyStartType)  :: LAStype
   config%decomp%decompMatInit_lcv_CMO = .TRUE.
 
   ! convert valence CMO to full cmo:  Level 2 Mat (Cmo) => Level 3 Mat (lcv_Cmo)
-  call trilevel_cmo_valence2full(config%decomp%lcv_Cmo,Cmo,list,vlist,len,&
-       & config%opt%DENSELEVEL2)
+  IF(config%decomp%cfg_unres) then
+     call trilevel_cmo_valence2full_unres(config%decomp%lcv_Cmo,Cmo,list,vlist,len,&
+          & config%opt%DENSELEVEL2)     
+  ELSE
+     call trilevel_cmo_valence2full(config%decomp%lcv_Cmo,Cmo,list,vlist,len,&
+          & config%opt%DENSELEVEL2)
+  ENDIF
   config%decomp%lcv_basis = .true.
   call set_matop_timer_optlevel(2)
 
@@ -2090,7 +2281,11 @@ type(LowAccuracyStartType)  :: LAStype
      call mat_free(Cmo)                    !Level 2 Mat 
   ENDIF
   ! convert valence Dval to full D   Level 2 Mat (Dval) => Level 3 Mat (D)
-  call trilevel_density_valence2full(D(1),Dval(1),list,vlist,len,config%opt%DENSELEVEL2)
+  IF(config%decomp%cfg_unres) then
+     call trilevel_density_valence2full_unres(D(1),Dval(1),list,vlist,len,config%opt%DENSELEVEL2)
+  ELSE
+     call trilevel_density_valence2full(D(1),Dval(1),list,vlist,len,config%opt%DENSELEVEL2)
+  ENDIF
   call set_matop_timer_optlevel(2)
   IF(config%opt%DENSELEVEL2)THEN
      CALL mat_free(Dval(1),matype=mtype_dense) !Level 2 Mat 

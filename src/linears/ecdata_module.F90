@@ -14,11 +14,10 @@ TYPE ElementEcData
  integer     :: nocc_p
  integer     :: nocc_d
  integer     :: nocc_f
-END TYPE 
-
-
+END TYPE ElementEcData
 
 Type(ElementEcData) :: ElementTable(86)
+Type(ElementEcData) :: ElementTableTmp
 
 end module EcData
 
