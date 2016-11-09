@@ -710,9 +710,11 @@ contains
     complex(complexk), pointer, dimension(:)    :: work
     real(realk), pointer, dimension(:)          :: matSigma, rwork
     complex(complexk), pointer, dimension(:,:)  :: matSigma2D
-    integer                                     :: i, j, info
+    integer                                     :: i, j, info, lwork
     real(realk)                                 :: dzasum,sum
 
+    lwork = 5*nbast
+    
     call mem_alloc(cholesky,nbast,nbast)
     cholesky(:,:) = 0.0_complexk
 
@@ -720,8 +722,8 @@ contains
     call mem_alloc(matSigma,nbast)
     call mem_alloc(matU,nbast,nbast)
     call mem_alloc(matVT,nbast,nbast)
-    call mem_alloc(work,(5*nbast))
-    call mem_alloc(rwork,(5*nbast))
+    call mem_alloc(work,lwork)
+    call mem_alloc(rwork,lwork)
     call mem_alloc(matSigma2D,nbast,nbast)
     matSigma2D(:,:) = 0.0_complexk
     matSigma(:) = 0.0_realk
@@ -748,7 +750,9 @@ contains
     
     !Cholesky decomposition
     call zpotrf('u', nbast, mat, nbast, info)
-    !write(*,*) info
+    if (.not. (info == 0)) then
+       write (*,*) 'ZPOTRF failed with INFO =', INFO
+    endif
     do i = 1, nbast
        do j=i, nbast
           cholesky(i,j) = mat(i,j)
@@ -782,7 +786,7 @@ contains
     endif
        
     call zgesvd('A','A',nbast,nbast,cholesky,nbast,matSigma,matU,nbast,matVT,nbast, &
-         & WORK,(5*nbast),rwork,INFO)
+         & WORK,lwork,rwork,INFO)
     if (.not. (info == 0)) then
        write (*,*) 'ZGESVD failed with INFO =', INFO
     endif

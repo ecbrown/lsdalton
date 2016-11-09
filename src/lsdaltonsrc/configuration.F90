@@ -1348,6 +1348,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE('.TIME');                  call SET_LSTIME_PRINT(.TRUE.)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.
         CASE('.GCBASIS');               config%decomp%cfg_gcbasis    = .true. ! left for backward compatibility
+        CASE('.TESTLINEARDEP');         config%decomp%testlineardep  = .true. ! test linear dependencies
         CASE('.NOGCBASIS');             config%decomp%cfg_gcbasis    = .false.
         CASE('.FORCEGCBASIS');          config%INTEGRAL%FORCEGCBASIS = .true.
         CASE('.TESTMPICOPY');           config%doTestMPIcopy         = .true.
@@ -4136,9 +4137,9 @@ config%av%ediis_history_size = config%av%diis_history_size
 !Check for stuff not implemented for unrestricted:
 !=================================================
 
-   if (config%opt%cfg_start_guess=='TRILEVEL' .and. config%decomp%cfg_unres) then
-      call lsquit('Sorry, trilevel starting guess not implemented for unrestricted!',config%lupri)
-   endif
+!   if (config%opt%cfg_start_guess=='TRILEVEL' .and. config%decomp%cfg_unres) then
+!      call lsquit('Sorry, trilevel starting guess not implemented for unrestricted!',config%lupri)
+!   endif
 
    if (config%solver%debug_dd) then
       if (config%decomp%cfg_unres) call lsquit('DEBUG_DD not implemented for unrestricted',config%lupri)
