@@ -162,12 +162,12 @@ module pno_ccsd_module
 
 
      !zero the relevant quatnities
-     !$OMP WORKSHARE
+     !!$OMP WORKSHARE
      Gai   = 0.0E0_realk
      goovv = 0.0E0_realk
      Lvoov = 0.0E0_realk
      gooov = 0.0E0_realk
-     !$OMP END WORKSHARE
+     !!$OMP END WORKSHARE
 
      if(DECinfo%PL>2)then
         call time_start_phase(PHASE_WORK, twall = tamps, ttot = tinit, labelttot =&

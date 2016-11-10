@@ -1066,6 +1066,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             !add accumulated FLOPS done in RIMP2_calc_toccAI
             call AddFLOP_FLOPonGPUaccouting(nocc*nvirt*&
                  & (nocc*nvirt*2.0E0_realk+nocc*2.0E0_realk+2.0E0_realk))
+         ELSE
+            !$acc enter data copyin(Calpha) if(UseGPU)
          ENDIF
 
          !$acc enter data create(toccAI,toccAiloc,toccAlocilocJ,toccBdiag) copyin(Calpha) if(UseGPU1)
@@ -1473,7 +1475,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                        & int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                   !$acc exit data delete(tvirt3) copyout(tvirt4)
                else
-                  !$acc exit data copyout(tvirt2) if(UseGPU1)
+                  !$acc exit data copyout(tvirt3) if(UseGPU1)
                   call dgemm('N','N',M,N,K,1.0E0_realk,tvirt3,M,UoccT,K,0.0E0_realk,tvirt4,M)
                endif
                
