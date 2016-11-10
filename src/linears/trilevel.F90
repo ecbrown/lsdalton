@@ -2028,10 +2028,10 @@ type(LowAccuracyStartType)  :: LAStype
   !maxelm_save = cfg_max_element
   !thr_save = cfg_convergence_threshold !We don't need to converge hard on level 2
   config%opt%set_convergence_threshold = config%opt%cfg_convergence_threshold*config%opt%cfg_level2_convfactor
-  IF(config%opt%set_convergence_threshold.LT.1.0E-4_realk)THEN
-     !No reason to converge the level 2 SCF equations more than to 10^-3
-     config%opt%set_convergence_threshold = 1.0E-3_realk
-  ENDIF
+!  IF(config%opt%set_convergence_threshold.LT.1.0E-4_realk)THEN
+!     !No reason to converge the level 2 SCF equations more than to 10^-3
+!     config%opt%set_convergence_threshold = 1.0E-3_realk
+!  ENDIF
   
   !The matrix D is not idempotent. We have 2 options: 
   !1. Do McWeeny purification
