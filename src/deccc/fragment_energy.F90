@@ -4746,12 +4746,12 @@ end subroutine AddF12CcouplingCorrection
         ! do nothing here, we are not relying on a list but on the atomic extent
 
      case(7)
-        ! Use NTO eigenvalues as list
+        ! Use CC2 NTO eigenvalues as list
         if (.not. DECinfo%lofex%cc2_hack) call lsquit("ERROR(lofex_fragment_driver): CC2hack inconsitency")
         call get_lofex_cc2_hack_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
 
      case(8)
-        ! Use NTO eigenvalues as list
+        ! Use CCS2 NTO eigenvalues as list
         if (.not. DECinfo%lofex%ccs2_hack) call lsquit("ERROR(lofex_fragment_driver): CCS2hack inconsitency")
         call get_lofex_cc2_hack_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
 
@@ -4801,7 +4801,7 @@ end subroutine AddF12CcouplingCorrection
         ! Get new XOS and initialize fragment (see above for list descriptions)
         ! ---------------------------------------------------------------------
         call lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
-           & OccOrbitals,VirOrbitals,occ_list,vir_list)
+             & OccOrbitals,VirOrbitals,occ_list,vir_list)
 
         select case(DECinfo%lofex%list)
         case(5)
@@ -4813,6 +4813,10 @@ end subroutine AddF12CcouplingCorrection
            vir_list(1:nocc) = .true.
            ! or quit
            if (lofit==3) exit xos_opt_loop
+        case(7,8)
+           ! Include based on NTO eigenvalue
+           call lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,lofit,track_ntos, &
+                & priority_list,occ_list,vir_list)
         case default
            call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofit, &
               & track_ntos,priority_list,occ_list,vir_list)

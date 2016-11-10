@@ -187,6 +187,8 @@ module dec_typedef_module
      real(realk) :: proj_thres
      !> threshold to check overlap with starting guess
      real(realk) :: overlap_thr
+     !> Threshold for initial LoFEx fragment based on eigenvalues of natural transition orbitals
+     real(realk) :: nto_thr
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1826,6 +1828,7 @@ CONTAINS
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-8_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
+    DECinfo%lofex%nto_thr = 1.0e-6_realk
 
     DECinfo%doDEC                  = .false.
 

@@ -51,6 +51,7 @@ module lofex_tools
    public :: lofex_driver_mpi
    public :: lofex_setup_ccs_full_strength
    public :: get_lofex_cc2_hack_list
+   public :: lofex_set_orbital_nto_eigenvalue
 
    private
 
@@ -1101,11 +1102,11 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
    ! sort list, largest elmts first
    call real_inv_sort_with_tracking(list, track, nm)
 
-   !write(DECinfo%output,*) 
-   !write(DECinfo%output,*) "LOFEX: Using following ordered list:"
-   !do i=1,nm
-   !   write(DECinfo%output,*) list(i), track(i)
-   !end do
+   write(DECinfo%output,*) 
+   write(DECinfo%output,'(1X,a,i8)') "LOFEX: Using following ordered list for state:",iexc
+   do i=1,nm
+      write(DECinfo%output,'(1X,a,i10,g15.5,i10)') 'THELIST', iexc,list(i),i
+   end do
 
 end subroutine get_lofex_cc2_hack_list
 
@@ -1498,6 +1499,67 @@ subroutine lofex_set_orbital_space2(nato,nfco,nocc,nvir,norb,occ_list, &
    call mem_dealloc(atomic_extent)
 
 end subroutine lofex_set_orbital_space2
+
+
+
+!> \brief:  Get XOS for specific iteration based on NTO eigenvalues
+!> \author: Kasper Kristensen
+!> \date:   November 2016
+subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,track_ntos, &
+     & priority_list,occ_list,vir_list)
+
+  implicit none
+
+  !> dimensions (number of atoms, frozen core, occ, virt, MOs)
+  integer, intent(in) :: nato,nfco, nocc, nvir, norb
+  !> true iteration index (including restarts...)
+  integer, intent(in) :: thisiter
+  !> tracking list of orbitals
+  integer, intent(in) :: track_ntos(norb)
+  !> priority list of orbitals
+  real(realk), intent(in) :: priority_list(norb)
+  !> orbitals included in fragment
+  logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
+
+  !> local variables
+  integer :: nincl, norb_in_xos, j, k, output, add, it,i,n(thisiter),s
+  real(realk) :: thres
+
+
+  thres = DECinfo%lofex%nto_thr
+  do it=1,thisiter
+
+     ! Threshold is set to DECinfo%lofex%nto_thres is first LoFEx space and decreased
+     ! by an order of magnitude in each of the subsequent iterations
+     thres = DECinfo%lofex%nto_thr*( (0.1_realk)**(it-1) )
+
+     nincl = 0
+     add = it*ceiling(real(norb*DECinfo%lofex%navat)/nato)
+     norb_in_xos = count(occ_list) + count(vir_list) + add
+
+     do j=1,norb
+        ! if NTO eigenvalue is smaller than threshold AND enough orbs are included, exit
+        if ((priority_list(j)<thres) .and. (nincl .ge. norb_in_xos)) exit
+
+        ! else include orbital to XOS:
+        k=track_ntos(j)
+        if (k <= nfco) then
+           cycle ! do not include frozen core
+        else if (k<=nocc) then
+           occ_list(k) = .true.
+           nincl = nincl + 1
+        else
+           vir_list(k-nocc) = .true.
+           nincl = nincl + 1
+        end if
+     end do
+
+  end do
+
+
+end subroutine lofex_set_orbital_nto_eigenvalue
+
+
 
 
 !> \brief:  Write optimized singles amplitude from current
