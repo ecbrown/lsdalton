@@ -102,19 +102,16 @@ static void lda_first(FunFirstFuncDrv *ds,   real fac, const FunDensProp* dp);
 static void lda_second(FunSecondFuncDrv *ds, real fac, const FunDensProp* dp);
 static void lda_third(FunThirdFuncDrv *ds,   real fac, const FunDensProp* dp);
 static void lda_fourth(FunFourthFuncDrv *ds, real fac, const FunDensProp* dp);
-static real ldax_energy(const FunDensProp* dp);
-static void ldax_first(FunFirstFuncDrv *ds,   real fac, const FunDensProp* dp);
-static void ldax_second(FunSecondFuncDrv *ds, real fac, const FunDensProp* dp);
-static void ldax_third(FunThirdFuncDrv *ds,   real fac, const FunDensProp* dp);
-static void ldax_fourth(FunFourthFuncDrv *ds, real fac, const FunDensProp* dp);
 static integer  ldagauss_read(const char* conf_line, real *hfweight);
 static integer  blyp_read(const char* conf_line, real *hfweight);
 static integer  b88x_read(const char* conf_line, real *hfweight);
-static integer  ldax_read(const char* conf_line, real *hfweight);
+static integer  cam_read(const char* conf_line, real *hfweight);
+static integer  camcx_read(const char* conf_line, real *hfweight);
 static integer  pbex_read(const char* conf_line, real *hfweight);
 static integer  revpbex_read(const char* conf_line, real *hfweight);
 static integer  rpbex_read(const char* conf_line, real *hfweight);
 static integer  mpbex_read(const char* conf_line, real *hfweight);
+static integer  ldax_read(const char* conf_line, real *hfweight);
 static integer  pw91x_read(const char* conf_line, real *hfweight);
 static integer  kt1x_read(const char* conf_line, real *hfweight);
 static integer  kt2x_read(const char* conf_line, real *hfweight);
@@ -149,10 +146,6 @@ static void gga_fourth(FunFourthFuncDrv *ds, real fac, const FunDensProp* dp);
     fun_false, (read), NULL, lda_energy, lda_first, lda_second, \
     lda_third, lda_fourth }
 
-#define LDAX_FUNCTIONAL(name,read) { (name), \
-    fun_false, (read), NULL, ldax_energy, ldax_first, ldax_second, \
-    ldax_third, ldax_fourth }
-
 #define GGA_FUNCTIONAL(name,read) { (name), \
     gga_isgga, (read), gga_report, gga_energy, gga_first, gga_second, \
     gga_third, gga_fourth }
@@ -168,7 +161,9 @@ Functional B3P86Functional      = GGA_FUNCTIONAL("B3P86",   b3p86_read);
 Functional B3P86GFunctional     = GGA_FUNCTIONAL("B3P86-G", b3p86g_read);
 Functional BLYPFunctional       = GGA_FUNCTIONAL("BLYP",    blyp_read);
 Functional B88X_Functional      = GGA_FUNCTIONAL("B88X",    b88x_read);
-Functional LDAX_Functional      = LDAX_FUNCTIONAL("LDAX",   ldax_read);
+Functional CAM_Functional       = GGA_FUNCTIONAL("CAMB3LYP",cam_read);
+Functional CAMCX_Functional     = GGA_FUNCTIONAL("CAMCOMPX",camcx_read);
+Functional LDAX_Functional      = GGA_FUNCTIONAL("LDAX",    ldax_read);
 Functional PBEX_Functional      = GGA_FUNCTIONAL("PBEX",    pbex_read);
 Functional RPBEX_Functional     = GGA_FUNCTIONAL("RPBEX",   rpbex_read);
 Functional REVPBEX_Functional   = GGA_FUNCTIONAL("REVPBEX", revpbex_read);
@@ -209,7 +204,7 @@ gga_isgga(void)
 
     FuncList* lst;
     for(lst=gga_fun_list; lst && !res; lst=lst->next) 
-        res |= lst->func->is_gga();
+	res |= lst->func->is_gga();
     return res;
 }
 static FuncList*
@@ -240,9 +235,17 @@ xalpha_read(const char* conf_line, real *hfweight)
     real weight;
     integer res = (sscanf(conf_line, "%lf", &weight)==1);
     if(res) 
-        gga_fun_list = add_functional(gga_fun_list, &SlaterFunctional, 
-                                      1.5*weight);
+	gga_fun_list = add_functional(gga_fun_list, &SlaterFunctional, 
+				      1.5*weight);
     return res;
+}
+
+/* Used for the admm correction to LDA */
+static integer
+ldax_read(const char* conf_line, real *hfweight)
+{
+    gga_fun_list = add_functional(gga_fun_list, &SlaterFunctional, *hfweight);
+    return 1;
 }
 
 static integer
@@ -286,42 +289,6 @@ lda_fourth(FunFourthFuncDrv *ds, real factor, const FunDensProp* dp)
 }
 
 static integer
-ldax_read(const char* conf_line, real *hfweight)
-{
-    return 1;
-}
-
-static real
-ldax_energy(const FunDensProp* dp)
-{
-    return SlaterFunctional.func(dp);
-}
-
-static void
-ldax_first(FunFirstFuncDrv *ds, real factor,  const FunDensProp* dp)
-{
-    SlaterFunctional.first(ds, factor, dp);
-}
-
-static void
-ldax_second(FunSecondFuncDrv *ds, real factor, const FunDensProp* dp)
-{
-    SlaterFunctional.second(ds, factor, dp);
-}
-
-static void
-ldax_third(FunThirdFuncDrv *ds, real factor, const FunDensProp* dp)
-{
-    SlaterFunctional.third(ds, factor, dp);
-}
-
-static void
-ldax_fourth(FunFourthFuncDrv *ds, real factor, const FunDensProp* dp)
-{
-    SlaterFunctional.fourth(ds, factor, dp);
-}
-
-static integer
 ldagauss_read(const char* conf_line, real *hfweight)
 {
     gga_fun_list = add_functional(gga_fun_list, &SlaterFunctional, 1.0);
@@ -343,6 +310,21 @@ b88x_read(const char* conf_line, real *hfweight)
 {
     gga_fun_list = add_functional(gga_fun_list, &SlaterFunctional, *hfweight);
     gga_fun_list = add_functional(gga_fun_list, &BeckeFunctional, *hfweight);
+    return 1;
+}
+
+static integer
+cam_read(const char* conf_line, real *hfweight)
+{
+    gga_fun_list = add_functional(gga_fun_list, &Camb3lypFunctional, 1.0);
+    *hfweight=1.0;
+    return 1;
+}
+
+static integer
+camcx_read(const char* conf_line, real *hfweight)
+{
+    gga_fun_list = add_functional(gga_fun_list, &CamcompxFunctional, *hfweight);
     return 1;
 }
 

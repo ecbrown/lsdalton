@@ -550,7 +550,9 @@ contains
              iterate = .false.
              write (lupri,*) ''
              write (lupri,*) 'Wannier SCF Converged'
-             write (lupri,*) 'Final HF energy', EHF,'  Final Lagrangian',L,'  Final orthpot contribution',EP
+             write (lupri,*) ' Final HF energy', EHF
+             write (lupri,*) ' Final Lagrangian',L
+             write (lupri,*) ' Final orthpot contribution',EP
              if (abs(EHF- EHFold)<=threshHF) then
                 write(lupri,*) 'HF energy converged'
                 write (*,*) 'Wannier SCF Converged !!!'
@@ -636,10 +638,12 @@ contains
     type(bravais_lattice), intent(in) :: blat
 
     type(lattice_domains_type) :: dom
-    integer :: i, j, layer, indx
+    integer :: i, j, layer, indx, cutoffs(3)
     type(matrix), pointer :: mat_pt
 
-    call lts_init(w_init_cmat, blat%dims, [nlayers, nlayers, nlayers], &
+    cutoffs = [nlayers, nlayers, nlayers]
+    
+    call lts_init(w_init_cmat, blat%dims, cutoffs, &
          & nbast, nbast, .true.)
     call ltdom_init(dom, blat%dims, nlayers)
 

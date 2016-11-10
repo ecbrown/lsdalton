@@ -1,0 +1,8 @@
+ATOMBASIS
+CN
+===
+Atomtypes=2  Generators=0 Bohr
+Charge=6 Atoms=1  Basis=3-21G PartialCharge=1.0 
+C      0  0   0.0
+Charge=7 Atoms=1  Basis=3-21G PartialCharge=-1.0
+N    0  0     2.0
