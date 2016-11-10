@@ -1035,6 +1035,10 @@ subroutine read_dft_input(config,lucmd,lupri)
               else
                 !If not default camb3lyp parameter values we change them here
                 call dftSetCamParam(config%integral%CAMalpha,config%integral%CAMbeta,config%integral%CAMmu)
+#ifdef VAR_MPI                
+                call ls_mpibcast(DFTSETCAM,infpar%master,MPI_COMM_LSDALTON)
+                call mpi_dftSetCamParam_master(config%integral%CAMalpha,config%integral%CAMbeta,config%integral%CAMmu)
+#endif
                 XCfunString = WORD
               endif
            ELSE
@@ -4452,4 +4456,26 @@ use typedef
   call ls_mpibcast(USEXCFUN,infpar%master,MPI_COMM_LSDALTON)
   call II_DFTaddFunc(WORD,hfweight,6)
 end subroutine lsmpi_addSlaveFunc
+
+SUBROUTINE mpi_dftSetCamParam_master(CAMalpha,CAMbeta,CAMmu)
+use infpar_module
+use lsmpi_mod
+use lsmpi_bcast
+real(realk),intent(IN) :: CAMalpha,CAMbeta,CAMmu
+call ls_mpibcast(CAMalpha,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
+END SUBROUTINE mpi_dftSetCamParam_master
+
+SUBROUTINE mpi_dftSetCamParam_slave()
+use infpar_module
+use lsmpi_mod
+use lsmpi_bcast
+real(realk) :: CAMalpha,CAMbeta,CAMmu
+call ls_mpibcast(CAMalpha,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
+call dftSetCamParam(CAMalpha,CAMbeta,CAMmu)
+END SUBROUTINE mpi_dftSetCamParam_slave
+
 #endif
