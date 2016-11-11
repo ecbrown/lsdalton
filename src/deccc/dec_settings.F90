@@ -1077,7 +1077,8 @@ contains
            read(input,*)DECinfo%lofex%overlap_thr
        case('.NTO_THR')
            read(input,*)DECinfo%lofex%nto_thr
-
+       case('.DEBUG')
+          DECinfo%lofex%debug = .true.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1924,6 +1925,7 @@ contains
     write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
     write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
     write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
+    write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
