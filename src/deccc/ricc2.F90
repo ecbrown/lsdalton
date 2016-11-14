@@ -2791,14 +2791,17 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   !
   !> 3-center integral array
   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), r2(:)
-  real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:),CoCCS(:,:),CvCCS(:,:),xvCCS(:,:),yoCCS(:,:)
+  real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:),CoCCS(:,:),CvCCS(:,:)
 
   ! Other stuff
-  real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
+  real(realk), pointer :: Lo(:,:), Lv(:,:)
   real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
   real(realk), pointer :: w1(:), r1tmp(:),Uo(:,:),Uv(:,:),tmp(:,:)
   real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
   integer(kind=long) :: w1size, w2size
+  real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
+       & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:)
+
 
   real(realk) :: facr, nrm3, nrm4
   integer :: aa, ii, iexc, bd, bdim, bsta,ix,ax
@@ -2819,13 +2822,11 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   nx = lsit%input%molecule%nbastAUX
   output = DECinfo%output
 
-  call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
-  call mem_alloc(ybo,nb,no,"ricc2 normal ybo")
+  call mem_alloc(Lo,nb,no,"ricc2 normal Lo")
+  call mem_alloc(Lv,nb,nv,"ricc2 normal Lv")
 
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
-  call mem_alloc(yoCCS,nb,no)
-  call mem_alloc(xvCCS,nb,nv)
   call mem_alloc(CoCCS,nb,no)
   call mem_alloc(CvCCS,nb,nv)
   call mem_alloc(R1CCS,nv,no)
@@ -2857,18 +2858,8 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      call dec_simple_dgemm(nv,no,nv,R1tmp,R1CCS,densv,'n','t')
      ! CCS occupied density matrix
      call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
-     do j=1,no
-        do i=1,no
-           write(DECinfo%output,*) 'denso1',i,j,denso(i,j)
-        end do
-     end do
-     do j=1,nv
-        do i=1,nv
-           write(DECinfo%output,*) 'densv1',i,j,densv(i,j)
-        end do
-     end do
 
-     ! Debug option - if this is commented back in, we get CIS(D)
+     ! Debug option - if this is commented back in, we get CIS(D) NTOs
 !!$     denso=0.0_realk
 !!$     densv=0.0_realk
 !!$     call dec_simple_basis_transform1(nb,no,Co,fock,denso)
@@ -2886,8 +2877,6 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! Transform occ and virt MOs to CCS-NTO basis
      call dec_simple_dgemm(nb,no,no,Co,Uo,CoCCS,'n','n')
      call dec_simple_dgemm(nb,nv,nv,Cv,Uv,CvCCS,'n','n')
-     xvCCS = CvCCS
-     yoCCS = CoCCS
 
      ! Transform R1 singles vector to CCS-NTO basis
      call mem_alloc(tmp,nv,no)
@@ -2898,6 +2887,10 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      call mem_dealloc(Uv)
      nullify(R1tmp)
 
+     ! Calculate R1-transformed transformation matrices in CCS-NTO basis
+     ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
+     ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
+    call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,Lv,Lo)
 
      ! Diagonal occ-occ and virt-virt Fock matrix elements in CCS-NTO basis
      call mem_alloc(foo_tmp,no,no)
@@ -2956,183 +2949,10 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      call mem_dealloc(eivalv)
 
 
-     ! get Bov and Bvo integrals
-     ! -------------------------
-!KKHERE
-     call get_ricc2_integrals(nx,nb,no,nv,CoCCS,yoCCS,CvCCS,xvCCS,Bvo,Bov,lsit)
-     call mem_dealloc(Bov)
+     ! Get integrals(see notation in get_riccs2_integrals)
+     call get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
+          & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
 
-     ! Get b1 transformation matrices
-     ! ------------------------------
-     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,xbv,ybo)
-     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yoCCS,Bbar2_vo,xvCCS,ybo,lsit)
-
-     ! Batch over occupied index I
-     ! ===========================
-     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
-     call mem_alloc(r2,w2size,"ricc2 normal r2")
-     call mem_alloc(w1,w1size,"ricc2 normal w1")
-
-     nrm4 = 0.0_realk
-     nbat=(no-1)/bdim + 1 ! number of batches
-     bd = bdim ! batch dimension
-     bsta = 1  ! starting index in full space
-     BatchI1: do ibat=1,nbat
-
-        if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
-
-        ! get right excitation doubles amplitudes
-        ! --------------------------------------
-        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
-             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
-
-        ! The half factor on the doubles part is there to be consistent
-        ! with the response equations in which the doubles R2 are also
-        ! contracted with a factor half
-        nrm4 = nrm4 + 0.5_realk*ddot(nv*bd*nv*no,r2,1,r2,1)
-
-        bsta = bsta + bd ! starting index for next iteration
-
-     end do BatchI1
-
-
-     ! normalize excitation vectors
-     ! ----------------------------
-     nrm3=ddot(nv*no,R1CCS,1,R1CCS,1)
-
-     ! scaling for right vectors to satisfy:  R^T R = 1
-     facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
-     do i=1,no
-        do a=1,nv
-           R1CCS(a,i) = facr*R1CCS(a,i)
-        end do
-     end do
-!     call tensor_scale(r1(iexc), facr)
-     call mem_dealloc(Bbar1_vo)
-     call mem_dealloc(Bbar2_vo)
-
-     ! Virtual density matrix after scaling
-     densv=0.0_realk
-     do a=1,nv
-        do b=1,nv
-           do i=1,no
-              densv(a,b) = densv(a,b) + r1ccs(a,i)*r1ccs(b,i)
-           end do
-        end do
-     end do
-
-     ! Occupied density matrix after scaling
-     denso=0.0_realk
-     do i=1,no
-        do j=1,no
-           do a=1,nv
-              denso(i,j) = denso(i,j) + r1ccs(a,i)*r1ccs(a,j)
-           end do
-        end do
-     end do
-
-     ! Get b1 transformation matrices
-     ! ------------------------------
-     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,xbv,ybo)
-
-     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yoCCS,Bbar2_vo,xvCCS,ybo,lsit)
-
-
-     ! get density matrices (virtual part => batch over occupied orbs)
-     ! ---------------------------------------------------------------
-     nbat=(no-1)/bdim + 1 ! number of batches
-     bd = bdim ! batch dimension
-     bsta = 1  ! starting index in full space
-     BatchI2: do ibat=1,nbat
-
-        if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
-
-        ! get right excitation doubles amplitudes
-        ! --------------------------------------
-        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
-             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
-
-        ! get doubles contributions to density matrices
-        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2,ix) &
-        !$OMP SHARED(nv,no,bd,bsta,r2,densv,bdim,noRED,nvRED,ibat) 
-        !$OMP DO
-        do a=1,nv
-           do b=1,nv
-              do i=1,bd
-                 ! ix is the actual i-index in the full occupied orbital list
-                 ix=ibat*(bdim-1)+i
-
-                 ! Only include the last noRED occupied orbitals
-                 IncludeI: if(ix .ge. no-noRED+1) then
-                    do j=no-noRED+1,no  ! only include the last noRED occ orbitals
-                       do c=nv-nvRED+1,nv ! only include the last nvRED virt orbitals
-                          pos1 = a + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
-                          pos2 = b + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
-                          densv(a,b) = densv(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
-                       end do
-                    end do
-                 end if IncludeI
-
-              end do
-           end do
-        end do
-        !$OMP END DO
-        !$OMP END PARALLEL
-
-        bsta = bsta + bd ! starting index for next iteration
-
-     end do BatchI2
-
-
-     call mem_dealloc(r2)
-     call mem_dealloc(w1)
-     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,7)
-     call mem_alloc(r2,w2size,"ricc2 normal r2")
-     call mem_alloc(w1,w1size,"ricc2 normal w1")
-     ! get density matrices (occupied part => batch over virtual orbs)
-     ! ---------------------------------------------------------------
-     nbat=(nv-1)/bdim + 1 ! number of batches
-     bd = bdim ! batch dimension
-     bsta = 1  ! starting index in full space
-     BatchA: do abat=1,nbat
-
-        if (abat==nbat) bd = nv - bdim*(nbat-1) ! dimenstion of last batch
-
-        ! get right excitation doubles amplitudes
-        ! ---------------------------------------
-        call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
-             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
-
-        ! get doubles contributions to density matrices
-        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2,ax) &
-        !$OMP SHARED(nv,no,bd,bsta,r2,denso,bdim,noRED,nvRED,abat)
-        !$OMP DO
-        do i=1,no
-           do j=1,no
-              do a=1,bd
-                 ! ax is the actual a-index in the full virtual orbital list
-                 ax=abat*(bdim-1)+a
-
-                 ! Only include the last nvRED virtual orbitals
-                 IncludeA: if(ax .ge. nv-nvRED+1) then
-                    do b=nv-nvRED+1,nv ! only include the last nvRED virt orbitals
-                       do k=no-noRED+1,no  ! only include the last noRED occ orbitals
-                          pos1 = a + (i-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
-                          pos2 = a + (j-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
-                          denso(i,j) = denso(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
-                       end do
-                    end do
-                 end if IncludeA
-
-              end do
-           end do
-        end do
-        !$OMP END DO
-        !$OMP END PARALLEL
-
-        bsta = bsta + bd ! starting index for next iteration
-
-     end do BatchA
 
 
      ! get and store NTOs to disk
@@ -3141,23 +2961,16 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! deallocate transformed integrals
      ! --------------------------------
-     call mem_dealloc(Bbar1_vo)
-     call mem_dealloc(Bbar2_vo)
-     call mem_dealloc(w1)
-     call mem_dealloc(r2)
-     call mem_dealloc(Bvo)
+     call mem_dealloc(LfCr)
+     call mem_dealloc(CfLr)
+     call mem_dealloc(CfCr)
+     call mem_dealloc(LrCf)
+     call mem_dealloc(CrLf)
+     call mem_dealloc(CrCf)
 
   end do freq_loop
 
 
-
-
-  ! transform quantities back to the local basis
-  ! --------------------------------------------
-!!$     call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
-!!$     do iexc=1,nexc
-!!$        call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.false.)
-!!$     end do
 
   ! free everything
   ! ---------------
@@ -3165,12 +2978,10 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   call mem_dealloc(densv)
   call mem_dealloc(eocc)
   call mem_dealloc(evir)
-  call mem_dealloc(ybo)
-  call mem_dealloc(xbv)
+  call mem_dealloc(Lo)
+  call mem_dealloc(Lv)
   call mem_dealloc(CoCCS)
   call mem_dealloc(CvCCS)
-  call mem_dealloc(xvCCS)
-  call mem_dealloc(yoCCS)
   call mem_dealloc(R1CCS)
 
 end subroutine riccs2_nto_and_dens
@@ -3525,7 +3336,7 @@ subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
    ! integral batch stuff
    type(batchtoorb), pointer :: batch2orb(:)
    integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
-   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim
+   integer :: real_max_dim, nbat, output, bsta, bend, ibat, bdim,job
    character :: intspec(5)
    type(DECscreenItem) :: screen_rhs
    logical :: do_screen_batch, fullRHS
@@ -3566,11 +3377,12 @@ subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
 
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
-   call get_beta_loop_batch_info(2,nx,no,nv,nb,w1size,w2size,real_max_dim, &
+   job=10
+   call get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
         & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit,&
         & noRED=noRED,nvRED=nvRED)
-   w1size = max(nx*bdim*nb,nx*nv*noRED)
-   w2size = max(nx*bdim*noRED,nx*bdim*nvRED)
+   w1size = max(nx*real_max_dim*nb,nx*nv*noRED)
+   w2size = max(nx*real_max_dim*noRED,nx*real_max_dim*nvRED)
    w3size = w2size
 
    call mem_alloc(w1,w1size,"RICC2 int w1")
