@@ -354,7 +354,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       ENDIF
       !In the case that noccEOS*noccEOS*nLaplace > nocc*nocc 
       !the laplace is not an advantage and we deactivate Laplace
-      IF(noccEOS*noccEOS*nLaplace .GT. nocc*nocc)THEN
+      IF(noccEOS*noccEOS*nLaplace .LT. nocc*nocc)THEN
          PerformLaplace = .TRUE.
       ELSE
          IF(DECinfo%RIMP2_ForceLaplace)THEN
