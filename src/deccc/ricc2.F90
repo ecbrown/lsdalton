@@ -5582,7 +5582,7 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED)
       w1size = max(nx*bdim*nb,nx*nv*noRED)
       w2size = max(nx*bdim*noRED,nx*bdim*nvRED)
       ! There is also a w3 of the same size as w2 so we multiply by 2
-      imem = w1 + 2*w2size
+      imem = w1size + 2*w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
