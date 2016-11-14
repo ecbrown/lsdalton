@@ -2869,6 +2869,17 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! Transforming to CCS-NTO basis
      ! -----------------------------
 
+     ! Density matrices
+     denso=0.0_realk
+     densv=0.0_realk
+     do i=1,no
+        denso(i,i) = eivalo(i)
+     end do
+     do i=1,nv
+        densv(i,i) = eivalv(i)
+     end do
+
+
      ! Transform occ and virt MOs to CCS-NTO basis
      call dec_simple_dgemm(nb,no,no,Co,Uo,CoCCS,'n','n')
      call dec_simple_dgemm(nb,nv,nv,Cv,Uv,CvCCS,'n','n')
@@ -5571,7 +5582,7 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED)
       w1size = max(nx*bdim*nb,nx*nv*noRED)
       w2size = max(nx*bdim*noRED,nx*bdim*nvRED)
       ! There is also a w3 of the same size as w2 so we multiply by 2
-      w2size = 2*w2size
+      imem = w1 + 2*w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
