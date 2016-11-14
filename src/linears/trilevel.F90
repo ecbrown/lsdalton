@@ -544,7 +544,7 @@ integer       :: ang, charge
  case(3); occ(1:ElementTable(charge)%nocc_f)=&
       & ElementTable(charge)%occ_f(1:ElementTable(charge)%nocc_f);
  case default
-    call lsquit('unknwon case in trilevel_set_occ',-1)
+    !do nothing g functions are not occupied in any system
  end select
 end subroutine trilevel_set_occ
 
