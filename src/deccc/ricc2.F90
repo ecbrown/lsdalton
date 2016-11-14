@@ -2382,7 +2382,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   integer :: ibat, nbat, bmax, nx, output,abat
   logical :: bg, local
   real(realk), external :: ddot
-  integer :: pos1, pos2, i,j,k,a,b,c,noEFF,nvEFF
+  integer :: pos1, pos2, i,j,k,a,b,c,noRED,nvRED
 
   ! Timings
   real(realk) :: dtw, ttot
@@ -2507,32 +2507,32 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! Number of occupied/virtual orbitals to include in summation for doubles contribution 
      ! to density matrix
-     noEFF=0
+     noRED=0
      do i=1,no
         if(eivalo(i) > DECinfo%lofex%list_thres) then
-           noEFF=noEFF+1
+           noRED=noRED+1
         end if
      end do
-     if(noEFF==0) then
-        write(DECinfo%output,*) 'WARNING noEFF for CCS2-NTOs is zero - setting it to 1!'
-        noEFF=1
+     if(noRED==0) then
+        write(DECinfo%output,*) 'WARNING noRED for CCS2-NTOs is zero - setting it to 1!'
+        noRED=1
      end if
 
-     nvEFF=0
+     nvRED=0
      do i=1,nv
         if(eivalv(i) > DECinfo%lofex%list_thres) then
-           nvEFF=nvEFF+1
+           nvRED=nvRED+1
         end if
      end do
-     if(nvEFF==0) then
-        write(DECinfo%output,*) 'WARNING nvEFF for CCS2-NTOs is zero - setting it to 1!'
-        nvEFF=1
+     if(nvRED==0) then
+        write(DECinfo%output,*) 'WARNING nvRED for CCS2-NTOs is zero - setting it to 1!'
+        nvRED=1
      end if
-     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noEFF,nvEFF
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noRED,nvRED
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (V^2 O)red + V / O ', &
-          & nvEFF*nvEFF*noEFF+nv, no
+          & nvRED*nvRED*noRED+nv, no
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (O^2 V)red + O / V ', &
-          & noEFF*noEFF*nvEFF+no, nv
+          & noRED*noRED*nvRED+no, nv
 
      do i=1,no
         write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS: state,eivalo idx/val',iexc,i,eivalo(i)
@@ -2642,7 +2642,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
         ! get doubles contributions to density matrices
         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2,ix) &
-        !$OMP SHARED(nv,no,bd,bsta,r2,densv,bdim,noEFF,nvEFF,ibat) 
+        !$OMP SHARED(nv,no,bd,bsta,r2,densv,bdim,noRED,nvRED,ibat) 
         !$OMP DO
         do a=1,nv
            do b=1,nv
@@ -2650,10 +2650,10 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
                  ! ix is the actual i-index in the full occupied orbital list
                  ix=ibat*(bdim-1)+i
 
-                 ! Only include the last noEFF occupied orbitals
-                 IncludeI: if(ix .ge. no-noEFF+1) then
-                    do j=no-noEFF+1,no  ! only include the last noEFF occ orbitals
-                       do c=nv-nvEFF+1,nv ! only include the last nvEFF virt orbitals
+                 ! Only include the last noRED occupied orbitals
+                 IncludeI: if(ix .ge. no-noRED+1) then
+                    do j=no-noRED+1,no  ! only include the last noRED occ orbitals
+                       do c=nv-nvRED+1,nv ! only include the last nvRED virt orbitals
                           pos1 = a + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
                           pos2 = b + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
                           densv(a,b) = densv(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
@@ -2693,7 +2693,7 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
         ! get doubles contributions to density matrices
         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2,ax) &
-        !$OMP SHARED(nv,no,bd,bsta,r2,denso,bdim,noEFF,nvEFF,abat)
+        !$OMP SHARED(nv,no,bd,bsta,r2,denso,bdim,noRED,nvRED,abat)
         !$OMP DO
         do i=1,no
            do j=1,no
@@ -2701,10 +2701,10 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
                  ! ax is the actual a-index in the full virtual orbital list
                  ax=abat*(bdim-1)+a
 
-                 ! Only include the last nvEFF virtual orbitals
-                 IncludeA: if(ax .ge. nv-nvEFF+1) then
-                    do b=nv-nvEFF+1,nv ! only include the last nvEFF virt orbitals
-                       do k=no-noEFF+1,no  ! only include the last noEFF occ orbitals
+                 ! Only include the last nvRED virtual orbitals
+                 IncludeA: if(ax .ge. nv-nvRED+1) then
+                    do b=nv-nvRED+1,nv ! only include the last nvRED virt orbitals
+                       do k=no-noRED+1,no  ! only include the last noRED occ orbitals
                           pos1 = a + (i-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
                           pos2 = a + (j-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
                           denso(i,j) = denso(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
@@ -2805,7 +2805,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   integer :: ibat, nbat, bmax, nx, output,abat
   logical :: bg, local
   real(realk), external :: ddot
-  integer :: pos1, pos2, i,j,k,a,b,c,noEFF,nvEFF
+  integer :: pos1, pos2, i,j,k,a,b,c,noRED,nvRED
 
   ! Timings
   real(realk) :: dtw, ttot
@@ -2841,46 +2841,34 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! Tranform to CCS-NTO basis
      ! *************************
 
-     ! CCS occ and virt density matrices
+     ! CCS singles vector
      r1tmp => r1(iexc)%p%p
+     ! Make copy of R1 
+     pos1=0
+     do i=1,no
+        do a=1,nv
+           pos1=pos1+1
+           R1CCS(a,i) = r1tmp(pos1)
+        end do
+     end do
      denso = 0.0_realk
      densv = 0.0_realk
-
-     ! Virtual density matrix
-     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,pos1,pos2) &
-     !$OMP SHARED(nv,no,r1tmp,densv)
-     !$OMP DO
-     do a=1,nv
-        do b=1,nv
-           do i=1,no
-              pos1 = a + (i - 1)*nv
-              pos2 = b + (i - 1)*nv
-              densv(a,b) = densv(a,b) + r1tmp(pos1)*r1tmp(pos2)
-           end do
+     ! CCS virtual density matrix
+     call dec_simple_dgemm(nv,no,nv,R1tmp,R1CCS,densv,'n','t')
+     ! CCS occupied density matrix
+     call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
+     do j=1,no
+        do i=1,no
+           write(DECinfo%output,*) 'denso1',i,j,denso(i,j)
         end do
      end do
-     !$OMP END DO
-     !$OMP END PARALLEL
-
-
-     ! Occupied density matrix
-     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,i,j,pos1,pos2) &
-     !$OMP SHARED(nv,no,r1tmp,denso)
-     !$OMP DO
-     do i=1,no
-        do j=1,no
-           do a=1,nv
-              pos1 = a + (i-1)*nv
-              pos2 = a + (j-1)*nv
-              denso(i,j) = denso(i,j) + r1tmp(pos1)*r1tmp(pos2)
-           end do
+     do j=1,nv
+        do i=1,nv
+           write(DECinfo%output,*) 'densv1',i,j,densv(i,j)
         end do
      end do
-     !$OMP END DO
-     !$OMP END PARALLEL
 
-
-     ! HACK TO MAKE THIS IDENTICAL TO CIS(D)
+     ! Debug option - if this is commented back in, we get CIS(D)
 !!$     denso=0.0_realk
 !!$     densv=0.0_realk
 !!$     call dec_simple_basis_transform1(nb,no,Co,fock,denso)
@@ -2930,38 +2918,38 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! Number of occupied/virtual orbitals to include in summation for doubles contribution 
      ! to density matrix
-     noEFF=0
+     noRED=0
      do i=1,no
         if(eivalo(i) > DECinfo%lofex%list_thres) then
-           noEFF=noEFF+1
+           noRED=noRED+1
         end if
      end do
-     if(noEFF==0) then
-        write(DECinfo%output,*) 'WARNING noEFF for CCS2-NTOs is zero - setting it to 1!'
-        noEFF=1
+     if(noRED==0) then
+        write(DECinfo%output,*) 'WARNING noRED for CCS2-NTOs is zero - setting it to 1!'
+        noRED=1
      end if
 
-     nvEFF=0
+     nvRED=0
      do i=1,nv
         if(eivalv(i) > DECinfo%lofex%list_thres) then
-           nvEFF=nvEFF+1
+           nvRED=nvRED+1
         end if
      end do
-     if(nvEFF==0) then
-        write(DECinfo%output,*) 'WARNING nvEFF for CCS2-NTOs is zero - setting it to 1!'
-        nvEFF=1
+     if(nvRED==0) then
+        write(DECinfo%output,*) 'WARNING nvRED for CCS2-NTOs is zero - setting it to 1!'
+        nvRED=1
      end if
-     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noEFF,nvEFF
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noRED,nvRED
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (V^2 O)red + V / O ', &
-          & nvEFF*nvEFF*noEFF+nv, no
+          & nvRED*nvRED*noRED+nv, no
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (O^2 V)red + O / V ', &
-          & noEFF*noEFF*nvEFF+no, nv
+          & noRED*noRED*nvRED+no, nv
 
      do i=1,no
-        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS: state,eivalo idx/val',iexc,i,eivalo(i)
+        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx,valocc',iexc,i,eivalo(i)
      end do
      do i=1,nv
-        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS: state,eivalv idx/val',iexc,i,eivalv(i)
+        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx,valvir',iexc,i,eivalv(i)
      end do
 
      call mem_dealloc(eivalo)
@@ -2970,6 +2958,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! get Bov and Bvo integrals
      ! -------------------------
+!KKHERE
      call get_ricc2_integrals(nx,nb,no,nv,CoCCS,yoCCS,CvCCS,xvCCS,Bvo,Bov,lsit)
      call mem_dealloc(Bov)
 
@@ -3065,7 +3054,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
         ! get doubles contributions to density matrices
         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2,ix) &
-        !$OMP SHARED(nv,no,bd,bsta,r2,densv,bdim,noEFF,nvEFF,ibat) 
+        !$OMP SHARED(nv,no,bd,bsta,r2,densv,bdim,noRED,nvRED,ibat) 
         !$OMP DO
         do a=1,nv
            do b=1,nv
@@ -3073,10 +3062,10 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
                  ! ix is the actual i-index in the full occupied orbital list
                  ix=ibat*(bdim-1)+i
 
-                 ! Only include the last noEFF occupied orbitals
-                 IncludeI: if(ix .ge. no-noEFF+1) then
-                    do j=no-noEFF+1,no  ! only include the last noEFF occ orbitals
-                       do c=nv-nvEFF+1,nv ! only include the last nvEFF virt orbitals
+                 ! Only include the last noRED occupied orbitals
+                 IncludeI: if(ix .ge. no-noRED+1) then
+                    do j=no-noRED+1,no  ! only include the last noRED occ orbitals
+                       do c=nv-nvRED+1,nv ! only include the last nvRED virt orbitals
                           pos1 = a + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
                           pos2 = b + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
                           densv(a,b) = densv(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
@@ -3116,7 +3105,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
         ! get doubles contributions to density matrices
         !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2,ax) &
-        !$OMP SHARED(nv,no,bd,bsta,r2,denso,bdim,noEFF,nvEFF,abat)
+        !$OMP SHARED(nv,no,bd,bsta,r2,denso,bdim,noRED,nvRED,abat)
         !$OMP DO
         do i=1,no
            do j=1,no
@@ -3124,10 +3113,10 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
                  ! ax is the actual a-index in the full virtual orbital list
                  ax=abat*(bdim-1)+a
 
-                 ! Only include the last nvEFF virtual orbitals
-                 IncludeA: if(ax .ge. nv-nvEFF+1) then
-                    do b=nv-nvEFF+1,nv ! only include the last nvEFF virt orbitals
-                       do k=no-noEFF+1,no  ! only include the last noEFF occ orbitals
+                 ! Only include the last nvRED virtual orbitals
+                 IncludeA: if(ax .ge. nv-nvRED+1) then
+                    do b=nv-nvRED+1,nv ! only include the last nvRED virt orbitals
+                       do k=no-noRED+1,no  ! only include the last noRED occ orbitals
                           pos1 = a + (i-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
                           pos2 = a + (j-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
                           denso(i,j) = denso(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
@@ -3484,6 +3473,268 @@ subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
    end if
 
 end subroutine get_ricc2_integrals
+
+
+
+!> \brief  Wrapper to three center integral routine for getting 3-center integrals needed for
+!>         generating RICCS2 NTOs.
+!          Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
+!          All Bpq quantities are allocated during this routine and needs to be deallocated outside. 
+!
+! Notation: 
+!
+! C: transformation matrices Co   and   Cv (MO coefficients)
+! L: transformation matrices: Lo = - Co R1^T    and    Lv = Cv R1
+! where R1 (dimension virt,occ) is the CCS singles vector
+! f: Means that the indec uses the full occ or virt orbital space.
+! r: Means that the index uses the reduced occ or virt orbital space.
+! The auxiliary index is always full and the order is always (auxiliary,virtual,occ)
+!
+! Example:
+! LfCr =(full auxiliary,full virtual index transformed with Lv,reduced occ index transformed with Co)
+!
+! We calculate the following integrals:
+! LfCr, CfLr, CfCr
+! LrCf, CrLf, CrCf
+!
+! For the reduced spaces it is assumed that the important orbital indices are at the END of
+! the coefficient matrices, e.g. the last noRED columns of Co define the reduced occupied space.
+!
+!> \author Kasper Kristensen
+!> \date   November 2016
+subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
+     & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
+   implicit none
+
+   !> dimensions (auxiliary,AO basis,full occ,full virt,reduced occ, reduced virt)
+   integer, intent(in) :: nx, nb, no, nv, noRED, nvRED
+   !> transformation matrices as defined above
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv), Lo(nb,no), Lv(nb,nv)
+   !> 3-center MO integrals
+   real(realk), pointer, intent(inout) :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
+        & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:)
+   integer(kind=long) :: w1size, w2size,w3size
+   integer :: os,vs
+   real(realk), pointer :: LfCrP(:,:,:), CfLrP(:,:,:), CfCrP(:,:,:), &
+        & LrCfP(:,:,:), CrLfP(:,:,:), CrCfP(:,:,:)
+
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim
+   character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+   output = DECinfo%output
+
+   ! Start indices for reduced occ and virt spaces
+   os=no-noRED+1
+   vs=nv-nvRED+1
+
+   ! Allocate memory for integrals to be updated during the loop:
+   ! LfCr, CfLr, CfCr, LrCf, CrLf, CrCf
+   ! After the loop the auxiliary index is transformed with VPQ^{-1/2}
+   ! and in some cases also a final reordering is necessary.
+   ! Thus, these integrals are precursors for the final output integrals and get
+   ! a "P" at the end of their name.
+   call mem_alloc(LfCrP,nx,nv,noRED,"RICC2 int LfCrP")
+   LfCrP=0.0_realk
+   call mem_alloc(CfLrP,nx,nv,noRED,"RICC2 int CfLrP")
+   CfLrP=0.0_realk
+   call mem_alloc(CfCrP,nx,nv,noRED,"RICC2 int CfCrP")
+   CfCrP=0.0_realk
+   call mem_alloc(LrCfP,nx,nvRED,no,"RICC2 int LrCfP")
+   LrCfP=0.0_realk
+   call mem_alloc(CrLfP,nx,nvRED,no,"RICC2 int CrLfP")
+   CrLfP=0.0_realk
+   call mem_alloc(CrCfP,nx,nvRED,no,"RICC2 int CrCfP")
+   CrCfP=0.0_realk
+
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   call get_beta_loop_batch_info(2,nx,no,nv,nb,w1size,w2size,real_max_dim, &
+        & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit,&
+        & noRED=noRED,nvRED=nvRED)
+   w1size = max(nx*bdim*nb,nx*nv*noRED)
+   w2size = max(nx*bdim*noRED,nx*bdim*nvRED)
+   w3size = w2size
+
+   call mem_alloc(w1,w1size,"RICC2 int w1")
+   call mem_alloc(w2,w2size,"RICC2 int w2")
+   call mem_alloc(w3,w3size,"RICC2 int w3")
+
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+   
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat=1,nbat  
+      bdim = batchdim(ibat)                  ! Dimension of beta batch
+      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
+      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
+
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! Notation: 
+      ! ~ means reduced index
+      ! - means transformation with L instead of C
+
+      ! Integrals with reduced occupied index
+      ! *************************************
+
+      ! w2[Q;beta,~i] <= w1[Q;beta,alpha] Co[alpha,~i]
+      call dgemm('n','n',nx*bdim,noRED,nb,1.0_realk,w1,nx*bdim,Co(1,os),nb,0.0_realk,w2,nx*bdim)
+
+      ! w3[Q,~i,beta] <= w2[Q,beta,~i] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,noRED,[1,3,2],0.0_realk,w3)
+
+      ! Note that the first/second label in the notation for the integrals (CfCrP and LfCrP)
+      ! is always the virtual/occupied index, although
+      ! the elements are stored in a different order here. Update:
+      ! CfCrP[Q,~i,a] <= w3[Q,~i,beta] Cv[beta,a]
+      call dgemm('n','n',nx*noRED,nv,bdim,1.0_realk,w3,nx*noRED,Cv(bsta,1),nb,1.0_realk,CfCrP,nx*noRED)
+
+      ! LfCrP[Q,~i,-a] <= w3[Q,~i,beta] Lv[beta,-a]
+      call dgemm('n','n',nx*noRED,nv,bdim,1.0_realk,w3,nx*noRED,Lv(bsta,1),nb,1.0_realk,LfCrP,nx*noRED)
+
+      ! w2[Q;beta,~-i] <= w1[Q;beta,alpha] Lo[alpha,~-i]
+      call dgemm('n','n',nx*bdim,noRED,nb,1.0_realk,w1,nx*bdim,Lo(1,os),nb,0.0_realk,w2,nx*bdim)
+
+      ! w3[Q,~-i,beta] <= w2[Q,beta,~-i] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,noRED,[1,3,2],0.0_realk,w3)
+
+      ! Note that the first/second label in the notation for the integrals CfLrP
+      ! is always the virtual/occupied index, although
+      ! the elements are stored in a different order here. Update:
+      ! CfLrP[Q,~-i,a] <= w3[Q,~-i,beta] Cv[beta,a]
+      call dgemm('n','n',nx*noRED,nv,bdim,1.0_realk,w3,nx*noRED,Cv(bsta,1),nb,1.0_realk,CfLrP,nx*noRED)
+
+
+
+      ! Integrals with reduced virtual index
+      ! ************************************
+
+      ! w2[Q;beta,~a] <= w1[Q;beta,alpha] Cv[alpha,~a]
+      call dgemm('n','n',nx*bdim,nvRED,nb,1.0_realk,w1,nx*bdim,Cv(1,vs),nb,0.0_realk,w2,nx*bdim)
+
+      ! w3[Q,~a,beta] <= w2[Q,beta,~a] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,nvRED,[1,3,2],0.0_realk,w3)
+
+      ! CrCfP[Q,~a,i] <= w3[Q,~a,beta] Co[beta,i]
+      call dgemm('n','n',nx*nvRED,no,bdim,1.0_realk,w3,nx*nvRED,Co(bsta,1),nb,1.0_realk,CrCfP,nx*nvRED)
+
+      ! CrLfP[Q,~a,-i] <= w3[Q,~a,beta] Lo[beta,-i]
+      call dgemm('n','n',nx*nvRED,no,bdim,1.0_realk,w3,nx*nvRED,Lo(bsta,1),nb,1.0_realk,CrLfP,nx*nvRED)
+
+      ! w2[Q;beta,~-a] <= w1[Q;beta,alpha] Lv[alpha,~-a]
+      call dgemm('n','n',nx*bdim,nvRED,nb,1.0_realk,w1,nx*bdim,Lv(1,vs),nb,0.0_realk,w2,nx*bdim)
+
+      ! w3[Q,~-a,beta] <= w2[Q,beta,~-a] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,nvRED,[1,3,2],0.0_realk,w3)
+
+      ! LrCfP[Q,~-a,i] <= w3[Q,~-a,beta] Co[beta,i]
+      call dgemm('n','n',nx*nvRED,no,bdim,1.0_realk,w3,nx*nvRED,Co(bsta,1),nb,1.0_realk,LrCfP,nx*nvRED)
+
+
+   end do batch_beta
+
+   ! Done with w2 and w3 working arrays
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+
+
+
+   ! Transform integrals with (P|Q)^(-1/2)
+   ! *************************************
+
+   ! Calculate VPQ^{-1/2} = (P|Q)^(-1/2)
+   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
+
+   ! Remember to also reorder integrals which currently have occ index before virt index
+   ! (the ones with full virtual and reduced occ index)
+
+   ! w1[Q,a,~i]  <= CfCrP[Q,~i,a]
+   call array_reorder_3d(1.0_realk,CfCrP,nx,noRED,nv,[1,3,2],0.0_realk,w1)
+   call mem_dealloc(CfCrP)
+   call mem_alloc(CfCr,nx,nv,noRED,"RICC2 int CfCr")
+
+   ! CfCr[P,a,~i] <= VPQ^{-1/2} w1[Q,a,~i]
+   call dgemm('n','n',nx,nv*noRED,nx,1.0_realk,VPQ,nx,w1,nx,0.0_realk,CfCr,nx)   
+
+   ! w1[Q,a,~-i]  <= LfCrP[Q,~-i,a]
+   call array_reorder_3d(1.0_realk,LfCrP,nx,noRED,nv,[1,3,2],0.0_realk,w1)
+   call mem_dealloc(LfCrP)
+   call mem_alloc(LfCr,nx,nv,noRED,"RICC2 int LfCr")
+
+   ! LfCr[P,a,~-i] <= VPQ^{-1/2} w1[Q,a,~-i]
+   call dgemm('n','n',nx,nv*noRED,nx,1.0_realk,VPQ,nx,w1,nx,0.0_realk,LfCr,nx)   
+
+   ! w1[Q,a,~-i]  <= CfLrP[Q,~-i,a]
+   call array_reorder_3d(1.0_realk,CfLrP,nx,noRED,nv,[1,3,2],0.0_realk,w1)
+   call mem_dealloc(CfLrP)
+   call mem_alloc(CfLr,nx,nv,noRED,"RICC2 int CfLr")
+
+   ! CfLr[P,a,~-i] <= VPQ^{-1/2} w1[Q,a,~-i]
+   call dgemm('n','n',nx,nv*noRED,nx,1.0_realk,VPQ,nx,w1,nx,0.0_realk,CfLr,nx)   
+
+
+   ! Not necessary to reorder integrals with reduced virtual and full occ indices
+   ! so we're done with working array w1
+   call mem_dealloc(w1)
+
+   ! CrCf[P,~a,i] <= VPQ^{-1/2} CrCfP[Q,~a,i]
+   call mem_alloc(CrCf,nx,nvRED,no,"RICC2 int CrCf")
+   call dgemm('n','n',nx,nvRED*no,nx,1.0_realk,VPQ,nx,CrCfP,nx,0.0_realk,CrCf,nx)   
+   call mem_dealloc(CrCfP)
+
+   ! CrLf[P,~a,-i] <= VPQ^{-1/2} CrLfP[Q,~a,-i]
+   call mem_alloc(CrLf,nx,nvRED,no,"RICC2 int CrLf")
+   call dgemm('n','n',nx,nvRED*no,nx,1.0_realk,VPQ,nx,CrLfP,nx,0.0_realk,CrLf,nx)   
+   call mem_dealloc(CrLfP)
+
+   ! LrCf[P,~-a,i] <= VPQ^{-1/2} LrCfP[Q,~-a,i]
+   call mem_alloc(LrCf,nx,nvRED,no,"RICC2 int LrCf")
+   call dgemm('n','n',nx,nvRED*no,nx,1.0_realk,VPQ,nx,LrCfP,nx,0.0_realk,LrCf,nx)   
+   call mem_dealloc(LrCfP)
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+   call mem_dealloc(VPQ)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do ibat=1,nbat
+      call mem_dealloc(batch2orb(ibat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+
+ end subroutine get_riccs2_integrals
+
 
 
 !> \brief  Get 3-center integrals with b1 transformation for right transfo
@@ -5187,7 +5438,7 @@ end subroutine get_G_term_RHS_mult
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
 subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
-      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit,noRED,nvRED)
 
    implicit none
 
@@ -5211,6 +5462,8 @@ subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, 
    character, intent(in) :: intspec(5)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> Reduced number of occupied and virtual orbitals (needed for CCS2-NTO integrals)
+   integer,intent(in),optional :: noRED,nvRED
 
    integer :: output, est_max_dim, iCenter
    real(realk) :: factor, free_mem, mem
@@ -5221,7 +5474,14 @@ subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, 
    fullRHS = .false.
    call get_currently_available_memory(free_mem)
    call determine_maxBatchOrbitalsize(output,lsit%Setting,est_max_dim,intspec(2))
-   call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
+   if(job==10) then
+      if( (.not. present(noRED)) .or. (.not. present(nvRED)) ) then
+         call lsquit('get_beta_loop_batch_info: noRED and nvRED must be present!',output)
+      end if
+      call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED)
+   else
+      call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
+   end if
 
    ! check that memory can be allocated with minimal batch size
    if (mem >= factor*free_mem) then
@@ -5234,7 +5494,11 @@ subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, 
    ! increase batch size as much as posible
    do while (mem < factor*free_mem)
       est_max_dim = est_max_dim + 1
-      call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
+      if(job==10) then
+         call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED)
+      else
+         call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
+      end if
 
       ! quit loop if the full dim can be allocated
       if (est_max_dim >= nb) then
@@ -5323,15 +5587,18 @@ end subroutine get_ricc2_doubles_batch_dim
 !           job = 7: generation of doubles from get_ricc2_xi_density_matrix (virtual loop)
 !           job = 8: generation of doubles from get_ricc2_eta_density_matrix (occupied loop)
 !           job = 9: generation of doubles from get_ricc2_eta_density_matrix (virtual loop)
+!           job =10: generation of integrals needed for CCS2 NTOs 
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
-subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
+subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED)
    implicit none
 
    integer, intent(in) :: job,nx,no,nv,nb,bdim
    integer(kind=long), intent(inout) :: w1size, w2size
    real(realk), intent(inout) :: mem
+   !> Reduced number of occupied and virtual orbitals (needed for CCS2-NTO integrals)
+   integer,intent(in),optional :: noRED,nvRED
    integer :: imem, nm
 
    select case(job)
@@ -5392,6 +5659,15 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
       w1size = bdim*no*no*nv
       w2size = max(bdim*no*no*nv, nx*bdim*no)
       imem = w1size + 4*w2size
+   case(10)
+      ! generation of integrals needed for CCS2 NTOs
+      if( (.not. present(noRED)) .or. (.not. present(nvRED)) ) then
+         call lsquit('get_ricc2_mem: noRED and nvRED must be present!',DECinfo%output)
+      end if
+      w1size = max(nx*bdim*nb,nx*nv*noRED)
+      w2size = max(nx*bdim*noRED,nx*bdim*nvRED)
+      ! There is also a w3 of the same size as w2 so we multiply by 2
+      w2size = 2*w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
