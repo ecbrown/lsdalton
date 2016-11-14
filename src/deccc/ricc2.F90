@@ -2851,13 +2851,6 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! CCS occupied density matrix
      call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
 
-     ! Debug option - if this is commented back in, we get CIS(D) NTOs
-!!$     denso=0.0_realk
-!!$     densv=0.0_realk
-!!$     call dec_simple_basis_transform1(nb,no,Co,fock,denso)
-!!$     call dec_simple_basis_transform1(nb,nv,Cv,fock,densv)
-
-
      ! Get eigenvalues and eigenvectors of CCS density matrices
      call mem_alloc(Uo,no,no)
      call mem_alloc(eivalo,no)
