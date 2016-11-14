@@ -2586,15 +2586,15 @@ subroutine riccs2_nto_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! normalize excitation vectors
      ! ----------------------------
-     nrm3=ddot(nv*no,R1CCS,1,R1CCS,1)
-
-     ! scaling for right vectors to satisfy:  R^T R = 1
-     facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
-     do i=1,no
-        do a=1,nv
-           R1CCS(a,i) = facr*R1CCS(a,i)
-        end do
-     end do
+!!$     nrm3=ddot(nv*no,R1CCS,1,R1CCS,1)
+!!$
+!!$     ! scaling for right vectors to satisfy:  R^T R = 1
+!!$     facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
+!!$     do i=1,no
+!!$        do a=1,nv
+!!$           R1CCS(a,i) = facr*R1CCS(a,i)
+!!$        end do
+!!$     end do
 !     call tensor_scale(r1(iexc), facr)
      call mem_dealloc(Bbar1_vo)
      call mem_dealloc(Bbar2_vo)
@@ -2800,10 +2800,10 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED
 
   ! Timings
-  real(realk) :: dtw, ttot
+  real(realk) :: dtw, tw1,tw2
   character(80) :: tlabel
   
-  call time_start_phase(PHASE_WORK,twall=ttot)
+  call time_start_phase(PHASE_WORK,twall=tw1)
 
   ! Init stuff and allocate
   nx = lsit%input%molecule%nbastAUX
@@ -2826,8 +2826,6 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   ! LOOP OVER FREQUENCIES
   ! =====================
   freq_loop: do iexc=1,nexc
-
-     call time_start_phase(PHASE_WORK,dt=dtw)
 
 
      ! Tranform to CCS-NTO basis
@@ -3064,8 +3062,9 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   call mem_dealloc(eocc)
   call mem_dealloc(evir)
 
-  write(tlabel,'(a)') "CCS-NTO: Total time"
-  call time_start_phase(PHASE_WORK,ttot=ttot,labelttot=tlabel)
+  call time_start_phase(PHASE_WORK,twall=tw2)
+  dtw = tw2-tw1
+  write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
 
 end subroutine riccs2_nto_and_dens
 
@@ -5333,91 +5332,99 @@ end subroutine get_G_term_RHS_mult
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
 subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
-      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit,noRED,nvRED)
+     & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit,noRED,nvRED)
 
-   implicit none
+  implicit none
 
-   !> job index to decide how to calculate the memory requirments
-   integer, intent(in) :: job
-   !> orbital dimensions
-   integer, intent(in) :: nx, no, nv, nb
-   !> size of working arrays to be allocated
-   integer(kind=long), intent(inout) :: w1size, w2size
-   !> real maximum batch dimension
-   integer, intent(inout) :: real_max_dim
-   !> Are we batching at all?
-   logical, intent(inout) :: fullRHS
-   !> number of shells in batches or in full Aux/AO dimensions
-   integer, pointer, intent(inout) :: nsx(:), nsb(:), nshells(:)
-   !> batch information
-   integer, intent(inout) :: nbat
-   type(batchtoorb), pointer, intent(inout) :: batch2orb(:)
-   integer, pointer, intent(inout) :: orb2batch(:), batchindex(:), batchdim(:)
-   !> Integral specifications
-   character, intent(in) :: intspec(5)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-   !> Reduced number of occupied and virtual orbitals (needed for CCS2-NTO integrals)
-   integer,intent(in),optional :: noRED,nvRED
+  !> job index to decide how to calculate the memory requirments
+  integer, intent(in) :: job
+  !> orbital dimensions
+  integer, intent(in) :: nx, no, nv, nb
+  !> size of working arrays to be allocated
+  integer(kind=long), intent(inout) :: w1size, w2size
+  !> real maximum batch dimension
+  integer, intent(inout) :: real_max_dim
+  !> Are we batching at all?
+  logical, intent(inout) :: fullRHS
+  !> number of shells in batches or in full Aux/AO dimensions
+  integer, pointer, intent(inout) :: nsx(:), nsb(:), nshells(:)
+  !> batch information
+  integer, intent(inout) :: nbat
+  type(batchtoorb), pointer, intent(inout) :: batch2orb(:)
+  integer, pointer, intent(inout) :: orb2batch(:), batchindex(:), batchdim(:)
+  !> Integral specifications
+  character, intent(in) :: intspec(5)
+  !> LS item with information needed for integrals
+  type(lsitem), intent(inout) :: lsit
+  !> Reduced number of occupied and virtual orbitals (needed for CCS2-NTO integrals)
+  integer,intent(in),optional :: noRED,nvRED
 
-   integer :: output, est_max_dim, iCenter
-   real(realk) :: factor, free_mem, mem
+  integer :: output, est_max_dim, iCenter
+  real(realk) :: factor, free_mem, mem
 
 
-   output = DECinfo%output
-   factor = 0.8_realk 
-   fullRHS = .false.
-   call get_currently_available_memory(free_mem)
-   call determine_maxBatchOrbitalsize(output,lsit%Setting,est_max_dim,intspec(2))
-   if(job==10) then
-      if( (.not. present(noRED)) .or. (.not. present(nvRED)) ) then
-         call lsquit('get_beta_loop_batch_info: noRED and nvRED must be present!',output)
-      end if
-      call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED)
-   else
-      call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
-   end if
+  output = DECinfo%output
+  factor = 0.8_realk 
+  fullRHS = .false.
+  call get_currently_available_memory(free_mem)
+  call determine_maxBatchOrbitalsize(output,lsit%Setting,est_max_dim,intspec(2))
+  if(job==10) then
+     if( (.not. present(noRED)) .or. (.not. present(nvRED)) ) then
+        call lsquit('get_beta_loop_batch_info: noRED and nvRED must be present!',output)
+     end if
+     call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED)
+  else
+     call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
+  end if
 
-   ! check that memory can be allocated with minimal batch size
-   if (mem >= factor*free_mem) then
-      write(output,*) "Job type (loop) : ",job
-      write(output,*) "Available memory: ",factor*free_mem," GB"
-      write(output,*) "Required memory : ",mem," GB"
-      call lsquit("Not enough memory in RICC2 beta loop",output)
-   end if
-   
-   ! increase batch size as much as posible
-   do while (mem < factor*free_mem)
-      est_max_dim = est_max_dim + 1
-      if(job==10) then
-         call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED)
-      else
-         call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
-      end if
+  ! check that memory can be allocated with minimal batch size
+  if (mem >= factor*free_mem) then
+     write(output,*) "Job type (loop) : ",job
+     write(output,*) "Available memory: ",factor*free_mem," GB"
+     write(output,*) "Required memory : ",mem," GB"
+     call lsquit("Not enough memory in RICC2 beta loop",output)
+  end if
 
-      ! quit loop if the full dim can be allocated
-      if (est_max_dim >= nb) then
-         fullRHS = .true.
-         exit
-      end if
-   end do
+  ! increase batch size as much as posible
+  if(.not. DECinfo%lofex%minAObatch) then 
+     ! Just keep minimum batch if requested
 
-   ! get total number of shells in the full  auxiliary and standard basis sets
-   call get_nshells_in_full(nx,nb,nsx,nsb,intspec,lsit)
+     do while (mem < factor*free_mem)
+        est_max_dim = est_max_dim + 1
+        if(job==10) then
+           call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED)
+        else
+           call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job)
+        end if
 
-   iCenter = 3
-   call SetBatchInfo(batch2orb,orb2batch,nshells,batchindex,batchdim,&
-      & iCenter,intspec(2),est_max_dim,nb,real_max_dim,nbat,lsit%setting)
+        ! quit loop if the full dim can be allocated
+        if (est_max_dim >= nb) then
+           fullRHS = .true.
+           exit
+        end if
+     end do
+  end if
 
-   call get_ricc2_mem(nx,no,nv,nb,real_max_dim,w1size,w2size,mem,job)
+  ! get total number of shells in the full  auxiliary and standard basis sets
+  call get_nshells_in_full(nx,nb,nsx,nsb,intspec,lsit)
 
-   if (DECinfo%pl>0) then
-      print *, "RI-CC2: beta loop info:"
-      print *, "   Job type (loop)        = ",job
-      print *, "   Max. batch dimension   = ",real_max_dim
-      print *, "   Tot. number of batches = ",nbat
-      print *, "   Tot. Memory required   = ",mem," GB"
-   end if
+  iCenter = 3
+  call SetBatchInfo(batch2orb,orb2batch,nshells,batchindex,batchdim,&
+       & iCenter,intspec(2),est_max_dim,nb,real_max_dim,nbat,lsit%setting)
+
+  if(job==10) then
+     call get_ricc2_mem(nx,no,nv,nb,real_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED)
+  else
+     call get_ricc2_mem(nx,no,nv,nb,real_max_dim,w1size,w2size,mem,job)
+  end if
+
+  if (DECinfo%pl>0) then
+     print *, "RI-CC2: beta loop info:"
+     print *, "   Job type (loop)        = ",job
+     print *, "   Max. batch dimension   = ",real_max_dim
+     print *, "   Tot. number of batches = ",nbat
+     print *, "   Tot. Memory required   = ",mem," GB"
+  end if
 
 end subroutine get_beta_loop_batch_info
 
