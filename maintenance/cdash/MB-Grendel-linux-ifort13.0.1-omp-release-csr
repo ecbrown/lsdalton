@@ -3,6 +3,9 @@ TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonIfortReleaseCSR
 SCRATCH_DIR=/tmp/tkjaer/DaltonIfortReleaseCSR
 rm -rf $TMP_DIR 
 rm -rf $SCRATCH_DIR
+#just in case
+mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmpJunk
+
 export PATH=/usr/local/torque/bin:/com/bin:/usr/local/bin:/bin:/usr/bin
 git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR

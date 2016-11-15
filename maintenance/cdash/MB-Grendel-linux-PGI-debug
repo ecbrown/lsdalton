@@ -3,6 +3,9 @@ TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonPGIDebug
 SCRATCH_DIR=/tmp/tkjaer/DaltonPGIDebug
 rm -rf $TMP_DIR 
 rm -rf $SCRATCH_DIR
+#just in case
+mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmpJunk
+
 git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR
 #git checkout linsca-develop

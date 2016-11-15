@@ -3,6 +3,9 @@ TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonPGIReleaseXCFUN
 SCRATCH_DIR=/tmp/tkjaer/DaltonPGIReleaseXCFUN
 rm -rf $TMP_DIR 
 rm -rf $SCRATCH_DIR
+#just in case
+mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmpJunk
+
 #export PATH=/usr/local/torque/bin:/com/pgi/linux86-64/11.10/bin:/com/pgi/linux86-64/11.10/lib:/com/bin:/usr/local/bin:/bin:/usr/bin:/com/pgi/linux86-64/11.10:/com/pgi/linux86-64/11.10/libso:/com/pgi/linux86-64/11.10/bin:/com/pgi/linux86-64/11.10/lib
 #export LD_LIBRARY_PATH=/com/pgi/linux86-64/11.10/bin:/com/pgi/linux86-64/11.10/lib:/com/acml-4.1.0-pgi/pgi64_mp_int64/lib:/com/pgi/linux86-64/11.10:/com/pgi/linux86-64/11.10/libso:/com/pgi/linux86-64/11.10/bin:/com/pgi/linux86-64/11.10/lib
 #libpgbind.so is only in the old version of pgi 11.10 instead of 12.4 (see path) but acml seem to need this file 
