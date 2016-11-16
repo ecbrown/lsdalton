@@ -266,7 +266,7 @@ INTEGER            :: LUPRI
 type(ConfigItem), intent(inout) :: config
 INTEGER            :: LUCMD !Logical unit number for the daltoninput
 INTEGER            :: IDUMMY,IPOS,IPOS2,IPOS3,IPOSMU,COUNTER
-character(len=80)  :: WORD,TMPWORD,camalpha,cambeta,cammu
+character(len=80)  :: WORD,TMPWORD
 character(len=1024):: Func
 character(len=2)   :: PROMPT
 LOGICAL            :: DONE,file_exists,READWORD,LSDALTON,STARTGUESS,WAVE,exchangescale
@@ -914,20 +914,13 @@ if(config%solver%do_dft.OR.config%integral%ADMM_EXCHANGE)THEN
    call init_gridObject(config%integral%dft,config%integral%DFT%GridObject)
    call init_dftfunc(config%integral%DFT)
    IF (config%integral%CAM) THEN
-      write(CAMalpha,'(G23.16)') config%integral%CAMalpha
-      write(CAMbeta,'(G23.16)')  config%integral%CAMbeta
-      write(CAMmu,'(G23.16)')    config%integral%CAMmu
-      CAMalpha = trim(adjustl(CAMalpha))
-      CAMbeta  = trim(adjustl(CAMbeta))
-      CAMmu    = trim(adjustl(CAMmu))
       IF (USEXCFUN) THEN
          write(Func,'(A28,A11,G22.16,A10,G22.16,A13,G22.16)') 'GGAKEY BECKEX=1 BECKECAMX=-1',&
                       & ' CAM_ALPHA=',config%integral%CAMalpha,&
                       & ' CAM_BETA=',config%integral%CAMbeta,&
                       & ' RANGESEP_MU=',config%integral%CAMmu
       ELSE
-         write(Func,'(A15,A18,A6,A18,A4,A18)') 'Camcompx alpha=',CAMalpha,&
-           & ' beta=',CAMbeta,' mu=',CAMmu
+        write(Func,'(A15,A8,A6,A18,A4,A18)') 'Camcompx'
       ENDIF
    ELSE
       Func = config%integral%admm_func
@@ -1040,7 +1033,13 @@ subroutine read_dft_input(config,lucmd,lupri)
                       & ' RANGESEP_MU=',CAMmu
                  XCfunString = trim(XCfunString)
               else
-                 XCfunString = WORD
+                !If not default camb3lyp parameter values we change them here
+                call dftSetCamParam(config%integral%CAMalpha,config%integral%CAMbeta,config%integral%CAMmu)
+#ifdef VAR_MPI                
+                call ls_mpibcast(DFTSETCAM,infpar%master,MPI_COMM_LSDALTON)
+                call mpi_dftSetCamParam_master(config%integral%CAMalpha,config%integral%CAMbeta,config%integral%CAMmu)
+#endif
+                XCfunString = WORD
               endif
            ELSE
               config%integral%CAMalpha=0.19E0_realk
@@ -1353,6 +1352,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE('.TIME');                  call SET_LSTIME_PRINT(.TRUE.)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.
         CASE('.GCBASIS');               config%decomp%cfg_gcbasis    = .true. ! left for backward compatibility
+        CASE('.TESTLINEARDEP');         config%decomp%testlineardep  = .true. ! test linear dependencies
         CASE('.NOGCBASIS');             config%decomp%cfg_gcbasis    = .false.
         CASE('.FORCEGCBASIS');          config%INTEGRAL%FORCEGCBASIS = .true.
         CASE('.TESTMPICOPY');           config%doTestMPIcopy         = .true.
@@ -4141,9 +4141,9 @@ config%av%ediis_history_size = config%av%diis_history_size
 !Check for stuff not implemented for unrestricted:
 !=================================================
 
-   if (config%opt%cfg_start_guess=='TRILEVEL' .and. config%decomp%cfg_unres) then
-      call lsquit('Sorry, trilevel starting guess not implemented for unrestricted!',config%lupri)
-   endif
+!   if (config%opt%cfg_start_guess=='TRILEVEL' .and. config%decomp%cfg_unres) then
+!      call lsquit('Sorry, trilevel starting guess not implemented for unrestricted!',config%lupri)
+!   endif
 
    if (config%solver%debug_dd) then
       if (config%decomp%cfg_unres) call lsquit('DEBUG_DD not implemented for unrestricted',config%lupri)
@@ -4456,4 +4456,26 @@ use typedef
   call ls_mpibcast(USEXCFUN,infpar%master,MPI_COMM_LSDALTON)
   call II_DFTaddFunc(WORD,hfweight,6)
 end subroutine lsmpi_addSlaveFunc
+
+SUBROUTINE mpi_dftSetCamParam_master(CAMalpha,CAMbeta,CAMmu)
+use infpar_module
+use lsmpi_mod
+use lsmpi_bcast
+real(realk),intent(IN) :: CAMalpha,CAMbeta,CAMmu
+call ls_mpibcast(CAMalpha,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
+END SUBROUTINE mpi_dftSetCamParam_master
+
+SUBROUTINE mpi_dftSetCamParam_slave()
+use infpar_module
+use lsmpi_mod
+use lsmpi_bcast
+real(realk) :: CAMalpha,CAMbeta,CAMmu
+call ls_mpibcast(CAMalpha,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
+call dftSetCamParam(CAMalpha,CAMbeta,CAMmu)
+END SUBROUTINE mpi_dftSetCamParam_slave
+
 #endif

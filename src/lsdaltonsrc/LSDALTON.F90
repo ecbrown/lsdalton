@@ -59,7 +59,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use scfloop_module, only: scfloop, scf_afterplay,scf_init,scf_shutdown
   use lstiming, only: lstimer, init_timers, print_timers
   use ks_settings, only: ks_init_incremental_fock, ks_free_incremental_fock
-  use decompMod, only: decomp_init, decomp_shutdown, decomposition, get_oao_transformed_matrices
+  use decompMod, only: decomp_init, decomp_shutdown, decomposition, &
+       & get_oao_transformed_matrices, testlineardependenciesofbasis
   use matrix_util, only: save_fock_matrix_to_file, save_overlap_matrix_to_file, util_mo_to_ao_2,read_fock_matrix_from_file
   ! Debug and Testing
   use dal_interface, only: di_debug_general, di_debug_general2, TestAbsVal
@@ -327,7 +328,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         CALL LSTIMER('*S    ',TIMSTR,TIMEND,lupri)
 
         CALL Print_Memory_info(lupri,'after II_get_overlap')
-
+        if(config%decomp%testlineardep)then
+           call TestLinearDependenciesOfBasis(S,lupri)
+        endif        
         IF (config%integral%debugLSlib) THEN
            print*,'Lslib_debug'
            call Lslib_debug(lupri,luerr,ls%setting,nbast)

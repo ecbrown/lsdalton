@@ -111,6 +111,8 @@ Functional* available_functionals[] = {
     &G96xFunctional,
     &LG93xFunctional,
     &B88X_Functional,
+    &CAM_Functional,
+    &CAMCX_Functional,
     &LDAX_Functional,
     &PBEX_Functional,
     &REVPBEX_Functional,

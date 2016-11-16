@@ -1,0 +1,1678 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | tkjaergaard
+     Host                     | localhost.localdomain
+     System                   | Linux-4.7.6-200.fc24.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/ifort
+     Fortran compiler version | ifort (IFORT) 17.0.0 20160721
+     C compiler               | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icc
+     C compiler version       | icc (ICC) 17.0.0 20160721
+     C++ compiler             | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icpc
+     C++ compiler version     | icpc (ICC) 17.0.0 20160721
+     BLAS                     | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so;/o
+                              | pt/intel/mkl/lib/intel64/libmkl_sequential.so;/opt
+                              | /intel/mkl/lib/intel64/libmkl_core.so;/usr/lib64/l
+                              | ibpthread.so;/usr/lib64/libm.so
+     LAPACK                   | /opt/intel/mkl/lib/intel64/libmkl_lapack95_lp64.a;
+                              | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so
+     Static linking           | OFF
+     Last Git revision        | 67bc0a2c014296300d2515a74bd1dc4491e7a4c8
+     Git branch               | ThomasK/HotFixADMMresponse
+     Configuration time       | 2016-11-03 09:40:27.214219
+  
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        1.    2      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        6.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        8.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        9.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+       17.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains an exact exchange contribution
+    with the weight:  2.00000000E-01
+
+         Start simulation
+     Date and time (Linux)  : Thu Nov  3 10:03:37 2016
+     Host name              : localhost.localdomain                   
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    ATOMBASIS                               
+    Methane with -OH, -F, and Cl            
+    b3lyp/6-31+g(d,p) optimized geo.        
+    Atomtypes=5 Generators=0 Angstrom                                                                                       
+            1.    2      Bas=3-21G                                                                                          
+    H     0.520821    0.080551    1.451675                                                                                  
+    H     1.965224   -1.097271    0.053015                                                                                  
+            6.    1      Bas=3-21G                                                                                          
+    C     0.430423    0.005605    0.364687                                                                                  
+            8.    1      Bas=3-21G                                                                                          
+    O     1.023374   -1.101579   -0.177807                                                                                  
+            9.    1      Bas=3-21G                                                                                          
+    F     0.989971    1.157250   -0.160167                                                                                  
+           17.    1      Bas=3-21G                                                                                          
+    Cl   -1.303842   -0.036443   -0.048756                                                                                  
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **WAVE FUNCTIONS
+    .DFT
+    B3LYP
+    *DFT INPUT
+    .GRID TYPE
+    BLOCK LMG
+    .RADINT
+    1.0D-11
+    .ANGINT
+    31
+    *DENSOPT
+    .ARH FULL
+    .NVEC
+     8
+    .CONVDYN
+     STANDARD
+    **INFO
+    .INFO_LINEQ
+    .INFO_STABILITY
+    *END OF INPUT
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        1.    2      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        6.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        8.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+        9.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+
+
+
+ WARNING - deprecated old .mol fixed format input has been detected:
+       17.    1      Bas=3-21G                                                                                          
+ WARNING - this input format may not be supported in future releases.
+
+
+
+ New recommended format looks like
+ Charge=6.0 Atoms=2 Basis=3-21G
+ Using an example of 2 Carbon atoms of this type
+ Note only integer charges are allowed in current LsDalton ve
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          2 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          3 C      6.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          4 O      8.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          5 F      9.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          6 Cl    17.000 3-21G                     27       13 [9s6p|4s3p]                                  
+    ---------------------------------------------------------------------
+    total         42                               78       44
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       44
+      Primitive Regular basisfunctions   :       78
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains a exact exchange contribution
+    with the weight:  2.00000000E-01
+     
+    The Exchange-Correlation Grid specifications:
+    Radial Quadrature : LMG scheme
+                        Radial grid as proposed by R. Lindh, P.A. Malmqvist
+                        and L. Gagliardi. Theor. Chem. Acc. (2001) 106, 178
+    Space partitioning: Becke partitioning scheme with atomic size correction
+                        J. Chem. Phys. (1988) vol 88 page 2547
+                        Combined with a blockwise handling of grid points
+                        J. Chem. Phys. (2004) vol 121, page 2915.
+                        Useful for large molecules.
+ 
+    We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
+ 
+     DFT LSint Radial integration threshold:   0.1000D-10
+     DFT LSint integration order range     :   [  5:  31]
+     Hardness of the partioning function   :   3
+     DFT LSint screening thresholds        :   0.10D-08   0.20D-09   0.20D-11
+     Threshold for number of electrons     :   0.10D-02
+     The Exact Exchange Factor             : 0.2000D+00
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+ 
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+ 
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+ 
+    Maximum size of Fock/density queue in averaging:    8
+ 
+    Dynamic convergence threshold for gradient:   0.65E-04
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+ 
+    End of configuration!
+ 
+    >>>  CPU Time used in *INPUT is   0.00 seconds
+    >>> wall Time used in *INPUT is   0.01 seconds
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+ 
+    Level 1 atomic calculation on 3-21G Charge   1
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    Total Number of grid points:        8982
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+ 
+    Max allocated memory, Grid                  611.395 kB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.4346853410    0.00000000000    0.00      0.00000    0.00    8.296E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      2     -0.4359222741   -0.00123693310    0.00      0.00000    0.00    5.520E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      3     -0.4359278038   -0.00000552970   -1.00      0.00000    0.00    2.331E-05 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge   6
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    Total Number of grid points:        8764
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+ 
+    Max allocated memory, Grid                  597.770 kB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -35.9982734390    0.00000000000    0.00      0.00000    0.00    2.798E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      2    -37.2650605342   -1.26678709523    0.00      0.00000    0.00    1.297E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      3    -37.5095526452   -0.24449211098   -1.00      0.00000    0.00    2.817E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      4    -37.5096720499   -0.00011940470   -1.00      0.00000    0.00    1.755E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      5    -37.5096724169   -0.00000036704   -1.00      0.00000    0.00    8.860E-05 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge   8
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    Total Number of grid points:        8428
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+ 
+    Max allocated memory, Grid                  576.770 kB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -70.0119638438    0.00000000000    0.00      0.00000    0.00    7.590E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      2    -73.1928835849   -3.18091974113    0.00      0.00000    0.00    5.067E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      3    -74.4673031301   -1.27441954515   -1.00      0.00000    0.00    4.113E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      4    -74.4744761252   -0.00717299507   -1.00      0.00000    0.00    9.688E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      5    -74.4744803139   -0.00000418869   -1.00      0.00000    0.00    1.091E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      6    -74.4744803635   -0.00000004965   -1.00      0.00000    0.00    9.157E-05 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge   9
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    Total Number of grid points:        8464
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+ 
+    Max allocated memory, Grid                  579.020 kB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -92.2804121280    0.00000000000    0.00      0.00000    0.00    1.152E+01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      2    -96.7997903479   -4.51937821994    0.00      0.00000    0.00    8.421E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      3    -99.0437296375   -2.24393928955   -1.00      0.00000    0.00    8.236E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      4    -99.0613039752   -0.01757433770   -1.00      0.00000    0.00    3.881E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      5    -99.0613433381   -0.00003936294   -1.00      0.00000    0.00    1.908E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      6    -99.0613434319   -0.00000009381   -1.00      0.00000    0.00    1.251E-04 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge  17
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    Total Number of grid points:        8190
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+ 
+    Max allocated memory, Grid                  561.895 kB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.00 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1   -454.8957188935    0.00000000000    0.00      0.00000    0.00    3.035E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      2   -456.7395294157   -1.84381052216    0.00      0.00000    0.00    3.293E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      3   -457.8096946169   -1.07016520126   -1.00      0.00000    0.00    4.968E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      4   -457.8355088153   -0.02581419836   -1.00      0.00000    0.00    6.991E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      5   -457.8360437324   -0.00053491706   -1.00      0.00000    0.00    1.621E-03 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.02 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.02 seconds
+      6   -457.8360440304   -0.00000029803   -1.00      0.00000    0.00    1.769E-05 ###
+ 
+    Matrix type: mtype_dense
+    >>>  CPU Time used in *ATOM is   0.53 seconds
+    >>> wall Time used in *ATOM is   0.54 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.01 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.01 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in *S is   0.00 seconds
+    >>> wall Time used in *S is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in *H1 is   0.00 seconds
+    >>> wall Time used in *H1 is   0.00 seconds
+ 
+    First density: Atoms in molecule guess
+ 
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.04 seconds
+    >>> wall Time used in LINK-Kbuild is   0.04 seconds
+    Total Number of grid points:       51810
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+ 
+    Max allocated memory, Grid                    2.449 MB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.01 seconds
+    >>> wall Time used in gridgeneration2 is   0.01 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.16 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.16 seconds
+    Iteration 0 energy:     -671.623663992300
+ 
+    >>>  CPU Time used in *START is   0.21 seconds
+    >>> wall Time used in *START is   0.21 seconds
+    Preparing to do S^1/2 decomposition...
+    >>>  CPU Time used in LWDIAG is   0.00 seconds
+    >>> wall Time used in LWDIAG is   0.00 seconds
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  6.48074070E-05
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>>  CPU Time used in FCK_FO is   0.26 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1   -670.9347533626    0.00000000000    0.00      0.00000    0.00    4.135E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.1805053144 (mu =       0.00, xmax =   0.929381E-01, xnorm =   0.419803E+00, THR =   0.413490E-02)
+  Error of red space iteration  2:        0.0886613983 (mu =       0.00, xmax =   0.888660E-01, xnorm =   0.417578E+00, THR =   0.413490E-02)
+  Error of red space iteration  3:        0.0326710477 (mu =       0.00, xmax =   0.951081E-01, xnorm =   0.434464E+00, THR =   0.413490E-02)
+  Error of red space iteration  4:        0.0157971926 (mu =       0.00, xmax =   0.100984E+00, xnorm =   0.449630E+00, THR =   0.413490E-02)
+Error went down by   82.18%
+  Error of red space iteration  5:        0.0061597670 (mu =       0.00, xmax =   0.104306E+00, xnorm =   0.461056E+00, THR =   0.413490E-02)
+  Error of red space iteration  6:        0.0025610450 (mu =       0.00, xmax =   0.105138E+00, xnorm =   0.465098E+00, THR =   0.413490E-02)
+Newton equations converged in  6 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.27 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ Number of steps rejected:           1
+ 0.60000 (xnorm)    0.10514    0.46510    0.00       -0.5105    0.0000         0          1    %%%
+ Trust radius based on max norm!
+ % Reject step and reduce trust-radius, h(old), h(new):  0.465098075388846       0.325568652772192     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2   -670.9347533626    0.00000000000    0.00      0.00000    0.00    6.392E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+ Previous step was rejected, and mu is increased to: -0.500000000000000     
+  Error of red space iteration  1:        0.2021347704 (mu =      -0.50, xmax =   0.755876E-01, xnorm =   0.448320E+00, THR =   0.639162E-02)
+  Error of red space iteration  2:        0.0812472746 (mu =      -0.50, xmax =   0.724256E-01, xnorm =   0.417832E+00, THR =   0.639162E-02)
+  Error of red space iteration  3:        0.0173676785 (mu =      -0.50, xmax =   0.713343E-01, xnorm =   0.411557E+00, THR =   0.639162E-02)
+  Error of red space iteration  4:        0.0046533764 (mu =      -0.50, xmax =   0.714630E-01, xnorm =   0.408975E+00, THR =   0.639162E-02)
+Newton equations converged in  4 iterations!
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.32557 (xnorm)    0.07146    0.40897    0.50        0.0142    0.0000         0          2    %%%
+ Trust radius based on max norm!
+ % Reduce trust-radius, h(old), h(new):  0.325568652772192       0.227898056940534     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3   -670.9394018930   -0.00464853037    0.00      0.00000    0.50    4.593E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.2397095331 (mu =       0.00, xmax =   0.705587E-01, xnorm =   0.406744E+00, THR =   0.459336E-02)
+  Error of red space iteration  2:        0.1080229485 (mu =       0.00, xmax =   0.746665E-01, xnorm =   0.376748E+00, THR =   0.459336E-02)
+  Error of red space iteration  3:        0.0307932910 (mu =       0.00, xmax =   0.740584E-01, xnorm =   0.384180E+00, THR =   0.459336E-02)
+  Error of red space iteration  4:        0.0145573956 (mu =       0.00, xmax =   0.748820E-01, xnorm =   0.388890E+00, THR =   0.459336E-02)
+Error went down by   86.52%
+  Error of red space iteration  5:        0.0065428652 (mu =       0.00, xmax =   0.759075E-01, xnorm =   0.394715E+00, THR =   0.459336E-02)
+  Error of red space iteration  6:        0.0029016661 (mu =       0.00, xmax =   0.765557E-01, xnorm =   0.398951E+00, THR =   0.459336E-02)
+Newton equations converged in  6 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ Number of steps rejected:           1
+ 0.22790 (xnorm)    0.07656    0.39895    0.00       -0.5353    0.1959         1          3    %%%
+ Trust radius based on max norm!
+ % Reject step and reduce trust-radius, h(old), h(new):  0.398951079600891       0.279265755720624     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      4   -670.9394018930    0.00000000000    0.00      0.00000    0.00    6.445E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+ Previous step was rejected, and mu is increased to: -0.100000000000000     
+  Error of red space iteration  1:        0.2309306578 (mu =      -0.10, xmax =   0.108824E+00, xnorm =   0.569289E+00, THR =   0.644510E-02)
+  Error of red space iteration  2:        0.0993332267 (mu =      -0.10, xmax =   0.108714E+00, xnorm =   0.555884E+00, THR =   0.644510E-02)
+  Error of red space iteration  3:        0.0285126430 (mu =      -0.10, xmax =   0.112911E+00, xnorm =   0.562363E+00, THR =   0.644510E-02)
+  Error of red space iteration  4:        0.0115153622 (mu =      -0.10, xmax =   0.115380E+00, xnorm =   0.566205E+00, THR =   0.644510E-02)
+Error went down by   88.41%
+  Error of red space iteration  5:        0.0044099058 (mu =      -0.10, xmax =   0.116886E+00, xnorm =   0.569453E+00, THR =   0.644510E-02)
+Newton equations converged in  5 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ Number of steps rejected:           2
+ 0.27927 (xnorm)    0.11689    0.56945    0.10       -0.4569    0.2984         1          4    %%%
+ Trust radius based on max norm!
+ % Reject step and reduce trust-radius, h(old), h(new):  0.569452833820675       0.398616983674472     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      5   -670.9394018930    0.00000000000    0.00      0.00000    0.10    8.368E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+ Previous step was rejected, and mu is increased to: -0.200000000000000     
+  Error of red space iteration  1:        0.3838330686 (mu =      -0.20, xmax =   0.142864E+00, xnorm =   0.712293E+00, THR =   0.836792E-02)
+  Error of red space iteration  2:        0.1693397060 (mu =      -0.20, xmax =   0.137567E+00, xnorm =   0.660813E+00, THR =   0.836792E-02)
+  Error of red space iteration  3:        0.0544371597 (mu =      -0.20, xmax =   0.136061E+00, xnorm =   0.675445E+00, THR =   0.836792E-02)
+  Error of red space iteration  4:        0.0271852576 (mu =      -0.20, xmax =   0.141875E+00, xnorm =   0.687106E+00, THR =   0.836792E-02)
+Error went down by   83.95%
+  Error of red space iteration  5:        0.0118247563 (mu =      -0.20, xmax =   0.149938E+00, xnorm =   0.701857E+00, THR =   0.836792E-02)
+  Error of red space iteration  6:        0.0046711746 (mu =      -0.20, xmax =   0.154964E+00, xnorm =   0.711968E+00, THR =   0.836792E-02)
+Newton equations converged in  6 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ Number of steps rejected:           3
+ 0.39862 (xnorm)    0.15496    0.71197    0.20       -0.5039    0.1569         1          5    %%%
+ Trust radius based on max norm!
+ % Reject step and reduce trust-radius, h(old), h(new):  0.711967773138282       0.498377441196798     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      6   -670.9394018930    0.00000000000    0.00      0.00000    0.20    1.022E+00 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+ Previous step was rejected, and mu is increased to: -0.400000000000000     
+  Error of red space iteration  1:        0.3644767589 (mu =      -0.40, xmax =   0.153630E+00, xnorm =   0.765293E+00, THR =   0.102167E-01)
+  Error of red space iteration  2:        0.1478123975 (mu =      -0.40, xmax =   0.157831E+00, xnorm =   0.728253E+00, THR =   0.102167E-01)
+  Error of red space iteration  3:        0.0331383743 (mu =      -0.40, xmax =   0.156002E+00, xnorm =   0.721260E+00, THR =   0.102167E-01)
+  Error of red space iteration  4:        0.0106092028 (mu =      -0.40, xmax =   0.155927E+00, xnorm =   0.718234E+00, THR =   0.102167E-01)
+Error went down by   92.82%
+  Error of red space iteration  5:        0.0034102427 (mu =      -0.40, xmax =   0.156016E+00, xnorm =   0.718132E+00, THR =   0.102167E-01)
+Newton equations converged in  5 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ Number of steps rejected:           4
+ 0.49838 (xnorm)    0.15602    0.71813    0.40       -0.2580    0.0968         1          6    %%%
+ Trust radius based on max norm!
+ % Reject step and reduce trust-radius, h(old), h(new):  0.718131521161279       0.502692064812895     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      7   -670.9394018930    0.00000000000    0.00      0.00000    0.40    9.850E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+ Previous step was rejected, and mu is increased to: -0.800000000000000     
+  Error of red space iteration  1:        0.4039745706 (mu =      -0.80, xmax =   0.123131E+00, xnorm =   0.562143E+00, THR =   0.984951E-02)
+  Error of red space iteration  2:        0.1689492226 (mu =      -0.80, xmax =   0.125970E+00, xnorm =   0.484282E+00, THR =   0.984951E-02)
+  Error of red space iteration  3:        0.0338771741 (mu =      -0.80, xmax =   0.122317E+00, xnorm =   0.473859E+00, THR =   0.984951E-02)
+  Error of red space iteration  4:        0.0082755783 (mu =      -0.80, xmax =   0.122110E+00, xnorm =   0.469594E+00, THR =   0.984951E-02)
+Newton equations converged in  4 iterations!
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.16 seconds
+ Number of steps rejected:           5
+ 0.50269 (xnorm)    0.12211    0.46959    0.80       -0.0047    0.0385         1          7    %%%
+ Trust radius based on max norm!
+ % Reject step and reduce trust-radius, h(old), h(new):  0.469593925702182       0.328715747991527     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      8   -670.9394018930    0.00000000000    0.00      0.00000    0.80    4.844E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+ Previous step was rejected, and mu is increased to:  -1.60000000000000     
+  Error of red space iteration  1:        0.2260828740 (mu =      -1.60, xmax =   0.467079E-01, xnorm =   0.187210E+00, THR =   0.484371E-02)
+  Error of red space iteration  2:        0.0697568210 (mu =      -1.60, xmax =   0.456250E-01, xnorm =   0.157075E+00, THR =   0.484371E-02)
+  Error of red space iteration  3:        0.0117961070 (mu =      -1.60, xmax =   0.446101E-01, xnorm =   0.151221E+00, THR =   0.484371E-02)
+  Error of red space iteration  4:        0.0018756568 (mu =      -1.60, xmax =   0.445225E-01, xnorm =   0.150012E+00, THR =   0.484371E-02)
+Newton equations converged in  4 iterations!
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.25 seconds
+    >>> wall Time used in SCF iteration is   0.25 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.32872 (xnorm)    0.04452    0.15001    1.60        0.5967    0.0643         1          8    %%%
+ Trust radius based on max norm!
+ % Too large difference between trust-radius and actual step. Reduce trust-radius
+ % h(old), h(new):  0.328715747991527       0.230101023594069     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      9   -671.0021218748   -0.06271998180    0.00      0.00000    1.60    5.124E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.0501740362 (mu =       0.00, xmax =   0.605251E-02, xnorm =   0.270753E-01, THR =   0.512449E-03)
+  Error of red space iteration  2:        0.0225235931 (mu =       0.00, xmax =   0.608918E-02, xnorm =   0.289248E-01, THR =   0.512449E-03)
+  Error of red space iteration  3:        0.0035813764 (mu =       0.00, xmax =   0.641285E-02, xnorm =   0.283846E-01, THR =   0.512449E-03)
+  Error of red space iteration  4:        0.0017416159 (mu =       0.00, xmax =   0.657982E-02, xnorm =   0.292649E-01, THR =   0.512449E-03)
+Error went down by   92.27%
+  Error of red space iteration  5:        0.0007297145 (mu =       0.00, xmax =   0.677728E-02, xnorm =   0.301052E-01, THR =   0.512449E-03)
+  Error of red space iteration  6:        0.0003488197 (mu =       0.00, xmax =   0.688369E-02, xnorm =   0.305952E-01, THR =   0.512449E-03)
+Newton equations converged in  6 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.23010 (xnorm)    0.00688    0.03060    0.00        0.8099    0.2456         2          9    %%%
+ Trust radius based on max norm!
+ % Expand trust-radius by a factor   1.20000000000000      h(old), h(new):  0.230101023594069       0.276121228312883     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     10   -671.0029276613   -0.00080578649    0.00      0.00000    0.00    1.650E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.0202907778 (mu =       0.00, xmax =   0.225719E-02, xnorm =   0.932645E-02, THR =   0.164961E-03)
+  Error of red space iteration  2:        0.0035814367 (mu =       0.00, xmax =   0.318605E-02, xnorm =   0.101000E-01, THR =   0.164961E-03)
+  Error of red space iteration  3:        0.0009078695 (mu =       0.00, xmax =   0.316744E-02, xnorm =   0.101686E-01, THR =   0.164961E-03)
+  Error of red space iteration  4:        0.0005185774 (mu =       0.00, xmax =   0.332537E-02, xnorm =   0.104746E-01, THR =   0.164961E-03)
+Error went down by   85.52%
+  Error of red space iteration  5:        0.0002413962 (mu =       0.00, xmax =   0.345291E-02, xnorm =   0.108348E-01, THR =   0.164961E-03)
+  Error of red space iteration  6:        0.0000951267 (mu =       0.00, xmax =   0.350712E-02, xnorm =   0.110152E-01, THR =   0.164961E-03)
+Newton equations converged in  6 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.27612 (xnorm)    0.00351    0.01102    0.00        0.2942    0.3362         3         10    %%%
+ Trust radius based on max norm!
+ % trust-radius ok, h =   0.276121228312883     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     11   -671.0029691901   -0.00004152882    0.00      0.00000    0.00    1.109E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.0130317889 (mu =       0.00, xmax =   0.105914E-02, xnorm =   0.442119E-02, THR =   0.110926E-03)
+  Error of red space iteration  2:        0.0018036186 (mu =       0.00, xmax =   0.152148E-02, xnorm =   0.562163E-02, THR =   0.110926E-03)
+  Error of red space iteration  3:        0.0004964665 (mu =       0.00, xmax =   0.141676E-02, xnorm =   0.561994E-02, THR =   0.110926E-03)
+  Error of red space iteration  4:        0.0002317730 (mu =       0.00, xmax =   0.145215E-02, xnorm =   0.559385E-02, THR =   0.110926E-03)
+Error went down by   87.15%
+  Error of red space iteration  5:        0.0000939483 (mu =       0.00, xmax =   0.147604E-02, xnorm =   0.565923E-02, THR =   0.110926E-03)
+Newton equations converged in  5 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.27612 (xnorm)    0.00148    0.00566    0.00        0.8980    0.9007         4         11    %%%
+ Trust radius based on max norm!
+ % Expand trust-radius by a factor   1.20000000000000      h(old), h(new):  0.276121228312883       0.331345473975460     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     12   -671.0030163668   -0.00004717673    0.00      0.00000    0.00    2.036E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.0010835697 (mu =       0.00, xmax =   0.207355E-03, xnorm =   0.121460E-02, THR =   0.203573E-04)
+  Error of red space iteration  2:        0.0004065081 (mu =       0.00, xmax =   0.190495E-03, xnorm =   0.122321E-02, THR =   0.203573E-04)
+  Error of red space iteration  3:        0.0001034315 (mu =       0.00, xmax =   0.201356E-03, xnorm =   0.122118E-02, THR =   0.203573E-04)
+  Error of red space iteration  4:        0.0000398004 (mu =       0.00, xmax =   0.201377E-03, xnorm =   0.123015E-02, THR =   0.203573E-04)
+Error went down by   90.21%
+  Error of red space iteration  5:        0.0000163678 (mu =       0.00, xmax =   0.203270E-03, xnorm =   0.123875E-02, THR =   0.203573E-04)
+Newton equations converged in  5 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.33135 (xnorm)    0.00020    0.00124    0.00        0.5946    0.7909         5         12    %%%
+ Trust radius based on max norm!
+ % trust-radius ok, h =   0.331345473975460     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     13   -671.0030175995   -0.00000123262    0.00      0.00000    0.00    1.020E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.0010845662 (mu =       0.00, xmax =   0.577252E-04, xnorm =   0.351944E-03, THR =   0.101999E-04)
+  Error of red space iteration  2:        0.0002073773 (mu =       0.00, xmax =   0.823000E-04, xnorm =   0.427380E-03, THR =   0.101999E-04)
+  Error of red space iteration  3:        0.0000500904 (mu =       0.00, xmax =   0.781598E-04, xnorm =   0.408298E-03, THR =   0.101999E-04)
+  Error of red space iteration  4:        0.0000190612 (mu =       0.00, xmax =   0.754109E-04, xnorm =   0.413838E-03, THR =   0.101999E-04)
+Error went down by   90.81%
+  Error of red space iteration  5:        0.0000063142 (mu =       0.00, xmax =   0.748462E-04, xnorm =   0.416598E-03, THR =   0.101999E-04)
+Newton equations converged in  5 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.33135 (xnorm)    0.00007    0.00042    0.00        0.8654    0.8671         6         13    %%%
+ Trust radius based on max norm!
+ % Expand trust-radius by a factor   1.20000000000000      h(old), h(new):  0.331345473975460       0.397614568770552     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     14   -671.0030178817   -0.00000028222    0.00      0.00000    0.00    1.882E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+CROP scheme with full subspace (DISK)
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+  Error of red space iteration  1:        0.0001409354 (mu =       0.00, xmax =   0.188260E-04, xnorm =   0.821356E-04, THR =   0.188238E-06)
+  Error of red space iteration  2:        0.0000338511 (mu =       0.00, xmax =   0.276533E-04, xnorm =   0.104928E-03, THR =   0.188238E-06)
+  Error of red space iteration  3:        0.0000102549 (mu =       0.00, xmax =   0.263745E-04, xnorm =   0.102635E-03, THR =   0.188238E-06)
+  Error of red space iteration  4:        0.0000033384 (mu =       0.00, xmax =   0.260667E-04, xnorm =   0.102652E-03, THR =   0.188238E-06)
+Error went down by   90.14%
+  Error of red space iteration  5:        0.0000013705 (mu =       0.00, xmax =   0.260384E-04, xnorm =   0.103318E-03, THR =   0.188238E-06)
+  Error of red space iteration  6:        0.0000004883 (mu =       0.00, xmax =   0.259362E-04, xnorm =   0.103414E-03, THR =   0.188238E-06)
+  Error of red space iteration  7:        0.0000002917 (mu =       0.00, xmax =   0.259425E-04, xnorm =   0.103524E-03, THR =   0.188238E-06)
+Error went down by   78.72%
+  Error of red space iteration  8:        0.0000000855 (mu =       0.00, xmax =   0.259359E-04, xnorm =   0.103566E-03, THR =   0.188238E-06)
+Newton equations converged in  8 iterations!
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.02 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.02 seconds
+    >>> wall Time used in G_DENS is   0.02 seconds
+    >>>  CPU Time used in SCF iteration is   0.27 seconds
+    >>> wall Time used in SCF iteration is   0.27 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.17 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.17 seconds
+ 0.39761 (xnorm)    0.00003    0.00010    0.00        0.9081    0.8846         7         14    %%%
+ Trust radius based on max norm!
+ % Expand trust-radius by a factor   1.20000000000000      h(old), h(new):  0.397614568770552       0.477137482524662     
+    >>>  CPU Time used in FCK_FO is   0.25 seconds
+    >>> wall Time used in FCK_FO is   0.25 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     15   -671.0030178962   -0.00000001449    0.00      0.00000    0.00    1.964E-05 ###
+    SCF converged in     15 iterations
+    >>>  CPU Time used in SCF iterations is   3.89 seconds
+    >>> wall Time used in SCF iterations is   3.90 seconds
+ 
+    Total no. of matmuls in SCF optimization:       1463
+ 
+    Number of occupied orbitals:      21
+    Number of virtual orbitals:       23
+ 
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+ 
+ 
+    Calculation of HOMO-LUMO gap
+    ============================
+ Threshold for iterative determination of orbital energies:  1.000000000000000E-006
+    FUP/FUQ eival: Residual for vector   1:    0.3202484127E+00 and mu:   0.1008097569E+03  It =   1  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.3202484127E+00
+          VECTOR   1: Error of PCG iteration  1:    0.3784442889E+00
+          VECTOR   1: Error of PCG iteration  2:    0.2100749789E+00
+          VECTOR   1: Error of PCG iteration  3:    0.3725703756E-01
+          VECTOR   1: Error of PCG iteration  4:    0.2077445291E-01
+          VECTOR   1: Error of PCG iteration  5:    0.7206146984E-02
+          VECTOR   1: Error of PCG iteration  6:    0.1936506100E-02
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2311644230E+00 and mu:   0.6268899561E+00  It =   2  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2311644230E+00
+          VECTOR   1: Error of PCG iteration  1:    0.3502414076E+00
+          VECTOR   1: Error of PCG iteration  2:    0.3253441509E+00
+          VECTOR   1: Error of PCG iteration  3:    0.4912790607E-01
+          VECTOR   1: Error of PCG iteration  4:    0.9513378065E-02
+          VECTOR   1: Error of PCG iteration  5:    0.1597481768E-02
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2038129368E+00 and mu:   0.4369574619E+00  It =   3  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2038129368E+00
+          VECTOR   1: Error of PCG iteration  1:    0.1737609728E+00
+          VECTOR   1: Error of PCG iteration  2:    0.1450284083E+00
+          VECTOR   1: Error of PCG iteration  3:    0.2928971240E-01
+          VECTOR   1: Error of PCG iteration  4:    0.1092483932E-01
+          VECTOR   1: Error of PCG iteration  5:    0.3439236032E-02
+          VECTOR   1: Error of PCG iteration  6:    0.8435025083E-03
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.3848021493E+00 and mu:   0.3546423142E+00  It =   4  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.3848021493E+00
+          VECTOR   1: Error of PCG iteration  1:    0.2469106915E+00
+          VECTOR   1: Error of PCG iteration  2:    0.1703558874E+00
+          VECTOR   1: Error of PCG iteration  3:    0.4833460401E-01
+          VECTOR   1: Error of PCG iteration  4:    0.1380093779E-01
+          VECTOR   1: Error of PCG iteration  5:    0.3623965970E-02
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.4198770172E-01 and mu:   0.3251487067E+00  It =   5  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.4198770172E-01
+          VECTOR   1: Error of PCG iteration  1:    0.4807868389E-01
+          VECTOR   1: Error of PCG iteration  2:    0.1632930784E-01
+          VECTOR   1: Error of PCG iteration  3:    0.8296290637E-02
+          VECTOR   1: Error of PCG iteration  4:    0.3431863816E-02
+          VECTOR   1: Error of PCG iteration  5:    0.1187123247E-02
+          VECTOR   1: Error of PCG iteration  6:    0.2164869473E-03
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2461673644E-01 and mu:   0.3163796046E+00  It =   6  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2461673644E-01
+          VECTOR   1: Error of PCG iteration  1:    0.3231776430E-01
+          VECTOR   1: Error of PCG iteration  2:    0.1081986581E-01
+          VECTOR   1: Error of PCG iteration  3:    0.3514946025E-02
+          VECTOR   1: Error of PCG iteration  4:    0.1333556925E-02
+          VECTOR   1: Error of PCG iteration  5:    0.2597345048E-03
+          VECTOR   1: Error of PCG iteration  6:    0.1367701445E-03
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2114904483E-01 and mu:   0.3146898754E+00  It =   7  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2114904483E-01
+          VECTOR   1: Error of PCG iteration  1:    0.1702326993E-01
+          VECTOR   1: Error of PCG iteration  2:    0.9768941380E-02
+          VECTOR   1: Error of PCG iteration  3:    0.3598519393E-02
+          VECTOR   1: Error of PCG iteration  4:    0.6732868071E-03
+          VECTOR   1: Error of PCG iteration  5:    0.1868534919E-03
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.3062130205E-01 and mu:   0.3141093395E+00  It =   8  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.3062130205E-01
+          VECTOR   1: Error of PCG iteration  1:    0.1762697348E-01
+          VECTOR   1: Error of PCG iteration  2:    0.1418984274E-01
+          VECTOR   1: Error of PCG iteration  3:    0.2701963617E-02
+          VECTOR   1: Error of PCG iteration  4:    0.1275695807E-02
+          VECTOR   1: Error of PCG iteration  5:    0.1936410462E-03
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2515272659E-01 and mu:   0.3132886041E+00  It =   9  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2515272659E-01
+          VECTOR   1: Error of PCG iteration  1:    0.1575132005E-01
+          VECTOR   1: Error of PCG iteration  2:    0.5349618719E-02
+          VECTOR   1: Error of PCG iteration  3:    0.3278315099E-02
+          VECTOR   1: Error of PCG iteration  4:    0.1184624885E-02
+          VECTOR   1: Error of PCG iteration  5:    0.2564281111E-03
+          VECTOR   1: Error of PCG iteration  6:    0.1387615278E-03
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.1444073444E-01 and mu:   0.3127820913E+00  It =  10  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.1444073444E-01
+          VECTOR   1: Error of PCG iteration  1:    0.1271519614E-01
+          VECTOR   1: Error of PCG iteration  2:    0.8197695064E-02
+          VECTOR   1: Error of PCG iteration  3:    0.2709700385E-02
+          VECTOR   1: Error of PCG iteration  4:    0.7912538473E-03
+          VECTOR   1: Error of PCG iteration  5:    0.1432768425E-03
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.1784717026E-01 and mu:   0.3120441249E+00  It =  11  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.1784717026E-01
+          VECTOR   1: Error of PCG iteration  1:    0.1221134776E-01
+          VECTOR   1: Error of PCG iteration  2:    0.7051890990E-02
+          VECTOR   1: Error of PCG iteration  3:    0.2511803412E-02
+          VECTOR   1: Error of PCG iteration  4:    0.6873438758E-03
+          VECTOR   1: Error of PCG iteration  5:    0.1992888886E-03
+          VECTOR   1: Error of PCG iteration  6:    0.3313944622E-04
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2630824508E-01 and mu:   0.3116942869E+00  It =  12  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2630824508E-01
+          VECTOR   1: Error of PCG iteration  1:    0.8783321082E-02
+          VECTOR   1: Error of PCG iteration  2:    0.5245272243E-02
+          VECTOR   1: Error of PCG iteration  3:    0.1728743145E-02
+          VECTOR   1: Error of PCG iteration  4:    0.4734313277E-03
+          VECTOR   1: Error of PCG iteration  5:    0.1436703514E-03
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.1960279421E-01 and mu:   0.3114359338E+00  It =  13  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.1960279421E-01
+          VECTOR   1: Error of PCG iteration  1:    0.1429167662E-01
+          VECTOR   1: Error of PCG iteration  2:    0.8857971386E-02
+          VECTOR   1: Error of PCG iteration  3:    0.1836789559E-02
+          VECTOR   1: Error of PCG iteration  4:    0.6672553929E-03
+          VECTOR   1: Error of PCG iteration  5:    0.1995276562E-03
+          VECTOR   1: Error of PCG iteration  6:    0.4301136116E-04
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.5296917048E-02 and mu:   0.3111919681E+00  It =  14  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.5296917048E-02
+          VECTOR   1: Error of PCG iteration  1:    0.4858431798E-02
+          VECTOR   1: Error of PCG iteration  2:    0.1980892816E-02
+          VECTOR   1: Error of PCG iteration  3:    0.1067270225E-02
+          VECTOR   1: Error of PCG iteration  4:    0.3147502883E-03
+          VECTOR   1: Error of PCG iteration  5:    0.8045982078E-04
+          VECTOR   1: Error of PCG iteration  6:    0.2139554319E-04
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.7476117781E-02 and mu:   0.3110891036E+00  It =  15  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.7476117781E-02
+          VECTOR   1: Error of PCG iteration  1:    0.8454626978E-02
+          VECTOR   1: Error of PCG iteration  2:    0.5862067019E-02
+          VECTOR   1: Error of PCG iteration  3:    0.1071018612E-02
+          VECTOR   1: Error of PCG iteration  4:    0.3264784547E-03
+          VECTOR   1: Error of PCG iteration  5:    0.1287612975E-03
+          VECTOR   1: Error of PCG iteration  6:    0.5354830990E-04
+          VECTOR   1: PCG converged in   6 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.6444963829E-02 and mu:   0.3109353794E+00  It =  16  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.6444963829E-02
+          VECTOR   1: Error of PCG iteration  1:    0.4565451490E-02
+          VECTOR   1: Error of PCG iteration  2:    0.2937303484E-02
+          VECTOR   1: Error of PCG iteration  3:    0.9140571521E-03
+          VECTOR   1: Error of PCG iteration  4:    0.1720052454E-03
+          VECTOR   1: Error of PCG iteration  5:    0.4096336659E-04
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.3957966280E-02 and mu:   0.3109172578E+00  It =  17  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.3957966280E-02
+          VECTOR   1: Error of PCG iteration  1:    0.2051978438E-02
+          VECTOR   1: Error of PCG iteration  2:    0.1008358233E-02
+          VECTOR   1: Error of PCG iteration  3:    0.4270657184E-03
+          VECTOR   1: Error of PCG iteration  4:    0.1278728634E-03
+          VECTOR   1: Error of PCG iteration  5:    0.2143613348E-04
+          VECTOR   1: PCG converged in   5 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.4192014816E-04 and mu:   0.3109146117E+00  It =  18  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.4192014816E-04
+          VECTOR   1: Error of PCG iteration  1:    0.2131793255E-04
+          VECTOR   1: Error of PCG iteration  2:    0.8135949807E-05
+          VECTOR   1: Error of PCG iteration  3:    0.2655726729E-05
+          VECTOR   1: Error of PCG iteration  4:    0.7017490545E-06
+ Warning: Exit from PCG loops due to denominator = 0!
+    FUP/FUQ eival: Residual for vector   1:    0.4336202148E-06 and mu:   0.3109146116E+00  It =  19  Conv =  T
+    Convergence of all vectors!
+   Eigenvalue for vector  1 is:  0.310915E+00
+ 
+    Calculation of occupied orbital energies converged in    19 iterations!
+ Threshold for iterative determination of orbital energies:  1.000000000000000E-006
+    FUP/FUQ eival: Residual for vector   1:    0.8685739716E+00 and mu:   0.3270144422E+01  It =   1  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.8685739716E+00
+          VECTOR   1: Error of PCG iteration  1:    0.1363134613E+01
+          VECTOR   1: Error of PCG iteration  2:    0.1254043126E+01
+          VECTOR   1: Error of PCG iteration  3:    0.5843423371E+00
+          VECTOR   1: Error of PCG iteration  4:    0.2334190144E+00
+          VECTOR   1: Error of PCG iteration  5:    0.1142190670E+00
+          VECTOR   1: Error of PCG iteration  6:    0.9008678266E-01
+          VECTOR   1: Error of PCG iteration  7:    0.1095394557E+00
+          VECTOR   1: Error of PCG iteration  8:    0.8676325448E-01
+          VECTOR   1: Error of PCG iteration  9:    0.2275576950E-01
+          VECTOR   1: Error of PCG iteration 10:    0.1032462302E-01
+          VECTOR   1: Error of PCG iteration 11:    0.5332846174E-02
+          VECTOR   1: PCG converged in  11 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.1147358083E+00 and mu:   0.1386491807E+00  It =   2  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.1147358083E+00
+          VECTOR   1: Error of PCG iteration  1:    0.1285656708E+00
+          VECTOR   1: Error of PCG iteration  2:    0.1517598606E+00
+          VECTOR   1: Error of PCG iteration  3:    0.1368312628E+00
+          VECTOR   1: Error of PCG iteration  4:    0.1037954210E+00
+          VECTOR   1: Error of PCG iteration  5:    0.5900915427E-01
+          VECTOR   1: Error of PCG iteration  6:    0.2424172560E-01
+          VECTOR   1: Error of PCG iteration  7:    0.1587135313E-01
+          VECTOR   1: Error of PCG iteration  8:    0.1293328732E-01
+          VECTOR   1: Error of PCG iteration  9:    0.5945073425E-02
+          VECTOR   1: Error of PCG iteration 10:    0.3715786661E-02
+          VECTOR   1: Error of PCG iteration 11:    0.2402390754E-02
+          VECTOR   1: Error of PCG iteration 12:    0.1270678989E-02
+          VECTOR   1: Error of PCG iteration 13:    0.5538916865E-03
+          VECTOR   1: PCG converged in  13 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.4566215647E-01 and mu:   0.2931476131E-01  It =   3  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.4566215647E-01
+          VECTOR   1: Error of PCG iteration  1:    0.3048139323E-01
+          VECTOR   1: Error of PCG iteration  2:    0.2102132965E-01
+          VECTOR   1: Error of PCG iteration  3:    0.9664233253E-02
+          VECTOR   1: Error of PCG iteration  4:    0.3049447896E-02
+          VECTOR   1: Error of PCG iteration  5:    0.4451445957E-02
+          VECTOR   1: Error of PCG iteration  6:    0.3452233937E-02
+          VECTOR   1: Error of PCG iteration  7:    0.2666560565E-02
+          VECTOR   1: Error of PCG iteration  8:    0.1864470240E-02
+          VECTOR   1: Error of PCG iteration  9:    0.8642975076E-03
+          VECTOR   1: Error of PCG iteration 10:    0.2625707835E-03
+          VECTOR   1: PCG converged in  10 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.1659931681E-02 and mu:   0.2761063496E-01  It =   4  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.1659931681E-02
+          VECTOR   1: Error of PCG iteration  1:    0.1549691818E-02
+          VECTOR   1: Error of PCG iteration  2:    0.1766735619E-02
+          VECTOR   1: Error of PCG iteration  3:    0.8284762985E-03
+          VECTOR   1: Error of PCG iteration  4:    0.8174647891E-03
+          VECTOR   1: Error of PCG iteration  5:    0.4769058353E-03
+          VECTOR   1: Error of PCG iteration  6:    0.2383956702E-03
+          VECTOR   1: Error of PCG iteration  7:    0.1599534913E-03
+          VECTOR   1: Error of PCG iteration  8:    0.1223713514E-03
+          VECTOR   1: Error of PCG iteration  9:    0.7854729579E-04
+          VECTOR   1: Error of PCG iteration 10:    0.3443203701E-04
+          VECTOR   1: Error of PCG iteration 11:    0.2133763567E-04
+          VECTOR   1: Error of PCG iteration 12:    0.2093002360E-04
+          VECTOR   1: Error of PCG iteration 13:    0.6131689824E-05
+          VECTOR   1: PCG converged in  13 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2334262631E-03 and mu:   0.2760204736E-01  It =   5  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2334262631E-03
+          VECTOR   1: Error of PCG iteration  1:    0.2089443415E-03
+          VECTOR   1: Error of PCG iteration  2:    0.1855283895E-03
+          VECTOR   1: Error of PCG iteration  3:    0.1457585974E-03
+          VECTOR   1: Error of PCG iteration  4:    0.9114379176E-04
+          VECTOR   1: Error of PCG iteration  5:    0.1072261596E-03
+          VECTOR   1: Error of PCG iteration  6:    0.4814591040E-04
+          VECTOR   1: Error of PCG iteration  7:    0.2035258580E-04
+          VECTOR   1: Error of PCG iteration  8:    0.7071304677E-05
+          VECTOR   1: Error of PCG iteration  9:    0.5722083194E-05
+          VECTOR   1: Error of PCG iteration 10:    0.3314840929E-05
+          VECTOR   1: Error of PCG iteration 11:    0.2081049987E-05
+          VECTOR   1: PCG converged in  11 iterations! 
+    FUP/FUQ eival: Residual for vector   1:    0.2698200944E-04 and mu:   0.2760184763E-01  It =   6  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2698200944E-04
+          VECTOR   1: Error of PCG iteration  1:    0.1627783489E-04
+          VECTOR   1: Error of PCG iteration  2:    0.1268604388E-04
+          VECTOR   1: Error of PCG iteration  3:    0.9025517095E-05
+          VECTOR   1: Error of PCG iteration  4:    0.5411976060E-05
+          VECTOR   1: Error of PCG iteration  5:    0.3020294682E-05
+          VECTOR   1: Error of PCG iteration  6:    0.1660861370E-05
+          VECTOR   1: Error of PCG iteration  7:    0.1316599502E-05
+          VECTOR   1: Error of PCG iteration  8:    0.8818734517E-06
+          VECTOR   1: Error of PCG iteration  9:    0.7166216203E-06
+ Warning: Exit from PCG loops due to denominator = 0!
+    FUP/FUQ eival: Residual for vector   1:    0.2198734967E-05 and mu:   0.2760184648E-01  It =   7  Conv =  F
+          VECTOR   1: Error of PCG iteration  0:    0.2198734967E-05
+          VECTOR   1: Error of PCG iteration  1:    0.1371906519E-05
+          VECTOR   1: Error of PCG iteration  2:    0.1023037949E-05
+          VECTOR   1: Error of PCG iteration  3:    0.8061943701E-06
+          VECTOR   1: Error of PCG iteration  4:    0.3396121241E-06
+ Warning: Exit from PCG loops due to denominator = 0!
+    FUP/FUQ eival: Residual for vector   1:    0.3702253007E-06 and mu:   0.2760184647E-01  It =   8  Conv =  T
+    Convergence of all vectors!
+   Eigenvalue for vector  1 is:  0.276018E-01
+ 
+    Calculation of virtual orbital energies converged in     8 iterations!
+ 
+     E(LUMO):                         0.027602 au
+    -E(HOMO):                        -0.310915 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.338516 au
+ 
+    >>>  CPU Time used in HL GAP is   0.11 seconds
+    >>> wall Time used in HL GAP is   0.11 seconds
+ 
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2    0.00000000000    0.0000    0.0000    0.0000000
+      3   -0.00464853037    0.0000    0.5000    0.0000000
+      4    0.00000000000    0.0000    0.0000    0.0000000
+      5    0.00000000000    0.0000    0.1000    0.0000000
+      6    0.00000000000    0.0000    0.2000    0.0000000
+      7    0.00000000000    0.0000    0.4000    0.0000000
+      8    0.00000000000    0.0000    0.8000    0.0000000
+      9   -0.06271998180    0.0000    1.6000    0.0000000
+     10   -0.00080578649    0.0000    0.0000    0.0000000
+     11   -0.00004152882    0.0000    0.0000    0.0000000
+     12   -0.00004717673    0.0000    0.0000    0.0000000
+     13   -0.00000123262    0.0000    0.0000    0.0000000
+     14   -0.00000028222    0.0000    0.0000    0.0000000
+     15   -0.00000001449    0.0000    0.0000    0.0000000
+ 
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1          -670.93475336261599295540      0.413490395905257D+00
+        2          -670.93475336261599295540      0.639162017056902D+00
+        3          -670.93940189298859877454      0.459336438471866D+00
+        4          -670.93940189298859877454      0.644509972817544D+00
+        5          -670.93940189298859877454      0.836792190571707D+00
+        6          -670.93940189298859877454      0.102166619916439D+01
+        7          -670.93940189298859877454      0.984950771048269D+00
+        8          -670.93940189298859877454      0.484370825747864D+00
+        9          -671.00212187478928171913      0.512448981559814D-01
+       10          -671.00292766128313814988      0.164960741879212D-01
+       11          -671.00296919010111196258      0.110925810091525D-01
+       12          -671.00301636682934258715      0.203572775465801D-02
+       13          -671.00301759945091362169      0.101998830356091D-02
+       14          -671.00301788166996175278      0.188238024668774D-03
+       15          -671.00301789616310088604      0.196377082496074D-04
+ 
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+ 
+ 
+          Final DFT energy:                     -671.003017896163
+          Nuclear repulsion:                     167.647337993343
+          Electronic energy:                    -838.650355889506
+ 
+    Total no. of matmuls used:                      1479
+    Total no. of Fock/KS matrix evaluations:          16
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                          2.837 MB
+      Max allocated memory, type(matrix)                 604.032 kB
+      Max allocated memory, real(realk)                    1.885 MB
+      Max allocated memory, integer                      462.176 kB
+      Max allocated memory, logical                        1.612 kB
+      Max allocated memory, character                      3.904 kB
+      Max allocated memory, AOBATCH                       76.288 kB
+      Max allocated memory, ODBATCH                       23.936 kB
+      Max allocated memory, LSAOTENSOR                    30.528 kB
+      Max allocated memory, SLSAOTENSOR                   29.184 kB
+      Max allocated memory, ATOMTYPEITEM                 562.640 kB
+      Max allocated memory, ATOMITEM                       3.584 kB
+      Max allocated memory, LSMATRIX                      21.280 kB
+      Max allocated memory, OverlapT                     715.008 kB
+      Max allocated memory, linkshell                      6.596 kB
+      Max allocated memory, integrand                     64.512 kB
+      Max allocated memory, integralitem                 829.440 kB
+      Max allocated memory, IntWork                       25.720 kB
+      Max allocated memory, Overlap                      388.436 kB
+      Max allocated memory, ODitem                        17.408 kB
+      Max allocated memory, LStensor                      68.006 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 1 The Atomic Calculation                     
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L1 mat_set_from_full       26            0.0002            0.0000
+   L1 mat_to_full             26            0.0000            0.0000
+   L1 mat_trans               57            0.0001            0.0000
+   L1 mat_assign              78            0.0001            0.0000
+   L1 mat_copy                32            0.0001            0.0000
+   L1 mat_mul                 78            0.0003            0.0000
+   L1 mat_add                 83            0.0002            0.0010
+   L1 mat_daxpy              183            0.0003            0.0000
+   L1 mat_dotproduct          89            0.0001            0.0000
+   L1 mat_sqnorm2            151            0.0002            0.0000
+   L1 mat_add_block           10            0.0000            0.0000
+   L1 mat_zero                63            0.0001            0.0000
+   L1  mat_inv                 1            0.0001            0.0000
+   L1 mat_write_to_disk        1            0.0001            0.0000
+      ==============================================================
+   L1 TOTAL MAT                             0.0016            0.0010
+      ==============================================================
+   L1     II_get_overlap       5            0.0010            0.0030
+   L1     II_get_kinetic       5            0.0006            0.0000
+   L1   II_get_nucel_mat       5            0.0018            0.0020
+   L1 II_GET_EXCHANGE_MA      26            0.0192            0.0190
+   L1 II_get_coulomb_mat      26            0.0132            0.0150
+   L1 II_get_xc_Fock_mat      26            0.4933            0.4940
+      ==============================================================
+   L1 TOTAL INTEGRAL                        0.5294            0.5330
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_set_from_full       16            0.0001            0.0000
+   L3 mat_to_full             20            0.0000            0.0000
+   L3 mat_trans              574            0.0011            0.0000
+   L3 mat_assign             694            0.0010            0.0000
+   L3 mat_mul               1400            0.0105            0.0120
+   L3 mat_add               2009            0.0037            0.0010
+   L3 mat_daxpy             1894            0.0024            0.0040
+   L3 mat_dotproduct        1968            0.0026            0.0040
+   L3 mat_sqnorm2            430            0.0005            0.0010
+   L3 mat_diag_f               1            0.0007            0.0010
+   L3 mat_scal               613            0.0007            0.0010
+   L3 mat_zero               124            0.0002            0.0000
+   L3 mat_density_from_o       1            0.0000            0.0000
+   L3 mat_scal_dia_vec         2            0.0000            0.0000
+   L3 mat_dsyev                1            0.0002            0.0010
+   L3 mat_dsyevx              33            0.0025            0.0060
+   L3 mat_identity            16            0.0000            0.0000
+   L3 mat_write_to_disk      166            0.0108            0.0130
+   L3 mat_read_from_disk    1197            0.0575            0.0620
+      ==============================================================
+   L3 TOTAL MAT                             0.0917            0.0990
+      ==============================================================
+   L3     II_get_overlap       1            0.0006            0.0010
+   L3     II_get_kinetic       1            0.0007            0.0010
+   L3   II_get_nucel_mat       1            0.0034            0.0030
+   L3 II_precalc_ScreenM       1            0.0098            0.0100
+   L3      II_get_nucpot       1            0.0000            0.0000
+   L3 II_GET_EXCHANGE_MA      16            1.1127            1.1140
+   L3 II_get_coulomb_mat      16            0.1895            0.1880
+   L3 II_get_xc_Fock_mat      16            2.6861            2.6840
+   L3           homolumo       1            0.1069            0.1060
+      ==============================================================
+   L3 TOTAL INTEGRAL                        4.1128            4.1150
+      ==============================================================
+    >>>  CPU Time used in LSDALTON is   4.76 seconds
+    >>> wall Time used in LSDALTON is   4.77 seconds
+
+    End simulation
+     Date and time (Linux)  : Thu Nov  3 10:03:42 2016
+     Host name              : localhost.localdomain                   
