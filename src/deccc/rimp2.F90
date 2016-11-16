@@ -2184,15 +2184,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    MyFragment%ntasks = nAtomsAux
 #endif
 
-   IF(DECinfo%MemDebugPrint.OR.DECinfo%PL>2)then
-      WRITE(DECinfo%output,'(1X,A)')'MP2MEM: RIMP2_integrals_and_amplitudes_workhorse:'
-      WRITE(DECinfo%output,'(1X,A)')'MP2MEM: Memory Statistics at the end of the subroutine'
-      call stats_globalmem(DECinfo%output)
-#ifdef COMPILER_UNDERSTANDS_FORTRAN_2003
-      FLUSH(DECinfo%output)
-#endif
-   endif
-
    IF(ChangedDefault)THEN
       call set_default_AOs(oldAORegular,oldAOdfAux) !revert Changes
    ENDIF
