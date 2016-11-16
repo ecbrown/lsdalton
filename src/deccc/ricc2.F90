@@ -2374,9 +2374,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   integer :: iexc, P,ooff,voff,output,aa,ii,nx
   real(realk), external :: ddot
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED
-
-  ! Timings
-  real(realk) :: dtw, tw1,tw2
+  real(realk) :: dtw, tw1,tw2,omega
   character(80) :: tlabel
   
   call time_start_phase(PHASE_WORK,twall=tw1)
@@ -2391,10 +2389,6 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   call mem_alloc(CoCCS,nb,no)
   call mem_alloc(CvCCS,nb,nv)
   call mem_alloc(R1CCS,nv,no)
-  call mem_alloc(vir_int,nv)
-  call mem_alloc(occ_int,no)
-  call mem_alloc(R2vir,nv)
-  call mem_alloc(R2occ,no)
   call mem_alloc(eocc,no,"ricc2 normal eocc")
   call mem_alloc(evir,nv,"ricc2 normal evir")
 
@@ -2402,6 +2396,9 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   ! LOOP OVER FREQUENCIES
   ! =====================
   freq_loop: do iexc=1,nexc
+     
+     ! Excitation energy
+     omega = exc(iexc)
 
 
      ! Tranform to CCS-NTO basis
@@ -2532,8 +2529,16 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
           & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
 
 
+
      ! Add doubles contribution to virt-virt density matrix
      ! ****************************************************
+call mem_TurnONThread_Memory()
+!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir) &
+!$OMP SHARED(ooff,voff,nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,eocc,evir,omega)
+call init_threadmemvar()
+call mem_alloc(vir_int,nv)
+call mem_alloc(R2vir,nv)
+!$OMP DO
      do i=1,noRED
         do j=1,noRED
            do c=1,nvRED
@@ -2554,7 +2559,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
                  ! Get approximate doubles excitation vector R_ij^ac by dividing by 
                  ! Fock elements and exc. energy
-                 R2vir(a)=vir_int(a) / (eocc(ooff+i) -evir(a) +eocc(ooff+j) -evir(voff+c) +exc(iexc) )
+                 R2vir(a)=vir_int(a) / (eocc(ooff+i) -evir(a) +eocc(ooff+j) -evir(voff+c) +omega )
               end do
 
               ! Doubles contribution to density matrix 
@@ -2566,7 +2571,13 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
            end do
         end do
-     end do
+     end do        
+!$OMP END DO
+call mem_dealloc(vir_int)
+call mem_dealloc(R2vir)
+call collect_thread_memory()
+!$OMP END PARALLEL
+call mem_TurnOffThread_Memory()
 
 
 
@@ -2574,6 +2585,14 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! Add doubles contribution to occ-occ density matrix
      ! ****************************************************
+
+call mem_TurnONThread_Memory()
+!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ) &
+!$OMP SHARED(ooff,voff,nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eocc,evir,omega)
+call init_threadmemvar()
+call mem_alloc(occ_int,no)
+call mem_alloc(R2occ,no)
+!$OMP DO
      do k=1,noRED
         do b=1,nvRED
            do a=1,nvRED
@@ -2594,7 +2613,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
                  ! Get approximate doubles excitation vector R_ik^ab by dividing by 
                  ! Fock elements and exc. energy
-                 R2occ(i)=occ_int(i) / (eocc(i) -evir(voff+a) +eocc(ooff+k) -evir(voff+b) +exc(iexc) )
+                 R2occ(i)=occ_int(i) / (eocc(i) -evir(voff+a) +eocc(ooff+k) -evir(voff+b) +omega )
               end do
 
               ! Doubles contribution to density matrix 
@@ -2607,6 +2626,14 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
            end do
         end do
      end do
+!$OMP END DO
+call mem_dealloc(occ_int)
+call mem_dealloc(R2occ)
+call collect_thread_memory()
+!$OMP END PARALLEL
+call mem_TurnOffThread_Memory()
+
+
 
 
      ! get and store NTOs to disk
@@ -2635,10 +2662,6 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   call mem_dealloc(CoCCS)
   call mem_dealloc(CvCCS)
   call mem_dealloc(R1CCS)
-  call mem_dealloc(vir_int)
-  call mem_dealloc(occ_int)
-  call mem_dealloc(R2vir)
-  call mem_dealloc(R2occ)
   call mem_dealloc(eocc)
   call mem_dealloc(evir)
 
