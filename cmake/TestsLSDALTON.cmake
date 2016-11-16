@@ -192,7 +192,7 @@ endif(ENABLE_XCFUN)
 
 #Simen always run this psfun case (temporarily until XCfun performance is as good as PSfun)
 if(ENABLE_RSP)
-  add_lsdalton_runtest(LSint/LSDALTON_df_admm_beta_cam100_psfun    "linsca")
+  add_lsdalton_runtest(LSint/LSDALTON_df_admm_beta_cam100_psfun    "linsca;ContinuousIntegration")
 else()
   add_lsdalton_runtest(LSint/LSDALTON_df_admm_alpha_cam100_psfun   "linsca")
 endif()
