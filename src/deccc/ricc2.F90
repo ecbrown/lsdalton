@@ -2163,6 +2163,7 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      call time_start_phase(PHASE_WORK,dt=dtw)
 
+
      ! Get b1 transformation matrices
      ! ------------------------------
      call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
@@ -2174,47 +2175,6 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
      call mem_alloc(r2,w2size,"ricc2 normal r2")
      call mem_alloc(w1,w1size,"ricc2 normal w1")
-
-     nrm4 = 0.0_realk
-     nbat=(no-1)/bdim + 1 ! number of batches
-     bd = bdim ! batch dimension
-     bsta = 1  ! starting index in full space
-     BatchI1: do ibat=1,nbat
-
-        if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
-
-        ! get right excitation doubles amplitudes
-        ! --------------------------------------
-        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
-             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
-
-        ! The half factor on the doubles part is there to be consistent
-        ! with the response equations in which the doubles R2 are also
-        ! contracted with a factor half
-        nrm4 = nrm4 + 0.5_realk*ddot(nv*bd*nv*no,r2,1,r2,1)
-
-        bsta = bsta + bd ! starting index for next iteration
-
-     end do BatchI1
-
-
-     ! normalize excitation vectors
-     ! ----------------------------
-     nrm3 = tensor_norm(r1(iexc))
-     nrm3 = nrm3*nrm3
-
-     ! scaling for right vectors to satisfy:  R^T R = 1
-     facr = 1.0_realk/( dsqrt(nrm3 + nrm4) ) 
-     call tensor_scale(r1(iexc), facr)
-     call mem_dealloc(Bbar1_vo)
-     call mem_dealloc(Bbar2_vo)
-
-     ! Get b1 transformation matrices
-     ! ------------------------------
-     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
-
-     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
-
 
      ! get density matrices (virtual part => batch over occupied orbs)
      ! ---------------------------------------------------------------
