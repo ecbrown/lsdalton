@@ -1,4 +1,5 @@
 #!/bin/bash
+#Tests:    , OpenMP,        , PGI     , Release,      , Int32,    ,    ,      ,        ,         ,       ,     .
 TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonPGIReleaseXCFUN
 SCRATCH_DIR=/tmp/tkjaer/DaltonPGIReleaseXCFUN
 rm -rf $TMP_DIR 
