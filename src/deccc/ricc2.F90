@@ -2370,7 +2370,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
   real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
        & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:)
-  real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:)
+  real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
   integer :: iexc, P,ooff,voff,output,aa,ii,nx
   real(realk), external :: ddot
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED
@@ -2533,12 +2533,14 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! Add doubles contribution to virt-virt density matrix
      ! ****************************************************
 call mem_TurnONThread_Memory()
-!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir) &
+!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
 !$OMP SHARED(ooff,voff,nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,eocc,evir,omega)
 call init_threadmemvar()
 call mem_alloc(vir_int,nv)
 call mem_alloc(R2vir,nv)
-!$OMP DO
+call mem_alloc(densv_tmp,nv,nv)
+densv_tmp=0.0_realk
+!$OMP DO 
      do i=1,noRED
         do j=1,noRED
            do c=1,nvRED
@@ -2565,7 +2567,7 @@ call mem_alloc(R2vir,nv)
               ! Doubles contribution to density matrix 
               do b=1,nv
                  do a=1,nv
-                    densv(a,b) = densv(a,b) + 0.5_realk * R2vir(a)*R2vir(b)
+                    densv_tmp(a,b) = densv_tmp(a,b) + 0.5_realk * R2vir(a)*R2vir(b)
                  end do
               end do
 
@@ -2573,8 +2575,19 @@ call mem_alloc(R2vir,nv)
         end do
      end do        
 !$OMP END DO
+
+! Update virtual density matrix
+!$OMP CRITICAL
+     do b=1,nv
+        do a=1,nv
+           densv(a,b) = densv(a,b) + densv_tmp(a,b)
+        end do
+     end do
+!$OMP END CRITICAL
+
 call mem_dealloc(vir_int)
 call mem_dealloc(R2vir)
+call mem_dealloc(densv_tmp)
 call collect_thread_memory()
 !$OMP END PARALLEL
 call mem_TurnOffThread_Memory()
@@ -2587,11 +2600,13 @@ call mem_TurnOffThread_Memory()
      ! ****************************************************
 
 call mem_TurnONThread_Memory()
-!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ) &
+!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
 !$OMP SHARED(ooff,voff,nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eocc,evir,omega)
 call init_threadmemvar()
 call mem_alloc(occ_int,no)
 call mem_alloc(R2occ,no)
+call mem_alloc(denso_tmp,no,no)
+denso_tmp=0.0_realk
 !$OMP DO
      do k=1,noRED
         do b=1,nvRED
@@ -2619,7 +2634,7 @@ call mem_alloc(R2occ,no)
               ! Doubles contribution to density matrix 
               do j=1,no
                  do i=1,no
-                    denso(i,j) = denso(i,j) + 0.5_realk * R2occ(i)*R2occ(j)
+                    denso_tmp(i,j) = denso_tmp(i,j) + 0.5_realk * R2occ(i)*R2occ(j)
                  end do
               end do
 
@@ -2627,8 +2642,19 @@ call mem_alloc(R2occ,no)
         end do
      end do
 !$OMP END DO
+
+! Update occupied density matrix
+!$OMP CRITICAL
+     do j=1,no
+        do i=1,no
+           denso(i,j) = denso(i,j) + denso_tmp(i,j)
+        end do
+     end do
+!$OMP END CRITICAL    
+
 call mem_dealloc(occ_int)
 call mem_dealloc(R2occ)
+call mem_dealloc(denso_tmp)
 call collect_thread_memory()
 !$OMP END PARALLEL
 call mem_TurnOffThread_Memory()

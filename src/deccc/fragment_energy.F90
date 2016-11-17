@@ -5108,6 +5108,10 @@ end subroutine AddF12CcouplingCorrection
         vir_list(1:nocc) = .true.
         ! or quit
         if (lofex_data%iter(iexc)==3) return
+     case(7,8)
+        ! Include based on NTO eigenvalue
+        call lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,lofex_data%iter(iexc),track_ntos, &
+             & priority_list,occ_list,vir_list)
      case default
         call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_data%iter(iexc), &
            & track_ntos,priority_list,occ_list,vir_list)
@@ -5232,6 +5236,10 @@ end subroutine AddF12CcouplingCorrection
         vir_list(1:nocc) = .true.
         ! or quit
         if (lofex_data%iter(iexc)==3) return
+     case(7,8)
+        ! Include based on NTO eigenvalue
+        call lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,lofex_data%iter(iexc),track_ntos, &
+             & priority_list,occ_list,vir_list)
      case default
         call lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,lofex_data%iter(iexc), &
            & track_ntos,priority_list,occ_list,vir_list)

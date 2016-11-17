@@ -1527,6 +1527,9 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
 
 
   thres = DECinfo%lofex%nto_thr
+  ! Minimum number of orbitals to add in each iteration (avoid false convergence)
+  add = ceiling(real(norb*DECinfo%lofex%navat)/nato)
+
   do it=1,thisiter
 
      ! Threshold is set to DECinfo%lofex%nto_thres is first LoFEx space and decreased
@@ -1534,21 +1537,18 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
      thres = DECinfo%lofex%nto_thr*( (0.1_realk)**(it-1) )
 
      nincl = 0
-     add = it*ceiling(real(norb*DECinfo%lofex%navat)/nato)
-     norb_in_xos = count(occ_list) + count(vir_list) + add
-
      do j=1,norb
         ! if NTO eigenvalue is smaller than threshold AND enough orbs are included, exit
-        if ((priority_list(j)<thres) .and. (nincl .ge. norb_in_xos)) exit
+        if ((priority_list(j)<thres) .and. (nincl .ge. add)) exit
 
         ! else include orbital to XOS:
         k=track_ntos(j)
         if (k <= nfco) then
            cycle ! do not include frozen core
-        else if (k<=nocc) then
+        else if (k<=nocc .and. (.not. occ_list(k)) ) then
            occ_list(k) = .true.
            nincl = nincl + 1
-        else
+        elseif(.not. vir_list(k-nocc)) then
            vir_list(k-nocc) = .true.
            nincl = nincl + 1
         end if
