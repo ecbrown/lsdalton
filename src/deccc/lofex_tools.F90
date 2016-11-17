@@ -1345,7 +1345,7 @@ subroutine lofex_set_orbital_space1(nato,nfco,nocc,nvir,norb,iter,track_ntos, &
       do it=1,iter
 
          nincl = 0
-         add = it*ceiling(real(norb*DECinfo%lofex%navat)/nato)
+         add = ceiling(real(norb*DECinfo%lofex%navat)/nato)
          norb_in_xos = count(occ_list) + count(vir_list) + add
 
          do j=1,norb
@@ -1534,7 +1534,7 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
 
      ! Threshold is set to DECinfo%lofex%nto_thres is first LoFEx space and decreased
      ! by an order of magnitude in each of the subsequent iterations
-     thres = DECinfo%lofex%nto_thr*( (0.1_realk)**(it-1) )
+! KKHACK     thres = DECinfo%lofex%nto_thr*( (0.1_realk)**(it-1) )
 
      nincl = 0
      do j=1,norb
