@@ -371,7 +371,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
                call tensor_minit(t1f,[nv,no],local=loc,&
                     & Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1f')
                call tensor_zero(t1f)
-               call ricc2_nto_hack(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+               call ricc2_nto_and_dens(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
                call tensor_free(t1f)
             else
                call riccs2_nto_and_dens(nb,no,nv,nexc,x1f,exc,fock,Co,Cv,lsit)
@@ -413,7 +413,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
 
          if ((DECinfo%lofex%cc2_hack) .and. DECinfo%full_molecular_cc) then
             ! calculate improved CC2 NTOs and store to disk
-            call ricc2_nto_hack(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+            call ricc2_nto_and_dens(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
          end if
 
          ! for trans. moments calculation we need to keep the optimized vectors

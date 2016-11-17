@@ -64,8 +64,8 @@ module ricc2_module
    public :: get_ccs_transition_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
+   public :: ricc2_nto_and_dens, riccs2_nto_and_dens
 
-   public :: ricc2_nto_hack, riccs2_nto_and_dens
    public :: hack_calc_diplen, hack_calc_dens
 
 contains
@@ -2030,7 +2030,11 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    
 end subroutine ricc2_normalize_excitation_vectors
 
-subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
+
+!> Calculate CC2 natural transition orbitals using (doubles information)
+!> November 2016
+!> Pablo Baudin
+subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   implicit none
 
@@ -2061,7 +2065,7 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
   real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
   real(realk), pointer :: w1(:), r1tmp(:)
-  real(realk), pointer :: denso(:,:), densv(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:), dtmp(:,:)
   integer(kind=long) :: w1size, w2size
 
   real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
@@ -2227,28 +2231,46 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
              & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
         r1tmp => r1(iexc)%p%p
+
+        call mem_TurnONThread_Memory()
         ! get doubles contributions to density matrices
-        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2) &
+        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2,dtmp) &
         !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,densv)
+        call init_threadmemvar()
+        call mem_alloc(dtmp,nv,nv)
+        dtmp = 0.0_realk
         !$OMP DO
-        do a=1,nv
-           do b=1,nv
+        do b=1,nv
+           do a=1,nv
               do i=1,bd
                  do j=1,no
                     do c=1,nv
                        pos1 = a + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
                        pos2 = b + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
-                       densv(a,b) = densv(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
+                       dtmp(a,b) = dtmp(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
                     end do
                  end do
                  pos1 = a + (bsta + i - 2)*nv
                  pos2 = b + (bsta + i - 2)*nv
-                 densv(a,b) = densv(a,b) + r1tmp(pos1)*r1tmp(pos2)
+                 dtmp(a,b) = dtmp(a,b) + r1tmp(pos1)*r1tmp(pos2)
               end do
            end do
         end do
         !$OMP END DO
+
+        ! Update virtual density matrix
+        !$OMP CRITICAL
+        do b=1,nv
+           do a=1,nv
+              densv(a,b) = densv(a,b) + dtmp(a,b)
+           end do
+        end do
+        !$OMP END CRITICAL
+        call mem_dealloc(dtmp)
+        call collect_thread_memory()
         !$OMP END PARALLEL
+        call mem_TurnOffThread_Memory()
+
 
         bsta = bsta + bd ! starting index for next iteration
 
@@ -2274,28 +2296,44 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
         call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
              & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
+        call mem_TurnONThread_Memory()
         ! get doubles contributions to density matrices
-        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2) &
+        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,pos1,pos2,dtmp) &
         !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,denso)
+        call init_threadmemvar()
+        call mem_alloc(dtmp,no,no)
+        dtmp = 0.0_realk
         !$OMP DO
-        do i=1,no
-           do j=1,no
+        do j=1,no
+           do i=1,no
               do a=1,bd
                  do b=1,nv
                     do k=1,no
                        pos1 = a + (i-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
                        pos2 = a + (j-1)*bd + (b-1)*bd*no + (k-1)*bd*no*nv
-                       denso(i,j) = denso(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
+                       dtmp(i,j) = dtmp(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
                     end do
                  end do
                  pos1 = bsta + a - 1 + (i-1)*nv
                  pos2 = bsta + a - 1 + (j-1)*nv
-                 denso(i,j) = denso(i,j) + r1tmp(pos1)*r1tmp(pos2)
+                 dtmp(i,j) = dtmp(i,j) + r1tmp(pos1)*r1tmp(pos2)
               end do
            end do
         end do
         !$OMP END DO
+
+        ! Update virtual density matrix
+        !$OMP CRITICAL
+        do j=1,no
+           do i=1,no
+              denso(i,j) = denso(i,j) + dtmp(i,j)
+           end do
+        end do
+        !$OMP END CRITICAL
+        call mem_dealloc(dtmp)
+        call collect_thread_memory()
         !$OMP END PARALLEL
+        call mem_TurnOffThread_Memory()
 
         bsta = bsta + bd ! starting index for next iteration
 
@@ -2338,7 +2376,7 @@ subroutine ricc2_nto_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   call tensor_free(Uo)
   call tensor_free(Uv)
 
-end subroutine ricc2_nto_hack
+end subroutine ricc2_nto_and_dens
 
 
 
@@ -2462,7 +2500,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! Calculate R1-transformed transformation matrices in CCS-NTO basis
      ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
      ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
-    call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,Lv,Lo)
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,Lv,Lo)
 
      ! Diagonal occ-occ and virt-virt Fock matrix elements in CCS-NTO basis
      call mem_alloc(foo_tmp,no,no)
@@ -2532,15 +2570,15 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! Add doubles contribution to virt-virt density matrix
      ! ****************************************************
-call mem_TurnONThread_Memory()
-!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
-!$OMP SHARED(ooff,voff,nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,eocc,evir,omega)
-call init_threadmemvar()
-call mem_alloc(vir_int,nv)
-call mem_alloc(R2vir,nv)
-call mem_alloc(densv_tmp,nv,nv)
-densv_tmp=0.0_realk
-!$OMP DO 
+     call mem_TurnONThread_Memory()
+     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
+     !$OMP SHARED(ooff,voff,nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,eocc,evir,omega)
+     call init_threadmemvar()
+     call mem_alloc(vir_int,nv)
+     call mem_alloc(R2vir,nv)
+     call mem_alloc(densv_tmp,nv,nv)
+     densv_tmp=0.0_realk
+     !$OMP DO 
      do i=1,noRED
         do j=1,noRED
            do c=1,nvRED
@@ -2574,23 +2612,23 @@ densv_tmp=0.0_realk
            end do
         end do
      end do        
-!$OMP END DO
+     !$OMP END DO
 
-! Update virtual density matrix
-!$OMP CRITICAL
+     ! Update virtual density matrix
+     !$OMP CRITICAL
      do b=1,nv
         do a=1,nv
            densv(a,b) = densv(a,b) + densv_tmp(a,b)
         end do
      end do
-!$OMP END CRITICAL
+     !$OMP END CRITICAL
 
-call mem_dealloc(vir_int)
-call mem_dealloc(R2vir)
-call mem_dealloc(densv_tmp)
-call collect_thread_memory()
-!$OMP END PARALLEL
-call mem_TurnOffThread_Memory()
+     call mem_dealloc(vir_int)
+     call mem_dealloc(R2vir)
+     call mem_dealloc(densv_tmp)
+     call collect_thread_memory()
+     !$OMP END PARALLEL
+     call mem_TurnOffThread_Memory()
 
 
 
@@ -2599,19 +2637,19 @@ call mem_TurnOffThread_Memory()
      ! Add doubles contribution to occ-occ density matrix
      ! ****************************************************
 
-call mem_TurnONThread_Memory()
-!$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
-!$OMP SHARED(ooff,voff,nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eocc,evir,omega)
-call init_threadmemvar()
-call mem_alloc(occ_int,no)
-call mem_alloc(R2occ,no)
-call mem_alloc(denso_tmp,no,no)
-denso_tmp=0.0_realk
-!$OMP DO
+     call mem_TurnONThread_Memory()
+     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
+     !$OMP SHARED(ooff,voff,nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eocc,evir,omega)
+     call init_threadmemvar()
+     call mem_alloc(occ_int,no)
+     call mem_alloc(R2occ,no)
+     call mem_alloc(denso_tmp,no,no)
+     denso_tmp=0.0_realk
+     !$OMP DO
      do k=1,noRED
         do b=1,nvRED
            do a=1,nvRED
-              
+
               ! Generate doubles vector R_ik^ab for all "i" and fixed (a,b,k)
               ! -------------------------------------------------------------
               do i=1,no
@@ -2621,9 +2659,9 @@ denso_tmp=0.0_realk
                  occ_int(i) = 0.0_realk
                  do P=1,nx
                     occ_int(i) = occ_int(i) + LrCf(P,a,i)*CrCf(P,b,ooff+k) &
-                         & + CrLf(P,a,i)*CrCf(P,b,ooff+k) &
-                         & + CrCf(P,a,i)*LrCf(P,b,ooff+k) &
-                         & + CrCf(P,a,i)*CrLf(P,b,ooff+k)
+                       & + CrLf(P,a,i)*CrCf(P,b,ooff+k) &
+                       & + CrCf(P,a,i)*LrCf(P,b,ooff+k) &
+                       & + CrCf(P,a,i)*CrLf(P,b,ooff+k)
                  end do
 
                  ! Get approximate doubles excitation vector R_ik^ab by dividing by 
@@ -2641,23 +2679,23 @@ denso_tmp=0.0_realk
            end do
         end do
      end do
-!$OMP END DO
+     !$OMP END DO
 
-! Update occupied density matrix
-!$OMP CRITICAL
+     ! Update occupied density matrix
+     !$OMP CRITICAL
      do j=1,no
         do i=1,no
            denso(i,j) = denso(i,j) + denso_tmp(i,j)
         end do
      end do
-!$OMP END CRITICAL    
+     !$OMP END CRITICAL    
 
-call mem_dealloc(occ_int)
-call mem_dealloc(R2occ)
-call mem_dealloc(denso_tmp)
-call collect_thread_memory()
-!$OMP END PARALLEL
-call mem_TurnOffThread_Memory()
+     call mem_dealloc(occ_int)
+     call mem_dealloc(R2occ)
+     call mem_dealloc(denso_tmp)
+     call collect_thread_memory()
+     !$OMP END PARALLEL
+     call mem_TurnOffThread_Memory()
 
 
 
@@ -2698,9 +2736,13 @@ call mem_TurnOffThread_Memory()
 end subroutine riccs2_nto_and_dens
 
 
+!========================= PRIVATE ROUTINES ============================
 
-
-
+!> Purpose: Calculate NTOs from occupied and virtual one-particle density matrices
+!           and store them on disk
+! 
+!> Author:  Pablo Baudin
+!> Date:    November 2016
 subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    implicit none
    integer, intent(in) :: iexc, no, nv, nb
@@ -2750,15 +2792,15 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
    call mem_dealloc(Uv)
 
-   !write(DECinfo%output,*)
-   !write(DECinfo%output,*) "LOFEX: CC2 NTOs occ val: state =", iexc
+   !write(6,*)
+   !write(6,*) "LOFEX: CC2 NTOs occ val: state =", iexc
    !do i=1,no
-   !   write(DECinfo%output,*) oval(i)
+   !   write(6,*) oval(i)
    !end do
-   !write(DECinfo%output,*)
-   !write(DECinfo%output,*) "LOFEX: CC2 NTOs vir val: state =", iexc
+   !write(6,*)
+   !write(6,*) "LOFEX: CC2 NTOs vir val: state =", iexc
    !do i=1,nv
-   !   write(DECinfo%output,*) vval(i)
+   !   write(6,*) vval(i)
    !end do
 
 
@@ -2787,8 +2829,6 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    call mem_dealloc(vval)
 
 end subroutine get_and_store_ricc2_ntos
-
-!========================= PRIVATE ROUTINES ============================
 
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals
