@@ -1,4 +1,5 @@
 #!/bin/bash
+#        Tests:    ,       ,        , PGI     , Debug  , Check, Int32, DEC,    ,    ,      ,        ,         ,      ,     .
 TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonPGIDebug
 SCRATCH_DIR=/tmp/tkjaer/DaltonPGIDebug
 rm -rf $TMP_DIR 

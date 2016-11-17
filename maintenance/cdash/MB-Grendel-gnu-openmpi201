@@ -1,0 +1,32 @@
+#!/bin/bash
+#   Tests: MPI, OpenMP,        , Gfortran, Debug  , Check, Int32, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP, Scalapack.
+TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/MBGrendellinuxgnuopenmpi201
+SCRATCH_DIR=/tmp/tkjaer/MBGrendellinuxgnuopenmpi201
+rm -rf $TMP_DIR
+rm -rf $SCRATCH_DIR
+#just in case
+mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmpJunk201
+
+
+git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
+cd $TMP_DIR
+git log --pretty=format:"%an" --since=1.day > /home/tkjaer/NightlyTestingCdash/SINNERS
+
+
+export PATH=/com/git/2.3.2/bin:$PATH
+#source /com/OpenMPI/1.6.5/gnu/load.sh
+source /com/OpenMPI/2.0.1/gnu/load.sh
+
+export MATH_ROOT=$MKLROOT
+export OMP_NUM_THREADS=4
+export DALTON_NUM_MPI_PROCS=4
+export DALTON_TMPDIR=$SCRATCH_DIR
+
+./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --omp --mpi --type=debug --check --scalapack --blacs=openmpi -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON -D BUILDNAME="MB-Grendel-gnu-openmpi201"
+
+cd $TMP_DIR/build
+ctest -D Nightly -L linsca
+
+exit 0
+
+

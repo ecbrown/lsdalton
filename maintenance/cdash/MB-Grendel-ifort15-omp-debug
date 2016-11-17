@@ -1,0 +1,27 @@
+#!/bin/bash
+#Tests:    , OpenMP,        , Ifort   , Debug  , Check, Int32, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP.
+TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonIfort15debug
+SCRATCH_DIR=/tmp/tkjaer/DaltonIfort15Debug
+rm -rf $TMP_DIR 
+rm -rf $SCRATCH_DIR
+#just in case
+mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmpJunk
+export PATH=/usr/local/torque/bin:/com/bin:/usr/local/bin:/bin:/usr/bin:$PATH
+git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
+cd $TMP_DIR
+#git log --pretty=format:"%an" --since=1.day > /home/tkjaer/NightlyTestingCdash/SINNERS
+export OMP_NUM_THREADS=3
+
+source /com/OpenMPI/1.8.5/intel/load.sh
+cd $TMP_DIR
+export MATH_ROOT=$MKLROOT
+export DALTON_TMPDIR=$SCRATCH_DIR
+export DALTON_NUM_MPI_PROCS=1
+export OMP_NUM_THREADS=4
+export CTEST_PROJECT_NAME=LSDALTON
+./setup --fc=ifort --cc=icc --cxx=icpc --omp --type=debug --check --csr -DENABLE_DEC=ON -DENABLE_TENSORS=ON -D BUILDNAME="MB-Grendel-ifort15-omp-debug"
+cd $TMP_DIR/build
+ctest -D Nightly -L linsca
+
+exit 0
+
