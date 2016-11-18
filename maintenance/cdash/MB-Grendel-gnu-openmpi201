@@ -1,5 +1,5 @@
 #!/bin/bash
-#   Tests: MPI, OpenMP,        , Gfortran, Debug  , Check, Int32, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP, Scalapack.
+#     Tests: MPI, OpenMP,        , Gfortran, Debug  , Check, Int32, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP, Scalapack.
 TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/MBGrendellinuxgnuopenmpi201
 SCRATCH_DIR=/tmp/tkjaer/MBGrendellinuxgnuopenmpi201
 rm -rf $TMP_DIR
@@ -16,6 +16,7 @@ git log --pretty=format:"%an" --since=1.day > /home/tkjaer/NightlyTestingCdash/S
 export PATH=/com/git/2.3.2/bin:$PATH
 #source /com/OpenMPI/1.6.5/gnu/load.sh
 source /com/OpenMPI/2.0.1/gnu/load.sh
+source /com/intel/composer_xe_2015.2.164/bin/compilervars.sh intel64
 
 export MATH_ROOT=$MKLROOT
 export OMP_NUM_THREADS=4
