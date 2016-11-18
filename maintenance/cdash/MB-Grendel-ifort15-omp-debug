@@ -1,5 +1,5 @@
 #!/bin/bash
-#Tests:    , OpenMP,        , Ifort   , Debug  , Check, Int32, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP.
+#  Tests:    , OpenMP,        , Ifort   , Debug  , Check, Int32, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP.
 TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonIfort15debug
 SCRATCH_DIR=/tmp/tkjaer/DaltonIfort15Debug
 rm -rf $TMP_DIR 
