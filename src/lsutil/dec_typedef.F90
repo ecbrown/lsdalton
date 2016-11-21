@@ -1809,7 +1809,7 @@ CONTAINS
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
-    DECinfo%ccresp%save_vectors = .false.
+    DECinfo%ccresp%save_vectors = .true.
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
 
