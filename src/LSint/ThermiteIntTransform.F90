@@ -4,6 +4,7 @@ MODULE ThermiteIntTransform_module
 use precision
 use memory_handling
 use ls_util
+!use lstiming
 !!
 use infpar_module
 private
@@ -17,7 +18,7 @@ integer,save,pointer :: TITGindexToLocal(:)
 !$OMP THREADPRIVATE(TITThreadID)
 public :: InitThermiteIntTransform, FreeThermiteIntTransform,&
      & ThermiteIntTransform_AOtoMOinternal,DoThermiteIntTransform,&
-     & iLocalTIT,TOrbToFull,DF3centerTrans3,TITThreadID,&
+     & iLocalTIT,TOrbToFull,TITThreadID,&
      & ThermiteIntTransform_alloc_TmpArray,iLocalTIT2,&
      & Initthermiteintthreadid,nTITthreads,&
      & ThermiteIntTransform_AOtoMOinternalFinal,&
@@ -100,7 +101,9 @@ integer,intent(in) :: nA,n1,n2,m1,m2,m3
 real(realk),intent(inout) :: TmpArray(m1,m2,m3,nTITthreads)
 real(realk),intent(inout) :: FullAlphaCD(nA,n1,n2)
 !local variables
-integer :: M,N,K
+integer :: M,N,K,offset
+!real(realk) :: TE,TS
+!call LSTIMER('START ',TS,TE,6,.TRUE.)
 #ifdef VAR_LSDEBUG
 IF(n1.NE.nTMO1)call lsquit('dimmismatch1 in ThermiteIntTransform_AOtoMOInternal',-1)
 IF(n2.NE.nTMO2)call lsquit('dimmismatch2 in ThermiteIntTransform_AOtoMOInternal',-1)
@@ -130,8 +133,10 @@ ENDIF
 call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray(1,1,1,TITThreadID),M,TCMO2,&
      & K,0.0E0_realk,TmpAlphaCD,M)
 #endif
+!call LSTIMER('ThermiteIntTransform_AOtoMOIntA',TS,TE,6,.TRUE.)
 !TmpAlphaCD(nTMaxN*nT1,nTMO2)
-call DF3centerTrans2(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD)
+offset = (TITThreadID-1)*m1*m2*m3
+call DF3centerTrans2(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD,TmpArray,size(TmpArray),offset)
 !$OMP END CRITICAL (AOtoMOInternal)
 iLocalTIT(TITThreadID) = 0
 iLocalTIT2(TITThreadID) = 0
@@ -143,29 +148,46 @@ DO M=1,m3
       ENDDO
    ENDDO
 ENDDO
+!call LSTIMER('ThermiteIntTransform_AOtoMOIntB',TS,TE,6,.TRUE.)
 end subroutine ThermiteIntTransform_AOtoMOInternal
 
-subroutine DF3centerTrans2(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullAlphaCD)
+subroutine DF3centerTrans2(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,&
+     & FullAlphaCD,TmpArray,nTmpArray,offset)
   implicit none
-  integer,intent(in) :: nvirt,nocc,nbast,nAuxA,nAFull
-  real(realk),intent(in) :: Cvirt(nbast,nvirt),AlphaCD2(nAuxA,nBast,nocc)
+  integer,intent(in) :: nvirt,nocc,nbast,nAuxA,nAFull,offset,nTmpArray
+  real(realk),intent(in) :: Cvirt(nbast,nvirt)
+!  real(realk),intent(in) :: AlphaCD2(nAuxA,nBast,nocc)
+  real(realk),intent(in) :: AlphaCD2(nAuxA*nBast*nocc)
   real(realk),intent(inout) :: FullAlphaCD(nAFull,nvirt,nocc)
+  real(realk),intent(inout) :: TmpArray(nTmpArray)
   !
-  integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A
+  integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A,off1,M,N,K,nA,TID
   real(realk) :: TMP
-! NO OpenMP parallelization because this is called from a OpenMP parallized part
+  !No OpenMP as this is inside a OpenMP region. 
+  !Tmp(nAuxA,nvirt,I) = AlphaCD2(nAuxA*nBast*I)*Cvirt(nbast,nvirt)
+  TID = TITThreadID
+  nA = iLocalTIT2(TITThreadID)
+  M = nAuxA   !rows of Output Matrix
+  N = nvirt   !columns of Output Matrix
+  K = nBast   !summation dimension
   do IDIAG = 1,nocc
+     off1 = 1+(IDIAG-1)*nAuxA*nBast
+     IF(nTITthreads.GT.1)THEN
+        !tread safe version
+        call dgemm_TS('N','N',M,N,K,1.0E0_realk,AlphaCD2(off1),M,Cvirt,&
+             & K,0.0E0_realk,TmpArray(1+offset),M)
+     ELSE
+        call dgemm('N','N',M,N,K,1.0E0_realk,AlphaCD2(off1),M,Cvirt,&
+             & K,0.0E0_realk,TmpArray(1+offset),M)
+     ENDIF
+     !Plugin TmpArray(nAuxA,nvirt,IDIAG) into FullAlphaCD(nAFull,nvirt,IDIAG)
      do ADIAG = 1,nvirt
-        do ALPHAAUX = 1,iLocalTIT2(TITThreadID)
+        do ALPHAAUX = 1,nA
            A = TOrbToFull(ALPHAAUX,TITThreadID)
-           TMP = 0.0E0_realk
-           do ALPHA = 1,nbast
-              TMP = TMP + Cvirt(ALPHA,ADIAG)*AlphaCD2(ALPHAAUX,ALPHA,IDIAG)
-           enddo
-           FullAlphaCD(A,ADIAG,IDIAG) = TMP
+           FullAlphaCD(A,ADIAG,IDIAG) = TmpArray(ALPHAAUX+(ADIAG-1)*nAuxA+offset)
         enddo
      enddo
-  enddo
+  enddo  
 end subroutine DF3centerTrans2
 
 !TmpArray is batch of  AO integrals. FullAlphaCD is used to allocate MO integrals
@@ -175,7 +197,9 @@ integer,intent(in) :: nA,n1,n2,m1,m2,m3
 real(realk),intent(inout) :: TmpArray(m1,m2,m3,nTITthreads)
 real(realk),intent(inout) :: FullAlphaCD(nA,n1,n2)
 !local variables
-integer :: M,N,K
+integer :: M,N,K,offset
+!real(realk) :: TE,TS
+!call LSTIMER('START ',TS,TE,6,.TRUE.)
 #ifdef VAR_LSDEBUG
 IF(nA.NE.nTA)call lsquit('dimmismatch0 in ThermiteIntTransform_AOtoMOInternal',-1)
 IF(n1.NE.nTMO1)call lsquit('dimmismatch1 in ThermiteIntTransform_AOtoMOInternal',-1)
@@ -189,32 +213,36 @@ N = nTMO2        !columns of Output Matrix
 K = m3           !summation dimension
 call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray(:,:,:,TITThreadID),M,TCMO2,&
      & K,0.0E0_realk,TmpAlphaCD,M)
-call DF3centerTrans2OMP(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD)
+!call LSTIMER('ThermiteIntTransform_AOtoMOIntFA',TS,TE,6,.TRUE.)
+offset = (TITThreadID-1)*m1*m2*m3
+call DF3centerTrans2OMP(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD,TmpArray,size(TmpArray),offset)
+!call LSTIMER('ThermiteIntTransform_AOtoMOIntFB',TS,TE,6,.TRUE.)
 end subroutine ThermiteIntTransform_AOtoMOInternalFinal
 
-subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullAlphaCD)
+subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullAlphaCD,TmpArray,nTmpArray,offset)
   implicit none
-  integer,intent(in) :: nvirt,nocc,nbast,nAuxA,nAFull
-  real(realk),intent(in) :: Cvirt(nbast,nvirt),AlphaCD2(nAuxA,nBast,nocc)
-  real(realk),intent(inout) :: FullAlphaCD(nAFull,nvirt,nocc)
+  integer,intent(in) :: nvirt,nocc,nbast,nAuxA,nAFull,offset,nTmpArray
+  real(realk),intent(in) :: Cvirt(nbast,nvirt)
+  !real(realk),intent(in) :: AlphaCD2(nAuxA,nBast,nocc)
+  real(realk),intent(in) :: AlphaCD2(nAuxA,nBast,nocc)
+  real(realk),intent(inout) :: FullAlphaCD(nAFull,nvirt,nocc),TmpArray(nTmpArray)
   !
-  integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A,TID,nA
+  integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A,nA,off1,M,N,K,TID
   real(realk) :: TMP
-  TID = TITThreadID 
-  nA = iLocalTIT2(TID)
-  !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
-  !$OMP PRIVATE(ADIAG,IDIAG,ALPHAAUX,ALPHA,TMP,A) &
-  !$OMP SHARED(nvirt,nocc,nbast,Cvirt,AlphaCD2,&
-  !$OMP        FullAlphaCD,iLocalTIT2,TOrbToFull,TID,nA) 
+  TID = TITThreadID
+  nA = iLocalTIT2(TITThreadID)
+  !$OMP PARALLEL DO DEFAULT(none) &
+  !$OMP PRIVATE(IDIAG,ADIAG,ALPHAAUX,A,TMP) SHARED(nA,nvirt,&
+  !$OMP FullAlphaCD,TOrbToFull,TID,AlphaCD2,nAuxA,nocc,nbast,Cvirt) 
   do IDIAG = 1,nocc
      do ADIAG = 1,nvirt
-        do ALPHAAUX = 1,iLocalTIT2(TID)
+        do ALPHAAUX = 1,nA
            A = TOrbToFull(ALPHAAUX,TID)
            TMP = 0.0E0_realk
            do ALPHA = 1,nbast
               TMP = TMP + Cvirt(ALPHA,ADIAG)*AlphaCD2(ALPHAAUX,ALPHA,IDIAG)
            enddo
-           FullAlphaCD(A,ADIAG,IDIAG) = TMP
+           FullAlphaCD(A,ADIAG,IDIAG) = TMP           
         enddo
      enddo
   enddo
