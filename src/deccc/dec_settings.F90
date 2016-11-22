@@ -964,8 +964,8 @@ contains
         case('.MACRO_MAXIT')
            read(input,*) DECinfo%ccresp%macro_maxit
 
-        case('.SAVE_VECTORS')
-           DECinfo%ccresp%save_vectors = .true.
+        case('.NOT_SAVE_VECTORS')
+           DECinfo%ccresp%save_vectors = .false.
 
         case('.USE_DIIS')
            DECinfo%ccresp%use_diis = .true.
