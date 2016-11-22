@@ -1522,37 +1522,43 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
   logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
 
   !> local variables
-  integer :: nincl, norb_in_xos, j, k, output, add, it,i,n(thisiter),s
+  integer :: nincl, j, k, add, it,i,last_included
   real(realk) :: thres
 
-
+  ! Initial threshold for including orbitals
   thres = DECinfo%lofex%nto_thr
+
   ! Minimum number of orbitals to add in each iteration (avoid false convergence)
   add = ceiling(real(norb*DECinfo%lofex%navat)/nato)
 
   do it=1,thisiter
 
-     ! Threshold is set to DECinfo%lofex%nto_thres is first LoFEx space and decreased
-     ! by an order of magnitude in each of the subsequent iterations
-! KKHACK     thres = DECinfo%lofex%nto_thr*( (0.1_realk)**(it-1) )
-
      nincl = 0
-     do j=1,norb
+     jloop: do j=1,norb
         ! if NTO eigenvalue is smaller than threshold AND enough orbs are included, exit
-        if ((priority_list(j)<thres) .and. (nincl .ge. add)) exit
+        if ((priority_list(j)<thres) .and. (nincl .ge. add)) exit jloop
 
         ! else include orbital to XOS:
         k=track_ntos(j)
         if (k <= nfco) then
            cycle ! do not include frozen core
-        else if (k<=nocc .and. (.not. occ_list(k)) ) then
-           occ_list(k) = .true.
-           nincl = nincl + 1
-        elseif(.not. vir_list(k-nocc)) then
-           vir_list(k-nocc) = .true.
-           nincl = nincl + 1
+        else if (k<=nocc) then
+           if(.not. occ_list(k)) then
+              occ_list(k) = .true.
+              nincl = nincl + 1
+              last_included = j
+           end if
+        else
+           if(.not. vir_list(k-nocc)) then
+              vir_list(k-nocc) = .true.
+              nincl = nincl + 1
+              last_included = j
+           end if
         end if
-     end do
+     end do jloop
+
+     ! Decrease threshold by an order of magnitude compared to the last included orbital
+     thres = 0.1_realk*priority_list(last_included)
 
   end do
 
