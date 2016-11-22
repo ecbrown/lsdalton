@@ -1,8 +1,11 @@
 #!/bin/bash
-TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonIfortRelease
-SCRATCH_DIR=/tmp/tkjaer/DaltonIfortRelease
+#  Tests:    , OpenMP,        , Ifort   , Debug  ,      , Int32, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP.
+TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/DaltonIfortDebug
+SCRATCH_DIR=/tmp/tkjaer/DaltonIfortDebug
 rm -rf $TMP_DIR 
 rm -rf $SCRATCH_DIR
+#just in case
+mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmpJunk
 export PATH=/usr/local/torque/bin:/com/bin:/usr/local/bin:/bin:/usr/bin
 git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR
@@ -15,7 +18,7 @@ cd $TMP_DIR
 export DALTON_TMPDIR=$SCRATCH_DIR
 export DALTON_NUM_MPI_PROCS=1
 export CTEST_PROJECT_NAME=LSDALTON
-./setup --fc=ifort --cc=icc --cxx=icpc --timings --blas=none --lapack=none -DENABLE_DEC=OFF --explicit-libs="-Llib -L/com/intel/composer_xe_2013_sp1.2.144/mkl/lib/intel64 -lmkl_intel_lp64 -lmkl_core -lmkl_intel_thread -openmp -lpthread -lm" --omp -D BUILDNAME="MB-Grendel-linux-ifort14.0.2-omp-release-noDEC"
+./setup --fc=ifort --cc=icc --cxx=icpc --type=debug --check --timings --blas=none --lapack=none --explicit-libs="-Llib -L/com/intel/composer_xe_2013_sp1.2.144/mkl/lib/intel64 -lmkl_intel_lp64 -lmkl_core -lmkl_intel_thread -openmp -lpthread -lm" --omp -D BUILDNAME="MB-Grendel-ifort14-omp-debug"
 cd $TMP_DIR/build
 ctest -D Nightly -L linsca
 

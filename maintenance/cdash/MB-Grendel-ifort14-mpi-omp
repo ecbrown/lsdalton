@@ -1,8 +1,11 @@
-#!/bin/bash                                                                                         
+#!/bin/bash
+#    Tests: MPI, OpenMP,        , Ifort   , Release,      , Int64, DEC, RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP.
 TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/LSDAltonIfortMPIdebug
 SCRATCH_DIR=/tmp/tkjaer/LSDAltonIfortMPIdebug
 rm -rf $TMP_DIR
 rm -rf $SCRATCH_DIR
+#just in case
+mv $TMP_DIR /home/tkjaer/NightlyTestingCdash/tmp/tmpJunk
 
 git clone --recursive git@gitlab.com:dalton/lsdalton.git $TMP_DIR
 cd $TMP_DIR
@@ -19,10 +22,11 @@ export OMP_NUM_THREADS=4
 export DALTON_NUM_MPI_PROCS=4
 export DALTON_TMPDIR=$SCRATCH_DIR
 
-./setup --omp --mpi --int64 --type=debug --check -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON -DENABLE_RSP=OFF -DENABLE_PCMSOLVER=OFF -D BUILDNAME="MB-Grendel-linux-ifort-mpi-omp-debug"
+#./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_GEN1INT=OFF -DENABLE_PELIB=OFF -DENABLE_PCMSOLVER=OFF -DENABLE_VPOTDAMP=OFF -DENABLE_QCMATRIX=OFF -DENABLE_OPENRSP=OFF -DENABLE_RSP=OFF -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON -D BUILDNAME="MB-Grendel-linux-ifort-mpi-omp"
+./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON -D BUILDNAME="MB-Grendel-ifort15-mpi-omp" 
 
 cd $TMP_DIR/build
-ctest -D Nightly -L linsca -j4
+ctest -D Nightly -L linsca
 
 exit 0
 

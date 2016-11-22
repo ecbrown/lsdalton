@@ -6746,9 +6746,8 @@ nelectrons = setting%molecule(1)%p%nelectrons
 !can be specified on input - default OFF for DFT. However, for HF this GGA correction 
 !term must be calculated here (as it can not be included in the regular XC evaluation)
 separateX = setting%scheme%admm_separateX.OR.(.NOT.setting%do_dft)
-IF(separateX.OR.setting%scheme%cam)THEN
+IF(separateX)THEN
    WRITE(lupri,*)'WARNING setting separateX=.TRUE.  NOT EFFICIENT! '
-   separateX = .TRUE.
 ENDIF
 
 !Input driven specification the printing of the ADMM energy contributions (meant for debug purposes only) - default OFF
