@@ -26,6 +26,9 @@ public :: InitThermiteIntTransform, FreeThermiteIntTransform,&
      & nullThermiteIntTransform
 
 CONTAINS
+!> \brief nullify module variables for AO to MO transform
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine nullThermiteIntTransform() 
 implicit none
 nullify(TITGindexToLocal)
@@ -37,6 +40,9 @@ nullify(iLocalTIT)
 nullify(iLocalTIT2)  
 end subroutine nullThermiteIntTransform
 
+!> \brief init module variables for AO to MO transform
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine InitThermiteIntTransform1(GindexToLocal,nAux) 
 implicit none
 integer :: nAux
@@ -49,6 +55,9 @@ do I=1,nAux
 enddo
 end subroutine InitThermiteIntTransform1
 
+!> \brief init module variables for AO to MO transform
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads)
   implicit none
   integer,intent(in) :: n1,nMO1,n2,nMO2,nA,MaxN,nthreads
@@ -76,12 +85,18 @@ subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads)
   nTITthreads = nthreads 
 end subroutine InitThermiteIntTransform
 
+!> \brief init OpenMP thread ID variable
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine InitThermiteIntThreadID(threadID)
   implicit none
   integer,intent(in) :: ThreadID
   TITThreadID = ThreadID+1
 end subroutine InitThermiteIntThreadID
 
+!> \brief allocate module variable for AO to MO transform
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine ThermiteIntTransform_alloc_TmpArray(use_bg_buf)
   implicit none
   logical :: use_bg_buf
@@ -95,6 +110,9 @@ subroutine ThermiteIntTransform_alloc_TmpArray(use_bg_buf)
 end subroutine ThermiteIntTransform_alloc_TmpArray
 
 !TmpArray is batch of  AO integrals. FullAlphaCD is used to allocate MO integrals
+!> \brief perform AO to MO transform of 3 center integral (third index)
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine ThermiteIntTransform_AOtoMOInternal(FullAlphaCD,nA,n1,n2,TmpArray,m1,m2,m3)
 implicit none
 integer,intent(in) :: nA,n1,n2,m1,m2,m3
@@ -151,6 +169,9 @@ ENDDO
 !call LSTIMER('ThermiteIntTransform_AOtoMOIntB',TS,TE,6,.TRUE.)
 end subroutine ThermiteIntTransform_AOtoMOInternal
 
+!> \brief perform AO to MO transform of 3 center integral (second index)
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine DF3centerTrans2(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,&
      & FullAlphaCD,TmpArray,nTmpArray,offset)
   implicit none
@@ -191,6 +212,9 @@ subroutine DF3centerTrans2(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,&
 end subroutine DF3centerTrans2
 
 !TmpArray is batch of  AO integrals. FullAlphaCD is used to allocate MO integrals
+!> \brief perform AO to MO transform of 3 center integral
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine ThermiteIntTransform_AOtoMOInternalFinal(FullAlphaCD,nA,n1,n2,TmpArray,m1,m2,m3)
 implicit none
 integer,intent(in) :: nA,n1,n2,m1,m2,m3
@@ -219,6 +243,9 @@ call DF3centerTrans2OMP(nTMO1,nTMO2,nT1,nTMaxN,nTA,TCMO1,TmpAlphaCD,FullAlphaCD,
 !call LSTIMER('ThermiteIntTransform_AOtoMOIntFB',TS,TE,6,.TRUE.)
 end subroutine ThermiteIntTransform_AOtoMOInternalFinal
 
+!> \brief perform final (remainder) AO to MO transform of 3 center integral (second index)
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullAlphaCD,TmpArray,nTmpArray,offset)
   implicit none
   integer,intent(in) :: nvirt,nocc,nbast,nAuxA,nAFull,offset,nTmpArray
@@ -249,6 +276,9 @@ subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullA
   !$OMP END PARALLEL DO
 end subroutine DF3centerTrans2OMP
 
+!> \brief free module variables
+!> \author Thomas Kjaergaard
+!> \date Marts 2015
 subroutine FreeThermiteIntTransform(use_bg_buf)
   implicit none
   logical :: use_bg_buf
