@@ -31,6 +31,7 @@ module scfloop_module
   use trustradius_mod!, only: update_trustradius
   use arh_debugging!, only: debug_diag_full_hessian
   use infpar_module
+  use molecule_module
   private 
   public :: scfloop, scf_afterplay, scf_init, scf_shutdown, get_fock
 CONTAINS
@@ -51,14 +52,15 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    type(lsitem) :: ls
    real(realk)                     :: E(1)
 !
-   integer                         :: nbast
+   integer                         :: ndim
    TYPE(util_HistoryStore)         :: queue
    TYPE(modFIFO),target             :: fifoqueue
    TYPE(Matrix)                    :: grad,tempm1,tempm2,tempm3,tempm4,tempm5 
    real(realk)                     :: gradnrm, hessian_eigenval, ehomo, elumo
    integer                         :: iteration, matmul1, matmul2, matmultot
    integer                         :: number_atoms, queuesize,nnz,denslun,ndmat
-   integer                         :: istart,ndmat2
+   integer                         :: istart,ndmat2,nAtoms,nBastAux
+   integer                         :: nbast !not always the same as ndim
    REAL                            :: tstart, tend, t0, MFLOPS, norm
    logical                         :: energy_converged
    logical     :: file_exists 
@@ -81,15 +83,15 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    CALL LSTIMER('START',TSTR,TEN,config%LUPRI)
    
    !INITIALISE SCF CYCLE THINGS 
-   nbast = H1%nrow
+   ndim = H1%nrow
    acceptratio = config%av%cfg_settings(config%av%CFG_set_type)%min_density_overlap
    limitratio = config%av%cfg_settings(config%av%CFG_set_type)%max_dorth_ratio
-   call DOPT_get_density_init(nbast,acceptratio,limitratio,config%diag)
+   call DOPT_get_density_init(ndim,acceptratio,limitratio,config%diag)
    !call direct_dens_init
    if (config%opt%cfg_density_method == config%opt%cfg_f2d_arh) then
       queuesize = config%av%cfg_settings(config%av%cfg_set_type)%max_history_size
       !FIXME: this queue cannot be put on disk, get_from_modFIFO_disk won't work! 
-      call modfifo_init(fifoqueue,queuesize,nbast,nbast,.false.)
+      call modfifo_init(fifoqueue,queuesize,ndim,ndim,.false.)
    else
       call queue_init(config%av,queue)
    endif
@@ -118,7 +120,8 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
    config%davidSCF%arh_extravec=config%davidSCF%arh_inp_extravec
    
    IF(config%opt%cfg_saveF0andD0)THEN
-      call ks_init_linesearch_fock(nbast)
+      call getMolecularDimensions(ls%setting%MOLECULE(1)%p,nAtoms,nBast,nBastAux)
+      call ks_init_linesearch_fock(nBast)
    ENDIF
    config%solver%OAO_gradnrm_exist=.false. ! reset
    gradnrm = 10000.0E0_realk
@@ -139,7 +142,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
          ls%setting%scheme%DALINK = .false.
          cs00 = ls%setting%scheme%DFT%CS00
          ls%setting%scheme%DFT%CS00 = .FALSE.
-         CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)         
+         CALL get_fock(config, fifoqueue, queue, iteration,D,H1,F,ndmat,E,ls)
          ls%setting%scheme%DALINK = dalink     !Turn DaLink back on, if requested:
          ls%setting%scheme%DFT%CS00 = CS00
       else
@@ -159,16 +162,16 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
       CALL LSTIMER('FCK_FO ',TIMSTR,TIMEND,config%LUPRI)
 
 !      if (config%solver%step_accepted)Then
-         IF(config%opt%cfg_oao_gradnrm)THEN
+      IF(config%opt%cfg_oao_gradnrm)THEN
             call get_oao_transformed_matrices(config%decomp,F(1),D(1)) 
-            call mat_init(grad,nbast,nbast)
+            call mat_init(grad,ndim,ndim)
             gradalloc = .TRUE.
             call get_OAO_gradient(config%decomp%FU, config%decomp%DU, grad) !wrk = gradient
             call mat_scal(0.25E0_realk,grad) !To match linear transformation, also divided by 4!
             gradnrm = sqrt(mat_sqnorm2(grad))         !gradnrm in OAO
             CALL get_AO_gradient(F(1), D(1), S, grad) !grad in AO grad
          ELSE
-            call mat_init(grad,nbast,nbast)
+            call mat_init(grad,ndim,ndim)
             gradalloc = .TRUE.
             CALL get_AO_gradient(F(1), D(1), S, grad) !grad in AO grad
             gradnrm = sqrt(mat_sqnorm2(grad))         !gradnrm in OAO
@@ -179,7 +182,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
 !!$            !(the get_oao_transformed_matrices call) 
 !!$            !would modify config%decomp%FU and config%decomp%DU which 
 !!$            !is not desirerable when we want to revert back to old D
-!!$         IF(.NOT.gradalloc)call mat_init(grad,nbast,nbast)
+!!$         IF(.NOT.gradalloc)call mat_init(grad,ndim,ndim)
 !!$      endif
       CALL LSTIMER('G_GRAD',TIMSTR,TIMEND,config%LUPRI)
 
@@ -293,8 +296,8 @@ subroutine scf_init(H1,F,D,S,E,gradnrm,ls,config,fifoqueue,queue,istart,&
   TYPE(modFIFO),target            :: fifoqueue
   integer                         :: istart
 
-  integer      :: nbast,nnz,ndmat2,iteration,matmul1,matmul2,ndmat
-  integer      :: queuesize
+  integer      :: ndim,nnz,ndmat2,iteration,matmul1,matmul2,ndmat
+  integer      :: queuesize,nAtoms,nBast,nBastAux
   logical      :: gradalloc,dalink,cs00,incremental
   real(realk)  :: acceptratio, limitratio,gradnrm,gradnrm2,E2(2)
   type(matrix) :: D2(2),F2(2),grad,grad2,tmpgrad
@@ -307,15 +310,15 @@ subroutine scf_init(H1,F,D,S,E,gradnrm,ls,config,fifoqueue,queue,istart,&
   CALL LSTIMER('START',TSTR,TEN,config%LUPRI)
 
   !INITIALISE SCF CYCLE THINGS 
-  nbast = H1%nrow
+  ndim = H1%nrow
   acceptratio = config%av%cfg_settings(config%av%CFG_set_type)%min_density_overlap
   limitratio = config%av%cfg_settings(config%av%CFG_set_type)%max_dorth_ratio
-  call DOPT_get_density_init(nbast,acceptratio,limitratio,config%diag)
+  call DOPT_get_density_init(ndim,acceptratio,limitratio,config%diag)
   !call direct_dens_init
   if (config%opt%cfg_density_method == config%opt%cfg_f2d_arh) then
      queuesize = config%av%cfg_settings(config%av%cfg_set_type)%max_history_size
      !FIXME: this queue cannot be put on disk, get_from_modFIFO_disk won't work! 
-     call modfifo_init(fifoqueue,queuesize,nbast,nbast,.false.)
+     call modfifo_init(fifoqueue,queuesize,ndim,ndim,.false.)
   else
      call queue_init(config%av,queue)
   endif
@@ -346,6 +349,7 @@ subroutine scf_init(H1,F,D,S,E,gradnrm,ls,config,fifoqueue,queue,istart,&
   config%davidSCF%arh_extravec=config%davidSCF%arh_inp_extravec
 
   IF(config%opt%cfg_saveF0andD0)THEN
+     call getMolecularDimensions(ls%setting%MOLECULE(1)%p,nAtoms,nBast,nBastAux)
      call ks_init_linesearch_fock(nbast)
   ENDIF
   config%solver%OAO_gradnrm_exist=.false. ! reset

@@ -61,7 +61,7 @@ MODULE IntegralInterfaceMOD
   use GCtransMod, only: gcao2ao_transform_matrixd2, ao2gcao_transform_matrixf, &
        & gcao2ao_transform_fulld, ao2gcao_transform_fullf, &
        & ao2gcao_half_transform_matrix,gcao2ao_half_transform_matrix,&
-       & GCAO2AO_transform_matrixD2
+       & GCAO2AO_transform_matrixD2, ao2gcao_transform_fullf2
   use dft_typetype
   use ls_util, only: ls_print_gradient
   public::  II_get_overlap, II_get_mixed_overlap,II_get_mixed_overlap_full,&
@@ -495,7 +495,6 @@ CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
 CALL retrieve_Output(lupri,setting,h,setting%IntegralTransformGC)
 CALL LSTIMER('NucElec',TS,TE,LUPRI)
 call time_II_operations2(JOB_II_get_nucel_mat)
-
 END SUBROUTINE II_get_nucel_mat
 
 !> \brief Calculates the electrostatic potential integrals
@@ -1107,7 +1106,7 @@ Type(matrixp),intent(IN)      :: DmatLHS(ndlhs),DmatRHS(ndrhs)
 !
 integer               :: nAtoms,iDmat,I,J
 real(realk)           :: Factor, OLDTHRESH
-integer               :: Oper
+integer               :: Oper,nAO,nAux
 Integer                :: symLHS(ndlhs),symRHS(ndrhs)
 Integer                :: nlhs,nrhs,Dascreen_thrlog
 Type(matrixp)          :: DLHS(2*ndlhs),DRHS(2*ndrhs)
@@ -1134,14 +1133,14 @@ call II_split_dmats(DmatLHS,DmatRHS,ndlhs,ndrhs,DLHS,DRHS,symLHS,symRHS,nlhs,nrh
 IF (nlhs.EQ. 0) RETURN
 ! Actual calculation
 
-nAtoms = setting%molecule(1)%p%nAtoms
+call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nAO,nAux)
 IF(setting%IntegralTransformGC)THEN
    DO I=1,nlhs
-      CALL mat_init(DLHS_AO(I),DLHS(1)%p%nrow,DLHS(1)%p%ncol)
+      CALL mat_init(DLHS_AO(I),nAO,nAO)
       call GCAO2AO_transform_matrixD2(DLHS(I)%p,DLHS_AO(I),setting,lupri)
    ENDDO
    DO I=1,nrhs
-      CALL mat_init(DRHS_AO(I),DRHS(1)%p%nrow,DRHS(1)%p%ncol)
+      CALL mat_init(DRHS_AO(I),nAO,nAO)
       call GCAO2AO_transform_matrixD2(DRHS(I)%p,DRHS_AO(I),setting,lupri)
    ENDDO
    CALL ls_attachDmatToSetting(DLHS_AO,nlhs,setting,'LHS',1,3,.TRUE.,lupri)
@@ -1279,17 +1278,17 @@ end SUBROUTINE II_get_regular_K_gradientfull
 !> \param setting Integral evalualtion settings
 !> \param lupri Default print unit
 !> \param luerr Unit for error printing
-SUBROUTINE II_get_regular_K_gradientmixedfull(kGrad,DmatLHS,DmatRHS,nbast,ndlhs,ndrhs,setting,&
+SUBROUTINE II_get_regular_K_gradientmixedfull(kGrad,DmatLHS,DmatRHS,ndim,ndlhs,ndrhs,setting,&
      & AO1,AO2,AO3,AO4,Oper,lupri,luerr)
 IMPLICIT NONE
 TYPE(LSSETTING) :: SETTING
 Real(realk),intent(INOUT)       :: kGrad(3,setting%molecule(1)%p%nAtoms)
-Integer,intent(IN)            :: lupri,luerr,ndlhs,ndrhs,AO1,AO2,AO3,AO4,Oper,nbast
-Real(realk),intent(IN)         :: DmatLHS(nbast,nbast,ndlhs)
-Real(realk),intent(IN)         :: DmatRHS(nbast,nbast,ndrhs)
+Integer,intent(IN)            :: lupri,luerr,ndlhs,ndrhs,AO1,AO2,AO3,AO4,Oper,ndim
+Real(realk),intent(IN)         :: DmatLHS(ndim,ndim,ndlhs)
+Real(realk),intent(IN)         :: DmatRHS(ndim,ndim,ndrhs)
 !Type(matrixp),intent(IN)      :: DmatLHS(ndlhs),DmatRHS(ndrhs)
 !
-integer               :: nAtoms,iDmat,I,J
+integer               :: nAtoms,iDmat,I,J,nAO,nAux
 real(realk)           :: Factor, OLDTHRESH
 Integer                :: symLHS(ndlhs),symRHS(ndrhs)
 Integer                :: nlhs,nrhs,Dascreen_thrlog
@@ -1301,6 +1300,7 @@ Real(realk),pointer   :: DLHS(:,:,:),DLHStmp(:,:,:)
 real(realk),pointer :: grad(:,:)
 ! Check first if the exchange-contribution should be calculated. If not exit 
 ! this subroutine
+call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nAO,nAux)
 IF (SETTING%SCHEME%exchangeFactor.EQ. 0.0E0_realk) RETURN
 
 ! we screenin based on the non differentiated integrals
@@ -1313,24 +1313,23 @@ SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%K_THR
 
 ! Check symetry. Split non-symmetric matrices to symmetric and anti symmetric parts. 
 ! Symmetric, anti-symmetric and anti-symmetric, symmetric paris vanish.
-call II_split_dmatsFULL(DmatLHS,DmatRHS,nbast,ndlhs,ndrhs,DLHStmp,DRHStmp,symLHS,symRHS,nlhs,nrhs)
+call II_split_dmatsFULL(DmatLHS,DmatRHS,ndim,ndlhs,ndrhs,DLHStmp,DRHStmp,symLHS,symRHS,nlhs,nrhs)
 
 IF (nlhs.EQ. 0) RETURN
 
 ! Actual calculation
 
-nAtoms = setting%molecule(1)%p%nAtoms
 IF(setting%IntegralTransformGC)THEN
-   call mem_alloc(DRHS,nbast,nbast,nrhs)
-   call GCAO2AO_transform_fullD(DRHStmp,DRHS,nbast,nrhs,setting,lupri)
-   call mem_alloc(DLHS,nbast,nbast,nlhs)
-   call GCAO2AO_transform_fullD(DLHStmp,DLHS,nbast,nlhs,setting,lupri)
+   call mem_alloc(DRHS,nAO,nAO,nrhs)
+   call GCAO2AO_transform_fullD(DRHStmp,DRHS,nAO,ndim,nrhs,setting,lupri)
+   call mem_alloc(DLHS,nAO,nAO,nlhs)
+   call GCAO2AO_transform_fullD(DLHStmp,DLHS,nAO,ndim,nlhs,setting,lupri)
    IntegralTransformGC = .TRUE.
-   CALL ls_attachDmatToSetting(DLHS,nbast,nbast,nlhs,setting,'LHS',1,3,lupri)
-   CALL ls_attachDmatToSetting(DRHS,nbast,nbast,nrhs,setting,'RHS',2,4,lupri)
+   CALL ls_attachDmatToSetting(DLHS,nAO,nAO,nlhs,setting,'LHS',1,3,lupri)
+   CALL ls_attachDmatToSetting(DRHS,nAO,nAO,nrhs,setting,'RHS',2,4,lupri)
 ELSE
-   CALL ls_attachDmatToSetting(DLHStmp,nbast,nbast,nlhs,setting,'LHS',1,3,lupri)
-   CALL ls_attachDmatToSetting(DRHStmp,nbast,nbast,nrhs,setting,'RHS',2,4,lupri)
+   CALL ls_attachDmatToSetting(DLHStmp,ndim,ndim,nlhs,setting,'LHS',1,3,lupri)
+   CALL ls_attachDmatToSetting(DRHStmp,ndim,ndim,nrhs,setting,'RHS',2,4,lupri)
    IntegralTransformGC=.FALSE.
 ENDIF
 setting%IntegralTransformGC = .FALSE.
@@ -1396,7 +1395,7 @@ Integer,intent(IN)            :: lupri,luerr,ndlhs,ndrhs
 Type(matrixp),intent(IN)      :: DmatLHS(ndlhs),DmatRHS(ndrhs)
 !
 Integer                :: symLHS(ndlhs),symRHS(ndrhs)
-Integer                :: nlhs,nrhs,I
+Integer                :: nlhs,nrhs,I,nAtomsTmp,nAO,nAuxTmp
 Type(matrixp)          :: DLHS(ndlhs),DRHS(ndrhs)
 Type(matrixp)          :: DLHS_AO(ndlhs),DRHS_AO(ndrhs)
 ! Check symetry and remove all anti-symmetric components (which will not contribute) 
@@ -1407,14 +1406,15 @@ call II_symmetrize_dmats(DmatLHS,DmatRHS,ndlhs,ndrhs,DLHS,DRHS,symLHS,symRHS,nlh
 IF (nlhs.EQ. 0) RETURN
 
 IF(setting%IntegralTransformGC)THEN
+   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtomsTmp,nAO,nAuxTmp)
    DO I=1,nlhs
       allocate(DLHS_AO(I)%p)
-      CALL mat_init(DLHS_AO(I)%p,DLHS(1)%p%nrow,DLHS(1)%p%ncol)
+      CALL mat_init(DLHS_AO(I)%p,nAO,nAO)
       call GCAO2AO_transform_matrixD2(DLHS(I)%p,DLHS_AO(I)%p,setting,lupri)
    ENDDO
    DO I=1,nrhs
       allocate(DRHS_AO(I)%p)
-      CALL mat_init(DRHS_AO(I)%p,DRHS(1)%p%nrow,DRHS(1)%p%ncol)
+      CALL mat_init(DRHS_AO(I)%p,nAO,nAO)
       call GCAO2AO_transform_matrixD2(DRHS(I)%p,DRHS_AO(I)%p,setting,lupri)
    ENDDO
 ELSE
@@ -1616,7 +1616,7 @@ Integer,intent(IN)            :: lupri,luerr,ndmat
 Type(matrixp),intent(IN)      :: Dmat(ndmat)
 !
 Type(matrixp)       :: Dmat_AO(ndmat)
-integer             :: nAtoms,I
+integer             :: nAtoms,I,nAtomsTmp,nAO,nAuxTmp
 real(realk)         :: OLDTHRESH
 logical :: saveNOSEGMENT,reCalcGab
 call time_II_operations1()
@@ -1641,9 +1641,10 @@ SETTING%SCHEME%reCalcGab = .TRUE.
 ENDIF 
 
 IF(setting%IntegralTransformGC)THEN
+   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtomsTmp,nAO,nAuxTmp)
    DO I=1,ndmat
       allocate(Dmat_AO(I)%p)
-      CALL mat_init(Dmat_AO(I)%p,Dmat(1)%p%nrow,Dmat(1)%p%ncol)
+      CALL mat_init(Dmat_AO(I)%p,nAO,nAO)
       call GCAO2AO_transform_matrixD2(Dmat(I)%p,Dmat_AO(I)%p,setting,lupri)
    ENDDO
    CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
@@ -1690,7 +1691,7 @@ Integer,intent(IN)            :: lupri,luerr,ndmat
 Type(matrixp),intent(IN)      :: Dmat(ndmat)
 Type(matrixp)                 :: Dmat_AO(ndmat)
 !
-integer             :: nAtoms,I
+integer             :: nAtoms,I,nAtomsTmp,nAO,nAuxTmp
 real(realk)         :: OLDTHRESH
 call time_II_operations1()
 IF(ndmat.NE.1)call lsquit('This option in II_get_kinetic_gradient have not been verified',-1)
@@ -1698,9 +1699,10 @@ IF(ndmat.NE.1)call lsquit('This option in II_get_kinetic_gradient have not been 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 
 IF(setting%IntegralTransformGC)THEN
+   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtomsTmp,nAO,nAuxTmp)
    DO I=1,ndmat
       allocate(Dmat_AO(I)%p)
-      CALL mat_init(Dmat_AO(I)%p,Dmat(1)%p%nrow,Dmat(1)%p%ncol)
+      CALL mat_init(Dmat_AO(I)%p,nAO,nAO)
       call GCAO2AO_transform_matrixD2(Dmat(I)%p,Dmat_AO(I)%p,setting,lupri)
    ENDDO
    CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'LHS',1,3,.TRUE.,lupri)
@@ -1887,17 +1889,17 @@ TYPE(MATRIX),intent(INOUT)      :: carmom(nmat)
 TYPE(LSSETTING),intent(INOUT)   :: SETTING
 Real(realk),intent(IN)          :: X,Y,Z
 !
-INTEGER :: nbast
+INTEGER :: ndim
 
 !set threshold 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 SETTING%SCHEME%OD_MOM = .FALSE.
 SETTING%SCHEME%MOM_CENTER = (/ X,Y,Z /)
-nbast = carmom(1)%nrow
+ndim = carmom(1)%nrow
 SETTING%SCHEME%CMorder = nderiv
-call initIntegralOutputDims(setting%output,nbast,nbast,1,1,nmat)
+call initIntegralOutputDims(setting%output,ndim,ndim,1,1,nmat)
 IF(mat_is_scalapack_type())THEN
-   call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,2)
+   call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,ndim,ndim,1,2)
 ENDIF
 CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
      & CarmomOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
@@ -1925,18 +1927,18 @@ TYPE(MATRIX),intent(INOUT)      :: carmom
 TYPE(LSSETTING),intent(INOUT)   :: SETTING
 Real(realk),intent(IN)          :: X,Y,Z
 !
-INTEGER :: nbast
+INTEGER :: ndim
 
 !set threshold 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 SETTING%SCHEME%OD_MOM = .FALSE.
 SETTING%SCHEME%MOM_CENTER = (/ X,Y,Z /)
-nbast = carmom%nrow
+ndim = carmom%nrow
 SETTING%SCHEME%CMorder = nderiv
 SETTING%SCHEME%CMimat = imat
-call initIntegralOutputDims(setting%output,nbast,nbast,1,1,1)
+call initIntegralOutputDims(setting%output,ndim,ndim,1,1,1)
 IF(mat_is_scalapack_type())then
-   call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,2)
+   call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,ndim,ndim,1,2)
 ENDIF
 CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
      & CarmomOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
@@ -2174,7 +2176,7 @@ TYPE(MATRIX)         :: DMat(ndmat)
 real(realk)          :: expval(nOperatorComp*ndmat)
 !
 TYPE(MATRIX)         :: DMat_AO(ndmat)
-integer :: I,ndmat,J,operparam
+integer :: I,ndmat,J,operparam,nAtomsTmp,nAO,nAuxTmp
 real(realk) :: TS,TE
 logical :: CS_screenSAVE, PS_screenSAVE
 real(realk),pointer :: TMPexpval(:)
@@ -2196,8 +2198,9 @@ IF(Oper.EQ.'NST    ')THEN
    call mem_dealloc(TMPexpval)
 ELSE
    IF(setting%IntegralTransformGC)THEN
+      call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtomsTmp,nAO,nAuxTmp)
       DO I=1,ndmat
-         CALL mat_init(Dmat_AO(I),Dmat(1)%nrow,Dmat(1)%ncol)
+         CALL mat_init(Dmat_AO(I),nAO,nAO)
          call GCAO2AO_transform_matrixD2(Dmat(I),Dmat_AO(I),setting,lupri)
       ENDDO
       CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
@@ -2240,7 +2243,7 @@ TYPE(MATRIX)         :: DMat(ndmat)
 real(realk)          :: expval(3*ndmat) !Order: 3,ndmat
 !
 TYPE(MATRIX)         :: DMat_AO(ndmat)
-integer :: I,ndmat,J,operparam
+integer :: I,ndmat,J,operparam,nAtomsTmp,nAO,nAuxTmp
 real(realk) :: TS,TE
 logical :: CS_screenSAVE, PS_screenSAVE
 real(realk),pointer :: TMPexpval(:)
@@ -2253,8 +2256,9 @@ setting%scheme%do_prop = .TRUE.
 setting%scheme%propoper = Operparam
 
 IF(setting%IntegralTransformGC)THEN
+   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtomsTmp,nAO,nAuxTmp)
    DO I=1,ndmat
-      CALL mat_init(Dmat_AO(I),Dmat(1)%nrow,Dmat(1)%ncol)
+      CALL mat_init(Dmat_AO(I),nAO,nAO)
       call GCAO2AO_transform_matrixD2(Dmat(I),Dmat_AO(I),setting,lupri)
    ENDDO
    CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
@@ -2296,7 +2300,7 @@ TYPE(MATRIX)         :: DMat(1)
 real(realk)          :: expval(9)
 !
 TYPE(MATRIX)         :: DMat_AO(1)
-integer :: I,ndmat,J,operparam
+integer :: I,ndmat,J,operparam,nAtomsTmp,nAO,nAuxTmp
 real(realk) :: TS,TE
 logical :: CS_screenSAVE, PS_screenSAVE
 real(realk) :: TMPexpval(9)
@@ -2304,7 +2308,8 @@ call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
 ndmat = 1
 IF(setting%IntegralTransformGC)THEN
-   CALL mat_init(Dmat_AO(1),Dmat(1)%nrow,Dmat(1)%ncol)
+   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtomsTmp,nAO,nAuxTmp)
+   CALL mat_init(Dmat_AO(1),nAO,nAO)
    call GCAO2AO_transform_matrixD2(Dmat(1),Dmat_AO(1),setting,lupri)
    CALL ls_attachDmatToSetting(Dmat_AO,ndmat,setting,'LHS',1,2,.TRUE.,lupri)
 ELSE
@@ -4193,17 +4198,19 @@ Type(matrixp),intent(IN)      :: DFDmat(ndmat)
 Logical,intent(IN)            :: GC1,GC2
 !
 Type(matrixp)       :: DFDmat_AO(ndmat)
-integer             :: nAtoms,I
+integer             :: nAtoms,I,nAtomsTmp,nAO,nAuxTmp
 real(realk)         :: OLDTHRESH
 call time_II_operations1()
 IF(ndmat.NE.1)call lsquit('option not verified in II_get_reorthoNormalization',-1)
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 
 IF (GC1.OR.GC2) THEN
+!   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtomsTmp,nAO,nAuxTmp)
    DO I=1,ndmat
       allocate(DFDmat_AO(I)%p)
       CALL mat_init(DFDmat_AO(I)%p,DFDmat(1)%p%nrow,DFDmat(1)%p%ncol)
       CALL mat_assign(DFDmat_AO(I)%p,DFDmat(I)%p)
+      !Warning this call may change dim of DFDmat_AO
       IF (GC1) call GCAO2AO_half_transform_matrix(DFDmat_AO(I)%p,SETTING,LUPRI,1)
       IF (GC2) call GCAO2AO_half_transform_matrix(DFDmat_AO(I)%p,SETTING,LUPRI,2)
    ENDDO
@@ -5082,18 +5089,18 @@ END SUBROUTINE II_get_GaussianGeminalFourCenter
 !> \param luerr Default error print unit
 !> \param setting Integral evalualtion settings
 !> \param nbast The number of basis functions
-SUBROUTINE II_get_magderiv_4center_eri(LUPRI,LUERR,SETTING,nbast,Dmat,Fx)
+SUBROUTINE II_get_magderiv_4center_eri(LUPRI,LUERR,SETTING,ndim,Dmat,Fx)
 IMPLICIT NONE
 TYPE(LSSETTING)       :: SETTING
-INTEGER               :: LUPRI,LUERR,nbast
+INTEGER               :: LUPRI,LUERR,ndim,nAtoms,nBast,nAux
 Real(realk),pointer   :: integrals(:,:,:,:,:)
 INTEGER               :: a,b,c,d,X
-type(matrix)          :: Dmat,Fx(3),Dmat_AO
+type(matrix)          :: Dmat,Fx(3),Dmat_AO,TmpFx
 REAL(REALK),pointer   :: Fxfull(:,:,:),Dfull(:,:) 
 real(realk) :: KFAC,JFAC,maxCoor,OLDTHRESH
 Real(realk),pointer   :: integrals2(:,:,:,:,:)
 call time_II_operations1()
-
+call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBast,nAux)
 !The size of the magnetic derivative integral will increase with 
 !the size of the system so we modify the threshold with the 
 !largest X,Y or Z distance in the molecule. 
@@ -5192,12 +5199,18 @@ DO a=1,nbast
    ENDDO
 ENDDO
 enddo
-do X=1,3
-   CALL DCOPY(nbast*nbast,Fxfull(:,:,X),1,Fx(X)%elms,1)
-   IF(setting%IntegralTransformGC)THEN
-      call AO2GCAO_transform_matrixF(Fx(X),setting,lupri)
-   ENDIF
-enddo
+IF(setting%IntegralTransformGC)THEN
+   call mat_init(TmpFx,nbast,nbast)      
+   do X=1,3
+      CALL DCOPY(nbast*nbast,Fxfull(:,:,X),1,TmpFx%elms,1)
+      call AO2GCAO_transform_matrixF(TmpFx,setting,lupri,Fx(X))
+   enddo
+   call mat_free(TmpFx)
+ELSE
+   do X=1,3
+      CALL DCOPY(nbast*nbast,Fxfull(:,:,X),1,Fx(X)%elms,1)
+   enddo
+ENDIF
 call mem_dealloc(integrals)
 call mem_dealloc(integrals2)
 call mem_dealloc(Dfull)
@@ -6259,31 +6272,32 @@ END SUBROUTINE II_get_DistancePlot_4CenterEri
 !> \param Dsym is the density symmetric
 !> \param F the exchange matrix
 !> \param ndmat the number of density matrices
-SUBROUTINE II_get_Fock_mat_full(LUPRI,LUERR,SETTING,nbast,D,Dsym,F)
+SUBROUTINE II_get_Fock_mat_full(LUPRI,LUERR,SETTING,ndim,D,Dsym,F)
 IMPLICIT NONE
-INTEGER,intent(in)             :: LUPRI,LUERR,nbast
-real(realk),target,intent(in)  :: D(nbast,nbast,1)
-real(realk),intent(inout)      :: F(nbast,nbast,1)
+INTEGER,intent(in)             :: LUPRI,LUERR,ndim
+real(realk),target,intent(in)  :: D(ndim,ndim,1)
+real(realk),intent(inout)      :: F(ndim,ndim,1)
 TYPE(LSSETTING),intent(inout)  :: SETTING
 LOGICAL,intent(in)    :: Dsym
 !
-real(realk),pointer   :: DAO(:,:,:),KAO(:,:,:)
+real(realk),pointer   :: DAO(:,:,:),KAO(:,:,:),FAO(:,:,:)
 logical               :: default,IntegralTransformGC
 real(realk)           :: TS,TE,fac,maxelm
-integer               :: i
+integer               :: i,nAtoms,nBast,nAux
 real(realk), external :: ddot
 
 default = SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J.OR.SETTING%SCHEME%JENGINE &
      &      .OR. SETTING%SCHEME%LinK .OR. (matrix_type .EQ. mtype_unres_dense).OR. &
      &      SETTING%SCHEME%CAM
-
+call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBast,nAux)
 fac = 2E0_realk
 IF(matrix_type .EQ. mtype_unres_dense)fac = 1E0_realk
+call mem_alloc(FAO,nbast,nbast,1)
 IF(setting%IntegralTransformGC)THEN
    setting%IntegralTransformGC = .FALSE. 
    !change D to AO basis (currently in GCAO basis)
    call mem_alloc(DAO,nbast,nbast,1)
-   call GCAO2AO_transform_fullD(D,DAO,nbast,1,setting,lupri)
+   call GCAO2AO_transform_fullD(D,DAO,nbast,ndim,1,setting,lupri)
    IntegralTransformGC = .TRUE.
 ELSE
    IntegralTransformGC = .FALSE.
@@ -6291,11 +6305,11 @@ ELSE
 ENDIF
 
 IF (default) THEN
-   call II_get_coulomb_mat_full(LUPRI,LUERR,SETTING,nbast,DAO,F)
-   if (setting%scheme%intprint>1) then
+   call II_get_coulomb_mat_full(LUPRI,LUERR,SETTING,nbast,DAO,FAO)
+!   if (setting%scheme%intprint>1) then
       WRITE(lupri,*)'The Coulomb energy contribution ',&
-         & fac*0.5E0_realk*ddot(nbast*nbast,DAO,1,F,1)
-   end if
+         & fac*0.5E0_realk*ddot(nbast*nbast,DAO,1,FAO,1)
+!   end if
    
    call mem_alloc(KAO,nbast,nbast,1)
    call ls_dzero(KAO,nbast*nbast)
@@ -6304,11 +6318,11 @@ IF (default) THEN
    ENDIF
    call II_get_exchange_mat_full(LUPRI,LUERR,SETTING,nbast,DAO,Dsym,KAO)
 
-   if (setting%scheme%intprint>1) then
+!   if (setting%scheme%intprint>1) then
       WRITE(lupri,*)'The Exchange energy contribution ',&
          &-ddot(nbast*nbast,DAO,1,KAO,1)
-   end if
-   call daxpy(nbast*nbast,1E0_realk,KAO,1,F,1)
+!   end if
+   call daxpy(nbast*nbast,1E0_realk,KAO,1,FAO,1)
 
    call mem_dealloc(KAO)
 ELSE 
@@ -6316,13 +6330,16 @@ ELSE
 ENDIF
 IF(IntegralTransformGC)THEN
    !transform back to GCAO basis 
-   call AO2GCAO_transform_fullF(F,nbast,setting,lupri)
+   call AO2GCAO_transform_fullF(FAO,F,nbast,ndim,setting,lupri)
    CALL mem_dealloc(DAO)
    setting%IntegralTransformGC = .TRUE. !back to original value
+ELSE
+   call dcopy(nbast*nbast,FAO,1,F,1)
 ENDIF
-if (setting%scheme%intprint>1) then
+call mem_dealloc(FAO)
+!if (setting%scheme%intprint>1) then
    WRITE(lupri,*)'The Fock energy contribution ',-ddot(nbast*nbast,D,1,F,1)
-end if
+!end if
 END SUBROUTINE II_get_Fock_mat_full
 
 SUBROUTINE II_get_coulomb_mat_full(LUPRI,LUERR,SETTING,nbast,D,F)
@@ -6353,7 +6370,7 @@ TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR,AO1,AO2,AO3,AO4,Oper
 !
 Real(realk)           :: TS,TE
-integer               :: I
+integer               :: I,nAO
 real(realk),pointer   :: DAO(:,:,:)
 real(realk),pointer   :: Dmat(:,:,:)
 logical :: IntegralTransformGC
@@ -6366,7 +6383,8 @@ IF(setting%IntegralTransformGC)THEN
    !change D to AO basis (currently in GCAO basis)
    IF (n3.NE.n4) CALL LSQUIT('Error in II_get_coulomb_mat_mixed_full. n3.NE.n4 and TransformGC',lupri)
    call mem_alloc(DAO,n3,n4,1)
-   call GCAO2AO_transform_fullD(D,DAO,n3,1,setting,lupri)
+   !FIXME SHOULD BE nAO,n3 not n3,n3
+   call GCAO2AO_transform_fullD(D,DAO,n3,n3,1,setting,lupri)
    Dmat => DAO
    IntegralTransformGC = .TRUE.
 ELSE
@@ -6391,7 +6409,8 @@ ENDIF
 IF(IntegralTransformGC)THEN
    !transform back to GCAO basis 
    IF (n1.NE.n2) CALL LSQUIT('Error in II_get_coulomb_mat_mixed_full. n1.NE.n2 and TransformGC',lupri)
-   call AO2GCAO_transform_fullF(F,n1,setting,lupri)
+   !WARNING THIS WILL FAIL FOR LINEAR DEPENDENCIES WHEN NAO .NE. NGCAO
+   call AO2GCAO_transform_fullF2(F,n1,setting,lupri)
    CALL mem_dealloc(DAO)
    setting%IntegralTransformGC = .TRUE. 
 ENDIF
@@ -6618,7 +6637,8 @@ IF(setting%IntegralTransformGC)THEN
    setting%IntegralTransformGC = .FALSE. 
    !change D to AO basis (currently in GCAO basis)
    call mem_alloc(DAO,nbast,nbast,ndmat)
-   call GCAO2AO_transform_fullD(D,DAO,nbast,ndmat,setting,lupri)
+   !this will fail is linear dependencies 
+   call GCAO2AO_transform_fullD(D,DAO,nbast,nbast,ndmat,setting,lupri)
    Dmat => DAO
    IntegralTransformGC = .TRUE.
 ELSE
@@ -6638,7 +6658,8 @@ ENDIF
 IF(IntegralTransformGC)THEN
    !transform back to GCAO basis 
    do idmat=1,ndmat
-      call AO2GCAO_transform_fullF(F(:,:,idmat),nbast,setting,lupri)
+      !this will fail is linear dependencies 
+      call AO2GCAO_transform_fullF2(F(:,:,idmat),nbast,setting,lupri)
    enddo
    CALL mem_dealloc(DAO)
    setting%IntegralTransformGC = .TRUE. 
@@ -8014,10 +8035,9 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
   real(realk)           :: TS,TE,fac,maxelm
   integer               :: i
   !debug wannier
-  integer               :: j,natom,nbast,nrow,iatom0,m,n,kRow
-  type(matrix)          :: D_IJ,Dsec,Ktmp,tmp
+  integer               :: j,natoms,nbast,nrow,iatom0,m,n,kRow,nAux
+  type(matrix)          :: D_IJ,Dsec,Ktmp,tmp,FAO(ndmat)
   real(realk),pointer   :: int_0nLnm(:,:,:,:)
-  
   default = SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J.OR.SETTING%SCHEME%JENGINE &
        &      .OR. SETTING%SCHEME%LinK .OR. (matrix_type .EQ. mtype_unres_dense).OR. &
        &      SETTING%SCHEME%CAM
@@ -8034,13 +8054,16 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
   IF(setting_incremental_scheme.AND.(ndmat.GT.1.AND.(matrix_type .NE. mtype_unres_dense)))THEN
      call lsquit('II_get_Fock_mat incremental scheme inconsistensy2',lupri)
   ENDIF
+  call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nbast,nAux)
 
   IF(setting%IntegralTransformGC)THEN
      setting%IntegralTransformGC = .FALSE. !we do this manually in order to
      !get incremental correct
      !change D to AO basis (currently in GCAO basis)
      DO I=1,ndmat
-        CALL mat_init(D_AO(I),D(1)%nrow,D(1)%ncol)
+        CALL mat_init(D_AO(I),nbast,nbast)
+        CALL mat_init(FAO(I),nbast,nbast)
+        call mat_zero(FAO(i))
         call GCAO2AO_transform_matrixD2(D(I),D_AO(I),setting,lupri)
      ENDDO
      IF(setting_incremental_scheme)THEN
@@ -8057,21 +8080,21 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
            ENDIF
         ENDIF
         IF (default) THEN
-           call II_get_coulomb_mat(LUPRI,LUERR,SETTING,incrDdiff,F,ndmat)
+           call II_get_coulomb_mat(LUPRI,LUERR,SETTING,incrDdiff,FAO,ndmat)
 
            if (setting%scheme%intprint>0) then
               DO I=1,ndmat
                  IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * J_AO(incrDdiff))
                     WRITE(lupri,*)'The increment Coulomb energy contribution ',&
-                         & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
+                         & fac*0.5E0_realk*mat_dotproduct(D_AO(I),FAO(I))
                  ELSE           ! dot(D_AO * J_AO(D_AO))
                     WRITE(lupri,*)'The Coulomb energy contribution ',&
-                         & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
+                         & fac*0.5E0_realk*mat_dotproduct(D_AO(I),FAO(I))
                  ENDIF
               ENDDO
            endif
            DO i=1,ndmat
-              call mat_init(K(i),F(1)%nrow,F(1)%ncol)
+              call mat_init(K(i),nbast,nbast)
               call mat_zero(K(i))
            ENDDO
            IF (setting%scheme%daLinK) THEN
@@ -8089,37 +8112,37 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
                          &mat_dotproduct(D_AO(i),K(i))
                  ENDIF
               endif
-              call mat_daxpy(1E0_realk,K(i),F(i))
+              call mat_daxpy(1E0_realk,K(i),FAO(i))
               call mat_free(K(i))
            ENDDO
         ELSE 
-           call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,incrDdiff,F,ndmat)
+           call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,incrDdiff,FAO,ndmat)
            if (setting%scheme%intprint>0) then
               DO i=1,ndmat
                  IF(do_inc.AND.setting_incremental_scheme)THEN ! dot(D_AO * F_AO(incrDdiff))
                     WRITE(lupri,*)'The increment J+K energy contribution ',&
-                         &-mat_dotproduct(D_AO(i),F(i))
+                         &-mat_dotproduct(D_AO(i),FAO(i))
                  ELSE           ! dot(D_AO * F_AO(D_AO))
                     WRITE(lupri,*)'The J+K energy contribution ',&
-                         &-mat_dotproduct(D_AO(i),F(i))
+                         &-mat_dotproduct(D_AO(i),FAO(i))
                  ENDIF
               ENDDO
            endif
         ENDIF
         IF(do_inc)THEN !obtain full AO fock matric F = incrF0 + incremental F 
-           call mat_daxpy(1E0_realk,incrF0(1),F(1))
+           call mat_daxpy(1E0_realk,incrF0(1),FAO(1))
         ENDIF
      ELSE ! Incremental scheme = .false. 
         IF (default) THEN
-           call II_get_coulomb_mat(LUPRI,LUERR,SETTING,D_AO,F,ndmat)   
+           call II_get_coulomb_mat(LUPRI,LUERR,SETTING,D_AO,FAO,ndmat)   
            if (setting%scheme%intprint>0) then
               DO I=1,ndmat
                  WRITE(lupri,*)'The Coulomb energy contribution ',&
-                      & fac*0.5E0_realk*mat_dotproduct(D_AO(I),F(I))
+                      & fac*0.5E0_realk*mat_dotproduct(D_AO(I),FAO(I))
               ENDDO
            endif
            DO i=1,ndmat
-              call mat_init(K(i),F(1)%nrow,F(1)%ncol)
+              call mat_init(K(i),nbast,nbast)
               call mat_zero(K(i))
            ENDDO
            IF (setting%scheme%daLinK) THEN
@@ -8131,28 +8154,27 @@ SUBROUTINE II_get_Fock_mat_array(LUPRI,LUERR,SETTING,D,Dsym,F,ndmat,setting_incr
                  WRITE(lupri,*)'The Exchange energy contribution ',&
                       &mat_dotproduct(D_AO(i),K(i))
               endif
-              call mat_daxpy(1E0_realk,K(i),F(i))
+              call mat_daxpy(1E0_realk,K(i),FAO(i))
               call mat_free(K(i))
            ENDDO
         ELSE 
-           call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,D_AO,F,ndmat)
+           call II_get_coulomb_and_exchange_mat(LUPRI,LUERR,SETTING,D_AO,FAO,ndmat)
            if (setting%scheme%intprint>0) then
               DO i=1,ndmat
                  WRITE(lupri,*)'The J+K energy contribution ',&
-                      &-mat_dotproduct(D_AO(i),F(i))
+                      &-mat_dotproduct(D_AO(i),FAO(i))
               ENDDO
            endif
         ENDIF
      ENDIF
      IF(SaveF0andD0)THEN
         call mat_assign(incrD0(1),D_AO(1))
-        call mat_assign(incrF0(1),F(1))
+        call mat_assign(incrF0(1),FAO(1))
      ENDIF
      !transform back to GCAO basis 
      DO i=1,ndmat
-        call AO2GCAO_transform_matrixF(F(I),setting,lupri)
-     ENDDO
-     DO I=1,ndmat
+        call AO2GCAO_transform_matrixF(FAO(I),setting,lupri,F(I))
+        CALL mat_free(FAO(I))
         CALL mat_free(D_AO(I))
      ENDDO
      setting%IntegralTransformGC = .TRUE. !back to original value
@@ -8359,6 +8381,7 @@ INTEGER,intent(in)    :: LUPRI,LUERR
 LOGICAL,intent(in)    :: Dsym,setting_incremental_scheme
 TYPE(MATRIX)  :: Farray(ndmat)
 !NOT OPTIMAL USE OF MEMORY OR ANYTHING
+write(51,*)'II_get_Fock_mat_single'
 call mat_init(Farray(1),F%nrow,F%ncol)
 call II_get_Fock_mat_array(LUPRI,LUERR,SETTING,(/D/),Dsym,Farray,ndmat,setting_incremental_scheme)
 call mat_assign(F,Farray(1))

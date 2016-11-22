@@ -61,11 +61,11 @@ contains
   end subroutine orbspread_propint_free
 
 
-  subroutine orbspread_propint(orbspread_input,ls)
+  subroutine orbspread_propint(orbspread_input,ls,ndim)
     implicit none
     type(orbspread_data), intent(inout) :: orbspread_input
     TYPE(lsitem), intent(inout) :: ls !ls%setting is changed in the II_something routines
-
+    integer,intent(in)  :: ndim
     integer, parameter  :: nderiv=2, nMAT=10
     integer i,n
 
@@ -73,12 +73,9 @@ contains
     ! propint(2:4) -> DIPX,DIPY,DIPZ
     ! propint(5)   -> SECX+SECY+SECZ 
 
-    !     n   = ls%setting%BASIS(1)%p%REGULAR%nbast
-    n = getNbasis(AORdefault,Contractedinttype,ls%SETTING%MOLECULE(1)%p,ls%lupri)
-
     IF(.FALSE.)THEN !speed optimized version
        DO i=1,nMAT
-          call mat_init(orbspread_input%propint(I),n,n)
+          call mat_init(orbspread_input%propint(I),ndim,ndim)
        ENDDO
        call II_get_carmom(6,6,ls%setting,orbspread_input%propint,nMAT,nderiv,0E0_realk,0E0_realk,0E0_realk)
        call mat_free(orbspread_input%propint(1))
@@ -93,22 +90,22 @@ contains
        call mat_free(orbspread_input%propint(10))
     ELSE !memory optimized version
        I = 5
-       call mat_init(orbspread_input%propint(I),n,n)
+       call mat_init(orbspread_input%propint(I),ndim,ndim)
        call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        I = 8
-       call mat_init(orbspread_input%propint(I),n,n)
+       call mat_init(orbspread_input%propint(I),ndim,ndim)
        call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        ! propint(5)   -> SECX+SECY+SECZ 
        call mat_daxpy(1E0_realk,orbspread_input%propint(8),orbspread_input%propint(5))
        call mat_free(orbspread_input%propint(8))
        I = 10
-       call mat_init(orbspread_input%propint(I),n,n)
+       call mat_init(orbspread_input%propint(I),ndim,ndim)
        call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        ! propint(5)   -> SECX+SECY+SECZ 
        call mat_daxpy(1E0_realk,orbspread_input%propint(10),orbspread_input%propint(5))
        call mat_free(orbspread_input%propint(10))                
        do I = 2,4
-          call mat_init(orbspread_input%propint(I),n,n)
+          call mat_init(orbspread_input%propint(I),ndim,ndim)
           call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        enddo
     ENDIF
@@ -393,7 +390,10 @@ contains
 
     call mem_alloc(tmpvec,norb)
     tmpvec=1.0d0
-    call mat_dger(-dble(2*m),diagQ*spm1,tmpvec,P)
+    do i=1,norb
+       tmpV(i) = spm1(i)*diagQ(i)
+    enddo    
+    call mat_dger(-dble(2*m),tmpV,tmpvec,P)
 
     do x=1,3
        do i=1,norb

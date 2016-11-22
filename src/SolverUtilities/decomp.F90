@@ -11,12 +11,16 @@ use precision
 use matrix_operations
 use lowdin_module
 use lstiming
+use GCtransMod
 private
 public :: orbspread_data,  DecompItem, decomp_set_default_config, &
      & save_decomposition, restore_decomposition, decomp_init, decomp_shutdown,&
      & decomposition, res_to_oao_basis, res_from_oao_basis, x_to_oao_basis,&
      & x_from_oao_basis, get_oao_transformed_matrices, project_oao_basis,&
-     & TestLinearDependenciesOfBasis
+     & TestLinearDependenciesOfBasis, RemoveLinearDependenciesOfBasis,&
+     & RemoveLinearDependenciesOfDensity,RemoveLinearDependenciesOfCMO
+
+type(matrix) :: Ulindep_invMat
 
 type orbspread_data
  integer :: norb
@@ -117,7 +121,9 @@ type DecompItem
       !> true if we want run orbspread localization
       logical     :: cfg_orbspread
       !> Relative convergence threshold used when doing PCG preconditioning
-      real(realk) :: cfg_micro_thresh  
+      real(realk) :: cfg_micro_thresh
+      !> Threshold used to remove linear dependencies
+      real(realk) :: lindepthr
    !SETTINGS:
    !=========
       !> Set to true when we use PCG for preconditioning (i.e. do not add 2nd order contribution to linear transformation)
@@ -152,6 +158,7 @@ type DecompItem
       logical      :: debug_rsp_linsca
       logical      :: debugAbsOverlap
       logical      :: testlineardep
+      logical      :: removelineardep
    !INFO VARIABLES:
    !===============
       !> Print info from orbital energy / Hessian eigenvalue solvers
@@ -247,6 +254,8 @@ contains
          decomp%debugAbsOverlap      = .false.
       !Test linear dependencies in basis set   
          decomp%testlineardep        = .false.
+         decomp%removelineardep      = .false.
+         decomp%lindepthr            = 1.0E-6_realk
 
       !INFO VARIABLES:
       !===============
@@ -584,8 +593,8 @@ contains
       call mat_mul(decomp%U,D,'n','n',1E0_realk,0E0_realk,wrk)
       IF(.NOT.decomp%decompMatInit_DU)call lsquit('Decomp: decomp%DU not set',-1)
       call mat_mul(wrk,decomp%U,'n','t',1E0_realk,0E0_realk,decomp%DU)
-      !write(lupri,*) 'DU:'
-      !call mat_print(DU,1,FU%nrow,1,FU%ncol,lupri)
+!      write(decomp%lupri,*) 'DU:'
+!      call mat_print(decomp%DU,1,decomp%DU%nrow,1,decomp%DU%ncol,decomp%lupri)
       
       IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
       call mat_mul(decomp%U_inv,F,'t','n',1E0_realk,0E0_realk,wrk)
@@ -599,14 +608,10 @@ contains
       IF(.NOT.decomp%decompMatInit_FUQ)call lsquit('Decomp: decomp%FUQ not set',-1)
       
       call mat_add_identity(1.0E0_realk, -1.0E0_realk, decomp%DU, decomp%QU)
-      !write(lupri,*) 'FU:'
-      !call mat_print(FU,1,FU%nrow,1,FU%ncol,lupri)
-
       call mat_mul(decomp%DU,decomp%FU,'n','n',1E0_realk,0E0_realk,wrk)
       call mat_mul(wrk,decomp%DU,'n','n',1E0_realk,0E0_realk,decomp%FUP)
 !      write(decomp%lupri,*) 'FUP:'
 !      call mat_print(decomp%FUP,1,decomp%FUP%nrow,1,decomp%FUP%ncol,decomp%lupri)
-
       call mat_mul(decomp%QU,decomp%FU,'n','n',1E0_realk,0E0_realk,wrk)
       call mat_mul(wrk,decomp%QU,'n','n',1E0_realk,0E0_realk,decomp%FUQ)
       !write(lupri,*) 'FUQ:'
@@ -704,7 +709,158 @@ contains
      call mem_dealloc(eival)
      
    end subroutine TestLinearDependenciesOfBasis
-   
+
+   !> COPYIED AND MODIFIED FROM src/deccc/fullmolecule.F90 
+   !> subroutine remove_linear_dependencies by Kasper Kristensen
+   !>
+   !> Remove linear dependencies by projecting Grand Canonical AO basis:
+   !>
+   !> status at this moment is that all integrals like the Overlap matrix is calculated
+   !> in the input AO basis of dimension nbast S_AO(nbast,nbast) and transformed to the
+   !> grand canonical basis S_GCAO(nbast,nbast) = GCAO(nbast,nbast)^T*S_AO(nbast,nbast)*GCAO(nbast,nbast)
+   !> The Fock matrix build by first transforming the Density matrix to the InputAO basis
+   !> D_AO(nbast,nbast) = GCAO(nbast,nbast)*D_GCAO(nbast,nbast)*GCAO(nbast,nbast)^T
+   !> Then Build the Fock matrix F_AO(D_AO) and transform like the Overlap matrix
+   !>
+   !> The linear dependencies will be removed in the GCAO basis by 
+   !>
+   !> 1. Diagonalize AO overlap: X = U^T S U
+   !>    where S is AO overlap, X is diagonal matrix, and U is a unitary matrix.
+   !>    All these quantities have dimension N=nbasis.
+   !> 2. Define submatrix of X containing only those M eigenvalues above the
+   !>    lindepthr threshold:
+   !>    X(N,N) --> X(M,M)
+   !>    where M <= N.
+   !>    Similarly, the associated U matrix is determined by keeping the corresponding
+   !>    M columns of the original U matrix:
+   !>    U(N,N) --> U(N,M)         
+   !>    U^T is thus of dimension (M,N)
+   !>    The basis defined by the new U is called the diagonalized AO (DAO) basis.
+   !> 3. Modify the GCAO
+   !>    GCAO(N,M) = GCAO(N,N)*U(N,M)
+   !>    GCAO(M,N)^-1 = U(M,N)^-1*GCAO(N,N)^-1
+   !>
+   !>    so that 
+   !>    S_GCAO(M,M) = GCAO(N,M)^T*S_AO(N,N)*GCAO(N,M)
+   !>    D_AO(N,N) = GCAO(N,M)*D_GCAO(M,M)*GCAO(N,M)^T
+   !>    D_GCAO(M,M) = GCAO(M,N)^-1*D_AO(N,N)*GCAO(M,N)^-T
+   !>   
+   !> \author T. Kjaergaard
+   !> \date 2016
+   subroutine RemoveLinearDependenciesOfBasis(S,M,lindepthr,lupri,H1DIAGSTART)
+     implicit none
+     !> The overlap matrix
+     type(matrix),intent(in) :: S
+     !> Logical unit number for output
+     integer,intent(in) :: lupri
+     !> Threshold to remove linear dependencies 
+     real(realk),intent(in) :: lindepthr
+     !> new dimensions 
+     integer,intent(inout) :: M
+     !> Will the code use the H1DIAG start guess
+     logical,intent(in) :: H1DIAGSTART     
+     !local variables 
+     integer :: N,i,j
+     real(realk),pointer :: eival(:)
+     logical,pointer ::  include_orb(:)
+     type(matrix) :: S2,UNM,Urow,Ucol,UMN_inv,UNN_inv
+     real(realk) :: minEival
+     WRITE(lupri,'(4X,A)')'Testing Linear Dependencies in basis'
+     N = S%nrow
+     call mem_alloc(eival,N)
+     call mat_init(S2,S%nrow,S%ncol)
+     call mat_assign(S2,S)
+     ! Diagonalize S
+     call mat_dsyev(S2,eival,n)
+     ! Find orbitals with eigenvalue above threshold and get U(N,M)
+     call mem_alloc(include_orb,N)
+    
+     ! Which DAOs have eigenvalues above threshold?
+     include_orb=.true.
+     do i=1,N
+        if(eival(i) < lindepthr) then
+           include_orb(i) = .false.
+        end if
+     end do
+     ! Number of linearly independent orbitals
+     M = count(include_orb)
+     write(lupri,'(1X,a,2i10)') 'LINEAR DEP: M/N ', M,N
+
+     ! Only continue if the number of linearly independent orbitals
+     ! is different from the number of basis functions
+     ! - else we just deallocate the necessary stuff and exit
+     DoSomethingLinDep: if( M .NE. N ) then
+
+        ! Set U(N,M) matrix
+        call mat_init(UNM,N,M)
+        call mat_init(Urow,N,1)
+        j=0
+        !FIXME collect a few collumns at a time 
+        do i=1,N
+           if(include_orb(i)) then
+              j=j+1
+              !extract UNN(:,i)
+              call mat_section(S2,1,N,i,i,Urow)
+              !UNM(:,j) = UNN(:,i)
+              call mat_insert_section(Urow,1,N,j,j,UNM)
+           end if
+        end do
+        call mat_free(Urow)
+
+        call mat_init(UNN_inv,N,N)
+        call mat_inv(S2,UNN_inv)
+        call mat_free(S2)
+
+        call mat_init(UMN_inv,M,N)
+        call mat_init(Ucol,1,N)
+        j=0
+        !FIXME collect a few rows at a time 
+        do i=1,N
+           if(include_orb(i)) then
+              j=j+1
+              !extract UNN(i,:,)
+              call mat_section(UNN_inv,i,i,1,N,Ucol)
+              !UNM(j,:) = UNN(i,:)
+              call mat_insert_section(Ucol,j,j,1,N,UMN_inv)
+           end if
+        end do
+        call mat_free(Ucol)
+        call RemoveLinearDependenciesOfBasisGCAO(UNM,UMN_inv,N,M)
+        call mat_free(UNN_inv)
+        call mat_free(UNM)
+        IF(.NOT.H1DIAGSTART)THEN
+           call mat_init(Ulindep_invMat,UMN_inv%nrow,UMN_inv%ncol)
+           call mat_assign(Ulindep_invMat,UMN_inv)
+        ENDIF
+        call mat_free(UMN_inv)
+
+     endif DoSomethingLinDep
+     call mem_dealloc(include_orb) 
+     call mem_dealloc(eival)
+     
+   end subroutine RemoveLinearDependenciesOfBasis
+
+   subroutine RemoveLinearDependenciesOfDensity(Dgcaofull,Dgcaoproj)
+     implicit none
+     type(matrix) :: Dgcaofull,Dgcaoproj
+     type(matrix) :: wrk
+     call mat_init(wrk,Ulindep_invMat%nrow,Dgcaofull%ncol)
+     call mat_mul(Ulindep_invMat,Dgcaofull,'n','n',1E0_realk,0E0_realk,wrk)
+     call mat_mul(wrk,Ulindep_invMat,'n','t',1E0_realk,0E0_realk,Dgcaoproj)
+     call mat_free(wrk)
+     call mat_free(Ulindep_invMat)
+   end subroutine RemoveLinearDependenciesOfDensity
+
+   subroutine RemoveLinearDependenciesOfCMO(Dgcaofull,Dgcaoproj)
+     implicit none
+     type(matrix) :: Dgcaofull,Dgcaoproj
+     type(matrix) :: wrk
+     call mat_init(wrk,Ulindep_invMat%nrow,Dgcaofull%ncol)
+     call mat_mul(Ulindep_invMat,Dgcaofull,'n','n',1E0_realk,0E0_realk,wrk)
+     call mat_mul(wrk,Ulindep_invMat,'n','t',1E0_realk,0E0_realk,Dgcaoproj)
+     call mat_free(wrk)
+   end subroutine RemoveLinearDependenciesOfCMO
+
 end module decompMod
 
 !radovan: this module is used in the response code

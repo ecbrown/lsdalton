@@ -322,6 +322,7 @@ contains
     TYPE(MAT3D),pointer   :: extracted_calpha_ab(:)
     logical               :: saveRecalcGab
     TYPE(LSTENSOR),pointer:: regCSfull,auxCSfull
+    type(matrix),target   :: TmpF
 
     saveRecalcGab = setting%scheme%recalcgab
     setting%scheme%recalcgab = .TRUE.
@@ -340,8 +341,11 @@ contains
     ! Alloc full density-matrix and Coulomb-matrix
     call mem_alloc(Dfull,D%nrow,D%ncol,1)
     call mat_to_full(D,1E0_realk,Dfull(:,:,1))
-    call mat_zero(F)              
-    Jmat(1)%p => F 
+    !In case of linear dependencies F may have a dimension smaller than nBastReg
+    call mat_zero(F)
+    call mat_init(TmpF,nBastReg,nBastReg)       
+    call mat_zero(TmpF)
+    Jmat(1)%p => TmpF
     call mem_alloc(Jfull,nBastReg,nBastReg,1,1,ndmat)
     call ls_dzero(Jfull,nBastReg*nBastReg*ndmat)
 
@@ -405,18 +409,18 @@ contains
     Dmat(1)%p => cbeta
     CALL ls_attachDmatToSetting(Dmat,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
     !Jmat,ndmat,
-    call initIntegralOutputDims(setting%Output,F%nrow,F%ncol,1,1,1)
+    call initIntegralOutputDims(setting%Output,nBastReg,nBastReg,1,1,1)
     call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
          &          SETTING,LUPRI,LUERR)
-    CALL retrieve_Output(lupri,setting,F,.FALSE.)
+    CALL retrieve_Output(lupri,setting,TmpF,.FALSE.)
     IF(SETTING%SCHEME%FMM)THEN
-       call ls_jengineClassicalMat(F,AORdefault,AORdefault,AODFdefault,AOempty,&
+       call ls_jengineClassicalMat(TmpF,AORdefault,AORdefault,AODFdefault,AOempty,&
             & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
     ENDIF
 
     CALL ls_freeDmatFromSetting(setting)
 
-    call mat_to_full(F,1E0_realk,Jfull(:,:,1,1,1))
+    call mat_to_full(TmpF,1E0_realk,Jfull(:,:,1,1,1))
     CALL LSTIMER('J-1   ',TSTART,TEND,LUPRI)
 
     ! --- compute gAlpha
@@ -476,7 +480,6 @@ contains
     ENDDO
     CALL LSTIMER('Jfull',TSTART,TEND,LUPRI)
 
-    CALL mat_set_from_full(Jfull(:,:,1,1,1),0.5E0_realk,F)    
 
     call mem_dealloc(galphafull)
     ! call mem_dealloc(galphaFitfull)
@@ -484,14 +487,19 @@ contains
     call mat_free(cbeta)
 
     call mem_dealloc(Dfull)
-    CALL mem_dealloc(Jfull)
     call freePariCoefficients(extracted_calpha_ab,orbitalInfo%nAtoms)
     deallocate(extracted_calpha_ab)
     CALL freeMolecularOrbitalInfo(orbitalInfo)
-    !CALL freeFragmentInfo(atomicFragments)
+
     IF(setting%IntegralTransformGC)THEN
-       call AO2GCAO_transform_matrixF(F,setting,lupri)
+       CALL mat_set_from_full(Jfull(:,:,1,1,1),0.5E0_realk,TmpF)    
+       call AO2GCAO_transform_matrixF(TmpF,setting,lupri,F)
+    ELSE
+       CALL mat_set_from_full(Jfull(:,:,1,1,1),0.5E0_realk,F)           
     ENDIF
+    call mat_free(TmpF)
+    CALL mem_dealloc(Jfull)
+    !CALL freeFragmentInfo(atomicFragments)
     CALL LSTIMER('PARI-J',tsfull,tefull,lupri)
     setting%scheme%recalcgab = saveRecalcGab
 
@@ -624,7 +632,7 @@ contains
     TYPE(LSSETTING),intent(inout)     :: SETTING
     INTEGER,intent(in)                :: LUPRI,LUERR,ndmat
     !
-    TYPE(MATRIX),target        :: galpha,galphaFit
+    TYPE(MATRIX),target        :: galpha,galphaFit,TmpF
     Integer                    :: nAtoms,temp1,temp2
     Integer                    :: iAtom,jAtom,nOrbReg,nOrbAux,nBastAux,nBastReg
     TYPE(MOLECULARORBITALINFO) :: orbitalInfo
@@ -698,21 +706,22 @@ contains
        ENDDO
     ENDIF
 
+    CALL getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBastReg,nBastAux)
+
     IF(setting%IntegralTransformGC)THEN
-       call mem_alloc(DfullAO,nrow,ncol,nmat)
-       call GCAO2AO_transform_fullD(Dfull,DfullAO,nrow,nmat,setting,lupri)
+       call mem_alloc(DfullAO,nBastReg,nBastReg,nmat)
+       call GCAO2AO_transform_fullD(Dfull,DfullAO,nBastReg,nrow,nmat,setting,lupri)
        call mem_dealloc(Dfull)
     ELSE
        DfullAO => Dfull
     ENDIF
 
-    call mem_alloc(Jfull,nrow,ncol,nmat)
-    call ls_dzero(Jfull,nrow*ncol*nmat)
+    call mem_alloc(Jfull,nBastReg,nBastReg,nmat)
+    call ls_dzero(Jfull,nBastReg*nBastReg*nmat)
 
     CALL LSTIMER('START ',TSTART,TEND,LUPRI)
     CALL LSTIMER('START ',tsfull,tefull,lupri)
     !
-    CALL getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBastReg,nBastAux)
 
     IF(SETTING%SCHEME%FMM) CALL LSQUIT('FMM not yet implemented for PARI!',lupri)
 
@@ -884,12 +893,18 @@ contains
     ELSE
        factor = 1E0_realk
        IF (SETTING%SCHEME%NON_ROBUST_PARI) factor = 0.5_realk
-       DO Idmat=1,ndmat
-          call mat_set_from_full(Jfull(:,:,idmat),factor,F(idmat))
-          IF(setting%IntegralTransformGC)THEN
-             call AO2GCAO_transform_matrixF(F(idmat),setting,lupri)
-          ENDIF
-       ENDDO
+       IF(setting%IntegralTransformGC)THEN
+          call mat_init(TmpF,nBastReg,nBastReg)
+          DO Idmat=1,ndmat
+             call mat_set_from_full(Jfull(:,:,idmat),factor,TmpF)
+             call AO2GCAO_transform_matrixF(TmpF,setting,lupri,F(idmat))
+          ENDDO
+          call mat_free(TmpF)
+       ELSE
+          DO Idmat=1,ndmat
+             call mat_set_from_full(Jfull(:,:,idmat),factor,F(idmat))
+          ENDDO
+       ENDIF
     ENDIF
 
     call mem_dealloc(DfullAO)
@@ -963,6 +978,7 @@ contains
     Real(realk)           :: tmp
     CHARACTER(LEN=3) :: nline
     logical               :: saveRecalcGab
+    type(matrix)          :: TmpF
     !   TYPE(MATRIX)          :: F_copy  ! copy of the Fock matrix
     !   TYPE(MATRIX)          :: S   !overlap matrix
     !   TYPE(MATRIX)          :: Cmo ! eigenvector of the Fock matrix
@@ -980,8 +996,8 @@ contains
     call mat_to_full(D,1E0_realk,Dfull(:,:,1))
 
     IF(setting%IntegralTransformGC)THEN
-       call mem_alloc(DfullAO,D%nrow,D%ncol,1)
-       call GCAO2AO_transform_fullD(Dfull,DfullAO,D%nrow,1,setting,lupri)
+       call mem_alloc(DfullAO,nBastReg,nBastReg,1)
+       call GCAO2AO_transform_fullD(Dfull,DfullAO,nBastReg,D%nrow,1,setting,lupri)
        call mem_dealloc(Dfull)
     ELSE
        DfullAO => Dfull
@@ -1337,11 +1353,38 @@ contains
     call mem_dealloc(galphaFit_full)
     call mem_dealloc(galpha_full)
 
+    ! Free Memory
+    call mem_dealloc(ab_beta_full)
+    !  call mem_dealloc(ab_beta_AB)
+
+    call mem_dealloc(alpha_beta_full)
+    !  call mem_dealloc(alpha_beta_AB)
+
+    call mem_dealloc(Calpha_ab_full)
+    !  call mem_dealloc(Calpha_ab_AB)
+    call mem_dealloc(Calpha_full)
+
+    call mem_dealloc(DfullAO)
+
     ! store results into F matrix
     IF (SETTING%SCHEME%NON_ROBUST_PARI) THEN
-       call mat_set_from_full(Jfull(:,:,1,1,1),0.5_realk,F) !NON-ROBUST PARI
+       IF(setting%IntegralTransformGC)THEN
+          call mat_init(TmpF,nBastReg,nBastReg)
+          call mat_set_from_full(Jfull(:,:,1,1,1),0.5_realk,TmpF) !NON-ROBUST PARI          
+          call AO2GCAO_transform_matrixF(TmpF,setting,lupri,F)
+          call mat_free(TmpF)
+       ELSE
+          call mat_set_from_full(Jfull(:,:,1,1,1),0.5_realk,F) !NON-ROBUST PARI          
+       ENDIF
     ELSE
-       call mat_set_from_full(Jfull(:,:,1,1,1),1E0_realk,F) ! ROBUST PARI
+       IF(setting%IntegralTransformGC)THEN
+          call mat_init(TmpF,nBastReg,nBastReg)
+          call mat_set_from_full(Jfull(:,:,1,1,1),1E0_realk,TmpF) ! ROBUST PARI
+          call AO2GCAO_transform_matrixF(TmpF,setting,lupri,F)
+          call mat_free(TmpF)
+       ELSE
+          call mat_set_from_full(Jfull(:,:,1,1,1),1E0_realk,F) ! ROBUST PARI
+       ENDIF
     ENDIF
 
     !   ! get eigenvalues of the Fock matrix
@@ -1369,26 +1412,12 @@ contains
 
 
 
-    IF(setting%IntegralTransformGC)THEN
-       call AO2GCAO_transform_matrixF(F,setting,lupri)
-    ENDIF
-    ! Free Memory
-    call mem_dealloc(ab_beta_full)
-    !  call mem_dealloc(ab_beta_AB)
-
-    call mem_dealloc(alpha_beta_full)
-    !  call mem_dealloc(alpha_beta_AB)
-
-    call mem_dealloc(Calpha_ab_full)
-    !  call mem_dealloc(Calpha_ab_AB)
-    call mem_dealloc(Calpha_full)
 
 
     !  call mem_dealloc(galpha_full)
     !  call mem_dealloc(galphaFit_full)
 
     !  call mem_dealloc(Dfull)
-    call mem_dealloc(DfullAO)
     call mem_dealloc(Jfull)
     !call freeMolecularOrbitalInfo(orbitalInfo)
     setting%scheme%recalcgab = saveRecalcGab
@@ -2373,20 +2402,21 @@ Real(realk)         :: TSTART,TEND
 integer             :: oper,natoms,ndmat2,ISYM
 Logical             :: Coulomb
 Logical             :: Frag
-type(matrix)       :: D(1),F(1)
+type(matrix)       :: D(1),FAO(1)
 type(matrixp)       :: Jmat(1),Dmat(1)
 type(matrix),target :: tmpF,tmpD
 
 CALL LSTIMER('START ',TSTART,TEND,LUPRI)
 oper=OverlapOperator
 Coulomb = oper.EQ.CoulombOperator
+call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
 !FIXME change this loop to proper handling of multiple Densities. 
 do idmat=1,ndmat 
    !
    call mat_init(D(1),Din(idmat)%nrow,Din(idmat)%ncol)
-   call mat_init(F(1),Fin(idmat)%nrow,Fin(idmat)%ncol)
+   call mat_init(FAO(1),nBasis,nBasis)
    CALL mat_assign(D(1),Din(idmat))   
-   CALL mat_assign(F(1),Fin(idmat))   
+!   CALL mat_assign(F(1),Fin(idmat))   
    ndmat2 = 1
 
    ISYM = mat_get_isym(D(1))
@@ -2399,8 +2429,7 @@ do idmat=1,ndmat
 
       !CALL LSHEADER(lupri,'II_get_overlap_df_coulomb_mat')
       !set threshold 
-      SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
-      call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
+      SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR      
       
       !<alpha|w|rho>
       CALL ls_attachDmatToSetting(D,ndmat2,setting,'LHS',1,2,.TRUE.,lupri)
@@ -2445,17 +2474,17 @@ do idmat=1,ndmat
       CALL ls_freeDmatFromSetting(setting)
       CALL ls_attachDmatToSetting(calpha,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
       !Jfit_ab(1) = (ab|rho_fit)
-      CALL MAT_ZERO(F(1))
+      CALL MAT_ZERO(FAO(1))
       !Jmat(1)%p => F
       !Dmat(1)%p => calpha
       !CALL ls_attachDmatToSetting(Dmat,ndmat2,setting,'RHS',3,4,lupri)
       !Jmat,ndmat2,
-      call initIntegralOutputDims(setting%Output,F(1)%nrow,F(1)%ncol,1,1,1)
+      call initIntegralOutputDims(setting%Output,FAO(1)%nrow,FAO(1)%ncol,1,1,1)
       call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
            &          SETTING,LUPRI,LUERR)
-      CALL retrieve_Output(lupri,setting,F,.FALSE.)
+      CALL retrieve_Output(lupri,setting,FAO,.FALSE.)
       IF(SETTING%SCHEME%FMM)THEN
-         call ls_jengineClassicalMat(F(1),AORdefault,AORdefault,AODFdefault,AOempty,&
+         call ls_jengineClassicalMat(FAO(1),AORdefault,AORdefault,AODFdefault,AOempty,&
               & CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
       ENDIF
       CALL ls_freeDmatFromSetting(setting)
@@ -2533,20 +2562,21 @@ do idmat=1,ndmat
                  &ContractedInttype,SETTING,LUPRI,LUERR)
          ENDIF
          CALL ls_freeDmatFromSetting(setting)
-         call mat_daxpy(1E0_realk,F2,F(1))
+         call mat_daxpy(1E0_realk,F2,FAO(1))
          call mat_free(F2)
       endif
       call mat_free(calpha)
       
       IF(setting%IntegralTransformGC)THEN
-         call AO2GCAO_transform_matrixF(F(1),setting,lupri)
+         call AO2GCAO_transform_matrixF(FAO(1),setting,lupri,Fin(idmat))
+      ELSE
+         CALL mat_assign(Fin(idmat),FAO(1))   
       ENDIF
-      CALL mat_assign(Fin(idmat),F(1))   
    ELSE
       CALL MAT_ZERO(Fin(idmat))
    ENDIF   
    CALL mat_free(D(1))   
-   CALL mat_free(F(1))   
+   CALL mat_free(FAO(1))   
    call LSTIMER('FIT-JO idmat',TSTART,TEND,LUPRI)
 ENDDO
 CALL LSTIMER('FIT-JO',TSTART,TEND,LUPRI)
@@ -2560,19 +2590,20 @@ END SUBROUTINE II_get_overlap_df_coulomb_mat
 !> \param luerr Default error print unit
 !> \param setting Integral evalualtion settings
 !> \param nbast The number of basis functions
-SUBROUTINE II_get_df_magderivJ(LUPRI,LUERR,SETTING,nbast,Dmat,Jx)
+SUBROUTINE II_get_df_magderivJ(LUPRI,LUERR,SETTING,ndim,Dmat,Jx)
 IMPLICIT NONE
 TYPE(LSSETTING)       :: SETTING
-INTEGER               :: LUPRI,LUERR,nbast
+INTEGER               :: LUPRI,LUERR,ndim
 type(matrix)          :: Dmat(1),Jx(3)
 !
-type(matrix)          :: TmpJx(3)
+type(matrix)          :: TmpJx(3),TmpJ
 type(matrix)          :: Dmat_AO(1)
 real(realk),pointer   :: g1alpha(:,:),t1alpha(:,:,:),Q1alpha(:,:)
 real(realk),pointer   :: gX1alpha(:,:),cX2alpha(:,:,:)
 !real(realk),pointer   :: calpha(:,:,:)
 real(realk),pointer   :: dalpha(:,:,:),g3alpha(:,:)
 INTEGER               :: ideriv,i,ndmat,nderiv,nAux,natoms,nbasis,Oper,isym,nnz
+integer               :: nbast
 logical               :: Coulomb
 real(realk)           :: maxCoor,MagneticThreshold,StandardThreshold
 real(realk)           :: TSTART,TEND,TSTART2,TEND2
@@ -2589,6 +2620,7 @@ CALL LSTIMER('START',TSTART2,TEND2,LUPRI)
 !so when doing the magnetic derivative the (\mu \nu| P^(B) ) do not contribute
 ndmat = 1
 nderiv= 3
+call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBast,nAux)
 CALL mat_init(Dmat_AO(1),nbast,nbast)
 IF(setting%IntegralTransformGC)THEN
    call GCAO2AO_transform_matrixD2(Dmat(1),Dmat_AO(1),setting,lupri)
@@ -2618,7 +2650,6 @@ ELSE
 ENDIF
 Coulomb = oper.EQ.CoulombOperator
 
-call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
 
 call mem_alloc(g1alpha,naux,1)
 call mem_alloc(dalpha,naux,1,1)
@@ -2657,7 +2688,8 @@ call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,3)
 SETTING%SCHEME%intTHRESHOLD=MagneticThreshold
 call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,&
      & MagderivLSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,Jx,.FALSE.)
+CALL retrieve_Output(lupri,setting,Jx,setting%IntegralTransformGC)
+
 CALL ls_freeDmatFromSetting(setting)
 CALL LSTIMER('magderivJDF JBab:',TSTART2,TEND2,LUPRI)
 
@@ -2721,10 +2753,20 @@ IF (SETTING%SCHEME%OVERLAP_DF_J) THEN
       call mat_zero(TmpJx(ideriv))
    enddo
    CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
-   do ideriv=1,3
-      call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
-      call mat_free(TmpJx(ideriv))
-   enddo 
+   IF(setting%IntegralTransformGC)THEN
+      call mat_init(TmpJ,Jx(1)%nrow,Jx(1)%ncol)
+      do ideriv=1,3
+         call AO2GCAO_transform_matrixF(TmpJx(ideriv),setting,lupri,TmpJ)
+         call mat_daxpy(1E0_realk,TmpJ,Jx(ideriv))
+         call mat_free(TmpJx(ideriv))
+      enddo
+      call mat_free(TmpJ)
+   ELSE
+      do ideriv=1,3
+         call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
+         call mat_free(TmpJx(ideriv))
+      enddo
+   ENDIF
    CALL ls_freeDmatFromSetting(setting)
    call mem_dealloc(t1alpha)
    call mem_dealloc(Q1alpha)
@@ -2772,10 +2814,20 @@ IF(ISYM.NE.1)THEN
       call mat_zero(TmpJx(ideriv))
    enddo
    CALL retrieve_Output(lupri,setting,TmpJx,.FALSE.)
-   do ideriv=1,nderiv
-      call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
-      call mat_free(TmpJx(ideriv))
-   enddo
+   IF(setting%IntegralTransformGC)THEN
+      call mat_init(TmpJ,Jx(1)%nrow,Jx(1)%ncol)
+      do ideriv=1,3
+         call AO2GCAO_transform_matrixF(TmpJx(ideriv),setting,lupri,TmpJ)
+         call mat_daxpy(1E0_realk,TmpJ,Jx(ideriv))
+         call mat_free(TmpJx(ideriv))
+      enddo
+      call mat_free(TmpJ)
+   ELSE
+      do ideriv=1,3
+         call mat_daxpy(1E0_realk,TmpJx(ideriv),Jx(ideriv))
+         call mat_free(TmpJx(ideriv))
+      enddo
+   ENDIF
    CALL ls_freeDmatFromSetting(setting)
    CALL LSTIMER('magderivJDF JBab2:',TSTART2,TEND2,LUPRI)
 
@@ -2792,11 +2844,11 @@ call mem_dealloc(Dalpha)
 call mem_dealloc(gX1alpha)
 call mem_dealloc(cX2alpha)
 
-IF(setting%IntegralTransformGC)THEN
-   do ideriv=1,nderiv
-      call AO2GCAO_transform_matrixF(Jx(ideriv),setting,lupri)
-   enddo   
-ENDIF
+!IF(setting%IntegralTransformGC)THEN
+!   do ideriv=1,nderiv
+!      call AO2GCAO_transform_matrixF(Jx(ideriv),setting,lupri)
+!   enddo   
+!ENDIF
 do ideriv=1,3
 !   WRITE(lupri,*)'DF: FINAL Jx(',ideriv,')  setting%IntegralTransformGC',setting%IntegralTransformGC
    call mat_scal(0.5E0_realk,Jx(Ideriv))

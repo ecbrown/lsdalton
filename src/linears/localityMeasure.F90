@@ -36,7 +36,7 @@ CONTAINS
     CFG%PFM_input%crossterms=.true.
     CFG%PFM_input%m=1
     IF(.NOT.MajorMemreduced)call kurt_initAO(CFG%PFM_input,ls,cmo%nrow)
-    call orbspread_propint(orbspread_input,ls)
+    call orbspread_propint(orbspread_input,ls,cmo%nrow)
     if (ncore > 0) then
        !######### CORE #############
        CFG%PFM_input%norb=ncore

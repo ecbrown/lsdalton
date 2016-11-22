@@ -77,6 +77,8 @@ type DDitem
     logical                  :: debug_arh_hessian
     logical                  :: cfg_orbspread
     type(orbspread_data), pointer :: orbspread_input
+    !> Robust initial guess based on diagonalization
+    logical                  :: RobustDiag
 end type DDitem
 
 !> \brief Contains debug info (work in progress!)
@@ -232,6 +234,11 @@ contains
           allocate(DD%FUP_eival(DD%nocc))
           allocate(DD%FUQ_eival(DD%nvirt))
        endif
+       DD%RobustDiag = .FALSE.
+       IF(decomp%removelineardep)THEN
+          DD%RobustDiag = .TRUE.
+       ENDIF
+       
     end subroutine DD_INIT
 
     !> \brief Free matrices in DDitem.
@@ -339,7 +346,6 @@ contains
    write(decomp%lupri,*)
    write(decomp%lupri,'(4X,A)')"Calculation of HOMO-LUMO gap"
    write(decomp%lupri,'(4X,A)')"============================"
-
    call DD_Fock_eigenvalue(DD,decomp,'h',0.0E0_realk)
    if (.not. decomp%cfg_hlgap_converged) then
       write (decomp%lupri,*)
@@ -570,6 +576,7 @@ contains
          integer                  :: i, j, ndim, nroots
          real(realk), allocatable, dimension(:,:) :: iniguess_full, M_full, P_full, Mdamp, x
          real(realk), allocatable, dimension(:) :: eigenval
+         logical :: occversion
 
       if (desired_eigenval == 'l') then
          nroots = DD%nvirt
@@ -578,7 +585,6 @@ contains
       endif
 
       ndim = decomp%U%nrow
-
       allocate(M_full(ndim,ndim), Mdamp(ndim,ndim))
       allocate(P_full(ndim,ndim))
       allocate(iniguess_full(ndim,nroots),x(ndim,nroots))
@@ -598,10 +604,10 @@ contains
          call mat_to_full(decomp%DU, 1.0E0_realk, P_full)
       endif
 
-      !WRITE(LUPRI,*)'M_full'
-      !CALL LS_OUTPUT(M_full,1,ndim,1,ndim,ndim,ndim,1,LUPRI)
-      !WRITE(LUPRI,*)'P_full'
-      !CALL LS_OUTPUT(P_full,1,ndim,1,ndim,ndim,ndim,1,LUPRI)
+!      WRITE(51,*)'M_full'
+!      CALL LS_OUTPUT(M_full,1,ndim,1,ndim,ndim,ndim,1,51)
+!      WRITE(51,*)'P_full'
+!      CALL LS_OUTPUT(P_full,1,ndim,1,ndim,ndim,ndim,1,51)
 
       !Damp M:
       Mdamp = M_full
@@ -610,7 +616,8 @@ contains
       enddo 
 
       !Find nroots starting guesses:
-      call DD_initial_guess(M_full,ndim,nroots,iniguess_full)
+      occversion=desired_eigenval == 'h'
+      call DD_initial_guess(M_full,ndim,nroots,iniguess_full,occversion,DD%RobustDiag)
 
       !Project starting guesses: This is done in orthonormalize inside solver
       x = iniguess_full
@@ -698,53 +705,115 @@ contains
    !> \brief Obtain initial guess(es) for orbital eigenvalue iterative solver.
    !> \author S. Host
    !> \date 2005
-   subroutine DD_initial_guess(M_full,ndim,nroots,iniguess_full)
-   implicit none
-         !> Number of basis functions
-         integer, intent(in)        :: ndim
-         !> FUP (if occupied eigenvalue are requested) or FUQ (if virtual eigenvalue are requested) 
-         real(realk), intent(in)    :: M_full(ndim,ndim)
-         !> Number of requested orbital energies (occupied or virtual)
-         integer, intent(in)        :: nroots
-         !> The initial guess(es) for the orbital eigenvalue iterative solver
-         real(realk), intent(out)   :: iniguess_full(ndim,nroots)
-         integer, allocatable       :: positions(:)
-         integer                    :: i, pos(1)
-         real(realk), allocatable   :: values(:), diag(:)
+   subroutine DD_initial_guess(M_full,ndim,nroots,iniguess_full,occ,RobustDiag)
+     implicit none
+     !> Number of basis functions
+     integer, intent(in)        :: ndim
+     !> FUP (if occupied eigenvalue are requested) or FUQ (if virtual eigenvalue are requested) 
+     real(realk), intent(in)    :: M_full(ndim,ndim)
+     !> Number of requested orbital energies (occupied or virtual)
+     integer, intent(in)        :: nroots
+     !> The initial guess(es) for the orbital eigenvalue iterative solver
+     real(realk), intent(out)   :: iniguess_full(ndim,nroots)
+     !> occupied or unoccupied
+     logical, intent(in) :: occ
+     !> Robust Diagonalization initial guess
+     logical, intent(in) :: RobustDiag
+     integer, allocatable       :: positions(:)
+     integer                    :: i, pos(1)
+     real(realk), allocatable   :: values(:), diag(:),eivec(:,:),M_fullTMP(:,:),work(:)
+     integer,allocatable :: iwork(:),IFAIL(:)
+     integer :: infdiag,lwork,info,IL,IU,neig
+     real(realk) :: VL,VU,abstol
+     real(realk),external :: DLAMCH
+     allocate(diag(ndim))
+     abstol =  2.0E0_realk*DLAMCH('S')
+!     WRITE(51,*)'M_full   nroots',nroots
+!     CALL LS_OUTPUT(M_full,1,ndim,1,ndim,ndim,ndim,1,51)
 
-      allocate(positions(nroots))
-      allocate(values(nroots))
-      allocate(diag(ndim))
+     IF(RobustDiag)THEN
+        
+        allocate(work(5))
+        allocate(M_fullTMP(ndim,ndim))
+        allocate(iwork(5*ndim))
+        allocate(ifail(ndim))
+        M_fullTMP = M_full
+        !         allocate(eivec(ndim,nroots))
+        lwork = -1
+        INFO = 0
+        VL = 0.0E0_realk !not used
+        VU = 0.0E0_realk !not used
+        neig = nroots
+        IF(occ)THEN
+           !eigenvalues 1:nroots
+           IL = 1
+           IU = nroots
+        ELSE
+           IL = ndim-nroots+1
+           IU = ndim
+        ENDIF
+        call DSYEVX('V', 'I', 'U', ndim, M_fullTMP, ndim, VL, VU, IL, IU, &
+             &  abstol, neig, diag, iniguess_full, ndim, work, lwork, iwork, &
+             &  IFAIL, INFO )
+        
+        lwork = work(1)
+        deallocate(work)
+        allocate(work(lwork))
+        IF(occ)THEN
+           IL = 1
+           IU = nroots
+        ELSE
+           IL = ndim-nroots+1
+           IU = ndim
+        ENDIF
+        call DSYEVX('V', 'I', 'U', ndim, M_fullTMP, ndim, VL, VU, IL, IU, &
+             &  abstol, neig, diag, iniguess_full, ndim, work, lwork, iwork, &
+             &  IFAIL, INFO )
 
-      !WRITE(LUPRI,*)'M_full'
-      !CALL LS_OUTPUT(M_full,1,ndim,1,ndim,ndim,ndim,1,LUPRI)
+!        WRITE(51,*)'IFAIL',IFAIL,'INFO',INFO
+        
+!        WRITE(51,*)'diag nroots',nroots,' diag=',diag
+!        CALL LS_OUTPUT(diag,1,nroots,1,1,ndim,1,1,51)
 
-      do i = 1, ndim
-         diag(i) = M_full(i,i)
-      enddo
-      diag = abs(diag)
+!        do i = 1, nroots
+!           WRITE(51,*)'iniguess no.', i 
+!           CALL LS_OUTPUT(iniguess_full,1,ndim,i,i,ndim,nroots,1,51)
+!        enddo
 
-      !WRITE(LUPRI,*)'diag'
-      !CALL LS_OUTPUT(diag,1,ndim,1,1,ndim,1,1,LUPRI)
-
-      do i = 1, nroots
-         pos = MAXLOC(diag)
-         positions(i) = pos(1)
-         diag(pos(1)) = 0.0E0_realk
-      enddo
-
-      !write (lupri,*) 'Positions of largest (absolute) diagonal elements of FUP/FUQ:', positions
-      
-      iniguess_full = 0.0E0_realk
-      do i = 1, nroots
-         iniguess_full(positions(i),i) = 1.0E0_realk
-         !WRITE(LUPRI,*)'iniguess no.', i 
-         !CALL LS_OUTPUT(iniguess_full,1,ndim,i,i,ndim,nroots,1,LUPRI)
-      enddo
-
-      deallocate(positions)
-      deallocate(values)
-      deallocate(diag)
+        deallocate(M_fullTMP)
+        deallocate(iwork)
+        deallocate(ifail)
+        !         deallocate(eivec)
+     ELSE
+        allocate(positions(nroots))
+        allocate(values(nroots))
+        
+        do i = 1, ndim
+           diag(i) = M_full(i,i)
+        enddo
+        diag = abs(diag)
+        
+!        WRITE(51,*)'diag'
+!        CALL LS_OUTPUT(diag,1,ndim,1,1,ndim,1,1,51)
+        
+        do i = 1, nroots
+           pos = MAXLOC(diag)
+           positions(i) = pos(1)
+           diag(pos(1)) = 0.0E0_realk
+        enddo
+        
+!        write (51,*) 'Positions of largest (absolute) diagonal elements of FUP/FUQ:', positions
+        
+        iniguess_full = 0.0E0_realk
+        do i = 1, nroots
+           iniguess_full(positions(i),i) = 1.0E0_realk
+!           WRITE(51,*)'iniguess no.', i 
+!           CALL LS_OUTPUT(iniguess_full,1,ndim,i,i,ndim,nroots,1,51)
+        enddo
+        deallocate(positions)
+        deallocate(values)
+     ENDIF
+     deallocate(diag)
    end subroutine DD_initial_guess
 
    !> \brief Preconditioned Conjugate Gradient method
@@ -913,7 +982,7 @@ contains
     call DD_orthonormalize(decomp,nroots,iniguess,ndim,nnew,n_on_disk,conv,Proj,DD%lub,b_current)
     nb_curr = nnew  !no of vecs in b_current
     n_on_disk = n_on_disk + nnew
-
+    
     do i = 1, nb_curr
        call DD_Fock_lintrans(ndim,M,b_current(1:ndim,i),sigma_cur(1:ndim,i))
        write(DD%lusigma) sigma_cur(1:ndim,i)
@@ -1396,7 +1465,6 @@ contains
       real(realk), allocatable, dimension(:)  :: eigenval, FV1, FV2, RHS, scrvec
       real(realk),allocatable, dimension(:,:) :: A, eigenvec, xred
       real(realk)                             :: value
-
    allocate(A(n_on_disk,n_on_disk), eigenvec(n_on_disk,n_on_disk))
    allocate(eigenval(n_on_disk), FV1(n_on_disk), FV2(n_on_disk))
    allocate(RHS(n_on_disk), IPIV(n_on_disk), scrvec(n_on_disk))
@@ -1712,7 +1780,6 @@ contains
 
     ALLOCATE(lin_depend(Nb_new))
     allocate(B_scr(ndim))  
-
 ! STEP 1: check initial linear dependencies among new vectors
 !         if the vector is modified it is also projected!!!!!
 
