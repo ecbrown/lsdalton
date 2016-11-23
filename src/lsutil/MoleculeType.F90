@@ -47,6 +47,7 @@ INTEGER           :: nContOrbVAL !# contracted orbitals for valence basis
 INTEGER           :: nPrimOrbVAL !# primitives orbitals for valence basis
 INTEGER           :: molecularIndex !# consecutive atomic index (for full the molecule)
 INTEGER           :: SubSystemIndex !(index in Moleculeinfo%SubsystemLabel
+REAL(REALK)       :: PartialCharge
 END TYPE ATOMITEM
 
 TYPE MOLECULEINFO

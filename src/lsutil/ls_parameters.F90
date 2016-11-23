@@ -145,6 +145,7 @@ MODULE lsparameters
   integer,parameter :: LOFEXDRIVER                  = 79
   integer,parameter :: SOSRIMP2ENERGY               = 80
   integer,parameter :: FULL_CANONICAL_UNREST_MP2    = 81
+  integer,parameter :: DFTSETCAM                    = 82
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
   integer,parameter :: SymmetricPostprocess=2

@@ -846,7 +846,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
   CHARACTER(len=4)   :: StringFormat
   LOGICAL            :: ATOMBASIS,BASIS(nBasisBasParam),Angstrom,dopbc,doprint
   LOGICAL            :: Subsystems
-  real(realk)        :: AtomicCharge
+  real(realk)        :: AtomicCharge,PartialCharge
   CHARACTER(len=SmallLine)  :: LINE
   CHARACTER(len=80)  :: Atomicbasisset(nBasisBasParam)
   CHARACTER(len=80)  :: SubsystemLabels(Atomtypes)
@@ -869,7 +869,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
   nSubsystemLabels = 0 
   DO I=1,Atomtypes
    CALL READ_LINE5(LUPRI,LUINFO,AtomicCharge,nAtoms,AtomicBasisset,ATOMBASIS,&
-        & BASIS,pointcharge,phantom,Subsystems,SubsystemLabel)
+        & BASIS,pointcharge,phantom,PartialCharge,Subsystems,SubsystemLabel)
    IF(Subsystems)THEN
       Call DetermineUniqueLabel(UniqueLabel,SubsystemLabels,Atomtypes,SubsystemLabel,&
            & nSubsystemLabels,iSubsystemLabels)
@@ -979,6 +979,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
       MOLECULE%ATOM(atomnumber)%phantom = phantom
       MOLECULE%ATOM(atomnumber)%pointCharge = pointCharge
       MOLECULE%ATOM(atomnumber)%Charge=AtomicCharge
+      MOLECULE%ATOM(atomnumber)%PartialCharge=PartialCharge
       CALL ATTACH_BASISINDEX_AND_BASISLABEL(LUPRI,MOLECULE,&
            &atomnumber,unique1,basissetnumber,BASIS,ATOMBASIS)
       ! Set atomic numbers, isotopes and masses
@@ -1315,17 +1316,18 @@ END SUBROUTINE DETERMINE_UNIQUE_AND_SET_BASIS
 !> \param auxbasis is the auxilliary basis given in 1. line
 !> \param auxbasisset the auxilliary basisset for this atom
 SUBROUTINE READ_LINE5(LUPRI,LUINFO,AtomicCharge,nAtoms,AtomicBasisset,&
-     &ATOMBASIS,BASIS,pointcharge,phantom,Subsystems,SubsystemLabel)
+     & ATOMBASIS,BASIS,pointcharge,phantom,PartialCharge,&
+     & Subsystems,SubsystemLabel)
 implicit none
 INTEGER,intent(in)    :: LUPRI,LUINFO
 INTEGER,intent(inout) :: nAtoms
 LOGICAL,intent(in)    :: Subsystems
-real(realk),intent(inout)        :: AtomicCharge
+real(realk),intent(inout)        :: AtomicCharge,PartialCharge
 CHARACTER(len=80),intent(inout)  :: Atomicbasisset(nBasisBasParam)
 CHARACTER(len=80),intent(inout)  :: SubsystemLabel
 LOGICAL,intent(inout) :: ATOMBASIS,BASIS(nBasisBasParam),pointcharge,phantom
 !
-LOGICAL :: OLDFORMAT
+LOGICAL :: OLDFORMAT,PartialChargeProvided
 CHARACTER(len=LongLine) :: LINELongLine
 CHARACTER(len=SmallLine)  :: TEMPLINE
 INTEGER            :: IPOS,IPOS2,IPOS3,ios,I
@@ -1394,6 +1396,29 @@ ELSE
    ENDIF
 ENDIF
 
+PartialChargeProvided = .FALSE.
+IPOS = INDEX(TEMPLINE,'PartialCharge')
+IF (IPOS .NE. 0) THEN
+   PartialChargeProvided = .TRUE.
+ELSE
+   IPOS = INDEX(TEMPLINE,'partialcharge')
+   IF (IPOS .NE. 0) THEN
+      PartialChargeProvided = .TRUE.
+   ENDIF
+ENDIF
+IF(PartialChargeProvided)THEN
+   IPOS2 = INDEX(TEMPLINE(IPOS:),'=')
+   IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 14)) THEN
+      WRITE (LUPRI,'(2X,A40)') 'Incorrect input for choice of subsystem label'
+      WRITE (LUPRI,'(2X,A40)') 'Format is "PartialCharge=? ? ?"'
+      CALL LSQUIT('Incorrect input for choice of PartialCharge label',lupri)
+   ELSE
+      READ (TEMPLINE((IPOS+IPOS2):),*) PartialCharge
+   ENDIF
+ELSE
+   !assume neutral charge
+   PartialCharge = 0.0E0_realk 
+ENDIF
 
 IF (SubSystems) THEN
    SubsystemLabel = ' '

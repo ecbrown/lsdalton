@@ -51,7 +51,7 @@ module decmpi_module
        & print_MPI_fragment_statistics,&
        & mpibcast_dec_settings, mpi_communicate_get_gmo_data,&
        & mpi_communicate_moccsd_data,&
-       & mpicopy_dec_settings, rpa_residual_communicate_data,&
+       & mpicopy_dec_settings, &
        & rpa_fock_communicate_data, &
        & mpi_dec_fullinfo_master_to_slaves_precursor,&
        & wake_slaves_for_simple_mo,&
@@ -2924,52 +2924,6 @@ contains
 !
 !
 !  end subroutine rpa_res_communicate_data
-
-  subroutine rpa_residual_communicate_data(t2,omega2,iajb,oof,vvf,no,nv)
-    implicit none
-    type(tensor),intent(inout) :: omega2,iajb,t2,oof,vvf
-    logical :: master
-    integer :: addr1(infpar%lg_nodtot)
-    integer :: addr2(infpar%lg_nodtot)
-    integer :: addr3(infpar%lg_nodtot)
-    integer :: addr4(infpar%lg_nodtot)
-    integer :: addr5(infpar%lg_nodtot)
-    !integer :: iter
-    !type(array4), intent(inout) :: omega2
-    !type(tensor), intent(inout) :: omega2
-    !type(tensor),intent(inout)         :: t2
-    !type(tensor), intent(inout) :: pfock,qfock
-    integer,intent(inout)             :: nv,no
-    !integer :: addr1(infpar%lg_nodtot)
-    !integer :: addr2(infpar%lg_nodtot)
-    !integer :: addr3(infpar%lg_nodtot)
-    !integer :: addr4(infpar%lg_nodtot)
-    !!real(realk), intent(inout) :: pfock(no,no),qfock(nv,nv)
-    !logical :: master
-
-
-    master = (infpar%lg_mynum == infpar%master)
-
-
-    if(master) then
-      call ls_mpibcast(RPAGETFOCK,infpar%master,infpar%lg_comm)
-    endif
-
-
-    call tensor_buffer(nv,root=infpar%master,comm=infpar%lg_comm)
-    call tensor_buffer(no)
-    call tensor_identify(omega2)
-    call tensor_identify(iajb)
-    call tensor_identify(t2)
-    call tensor_identify(oof)
-    call tensor_identify(vvf)
-    call tensor_buffer_finalize()
-
-    !call ls_mpibcast(t2%elm1,nv*nv*no*no,infpar%master,infpar%lg_comm)
-
-
-  end subroutine rpa_residual_communicate_data
-
 
 
 

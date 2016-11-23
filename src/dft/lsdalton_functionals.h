@@ -25,6 +25,13 @@ typedef float real;
 typedef double real;
 #endif
 
+/* cam-b3lyp and camcompx parameters, which can be changed through set_cam_param*/
+extern real CamMuFactor, CamAlpha, CamBeta;
+#define CAM_MU    CamMuFactor
+#define CAM_ALPHA CamAlpha
+#define CAM_BETA  CamBeta
+
+
 /* FirstDrv: matrix of first order derivatives with respect to two
  * parameters: density rho and SQUARE of the gradient of density grho.  
  * zeta_i = |\nabla\rho_i|²
@@ -352,6 +359,8 @@ extern Functional Pw91cFunctional;
 extern Functional PZ81Functional;
 extern Functional PBEcFunctional;
 extern Functional B88X_Functional;
+extern Functional CAM_Functional;
+extern Functional CAMCX_Functional;
 extern Functional LDAX_Functional;
 extern Functional PBEX_Functional;
 extern Functional REVPBEX_Functional;
