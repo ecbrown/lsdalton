@@ -1460,7 +1460,7 @@ Type(Matrix) :: CMO,vCMO
 integer :: i,j,k,lv,vk,len
 integer, pointer :: vlist(:,:), list(:,:)
 logical :: DENSELEVEL2
-integer :: nRows,nSecond,nRemainder
+integer :: nRows,nSecond,nRemainder,nI
 
 IF(matrix_type .NE.mtype_unres_dense)THEN
    call lsquit('unres but not unres matrix type',-1)
