@@ -4,7 +4,8 @@ MODULE IntegralInterfaceDEC
   use Matrix_module, only: MATRIX, MATRIXP
   use TYPEDEF, only: getNbasis, retrieve_output, &
        & retrieve_screen_output
-  use ls_Integral_Interface, only: ls_setDefaultFragments, ls_getIntegrals1, setaobatch
+  use ls_inputAO_mod, only: setaobatch
+  use ls_Integral_Interface, only: ls_setDefaultFragments, ls_getIntegrals1
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use integraloutput_type, only: initintegraloutputdims,nullifyintegraloutput
   use lstensor_operationsmod, only: lstensor_nullify,build_batchgab,&

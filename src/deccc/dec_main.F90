@@ -185,7 +185,8 @@ contains
     real(realk) :: molgrad(3,Molecule%natoms)  
     integer :: funit 
     integer(kind=8) :: bytes_to_alloc
-     
+    EHF = 0.0E0_realk 
+    Ecorr = 0.0E0_realk 
 
     call LSTIMER('START',tcpu1,twall1,DECinfo%output)    
 

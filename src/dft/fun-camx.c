@@ -55,11 +55,6 @@ X-only part of cam...
 
 #define ELEMENTS(arr) (sizeof(arr)/sizeof(arr[0]))
 
-static real CamMuFactor = 0.33, CamAlpha = 0.19, CamBeta = 0.46;
-#define MU    CamMuFactor
-#define ALPHA CamAlpha
-#define BETA  CamBeta
-
 #define BECKE88_CORR_WEIGHT 1
 
 /* RGFirstDrv, RGSecondDrv and RGThirdDrv hold derivatives of a function
@@ -168,7 +163,7 @@ static void
 camx_report(integer lupri)
 {   
     lsfort_print(lupri,"CAM-B3LYP functional with alpha=%5.3f beta=%5.3f mu=%5.3f",
-               ALPHA, BETA, MU);
+               CAM_ALPHA, CAM_BETA, CAM_MU);
 }
 
 /* ===================================================================
@@ -179,7 +174,7 @@ camx_report(integer lupri)
 static real
 fun_a(real rho, real ex)
 {
-    real a = MU*sqrt(-2.0*ex)/(6.0*SQRT_PI*rho);
+    real a = CAM_MU*sqrt(-2.0*ex)/(6.0*SQRT_PI*rho);
     return a;
 }
 
@@ -566,14 +561,14 @@ camx_energy(const FunDensProp *dp)
     ex = 0.5*(SlaterFunctional.func(&dsigma) +
               BeckeFunctional.func(&dsigma)*BECKE88_CORR_WEIGHT);
     
-    ea = ex*(1-ALPHA) - BETA*camx_energy_sigma(dp->rhoa, ex);
+    ea = ex*(1-CAM_ALPHA) - CAM_BETA*camx_energy_sigma(dp->rhoa, ex);
     if(fabs(dp->rhoa-dp->rhob)>1e-40 || fabs(dp->grada-dp->gradb)>1e-40) {
         dsigma.rhoa  = dsigma.rhob  = dp->rhob;
         dsigma.grada = dsigma.gradb = dp->gradb;
 	dsigma.gradab = dsigma.grada*dsigma.gradb;
         ex = 0.5*(SlaterFunctional.func(&dsigma) +
                   BeckeFunctional.func(&dsigma)*BECKE88_CORR_WEIGHT);
-        eb = ex*(1-ALPHA) - BETA*camx_energy_sigma(dp->rhob, ex);
+        eb = ex*(1-CAM_ALPHA) - CAM_BETA*camx_energy_sigma(dp->rhob, ex);
     } else eb = ea;
     res = ea + eb;
     return res;
@@ -584,8 +579,8 @@ camx_first_sigma(real rho, real ex,
                      RGFirstDrv *ds, RGFirstDrv *res)
 {
     real             a = fun_a(rho, ex);
-    real       bfactor = -BETA*EVALUATOR(a, energy);
-    real bfactor_first = BETA*EVALUATOR(a, first);
+    real       bfactor = -CAM_BETA*EVALUATOR(a, energy);
+    real bfactor_first = CAM_BETA*EVALUATOR(a, first);
     RGFirstDrv ader;
 
     fun_a_first(rho, a, ex, ds, &ader);
@@ -614,7 +609,7 @@ camx_first(FunFirstFuncDrv *ds, real factor, const FunDensProp *dp)
 
     dfun.df10 = fun1.df1000; dfun.df01 = fun1.df0010;
     camx_first_sigma(dp->rhoa, ex, &dfun, &res);
-    ex_weight = 1-ALPHA;
+    ex_weight = 1-CAM_ALPHA;
     ds->df1000 += factor*(ex_weight*dfun.df10 + res.df10);
     ds->df0010 += factor*(ex_weight*dfun.df01 + res.df01);
 
@@ -648,9 +643,9 @@ camx_second_sigma(real rho, real ex, RGSecondDrv *f2,
     }
 
     a = fun_a(rho, ex);
-    bfactor  = -BETA*EVALUATOR(a, energy);
-    b_first  = BETA*EVALUATOR(a, first);
-    b_second = BETA*camx_b_second_medium(a);
+    bfactor  = -CAM_BETA*EVALUATOR(a, energy);
+    b_first  = CAM_BETA*EVALUATOR(a, first);
+    b_second = CAM_BETA*camx_b_second_medium(a);
 
     fun_a_second(rho, a, ex, f2, &ader);
     
@@ -689,7 +684,7 @@ camx_second(FunSecondFuncDrv *ds, real factor, const FunDensProp* dp)
     dfun.df11 = f2.df1010; 
     camx_second_sigma(dp->rhoa, ex, &dfun, &res);
 
-    ex_weight = 1-ALPHA;
+    ex_weight = 1-CAM_ALPHA;
     ds->df1000 += factor*(ex_weight*dfun.df10 + res.df10);
     ds->df0010 += factor*(ex_weight*dfun.df01 + res.df01);
     ds->df2000 += factor*(ex_weight*dfun.df20 + res.df20);
@@ -734,10 +729,10 @@ camx_third_sigma(real rho, real ex, RGThirdDrv *f3,
        improvement of fun-tester... */
     if(fabs(ex)<THR) { memset(res, 0, sizeof(*res)); return; }
     a = fun_a(rho, ex);
-    bfactor  = -BETA*EVALUATOR(a, energy);
-    b_first  = BETA*EVALUATOR(a, first);
-    b_second = BETA*camx_b_second_medium(a);
-    b_third  = BETA*camx_b_third_medium(a);
+    bfactor  = -CAM_BETA*EVALUATOR(a, energy);
+    b_first  = CAM_BETA*EVALUATOR(a, first);
+    b_second = CAM_BETA*camx_b_second_medium(a);
+    b_third  = CAM_BETA*camx_b_third_medium(a);
     fun_a_third(rho, a, ex, f3, &ader);
 
     res->df10 = f3->df10*bfactor + ex*b_first*ader.df10;
@@ -802,7 +797,7 @@ camx_third(FunThirdFuncDrv *ds, real factor, const FunDensProp* dp)
     dfun.df11 = f3.df1010; dfun.df21 = f3.df2010; dfun.df12 = f3.df1020;
     camx_third_sigma(dp->rhoa, ex, &dfun, &res);
 
-    ex_weight = 1-ALPHA;
+    ex_weight = 1-CAM_ALPHA;
     ds->df1000 += factor*(ex_weight*dfun.df10 + res.df10);
     ds->df0010 += factor*(ex_weight*dfun.df01 + res.df01);
     ds->df2000 += factor*(ex_weight*dfun.df20 + res.df20);
@@ -860,11 +855,11 @@ camx_fourth_sigma(real rho, real ex, RGFourthDrv *f4,
     RGFourthDrv a;
 
     a_ = fun_a(rho, ex);
-    bfactor  = -BETA*EVALUATOR(a_, energy);
-    b_first  = BETA*EVALUATOR(a_, first);
-    b_second = BETA*camx_b_second_medium(a_);
-    b_third  = BETA*camx_b_third_medium(a_);
-    b_fourth = BETA*camx_b_fourth_medium(a_);
+    bfactor  = -CAM_BETA*EVALUATOR(a_, energy);
+    b_first  = CAM_BETA*EVALUATOR(a_, first);
+    b_second = CAM_BETA*camx_b_second_medium(a_);
+    b_third  = CAM_BETA*camx_b_third_medium(a_);
+    b_fourth = CAM_BETA*camx_b_fourth_medium(a_);
     fun_a_fourth(rho, a_, ex, f4, &a);
     a10_2 = a.df10*a.df10;
     a01_2 = a.df01*a.df01;
@@ -969,7 +964,7 @@ camx_fourth(FunFourthFuncDrv *ds, real factor,
     dfun.df13 = f4.df1030; dfun.df04 = f4.df0040;
     camx_fourth_sigma(dp->rhoa, ex, &dfun, &res);
 
-    ex_weight = 1-ALPHA;
+    ex_weight = 1-CAM_ALPHA;
     ds->df1000 += factor*(ex_weight*dfun.df10 + res.df10);
     ds->df0010 += factor*(ex_weight*dfun.df01 + res.df01);
     ds->df2000 += factor*(ex_weight*dfun.df20 + res.df20);

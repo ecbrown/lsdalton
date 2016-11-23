@@ -15,7 +15,8 @@ private
 public :: orbspread_data,  DecompItem, decomp_set_default_config, &
      & save_decomposition, restore_decomposition, decomp_init, decomp_shutdown,&
      & decomposition, res_to_oao_basis, res_from_oao_basis, x_to_oao_basis,&
-     & x_from_oao_basis, get_oao_transformed_matrices, project_oao_basis
+     & x_from_oao_basis, get_oao_transformed_matrices, project_oao_basis,&
+     & TestLinearDependenciesOfBasis
 
 type orbspread_data
  integer :: norb
@@ -150,6 +151,7 @@ type DecompItem
    !================
       logical      :: debug_rsp_linsca
       logical      :: debugAbsOverlap
+      logical      :: testlineardep
    !INFO VARIABLES:
    !===============
       !> Print info from orbital energy / Hessian eigenvalue solvers
@@ -243,6 +245,8 @@ contains
       !================
          decomp%debug_rsp_linsca     = .false.
          decomp%debugAbsOverlap      = .false.
+      !Test linear dependencies in basis set   
+         decomp%testlineardep        = .false.
 
       !INFO VARIABLES:
       !===============
@@ -667,6 +671,40 @@ contains
    end subroutine project_oao_basis
 #endif /* ifndef PRG_DIRAC */
 
+   !> \brief Test if there is linear dependencies in basis 
+   !> \author T. Kjaergaard
+   !> \date 2016
+   subroutine TestLinearDependenciesOfBasis(S,lupri)
+     implicit none
+     !> The overlap matrix
+     type(matrix),intent(in) :: S
+     !> Logical unit number for output
+     integer,intent(in) :: lupri
+     !local variables 
+     integer :: ndim,i
+     real(realk),pointer :: eival(:)
+     type(matrix) :: S2
+     real(realk) :: minEival
+     WRITE(lupri,'(4X,A)')'Testing Linear Dependencies in basis'
+     ndim = S%nrow
+     call mem_alloc(eival,ndim)
+     call mat_init(S2,S%nrow,S%ncol)
+     call mat_assign(S2,S)
+     call mat_dsyev(S2,eival,ndim)
+     minEival = huge(1.d0)
+     DO I=1,ndim
+        WRITE(lupri,'(4X,A,I6,A,F26.12)')'Eigenvalue(',I,') = ',eival(i)
+        IF(eival(i).LT.minEival)minEival = eival(i)
+     ENDDO
+     WRITE(lupri,'(4X,A,F26.12)')'The smallest eigenvalue = ',minEival
+     IF(minEival.LT.1.0E-6_realk)THEN !DECinfo%lindepthr
+        WRITE(lupri,'(4X,A)') 'Warning: Linear Dependencies Detected! '
+     ENDIF
+     call mat_free(S2)
+     call mem_dealloc(eival)
+     
+   end subroutine TestLinearDependenciesOfBasis
+   
 end module decompMod
 
 !radovan: this module is used in the response code

@@ -99,6 +99,8 @@ C
 #include "lsdalton_general.h"
 /*#include "integrator.h"*/
 #include "lsdalton_functionals.h"
+/* cam-b3lyp and camcompx parameters, which can be changed through set_cam_param*/
+real CamMuFactor = 0.33, CamAlpha = 0.19, CamBeta = 0.46;
 
 /* C-wide constants */
 const integer ZEROI = 0,   ONEI = 1, THREEI = 3, FOURI = 4;
@@ -185,6 +187,18 @@ FSYM(dftaddfunc)(const char* line, real *hfweight)
   }
   free(DftConfAddString);
   return 0; /* failed to find */
+}
+
+/* =================================================================== */
+/* Routine to override the default CAM-B3LYP parameters                */
+integer 
+FSYM(dftsetcamparam)(real *alpha, real *beta, real *mu)
+{
+  CamAlpha    = *alpha;
+  CamBeta     = *beta;
+  CamMuFactor = *mu;
+  if(CamMuFactor <=0) CamMuFactor = 1e-30;
+  return 1;
 }
 
 /* =================================================================== */

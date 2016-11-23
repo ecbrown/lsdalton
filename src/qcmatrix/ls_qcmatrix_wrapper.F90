@@ -1,4 +1,5 @@
-!> \brief wrappers of QcMatrix library
+!> @file
+!> Module containing wrapper functions for using QcMatrix library
 !> \author Bin Gao
 !> \date 2014-06-15
 module ls_qcmatrix_wrapper
@@ -10,9 +11,9 @@ module ls_qcmatrix_wrapper
 
     ! IO unit of standard output
     integer(kind=4), parameter, private :: STDOUT = 6
-    ! one component
-    integer(kind=INTK), parameter, private :: NUM_COMPONENTS = 1_INTK
-    integer(kind=INTK), parameter, private :: IDX_BLOCKS(2) = (/ &
+!FIXME: one component, should be defined in other module of LSDALTON
+    integer(kind=INTK), parameter, public :: NUM_COMPONENTS = 1_INTK
+    integer(kind=INTK), parameter, public :: IDX_BLOCKS(2) = (/ &
         1_INTK,1_INTK/)
 
     public :: ls_qcmatrix_zero_mat
@@ -25,9 +26,12 @@ module ls_qcmatrix_wrapper
 
     contains
 
-    !> \brief returns zero matrices
+    !> \brief Returns zero matrices
     !> \author Bin Gao
     !> \date 2015-04-02
+    !> \param num_row Number of rows
+    !> \param num_col Number of columns
+    !> \return A Matrices to be zeroed
     subroutine ls_qcmatrix_zero_mat(A, num_row, num_col)
         type(QcMat), intent(inout) :: A(:)
         integer(kind=INTK), intent(in) :: num_row
@@ -98,9 +102,12 @@ module ls_qcmatrix_wrapper
 100     format("ls_qcmatrix_zero_mat>> ",2I8)
     end subroutine ls_qcmatrix_zero_mat
 
-    !> \brief gets LSDALTON type(Matrix)
+    !> \brief Gets LSDALTON Matrix type from QcMat type matrix
     !> \author Bin Gao
     !> \date 2015-04-02
+    !> \param A QcMat type matrix
+    !> \param data_type Data type of LSDALTON Matrix type
+    !> \return A_mat LSDALTON Matrix type
     subroutine ls_qcmatrix_get_host_Matrix(A, data_type, A_mat)
         use Matrix_module, only: Matrix
         use matrixp_operations, only: Matrixp_GetMat
@@ -122,9 +129,12 @@ module ls_qcmatrix_wrapper
         return
     end subroutine ls_qcmatrix_get_host_Matrix
 
-    !> \brief gets array of LSDALTON type(Matrixp)
+    !> \brief Gets array of LSDALTON Matrixp type from QcMat type matrices
     !> \author Bin Gao
     !> \date 2015-04-02
+    !> \param A QcMat type matrices
+    !> \param data_type Data types of LSDALTON Matrixp type
+    !> \return A_matp array of LSDALTON Matrixp type
     subroutine ls_qcmatrix_get_host_Matrixp(A, data_type, A_matp)
         use Matrix_module, only: Matrixp
         use matrixp_operations, only: Matrixp_Associate

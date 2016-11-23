@@ -452,12 +452,7 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
       rewind(funit)
 
       ! read total number of vectors on file
-      ! (only available in cc files)
-      if (job==2) then
-         k=ix
-      else
-         call read_64bit_to_int(funit,k)
-      end if
+      call read_64bit_to_int(funit,k)
       if (k<ix.and.(job<3)) call lsquit("lofex_get_MO_excitation_vector: & 
          & file dimension don't match",DECinfo%output)
 

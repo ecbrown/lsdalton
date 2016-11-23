@@ -14,7 +14,6 @@ use files
   use lsmpi_Bcast
   use lsmpi_module
   use lsmpi_param
-  use decmpi_module, only: mpi_bcast_fullmolecule
   use lsmpi_op
 #endif
   use fundamental

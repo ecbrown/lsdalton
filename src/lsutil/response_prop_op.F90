@@ -274,6 +274,7 @@ Contains
     rspsolverinput%degeneratestates = .FALSE.
     rspsolverinput%degenerateTHR = 1.d-5
     rspsolverinput%UseExcitationVecs = .FALSE.     
+    rspsolverinput%Restartlineq = .FALSE.     
     rspsolverinput%rsp_eigenvecs = 0
     rspsolverinput%DoSVD = .FALSE.
   endsubroutine RSPSOLVERiputitem_set_default_config

@@ -416,6 +416,8 @@ private
      ndim2=a%nrow*a%ncol
      do i = 1,ndim2
         afull(i)       = alpha*a%elms(i)
+     enddo
+     do i = 1,ndim2
         afull(ndim2+i) = alpha*a%elmsb(i)
      enddo
 

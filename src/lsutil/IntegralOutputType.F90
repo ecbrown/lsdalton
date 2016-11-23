@@ -3,12 +3,25 @@
 MODULE integraloutput_typetype
   use precision
   use lstensor_typetype
+  use ThermiteTensor_type
 
 type intbatch
 integer,pointer :: BATCH(:)
 end type intbatch
 
 TYPE INTEGRALOUTPUT
+!This is the new Thermite Tensor to (slowly) replace old structure below
+!> The result tensors
+TYPE(tt_type),pointer        :: resultTT(:)
+!> The number of result tensors
+Integer                      :: numResultTT
+!> The number of contractions
+Integer                      :: numContractions
+!> Contraction rules
+TYPE(tt_contraction),pointer :: ContRule(:)
+
+
+!Old Structure
 #ifdef VAR_PTR_RESHAPE
 REAL(REALK),contiguous,pointer    :: ResultMat(:,:,:,:,:) 
 REAL(REALK),contiguous,pointer    :: Result3D(:,:,:) 
