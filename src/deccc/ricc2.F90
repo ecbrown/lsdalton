@@ -2371,10 +2371,10 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
   integer :: iexc, P,ooff,voff,output,aa,ii,nx
   real(realk), external :: ddot
-  integer :: pos1, i,j,k,a,b,c,noRED,nvRED
+  integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN
   real(realk) :: dtw, tw1,tw2,omega
   character(80) :: tlabel
-  
+
   call time_start_phase(PHASE_WORK,twall=tw1)
 
   ! Init stuff and allocate
@@ -2394,7 +2394,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   ! LOOP OVER FREQUENCIES
   ! =====================
   freq_loop: do iexc=1,nexc
-     
+
      ! Excitation energy
      omega = exc(iexc)
 
@@ -2476,7 +2476,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      enddo
      call mem_dealloc(fvv_tmp)
 
-     
+
      ! Screening - only conside occ and virt orbitals in CCS-NTO basis with "large" eigenvalues
      ! ----------------------------------------------------------------------------------------
 
@@ -2488,21 +2488,23 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
            noRED=noRED+1
         end if
      end do
-     if(noRED==0) then
-        write(DECinfo%output,*) 'WARNING noRED for CCS2-NTOs is zero - setting it to 1!'
-        noRED=1
-     end if
-
      nvRED=0
      do i=1,nv
         if(eivalv(i) > DECinfo%lofex%ccsnto_thr) then
            nvRED=nvRED+1
         end if
      end do
-     if(nvRED==0) then
-        write(DECinfo%output,*) 'WARNING nvRED for CCS2-NTOs is zero - setting it to 1!'
-        nvRED=1
+
+     ! Minimum number of occupied/virtual orbitals to ensure nonzero eigenvalues
+     nMIN = ceiling( abs(nv-no)**(1.0_realk/3.0_realk) )
+
+     ! Sanity check to ensure that we have included enough
+     if(nvRED<nMIN) then
+        write(DECinfo%output,*) 'WARNING: Increasing nRED from ',  nvRED, ' to ', nMIN
+        nvRED = nMIN
+        noRED = nMIN
      end if
+
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noRED,nvRED
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (V^2 O)red + V / O ', &
           & nvRED*nvRED*noRED+nv, no
@@ -2542,7 +2544,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      do i=1,noRED
         do j=1,noRED
            do c=1,nvRED
-              
+
               ! Generate doubles vector R_ij^ac for all "a" and fixed (i,j,c)
               ! -------------------------------------------------------------
               do a=1,nv
@@ -2571,7 +2573,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
            end do
         end do
-     end do        
+     end do
      !$OMP END DO
 
      ! Update virtual density matrix
@@ -2619,9 +2621,9 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
                  occ_int(i) = 0.0_realk
                  do P=1,nx
                     occ_int(i) = occ_int(i) + LrCf(P,a,i)*CrCf(P,b,ooff+k) &
-                       & + CrLf(P,a,i)*CrCf(P,b,ooff+k) &
-                       & + CrCf(P,a,i)*LrCf(P,b,ooff+k) &
-                       & + CrCf(P,a,i)*CrLf(P,b,ooff+k)
+                         & + CrLf(P,a,i)*CrCf(P,b,ooff+k) &
+                         & + CrCf(P,a,i)*LrCf(P,b,ooff+k) &
+                         & + CrCf(P,a,i)*CrLf(P,b,ooff+k)
                  end do
 
                  ! Get approximate doubles excitation vector R_ik^ab by dividing by 
@@ -2704,89 +2706,97 @@ end subroutine riccs2_nto_and_dens
 !> Author:  Pablo Baudin
 !> Date:    November 2016
 subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
-   implicit none
-   integer, intent(in) :: iexc, no, nv, nb
-   real(realk), intent(in) :: denso(no,no), densv(nv,nv)
-   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+  implicit none
+  integer, intent(in) :: iexc, no, nv, nb
+  real(realk), intent(in) :: denso(no,no), densv(nv,nv)
+  real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
 
-   real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
-   real(realk), pointer :: To(:,:), Tv(:,:)
-   real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
-   character(40) :: filename
-   integer :: funit, i
+  real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
+  real(realk), pointer :: To(:,:), Tv(:,:)
+  real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
+  character(40) :: filename
+  integer :: funit, i
 
-   ! solve eigenvalue problems
-   ! *************************
-   call mem_alloc(UoTMP,no,no)
-   call mem_alloc(ovalTMP,no)
-   call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
-   ! Order such that largest eigenvalue comes first
-   call mem_alloc(Uo,no,no)
-   call mem_alloc(oval,no)
-   do i=1,no
-      Uo(:,i) = UoTMP(:,no-i+1)
-      oval(i) = ovalTMP(no-i+1)
-   end do
-   call mem_dealloc(UoTMP)
-   call mem_dealloc(ovalTMP)
+  ! solve eigenvalue problems
+  ! *************************
+  call mem_alloc(UoTMP,no,no)
+  call mem_alloc(ovalTMP,no)
+  call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
+  ! Order such that largest eigenvalue comes first
+  call mem_alloc(Uo,no,no)
+  call mem_alloc(oval,no)
+  do i=1,no
+     Uo(:,i) = UoTMP(:,no-i+1)
+     oval(i) = ovalTMP(no-i+1)
+  end do
+  call mem_dealloc(UoTMP)
+  call mem_dealloc(ovalTMP)
 
-   call mem_alloc(UvTMP,nv,nv)
-   call mem_alloc(vvalTMP,nv)
-   call solve_eigenvalue_problem_unitoverlap(nv,densv,vvalTMP,UvTMP)
-   ! Order such that largest eigenvalue comes first
-   call mem_alloc(Uv,nv,nv)
-   call mem_alloc(vval,nv)
-   do i=1,nv
-      Uv(:,i) = UvTMP(:,nv-i+1)
-      vval(i) = vvalTMP(nv-i+1)
-   end do
-   call mem_dealloc(UvTMP)
-   call mem_dealloc(vvalTMP)
+  call mem_alloc(UvTMP,nv,nv)
+  call mem_alloc(vvalTMP,nv)
+  call solve_eigenvalue_problem_unitoverlap(nv,densv,vvalTMP,UvTMP)
+  ! Order such that largest eigenvalue comes first
+  call mem_alloc(Uv,nv,nv)
+  call mem_alloc(vval,nv)
+  do i=1,nv
+     Uv(:,i) = UvTMP(:,nv-i+1)
+     vval(i) = vvalTMP(nv-i+1)
+  end do
+  call mem_dealloc(UvTMP)
+  call mem_dealloc(vvalTMP)
 
-   ! get transformation matrices
-   call mem_alloc(To,nb,no)
-   call dec_simple_dgemm(nb,no,no,Co,Uo,To,'n','n')
-   call mem_dealloc(Uo)
+  ! get transformation matrices
+  call mem_alloc(To,nb,no)
+  call dec_simple_dgemm(nb,no,no,Co,Uo,To,'n','n')
+  call mem_dealloc(Uo)
 
-   call mem_alloc(Tv,nb,nv)
-   call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
-   call mem_dealloc(Uv)
+  call mem_alloc(Tv,nb,nv)
+  call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
+  call mem_dealloc(Uv)
 
-   !write(6,*)
-   !write(6,*) "LOFEX: CC2 NTOs occ val: state =", iexc
-   !do i=1,no
-   !   write(6,*) oval(i)
-   !end do
-   !write(6,*)
-   !write(6,*) "LOFEX: CC2 NTOs vir val: state =", iexc
-   !do i=1,nv
-   !   write(6,*) vval(i)
-   !end do
+  !write(6,*)
+  !write(6,*) "LOFEX: CC2 NTOs occ val: state =", iexc
+  !do i=1,no
+  !   write(6,*) oval(i)
+  !end do
+  !write(6,*)
+  !write(6,*) "LOFEX: CC2 NTOs vir val: state =", iexc
+  !do i=1,nv
+  !   write(6,*) vval(i)
+  !end do
 
 
-   ! store on disk
-   funit = -1
-   if(DECinfo%lofex%ccs2_hack) then
-      write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",iexc
-   else
-      write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
-   end if
-   call lsopen(funit,filename,'unknown','unformatted')
+  ! store on disk
+  funit = -1
+  if(DECinfo%lofex%ccs2_hack) then
+     write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",iexc
+  else
+     write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+  end if
+  call lsopen(funit,filename,'unknown','unformatted')
 
-   write(funit) int(no,kind=long)
-   write(funit) int(nv,kind=long)
-   write(funit) int(nb,kind=long)
-   write(funit) oval
-   write(funit) vval
-   write(funit) To
-   write(funit) Tv
+  write(funit) int(no,kind=long)
+  write(funit) int(nv,kind=long)
+  write(funit) int(nb,kind=long)
+  write(funit) oval
+  write(funit) vval
+  write(funit) To
+  write(funit) Tv
 
-   call lsclose(funit,'KEEP')
+  ! KKHACK remove this after proper testing!
+  do i=1,no
+     write(DECinfo%output,*) 'oval',i,oval(i)
+  end do
+  do i=1,nv
+     write(DECinfo%output,*) 'vval',i,vval(i)
+  end do
 
-   call mem_dealloc(To)
-   call mem_dealloc(Tv)
-   call mem_dealloc(oval)
-   call mem_dealloc(vval)
+  call lsclose(funit,'KEEP')
+
+  call mem_dealloc(To)
+  call mem_dealloc(Tv)
+  call mem_dealloc(oval)
+  call mem_dealloc(vval)
 
 end subroutine get_and_store_ricc2_ntos
 
