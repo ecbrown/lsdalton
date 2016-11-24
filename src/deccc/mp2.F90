@@ -1279,8 +1279,6 @@ contains
        ts=.true.
 
        !$OMP DO SCHEDULE(dynamic,1)
-
-
        BatchA: do Abat=1,nvbatches
           Astart = V(1,Abat)    ! first index in virtual batch
           Aend = V(2,Abat)      ! last index in virtual batch
@@ -1341,6 +1339,7 @@ contains
           ! -----------------------------------------
           idx=0
 
+          !$OMP CRITICAL (goccupdate)
           do i=1,noccEOS
              do B=1,nvirt
                 do A=Astart,Aend ! only over A batch
@@ -1351,6 +1350,8 @@ contains
                 end do
              end do
           end do
+          !$OMP END CRITICAL (goccupdate)
+
           !             ENDIF
 
 
@@ -1435,6 +1436,7 @@ contains
           !       (and J is already only valence orbitals), we simply need to loop from
           !       1 to the number of valence orbitals nocc.
           idx=0
+          !$OMP CRITICAL (b1update)
           do I=1,nocc ! only run over valence for frozen core 
              do J=1,nocc
                 do B=1,nvirt
@@ -1446,6 +1448,7 @@ contains
                 end do
              end do
           end do
+          !$OMP END CRITICAL (b1update)
 
           !             IF(.NOT.DECinfo%OnlyVirtPart)THEN
           ! The amplitudes may now be transformed to local EOS indices for
@@ -1487,6 +1490,7 @@ contains
           ! -----------------------------------------
           idx=0
 
+          !$OMP CRITICAL (toccupdate)
           do i=1,noccEOS
              do B=1,nvirt
                 do A=Astart,Aend ! only over A batch
@@ -1497,6 +1501,7 @@ contains
                 end do
              end do
           end do
+          !$OMP END CRITICAL (toccupdate)
           !ENDIF
 
           !IF(.NOT.DECinfo%OnlyOccPart)THEN
@@ -3285,6 +3290,7 @@ subroutine MP2F12_Ccoupling_energy(MyFragment,bat,E21)
           ! -----------------------------------------
           idx=0
 
+          !$OMP CRITICAL (goccupdate)
           do i=1,noccEOS
              do B=1,nvirt
                 do A=Astart,Aend ! only over A batch
@@ -3296,6 +3302,7 @@ subroutine MP2F12_Ccoupling_energy(MyFragment,bat,E21)
                 end do
              end do
           end do
+          !$OMP END CRITICAL (goccupdate)
 
           !Making the C-matrix
           idx=0
@@ -3371,6 +3378,7 @@ subroutine MP2F12_Ccoupling_energy(MyFragment,bat,E21)
           ! -----------------------------------------
           idx=0
 
+          !$OMP CRITICAL (toccupdate)
           do i=1,noccEOS
              do B=1,nvirt
                 do A=Astart,Aend ! only over A batch
@@ -3381,6 +3389,7 @@ subroutine MP2F12_Ccoupling_energy(MyFragment,bat,E21)
                 end do
              end do
           end do
+          !$OMP END CRITICAL (toccupdate)
 
        end do BatchA
 

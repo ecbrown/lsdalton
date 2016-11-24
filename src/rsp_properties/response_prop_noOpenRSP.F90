@@ -88,12 +88,12 @@ subroutine lsdalton_response_noOpenRSP(ls,config,F,D,S)
              & config%response%NMRinput)
         call LSTIMER('NMRshield',t1,t2,config%LUPRI)
      endif
-     if(config%response%tasks%doALPHA)then
-        call alpha_driver(molcfg,F,D,S,config%response%alphainput)
-     endif
      if(config%response%tasks%doOPA)then
         !one-photon absorption driver (OPA)
         call excitation_energy_driver(molcfg,F,D,S,ls,config)
+     endif
+     if(config%response%tasks%doALPHA)then
+        call alpha_driver(molcfg,F,D,S,config%response%alphainput)
      endif
      if(config%response%RSPSOLVERinput%rsp_mo_precond)then
         call util_free_MOstuff()

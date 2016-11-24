@@ -1524,6 +1524,7 @@ call LS_MPI_BUFFER(scheme%CONTANG,Master) !Used contracted-angular AO ordering r
 !* JOB REQUESTS
 call LS_MPI_BUFFER(scheme%DO3CENTEROVL,Master)
 call LS_MPI_BUFFER(scheme%DO2CENTERERI,Master)
+call LS_MPI_BUFFER(scheme%CMstart,Master)
 call LS_MPI_BUFFER(scheme%CMORDER,Master)
 call LS_MPI_BUFFER(scheme%CMIMAT,Master)
 call LS_MPI_BUFFER(scheme%MIXEDOVERLAP,Master)
@@ -1771,6 +1772,7 @@ call LS_MPI_BUFFER(MOLECULE%ATOM(I)%Atomic_number,Master)
 call LS_MPI_BUFFER(MOLECULE%ATOM(I)%molecularIndex,Master)
 call LS_MPI_BUFFER(MOLECULE%ATOM(I)%SubsystemIndex,Master)
 call LS_MPI_BUFFER(MOLECULE%ATOM(I)%Charge,Master)
+call LS_MPI_BUFFER(MOLECULE%ATOM(I)%PartialCharge,Master)
 !call LS_MPI_BUFFER(MOLECULE%ATOM(I)%nbasis,Master)
 do K = 1,nBasisBasParam!MOLECULE%ATOM(I)%nbasis
    call LS_MPI_BUFFER(MOLECULE%ATOM(I)%basislabel(K),len(MOLECULE%ATOM(I)%basislabel(K)),Master)

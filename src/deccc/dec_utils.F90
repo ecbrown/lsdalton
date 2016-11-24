@@ -3470,6 +3470,7 @@ end function max_batch_dimension
     write(funit) int(jobs%ntasks,kind=8)
     write(funit) jobs%flops
     write(funit) jobs%LMtime
+    write(funit) jobs%DegreeOfOverlap
     write(funit) jobs%workt
     write(funit) jobs%commt
     write(funit) jobs%idlet
@@ -3519,6 +3520,7 @@ end function max_batch_dimension
 
     read(funit) jobs%flops
     read(funit) jobs%LMtime
+    read(funit) jobs%DegreeOfOverlap
     read(funit) jobs%workt
     read(funit) jobs%commt
     read(funit) jobs%idlet
@@ -3589,6 +3591,7 @@ end function max_batch_dimension
        call mem_alloc(jobs%ntasks,njobs)
        call mem_alloc(jobs%flops,njobs)
        call mem_alloc(jobs%LMtime,njobs)
+       call mem_alloc(jobs%DegreeOfOverlap,njobs)
        call mem_alloc(jobs%commt,njobs)
        call mem_alloc(jobs%workt,njobs)
        call mem_alloc(jobs%idlet,njobs)
@@ -3617,6 +3620,9 @@ end function max_batch_dimension
        enddo
        do i=1,njobs
           jobs%LMtime(i)  = 0.0E0_realk
+       enddo
+       do i=1,njobs
+          jobs%DegreeOfOverlap(i) = 42.0E0_realk
        enddo
        do i=1,njobs
           jobs%commt(i) = 0.0E0_realk
@@ -3648,6 +3654,7 @@ end function max_batch_dimension
        nullify(jobs%ntasks)
        nullify(jobs%flops)
        nullify(jobs%LMtime)
+       nullify(jobs%DegreeOfOverlap)
        nullify(jobs%commt)
        nullify(jobs%workt)
        nullify(jobs%idlet)
@@ -3744,6 +3751,11 @@ end function max_batch_dimension
        nullify(jobs%LMtime)
     end if
 
+    if(associated(jobs%DegreeOfOverlap)) then
+       call mem_dealloc(jobs%DegreeOfOverlap)
+       nullify(jobs%DegreeOfOverlap)
+    end if
+
     if(associated(jobs%workt)) then
        call mem_dealloc(jobs%workt)
        nullify(jobs%workt)
@@ -3806,6 +3818,7 @@ end function max_batch_dimension
     jobs%ntasks(position)    = singlejob%ntasks(1)
     jobs%flops(position)     = singlejob%flops(1)
     jobs%LMtime(position)    = singlejob%LMtime(1)
+    jobs%DegreeOfOverlap(position) = singlejob%DegreeOfOverlap(1)
     jobs%workt(position)     = singlejob%workt(1)
     jobs%commt(position)     = singlejob%commt(1)
     jobs%idlet(position)     = singlejob%idlet(1)

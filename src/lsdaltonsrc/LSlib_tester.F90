@@ -1,4 +1,4 @@
-!#define LSLIB_RESTART
+#define LSLIB_RESTART
 PROGRAM lslib_test
 use lslib_tester_mod
 implicit none

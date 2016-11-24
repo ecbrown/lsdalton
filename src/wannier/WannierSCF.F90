@@ -543,8 +543,8 @@ contains
 
   subroutine  dswap(x, a, b, n)
     implicit  none
-    integer, intent(in)         :: n
-    integer, intent(INout)     :: a, b
+    integer, intent(in)        :: n
+    integer, intent(IN)        :: a, b
     real(realk), intent(inout) :: x(n)
 
     real(realk)                :: tmp
@@ -562,8 +562,8 @@ contains
 
   subroutine  zswap(x, a, b, n)
     implicit  none
-    integer, intent(in)               :: n
-    integer, intent(INOUT)           :: a, b
+    integer, intent(in)              :: n
+    integer, intent(IN)              :: a, b
     complex(complexk), intent(inout) :: x(n,n)
 
     complex(complexk),pointer        :: tmp(:)

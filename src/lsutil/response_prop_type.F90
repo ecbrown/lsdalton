@@ -243,7 +243,9 @@ module response_wrapper_type_module
      !> Threshold for when excited states are considered degenerate
      real(realk) :: degenerateTHR
      !> Should the excitation vectors be used for linear equations
-     logical :: UseExcitationVecs     
+     logical :: UseExcitationVecs
+     !> Should the response vectors be used to restart linear equations
+     logical :: Restartlineq
      !>
      INTEGER     :: rsp_eigenvecs
      !> Do a SVD decomposition of the Residual to improve convergence

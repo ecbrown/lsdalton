@@ -5915,11 +5915,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     end do
 
     ! Initialization
-    !$OMP WORKSHARE
+!!    !$OMP WORKSHARE
     B2prep = 0.0E0_realk
     G_Pi   = 0.0E0_realk
     H_aQ   = 0.0E0_realk
-    !$OMP END WORKSHARE
+!!!    !$OMP END WORKSHARE
     Nbat = MOinfo%nbatch
 
     !===========================================================================

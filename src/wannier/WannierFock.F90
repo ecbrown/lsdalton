@@ -202,7 +202,7 @@ contains
     integer :: i, j, k, indx1, indx2, indx3, indx4, dom1_cutoff, dom2_cutoff, &
          & layer, layer2, natoms, nbast
     integer, pointer :: gab2, gab3
-    real(realk) :: rtmp  !, max_elm_layer
+    real(realk) :: rtmp, trans1(3), trans2(3), trans4(3)
     type(lattice_domains_type) :: dom1, dom2, dom3
     type(matrix), pointer :: f_mat_ptr, dens_ptr
     type(matrix) :: mattmp, j_mat_tmp, dens_tmp
@@ -240,7 +240,8 @@ contains
        ! only summing over non-redundant elements indx1
 
        call wcopy_atompositions(mol1, refcell)
-       call wtranslate_molecule(mol1, wu_indxtolatvec(blat, indx1))
+       trans1 = wu_indxtolatvec(blat, indx1)
+       call wtranslate_molecule(mol1, trans1)
        call mat_zero(j_mat_tmp)
 
        ! cycle over all cells
@@ -261,7 +262,8 @@ contains
              if (gab2 < -18) cycle  ! TODO set thrsh
 
              call wcopy_atompositions(mol2, refcell)
-             call wtranslate_molecule(mol2, wu_indxtolatvec(blat, indx2))
+             trans2 = wu_indxtolatvec(blat, indx2)
+             call wtranslate_molecule(mol2, trans2)
 
              ! cycle over the densitymatrix
              do k = 1, dom3%nelms; indx3 = dom3%indcs(k)
@@ -298,7 +300,8 @@ contains
                 !	call wcopy_atompositions(mol3, refcell)
                 !	call wtranslate_molecule(mol3, wu_indxtolatvec(blat, indx3))
                 call wcopy_atompositions(mol4, refcell)
-                call wtranslate_molecule(mol4, wu_indxtolatvec(blat, indx4))
+                trans4 = wu_indxtolatvec(blat, indx4)
+                call wtranslate_molecule(mol4, trans4)
 
                 call typedef_setmolecules( &
                      !& lsset, refcell, 1, mol2, 2, mol1, 3, mol4, 4)
@@ -380,7 +383,7 @@ contains
     type(lmatrixp)             :: Kmat_debug
     character(len=50)          :: filename
     real(realk),pointer        :: int_0nLNM(:,:,:,:),Dtest(:,:),tmp(:,:)
-    real(realk)                :: tmpK
+    real(realk)                :: tmpK, transL(3), transN(3), transNM(3)
 
     nbast = dens%nrow
 
@@ -444,7 +447,8 @@ contains
     loopL: do l = 1, dom_F%nelms; indxL = dom_F%indcs(l)
        call mat_zero(matK_0L)
        call wcopy_atompositions(molL, refcell)
-       call wtranslate_molecule(molL, wu_indxtolatvec(wconf%blat, indxL))
+       transL = wu_indxtolatvec(wconf%blat, indxL)
+       call wtranslate_molecule(molL, transL)
 
        loopM: do m = 1, dom_D%nelms; indxM = dom_D%indcs(m)
           call mat_zero(dens0M)
@@ -461,9 +465,11 @@ contains
              loopN: do n = 1, dom_N%nelms; indxN = dom_N%indcs(n)
                 call mat_zero(matK_tmp)
                 call wcopy_atompositions(molN, refcell)
-                call wtranslate_molecule(molN, wu_indxtolatvec(wconf%blat, indxN))
+                transN = wu_indxtolatvec(wconf%blat, indxN)
+                call wtranslate_molecule(molN, transN)
                 call wcopy_atompositions(molNM, refcell)
-                call wtranslate_molecule(molNM, wu_indxtolatvec(wconf%blat,(indxN+indxM)))
+                transNM =wu_indxtolatvec(wconf%blat, indxN+indxM)
+                call wtranslate_molecule(molNM, transNM)
 
                 call typedef_setmolecules( &
                      & lsset, refcell, 1, molN, 2, molL, 3, molNM, 4)
@@ -559,7 +565,8 @@ contains
     type(matrix)               :: dens0M, matJ_0L, matJ_tmp, matZ_0L, h1
     type(matrix),pointer       :: matF_0L,matJ_0L_ptr
     logical                    :: lstat_0M,lstat_0L
-    type(moleculeinfo)         :: molN, molL, molNM, molM 
+    type(moleculeinfo)         :: molN, molL, molNM, molM
+    real(realk)                :: transN(3), transL(3), transNM(3)
     character(len=50)          :: filename
     type(lmatrixp)             :: Jmat_debug
     character                  :: trans   
@@ -621,15 +628,18 @@ contains
              call mat_zero(matJ_0L)
              
              call wcopy_atompositions(molL, refcell)
-             call wtranslate_molecule(molL, wu_indxtolatvec(blat, indxL))
+             transL = wu_indxtolatvec(wconf%blat,(indxL))
+             call wtranslate_molecule(molL,transL)
              
              loopN: do n = 1, dom_N%nelms; indxN = dom_N%indcs(n)
                 
                 call mat_zero(matJ_tmp)
                 call wcopy_atompositions(molN, refcell)
-                call wtranslate_molecule(molN, wu_indxtolatvec(blat, indxN))
+                transN = wu_indxtolatvec(blat, indxN)
+                call wtranslate_molecule(molN, transN)
                 call wcopy_atompositions(molNM, refcell)
-                call wtranslate_molecule(molNM, wu_indxtolatvec(blat,(indxN+indxM)))
+                transNM = wu_indxtolatvec(blat, indxN+indxM)
+                call wtranslate_molecule(molNM, transNM)
                 
                 call typedef_setmolecules( &
                      & lsset, refcell, 1, molL, 2, molN, 3, molNM, 4)

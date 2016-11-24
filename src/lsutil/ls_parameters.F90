@@ -47,6 +47,7 @@ MODULE lsparameters
   integer,parameter :: DCM1Operator = 29
   integer,parameter :: DCM2Operator = 30
   integer,parameter :: GGemQuaOperator = 31
+  integer,parameter :: DipoleOperator = 32
 ! THESE ARE STRING SPECIFIERS FOR THE integralType
   integer,parameter :: ContractedInttype = 1
   integer,parameter :: PrimitiveInttype = 2
@@ -144,7 +145,8 @@ MODULE lsparameters
   integer,parameter :: LOFEXDRIVER                  = 79
   integer,parameter :: SOSRIMP2ENERGY               = 80
   integer,parameter :: FULL_CANONICAL_UNREST_MP2    = 81
-  integer,parameter :: DECCCSDF12RHS                = 82
+  integer,parameter :: DFTSETCAM                    = 82
+  integer,parameter :: DECCCSDF12RHS                = 83
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
   integer,parameter :: SymmetricPostprocess=2

@@ -1986,7 +1986,7 @@ do Idmat=1,ndmat
       
       !  Either calculate the (alpha|beta) matrix and its cholesky-factorization and write
       !  OR read cholesky-factorization from file
-      IF (io_file_exist(Filename,SETTING%IO)) THEN
+      IF (io_file_exist(Filename,SETTING%IO)) THEN         
          call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
       ELSE
          !build Matrix 
@@ -2135,6 +2135,36 @@ SUBROUTINE II_get_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
   nsize = 3*nBast*nBast
   nsize = nsize*nBastAux
   nsize = nsize*8
+
+  !(alpha|beta)
+  !ALBEK is actually the same as the ALBE from coulomb but the coulomb
+  !version is written with a matrix type so cannot be read by this 
+  call io_get_filename(Filename,'ALBEK',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
+       &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
+  IF (io_file_exist(Filename,SETTING%IO)) THEN
+     call mem_alloc(alphabeta,nbastaux,nbastaux)
+     call io_read(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
+  ELSE
+     !build Matrix
+     call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
+     call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
+          &                  ContractedInttype,SETTING,LUPRI,LUERR)
+     call mem_alloc(alphabeta,nbastaux,nbastaux)
+     call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
+     
+     !  Make Choleksy-factorization
+     call Test_if_64bit_integer_required(nbastaux,nbastaux)
+     call DPOTRF('U',nbastaux,alphabeta,nbastaux,INFO)
+     IF (info.ne. 0) THEN
+        WRITE(LUPRI,'(1X,A,I5)') 'DPOTRF error in II_get_df_exchange_mat. Info =',info
+        call LSQUIT('DPOTRF error in II_get_df_exchange_mat',lupri)
+     ENDIF
+     !  Save Cholesky-factors to file
+     call io_add_filename(SETTING%IO,Filename,LUPRI)
+     call io_write(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
+  ENDIF
+  call LSTIMER('ALBE-K',TSTART,TEND,LUPRI)
+  
   IF(nsize.LT.maxsize)THEN !.OR.DEBUGDFKATOMLOOP
      !(alpha|cd)
      !call typedef_setMolecules(setting,molecule,1,2,3,4)
@@ -2145,31 +2175,6 @@ SUBROUTINE II_get_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
      CALL retrieve_Output(lupri,setting,Galpha,.FALSE.)
      call LSTIMER('DF-K-INT',TSTART,TEND,LUPRI)
 
-     !(alpha|beta)
-     call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
-          &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
-     IF (io_file_exist(Filename,SETTING%IO)) THEN
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call io_read(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ELSE
-        call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
-        call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-             &                  ContractedInttype,SETTING,LUPRI,LUERR)
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
-
-        !  Make Choleksy-factorization
-        call Test_if_64bit_integer_required(nbastaux,nbastaux)
-        call DPOTRF('U',nbastaux,alphabeta,nbastaux,INFO)
-        IF (info.ne. 0) THEN
-           WRITE(LUPRI,'(1X,A,I5)') 'DPOTRF error in II_get_df_exchange_mat. Info =',info
-           call LSQUIT('DPOTRF error in II_get_df_exchange_mat',lupri)
-        ENDIF
-        !  Save Cholesky-factors to file
-        call io_add_filename(SETTING%IO,Filename,LUPRI)
-        call io_write(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ENDIF
-     call LSTIMER('ALBE-K',TSTART,TEND,LUPRI)
 
      !c_alpha = (alpha|beta)^-1 (beta|cd)
      call mem_alloc(Calpha,nBastaux,nBast,nBast)
@@ -2222,30 +2227,6 @@ SUBROUTINE II_get_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
 !     WRITE(lupri,*)'AtomicGab'
 !     call shortint_output(AtomicGab,nAtoms,nAtoms,lupri)
 !     call mem_dealloc(AtomicGab)
-
-     !(alpha|beta)
-     call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
-          &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
-     IF (io_file_exist(Filename,SETTING%IO)) THEN
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call io_read(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ELSE
-        call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
-        call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-             &                  ContractedInttype,SETTING,LUPRI,LUERR)
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
-        !  Make Choleksy-factorization
-        call DPOTRF('U',nbastaux,alphabeta,nbastaux,INFO)
-        IF (info.ne. 0) THEN
-           WRITE(LUPRI,'(1X,A,I5)') 'DPOTRF error in II_get_df_exchange_mat. Info =',info
-           call LSQUIT('DPOTRF error in II_get_df_exchange_mat',lupri)
-        ENDIF
-        !  Save Cholesky-factors to file
-        call io_add_filename(SETTING%IO,Filename,LUPRI)
-        call io_write(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ENDIF
-     call LSTIMER('ALBE-K',TSTART,TEND,LUPRI)
 
      allocate(ATOMS(nAtoms))
      CALL pari_set_atomic_fragments(molecule,ATOMS,nAtoms,lupri)
@@ -3125,7 +3106,7 @@ END SUBROUTINE II_get_RI_AlphaCD_3CenterInt2
 !> \date 2015
 SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      & SETTING,nAux,n1,n2,intspec,MaxnAux,nMO1,nMO2,AOtoMO,C1,C2,nthreads,dim1,&
-     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,noMOtransVirt,use_bg_bufInput)
+     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,noMOtransVirt,IntegralThreshold,use_bg_bufInput)
   IMPLICIT NONE
   Integer,intent(in)     :: LUPRI,LUERR,n1,n2,nAux,MaxnAux,nthreads
   integer,intent(in)     :: nMO1,nMO2,dim1,DECPRINTLEVEL
@@ -3133,11 +3114,11 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   TYPE(LSSETTING),intent(inout) :: SETTING
   character,intent(in)  :: intspec(4)
   logical,intent(in) :: AOtoMO,MemDebugPrint,noMOtransVirt
-  real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2)  
+  real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2),IntegralThreshold  
   integer,intent(in) :: GindexToLocal(nAux)
   logical,intent(in) :: use_bg_bufInput
   !
-  real(realk) :: TSTART,TEND
+  real(realk) :: TSTART,TEND,saveintTHRESHOLD
   real(realk),pointer :: TmpAlphaCD(:),w0(:)
   logical :: MasterWakeSlaves,RestricedSize,use_bg_buf
   integer :: Oper,MaxN,i,startF,N,M,K,TID
@@ -3270,17 +3251,16 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   !the master should not wake up the slaves
   MasterWakeSlaves = SETTING%SCHEME%MasterWakeSlaves
   SETTING%SCHEME%MasterWakeSlaves = .FALSE.
-  setting%output%FullAlphaCD = .TRUE.  
+  setting%output%FullAlphaCD = .TRUE.
+  saveintTHRESHOLD = SETTING%SCHEME%intTHRESHOLD
+  SETTING%SCHEME%intTHRESHOLD=IntegralThreshold
   IF(MemDebugPrint)THEN
      print*,'Memory stat before ls_getIntegrals1'
      call stats_globalmem(6)
   ENDIF
   call ls_setDefaultFragments(setting)
   call ls_getIntegrals1(ao(1),AOempty,ao(2),ao(3),Oper,RegularSpec,ContractedInttype,0,SETTING,LUPRI,LUERR)
-  IF(MemDebugPrint)THEN
-     print*,'Memory stat after ls_getIntegrals1'
-     call stats_globalmem(6)
-  ENDIF
+  SETTING%SCHEME%intTHRESHOLD = saveintTHRESHOLD
   setting%output%FullAlphaCD = .FALSE.
   SETTING%SCHEME%MasterWakeSlaves = MasterWakeSlaves
   call LSTIMER('AlphaCD',TSTART,TEND,LUPRI)

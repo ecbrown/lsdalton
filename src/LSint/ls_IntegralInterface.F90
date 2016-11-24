@@ -16,6 +16,7 @@ MODULE ls_Integral_Interface
   use matrix_operations_scalapack, only: PDM_MATRIXSYNC,&
        & free_in_darray
   use matrix_util, only : matfull_get_isym,mat_get_isym,mat_same
+  use ls_inputAO_mod
   use ao_typetype, only: aoitem
   use ao_type, only: free_aoitem
   use basis_typetype, only: BASISINFO, BASIS_PT, BASISSETINFO, RegBasParam, &
@@ -47,7 +48,7 @@ MODULE ls_Integral_Interface
        & freeDaltonFragments
   use files,only: lsclose, lsopen
   use SphCart_Matrices, only: spherical_transformation
-  use Thermite_OD, only: getTotalGeoComp
+  use Thermite_OD, only: getTotalGeoComp,getDerivComp
 #if VAR_MPI
   use lsmpi_Bcast, only: ls_mpibcast
   use lsmpi_reductionMod, only:  lsmpi_reduction
@@ -78,7 +79,7 @@ MODULE ls_Integral_Interface
        & ls_get_coulomb_mat, ls_get_coulomb_and_exchange_mat, ls_jengine,&
        & ls_multipolemoment, ls_attachDmatToSetting, ls_freeDmatFromSetting,&
        & ls_same_mats, ls_jengineclassicalgrad, ls_getnucscreenintegrals,&
-       & setaobatch, ls_getscreenintegrals1, ls_setDefaultFragments,&
+       & ls_getscreenintegrals1, ls_setDefaultFragments,&
        & ls_getIntegrals1, ls_jengineClassicalMAT, ls_attach_gab_to_setting,&
        & ls_free_gab_from_setting, ls_subScreenAtomic, ls_subscreenfromlist,&
        & ls_LHSSameAsRHSDmatToSetting,ls_LHSSameAsRHSDmatToSetting_deactivate
@@ -782,13 +783,13 @@ ENDIF
 CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
 
 IF (Oper.EQ.CarmomOperator) THEN
-   INT_INPUT%nCartesianMomentComp = ndim2(5)   
+   INT_INPUT%CMstart = setting%scheme%CMstart
    INT_INPUT%CMorder = setting%scheme%CMorder
    INT_INPUT%CMimat = setting%scheme%CMimat
-   IF(INT_INPUT%CMimat.NE.0)THEN
-      INT_INPUT%nCartesianMomentComp = (INT_INPUT%CMorder+1)*&
-           & (INT_INPUT%CMorder+2)*(INT_INPUT%CMorder+3)/6
-   ENDIF
+   INT_INPUT%nCartesianMomentComp = (INT_INPUT%CMorder+1)*&
+        & (INT_INPUT%CMorder+2)*(INT_INPUT%CMorder+3)/6 - &
+        & (INT_INPUT%CMstart+0)*&
+        & (INT_INPUT%CMstart+1)*(INT_INPUT%CMstart+2)/6
 ENDIF
 
 IF(INT_INPUT%DO_PROP)CALL SET_PROPINFO2(setting%scheme%propoper,INT_INPUT)
@@ -1570,20 +1571,12 @@ CASE DEFAULT
    CALL LSQUIT('Wrong case in set_input_from_spec',lupri)
 END SELECT
 
-IF (INT_INPUT%geoderOrderP.EQ.1) THEN
-  IF (singleP) THEN
-    INT_INPUT%NGEODERIVCOMPP = 3
-  ELSE
-    INT_INPUT%NGEODERIVCOMPP = 6
-  ENDIF
+IF (INT_INPUT%geoderOrderP.GE.1) THEN
+  call getDerivComp(INT_INPUT%NGEODERIVCOMPP,INT_INPUT%geoderOrderP,.FALSE.,singleP)
 ENDIF
 
 IF (INT_INPUT%geoderOrderQ.EQ.1) THEN
-  IF (singleQ) THEN
-    INT_INPUT%NGEODERIVCOMPQ = 3
-  ELSE
-    INT_INPUT%NGEODERIVCOMPQ = 6
-  ENDIF
+  call getDerivComp(INT_INPUT%NGEODERIVCOMPQ,INT_INPUT%geoderOrderQ,.FALSE.,singleQ)
 ENDIF
 
 end subroutine set_input_from_spec
@@ -2831,7 +2824,7 @@ IF (associated(setting%output%resultTensor)) DEALLOCATE(setting%output%resultTen
 setting%output%resultTensor => result_tensor_save
 Int_input%DO_FMM = SETTING%SCHEME%FMM .AND. (Oper.EQ.CoulombOperator)
 Int_input%NonClassical_SCREEN = Int_input%DO_FMM
-Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN .AND. (Oper.EQ.OverlapOperator)
+Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN .AND. ((Oper.EQ.OverlapOperator).OR.(Oper.EQ.DipoleOperator))
 
 INT_INPUT%operator = Oper
 
@@ -2893,7 +2886,7 @@ IF(Int_input%DO_FMM)THEN
    Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
    INT_INPUT%DO_GRADIENT = Spec.EQ.GradientSpec
    Int_input%NonClassical_SCREEN = Int_input%DO_FMM
-   Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN .AND. (Oper.EQ.OverlapOperator)
+   Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN .AND. ((Oper.EQ.OverlapOperator).OR.(Oper.EQ.DipoleOperator))
    INT_INPUT%operator = Oper
    CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
    INT_INPUT%sameODs      = .FALSE.
@@ -2952,7 +2945,7 @@ IF(Int_input%DO_FMM)THEN
    Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
    INT_INPUT%DO_GRADIENT = Spec.EQ.GradientSpec
    Int_input%NonClassical_SCREEN = Int_input%DO_FMM
-   Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN.AND.(Oper.EQ.OverlapOperator)
+   Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN.AND.((Oper.EQ.OverlapOperator).OR.(Oper.EQ.DipoleOperator))
    INT_INPUT%operator = Oper
    CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,&
         & SETTING,LUPRI,LUERR,.TRUE.)
@@ -3005,7 +2998,7 @@ IF(Int_input%DO_FMM)THEN
    Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
    INT_INPUT%DO_GRADIENT = Spec.EQ.GradientSpec
    Int_input%NonClassical_SCREEN = Int_input%DO_FMM
-   Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN.AND.(Oper.EQ.OverlapOperator)
+   Int_input%OE_SCREEN = SETTING%SCHEME%OE_SCREEN.AND.((Oper.EQ.OverlapOperator).OR.(Oper.EQ.DipoleOperator))
    INT_INPUT%operator = Oper
    CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,&
         & SETTING,LUPRI,LUERR,.TRUE.)
@@ -3705,290 +3698,28 @@ END SUBROUTINE ls_getNucScreenIntegrals
 !> \param LHSGAB if this is a LHS screening matrix
 SUBROUTINE SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,LHSGAB)
 implicit none
-integer              :: AO1,AO2,AO3,AO4,intType
+integer                    :: AO1,AO2,AO3,AO4,intType
 Type(LSSETTING),intent(in) :: SETTING
-TYPE(INTEGRALINPUT)  :: INT_INPUT
-Integer              :: LUPRI,LUERR,nAObuilds
-TYPE(AOITEM),target  :: AObuild(4)
-TYPE(MOLECULE_PT),pointer  :: FRAGMENTS(:)
-LOGICAL              :: LHSGAB !THIS ONLY HAS AN EFFECT WHEN USING FRAGMENTS 
+TYPE(INTEGRALINPUT)        :: INT_INPUT
+Integer                    :: LUPRI,LUERR,nAObuilds
+TYPE(AOITEM),target        :: AObuild(4)
+LOGICAL                    :: LHSGAB !THIS ONLY HAS AN EFFECT WHEN USING FRAGMENTS 
 !
-Integer                    :: IAO,JAO,indAO
-integer                    :: AOstring(4)
-TYPE(BASIS_PT)             :: AObasis(4)
-Logical                    :: uniqueAO,emptyAO,intnrm,sameFrag(4,4)
-Integer                    :: ndim(4),indexUnique(4),AObatchdim,batchindex(4),batchsize(4)
-IF (setting%nAO.NE. 4) CALL LSQUIT('Error in SetInputAO. nAO .NE. 4',lupri)
-NULLIFY(FRAGMENTS)
-ALLOCATE(FRAGMENTS(4))
+INTEGER :: indAO(4),iAO,ndim(4)
 
-!Used for testing if the AOs are identical (depends also in the AO-strings)
-sameFrag = setting%sameFrag
-batchindex = SETTING%batchindex
-batchsize = SETTING%batchsize
+CALL BuildInputAO(AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,indAO,ndim,INT_INPUT%CS_int,LHSGAB,&
+     &            INT_INPUT%sameLHSaos,INT_INPUT%sameRHSaos,INT_INPUT%sameODs,SETTING,LUPRI,LUERR)
 
-AOstring(1) = AO1
-AOstring(2) = AO2
-AOstring(3) = AO3
-AOstring(4) = AO4
-
-DO iAO=1,setting%nAO
-  FRAGMENTS(iAO)%p => SETTING%FRAGMENT(iAO)%p
+DO iAO=1,4
+  Int_Input%AO(IAO)%p => AObuild(indAO(IAO))
+  Int_Input%AOdim(IAO) = ndim(indAO(IAO))
 ENDDO
-DO iAO=1,setting%nAO
-   AObasis(iAO)%p => Setting%BASIS(iAO)%p
-ENDDO
-INT_INPUT%sameLHSaos = (AO1.EQ.AO2) .AND. (.NOT. AO1.EQ.AOEmpty).AND.samefrag(1,2)
-INT_INPUT%sameRHSaos = (AO3.EQ.AO4) .AND. (.NOT. AO3.EQ.AOEmpty).AND.samefrag(3,4)
-INT_INPUT%sameODs    = (AO1.EQ.AO3) .AND. (AO2.EQ.AO4).AND.samefrag(1,3).AND.samefrag(2,4)
-!Specical settings for Cauchy-Schwarz screening integrals
-IF(INT_INPUT%CS_int)THEN
-   IF(LHSGAB)THEN
-      FRAGMENTS(3)%p => FRAGMENTS(1)%p
-      FRAGMENTS(4)%p => FRAGMENTS(2)%p
-      AObasis(3)%p => Setting%BASIS(1)%p
-      AObasis(4)%p => Setting%BASIS(2)%p
-      AOstring(3) = AO1
-      AOstring(4) = AO2
-      sameFrag(3,4) = sameFrag(1,2)
-      sameFrag(4,3) = sameFrag(2,1)
-      INT_INPUT%sameRHSaos = INT_INPUT%sameLHSaos
-      batchindex(3) = SETTING%batchindex(1) 
-      batchindex(4) = SETTING%batchindex(2) 
-      IF(batchindex(3).NE.0.OR.batchindex(4).NE.0)THEN
-         batchsize(1) = SETTING%batchsize(1) 
-         batchsize(2) = SETTING%batchsize(2) 
-         batchsize(3) = SETTING%batchsize(1) 
-         batchsize(4) = SETTING%batchsize(2) 
-      ENDIF
-   ELSE
-      FRAGMENTS(1)%p => FRAGMENTS(3)%p
-      FRAGMENTS(2)%p => FRAGMENTS(4)%p
-      AObasis(1)%p => Setting%BASIS(3)%p
-      AObasis(2)%p => Setting%BASIS(4)%p
-      AOstring(1) = AO3
-      AOstring(2) = AO4
-      sameFrag(1,2) = sameFrag(3,4)
-      sameFrag(2,1) = sameFrag(4,3)
-      INT_INPUT%sameLHSaos = INT_INPUT%sameRHSaos
-      batchindex(1) = SETTING%batchindex(3) 
-      batchindex(2) = SETTING%batchindex(4) 
-      IF(batchindex(1).NE.0.OR.batchindex(2).NE.0)THEN
-         batchsize(1) = SETTING%batchsize(3) 
-         batchsize(2) = SETTING%batchsize(4) 
-         batchsize(3) = SETTING%batchsize(3) 
-         batchsize(4) = SETTING%batchsize(4) 
-      ENDIF
-   ENDIF
-   sameFrag(1,3) = .TRUE.
-   sameFrag(2,4) = .TRUE.
-   sameFrag(3,1) = .TRUE.
-   sameFrag(4,2) = .TRUE.
-   IF(sameFrag(1,2))then
-      sameFrag(1,4) = .TRUE.
-      sameFrag(2,3) = .TRUE.
-      sameFrag(3,2) = .TRUE.
-      sameFrag(4,1) = .TRUE.
-   ELSE
-      sameFrag(1,4) = .FALSE.
-      sameFrag(2,3) = .FALSE.
-      sameFrag(3,2) = .FALSE.
-      sameFrag(4,1) = .FALSE.
-   ENDIF
-   INT_INPUT%sameODs = .TRUE.
-ENDIF
-
-DO iAO=1,setting%nAO
-  if(batchindex(iAO).NE. 0)THEN
-     FRAGMENTS(iAO)%p => SETTING%MOLECULE(iAO)%p
-  endif
-ENDDO
-!ENDIF
-   
-IF (intType.EQ.Primitiveinttype) THEN
-  intnrm = .TRUE.
-ELSEIF (intType.EQ.Contractedinttype) THEN
-  intnrm = .FALSE.
-ELSE
-  WRITE(LUPRI,'(1X,2A)') 'Wrong case in SetInputAO, intType =',intType
-  CALL LSQUIT('Error - wrong intType in SetInputAO',lupri)
-ENDIF
 
 !Simen Should be set another place!
-IF (AOstring(3).NE.AORdefault.OR.AOstring(4).NE.AORdefault) INT_INPUT%CoulombFactor = 1.0E0_realk
-
-nAObuilds = 0
-DO IAO=1,4
-   uniqueAO = .true.
-   DO JAO=1,IAO-1
-      IF ((AOstring(IAO).EQ.AOstring(JAO)).AND.sameFrag(iAO,jAO)) THEN
-         uniqueAO = .false.
-         indAO=indexUnique(JAO)
-        EXIT
-     ENDIF
-  ENDDO
-  IF (SETTING%SCHEME%FRAGMENT) uniqueAO = .true.
-  IF (uniqueAO) THEN
-    nAObuilds = nAObuilds+1
-    indAO   = nAObuilds
-    indexUnique(IAO) = indAO
-    CALL SetAObatch(AObuild(indAO),batchindex(iAO),batchsize(iAO),ndim(indAO),AOstring(iAO),intType,&
-     &              SETTING%Scheme,FRAGMENTS(iAO)%p,AObasis(iAO)%p,LUPRI,LUERR)
-    IF (AOstring(IAO).EQ.AOpCharge) THEN
-      INT_INPUT%sameLHSaos = .FALSE.
-      INT_INPUT%sameRHSaos = .FALSE.
-    ENDIF
-  ENDIF
-  Int_Input%AO(IAO)%p => AObuild(indAO)
-  Int_Input%AOdim(IAO) = ndim(indAO)
-ENDDO
-
-DEALLOCATE(FRAGMENTS)
+IF (AO3.NE.AORdefault.OR.AO4.NE.AORdefault) INT_INPUT%CoulombFactor = 1.0E0_realk
 
 END SUBROUTINE SetInputAO
 
-!> \brief Sets up the AO-batch
-!> \author S. Reine
-!> \date 18-03-2010
-!> \param AObatch The AO-batch
-!> \param AO Specifying what basis set to use: 'Regular', 'DF-Aux', ...
-!> \param intType Specifying contracted or primitive basis
-!> \param AOtype Specifying basis-function type: 'Hermite', 'Cartesian', 'Default'
-!> \param Scheme Specifies integral scheme
-!> \param Molecule The molecule
-!> \param Basis The basis set
-!> \param LUPRI Default output unit
-!> \param LUERR Deafult error unit
-SUBROUTINE SetAObatch(AObatch,batchindex,batchsize,nDim,AO,intType,Scheme,Molecule,Basis,LUPRI,LUERR)
-implicit none
-TYPE(AOITEM),intent(INOUT)        :: AObatch
-Integer,intent(IN)                :: batchindex
-Integer,intent(IN)                :: batchsize
-Integer,intent(OUT)               :: nDim
-integer,intent(IN)                :: AO,intType
-Type(LSINTSCHEME),intent(IN)      :: Scheme
-Type(MOLECULEINFO),pointer        :: Molecule
-Type(BASISINFO),pointer           :: Basis
-Integer,intent(IN)                :: LUPRI,LUERR
-!
-TYPE(BASISSETINFO),pointer :: AObasis,AObasis2
-Logical :: uncont,intnrm,emptyAO,AddBasis2
-integer :: AObatchdim,iATOM,nAObatches,batchindex2
-Character(len=8)     :: AOstring
-uncont = scheme%uncont
-IF (intType.EQ.Primitiveinttype) THEN
-  intnrm = .TRUE.
-ELSEIF (intType.EQ.Contractedinttype) THEN
-  intnrm = .FALSE.
-ELSE
-  WRITE(LUPRI,'(1X,2A)') 'Wrong case in SetAObatch, intType =',intType
-  CALL LSQUIT('Error - wrong intType in SetAObatch',lupri)
-ENDIF
-
-AddBasis2 = .FALSE.
-emptyAO = .false.
-SELECT CASE(AO)
-CASE (AORegular)
-   AObasis => Basis%BINFO(RegBasParam)  !Regular Basis
-CASE (AOdfAux)
-   AObasis => Basis%BINFO(AUXBasParam)  !AUXILIARY Basis
-CASE (AOdfCABS)
-   AObasis => Basis%BINFO(RegBasParam)  !Regular Basis
-   AObasis2 => Basis%BINFO(CABBasParam)  !CABS Basis
-   AddBasis2 = .TRUE.
-CASE (AOdfCABO)
-   AObasis => Basis%BINFO(CABBasParam)  !CABS Basis only 
-CASE (AOdfJK)
-   AObasis => Basis%BINFO(JKBasParam)   !JK Basis
-CASE (AOVAL)
-   AObasis => Basis%BINFO(VALBasParam)  !VALENCE Basis
-CASE (AOadmm)
-   AObasis => Basis%BINFO(ADMBasParam)  !ADMM Basis
-CASE (AOEmpty)
-   emptyAO = .true.
-   CALL BUILD_EMPTY_AO(AObatch,LUPRI)
-   nDim = 1
-CASE (AONuclear)
-   emptyAO = .true.
-   CALL BUILD_EMPTY_NUCLEAR_AO(AObatch,Molecule,LUPRI)
-   nDim = 1
-CASE (AONuclearSpec)
-   !specific nuclei 
-   emptyAO = .true.
-   IATOM = scheme%AONuclearSpecID 
-   CALL BUILD_EMPTY_SINGLE_NUCLEAR_AO(AObatch,Molecule,LUPRI,IATOM)
-   nDim = 1
-CASE (AOpCharge)
-   emptyAO = .true.
-   CALL BUILD_EMPTY_PCHARGE_AO(AObatch,Molecule,LUPRI)
-   nDim = Molecule%nAtoms
-CASE (AOelField)
-   emptyAO = .true.
-   CALL BUILD_EMPTY_ELFIELD_AO(AObatch,Molecule,LUPRI)
-   nDim = 3
-CASE DEFAULT
-   print*,'Programming error: Not a case in SetAObatch: case: ',AO
-   WRITE(lupri,*) 'Programming error: Not a case in SetAObatch: case: ',AO
-   call param_AO_Stringfromparam(AOstring,AO)
-   WRITE(luerr,*) 'Programming error: Not a case in SetAObatch: case: ',AOstring
-   CALL LSQuit('Programming error: Not a case in SetAObatch!',lupri)
-END SELECT
-IF (.not.emptyAO) THEN
-   IF(batchindex.EQ. 0)THEN
-      CALL BUILD_AO(LUPRI,SCHEME,SCHEME%AOPRINT,&
-           &              Molecule,AObasis,AObatch,&
-           &              uncont,intnrm,.FALSE.)
-      IF(AddBasis2)THEN
-         CALL BUILD_AO(LUPRI,SCHEME,SCHEME%AOPRINT,&
-              &              Molecule,AObasis2,AObatch,&
-              &              uncont,intnrm,AddBasis2)
-      ENDIF
-      nDim = getNbasis(AO,intType,Molecule,LUPRI)
-   ELSE
-      IF(AddBasis2)THEN
-         Call determinenAObatches(nAObatches,LUPRI,SCHEME,&
-              & SCHEME%AOPRINT,molecule,AObasis,uncont,intnrm)
-         !print*,'batchindex',batchindex,'nAObatches',nAObatches
-         IF(batchindex.LE.nAObatches)THEN
-            CALL BUILD_SHELLBATCH_AO(LUPRI,SCHEME,&
-                 & SCHEME%AOPRINT,molecule,AObasis,AObatch,&
-                 & uncont,intnrm,batchindex,AObatchdim,batchsize)
-         ELSE
-            batchindex2=batchindex-nAObatches
-            !print*,'batchindex2',batchindex2,'nAObatches',nAObatches
-            CALL BUILD_SHELLBATCH_AO(LUPRI,SCHEME,&
-                 & SCHEME%AOPRINT,molecule,AObasis2,AObatch,&
-                 & uncont,intnrm,batchindex2,AObatchdim,batchsize)
-         ENDIF
-      ELSE
-         CALL BUILD_SHELLBATCH_AO(LUPRI,SCHEME,&
-              & SCHEME%AOPRINT,molecule,AObasis,AObatch,&
-              & uncont,intnrm,batchindex,AObatchdim,batchsize)
-      ENDIF
-      nDim = AObatchdim
-   ENDIF
-ENDIF
-
-END SUBROUTINE SetAObatch
-
-!> \brief frees the input AOs
-!> \author T. Kjaergaard and S. Reine
-!> \date 2010
-!> \param AObuild the list of AOITEMS to be build
-!> \param nAObuilds the number of AOITEMS build
-!> \param LUPRI logical unit number of the Default output file
-SUBROUTINE FreeInputAO(AObuild,nAObuilds,LUPRI)
-implicit none
-Integer              :: LUPRI,nAObuilds
-TYPE(AOITEM),target  :: AObuild(4)
-!
-integer :: iAO
-
-DO iAO=1,nAObuilds
-  CALL free_aoitem(lupri,AObuild(iAO))
-ENDDO
- 
-END SUBROUTINE FreeInputAO
 
 !> \brief calculates the multipole moments required for FMM
 !> \author T. Kjaergaard (modified by A. Krapp)
@@ -5688,13 +5419,13 @@ CASE(RegularSpec)
    !<a|c>
    IF (ODscreen) THEN
      IF( ((AO1.EQ.AORdefault).AND.(AO2.EQ.AOEmpty)).AND.((AO3.EQ.AORdefault).AND.(AO4.EQ.AOEmpty)))THEN
-        IF((Oper.EQ.OverlapOperator).OR.(Oper.EQ.KineticOperator))THEN
+        IF((Oper.EQ.OverlapOperator).OR.(Oper.EQ.KineticOperator).OR.(Oper.EQ.DipoleOperator))THEN
            ODscreen13 = .TRUE.
         ENDIF
      ENDIF
      !<alpha|cd>
      IF( ((AO1.EQ.AODFdefault).AND.(AO2.EQ.AOEmpty)).AND.((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault)))THEN
-        IF(Oper.EQ.OverlapOperator)THEN
+        IF(Oper.EQ.OverlapOperator.OR.(Oper.EQ.DipoleOperator))THEN
            ODscreen13 = .TRUE.
         ENDIF
      ENDIF

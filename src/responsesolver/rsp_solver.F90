@@ -7,6 +7,8 @@ use files
   use rspPrecond
   use rsp_util, only: util_scriptPx, get_rsp_trials_from_MO, MO_precond
   use TYPEDEFTYPE, only: LSSETTING !due to rsp_molcfg type def.
+  use excitation_IO!, only: write_excitation_energies_and_vectors, &
+!    &                      read_excitation_energies_and_vectors
   use response_wrapper_type_module, only: RSPSOLVERinputitem
   use lstiming
   use matrix_operations_aux, only: mat_zerohalf
@@ -89,7 +91,7 @@ contains
     molcfg%setting => setting
     molcfg%decomp => decomp
     molcfg%solver => solver
-
+    
   end subroutine init_rsp_molcfg
 
   !> \brief Initializations for solver
@@ -146,257 +148,275 @@ contains
     real(realk), intent(inout)  :: eival(rsp_number_of_omegas)  
     !> Output solution vectors
     type(Matrix), intent(inout) :: eivecs(rsp_number_of_sols)
-!local
+    !local
     type(Matrix),optional,intent(inout) :: Xproject(:) 
     type(Matrix),pointer :: Bvecs(:), rhos(:),sigmas(:)
-!    type(Matrix) :: Bvecs(rsp_bvec_dim), rhos(rsp_bvec_dim), &
-!                  & sigmas(rsp_bvec_dim)
+    !    type(Matrix) :: Bvecs(rsp_bvec_dim), rhos(rsp_bvec_dim), &
+    !                  & sigmas(rsp_bvec_dim)
     real(realk), allocatable :: red_X(:,:)
     integer :: itmic,ndim,i,ndim_red,Nb_new,l,j,max_it, max_red
     logical :: conv,exit_loop, make_rhos !make_rhos should control whether the S[2]b vectors are required
     type(Matrix) :: Sigma_scr, Rho_scr  !output solution vectors
     logical :: cov,OnMaster
-    real(realk)  :: TSTR, TEN, TIMSTR,TIMEND, rsp_thresh
-!for restart
-    integer :: lurestart,nXproject
+    real(realk)  :: TSTR, TEN, TIMSTR,TIMEND, rsp_thresh,normRHS
+    !for restart
+    integer :: lurestart,nXproject,nrhsTK
     logical :: UseExcitationVecs
-    nullify(Bvecs)
-    nullify(rhos)
-    nullify(sigmas)
-    max_it= molcfg%solver%rsp_maxit
-    max_red= molcfg%solver%rsp_maxred
-    rsp_thresh= molcfg%solver%rsp_thresh
-
-    !the number of vectors Xproject to project out of the equation
-    nmcdvec = 0
-    if (present(Xproject)) nmcdvec = size(Xproject)
-    if(nmcdvec.EQ.1)WRITE(molcfg%lupri,*)'The equation will be solved orthogonal to the ',nmcdvec,' singular component(s)'
-    if(nmcdvec.EQ.2 .AND. (.NOT.molcfg%solver%degeneratestates))&
-     &CALL LSQUIT('The solver is projecting against 2 vectors for a nondegenerate molecule?',molcfg%lupri)
-    if(nmcdvec.GT.1)THEN
-       UseExcitationVecs = molcfg%solver%UseExcitationVecs
-       molcfg%solver%UseExcitationVecs = .FALSE.
-    endif
-
-    ndim = S%nrow
-    call mat_init(Sigma_scr,ndim,ndim)
-    call mat_init(Rho_scr,ndim,ndim)
-    LINEQ = LINEQ_x
-
-    !The reduced E2, S2 and gradient are global variables
-    allocate(red_E(2*max_red,2*max_red), red_S(2*max_red,2*max_red))
-    allocate(red_X(2*max_red,n_gd_or_exci))
-    allocate(b_overlaps(2*max_red,2*max_red)) !Mostly for debug
-    allocate(bS_overlaps(2*max_red,2*max_red)) !Mostly for debug
-    IF (LINEQ) then
-       !allocate space for reduced gradient
-       ALLOCATE(RED_GD(2*max_red,molcfg%solver%rsp_maxgd))
-       red_GD = 0.0E0_realk
-    endif
-    red_E = 0.0E0_realk ; red_S = 0.0E0_realk ; red_X = 0.0E0_realk
-    if (molcfg%solver%info_rsp) write(molcfg%lupri,*) 'RSP_SOLVER: LINEQ, LINEQ_x',  LINEQ, LINEQ_x
-    IF (LINEQ) THEN
-       WRITE (molcfg%lupri,'(///2A//A/)') &
-  &     ' <<<  SOLVING SETS OF LINEAR EQUATIONS ', &
-  &     'FOR LINEAR RESPONSE PROPERTIES >>>'
+    IF(LINEQ_x)THEN
+       !Test that the RHS is not zero. 
+       normRHS = 0.0E0_realk
+       nrhsTK = rsp_number_of_rhs
+       !WARNING n_gd_or_exci and rsp_number_of_rhs should be the same! I think this is Crap code!!
+       IF(n_gd_or_exci.NE.rsp_number_of_rhs)nrhsTK=n_gd_or_exci
+       do i=1,nrhsTK
+          !Verify that the RHS is properly projectet.
+          write(molcfg%lupri,'(4X,A)')'Projecting RHS of RSP SOLVER'
+          call util_scriptPx('T',D,S,GD(i))
+          normRHS = mat_dotproduct(GD(i),GD(i))
+          write(molcfg%lupri,'(4X,A,F16.8)')'new Norm of RHS = ',normRHS
+       enddo
     ELSE
-       WRITE (molcfg%lupri,'(///2A//A/)') &
-  &     ' <<< EXCITATION ENERGIES', &
-  &     ' AND TRANSITION MOMENT CALCULATION (LSTDHF) >>>'
-    END IF
-    lusigma_rsp = -1 ; lurho_rsp = -1 ; lub_rsp = -1
-    CALL LSOPEN(lusigma_rsp,'sigmarsp','unknown','UNFORMATTED')
-    CALL LSOPEN(lurho_rsp,'rhorsp','unknown','UNFORMATTED')
-    CALL LSOPEN(lub_rsp,'brsp','unknown','UNFORMATTED')
-
-
-!    allocate(rhos(rsp_bvec_dim))
-!    allocate(sigmas(rsp_bvec_dim))
-!    allocate(bvecs(rsp_bvec_dim))
-!    do i = 1, rsp_bvec_dim
-!      call mat_init(rhos(i),ndim,ndim)
-!      call mat_init(sigmas(i),ndim,ndim)
-!      call mat_init(Bvecs(i),ndim,ndim)
-!    enddo
-
-    !Find initial trial vectors
-    !Nb_new to the number of acceptable start trials 
-
-    ! if MCD the exication vectors are the first trial vector 
-    if (nmcdvec /= 0) then
-       !AndreasJT: Test redundant, as nmcdvec is set from size(Xproject) above
-       !if(.NOT.present(Xproject))then
-       !   CALL LSQUIT('when projecting in rsp_solver the Xproject must be given as input',molcfg%lupri)
-       !endif
-       lub_mcdvec=-1
-       CALL LSOPEN(lub_mcdvec,'mcd_rsp_vecs','NEW','UNFORMATTED')
-       if (molcfg%solver%info_rsp) WRITE(molcfg%lupri,*)'RSP_SOLVER -> MCD_get_1st_trials '
-       CALL MCD_get_1st_vec1(molcfg,F,D,S,n_gd_or_exci,gd,eival,bvecs,Nb_new,&
-       &                     lub_mcdvec,Xproject,nmcdvec)
-       Nb_new = nmcdvec
-       Ndim_red = 0
-       make_rhos = .true.
-       if (ndim>2) then
-         call transform_vectors(molcfg,D,S,F,Nb_new,bvecs,sigmas,rhos,make_rhos)
-         call extend_red_matrices(molcfg,ndim_red,nb_new,n_gd_or_exci,gd,sigmas,rhos,bvecs)
-         do i=1,size(sigmas)
-            call mat_free(bvecs(i))
-            call mat_free(sigmas(i))
-            call mat_free(rhos(i))
-         enddo
-         call mem_dealloc(bvecs)
-         call mem_dealloc(sigmas)
-         call mem_dealloc(rhos)
-         call MCD_get_1st_vec2(molcfg,F,D,S,n_gd_or_exci,gd,EIVAL,bvecs,Nb_new,conv)
-         IF(conv)then
-            !already done due to small dimensions of space.
-            do i = 1,n_gd_or_exci
-               call mat_zero(eivecs(i))               
-               call expand_on_basis(molcfg,ndim_red,RED_X(1:ndim_red*2,i),lub_rsp,eivecs(i))
-            enddo
-            do i = 1,size(Bvecs)
-!               call mat_free(Bvecs(i))
-               call mat_free(Bvecs(i))
-            enddo
-            call mem_dealloc(Bvecs)
-            IF(associated(rhos))THEN
-               do i = 1,size(rhos)
-                  call mat_free(rhos(i))
-                  call mat_free(sigmas(i))
-               enddo
-               call mem_dealloc(rhos)
-               call mem_dealloc(sigmas)
-            ENDIF
-            call mat_free(Sigma_scr)
-            call mat_free(Rho_scr)
-            DEALLOCATE(RED_X,RED_E,RED_S,b_overlaps,bS_overlaps)
-            if (LINEQ) then 
-               DEALLOCATE(RED_GD)
-            endif
-            CALL LSCLOSE(lusigma_rsp,'DELETE')
-            CALL LSCLOSE(lurho_rsp,'DELETE')
-            CALL LSCLOSE(lub_rsp,'DELETE')
-            if(nmcdvec /= 0) then
-               CALL LSCLOSE(lub_mcdvec,'DELETE')
-            endif
-            return
-         endif
-       endif
-    else
-       if (molcfg%solver%info_rsp) WRITE(molcfg%lupri,*)'RSP_SOLVER -> get_1st_trials '
-       call get_1st_orth_trials(molcfg,D,S,n_gd_or_exci,gd,EIVAL,Nb_new,bvecs)
-       Ndim_red = 0
-    endif
-
-    !loop until convergence
-    do itmic = 1,max_it
-       if (ndim_red > max_red) then
-          WRITE(molcfg%lupri,'(/A)') &
-          &     'rsp_maxred too small - recompile with larger rsp_maxred parameter'
-          CALL LSQUIT('rsp_maxred parameter too small',molcfg%lupri)
-       endif
-
-       if (.not. molcfg%solver%rsp_quiet) CALL LSTIMER('START ',TIMSTR,TIMEND,molcfg%lupri)
-
-       if(.NOT. molcfg%solver%rsp_quiet) write(molcfg%lupri,*) ' ** RSP_SOLVER MICROITERATION NUMBER',ITMIC
-
-       !find sigma=E[2]bvec and rho=S[2]bvec of trial vectors
-       if (molcfg%solver%info_rsp) WRITE(molcfg%lupri,*)'RSP_SOLVER -> transform_vectors, ITMIC: ', itmic
-       if(.not. molcfg%solver%rsp_quiet) CALL LSTIMER('START ',TSTR,TEN,molcfg%lupri)
-       make_rhos = .true.
-       call transform_vectors(molcfg,D,S,F,nb_new,bvecs,sigmas,rhos,make_rhos)
-       if(.not. molcfg%solver%rsp_quiet) CALL LSTIMER('LINTRA',TSTR,TEN,molcfg%lupri)
-
-       !construct the problem in the reduced space and solve it
-       if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> build_red_space_solve, ITMIC: ', itmic
-       call build_reduced_space_and_solve(molcfg,ndim_red,nb_new,n_gd_or_exci,&
-                                        & gd,sigmas,rhos,bvecs,eival,RED_X)
-       !compute residuals and check for converged vectors
-       !make new trials and orthogonalize them versus the others
-       if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> get_residuals_and_new_b, ITMIC: ', itmic
-       call get_residuals_and_new_b(molcfg,D,S,itmic,ndim_red,n_gd_or_exci, &
-           & gd,RED_X,eival,Nb_new,bvecs,conv,exit_loop) 
-
-       if (conv) then
-          IF(associated(bvecs))then
-             do i=1,size(bvecs)
-                call mat_free(bvecs(i))
-             enddo
-             call mem_dealloc(bvecs)
-          ENDIF
-          do i = 1,n_gd_or_exci
-             if (i > molcfg%solver%rsp_maxgd) then
-                WRITE(molcfg%LUPRI,'(/A)') &
-                &     'molcfg%solver%rsp_maxgd too small - recompile with larger molcfg%solver%rsp_maxgd parameter'
-                CALL LSQUIT('molcfg%solver%rsp_maxgd parameter too small',molcfg%lupri)
-             endif
-             call mat_zero(eivecs(i))
-
-             !Construct final solution vector by expanding red space solution onto trial vector space 
-             if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> expand_on_basis (final s), ITMIC: ', itmic
-             call expand_on_basis(molcfg,ndim_red,RED_X(1:ndim_red*2,i),lub_rsp,eivecs(i))
-             !WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> Final solution i''th', i
-             !call mat_print(eivecs(i),1,ndim,1,ndim,molcfg%lupri)
-          enddo
-          IF(.NOT.LINEQ_x)then
-             lurestart = -1
-             CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','unknown','UNFORMATTED')
-             rewind(lurestart)             
-             WRITE(molcfg%lupri,*)'Write ',n_gd_or_exci,' excitation vectors to disk'
-             do i = 1,n_gd_or_exci
-                write(lurestart) int(i,kind=long), eival(i)
-                OnMaster=.TRUE.
-                call mat_write_to_disk(lurestart,eivecs(i),OnMaster)
-             enddo
-             molcfg%solver%rsp_eigenvecs = n_gd_or_exci
-             CALL LSCLOSE(lurestart,'KEEP')
-          endif
-          exit
-       else if (exit_loop) then
-          do i = 1,n_gd_or_exci
-             if (i > molcfg%solver%rsp_maxgd) then
-                WRITE(molcfg%LUPRI,'(/A)') &
-                &     'molcfg%solver%rsp_maxgd too small - recompile with larger molcfg%solver%rsp_maxgd parameter'
-                CALL LSQUIT('molcfg%solver%rsp_maxgd parameter too small',molcfg%lupri)
-             endif
-
-             call mat_zero(eivecs(i))
-
-             !Construct final solution vector by expanding red space solution onto trial vector space
-             if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> expand_on_basis (exit_loop), ITMIC: ', itmic
-             call expand_on_basis(molcfg,ndim_red,RED_X(1:ndim_red*2,i),lub_rsp,eivecs(i))
-          enddo
-          exit
-      endif
-      if(.not. molcfg%solver%rsp_quiet) CALL LSTIMER('RSP_IT',TIMSTR,TIMEND,molcfg%lupri)
-    enddo
-!    do i = 1,rsp_bvec_dim
-!       call mat_free(Bvecs(i))
-!       call mat_free(rhos(i))
-!       call mat_free(sigmas(i))
-!    enddo
-!    deallocate(rhos)
-!    deallocate(sigmas)
-!    deallocate(bvecs)
-    call mat_free(Sigma_scr)
-    call mat_free(Rho_scr)
-    DEALLOCATE(RED_X,RED_E,RED_S,b_overlaps,bS_overlaps)
-    if (LINEQ) then 
-       DEALLOCATE(RED_GD)
-    endif
-
-    CALL LSCLOSE(lusigma_rsp,'DELETE')
-    CALL LSCLOSE(lurho_rsp,'DELETE')
-    CALL LSCLOSE(lub_rsp,'DELETE')
-    if(nmcdvec .GT. 0) then
-       CALL LSCLOSE(lub_mcdvec,'DELETE')
-       if(nmcdvec .GT. 1)molcfg%solver%UseExcitationVecs = UseExcitationVecs
-    endif
-
-    IF(.NOT.LINEQ_x)THEN
-       call orthogonalizeDegenerate(molcfg,D,S,F,eivecs,eival,n_gd_or_exci)
+       normRHS = 1.0E0_realk
     ENDIF
 
+    IF(normRHS > 1.0E-10_realk) THEN
+     nullify(Bvecs)
+     nullify(rhos)
+     nullify(sigmas)
+     max_it= molcfg%solver%rsp_maxit
+     max_red= molcfg%solver%rsp_maxred
+     rsp_thresh= molcfg%solver%rsp_thresh
+     
+     !the number of vectors Xproject to project out of the equation
+     nmcdvec = 0
+     if (present(Xproject)) nmcdvec = size(Xproject)
+     if(nmcdvec.EQ.1)WRITE(molcfg%lupri,*)'The equation will be solved orthogonal to the ',nmcdvec,' singular component(s)'
+     if(nmcdvec.EQ.2 .AND. (.NOT.molcfg%solver%degeneratestates))&
+          &CALL LSQUIT('The solver is projecting against 2 vectors for a nondegenerate molecule?',molcfg%lupri)
+     if(nmcdvec.GT.1)THEN
+        UseExcitationVecs = molcfg%solver%UseExcitationVecs
+        molcfg%solver%UseExcitationVecs = .FALSE.
+     endif
+     
+     ndim = S%nrow
+     call mat_init(Sigma_scr,ndim,ndim)
+     call mat_init(Rho_scr,ndim,ndim)
+     LINEQ = LINEQ_x
+     
+     !The reduced E2, S2 and gradient are global variables
+     allocate(red_E(2*max_red,2*max_red), red_S(2*max_red,2*max_red))
+     allocate(red_X(2*max_red,n_gd_or_exci))
+     allocate(b_overlaps(2*max_red,2*max_red)) !Mostly for debug
+     allocate(bS_overlaps(2*max_red,2*max_red)) !Mostly for debug
+     IF (LINEQ) then
+        !allocate space for reduced gradient
+        ALLOCATE(RED_GD(2*max_red,molcfg%solver%rsp_maxgd))
+        red_GD = 0.0E0_realk
+     endif
+     red_E = 0.0E0_realk ; red_S = 0.0E0_realk ; red_X = 0.0E0_realk
+     if (molcfg%solver%info_rsp) write(molcfg%lupri,*) 'RSP_SOLVER: LINEQ, LINEQ_x',  LINEQ, LINEQ_x
+     IF (LINEQ) THEN
+        WRITE (molcfg%lupri,'(///2A//A/)') &
+             &     ' <<<  SOLVING SETS OF LINEAR EQUATIONS ', &
+             &     'FOR LINEAR RESPONSE PROPERTIES >>>'
+     ELSE
+        WRITE (molcfg%lupri,'(///2A//A/)') &
+             &     ' <<< EXCITATION ENERGIES', &
+             &     ' AND TRANSITION MOMENT CALCULATION (LSTDHF) >>>'
+     END IF
+     lusigma_rsp = -1 ; lurho_rsp = -1 ; lub_rsp = -1
+     CALL LSOPEN(lusigma_rsp,'sigmarsp','unknown','UNFORMATTED')
+     CALL LSOPEN(lurho_rsp,'rhorsp','unknown','UNFORMATTED')
+     CALL LSOPEN(lub_rsp,'brsp','unknown','UNFORMATTED')
+     
+     
+     !    allocate(rhos(rsp_bvec_dim))
+     !    allocate(sigmas(rsp_bvec_dim))
+     !    allocate(bvecs(rsp_bvec_dim))
+     !    do i = 1, rsp_bvec_dim
+     !      call mat_init(rhos(i),ndim,ndim)
+     !      call mat_init(sigmas(i),ndim,ndim)
+     !      call mat_init(Bvecs(i),ndim,ndim)
+     !    enddo
+     
+     !Find initial trial vectors
+     !Nb_new to the number of acceptable start trials 
+     
+     ! if MCD the exication vectors are the first trial vector 
+     if (nmcdvec /= 0) then
+        !AndreasJT: Test redundant, as nmcdvec is set from size(Xproject) above
+        !if(.NOT.present(Xproject))then
+        !   CALL LSQUIT('when projecting in rsp_solver the Xproject must be given as input',molcfg%lupri)
+        !endif
+        lub_mcdvec=-1
+        CALL LSOPEN(lub_mcdvec,'mcd_rsp_vecs','NEW','UNFORMATTED')
+        if (molcfg%solver%info_rsp) WRITE(molcfg%lupri,*)'RSP_SOLVER -> MCD_get_1st_trials '
+        CALL MCD_get_1st_vec1(molcfg,F,D,S,n_gd_or_exci,gd,eival,bvecs,Nb_new,&
+             &                     lub_mcdvec,Xproject,nmcdvec)
+        Nb_new = nmcdvec
+        Ndim_red = 0
+        make_rhos = .true.
+        if (ndim>2) then
+           call transform_vectors(molcfg,D,S,F,Nb_new,bvecs,sigmas,rhos,make_rhos)
+           call extend_red_matrices(molcfg,ndim_red,nb_new,n_gd_or_exci,gd,sigmas,rhos,bvecs)
+           do i=1,size(sigmas)
+              call mat_free(bvecs(i))
+              call mat_free(sigmas(i))
+              call mat_free(rhos(i))
+           enddo
+           call mem_dealloc(bvecs)
+           call mem_dealloc(sigmas)
+           call mem_dealloc(rhos)
+           call MCD_get_1st_vec2(molcfg,F,D,S,n_gd_or_exci,gd,EIVAL,bvecs,Nb_new,conv)
+           IF(conv)then
+              !already done due to small dimensions of space.
+              do i = 1,n_gd_or_exci
+                 call mat_zero(eivecs(i))               
+                 call expand_on_basis(molcfg,ndim_red,RED_X(1:ndim_red*2,i),lub_rsp,eivecs(i))
+              enddo
+              do i = 1,size(Bvecs)
+                 !               call mat_free(Bvecs(i))
+                 call mat_free(Bvecs(i))
+              enddo
+              call mem_dealloc(Bvecs)
+              IF(associated(rhos))THEN
+                 do i = 1,size(rhos)
+                    call mat_free(rhos(i))
+                    call mat_free(sigmas(i))
+                 enddo
+                 call mem_dealloc(rhos)
+                 call mem_dealloc(sigmas)
+              ENDIF
+              call mat_free(Sigma_scr)
+              call mat_free(Rho_scr)
+              DEALLOCATE(RED_X,RED_E,RED_S,b_overlaps,bS_overlaps)
+              if (LINEQ) then 
+                 DEALLOCATE(RED_GD)
+              endif
+              CALL LSCLOSE(lusigma_rsp,'DELETE')
+              CALL LSCLOSE(lurho_rsp,'DELETE')
+              CALL LSCLOSE(lub_rsp,'DELETE')
+              if(nmcdvec /= 0) then
+                 CALL LSCLOSE(lub_mcdvec,'DELETE')
+              endif
+              return
+           endif
+        endif
+     else
+        if (molcfg%solver%info_rsp) WRITE(molcfg%lupri,*)'RSP_SOLVER -> get_1st_trials '
+        call get_1st_orth_trials(molcfg,D,S,n_gd_or_exci,gd,EIVAL,Nb_new,bvecs)
+        Ndim_red = 0
+     endif
+     
+     !loop until convergence
+     do itmic = 1,max_it
+        if (ndim_red > max_red) then
+           WRITE(molcfg%lupri,'(/A)') &
+                &     'rsp_maxred too small - recompile with larger rsp_maxred parameter'
+           CALL LSQUIT('rsp_maxred parameter too small',molcfg%lupri)
+        endif
+        
+        if (.not. molcfg%solver%rsp_quiet) CALL LSTIMER('START ',TIMSTR,TIMEND,molcfg%lupri)
+        
+        if(.NOT. molcfg%solver%rsp_quiet) write(molcfg%lupri,*) ' ** RSP_SOLVER MICROITERATION NUMBER',ITMIC
+        
+        !find sigma=E[2]bvec and rho=S[2]bvec of trial vectors
+        if (molcfg%solver%info_rsp) WRITE(molcfg%lupri,*)'RSP_SOLVER -> transform_vectors, ITMIC: ', itmic
+        if(.not. molcfg%solver%rsp_quiet) CALL LSTIMER('START ',TSTR,TEN,molcfg%lupri)
+        make_rhos = .true.
+        call transform_vectors(molcfg,D,S,F,nb_new,bvecs,sigmas,rhos,make_rhos)
+        if(.not. molcfg%solver%rsp_quiet) CALL LSTIMER('LINTRA',TSTR,TEN,molcfg%lupri)
+        
+        !construct the problem in the reduced space and solve it
+        if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> build_red_space_solve, ITMIC: ', itmic
+        call build_reduced_space_and_solve(molcfg,ndim_red,nb_new,n_gd_or_exci,&
+             & gd,sigmas,rhos,bvecs,eival,RED_X)
+        !compute residuals and check for converged vectors
+        !make new trials and orthogonalize them versus the others
+        if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> get_residuals_and_new_b, ITMIC: ', itmic
+        call get_residuals_and_new_b(molcfg,D,S,itmic,ndim_red,n_gd_or_exci, &
+             & gd,RED_X,eival,Nb_new,bvecs,conv,exit_loop) 
+        
+        if (conv) then
+           IF(associated(bvecs))then
+              do i=1,size(bvecs)
+                 call mat_free(bvecs(i))
+              enddo
+              call mem_dealloc(bvecs)
+           ENDIF
+           do i = 1,n_gd_or_exci
+              if (i > molcfg%solver%rsp_maxgd) then
+                 WRITE(molcfg%LUPRI,'(/A)') &
+                      &     'molcfg%solver%rsp_maxgd too small - recompile with larger molcfg%solver%rsp_maxgd parameter'
+                 CALL LSQUIT('molcfg%solver%rsp_maxgd parameter too small',molcfg%lupri)
+              endif
+              call mat_zero(eivecs(i))
+              
+              !Construct final solution vector by expanding red space solution onto trial vector space 
+              if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> expand_on_basis (final s), ITMIC: ', itmic
+              call expand_on_basis(molcfg,ndim_red,RED_X(1:ndim_red*2,i),lub_rsp,eivecs(i))
+              !WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> Final solution i''th', i
+              !call mat_print(eivecs(i),1,ndim,1,ndim,molcfg%lupri)
+           enddo
+           IF(LINEQ_x)then
+              WRITE(molcfg%lupri,'(A,I5,A)')'Write ',rsp_number_of_sols,' response vectors to disk'
+              call write_lineq_vectors(rsp_number_of_sols,eivecs)
+           ELSE
+              WRITE(molcfg%lupri,'(A,I5,A)')'Write ',n_gd_or_exci,' excitation vectors to disk'
+              call write_excitation_energies_and_vectors(eivecs,eival,n_gd_or_exci)
+              molcfg%solver%rsp_eigenvecs = n_gd_or_exci
+           endif
+           exit
+        else if (exit_loop) then
+           do i = 1,n_gd_or_exci
+              if (i > molcfg%solver%rsp_maxgd) then
+                 WRITE(molcfg%LUPRI,'(/A)') &
+                      &     'molcfg%solver%rsp_maxgd too small - recompile with larger molcfg%solver%rsp_maxgd parameter'
+                 CALL LSQUIT('molcfg%solver%rsp_maxgd parameter too small',molcfg%lupri)
+              endif
+              
+              call mat_zero(eivecs(i))
+              
+              !Construct final solution vector by expanding red space solution onto trial vector space
+              if (molcfg%solver%info_rsp) WRITE(molcfg%LUPRI,*)'RSP_SOLVER -> expand_on_basis (exit_loop), ITMIC: ', itmic
+              call expand_on_basis(molcfg,ndim_red,RED_X(1:ndim_red*2,i),lub_rsp,eivecs(i))
+           enddo
+           exit
+        endif
+        if(.not. molcfg%solver%rsp_quiet) CALL LSTIMER('RSP_IT',TIMSTR,TIMEND,molcfg%lupri)
+     enddo
+     !    do i = 1,rsp_bvec_dim
+     !       call mat_free(Bvecs(i))
+     !       call mat_free(rhos(i))
+     !       call mat_free(sigmas(i))
+     !    enddo
+     !    deallocate(rhos)
+     !    deallocate(sigmas)
+     !    deallocate(bvecs)
+     call mat_free(Sigma_scr)
+     call mat_free(Rho_scr)
+     DEALLOCATE(RED_X,RED_E,RED_S,b_overlaps,bS_overlaps)
+     if (LINEQ) then 
+        DEALLOCATE(RED_GD)
+     endif
+     
+     CALL LSCLOSE(lusigma_rsp,'DELETE')
+     CALL LSCLOSE(lurho_rsp,'DELETE')
+     CALL LSCLOSE(lub_rsp,'DELETE')
+     if(nmcdvec .GT. 0) then
+        CALL LSCLOSE(lub_mcdvec,'DELETE')
+        if(nmcdvec .GT. 1)molcfg%solver%UseExcitationVecs = UseExcitationVecs
+     endif
+     
+     IF(.NOT.LINEQ_x)THEN
+        call orthogonalizeDegenerate(molcfg,D,S,F,eivecs,eival,n_gd_or_exci)
+     ENDIF
+    ELSE
+     do i=1,rsp_number_of_sols
+        call mat_zero(eivecs(i))
+     enddo
+    ENDIF
+  
   end subroutine rsp_solver
 
 !> \brief Wrapper for setting up initial trial vectors
@@ -465,20 +485,25 @@ contains
     type(Matrix) :: grad_x,Pgrad
     type(matrix),pointer :: Bvec_tmp(:)
     real(realk) :: norm,eivaldummy
-    integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2
-    logical :: fileexists,OnMaster,UseExcitationVecs
+    real(realk) :: eivalTmp(rsp_number_of_omegas+molcfg%solver%rsp_eigenvecs)
+    integer :: ndim,nb_prev,ibx,i,lurestart,k,nextra,ibx2,startNB,endNB,nlineqvecs
+    logical :: fileexists,OnMaster,UseExcitationVecs,fileexists2
     integer(kind=long) :: klong
     UseExcitationVecs = molcfg%solver%UseExcitationVecs
     ndim = S%nrow
+    nextra = 0
     IF(UseExcitationVecs)THEN
        INQUIRE(file='scf_rsp_eigenvecs_ao.restart',EXIST=fileexists)
        if (fileexists) then
           nextra = molcfg%solver%rsp_eigenvecs
-       else
-          nextra = 0
        endif
-    ELSE
-       nextra = 0
+    ENDIF
+    IF(molcfg%solver%Restartlineq)THEN
+       INQUIRE(file='scf_rsp_lineqvecs_ao.restart',EXIST=fileexists2)
+       if (fileexists2) then
+          call read_nlineq_vectors(nlineqvecs)
+          nextra = nextra + nlineqvecs
+       endif
     ENDIF    
     call mem_alloc(Bvec_tmp,ngd+nextra)
 !
@@ -542,21 +567,37 @@ contains
           WRITE(molcfg%lupri,'(A,i5,A)')'Use the ',molcfg%solver%rsp_eigenvecs, &
              &' excitation vectors from the scf_rsp_eigenvecs_ao.restart file.'
           WRITE(molcfg%lupri,'(A,i5,A)')'ngd = ',ngd
-          OnMaster = .TRUE.
-          lurestart = -1
-          CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
-          rewind(lurestart)
+
           do i = 1, molcfg%solver%rsp_eigenvecs
-             read(lurestart) klong, eivaldummy
              call mat_init(Bvec_tmp(Nb_new+i),ndim,ndim)
-             call mat_read_from_disk(lurestart,Bvec_tmp(Nb_new+i),OnMaster)
           enddo
-          call LSCLOSE(lurestart,'KEEP') 
+
+          startNB = Nb_new+1
+          endNB   = Nb_new+molcfg%solver%rsp_eigenvecs
+          
+          call read_excitation_energies_and_vectors(Bvec_tmp(startNB:endNB),eivalTmp(startNB:endNB),&
+     &                                              molcfg%solver%rsp_eigenvecs)
+
           Nb_new = Nb_new + molcfg%solver%rsp_eigenvecs
           ibx2 = Nb_new
        endif
     ENDIF
 
+    IF(molcfg%solver%Restartlineq)THEN
+     if (fileexists2) then
+        WRITE(molcfg%lupri,'(A,I5,A)')'Use ',nlineqvecs,&
+             & ' vectors from previous linear eq. from the scf_rsp_lineqvecs_ao.restart file.'
+      do i = 1,nlineqvecs
+         call mat_init(Bvec_tmp(Nb_new+i),ndim,ndim)
+      enddo
+      startNB = Nb_new+1
+      endNB   = Nb_new+nlineqvecs          
+      call read_lineq_vectors(nlineqvecs,Bvec_tmp(startNB:endNB))
+      Nb_new = Nb_new + nlineqvecs
+      ibx2 = Nb_new
+     endif
+    ENDIF
+    
 !
 ! orthogonalize and remove linear dependent vectors
 ! Nb_new is updated inside orthonormalize
@@ -618,7 +659,7 @@ contains
     logical                    :: fileexists,OnMaster
     integer                    :: j, lurestart
     integer(kind=long)         :: klong
-    real(realk)                :: eival
+    real(realk),pointer        :: eival(:)
     OnMaster = .TRUE.
     ndim = S%nrow
 
@@ -652,16 +693,10 @@ contains
        endif
        WRITE(molcfg%lupri,'(A,i5,A)')'Restart from ',molcfg%solver%rsp_restart_nexci, &
           & ' vectors from the scf_rsp_eigenvecs_ao.restart file.'
-       lurestart = -1
-       CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
-       rewind(lurestart)
-       do i = 1, molcfg%solver%rsp_restart_nexci
-          read(lurestart) klong, eival
-          call mat_read_from_disk(lurestart,Bvec_tmp(i),OnMaster)
-       enddo
-       print*,'REMOVE solutions to disk for restart molcfg%solver%rsp_restart_exci'
-       call LSCLOSE(lurestart,'DELETE') !Delete so it doesn't conflict with creation of
-    endif                               !new "scf_rsp_eigenvecs_ao.restart" after the calculation is done
+       call mem_alloc(eival,molcfg%solver%rsp_restart_nexci)
+       call read_excitation_energies_and_vectors(Bvec_tmp,eival,molcfg%solver%rsp_restart_nexci,delete=.TRUE.)
+       call mem_dealloc(eival)
+    endif
 !
 ! orthogonalize and remove linear dependent vectors
 ! Nb_new is updated inside orthonormalize
