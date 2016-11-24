@@ -3,6 +3,7 @@
 
 module f12ri_energycontraction_module
   use precision
+!  use lstiming
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_bcast,only: ls_mpibcast
@@ -2436,46 +2437,67 @@ subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    implicit none
    real(realk),intent(inout) :: E
    integer,intent(in) :: NBA,nocc,nvirt,NBA2
-   real(realk),intent(in) :: GalphaMPI(NBA2,nvirt,nocc),Galpha2MPI(NBA2,nvirt,nocc)
-   real(realk),intent(in) :: Galpha(NBA,nvirt,nocc),Galpha2(NBA,nvirt,nocc)
+   real(realk),intent(in) :: GalphaMPI(NBA2*nvirt*nocc)
+   real(realk),intent(in) :: Galpha2MPI(NBA2*nvirt*nocc)
+   real(realk),intent(in) :: Galpha(NBA*nvirt*nocc)
+   real(realk),intent(in) :: Galpha2(NBA*nvirt*nocc)
    real(realk),intent(in) :: EpsOcc(nocc),EpsVirt(nvirt)
    integer,intent(in)        :: noccpair
    integer,intent(in)        :: KVAL(3,noccpair)
    !local variables
-   integer :: A,B,J,I,ALPHA,IJ
-   real(realk) :: TMP,CtmpIAJB,CtmpIBJA,eps,T,T2
+   integer :: A,B,J,I,M,N,K,offsetI,offsetJ,ij,offsetI2,offsetJ2,K2
+   real(realk) :: TMP,TMPIJ,eps
+   real(realk),pointer :: Lij(:,:),Lji(:,:),Rij(:,:),Rji(:,:)
    TMP = 0.0E0_realk
-   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(A,B,J,I,IJ,ALPHA,&
-   !$OMP CtmpIAJB,CtmpIBJA,eps,T,T2) SHARED(NBA,nocc,nvirt,Galpha,Galpha2,&
-   !$OMP EpsOcc,EpsVirt,GalphaMPI,Galpha2MPI,NBA2,KVAL,noccpair) REDUCTION(+:TMP)
-   DO B=1,nvirt
-      DO ij=1,noccpair
-         I=KVAL(1,ij)
-         J=KVAL(2,ij)
+   M = nvirt
+   N = nvirt
+   K = NBA
+   K2 = NBA2
+   call mem_TurnONThread_Memory()
+   !$OMP PARALLEL DEFAULT(none) PRIVATE(A,B,J,I,IJ,TMPIJ,eps,Lij,&
+   !$OMP Lji,offsetI,offsetJ,Rij,Rji,offsetI2,offsetJ2) SHARED(noccpair,&
+   !$OMP kval,Galpha,Galpha2,GalphaMPI,Galpha2MPI,M,N,K,NBA,nvirt,EpsOcc,EpsVirt,&
+   !$OMP NBA2,K2) REDUCTION(+:TMP)
+   call init_threadmemvar()
+   call mem_alloc(Lij,nvirt,nvirt)
+   call mem_alloc(Lji,nvirt,nvirt)
+   call mem_alloc(Rij,nvirt,nvirt)
+   call mem_alloc(Rji,nvirt,nvirt)
+   !$OMP DO 
+   DO ij=1,noccpair
+      I=KVAL(1,ij)
+      J=KVAL(2,ij)
+      offsetI2 = 1+(I-1)*NBA2*nvirt
+      offsetJ2 = 1+(J-1)*NBA2*nvirt
+      offsetI = 1+(I-1)*NBA*nvirt
+      offsetJ = 1+(J-1)*NBA*nvirt
+      call dgemm('T','N',M,N,K2,1.0E0_realk,GalphaMPI(offsetI2),K2,&
+           & Galpha2MPI(offsetJ2),K2,0.0E0_realk,Lij,M)
+      call dgemm('T','N',M,N,K2,1.0E0_realk,GalphaMPI(offsetJ2),K2,&
+           & Galpha2MPI(offsetI2),K2,0.0E0_realk,Lji,M)
+      call dgemm('T','N',M,N,K,1.0E0_realk,Galpha(offsetI),K,&
+           & Galpha2(offsetJ),K,0.0E0_realk,Rij,M)
+      call dgemm('T','N',M,N,K,1.0E0_realk,Galpha(offsetJ),K,&
+           & Galpha2(offsetI),K,0.0E0_realk,Rji,M)
+      TMPIJ = 0.0E0_realk
+      DO B=1,nvirt
          DO A=1,nvirt
             eps = EpsOcc(I) + EpsOcc(J) - EpsVirt(A) - EpsVirt(B)
-            T = 0.0E0_realk
-            DO ALPHA=1,NBA2
-               T = T  + (GalphaMPI(ALPHA,A,I)*Galpha2MPI(ALPHA,B,J) & 
-                    & + GalphaMPI(ALPHA,B,J)*Galpha2MPI(ALPHA,A,I))
-            ENDDO
-            T2 = KVAL(3,ij)*T/eps
-            CtmpIAJB = 0.0E0_realk
-            DO ALPHA=1,NBA
-               CtmpIAJB = CtmpIAJB + Galpha(ALPHA,A,I)*Galpha2(ALPHA,B,J) &
-                    & + Galpha(ALPHA,B,J)*Galpha2(ALPHA,A,I)
-            ENDDO
-            CtmpIBJA = 0.0E0_realk
-            DO ALPHA=1,NBA
-               CtmpIBJA = CtmpIBJA + Galpha(ALPHA,A,J)*Galpha2(ALPHA,B,I) &
-                    & + Galpha(ALPHA,B,I)*Galpha2(ALPHA,A,J)
-            ENDDO
-            TMP=TMP+(7.0E0_realk*T2*CtmpIAJB + 1.0E0_realk*T2*CtmpIBJA)
+            TMPIJ=TMPIJ+(7.0E0_realk*(Lij(a,b)+Lji(b,a))*(Rij(a,b)+Rji(b,a))&
+                 & + 1.0E0_realk*(Lij(a,b)+Lji(b,a))*(Rij(b,a)+Rji(a,b)))/eps
          ENDDO
       ENDDO
+      TMP = TMP + KVAL(3,ij)*TMPIJ       
    ENDDO
-   !$OMP END PARALLEL DO
-   E = TMP/32.0E0_realk
+   !$OMP END DO
+   call mem_dealloc(Lij)
+   call mem_dealloc(Lji)
+   call mem_dealloc(Rij)
+   call mem_dealloc(Rji)
+   call collect_thread_memory()
+   !$OMP END PARALLEL
+   call mem_TurnOffThread_Memory()
+   E = TMP/32.0E0_realk   
  end subroutine F12RIUTIL_MP2F12_C3MPI
 
  subroutine F12RIUTIL_MP2F12_C3Serial(NBA,nocc,nvirt,Galpha,&
