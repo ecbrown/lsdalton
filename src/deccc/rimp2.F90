@@ -5419,8 +5419,8 @@ subroutine PerformAuxReduction(MyFragment)
             EalphaIndex(i) = i 
          enddo
          call real_inv_sort_with_tracking(Ealpha,EalphaIndex,nbasisAux)
-         
-         call FindnImportantAux(EalphaIndex,ABdecomp,nbasisAux,nImportantAux)
+
+         call FindnImportantAux(EalphaIndex,Ealpha,nbasisAux,nImportantAux)
 
          call mem_dealloc(Ealpha)
 
@@ -7511,13 +7511,12 @@ end subroutine ConstructEalphaAuxRed
 !> \brief Find important auxiliary functions
 !> \author Thomas Kjaergaard
 !> \date 2016
-subroutine FindnImportantAux(EalphaIndex,Ealphabeta,nbasisAux,nImportantAux)
+subroutine FindnImportantAux(EalphaIndex,Ealpha,nbasisAux,nImportantAux)
   implicit none
   integer,intent(in) :: nbasisAux
   integer,intent(inout) :: nImportantAux
   integer,intent(in) :: EalphaIndex(nbasisAux)
-  real(realk),intent(in) :: Ealphabeta(nbasisAux,nbasisAux)
-  !local variables
+  real(realk),intent(in) :: Ealpha(nbasisAux)
   integer :: j,i,k
   real(realk) :: E,DeltaE
   E = 0 
@@ -7526,13 +7525,10 @@ subroutine FindnImportantAux(EalphaIndex,Ealphabeta,nbasisAux,nImportantAux)
   !while the accumulated energy contribution are less then threshold
   !then remove auxiliary orbitals. 
   do i=nbasisAux,1,-1
-     DeltaE = Ealphabeta(EalphaIndex(i),EalphaIndex(i)) 
-     do k=1,nbasisAux-j-1
-        DeltaE = DeltaE + 2.0E0_realk*Ealphabeta(EalphaIndex(k),EalphaIndex(i)) 
-     enddo
+     DeltaE = Ealpha(i) 
 !     print*,'E=',E,' DeltaE=',DeltaE,' iterations=',i
 !     WRITE(DECinfo%output,*)'E=',E,' DeltaE=',DeltaE,' iterations=',i
-     IF(E.GT.DECinfo%AuxReductionThresh*DECinfo%FOT)THEN 
+     IF(E + DeltaE.GT.DECinfo%AuxReductionThresh*DECinfo%FOT)THEN 
         EXIT
      ENDIF
      j=j+1 !remove this orbital 
