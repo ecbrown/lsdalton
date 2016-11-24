@@ -3,7 +3,6 @@ bname=${bname/.bash/}
 ##########
 source /opt/intel/compilers_and_libraries_2017/linux/bin/compilervars.sh intel64
 source /opt/intel/compilers_and_libraries_2017/linux/mkl/bin/mklvars.sh intel64
-source /opt/intel/compilers_and_libraries_2017/linux/mpi/bin64/mpivars.sh
 export MATH_ROOT=$MKLROOT
 export CTEST_PROJECT_NAME=LSDALTON
 export DALTON_TMPDIR=SCRATCHDIRINTEL
