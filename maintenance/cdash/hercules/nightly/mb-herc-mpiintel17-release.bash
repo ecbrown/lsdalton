@@ -28,7 +28,8 @@ cd $wrk/$lib
 #
 if [ ! -d $wrk/$lib/$bname ]
 then
-    ./setup --mpi --omp -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DBUILDNAME="$bname" $bname
+
+    ./setup --mpi --omp -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DUSE_MPIF_H=ON -DBUILDNAME="$bname" $bname
 fi
 if [ ! -d $DALTON_TMPDIR ]
 then

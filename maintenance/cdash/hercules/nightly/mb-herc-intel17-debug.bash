@@ -5,7 +5,7 @@ source /opt/intel/compilers_and_libraries_2017.1.132/linux/bin/compilervars.sh i
 source /opt/intel/compilers_and_libraries_2017.1.132/linux/mkl/bin/mklvars.sh intel64
 export MATH_ROOT=$MKLROOT
 export CTEST_PROJECT_NAME=LSDALTON
-export DALTON_TMPDIR=SCRATCHDIRINTEL
+#export DALTON_TMPDIR=SCRATCHDIRINTEL
 export OMP_NUM_THREADS=2
 export DALTON_NUM_MPI_PROCS=1
 export CTEST_MAKE_NUM_PROCS=3
