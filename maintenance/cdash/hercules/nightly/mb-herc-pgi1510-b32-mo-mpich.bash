@@ -23,7 +23,8 @@ cd $wrk/$lib
 #
 if [ ! -d $wrk/$lib/$bname ]
 then
-   ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 --type=debug --check -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DENABLE_GEN1INT=OFF -DBUILDNAME="$bname" $bname
+    ./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 --type=debug --check --blas=builtin --lapack=builtin -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DENABLE_GEN1INT=OFF -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON -DBUILDNAME="$bname" $bname
+    #./setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --int64 --type=release -DENABLE_DEC=ON -DENABLE_TENSORS=ON -DENABLE_RSP=OFF -DENABLE_XCFUN=OFF -DENABLE_GEN1INT=OFF -DBUILDNAME="$bname" $bname
 fi
 if [ ! -d $DALTON_TMPDIR ]
 then
