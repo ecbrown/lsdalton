@@ -106,10 +106,10 @@ contains
     
     if (debug_level > 5) then
        write(luerr,*) 'Kinetic matrix'
-       call lts_print(tmat,luerr)
+       call lts_print(tmat,luerr,1)
        
        write(luerr,*) 'Vne matrix'
-       call lts_print(zmat,luerr)
+       call lts_print(zmat,luerr,1)
     endif
        
     !Returns the sum of the Z and T matrix with the cutoffs set as the max of the two
@@ -234,7 +234,7 @@ contains
     type(timings_type), intent(inout) :: timings
     type(lmatrixp)                    :: zmat
     real(realk), intent(in)           :: screening_thr
-	 logical, intent(in)  :: no_redundant
+    logical, intent(in)               :: no_redundant
 
     type(lattice_domains_type) :: dom_F, dom_nf
     integer                    :: l, indxl, m ,indxM
@@ -273,6 +273,9 @@ contains
 
        call mat_zero(zmat_tmp)
        loopm: do m = 1, dom_nf%nelms; indxM = dom_nf%indcs(m)
+          !debug
+          !if (abs(indxM) /= maxval(nfcutoffs)) cycle
+          !debug
           call wcopy_atompositions(molM, refcell)
           transM = wu_indxtolatvec(blat, indxM)
           call wtranslate_molecule(molM, transM)
