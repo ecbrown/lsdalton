@@ -2255,7 +2255,7 @@ Do SCF calculations for translation invariant systems using the Wannier - Rootha
 \ldots
 
 \begin{description}
-\item[\Key{AOCUTOFF}] \verb| | \newline
+\item[\Key{AO\_CUTOFF}] \verb| | \newline
   \verb|<NX NY NZ>| \newline
   Determines the domain $\mathcal D_{AO}$ as the number of layers of cells
   around the reference cell along the x, y and z direction. The molecular
@@ -2282,18 +2282,33 @@ Do SCF calculations for translation invariant systems using the Wannier - Rootha
   
   The defaulth value is set to $10^{-14}$.
   
-        
+\item[\Key{NO\_REDUNDANT}] \newline
+  Hermiticity is assumed and only the positive cells are computed.
+  By default all cells are computed
+  
 \item[\Key{DEBUG\_MODE}] \verb| | \newline
   \verb|N| \newline
-  Turns on debug mode, the higher the level, the more info will be printed in the
-  error output.
+  Different level of testing and printing for the Wannier code
+  \begin{itemize}
+    \item \verb|N < 0| No test are run, to be used with extreme caution
+    \item \verb|N = 0 [Default]| Sanity tests are run - No debug printing
+    \item \verb|N = 1| + print the MO coefficients after the L\"owdin
+      orthogonalisation
+    \item \verb|N = 2| + print the density and overlap matrices
+    \item \verb|N = 3| + print the MO coefficients before the L\"owdin
+      orthogonalisation
+    \item \verb|N = 4| + print intermediate steps in L\"owdin
+    \item \verb|N = 5| + print the Fock matrix and the orthogonalizing potential
+    \item \verb|N = 6| + print the Fock matrix components
+    \item \verb|N > 7| + print whatever still remains to be printed!
+  \end{itemize}
 
 \item[\Key{CONV\_STARTGUESS}] \verb| | \newline
   The PBC calculation starts from the converged molecular orbitals of the
   reference cell taken as a molecule
 
 \item[\Key{AO\_SHUKLA}] \verb| | \newline
-  Turns on the atomic-orbital formulation of Shukla's
+  (Default) Turns on the atomic-orbital formulation of Shukla's
   algorithm~\cite{Shukla1996} (default).
 
   Warning: The orthogonalizing potential is built on the occupied orbitals only.

@@ -90,38 +90,30 @@
   
   
      Who compiled             | erebolini
-     Host                     | stallo-2.local
-     System                   | Linux-2.6.32-431.23.3.el6.x86_64
+     Host                     | 1x-193-157-181-175.uio.no
+     System                   | Darwin-16.1.0
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /global/apps/pgi/linux86-64/14.4/bin/pgf90
-     Fortran compiler version | pgf90 14.4-0 64-bit target on x86-64 Linux -tp san
-                              | dybridge
-     C compiler               | /global/apps/pgi/linux86-64/14.4/bin/pgcc
-     C compiler version       | pgcc 14.4-0 64-bit target on x86-64 Linux -tp sand
-                              | ybridge
-     C++ compiler             | /global/apps/pgi/linux86-64/14.4/bin/pgc++
-     C++ compiler version     | unknown
-     BLAS                     | /global/apps/intel/2013.1/mkl/lib/intel64/libmkl_i
-                              | ntel_lp64.so;/global/apps/intel/2013.1/mkl/lib/int
-                              | el64/libmkl_sequential.so;/global/apps/intel/2013.
-                              | 1/mkl/lib/intel64/libmkl_core.so;/usr/lib64/libpth
-                              | read.so;/usr/lib64/libm.so
-     LAPACK                   | /global/apps/intel/2013.1/mkl/lib/intel64/libmkl_l
-                              | apack95_lp64.a;/global/apps/intel/2013.1/mkl/lib/i
-                              | ntel64/libmkl_intel_lp64.so
+     Fortran compiler         | /usr/local/bin/gfortran
+     Fortran compiler version | GNU Fortran (Homebrew gcc 6.2.0) 6.2.0
+     C compiler               | /Applications/Xcode.app/Contents/Developer/usr/bin
+                              | /gcc
+     C compiler version       | Apple LLVM version 8.0.0 (clang-800.0.42.1)
+     C++ compiler             | /Applications/Xcode.app/Contents/Developer/usr/bin
+                              | /g++
+     C++ compiler version     | Apple LLVM version 8.0.0 (clang-800.0.42.1)
+     BLAS                     | /usr/lib/libblas.dylib
+     LAPACK                   | /usr/lib/liblapack.dylib
      Static linking           | OFF
-     Last Git revision        | 5d53a7b8c4c952de0aea11e9d1f7a1676b64c2f8
-     Git branch               | master
-     Configuration time       | 2016-11-07 11:47:48.585965
+     Last Git revision        | e45304a971abc764d318f908dcc2254d987a0a9c
+     Git branch               | elisa/wannier_dggev
+     Configuration time       | 2016-11-29 09:17:42.566995
   
  
 
          Start simulation
-     Date and time (Linux)  : Mon Nov  7 12:46:04 2016
-     Host name              : stallo-1.local                          
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -201,20 +193,20 @@
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
- 
+
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
- 
+
     H1DIAG does not work well with only few saved microvectors for ARH...
     Resetting max. size of subspace in ARH linear equations to:       5
- 
+
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
- 
+
     Maximum size of Fock/density queue in averaging:   10
- 
+
     Convergence threshold for gradient        :   0.10E-03
     We perform the calculation in the standard input basis
      
@@ -223,18 +215,18 @@
     The Screening threshold used for Exchange              :  1.0000E-18
     The Screening threshold used for One-electron operators:  1.0000E-25
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
- 
+
         ** ORBITAL LOCALIZATION INFORMATION **
      Orbital localization using canonical molecular orbitals as starting guess 
      is requested. For more efficient orbital localization (particularly for large) 
      system, use options  .START/TRILEVEL and .LCM in *DENSOPT section.   
- 
- 
+
+
     End of configuration!
- 
- 
+
+
     Optimize first density for H1 operator
- 
+
     Preparing to do S^1/2 decomposition...
   
     Relative convergence threshold for solver:  1.00000000E-02
@@ -243,192 +235,164 @@
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
       1     -5.4827769575    0.00000000000    0.00      0.00000    0.00    6.768E-01 ###
-      2     -5.7097067920   -0.22692983449    0.00      0.00000    0.00    3.633E-02 ###
-      3     -5.7103200425   -0.00061325048    0.00      0.00000    0.00    3.633E-04 ###
-      4     -5.7103200886   -0.00000004616    0.00      0.00000    0.00    3.812E-05 ###
+      2     -5.7097067920   -0.22692983449    0.00      0.00000   -0.00    3.633E-02 ###
+      3     -5.7103200425   -0.00061325048    0.00      0.00000   -0.00    3.633E-04 ###
+      4     -5.7103200886   -0.00000004616    0.00      0.00000   -0.00    3.812E-05 ###
     SCF converged in      4 iterations
-    >>>  CPU Time used in SCF iterations is   0.02 seconds
-    >>> wall Time used in SCF iterations is   0.02 seconds
- 
+    >>>  CPU Time used in SCF iterations is   0.03 seconds
+    >>> wall Time used in SCF iterations is   0.03 seconds
+
     Total no. of matmuls in SCF optimization:        186
- 
+
     Number of occupied orbitals:       2
     Number of virtual orbitals:        8
- 
+
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
- 
- 
+
+
     Calculation of HOMO-LUMO gap
     ============================
- 
+
     Calculation of occupied orbital energies converged in     2 iterations!
- 
+
     Calculation of virtual orbital energies converged in     4 iterations!
- 
+
      E(LUMO):                         1.372991 au
     -E(HOMO):                        -0.912316 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     2.285307 au
- 
- 
+
+
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.22692983449    0.0000    0.0000    0.0000000
-      3   -0.00061325048    0.0000    0.0000    0.0000000
-      4   -0.00000004616    0.0000    0.0000    0.0000000
- 
+      2   -0.22692983449    0.0000   -0.0000    0.0000000
+      3   -0.00061325048    0.0000   -0.0000    0.0000000
+      4   -0.00000004616    0.0000   -0.0000    0.0000000
+
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1            -5.48277695748821258803      0.676846712255140D+00
-        2            -5.70970679197990094167      0.363289971227011D-01
-        3            -5.71032004246108115808      0.363306530550524D-03
-        4            -5.71032008862371931457      0.381213717167428D-04
- 
+        1            -5.48277695748820903532      0.676846712255147D+00
+        2            -5.70970679197989561260      0.363289971227014D-01
+        3            -5.71032004246107405265      0.363306530550287D-03
+        4            -5.71032008862371398550      0.381213717179810D-04
+
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
- 
- 
+
+
           Final HF energy:                        -5.710320088624
           Nuclear repulsion:                       0.705569611067
           Electronic energy:                      -6.415889699690
- 
+
  Calculating max(log(sqrt G0l)) ...
- >>>> Time consumption: maxgab                        ,  Walltime:     0.00
- ,  CPUtime:     0.01.
+ >>>> Time consumption: maxgab                        ,  Walltime:     0.01,  CPUtime:     0.01.
   ----- max(logsqrt(Gab)) - matrix calculated ----- 
- Cutoff threshold for layers =          -16
- Cutoff in layers (Lx, Ly, Lz) =            1            0            0
+ Cutoff threshold for layers =         -16
+ Cutoff in layers (Lx, Ly, Lz) =           1           0           0
  Calculating S - matrix...
- >>>> Time consumption: S mat                         ,  Walltime:     0.00
- ,  CPUtime:     0.00.
+ >>>> Time consumption: S mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
   ----- S - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
- Cutoff in layers (Lx, Ly, Lz) =            1            0            0
- *** Orthogonalisation of the molecular orbitals ***
+ Cutoff in layers (Lx, Ly, Lz) =           1           0           0
  Calculating T - matrix...
- >>>> Time consumption: T mat                         ,  Walltime:     0.00
- ,  CPUtime:     0.00.
+ >>>> Time consumption: T mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
   ----- T - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
- Cutoff in layers (Lx, Ly, Lz) =            1            0            0
+ Cutoff in layers (Lx, Ly, Lz) =           1           0           0
  Calculating near-field  nuclear - nuclear repulsion energy...
- >>>> Time consumption: Enuc                          ,  Walltime:     0.00
- ,  CPUtime:     0.00.
+ >>>> Time consumption: Enuc                          ,  Walltime:     0.00,  CPUtime:     0.00.
  Calculating T - matrix...
- >>>> Time consumption: T mat                         ,  Walltime:     0.00
- ,  CPUtime:     0.00.
+ >>>> Time consumption: T mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
   ----- T - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
- Cutoff in layers (Lx, Ly, Lz) =            1            0            0
+ Cutoff in layers (Lx, Ly, Lz) =           1           0           0
+ *** Lowdin orthogonalisation of the occupied starting guess MO coeff
+ *** Orthogonalisation of the molecular orbitals ***
  
   ===== Entering Wannier SCF Loop =====
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:    13.90
- ,  CPUtime:    13.90.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.21
- ,  CPUtime:     0.21.
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:    26.77,  CPUtime:    26.40.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.47,  CPUtime:     0.47.
  Orthogonalising potential added to the occupied orbitals only
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00
- ,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
  
- Kinetic Energy                    5.710429010861940     
- Electron-nucleus Interaction     -28.12867119758811     
- Electron-electron Interaction     9.380882210249107     
- Nucleus-nucleus Interaction       7.327097712887248     
+ Kinetic Energy                   5.7104290108619464     
+ Electron-nucleus Interaction    -28.128671197588123     
+ Electron-electron Interaction    9.3808822102491103     
+ Nucleus-nucleus Interaction      7.3270977128872481     
  
- HF energy E0                       -5.710262263589815     
+ HF energy E0                      -5.7102622635898186     
  
  
  ****************************************************************************
- * Iteration             1
+ * Iteration            1
  ****************************************************************************
  
- >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00
- ,  CPUtime:     0.00.
- >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.01
- ,  CPUtime:     0.01.
- *** Orthogonalisation of the molecular orbitals ***
+ >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.01,  CPUtime:     0.01.
  
  Occupied Eigenvalues:
- Epsilon 1 =  -0.91595196
- Epsilon 2 =  -0.91229203
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:    13.98
- ,  CPUtime:    13.98.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.29
- ,  CPUtime:     0.29.
+  Epsilon 1 =  -0.91595196
+  Epsilon 2 =  -0.91229203
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:    28.98,  CPUtime:    27.80.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.68,  CPUtime:     0.67.
  Orthogonalising potential added to the occupied orbitals only
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00
- ,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
  
- Kinetic Energy                    5.710377742637490     
- Electron-nucleus Interaction     -28.12862273149378     
- Electron-electron Interaction     9.380785103367941     
- Nucleus-nucleus Interaction       7.327097712887248     
+ Kinetic Energy                   5.7103777255983017     
+ Electron-nucleus Interaction    -28.128622714180569     
+ Electron-electron Interaction    9.3807850899735836     
+ Nucleus-nucleus Interaction      7.3270977128872481     
  
  
- Contribution from orthpot        1.7691304851160931E-018
+ Contribution from orthpot        2.0834799750655039E-009
  
- TESTING: lambda/2 * Tr(P0)          2.0600199770339095E-018
- TESTING: difference                 2.9088949191781636E-019
+ TESTING: lambda/2 * Tr(P0)          2.0834799812118037E-009
+ TESTING: difference                 6.1462997807165742E-018
  
- Lagrangian                       -5.710362172601098        Change in L   
-   -5.710362172601098     
- HF energy                        -5.710362172601098        Change in EHF 
-  -9.9909011282761639E-005
- 
- Max off-diagonal Fock matrix element   2.2666142075823024E-012
+ HF energy                       -5.7103621857214364        Change in EHF  -9.9922131617802279E-005
+ Lagrangian                      -5.7103621836379563        Change in L    -5.7103621836379563     
  
  ****************************************************************************
- * Iteration             2
+ * Iteration            2
  ****************************************************************************
  
- >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00
- ,  CPUtime:     0.00.
- >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.01
- ,  CPUtime:     0.01.
- *** Orthogonalisation of the molecular orbitals ***
+ >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.01,  CPUtime:     0.01.
  
  Occupied Eigenvalues:
- Epsilon 1 =  -0.91599864
- Epsilon 2 =  -0.91233875
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:    13.66
- ,  CPUtime:    13.66.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.29
- ,  CPUtime:     0.29.
+  Epsilon 1 =  -0.91599865
+  Epsilon 2 =  -0.91233876
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:    28.91,  CPUtime:    27.90.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.69,  CPUtime:     0.68.
  Orthogonalising potential added to the occupied orbitals only
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00
- ,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
  
- Kinetic Energy                    5.710413528978432     
- Electron-nucleus Interaction     -28.12866530966132     
- Electron-electron Interaction     9.380794139094577     
- Nucleus-nucleus Interaction       7.327097712887248     
+ Kinetic Energy                   5.7104135308833088     
+ Electron-nucleus Interaction    -28.128665311876766     
+ Electron-electron Interaction    9.3807941396134904     
+ Nucleus-nucleus Interaction      7.3270977128872481     
  
  
- Contribution from orthpot        1.5508108693738902E-017
+ Contribution from orthpot        6.2110962672351830E-013
  
- TESTING: lambda/2 * Tr(P0)          1.5501299599983774E-017
- TESTING: difference                -6.8090937551287266E-021
+ TESTING: lambda/2 * Tr(P0)          6.2111394909445566E-013
+ TESTING: difference                 4.3223709373588494E-018
  
- Lagrangian                       -5.710359928701056        Change in L   
-   2.2439000417762145E-006
- HF energy                        -5.710359928701056        Change in EHF 
-   2.2439000417762145E-006
- 
- Max off-diagonal Fock matrix element   1.0266675346318795E-013
+ HF energy                       -5.7103599284927213        Change in EHF   2.2572287150524062E-006
+ Lagrangian                      -5.7103599284921005        Change in L     2.2551458558339732E-006
  
  Wannier SCF Converged
-  Final HF energy   -5.710359928701056     
-  Final Lagrangian   -5.710359928701056     
-  Final orthpot contribution   1.5508108693738902E-017
- HF energy converged
- Lagrangian converged
+ Final PBC-HF energy  -5.7103599284927213     
+ Final Lagrangian     -5.7103599284921005     
+ Final orthpot contribution   6.2110962672351830E-013
  
   ===== Exiting Wannier SCF Loop =====
+ Construction of the complementary virtual space
  *** Orthogonalisation of the molecular orbitals ***
  *** Localisation
 
@@ -440,125 +404,119 @@ Power for occupied space, m=  1 (Boys localisation)
 Power for virtual space,  m=  1 (Boys localisation)
 ********** Localisation of occupied Wannier orbitals **********
  Initial occupied orbitals:
-  1 Spread=     3.03047396 Center=     2.83458920     0.00000000     0.00000000
-  2 Spread=     3.03512274 Center=     2.83458920     0.00000000     0.00000000
-  %LOC% False minimum detected. Gradient norm =   5.04E-09
-  %LOC% Norm after random rotation =   1.29E+00
-  %LOC%   1 sigma_2 =  3.03 mu =  0.0E+00 grd =  6.4E-01 it =  1 TR =  0.50 step = 0.00
-  %LOC%   2 sigma_2 =  2.39 mu = -1.3E+02 grd =  2.3E+01 it =  2 TR =  0.50 step = 0.00
-  %LOC%   3 sigma_2 =  1.15 mu = -1.1E+02 grd =  6.4E+00 it =  2 TR =  0.50 step = 0.00
-  %LOC%   4 sigma_2 =  1.08 mu =  0.0E+00 grd =  1.8E-01 it =  2 TR =  0.50 step = 0.00
-  %LOC%   5 sigma_2 =  1.08 mu =  0.0E+00 grd =  3.8E-06 it =  2 TR =  0.50 step = 0.00
+  1 Spread=     3.03047396 Center=     2.83458919     0.00000000     0.00000000
+  2 Spread=     3.03512274 Center=     2.83458921     0.00000000    -0.00000000
+  %LOC%   1 sigma_2 =  3.04 mu =  0.0E+00 grd =  2.1E-07 it =  1 TR =  0.50 step = 0.00
+  %LOC%   2 sigma_2 =  2.41 mu = -1.3E+02 grd =  2.2E+01 it =  2 TR =  0.50 step = 0.00
+  %LOC%   3 sigma_2 =  1.17 mu = -1.1E+02 grd =  7.0E+00 it =  2 TR =  0.50 step = 0.00
+  %LOC%   4 sigma_2 =  1.08 mu =  0.0E+00 grd =  2.4E-01 it =  2 TR =  0.50 step = 0.00
+  %LOC%   5 sigma_2 =  1.08 mu =  0.0E+00 grd =  9.1E-06 it =  2 TR =  0.50 step = 0.00
   %LOC%  ********* Orbital localization converged ************
     >>>  CPU Time used in Orbital Localization is   0.00 seconds
     >>> wall Time used in Orbital Localization is   0.00 seconds
  Final occupied orbitals:
-  1 Spread=     1.07842173 Center=     0.00000320     0.00000000     0.00000000
+  1 Spread=     1.07842173 Center=     0.00000320    -0.00000000    -0.00000000
   2 Spread=     1.07842173 Center=     5.66917520     0.00000000     0.00000000
- >>>> Time consumption: Localization: occupied        ,  Walltime:     0.10
- ,  CPUtime:     0.10.
+ >>>> Time consumption: Localization: occupied        ,  Walltime:     0.12,  CPUtime:     0.11.
 ********** Localisation of virtual Wannier orbitals **********
  Initial virtual orbitals:
-  1 Spread=     3.00254693 Center=     2.83458940     0.00000000     0.00000000
-  2 Spread=     3.00254693 Center=     2.83458931     0.00000000     0.00000000
-  3 Spread=     3.00254694 Center=     2.83458896     0.00000000     0.00000000
-  4 Spread=     3.00254694 Center=     2.83458914     0.00000000     0.00000000
-  5 Spread=     3.00309458 Center=     2.83458917     0.00000000     0.00000000
-  6 Spread=     3.00200998 Center=     2.83458923     0.00000000     0.00000000
-  7 Spread=     3.24698893 Center=     2.83458920     0.00000000     0.00000000
-  8 Spread=     3.27942693 Center=     2.83458920     0.00000000     0.00000000
-  %LOC%   1 sigma_2 =  3.28 mu =  0.0E+00 grd =  9.6E-07 it =  1 TR =  0.50 step = 0.00
-  %LOC%   2 sigma_2 =  3.00 mu = -1.3E+02 grd =  6.8E+00 it =  8 TR =  0.50 step = 0.00
-  %LOC%   3 sigma_2 =  3.00 mu = -1.8E+02 grd =  7.3E+00 it =  6 TR =  0.50 step = 0.00
-  %LOC%   4 sigma_2 =  2.85 mu = -1.3E+02 grd =  6.3E+00 it =  7 TR =  0.50 step = 0.00
-  %LOC%   5 sigma_2 =  2.16 mu = -1.8E+02 grd =  8.3E+00 it =  5 TR =  0.50 step = 0.00
-  %LOC%   6 sigma_2 =  1.63 mu = -1.2E+02 grd =  4.0E+00 it =  3 TR =  0.50 step = 0.00
-  %LOC%   7 sigma_2 =  1.62 mu =  0.0E+00 grd =  3.7E-01 it =  3 TR =  0.50 step = 0.00
-  %LOC%   8 sigma_2 =  1.62 mu =  0.0E+00 grd =  2.6E-04 it =  3 TR =  0.50 step = 0.00
-  %LOC%   9 sigma_2 =  1.59 mu = -3.6E-01 grd =  1.9E-02 it =  6 TR =  0.50 step = 0.00
-  %LOC%  10 sigma_2 =  1.49 mu = -4.9E-01 grd =  2.0E-02 it =  4 TR =  0.50 step = 0.00
-  %LOC%  11 sigma_2 =  1.35 mu = -1.7E-01 grd =  3.1E-03 it =  4 TR =  0.50 step = 0.00
-  %LOC%  12 sigma_2 =  1.33 mu =  0.0E+00 grd =  2.2E-05 it =  3 TR =  0.50 step = 0.00
+  1 Spread=     3.00254693 Center=     2.83458952    -0.00000000    -0.00000000
+  2 Spread=     3.00254693 Center=     2.83458972     0.00000000    -0.00000000
+  3 Spread=     3.00254694 Center=     2.83458903    -0.00000000     0.00000000
+  4 Spread=     3.00254694 Center=     2.83458853     0.00000000     0.00000000
+  5 Spread=     3.00309458 Center=     2.83458922     0.00000000     0.00000000
+  6 Spread=     3.00200998 Center=     2.83458918    -0.00000000    -0.00000000
+  7 Spread=     3.24698893 Center=     2.83458920    -0.00000000     0.00000000
+  8 Spread=     3.27942693 Center=     2.83458920     0.00000000    -0.00000000
+  %LOC%   1 sigma_2 =  3.28 mu =  0.0E+00 grd =  2.6E-06 it =  1 TR =  0.50 step = 0.00
+  %LOC%   2 sigma_2 =  3.00 mu = -1.3E+02 grd =  6.8E+00 it =  9 TR =  0.50 step = 0.00
+  %LOC%   3 sigma_2 =  3.00 mu = -1.8E+02 grd =  7.3E+00 it =  7 TR =  0.50 step = 0.00
+  %LOC%   4 sigma_2 =  2.79 mu = -1.3E+02 grd =  7.0E+00 it =  7 TR =  0.50 step = 0.00
+  %LOC%   5 sigma_2 =  2.04 mu = -1.8E+02 grd =  8.2E+00 it =  5 TR =  0.50 step = 0.00
+  %LOC%   6 sigma_2 =  1.63 mu = -1.0E+02 grd =  3.1E+00 it =  3 TR =  0.50 step = 0.00
+  %LOC%   7 sigma_2 =  1.62 mu =  0.0E+00 grd =  1.5E-01 it =  3 TR =  0.50 step = 0.00
+  %LOC%   8 sigma_2 =  1.62 mu =  0.0E+00 grd =  4.2E-05 it =  3 TR =  0.50 step = 0.00
   %LOC%  ********* Orbital localization converged ************
     >>>  CPU Time used in Orbital Localization is   0.01 seconds
-    >>> wall Time used in Orbital Localization is   0.01 seconds
+    >>> wall Time used in Orbital Localization is   0.00 seconds
  Final virtual orbitals:
-  1 Spread=     0.99014754 Center=     5.66917840     0.00000000     0.00000000
-  2 Spread=     0.99014754 Center=     5.66917840     0.00000000     0.00000000
-  3 Spread=     0.99014754 Center=     0.00000000     0.00000000     0.00000000
+  1 Spread=     0.99014754 Center=     5.66917840    -0.00000000    -0.00000000
+  2 Spread=     0.99014754 Center=     5.66917840     0.00000000    -0.00000000
+  3 Spread=     0.99014754 Center=     0.00000000    -0.00000000     0.00000000
   4 Spread=     0.99014754 Center=     0.00000000     0.00000000     0.00000000
-  5 Spread=     1.33243424 Center=    -0.14906527     0.00000000     0.00000000
-  6 Spread=     1.33238886 Center=     5.52011457     0.00000000     0.00000000
-  7 Spread=     1.33209911 Center=     0.14906383     0.00000000     0.00000000
-  8 Spread=     1.33214446 Center=     5.81824367     0.00000000     0.00000000
- >>>> Time consumption: Localization: virtual         ,  Walltime:     0.10
- ,  CPUtime:     0.10.
+  5 Spread=     0.99016405 Center=     5.66929578    -0.00000000     0.00000000
+  6 Spread=     0.99016399 Center=     0.00011133    -0.00000000    -0.00000000
+  7 Spread=     1.61675128 Center=     5.66906246     0.00000000     0.00000000
+  8 Spread=     1.61675125 Center=    -0.00011277    -0.00000000    -0.00000000
+ >>>> Time consumption: Localization: virtual         ,  Walltime:     0.12,  CPUtime:     0.12.
  *** End localisation
- 
+
  ===============================================================================================
             TIMINGS:                   Wannier SCF
  ===============================================================================================
       Task                                   Walltime           Cputime        Times called
  -----------------------------------------------------------------------------------------------
- >>> maxgab                                      0.00              0.01           1
+ >>> maxgab                                      0.01              0.01           1
  >>> S mat                                       0.00              0.00           1
  >>> T mat                                       0.00              0.00           2
  >>> Enuc                                        0.00              0.00           1
- >>> Fock - nearfield J                         41.54             41.54           3
- >>> Fock - HFX                                  0.79              0.79           3
+ >>> Fock - nearfield J                         84.67             82.10           3
+ >>> Fock - HFX                                  1.84              1.82           3
  >>> SCFLOOP orthpot                             0.01              0.01           3
  >>> SCFLOOP - P0, S, F to full                  0.00              0.00           2
  >>> SCFLOOP - Diag F                            0.02              0.02           2
- >>> Localization: occupied                      0.10              0.10           1
- >>> Localization: virtual                       0.10              0.10           1
+ >>> SCFLOOP - Occ MO                            0.00              0.00           4
+ >>> Localization: occupied                      0.12              0.11           1
+ >>> Localization: virtual                       0.12              0.12           1
  ===============================================================================================
  ===============================================================================================
- 
- 
+
+
  ===============================================================================================
             TIMINGS:                   Wannier SCF
  ===============================================================================================
       Task                                   Walltime           Cputime        Times called
  -----------------------------------------------------------------------------------------------
- >>> maxgab                                      0.00              0.01           1
+ >>> maxgab                                      0.01              0.01           1
  >>> S mat                                       0.00              0.00           1
  >>> T mat                                       0.00              0.00           2
  >>> Enuc                                        0.00              0.00           1
- >>> Fock - nearfield J                         41.54             41.54           3
- >>> Fock - HFX                                  0.79              0.79           3
+ >>> Fock - nearfield J                         84.67             82.10           3
+ >>> Fock - HFX                                  1.84              1.82           3
  >>> SCFLOOP orthpot                             0.01              0.01           3
  >>> SCFLOOP - P0, S, F to full                  0.00              0.00           2
  >>> SCFLOOP - Diag F                            0.02              0.02           2
- >>> Localization: occupied                      0.10              0.10           1
- >>> Localization: virtual                       0.10              0.10           1
+ >>> SCFLOOP - Occ MO                            0.00              0.00           4
+ >>> Localization: occupied                      0.12              0.11           1
+ >>> Localization: virtual                       0.12              0.12           1
  ===============================================================================================
  ===============================================================================================
- 
+
       %LOC%
       %LOC% Localized orbitals written to lcm_orbitals.u
       %LOC%
-    Total no. of matmuls used:                    136557
+    Total no. of matmuls used:                    348277
     Total no. of Fock/KS matrix evaluations:           4
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          1.639 MB
-      Max allocated memory, type(matrix)                   1.519 MB
-      Max allocated memory, real(realk)                    1.040 MB
-      Max allocated memory, complex(complexk)             10.432 kB
+      Max allocated memory, TOTAL                          3.430 MB
+      Max allocated memory, type(matrix)                   2.656 MB
+      Max allocated memory, real(realk)                    1.786 MB
+      Max allocated memory, complex(complexk)             15.552 kB
       Max allocated memory, integer                       16.724 kB
-      Max allocated memory, logical                        3.088 kB
+      Max allocated memory, logical                        3.492 kB
       Max allocated memory, character                      1.856 kB
       Max allocated memory, AOBATCH                       19.456 kB
       Max allocated memory, ODBATCH                        2.816 kB
-      Max allocated memory, LSAOTENSOR                     6.272 kB
-      Max allocated memory, SLSAOTENSOR                    1.888 kB
-      Max allocated memory, ATOMTYPEITEM                 110.264 kB
-      Max allocated memory, ATOMITEM                       2.560 kB
-      Max allocated memory, LSMATRIX                       5.320 kB
-      Max allocated memory, OverlapT                     108.832 kB
+      Max allocated memory, LSAOTENSOR                     2.432 kB
+      Max allocated memory, SLSAOTENSOR                    0.736 kB
+      Max allocated memory, ATOMTYPEITEM                  38.264 kB
+      Max allocated memory, ATOMITEM                       2.640 kB
+      Max allocated memory, LSMATRIX                       1.960 kB
+      Max allocated memory, OverlapT                      43.168 kB
       Max allocated memory, integrand                    114.688 kB
       Max allocated memory, integralitem                 204.800 kB
       Max allocated memory, IntWork                       22.568 kB
@@ -566,12 +524,10 @@ Power for virtual space,  m=  1 (Boys localisation)
       Max allocated memory, ODitem                         2.048 kB
       Max allocated memory, LStensor                       8.561 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
+
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  44.42 seconds
-    >>> wall Time used in LSDALTON is  44.42 seconds
+    >>>  CPU Time used in LSDALTON is  1 minute  27 seconds
+    >>> wall Time used in LSDALTON is  1 minute  30 seconds
 
     End simulation
-     Date and time (Linux)  : Mon Nov  7 12:46:49 2016
-     Host name              : stallo-1.local                          

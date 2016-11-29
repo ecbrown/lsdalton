@@ -122,7 +122,7 @@ CONTAINS
     implicit none
     
     type(RedSpaceItem)    :: CFG
-    type(Matrix), target  :: CMO
+    type(Matrix), intent(inout)  :: CMO
     integer               :: lupri
     integer, intent(in)   :: m
     integer               :: nMO

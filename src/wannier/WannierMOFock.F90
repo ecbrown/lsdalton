@@ -76,15 +76,14 @@ module wannier_fockMO
 
   implicit none
   private
-  public :: w_calc_fock_mo_l, w_calc_fock_mo, w_calc_orthpot_mo, w_get_maxODF, w_calc_fock_shukla
+  public :: w_calc_mo_l, w_calc_fock_mo, w_calc_orthpot_mo, w_get_maxODF, w_calc_AO2MO_shukla
   
 contains
 
-  subroutine w_calc_fock_shukla(fockMO,lambda,fockmat,mos,wconf,nocc,lupri,luerr)
+  subroutine w_calc_AO2MO_shukla(fockMO, fockmat, mos, wconf, lupri, luerr)
     type(lmatrixp), intent(inout)       :: fockmat, mos, fockMO
-    real(realk),intent(in)              :: lambda
     type(wannier_config), intent(inout) :: wconf
-    integer, intent(in)                 :: nocc, lupri, luerr
+    integer, intent(in)                 :: lupri, luerr
 
     type(lattice_domains_type)  :: dom
     integer                     :: l, indx_l
@@ -95,29 +94,29 @@ contains
     call ltdom_getdomain(dom, 2*mos%cutoffs, incl_redundant=.true.)
 
     call lts_zero(fockMO)
-    !Transform F_mu,nu^L to F_p,q^L with L in ao cutoff
+    !Transform F_mu,nu^L to F_p,q^L with L in 2ao cutoff
     loopl: do l=1, dom%nelms
        indx_l = dom%indcs(l)
        call lts_mat_init(fockMO, indx_l)
        FMO_0L_ptr => lts_get(fockMO, indx_l)
-       call w_calc_fock_mo_l(FMO_0L_ptr, indx_l, dom, fockmat, mos, nocc, wconf, lupri, luerr)
+       call w_calc_mo_l(FMO_0L_ptr, indx_l, dom, fockmat, mos, wconf, lupri, luerr)
     enddo loopl
     
     !Free domain d0
     call ltdom_free(dom)
 
-  end subroutine w_calc_fock_shukla
+  end subroutine w_calc_AO2MO_shukla
     
-  !> @brief Compute the MO fock matrix in cell L
+  !> @brief Compute the MO fock/overlap matrix in cell L
   !> @author Elisa Rebolini
   !> @date August 2016
   !> @param 
-  subroutine w_calc_fock_mo_l(FMO_L,indx_l,dom,fockmat,cmo,nocc, wconf,lupri,luerr)
+  subroutine w_calc_mo_l(FMO_L, indx_l, dom, fockmat, cmo, wconf,lupri,luerr)
     type(lmatrixp), intent(in)                 :: fockmat, cmo
     type(matrix), intent(inout)                :: FMO_L
     type(lattice_domains_type), intent(in)     :: dom
     type(wannier_config), intent(inout)        :: wconf
-    integer, intent(in)                        :: indx_l, lupri, luerr, nocc
+    integer, intent(in)                        :: indx_l, lupri, luerr
 
     type(matrix) :: C_M0, C_N0, FAO_NLM, tmp
     integer      :: nbas,norb,i,j,ij
@@ -162,20 +161,7 @@ contains
     call mat_free(FAO_NLM)
     call mat_free(tmp)
 
-!!$    !Set up the strength of the orthogonalising potential
-!!$    !which in MO space is given by P_ij^L = delta_ij delta_0L
-!!$    !where i and j run on the OCCUPIED orbitals only
-!!$    if ((wconf%scf_shukla).and.(indx_l /= 0)) then
-!!$       lambda = wconf%orthpot_strength
-!!$       do i=1,nocc
-!!$          do j=1,nocc
-!!$             ij = (j-1)*norb + i
-!!$             FMO_L%elms(ij) = FMO_L%elms(ij) + lambda
-!!$          enddo
-!!$       enddo
-!!$    endif
-        
-  end subroutine w_calc_fock_mo_l
+  end subroutine w_calc_mo_l
 
     subroutine w_calc_fock_mo(blat, f_mat, cmo, FMO)
     type(bravais_lattice), intent(in) :: blat

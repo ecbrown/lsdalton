@@ -48,22 +48,18 @@ module wannier_complex_utils
   private
   complex(complexk), parameter :: c1 = cmplx(1.0), c0 = cmplx(0.0)
   public :: wannier_zheev, &
-            wannier_similarity_transform, &
-            wannier_array_to_mat, &
-            wannier_mat_to_array, &
-            wannier_get_unitary, &
-            wannier_invert, &
-            wannier_invert_svd,&
-            wannier_sqrtinvert_svd,&
-            wannier_invert_test, &
-            bloch_transform, &
-            bloch_transform_mos, &
-            wannier_transform, &
-            bloch_arrays, &
-            wannier_complex_print, &
-            wannier_sqrt, &
-            wannier_transform_mos, &
-            ba_print
+       wannier_dggev, &
+       wannier_invert, &
+       wannier_invert_svd,&
+       bloch_transform, &
+       bloch_transform_mos, &
+       wannier_transform, &
+       bloch_arrays, &
+       wannier_complex_print, &
+       wannier_sqrt, &
+       !wannier_sqrt_zgeev, &
+       wannier_transform_mos, &
+       ba_print, sort_virt, sort_eigenvalue
  
   type :: bloch_arrays
     complex(complexk), pointer, dimension(:,:) :: bloch_array
@@ -85,12 +81,12 @@ contains
   end subroutine ba_print
   
   !> @brief Find the inverse of a complex array
-  subroutine wannier_invert(u_array, u_array_inverted,  nbast, debug)
+  subroutine wannier_invert(u_array, u_array_inverted,  nbast, wconf)
 
     complex(complexk), intent(in)    :: u_array(nbast,nbast)
     complex(complexk), intent(inout) :: u_array_inverted(nbast,nbast)
     integer, intent(in)              :: nbast
-    logical, intent(in)              :: debug
+    type(wannier_config), intent(in) :: wconf
     
     complex(complexk), pointer, dimension(:,:) :: a,tmp
     complex(complexk), pointer, dimension(:)   :: work
@@ -105,17 +101,16 @@ contains
     a(:,:) = u_array(:,:)
     
     call zgetrf(nbast, nbast, a, nbast, ipiv, info)
- !   write (*,*) ''
- !   do i=1,nbast
- !      write(*,*) a(i,:)
- !   enddo
+    if (info /= 0) then
+       write (*,*) 'in wannier_invert zgetrf exited with info =',info
+       call lsquit('wannier_invert',-1)
+    endif
+ 
     call zgetri(nbast, a, nbast, ipiv, work, nbast, info)
- !   write (*,*) ''
- !   write (*,*) 'info',info
- !   do i=1,nbast
- !      write(*,*) a(i,:)
- !   enddo
-    
+    if (info /= 0) then
+       write (*,*) 'in wannier_invert zgetri exited with info =',info
+       call lsquit('wannier_invert',-1)
+    endif
     
     u_array_inverted = a
    
@@ -123,17 +118,15 @@ contains
     call mem_dealloc(work)
     call mem_dealloc(ipiv)
         
-    if (debug) then
+    if (wconf%debug_level >= 0) then
        call mem_alloc(tmp,nbast,nbast)
        tmp(:,:) = 0.0_complexk
        call zgemm('n','n',nbast,nbast,nbast, c1, u_array, nbast, u_array_inverted, nbast, &
             & c0, tmp, nbast)
 
        trace = c0
-       !write (*,*) 'S * S^-1'
        do i = 1, nbast
           trace = trace + tmp(i,i)
-          !write (*,*) tmp(i,:)
        enddo
        if (abs(real(trace) - nbast) > 1d-12) then
           call lsquit('S * S^-1 /= Id', -1)
@@ -145,18 +138,26 @@ contains
   end subroutine wannier_invert
 
   !> @brief Find the inverse of a rank-deficient complex array
-  subroutine wannier_invert_svd(u_array, u_array_inverted,  nbast, debug)
+  !> @author Elisa Rebolini
+  !> @author Sept 2016
+  !> @param u_array complexk array of size nbast x nbast to be inverted U
+  !> @paramu_array_inverted inverted matrix U^{-1} as a 2d complexk array
+  !> @param nbast size of the matrices
+  !> @param wconf Wannier configuration settings
+  !> @param lupri
+  !> @pqrqm luerr
+  subroutine wannier_invert_svd(u_array, u_array_inverted,  nbast, wconf, lupri, luerr)
 
     complex(complexk), intent(in)    :: u_array(nbast,nbast)
     complex(complexk), intent(inout) :: u_array_inverted(nbast,nbast)
-    integer, intent(in)              :: nbast
-    logical, intent(in)              :: debug
+    integer, intent(in)              :: nbast, lupri, luerr
+    type(wannier_config), intent(in) :: wconf
 
     real(realk),pointer                        :: s(:),rwork(:)
     complex(complexk), pointer, dimension(:,:) :: a,tmp,u,vt,s2d
     complex(complexk), pointer, dimension(:)   :: work
     integer                                    :: i, j, info
-    real(realk),parameter :: thr = 1e-5_realk
+    real(realk),parameter :: thr = 1e-6_realk
     
     call mem_alloc(a,nbast,nbast)
     call mem_alloc(s,nbast)
@@ -166,7 +167,6 @@ contains
     call mem_alloc(rwork,5*nbast)
     call mem_alloc(s2d,nbast,nbast)
     call mem_alloc(tmp,nbast,nbast)
-
     
     a(:,:) = u_array(:,:)
     u(:,:) = c0
@@ -175,12 +175,13 @@ contains
     s2d(:,:) = c0
 
     call zgesvd('A','A',nbast,nbast,a,nbast,s,u,nbast,vt,nbast,work,3*nbast,rwork,info)
-!    write(*,*) ''
-!    write(*,*) 'SVD Overlap',s
-    
+
+    if (wconf%debug_level >= 4) then
+       write (luerr,*) 'SVD S(k)',s
+    endif
     do i = 1,nbast
        if (s(i) < thr) then
-          write (*,*) 'Overlap critically small',s(i)
+          write (*,*) 'Overlap critically small',s(i),'Not considered for the inverse'
        else
           s2d(i,i) = 1/s(i)
        endif
@@ -189,9 +190,9 @@ contains
     tmp(:,:) = 0.0_complexk
     call zgemm('c','n',nbast,nbast,nbast,c1,vt,nbast,s2d,nbast,c0,tmp,nbast)
     call zgemm('n','c',nbast,nbast,nbast,c1,tmp,nbast,u,nbast,c0,u_array_inverted,nbast)
-    
-!    write(*,*) 'S^-1 SVD',u_array_inverted
-    
+
+    !call zgemm('n','n',nbast,nbast,nbast,c1,u_array,nbast,u_array_inverted,nbast,c0,tmp,nbast)
+    !write (*,*) tmp
     
     call mem_dealloc(a)
     call mem_dealloc(s)
@@ -204,90 +205,6 @@ contains
             
   end subroutine wannier_invert_svd
 
-   !> @brief Find the inverse of a rank-deficient complex array
-  subroutine wannier_sqrtinvert_svd(u_array, u_array_inverted,  nbast, debug)
-
-    complex(complexk), intent(in)    :: u_array(nbast,nbast)
-    complex(complexk), intent(inout) :: u_array_inverted(nbast,nbast)
-    integer, intent(in)              :: nbast
-    logical, intent(in)              :: debug
-
-    real(realk),pointer                        :: s(:),rwork(:)
-    complex(complexk), pointer, dimension(:,:) :: a,tmp,u,vt,s2d
-    complex(complexk), pointer, dimension(:)   :: work
-    integer                                    :: i, j, info
-    real(realk),parameter :: thr = 1e-5_realk
-    
-    call mem_alloc(a,nbast,nbast)
-    call mem_alloc(s,nbast)
-    call mem_alloc(u,nbast,nbast)
-    call mem_alloc(vt,nbast,nbast)
-    call mem_alloc(work,3*nbast)
-    call mem_alloc(rwork,5*nbast)
-    call mem_alloc(s2d,nbast,nbast)
-    call mem_alloc(tmp,nbast,nbast)
-
-    
-    a(:,:) = u_array(:,:)
-    u(:,:) = c0
-    vt(:,:) = c0
-    s(:) = 0.0_realk
-    s2d(:,:) = c0
-
-    call zgesvd('A','A',nbast,nbast,a,nbast,s,u,nbast,vt,nbast,work,3*nbast,rwork,info)
-    !write(*,*) ''
-    !write(*,*) 'SVD Overlap',s
-    
-    do i = 1,nbast
-       if (s(i) < thr) then
-          write (*,*) 'Overlap critically small',s(i)
-       else
-          s2d(i,i) = 1.0_realk / (sqrt(s(i)))
-       endif
-    enddo
-
-    tmp(:,:) = 0.0_complexk
-    call zgemm('c','n',nbast,nbast,nbast,c1,vt,nbast,s2d,nbast,c0,tmp,nbast)
-    call zgemm('n','c',nbast,nbast,nbast,c1,tmp,nbast,u,nbast,c0,u_array_inverted,nbast)
-    
-!    write(*,*) 'S^-1 SVD',u_array_inverted
-    
-    
-    call mem_dealloc(a)
-    call mem_dealloc(s)
-    call mem_dealloc(u)
-    call mem_dealloc(vt)
-    call mem_dealloc(work)
-    call mem_dealloc(rwork)
-    call mem_dealloc(s2d)
-    call mem_dealloc(tmp)
-            
-  end subroutine wannier_sqrtinvert_svd
-
-
-  
-  !> @brief Perform a unitary transformation V' = U^-1 V U
-  subroutine wannier_similarity_transform(vtilde_array, u_array, v_array)
-    complex(complexk), intent(inout) :: vtilde_array(:,:)
-    
-    complex(complexk), intent(in) :: u_array(:,:), v_array(:,:)
-
-    !vtilde_array = u_array
-  end subroutine wannier_similarity_transform
-
-  subroutine wannier_mat_to_array(data_mat, data_array)
-    complex(complexk), intent(inout) :: data_mat(:,:), data_array(:,:)
-  end subroutine wannier_mat_to_array
-
-  subroutine wannier_get_unitary()
-  end subroutine wannier_get_unitary
-
-
-!> @brief Array to LSDalton mat converter
-  subroutine wannier_array_to_mat(data_array, data_mat)
-    complex(complexk), intent(inout) :: data_array(:,:), data_mat(:,:)
-    
-  end subroutine wannier_array_to_mat
 
 !> @brief Wrappper for Lapack hermitean eigenvalue solver (zheev) for complex arrays
 !> @author Audun Skau Hansen
@@ -518,11 +435,11 @@ contains
        ptr => lts_get(mos_w, -indx_M)
        call mat_copy(1.0_realk,tmp_real,ptr)
        
-       !write(*,*) 'MOS W-space',indx_m
-       !do i=1,nbast
-       !   write(*,*) tmp(i,:)
-       !enddo
-       !write(*,*) ''
+!       write(*,*) 'MOS W-space',indx_m
+!       do i=1,nbast
+!          write(*,*) tmp(i,:)
+!       enddo
+!       write(*,*) ''
     enddo loop_m
 
     !Deallocation of the intermediate matrices
@@ -585,7 +502,7 @@ contains
        !Compute and accumulate the real and imaginary part of the Bloch matrix
        call mat_daxpy(expon_kr_imag, mat_L, bloch_i)
        call mat_daxpy(expon_kr_real, mat_L, bloch_r)
-       
+             
     enddo
 
     !combine the real and imaginary parts
@@ -662,23 +579,8 @@ contains
     call mat_free(mat_L)
 
   end subroutine bloch_transform
+
   
-!> @brief Manual test of complex array inversion, to be removed later on
-  subroutine wannier_invert_test()
-      complex(complexk) :: mat_a(2,2), mat_ai(2,2)
-
-      mat_a(1,1) = cmplx(0.5, 0.5)
-      mat_a(2,1) = cmplx(0.0, 0.7)
-      mat_a(1,2) = cmplx(1.0, 1.1)
-      mat_a(2,2) = cmplx(0.5,-0.4)
-
-
-      call wannier_invert(mat_a, mat_ai, 2, .true.)
-
-      !write(*,*) mat_ai
-
-  end subroutine wannier_invert_test
-
 !> @brief Print complex array properly
   subroutine wannier_complex_print(zarray, nbast)
     integer, intent(in) :: nbast
@@ -700,8 +602,8 @@ contains
   !> @param sqrt_mat Square root of mat
   !> @param nbast Number of basis functions
   !> @param wconf Wannier configuration settigs
-  subroutine wannier_sqrt(mat,sqrt_mat,nbast,wconf)
-    integer, intent(in)                 :: nbast
+  subroutine wannier_sqrt(mat,sqrt_mat,nbast,wconf,lupri,luerr)
+    integer, intent(in)                 :: nbast,lupri,luerr
     complex(complexk), intent(inout)    :: mat(nbast,nbast),sqrt_mat(nbast,nbast)
     type(wannier_config), intent(inout) :: wconf
 
@@ -711,7 +613,7 @@ contains
     real(realk), pointer, dimension(:)          :: matSigma, rwork
     complex(complexk), pointer, dimension(:,:)  :: matSigma2D
     integer                                     :: i, j, info, lwork
-    real(realk)                                 :: dzasum,sum
+    real(realk)                                 :: dzasum,sum, rms
 
     lwork = 5*nbast
     
@@ -729,22 +631,15 @@ contains
     matSigma(:) = 0.0_realk
     matU(:,:) = 0.0_complexk
     matVT(:,:) = 0.0_complexk
-
-    
     
     !Copy invS to test the Cholesky deco;position
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        call mem_alloc(mat_copy,nbast,nbast)
        call mem_alloc(mat_copy2,nbast,nbast)
        call mem_alloc(tmp_debug,nbast,nbast)
        call mem_alloc(tmp2,nbast,nbast)
        call mem_alloc(mat_diff,nbast,nbast)
        mat_copy(:,:) = mat(:,:)
-       !write (*,*) ''
-       !write (*,*) '*** S^-1'
-       !do i=1,nbast
-       !   write (*,*) mat(i,:)
-       !enddo
     endif
        
     
@@ -761,7 +656,7 @@ contains
         
     !Test Cholesky
     !Test if copy of S^-1 - G^T * G = 0
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        
        tmp_debug(:,:) = 0.0_complexk
        sum = c0
@@ -772,16 +667,22 @@ contains
        mat_diff(:,:) = mat_copy(:,:) - tmp_debug(:,:)
        do i =1,nbast
           do j = 1,nbast
-             sum = sum + abs(mat_diff(i,j)) 
+             sum = sum + abs(mat_diff(i,j))**2 
           enddo
        enddo
 
-       if (real(sum) > 1d-12) call lsquit('Cholesky S^-1', -1)
+       rms = sqrt(real(sum,realk))/(nbast*nbast)
+       
+       if (rms > 1d-12)  then
+          write (*,*) 'RMS of S^-1 - G^T * G =',rms
+          !write (*,*) 'This is most likely due to linear dependency -- try another basis set'
+          !call lsquit('Cholesky S^-1', -1)
+       endif
     endif
     
     !SVD decomposition
     !copy for test of SVD
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        mat_copy2(:,:) = cholesky(:,:)
     endif
        
@@ -790,13 +691,17 @@ contains
     if (.not. (info == 0)) then
        write (*,*) 'ZGESVD failed with INFO =', INFO
     endif
-    
+
+    if (wconf%debug_level >= 4) then
+       write(luerr,*) 'SVD for S^{-1/2}'
+       write(luerr,*) matSigma
+    endif
     do i=1,nbast
        matSigma2D(i,i) = matSigma(i)
     enddo
     
     !Test SVD
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        tmp_debug(:,:) = 0.0_complexk
        tmp2(:,:) = 0.0_complexk
 
@@ -810,10 +715,13 @@ contains
        sum = c0
        do i = 1,nbast
           do j= 1, nbast
-             sum = sum + abs(mat_diff(i,j))
+             sum = sum + abs(mat_diff(i,j))**2
           enddo
        enddo
-       if (real(sum) > 1d-12) call lsquit('SVD decomposition', -1)
+       if (sqrt(real(sum))/(nbast*nbast) > 1d-12) then
+          write (*,*) 'RMS  U * Sigma * V^T - G =',sqrt(real(sum))/(nbast*nbast)
+          call lsquit('SVD decomposition', -1)
+       endif
     endif
         
     !Construction of the square root V * Sigma * V^T
@@ -825,7 +733,7 @@ contains
     call zgemm('n','n',nbast,nbast,nbast,c1,tmp,nbast,matVT,nbast,c0,sqrt_mat,nbast)
 
     !Test square root
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        
        tmp2(:,:) = 0.0_complexk
        call zgemm('n','n',nbast,nbast,nbast,c1,sqrt_mat,nbast, &
@@ -833,10 +741,16 @@ contains
        
        mat_diff(:,:) = mat_copy(:,:) - tmp2(:,:)
        !Test if S^{-1/2} * S^{-1/2} = S^-1
-
-       sum = dzasum(nbast*nbast,mat_diff,1) / (nbast*nbast)
-       if (sum > 1d-12) call lsquit('S^-1/2',-1)
-       
+       do i = 1,nbast
+          do j= 1, nbast
+             sum = sum + abs(mat_diff(i,j))**2
+          enddo
+       enddo
+       sum = sqrt(sum) / (nbast*nbast)
+       if (sum > 1d-12) then
+          write (*,*) 'RMS S^{-1/2} * S^{-1/2} - S^-1 =', sum
+          call lsquit('S^-1/2',-1)
+       endif
     endif
 
     call mem_dealloc(cholesky)
@@ -848,7 +762,7 @@ contains
     call mem_dealloc(rwork)
     call mem_dealloc(tmp)
     
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        call mem_dealloc(tmp_debug)
        call mem_dealloc(tmp2)
        call mem_dealloc(mat_diff)
@@ -857,5 +771,260 @@ contains
     endif
     
   end subroutine wannier_sqrt
+
+  
+!!$  TO BE TESTED !!!
+!!$  subroutine wannier_sqrt_zgeev(mat,sqrt_mat,nbast,wconf,lupri,luerr)
+!!$    integer, intent(in)                 :: nbast,lupri,luerr
+!!$    complex(complexk), intent(inout)    :: mat(nbast,nbast),sqrt_mat(nbast,nbast)
+!!$    type(wannier_config), intent(inout) :: wconf
+!!$
+!!$    complex(complexk),pointer :: w(:),vl(:,:),vr(:,:),work(:),lambda(:,:),tmp(:,:)
+!!$    real(realk),pointer       :: rwork(:)
+!!$    integer                   :: info, i
+!!$
+!!$    call mem_alloc(w,nbast)
+!!$    call mem_alloc(vl,nbast,nbast)
+!!$    call mem_alloc(vr,nbast,nbast)
+!!$    call mem_alloc(work,3*nbast)
+!!$    call mem_alloc(rwork,2*nbast)
+!!$    call mem_alloc(lambda,nbast,nbast)
+!!$    call mem_alloc(tmp,nbast,nbast)
+!!$    
+!!$    
+!!$    call zgeev('V','V',nbast,mat,nbast,w,vl,nbast,vr,nbast,work,3*nbast,rwork,info)
+!!$    !write(*,*) w
+!!$    if (info /= 0) call lsquit('wannier_sqrt_zgeev',-1)
+!!$
+!!$    lambda(:,:) = 0.0_complexk
+!!$    do i=1,nbast
+!!$       lambda(i,i) = sqrt(real(w(i),realk))
+!!$    enddo
+!!$
+!!$    call zgemm('N','N',nbast,nbast,nbast,c1,vl,nbast,lambda,nbast,c0,tmp,nbast)
+!!$    call zgemm('N','C',nbast,nbast,nbast,c1,tmp,nbast,vr,nbast,c0,sqrt_mat,nbast)
+!!$    
+!!$    call mem_dealloc(w)
+!!$    call mem_dealloc(vl)
+!!$    call mem_dealloc(vr)
+!!$    call mem_dealloc(work)
+!!$    call mem_dealloc(rwork)
+!!$    call mem_dealloc(lambda)
+!!$    call mem_dealloc(tmp)
+!!$    
+!!$  end subroutine wannier_sqrt_zgeev
+
+  subroutine wannier_dggev(F,S,eival,C,lupri,luerr)
+
+    type(matrix), intent(in)          :: F,S
+    real(realk), pointer, intent(out) :: eival(:)
+    type(matrix), intent(out)         :: C
+    integer, intent(in)               :: lupri, luerr
+
+    integer             :: ndim, nbas, i, j, ij, info
+    real(realk),pointer :: alphar(:),alphai(:),beta(:),vl(:,:),vr(:,:),work(:),stmp(:,:),ftmp(:,:),tmp(:,:),tmp2(:,:)
+    real(realk)         :: norm
+    
+    ndim = F%nrow
+    
+    call mem_alloc(alphar,ndim)
+    call mem_alloc(alphai,ndim)
+    call mem_alloc(beta,ndim)
+    call mem_alloc(vl,1,ndim)
+    call mem_alloc(vr,ndim,ndim)
+    call mem_alloc(work,8*ndim)
+    call mem_alloc(stmp,ndim,ndim)
+    call mem_alloc(ftmp,ndim,ndim)
+
+    do i=1,ndim
+       do j=1,ndim
+          ij = (j-1)*ndim +i
+          stmp(i,j) = S%elms(ij)
+          ftmp(i,j) = F%elms(ij)
+       enddo
+    enddo
+    
+    call dggev('N','V',ndim,ftmp,ndim,stmp,ndim,alphar,alphai,beta,vl,1,vr,ndim,work,8*ndim,info)
+    if (info /= 0) then
+       write (*,*) 'DGGEV failed in WannierComplexUtils with info=',info
+       call lsquit('wannier_dggev',-1)
+    endif
+
+    do i=1,ndim
+       if (alphai(i) /= 0 ) then
+          write (*,*) 'Complex Eigenvalue'
+          call lsquit('complex orbital energies',-1)
+       endif
+       eival(i)=alphar(i)/beta(i)
+    enddo
+    
+    call sort_eigenvalue(vr,eival,ndim,lupri,luerr)
+
+    !Normalisation C^T S C = 1
+    call mem_alloc(tmp,ndim,ndim)
+    call mem_alloc(tmp2,ndim,ndim)
+
+    call dgemm('N','N',ndim,ndim,ndim,1.0_realk,stmp,ndim,vr,ndim,0.0_realk,tmp,ndim)
+    call dgemm('T','N',ndim,ndim,ndim,1.0_realk,vr,ndim,tmp,ndim,0.0_realk,tmp2,ndim)
+
+!!$    write(*,*) stmp
+!!$    write(*,*) tmp2
+!!$    
+!!$    do j=1,ndim
+!!$       norm = dsqrt(tmp2(j,j))
+!!$       write(*,*) norm
+!!$       do i=1,ndim
+!!$          !ij = (j-1)*ndim +i
+!!$          !C%elms(ij) = vr(i,j) / norm
+!!$          vr(i,j) = vr(i,j) /norm
+!!$       enddo
+!!$    enddo
+!!$
+!!$    call dgemm('N','N',ndim,ndim,ndim,1.0_realk,stmp,ndim,vr,ndim,0.0_realk,tmp,ndim)
+!!$    call dgemm('T','N',ndim,ndim,ndim,1.0_realk,vr,ndim,tmp,ndim,0.0_realk,tmp2,ndim)
+!!$
+!!$    
+    
+    do j=1,ndim
+       norm = dsqrt(tmp2(j,j))
+       do i=1,ndim
+          ij = (j-1)*ndim +i
+          C%elms(ij) = vr(i,j) / norm
+          !vr(i,j) = vr(i,j) /norm
+       enddo
+    enddo
+    
+    call mem_dealloc(tmp2)
+    call mem_dealloc(tmp) 
+    
+    call mem_dealloc(alphar)
+    call mem_dealloc(alphai)
+    call mem_dealloc(beta)
+    call mem_dealloc(vl)
+    call mem_dealloc(vr)
+    call mem_dealloc(work)
+    call mem_dealloc(stmp)
+    call mem_dealloc(ftmp)
+
+ 
+  end subroutine wannier_dggev
+
+    !> @brief Sort the eigenvectors by decreasing overlap with the previous set
+  !> @author Elisa Rebolini
+  !> @date Sept 2016
+  !>
+  !> @param U unitary transform between old and new set
+  !> @param sigma 
+  !> @param nbas
+  !> @param lupri
+  !> @param luerr
+  subroutine sort_virt(U,sigma,nbas,lupri,luerr)
+
+    integer, intent(in)                :: nbas,lupri,luerr
+    real(realk),pointer, intent(inout) :: U(:,:)
+    real(realk),pointer, intent(inout) :: sigma(:)
+
+    integer :: i, Location 
+
+    do i=1,nbas
+       Location = FindMax(sigma, i, nbas)
+       call dswap(sigma,i,location,nbas)
+       call d2swap(U,i,location,nbas)
+    enddo
+
+  end subroutine sort_virt
+
+  
+  !> @brief returns the location of the maximum in the section between StartIndx and EndIndx.
+  !> @author Elisa Rebolini
+  !> @date Sept 2016
+  integer function FindMax(x, StartIndx, EndIndx)
+    implicit  none
+    real(realk), dimension(1:), intent(IN) :: x
+    integer, intent(IN)                    :: StartIndx, EndIndx
+    real(realk)                            :: Mx
+    integer                                :: Location
+    integer                                :: i
+
+    Mx = x(StartIndx)           ! assume the first is the max
+    Location = StartIndx        ! record its position
+    do i = StartIndx+1, EndIndx ! start with next elements
+       if (x(i) > Mx) then      !   if x(i) greater than the max?
+          Mx = x(i)             !      Yes, a new max found
+          Location = i          !      record its position
+       end if
+    end do
+    FindMax = Location          ! return the position
+  end function  FindMax
+
+  !> @brief Sort the eigenvectors by increasing eigenvalue
+  subroutine sort_eigenvalue(U,sigma,nbas,lupri,luerr)
+
+    integer, intent(in)                :: nbas,lupri,luerr
+    real(realk),pointer, intent(inout) :: U(:,:)
+    real(realk),pointer, intent(inout) :: sigma(:)
+
+    integer :: i, Location 
+
+    do i=1,nbas
+       Location = FindMin(sigma, i, nbas)
+       call dswap(sigma,i,location,nbas)
+       call d2swap(U,i,location,nbas)
+    enddo
+
+  end subroutine sort_eigenvalue
+
+  
+  !> @brief returns the location of the maximum in the section between StartIndx and EndIndx.
+  integer function  FindMin(x, StartIndx, EndIndx)
+    implicit  none
+    real(realk), dimension(1:), intent(IN) :: x
+    integer, intent(IN)                    :: StartIndx, EndIndx
+    real(realk)                            :: Mx
+    integer                                :: Location
+    integer                                :: i
+
+    Mx = x(StartIndx)           ! assume the first is the min
+    Location = StartIndx        ! record its position
+    do i = StartIndx+1, EndIndx ! start with next elements
+       if (x(i) < Mx) then      !   if x(i) greater than the max?
+          Mx = x(i)             !      Yes, a new max found
+          Location = i          !      record its position
+       end if
+    end do
+    FindMin = Location          ! return the position
+  end function  FindMin
+
+  
+  !> @ brief swaps the values of its two formal arguments of type real(realk)
+  subroutine  dswap(x, a, b, n)
+    implicit  none
+    integer, intent(in)        :: n
+    integer, intent(IN)        :: a, b
+    real(realk), intent(inout) :: x(n)
+
+    real(realk)                :: tmp
+
+    tmp = x(a)
+    x(a) = x(b)
+    x(b) = tmp
+
+  end subroutine  dswap
+
+  !> @brief swaps the column a and b of a 2d array of type real(realk)
+  subroutine  d2swap(x, a, b, n)
+    implicit  none
+    integer, intent(in)               :: n
+    integer, intent(IN)               :: a, b
+    real(realk), intent(inout)        :: x(n,n)
+
+    real(realk),pointer        :: tmp(:)
+
+    call mem_alloc(tmp,n)
+    tmp = x(:,a)
+    x(:,a) = x(:,b)
+    x(:,b) = tmp
+    call mem_dealloc(tmp)
+  end subroutine  d2swap
   
 end module wannier_complex_utils
