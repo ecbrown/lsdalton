@@ -34,6 +34,12 @@ module wannier_test_module
        wtest_unitary_mat
 contains
 
+  !> @brief test if a matrix is unitary
+  !> @author Elisa Rebolini
+  !> @date November 2016
+  !> @param[in] mat matrix to be tested
+  !> @param[in] lupri Logical unit for dalton standard output.
+  !> @param[in] lupri Logical print unit for error.
   subroutine wtest_unitary_mat(mat,lupri,luerr)
     type(matrix) :: mat
     integer :: lupri,luerr
@@ -63,11 +69,18 @@ contains
     
   end subroutine wtest_unitary_mat
 
-  
+  !> @brief test if a matrix in lattice storage is unitary
+  !> @author Elisa Rebolini
+  !> @date November 2016
+  !> @param[in] matG matrix to be tested in lattice storage
+  !> @param[in] wconf config parameters relevant to wannier scf.
+  !> @param[in] norb number of orbitals in the reference cell
+  !> @param[in] lupri Logical unit for dalton standard output.
+  !> @param[in] lupri Logical print unit for error. 
   subroutine check_unitary_G(matG,wconf,norb,lupri,luerr)
 
     type(lmatrixp), intent(in)          :: matG
-    type(wannier_config), intent(inout) :: wconf
+    type(wannier_config), intent(in)    :: wconf
     integer, intent(in)                 :: norb,lupri,luerr
 
     type(lattice_domains_type)  :: dom

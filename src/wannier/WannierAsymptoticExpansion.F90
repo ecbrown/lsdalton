@@ -166,7 +166,7 @@ contains
                             do i=1,3
                                Rtotal(i) = R_CD(i) - R_AB(i) - R_M2(i) + (R_M1(i) - R_M3(i))/2
                             enddo
-                            tmpsum = tmpsum + S_AB / norm2(Rtotal)
+                            tmpsum = tmpsum + S_AB / dnorm2(Rtotal,3)
                         
                          enddo loopB
                       enddo loopA
@@ -178,7 +178,7 @@ contains
                       Z_A = refcell%atom(a)%charge
                                             
                       Rtotal(:) = R_CD(:) - R_A(:) - R_M2(:) + (R_M1(:))/2
-                      tmpsum = tmpsum - Z_A / norm2(Rtotal)
+                      tmpsum = tmpsum - Z_A / dnorm2(Rtotal,3)
                    enddo loopAZ
                                       
                 enddo loopm2
@@ -299,7 +299,7 @@ contains
                       Z_A = refcell%atom(a)%charge
                                             
                       Rtotal(:) = R_CD(:) - R_A(:) - R_M2(:) + (R_M1(:))/2
-                      sum = sum - Z_A / norm2(Rtotal)
+                      sum = sum - Z_A / dnorm2(Rtotal,3)
                    enddo loopA
                    
                 enddo loopm2
@@ -440,5 +440,23 @@ contains
     
   end subroutine get_atomic_overlap
 
+  !> @brief Compute the Euclidean norm of a vector
+  !> @author Elisa Rebolini
+  !> @date November 2016
+  !> @param[in] array Vector of real(realk) numbers
+  !> @param[in] dim Dimension of the array
+  function dnorm2(array,dim)
+    real(realk),intent(in) :: array(:)
+    integer,intent(in)     :: dim
+
+    real(realk) :: dnorm2,tmp
+    integer :: i
+
+    tmp = 0.0_realk
+    do i = 1, dim
+       tmp = tmp + array(i)**2
+    enddo
+    dnorm2 = sqrt(tmp) 
+  end function dnorm2
 end module wannier_asymptotic_expansion
 
