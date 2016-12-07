@@ -387,6 +387,8 @@ set(WANNIER_FORTRAN_SOURCES
 	 src/wannier/WannierSCF.F90
 	 src/wannier/wannierDensity.F90
 	 src/wannier/WannierShukla.F90
+	 src/wannier/WannierMulliken.F90
+         src/wannier/WannierAsymptoticExpansion.F90
 )
 set(PBC_FORTRAN_SOURCES
     src/pbc2/pbc_compare.F90

@@ -207,7 +207,7 @@ contains
     call ltdom_free(dom_d)
     call ltdom_free(dom_ao)
 
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        call wtest_projocc(projMO,dens,smat,wconf,lupri,luerr)
     endif
   end subroutine w_calc_projocc

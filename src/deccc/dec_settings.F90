@@ -672,6 +672,10 @@ contains
        ! PNO-CCSD SPECIFIC KEYWORDS
        ! **************************
        case('.USE_PNOS');                 DECinfo%use_pnos             = .true.   ! Use PNO-CCSD scheme
+          !Looks like the PNO code does work on ifort and gfortran but not with PGI.
+          !we decided to deactivate the test and add this quit statement to avoid problems
+          !However, in principle it may be a PGI compiler bug and the code may actually be working
+          call lsquit('PNOs deactivated did not work properly',-1)
        case('.PNO_DEBUG');                DECinfo%PNOtriangular        = .false.  ! Do not use index restrictions i<=j for PNOs
        case('.PNOTHR');        read(input,*) DECinfo%simplePNOthr ! Set the eigenvalue cutoff used when constructing the PNOs
        case('.NOPNOTRAFO');               DECinfo%noPNOtrafo           = .true.; DECinfo%noPNOtrunc=.true. ! Use unit matrix for transforming to the PNO space

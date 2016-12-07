@@ -342,7 +342,7 @@ contains
 
     recvec =  wget_reciprocal_vectors(blat)
     !!	  ! debug
-    !!	  write (*, *) 'The reciprocal vector is calculated to:'
+    !!	  write (*, *) 'The reciprocal vector is:'
     !!	  write (*, *) recvec(:, 1)
     !!	  write (*, *) recvec(:, 2)
     !!	  write (*, *) recvec(:, 3)
