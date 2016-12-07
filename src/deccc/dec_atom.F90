@@ -713,7 +713,7 @@ contains
     ! Copy core orbitals explicitly for frozen core 
     ! (not necessary without frozen core)
     do j=1,offset
-       iy = fragment%coreidx(i)
+       iy = fragment%coreidx(j)
        do i=1, ncabsAO
           fragment%Frm(i,j) = TmpMat2(iy,i)
        enddo
