@@ -20,5 +20,6 @@ fi
 #
 cd $bname
 #
-ctest -D Nightly --track GitLabCI -L ContinuousIntegration
+#ctest -D Nightly --track GitLabCI -L ContinuousIntegration
+ctest -D Nightly --track GitLabCI 
 exit $?
