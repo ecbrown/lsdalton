@@ -72,11 +72,9 @@ else
    if [[ "$buil" == "GitlabCI"  ]]
    then
       source $cdashdir/branch_whitelist.bash
-      echo " TEST IF CI_BUILD_REF_NAME = " $CI_BUILD_REF_NAME
       for branch in $whitelist
       do
-      	  echo " EQUAL TO  = " $branch
-	  if [[ $CI_BUILD_REF_NAME == *"$branch"* ]]
+          if [[ $CI_BUILD_REF_NAME == *"$branch"* ]]
           then
 	      whitelisted=1
           fi
