@@ -56,6 +56,11 @@ then
 else
    cdashdir=${pname/\/"$sname"/}
 fi
+echo "cdashdir " $cdashdir
+echo "host     " $host
+echo "buil     " $buil
+echo "testext  " $testext
+
 p=$cdashdir/$host/$buil$testext
 #check if info for host exists
 whitelisted=0
@@ -69,6 +74,7 @@ else
    #IF GitlabCI build, check if the current branch is whitelisted and skip if that is not the case
    if [[ "$buil" == "GitlabCI"  ]]
    then
+      echo "Looking for cdashdir/branch_whitelist.bash" 
       source $cdashdir/branch_whitelist.bash
       for branch in $whitelist
       do

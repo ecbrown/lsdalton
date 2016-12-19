@@ -1,6 +1,7 @@
 bname=$(basename "$0")
 bname=${bname/.bash/}"_$CI_BUILD_REF_NAME"
 ##########
+echo "running GitlabCI-omp/herc-gcc48-b32-o.bash"
 export OMP_NUM_THREADS=6
 export DALTON_TMPDIR=$(pwd)/tmp
 export LSDALTON_DEVELOPER=1
