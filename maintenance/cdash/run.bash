@@ -26,6 +26,8 @@ then
    exit 1
 fi
 
+echo "PATH" $pwd
+
 Tmpdirmade="False"
 if [[ $buil != "GitlabCI" ]]
 then
