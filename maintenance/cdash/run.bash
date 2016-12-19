@@ -63,7 +63,6 @@ echo "testext  " $testext
 
 p=$cdashdir/$host/$buil$testext
 #check if info for host exists
-whitelisted=0
 ret=0
 if [[ ! -d $p ]]
 then
@@ -71,25 +70,18 @@ then
    ret=2
 else
 
-   #IF GitlabCI build, check if the current branch is whitelisted and skip if that is not the case
+   #IF GitlabCI build, check if the current branch is blacklisted and skip if that is the case
    if [[ "$buil" == "GitlabCI"  ]]
    then
-      echo "Looking for cdashdir/branch_whitelist.bash" 
-      source $cdashdir/branch_whitelist.bash
-      for branch in $whitelist
+      source $cdashdir/branch_blacklist.bash
+      for branch in $blacklist
       do
-          if [[ $CI_BUILD_REF_NAME == *"$branch"* ]]
-          then
-	      whitelisted=1
-          fi
+         if [[ $CI_BUILD_REF_NAME == *"$branch"* ]]
+         then
+            echo "Skip CI testing on blacklisted branch(es) *$branch*"
+            exit 0
+         fi
       done
-      if [[ $whitelisted == 1 ]]
-      then
-          echo "Perform CI testing on whitelisted branch(es) *$branch*"
-      else
-          echo "Skip CI testing on non whitelisted branch(es) *$branch*"
-          exit 0
-      fi
    fi
 
    for name in $p/*bash
