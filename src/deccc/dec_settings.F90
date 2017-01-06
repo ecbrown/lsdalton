@@ -1410,12 +1410,12 @@ contains
        DECinfo%force_distribution      = .true.
        DECinfo%distribute_fullmolecule = .false.
 
-       if (DECinfo%lofex%nmacroit>1) DECinfo%lofex%save_ao_vectors = .true.
+       ! Need to save vectors to project previous roots
+       DECinfo%lofex%save_ao_vectors = .true.
+
        if (DECinfo%lofex%nmacroit<1) then
           call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)
        end if
-
-       if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
 
        ! frozen core is required
        if (.not.DECinfo%frozencore) then
@@ -1433,7 +1433,6 @@ contains
           write(DECinfo%output,'(4X,A)') "   the oscillator strength, not the excitation energies."
           write(DECinfo%output,'(4X,A)') "   It is highly experimental and it uses the track root"
           write(DECinfo%output,'(4X,A)') "   option instead of projection of previous roots."
-          !DECinfo%lofex%track_roots = .true.
        end if
 
        if (DECinfo%lofex%cc2_hack) then

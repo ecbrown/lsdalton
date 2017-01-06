@@ -579,20 +579,19 @@ contains
         end if
      end if
 
-     if (.not.DECinfo%lofex%track_roots) then
-        ! delete MO file to avoid restart issues
-        funit = -1
-        filename = "lofex_opt_roots_mo.restart"
-        inquire(file=filename,exist=exists)
-        if (exists) then
-           call lsopen(funit,filename,'unknown','unformatted')
-           call lsclose(funit,'DELETE')
-        end if
+     ! delete MO file to avoid restart issues (needed for projection)
+     funit = -1
+     filename = "lofex_opt_roots_mo.restart"
+     inquire(file=filename,exist=exists)
+     if (exists) then
+        call lsopen(funit,filename,'unknown','unformatted')
+        call lsclose(funit,'DELETE')
      end if
 
      ! Initialization
      ! --------------
      call lofex_init_molecule(molecule,config,lsit,read_hf_files,D,F)
+
 
 
      ! get AO overlap matrix
@@ -606,6 +605,7 @@ contains
      nv = molecule%nvirt
      nm = molecule%nMO
      call mem_alloc(NTLMO,nb,nm)
+
 
      ! Loop over required excitation energies
      ! --------------------------------------
@@ -673,18 +673,16 @@ contains
 
         end do lofex_macro
 
-        if ((.not.DECinfo%lofex%track_roots).and.lofex_data%conv(iexc)) then
+        if (lofex_data%conv(iexc)) then
            ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
            ! and increase  nroots_on_disk
            call lofex_append_new_root_to_file(iexc==1,nb,nroots_on_disk)
         end if
 
         if (.not. lofex_data%conv(iexc)) then
-           if (.not. DECinfo%lofex%track_roots) then
-              call lsquit("LOFEX: current state did not converge!",DECInfo%output)
-           end if
            write(DECinfo%output,'(x,a)') "LOFEX: Max number of Macro-iteration reached."
            write(DECinfo%output,'(x,a)') "LOFEX: WARNING!! current state did NOT converge!!"
+           call lsquit("LOFEX: current state did not converge!",DECInfo%output)
         end if
 
      end do exci

@@ -51,7 +51,7 @@ module lofex_tools
    public :: lofex_driver_mpi
    public :: lofex_setup_ccs_full_strength
    public :: get_lofex_cc2_hack_list
-   public :: lofex_set_orbital_nto_eigenvalue
+   public :: lofex_set_orbital_nto_eigenvalue,lofex_get_ntos
 
    private
 
@@ -244,16 +244,17 @@ subroutine read_lofex_data(lofex_data)
 
       call lsclose(funit,'KEEP')
 
+      ! printings
+      write(DECinfo%output,'(/x,a)') "LOFEX: Restart information:"
+      write(DECinfo%output,'(x,a,i4)') "LOFEX: Total number of states to compute  =",lofex_data%nexc
+      write(DECinfo%output,'(x,a,i4)') "LOFEX: Number of remaining states         =",lofex_data%nexc-(lofex_data%iexc-1)
+      write(DECinfo%output,'(x,a,f10.2)') "LOFEX: Time spent in previous runs (min.) =",lofex_data%tot_time/60.0_realk
+
    else
-      call lsquit("lofex_data.restart file is missing",DECinfo%output)
+      write(DECinfo%output,*) 'Calculating lofex_data.restart from scratch...'
 
    end if
 
-   ! printings
-   write(DECinfo%output,'(/x,a)') "LOFEX: Restart information:"
-   write(DECinfo%output,'(x,a,i4)') "LOFEX: Total number of states to compute  =",lofex_data%nexc
-   write(DECinfo%output,'(x,a,i4)') "LOFEX: Number of remaining states         =",lofex_data%nexc-(lofex_data%iexc-1)
-   write(DECinfo%output,'(x,a,f10.2)') "LOFEX: Time spent in previous runs (min.) =",lofex_data%tot_time/60.0_realk
 
 end subroutine read_lofex_data
 
@@ -954,6 +955,7 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
    else
       write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
    end if
+   write(DECinfo%output,*) 'LOFEX read file: ', filename
    inquire(file=filename,exist=exists)
    if (exists) then
 
@@ -1535,8 +1537,8 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
 
      nincl = 0
      jloop: do j=1,norb
-        ! if NTO eigenvalue is smaller than threshold AND enough orbs are included, exit
-        if ((priority_list(j)<thres) .and. (nincl .ge. add)) exit jloop
+        ! if NTO eigenvalue is smaller than threshold, exit
+        if (priority_list(j)<thres) exit jloop
 
         ! else include orbital to XOS:
         k=track_ntos(j)
@@ -1557,11 +1559,10 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
         end if
      end do jloop
 
-     ! Decrease threshold by an order of magnitude compared to the last included orbital
-     thres = 0.1_realk*priority_list(last_included)
+     ! Decrease threshold by an order of magnitude 
+     thres = 0.1_realk*thres
 
   end do
-
 
 end subroutine lofex_set_orbital_nto_eigenvalue
 

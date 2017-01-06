@@ -4932,6 +4932,12 @@ end subroutine AddF12CcouplingCorrection
         end if
         write(output,'(x,a,F10.6)') "LOFEX: overlap with guess  =",lofex_data%overlap(iexc)
         write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)    =",dtw/60.0_realk
+        if(DECinfo%lofex%ccs2_hack .or. DECinfo%lofex%cc2_hack .or. DECinfo%lofex%cisd_hack) then
+           write(DECinfo%output,*) 'WARNING - for now we do not optimize for &
+                & NTO-based orbital spaces!' 
+           write(DECinfo%output,*) '        --> convergence is enforced!'
+           lofex_data%conv(iexc)= .true.
+        end if
 
         ! check if the full molecule was included
         ! ---------------------------------------

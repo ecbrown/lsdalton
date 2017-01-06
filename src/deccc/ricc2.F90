@@ -2154,12 +2154,14 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
-  denso = 0.0_realk
-  densv = 0.0_realk
 
   ! LOOP OVER FREQUENCIES
   ! =====================
   freq_loop: do iexc=1,nexc
+
+     denso = 0.0_realk
+     densv = 0.0_realk
+
 
      call time_start_phase(PHASE_WORK,dt=dtw)
 
@@ -2239,7 +2241,7 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      call mem_dealloc(r2)
      call mem_dealloc(w1)
-     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,7)
+     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,nv,7)
      call mem_alloc(r2,w2size,"ricc2 normal r2")
      call mem_alloc(w1,w1size,"ricc2 normal w1")
      ! get density matrices (occupied part => batch over virtual orbs)
@@ -2337,6 +2339,7 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   call tensor_free(Uv)
 
 end subroutine ricc2_nto_and_dens
+
 
 
 
@@ -2696,6 +2699,8 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
 
 end subroutine riccs2_nto_and_dens
+
+
 
 
 !========================= PRIVATE ROUTINES ============================
