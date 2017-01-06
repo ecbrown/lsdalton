@@ -783,7 +783,7 @@ contains
       !> Singles component of vector to track when track_roots is true
       type(tensor),intent(in),optional :: btrack1
 
-      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,ov(nexc)
+      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
       real(realk) :: overlap,overtmp, thres, check_norm
       real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:), Sinv(:,:)
@@ -897,7 +897,7 @@ contains
       call mem_alloc(lambdaREAL,maxnumeival)
       lambdaREAL = 0.0_realk
       lambdaREAL(1:M) = eival
-      ! KKHACK - IMPORTANT KEEP THIS WHEN CLEANING UP
+      ! Use correct frequency in effective Jacobian for single-state calculations.
       if(nexc==1) then
          lambdaREAL=eival(1)
       end if
@@ -1097,7 +1097,6 @@ contains
 
                if (overtmp > overlap) then
                   overlap = overtmp
-                  ov(1) = overlap
                   newtarg = p
                   call tensor_cp_data(btmp,bopt1(1))
                end if
@@ -1129,8 +1128,6 @@ contains
                   call tensor_add(bopt1(p),alpha(i,p),b1(i))
                   if (use_doubles) call tensor_add(bopt2(p),alpha(i,p),b2(i))
                end do
-               ov(p) = dabs(tensor_ddot(bopt1(p),b1(1)))
-               ov(p) = ov(p) * ov(p)
 
             end do bopt
          end if
@@ -1199,12 +1196,12 @@ contains
             thres = DECinfo%ccresp%Thres
             if (non_linear) thres = max(thres,abs(RefX(p)-lambdaREAL(idx)))
             conv(p) = (res(p)<thres) 
-!            if (pl>0) then
-               write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2,3X,g17.7)') &
-                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p),ov(p)
-               write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2,3X,g17.7)') &
-                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p),ov(p)
-!            end if
+            if (pl>0) then
+               write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
+                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p)
+               write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
+                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p)
+            end if
             eival(p) = lambdaREAL(idx)
 
             if(conv(p)) then
