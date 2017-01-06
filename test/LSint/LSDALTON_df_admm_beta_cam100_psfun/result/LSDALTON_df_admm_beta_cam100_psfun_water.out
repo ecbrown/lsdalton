@@ -89,7 +89,7 @@
   
   
      Who compiled             | simensr
-     Host                     | Simens-MacBook-Pro.local
+     Host                     | 1x-193-157-210-108.uio.no
      System                   | Darwin-14.5.0
      CMake generator          | Unix Makefiles
      Processor                | x86_64
@@ -104,9 +104,9 @@
      BLAS                     | /usr/lib/libblas.dylib
      LAPACK                   | /usr/lib/liblapack.dylib
      Static linking           | OFF
-     Last Git revision        | b7f5497352ddfd115a4f1c6fc7ff35efdab87dd0
-     Git branch               | Simen/QR-ADMM
-     Configuration time       | 2016-07-07 19:20:45.236272
+     Last Git revision        | 3706ef8f72cb1e07372c40cb35aa3d4feaf17a5d
+     Git branch               | Simen/ADMM-combinedX-for-response
+     Configuration time       | 2016-11-16 15:49:22.141478
   
  The XCfun module is deactivated, PS functional evaluation is used instead
  This is a CAM functional with
@@ -145,6 +145,8 @@
     CAMB3LYP alpha=0.21 beta=0.79 mu=0.45
     *DENSOPT
     .ARH FULL
+    *DFT INPUT
+    .GRID1
     **RESPONS
     .NEXCIT
     5
@@ -224,23 +226,24 @@
     This is an OpenMP calculation using   8 threads.
     This is a serial calculation (no MPI)
  
-     This is a DFT calculation of type: Camb3lyp
- CAM-B3LYP functional with alpha=0.210 beta=0.790 mu=0.450
+     This is a DFT calculation of type: CAMB3LYP
+ Weighted mixed functional:
+             Camb3lyp-pure:    1.00000
      
     The Exchange-Correlation Grid specifications:
     Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme
                         (J. Chem. Phys. (1995) 102, 346).
                         Implies also that the angular integration quality becomes Z-dependant
-    Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme
-                        Chem. Phys. Lett. (1996) vol. 213 page 257,
+    Space partitioning: Becke partitioning scheme with atomic size correction
+                        J. Chem. Phys. (1988) vol 88 page 2547
                         Combined with a blockwise handling of grid points
                         J. Chem. Phys. (2004) vol 121, page 2915.
                         Useful for large molecules.
 
     We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
 
-     DFT LSint Radial integration threshold:   0.5012D-13
-     DFT LSint integration order range     :   [  5:  35]
+     DFT LSint Radial integration threshold:   0.1000D-04
+     DFT LSint integration order range     :   [  5:  17]
      Hardness of the partioning function   :   3
      DFT LSint screening thresholds        :   0.10D-08   0.20D-09   0.20D-11
      Threshold for number of electrons     :   0.10D-02
@@ -299,127 +302,127 @@
     ================================================
   
     This is an OpenMP Gridgeneration calculation using  8 threads.
-    Total Number of grid points:       14368
+    Total Number of grid points:        1838
 
-    Max allocated memory, Grid                    1.257 MB
+    Max allocated memory, Grid                  381.668 kB
 
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
-      1    -71.9533714223    0.00000000000    0.00      0.00000    0.00    4.487E+00 ###
-      2    -73.6787198879   -1.72534846558    0.00      0.00000    0.00    3.925E+00 ###
-      3    -74.6122358795   -0.93351599159   -1.00      0.00000    0.00    3.916E-01 ###
-      4    -74.6211638251   -0.00892794566   -1.00      0.00000    0.00    3.296E-02 ###
-      5    -74.6212250488   -0.00006122370   -1.00      0.00000    0.00    4.800E-03 ###
-      6    -74.6212263258   -0.00000127701   -1.00      0.00000    0.00    5.337E-04 ###
+      1    -71.9517816515    0.00000000000    0.00      0.00000    0.00    4.504E+00 ###
+      2    -73.6932847949   -1.74150314332    0.00      0.00000    0.00    3.901E+00 ###
+      3    -74.6128342963   -0.91954950144   -1.00      0.00000    0.00    3.780E-01 ###
+      4    -74.6211402751   -0.00830597883   -1.00      0.00000    0.00    3.073E-02 ###
+      5    -74.6211936525   -0.00005337740   -1.00      0.00000    0.00    4.554E-03 ###
+      6    -74.6211948037   -0.00000115120   -1.00      0.00000    0.00    4.824E-04 ###
 
     Level 1 atomic calculation on 6-31G Charge   1
     ================================================
   
     This is an OpenMP Gridgeneration calculation using  8 threads.
-    Total Number of grid points:       10026
+    Total Number of grid points:         808
 
-    Max allocated memory, Grid                    0.955 MB
+    Max allocated memory, Grid                  320.465 kB
 
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
-      1     -0.3710650628    0.00000000000    0.00      0.00000    0.00    1.485E-01 ###
-      2     -0.3755698665   -0.00450480375    0.00      0.00000    0.00    6.862E-03 ###
-      3     -0.3755795557   -0.00000968918   -1.00      0.00000    0.00    5.329E-05 ###
+      1     -0.3710630287    0.00000000000    0.00      0.00000    0.00    1.485E-01 ###
+      2     -0.3755678875   -0.00450485877    0.00      0.00000    0.00    6.868E-03 ###
+      3     -0.3755775962   -0.00000970869   -1.00      0.00000    0.00    5.334E-05 ###
  
     Matrix type: mtype_dense
 
     First density: Atoms in molecule guess
 
- The Coulomb energy contribution    44.790429357378315     
+ The Coulomb energy contribution    44.790533947064240     
     This is an OpenMP Gridgeneration calculation using  8 threads.
-    Total Number of grid points:       34420
+    Total Number of grid points:        3454
 
-    Max allocated memory, Grid                    3.041 MB
+    Max allocated memory, Grid                  687.270 kB
 
+ ADMM exchange energy contribution:    5.5809815482331171     
+ ADMM EdXC:    3.6747974776015604     
+ ADMM exchange energy contribution:   -3.4740229774047862     
     This is an OpenMP Gridgeneration calculation using  8 threads.
-    Total Number of grid points:       34420
+    Total Number of grid points:        3454
 
-    Max allocated memory, Grid                    3.041 MB
+    Max allocated memory, Grid                  687.270 kB
 
- ADMM exchange energy contribution:    5.5809793509685512     
- ADMM EdXC:   -3.8677125848090022E-003
- ADMM exchange energy contribution:   -3.4740251746693502     
-    Iteration 0 energy:      -76.269486234622
+    Iteration 0 energy:      -76.269382080701
  
     Preparing to do S^1/2 decomposition...
   
     Relative convergence threshold for solver:  1.00000000E-02
     SCF Convergence criteria for gradient norm:  9.99999975E-05
- The Coulomb energy contribution    48.599632578870640     
- ADMM exchange energy contribution:    5.3482663755039166     
- ADMM EdXC:   -5.3466781458113566E-003
- ADMM exchange energy contribution:   -3.7067381501339725     
+ The Coulomb energy contribution    48.598691131232705     
+ ADMM exchange energy contribution:    5.3482956151243668     
+ ADMM EdXC:    3.8170055515620351     
+ ADMM exchange energy contribution:   -3.7067089105135409     
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
-      1    -76.2393151144    0.00000000000    0.00      0.00000    0.00    4.167E-01 ###
- The Coulomb energy contribution    45.033413057818180     
- ADMM exchange energy contribution:    5.4592802009843222     
- ADMM EdXC:   -1.0442212882484370E-003
- ADMM exchange energy contribution:   -3.5957243246535739     
-      2    -76.2629640075   -0.02364889309    0.00      0.00000   -0.00    3.675E-01 ###
- The Coulomb energy contribution    46.849812717954897     
- ADMM exchange energy contribution:    5.4022255619926947     
- ADMM EdXC:   -3.5642831560744881E-003
- ADMM exchange energy contribution:   -3.6527789636452042     
-      3    -76.3090473493   -0.04608334186    0.00      0.00000   -0.00    2.922E-02 ###
- The Coulomb energy contribution    46.725830070404001     
- ADMM exchange energy contribution:    5.4058173872205462     
- ADMM EdXC:   -3.4418832032114821E-003
- ADMM exchange energy contribution:   -3.6491871384173464     
-      4    -76.3094029208   -0.00035557143    0.00      0.00000   -0.00    1.526E-03 ###
- The Coulomb energy contribution    46.728155060795466     
- ADMM exchange energy contribution:    5.4057305335682315     
- ADMM EdXC:   -3.4494390048318557E-003
- ADMM exchange energy contribution:   -3.6492739920696664     
-      5    -76.3094045313   -0.00000161051    0.00      0.00000   -0.00    1.077E-04 ###
- The Coulomb energy contribution    46.727737985456010     
- ADMM exchange energy contribution:    5.4057461029855958     
- ADMM EdXC:   -3.4495994963137377E-003
- ADMM exchange energy contribution:   -3.6492584226523093     
-      6    -76.3094045413   -0.00000001007    0.00      0.00000   -0.00    1.679E-05 ###
+      1    -76.2392207053    0.00000000000    0.00      0.00000    0.00    4.166E-01 ###
+ The Coulomb energy contribution    45.033442836491524     
+ ADMM exchange energy contribution:    5.4592771952224641     
+ ADMM EdXC:    3.7116604879728161     
+ ADMM exchange energy contribution:   -3.5957273304154498     
+      2    -76.2628657134   -0.02364500807    0.00      0.00000   -0.00    3.674E-01 ###
+ The Coulomb energy contribution    46.849332095786423     
+ ADMM exchange energy contribution:    5.4022383795155093     
+ ADMM EdXC:    3.7692179616378469     
+ ADMM exchange energy contribution:   -3.6527661461223957     
+      3    -76.3089269000   -0.04606118661    0.00      0.00000   -0.00    2.921E-02 ###
+ The Coulomb energy contribution    46.725410814424059     
+ ADMM exchange energy contribution:    5.4058282304484724     
+ ADMM EdXC:    3.7660485622718953     
+ ADMM exchange energy contribution:   -3.6491762951894202     
+      4    -76.3092822502   -0.00035535022    0.00      0.00000   -0.00    1.525E-03 ###
+ The Coulomb energy contribution    46.727738359315666     
+ ADMM exchange energy contribution:    5.4057412684841246     
+ ADMM EdXC:    3.7661256714656308     
+ ADMM exchange energy contribution:   -3.6492632571537769     
+      5    -76.3092838577   -0.00000160746    0.00      0.00000   -0.00    1.073E-04 ###
+ The Coulomb energy contribution    46.727323222934650     
+ ADMM exchange energy contribution:    5.4057567466462597     
+ ADMM EdXC:    3.7661126507017864     
+ ADMM exchange energy contribution:   -3.6492477789916222     
+      6    -76.3092838676   -0.00000000992    0.00      0.00000   -0.00    1.663E-05 ###
     SCF converged in      6 iterations
-    >>>  CPU Time used in SCF iterations is   2.04 seconds
-    >>> wall Time used in SCF iterations is   0.37 seconds
+    >>>  CPU Time used in SCF iterations is   0.31 seconds
+    >>> wall Time used in SCF iterations is   0.10 seconds
 
-    Total no. of matmuls in SCF optimization:        578
+    Total no. of matmuls in SCF optimization:        550
  Postponing calculation of HOMO-LUMO gap to response part...
 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.02364889309    0.0000   -0.0000    0.0000000
-      3   -0.04608334186    0.0000   -0.0000    0.0000000
-      4   -0.00035557143    0.0000   -0.0000    0.0000000
-      5   -0.00000161051    0.0000   -0.0000    0.0000000
-      6   -0.00000001007    0.0000   -0.0000    0.0000000
+      2   -0.02364500807    0.0000   -0.0000    0.0000000
+      3   -0.04606118661    0.0000   -0.0000    0.0000000
+      4   -0.00035535022    0.0000   -0.0000    0.0000000
+      5   -0.00000160746    0.0000   -0.0000    0.0000000
+      6   -0.00000000992    0.0000   -0.0000    0.0000000
 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -76.23931511438748032106      0.416678155772045D+00
-        2           -76.26296400747595782832      0.367493670193733D+00
-        3           -76.30904734933943700526      0.292228437301402D-01
-        4           -76.30940292077144704308      0.152598963571816D-02
-        5           -76.30940453127679745648      0.107745306716208D-03
-        6           -76.30940454134335482195      0.167887495023573D-04
+        1           -76.23922070529751238155      0.416602639867887D+00
+        2           -76.26286571336738973059      0.367406651813684D+00
+        3           -76.30892689997271816083      0.292136342307703D-01
+        4           -76.30928225019607680224      0.152469223778133D-02
+        5           -76.30928385765125199214      0.107287250217690D-03
+        6           -76.30928386756642112232      0.166259746320265D-04
 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
 
 
-          Final DFT energy:                      -76.309404541343
+          Final DFT energy:                      -76.309283867566
           Nuclear repulsion:                       9.055004525638
-          Electronic energy:                     -85.364409066981
+          Electronic energy:                     -85.364288393204
 
 
 
@@ -429,105 +432,125 @@
 
  Use MO orbital energy differences to find  first guess for eigenvectors/values
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.868046E-01    and eigenvalue =   0.30610335   It =   1 CONV = F
+Residual norm for vector   1 is:   0.868416E-01    and eigenvalue =   0.30607977   It =   1 CONV = F
  MO preconditioning
-Residual norm for vector   2 is:   0.915138E-01    and eigenvalue =   0.38662325   It =   1 CONV = F
+Residual norm for vector   2 is:   0.914809E-01    and eigenvalue =   0.38672206   It =   1 CONV = F
  MO preconditioning
-Residual norm for vector   3 is:   0.323686E+00    and eigenvalue =   0.40078571   It =   1 CONV = F
+Residual norm for vector   3 is:   0.323504E+00    and eigenvalue =   0.40076378   It =   1 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.122202E+00    and eigenvalue =   0.47813025   It =   1 CONV = F
+Residual norm for vector   4 is:   0.122196E+00    and eigenvalue =   0.47822838   It =   1 CONV = F
  MO preconditioning
-Residual norm for vector   5 is:   0.112655E+00    and eigenvalue =   0.54958400   It =   1 CONV = F
+Residual norm for vector   5 is:   0.112721E+00    and eigenvalue =   0.54953380   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
-Residual norm for vector   1 is:   0.407185E-01    and eigenvalue =   0.30312111   It =   2 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.407029E-01    and eigenvalue =   0.30309689   It =   2 CONV = F
  MO preconditioning
-Residual norm for vector   2 is:   0.490346E-01    and eigenvalue =   0.38108688   It =   2 CONV = F
+Residual norm for vector   2 is:   0.490131E-01    and eigenvalue =   0.38118933   It =   2 CONV = F
  MO preconditioning
-Residual norm for vector   3 is:   0.822687E-01    and eigenvalue =   0.38717727   It =   2 CONV = F
+Residual norm for vector   3 is:   0.822774E-01    and eigenvalue =   0.38717166   It =   2 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.691891E-01    and eigenvalue =   0.47434160   It =   2 CONV = F
+Residual norm for vector   4 is:   0.692034E-01    and eigenvalue =   0.47444172   It =   2 CONV = F
  MO preconditioning
-Residual norm for vector   5 is:   0.553799E-01    and eigenvalue =   0.54671453   It =   2 CONV = F
+Residual norm for vector   5 is:   0.553887E-01    and eigenvalue =   0.54666049   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
-Residual norm for vector   1 is:   0.721830E-02    and eigenvalue =   0.30254499   It =   3 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.722313E-02    and eigenvalue =   0.30252020   It =   3 CONV = F
  MO preconditioning
-Residual norm for vector   2 is:   0.428895E-02    and eigenvalue =   0.38050283   It =   3 CONV = F
+Residual norm for vector   2 is:   0.429341E-02    and eigenvalue =   0.38060608   It =   3 CONV = F
  MO preconditioning
-Residual norm for vector   3 is:   0.505540E-01    and eigenvalue =   0.38367328   It =   3 CONV = F
+Residual norm for vector   3 is:   0.505315E-01    and eigenvalue =   0.38366604   It =   3 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.259680E-01    and eigenvalue =   0.47235793   It =   3 CONV = F
+Residual norm for vector   4 is:   0.259601E-01    and eigenvalue =   0.47245782   It =   3 CONV = F
  MO preconditioning
-Residual norm for vector   5 is:   0.137373E-01    and eigenvalue =   0.54533902   It =   3 CONV = F
+Residual norm for vector   5 is:   0.137352E-01    and eigenvalue =   0.54528411   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
-Residual norm for vector   1 is:   0.298082E-02    and eigenvalue =   0.30253062   It =   4 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.298015E-02    and eigenvalue =   0.30250583   It =   4 CONV = F
  MO preconditioning
-Residual norm for vector   2 is:   0.262242E-13    and eigenvalue =   0.38048660   It =   4 CONV = T
-Residual norm for vector   3 is:   0.189732E-01    and eigenvalue =   0.38289108   It =   4 CONV = F
+Residual norm for vector   2 is:   0.127279E-13    and eigenvalue =   0.38058981   It =   4 CONV = T
+Residual norm for vector   3 is:   0.189782E-01    and eigenvalue =   0.38288547   It =   4 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.435583E-02    and eigenvalue =   0.47230429   It =   4 CONV = F
+Residual norm for vector   4 is:   0.436181E-02    and eigenvalue =   0.47240414   It =   4 CONV = F
  MO preconditioning
-Residual norm for vector   5 is:   0.780863E-02    and eigenvalue =   0.54529071   It =   4 CONV = F
+Residual norm for vector   5 is:   0.780897E-02    and eigenvalue =   0.54523582   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
-Residual norm for vector   1 is:   0.388472E-03    and eigenvalue =   0.30252983   It =   5 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.389574E-03    and eigenvalue =   0.30250504   It =   5 CONV = F
  MO preconditioning
-Residual norm for vector   2 is:   0.549150E-13    and eigenvalue =   0.38048660   It =   5 CONV = T
-Residual norm for vector   3 is:   0.110123E-01    and eigenvalue =   0.38275655   It =   5 CONV = F
+Residual norm for vector   2 is:   0.144137E-13    and eigenvalue =   0.38058981   It =   5 CONV = T
+Residual norm for vector   3 is:   0.110169E-01    and eigenvalue =   0.38275069   It =   5 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.290106E-03    and eigenvalue =   0.47230310   It =   5 CONV = F
+Residual norm for vector   4 is:   0.289856E-03    and eigenvalue =   0.47240295   It =   5 CONV = F
  MO preconditioning
-Residual norm for vector   5 is:   0.116251E-02    and eigenvalue =   0.54527527   It =   5 CONV = F
+Residual norm for vector   5 is:   0.116012E-02    and eigenvalue =   0.54522038   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
-Residual norm for vector   1 is:   0.289517E-04    and eigenvalue =   0.30252982   It =   6 CONV = T
-Residual norm for vector   2 is:   0.159206E-13    and eigenvalue =   0.38048660   It =   6 CONV = T
-Residual norm for vector   3 is:   0.276879E-02    and eigenvalue =   0.38272265   It =   6 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.292069E-04    and eigenvalue =   0.30250503   It =   6 CONV = T
+Residual norm for vector   2 is:   0.198340E-13    and eigenvalue =   0.38058981   It =   6 CONV = T
+Residual norm for vector   3 is:   0.276835E-02    and eigenvalue =   0.38271678   It =   6 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.411641E-04    and eigenvalue =   0.47230309   It =   6 CONV = T
-Residual norm for vector   5 is:   0.124568E-03    and eigenvalue =   0.54527511   It =   6 CONV = F
+Residual norm for vector   4 is:   0.412077E-04    and eigenvalue =   0.47240293   It =   6 CONV = T
+Residual norm for vector   5 is:   0.124497E-03    and eigenvalue =   0.54522022   It =   6 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           7
-Residual norm for vector   1 is:   0.289517E-04    and eigenvalue =   0.30252982   It =   7 CONV = T
-Residual norm for vector   2 is:   0.198142E-13    and eigenvalue =   0.38048660   It =   7 CONV = T
-Residual norm for vector   3 is:   0.159521E-02    and eigenvalue =   0.38272011   It =   7 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.292069E-04    and eigenvalue =   0.30250503   It =   7 CONV = T
+Residual norm for vector   2 is:   0.218420E-13    and eigenvalue =   0.38058981   It =   7 CONV = T
+Residual norm for vector   3 is:   0.159064E-02    and eigenvalue =   0.38271424   It =   7 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.325567E-12    and eigenvalue =   0.47230309   It =   7 CONV = T
-Residual norm for vector   5 is:   0.802269E-12    and eigenvalue =   0.54527511   It =   7 CONV = T
+Residual norm for vector   4 is:   0.358737E-12    and eigenvalue =   0.47240293   It =   7 CONV = T
+Residual norm for vector   5 is:   0.714186E-12    and eigenvalue =   0.54522022   It =   7 CONV = T
   ** RSP_SOLVER MICROITERATION NUMBER           8
-Residual norm for vector   1 is:   0.289517E-04    and eigenvalue =   0.30252982   It =   8 CONV = T
-Residual norm for vector   2 is:   0.413660E-13    and eigenvalue =   0.38048660   It =   8 CONV = T
-Residual norm for vector   3 is:   0.498634E-03    and eigenvalue =   0.38271951   It =   8 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.292069E-04    and eigenvalue =   0.30250503   It =   8 CONV = T
+Residual norm for vector   2 is:   0.147505E-13    and eigenvalue =   0.38058981   It =   8 CONV = T
+Residual norm for vector   3 is:   0.497669E-03    and eigenvalue =   0.38271364   It =   8 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.395422E-12    and eigenvalue =   0.47230309   It =   8 CONV = T
-Residual norm for vector   5 is:   0.835937E-12    and eigenvalue =   0.54527511   It =   8 CONV = T
+Residual norm for vector   4 is:   0.326082E-12    and eigenvalue =   0.47240293   It =   8 CONV = T
+Residual norm for vector   5 is:   0.710055E-12    and eigenvalue =   0.54522022   It =   8 CONV = T
   ** RSP_SOLVER MICROITERATION NUMBER           9
-Residual norm for vector   1 is:   0.289517E-04    and eigenvalue =   0.30252982   It =   9 CONV = T
-Residual norm for vector   2 is:   0.195807E-13    and eigenvalue =   0.38048660   It =   9 CONV = T
-Residual norm for vector   3 is:   0.115449E-03    and eigenvalue =   0.38271949   It =   9 CONV = F
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.292069E-04    and eigenvalue =   0.30250503   It =   9 CONV = T
+Residual norm for vector   2 is:   0.132062E-13    and eigenvalue =   0.38058981   It =   9 CONV = T
+Residual norm for vector   3 is:   0.115471E-03    and eigenvalue =   0.38271362   It =   9 CONV = F
  MO preconditioning
-Residual norm for vector   4 is:   0.332195E-12    and eigenvalue =   0.47230309   It =   9 CONV = T
-Residual norm for vector   5 is:   0.455525E-12    and eigenvalue =   0.54527511   It =   9 CONV = T
+Residual norm for vector   4 is:   0.285298E-12    and eigenvalue =   0.47240293   It =   9 CONV = T
+Residual norm for vector   5 is:   0.507980E-12    and eigenvalue =   0.54522022   It =   9 CONV = T
   ** RSP_SOLVER MICROITERATION NUMBER          10
-Residual norm for vector   1 is:   0.289517E-04    and eigenvalue =   0.30252982   It =  10 CONV = T
-Residual norm for vector   2 is:   0.217570E-13    and eigenvalue =   0.38048660   It =  10 CONV = T
-Residual norm for vector   3 is:   0.372403E-04    and eigenvalue =   0.38271949   It =  10 CONV = T
-Residual norm for vector   4 is:   0.290327E-12    and eigenvalue =   0.47230309   It =  10 CONV = T
-Residual norm for vector   5 is:   0.405752E-12    and eigenvalue =   0.54527511   It =  10 CONV = T
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+Residual norm for vector   1 is:   0.292069E-04    and eigenvalue =   0.30250503   It =  10 CONV = T
+Residual norm for vector   2 is:   0.160850E-13    and eigenvalue =   0.38058981   It =  10 CONV = T
+Residual norm for vector   3 is:   0.374085E-04    and eigenvalue =   0.38271362   It =  10 CONV = T
+Residual norm for vector   4 is:   0.285983E-12    and eigenvalue =   0.47240293   It =  10 CONV = T
+Residual norm for vector   5 is:   0.442906E-12    and eigenvalue =   0.54522022   It =  10 CONV = T
 
  *** THE REQUESTED              5 SOLUTION VECTORS CONVERGED
- Write            5  excitation vectors to disk
+Write     5 excitation vectors to disk
 
  The following excitation energies are used for the response calculation:
 
-           1  0.30252982102063974     
-           2  0.38048660206119461     
-           3  0.38271948960871566     
-           4  0.47230308551311051     
-           5  0.54527510924575695     
+           1  0.30250502631164078     
+           2  0.38058981266984926     
+           3  0.38271362199429454     
+           4  0.47240292933425138     
+           5  0.54522022315687535     
  Starting linear response function calculation for: << EL  ; EXCI>>
 
  Starting linear response function calculation for: << EL  ; EXCI>>
@@ -551,11 +574,11 @@ Residual norm for vector   5 is:   0.405752E-12    and eigenvalue =   0.54527511
       Excitation              Transition Dipole Moments               Oscillator
        Energies            x               y               z           Strengths
  ===============================================================================
-      0.30252982      0.00000000     -0.00000000     -0.22527070      0.01023496
-      0.38048660      0.00000000      0.00000000      0.00000000      0.00000000
-      0.38271949      0.00000000      0.60809964      0.00000000      0.09434933
-      0.47230309     -0.50951828     -0.00000000     -0.00000000      0.08174271
-      0.54527511      1.09484362      0.00000000     -0.00000000      0.43574117
+      0.30250503      0.00000000      0.00000000     -0.22523336      0.01023073
+      0.38058981     -0.00000000      0.00000000     -0.00000000      0.00000000
+      0.38271362     -0.00000000     -0.60778820      0.00000000      0.09425127
+      0.47240293      0.50867821      0.00000000     -0.00000000      0.08149061
+      0.54522022     -1.09511404     -0.00000000      0.00000000      0.43591257
 
 
 
@@ -563,6 +586,8 @@ Residual norm for vector   5 is:   0.405752E-12    and eigenvalue =   0.54527511
   End of excitation energy calculation
  Starting linear response function calculation for: << EL  ; EL  >>
 
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       2.37424596
 
 
 
@@ -571,31 +596,46 @@ Residual norm for vector   5 is:   0.405752E-12    and eigenvalue =   0.54527511
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.443424E+00    and frequency =     0.100000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.443353E+00    and frequency =     0.100000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.606897E-01    and frequency =     0.100000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.606895E-01    and frequency =     0.100000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.957190E-02    and frequency =     0.100000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.955816E-02    and frequency =     0.100000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.247204E-02    and frequency =     0.100000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.246253E-02    and frequency =     0.100000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.441263E-03    and frequency =     0.100000   It =   5 CONV = F
+Residual norm for vector   1 is:   0.440934E-03    and frequency =     0.100000   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.757350E-04    and frequency =     0.100000   It =   6 CONV = T
+Residual norm for vector   1 is:   0.757018E-04    and frequency =     0.100000   It =   6 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.90969568
 
 
 
@@ -604,35 +644,52 @@ Residual norm for vector   1 is:   0.757350E-04    and frequency =     0.100000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.920300E+00    and frequency =     0.100000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.919976E+00    and frequency =     0.100000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.157395E+00    and frequency =     0.100000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.157337E+00    and frequency =     0.100000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.464704E-01    and frequency =     0.100000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.464523E-01    and frequency =     0.100000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.107347E-01    and frequency =     0.100000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.107296E-01    and frequency =     0.100000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.909653E-03    and frequency =     0.100000   It =   5 CONV = F
+Residual norm for vector   1 is:   0.908418E-03    and frequency =     0.100000   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.176525E-03    and frequency =     0.100000   It =   6 CONV = F
+Residual norm for vector   1 is:   0.176249E-03    and frequency =     0.100000   It =   6 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           7
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.176707E-04    and frequency =     0.100000   It =   7 CONV = T
+Residual norm for vector   1 is:   0.176817E-04    and frequency =     0.100000   It =   7 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.00672179
 
 
 
@@ -641,27 +698,38 @@ Residual norm for vector   1 is:   0.176707E-04    and frequency =     0.100000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.890322E-01    and frequency =     0.100000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.890273E-01    and frequency =     0.100000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.435294E-01    and frequency =     0.100000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.435275E-01    and frequency =     0.100000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.488954E-02    and frequency =     0.100000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.488756E-02    and frequency =     0.100000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.123416E-02    and frequency =     0.100000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.123389E-02    and frequency =     0.100000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.417445E-04    and frequency =     0.100000   It =   5 CONV = T
+Residual norm for vector   1 is:   0.416922E-04    and frequency =     0.100000   It =   5 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
 
 
 
@@ -676,11 +744,11 @@ Residual norm for vector   1 is:   0.417445E-04    and frequency =     0.100000 
  ==================
 
                  Ex               Ey               Ez
- Ex         7.1640984        0.17358892E-11    0.24876673E-15
- Ey        0.99387720E-11     4.8019714        0.31975330E-14
- Ez       -0.14711748E-16    0.24130054E-14     1.4104055    
+ Ex         7.1630427        0.11574075E-13   -0.33348258E-16
+ Ey       -0.80176060E-10     4.8000158       -0.76158695E-14
+ Ez       -0.10375950E-15   -0.57212595E-14     1.4104425    
 
- Isotropic polarizability =      4.4588251    
+ Isotropic polarizability =      4.4578337    
 
 
 
@@ -689,6 +757,8 @@ Residual norm for vector   1 is:   0.417445E-04    and frequency =     0.100000 
   End of polarizability calculation
  Starting quadratic response function calculation for: << EL  ; EL  , EL  >>
 
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       2.37424596
 
 
 
@@ -697,35 +767,52 @@ Residual norm for vector   1 is:   0.417445E-04    and frequency =     0.100000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.519691E+00    and frequency =    -0.200000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.519605E+00    and frequency =    -0.200000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.120562E+00    and frequency =    -0.200000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.120548E+00    and frequency =    -0.200000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.290256E-01    and frequency =    -0.200000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.289825E-01    and frequency =    -0.200000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.985133E-02    and frequency =    -0.200000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.981517E-02    and frequency =    -0.200000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.281498E-02    and frequency =    -0.200000   It =   5 CONV = F
+Residual norm for vector   1 is:   0.281340E-02    and frequency =    -0.200000   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.748989E-03    and frequency =    -0.200000   It =   6 CONV = F
+Residual norm for vector   1 is:   0.748915E-03    and frequency =    -0.200000   It =   6 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           7
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.757542E-04    and frequency =    -0.200000   It =   7 CONV = T
+Residual norm for vector   1 is:   0.756421E-04    and frequency =    -0.200000   It =   7 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.90969568
 
 
 
@@ -734,39 +821,58 @@ Residual norm for vector   1 is:   0.757542E-04    and frequency =    -0.200000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.102961E+01    and frequency =    -0.200000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.102922E+01    and frequency =    -0.200000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.228092E+00    and frequency =    -0.200000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.228000E+00    and frequency =    -0.200000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.122122E+00    and frequency =    -0.200000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.122089E+00    and frequency =    -0.200000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.473676E-01    and frequency =    -0.200000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.473578E-01    and frequency =    -0.200000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.814172E-02    and frequency =    -0.200000   It =   5 CONV = F
+Residual norm for vector   1 is:   0.813866E-02    and frequency =    -0.200000   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.178498E-02    and frequency =    -0.200000   It =   6 CONV = F
+Residual norm for vector   1 is:   0.178338E-02    and frequency =    -0.200000   It =   6 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           7
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.306315E-03    and frequency =    -0.200000   It =   7 CONV = F
+Residual norm for vector   1 is:   0.306011E-03    and frequency =    -0.200000   It =   7 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           8
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.674116E-04    and frequency =    -0.200000   It =   8 CONV = T
+Residual norm for vector   1 is:   0.673111E-04    and frequency =    -0.200000   It =   8 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.00672179
 
 
 
@@ -775,31 +881,46 @@ Residual norm for vector   1 is:   0.674116E-04    and frequency =    -0.200000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.125311E+00    and frequency =    -0.200000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.125315E+00    and frequency =    -0.200000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.134549E+00    and frequency =    -0.200000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.134562E+00    and frequency =    -0.200000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.197692E-01    and frequency =    -0.200000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.197844E-01    and frequency =    -0.200000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.372934E-02    and frequency =    -0.200000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.373524E-02    and frequency =    -0.200000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.227820E-03    and frequency =    -0.200000   It =   5 CONV = F
+Residual norm for vector   1 is:   0.228397E-03    and frequency =    -0.200000   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..  -0.20000000000000001     
-Residual norm for vector   1 is:   0.102687E-04    and frequency =    -0.200000   It =   6 CONV = T
+Residual norm for vector   1 is:   0.109557E-04    and frequency =    -0.200000   It =   6 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       2.37424596
 
 
 
@@ -808,31 +929,46 @@ Residual norm for vector   1 is:   0.102687E-04    and frequency =    -0.200000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.443424E+00    and frequency =     0.100000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.443353E+00    and frequency =     0.100000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.606897E-01    and frequency =     0.100000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.606895E-01    and frequency =     0.100000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.957190E-02    and frequency =     0.100000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.955816E-02    and frequency =     0.100000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.247204E-02    and frequency =     0.100000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.246253E-02    and frequency =     0.100000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.441263E-03    and frequency =     0.100000   It =   5 CONV = F
+Residual norm for vector   1 is:   0.440934E-03    and frequency =     0.100000   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.757350E-04    and frequency =     0.100000   It =   6 CONV = T
+Residual norm for vector   1 is:   0.757018E-04    and frequency =     0.100000   It =   6 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.90969568
 
 
 
@@ -841,35 +977,52 @@ Residual norm for vector   1 is:   0.757350E-04    and frequency =     0.100000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.920300E+00    and frequency =     0.100000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.919976E+00    and frequency =     0.100000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.157395E+00    and frequency =     0.100000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.157337E+00    and frequency =     0.100000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.464704E-01    and frequency =     0.100000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.464523E-01    and frequency =     0.100000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.107347E-01    and frequency =     0.100000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.107296E-01    and frequency =     0.100000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.909653E-03    and frequency =     0.100000   It =   5 CONV = F
+Residual norm for vector   1 is:   0.908418E-03    and frequency =     0.100000   It =   5 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.176525E-03    and frequency =     0.100000   It =   6 CONV = F
+Residual norm for vector   1 is:   0.176249E-03    and frequency =     0.100000   It =   6 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           7
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.176707E-04    and frequency =     0.100000   It =   7 CONV = T
+Residual norm for vector   1 is:   0.176817E-04    and frequency =     0.100000   It =   7 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.00672179
 
 
 
@@ -878,27 +1031,38 @@ Residual norm for vector   1 is:   0.176707E-04    and frequency =     0.100000 
 
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
  Response convergence threshold is   1.0000000000000000E-004
-Residual norm for vector   1 is:   0.890322E-01    and frequency =     0.100000   It =   1 CONV = F
+Residual norm for vector   1 is:   0.890273E-01    and frequency =     0.100000   It =   1 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.435294E-01    and frequency =     0.100000   It =   2 CONV = F
+Residual norm for vector   1 is:   0.435275E-01    and frequency =     0.100000   It =   2 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.488954E-02    and frequency =     0.100000   It =   3 CONV = F
+Residual norm for vector   1 is:   0.488756E-02    and frequency =     0.100000   It =   3 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.123416E-02    and frequency =     0.100000   It =   4 CONV = F
+Residual norm for vector   1 is:   0.123389E-02    and frequency =     0.100000   It =   4 CONV = F
  MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  omega in build_reduc..   0.10000000000000001     
-Residual norm for vector   1 is:   0.417445E-04    and frequency =     0.100000   It =   5 CONV = T
+Residual norm for vector   1 is:   0.416922E-04    and frequency =     0.100000   It =   5 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
 
 
 
@@ -915,62 +1079,62 @@ Residual norm for vector   1 is:   0.417445E-04    and frequency =     0.100000 
 
  Components        1st hyp. 
  ''''''''''''''''''''''''''
-    XXX          0.10516371E-08
-    XXY          -31.228625    
-    XXZ         -0.25077387E-13
-    XYX          -31.228625    
-    XYY          0.62795619E-11
-    XYZ         -0.23577334E-14
-    XZX         -0.25070893E-13
-    XZY         -0.23553622E-14
-    XZZ         -0.40545319E-10
-    YXX          -32.855263    
-    YXY         -0.52508383E-10
-    YXZ         -0.28225573E-14
-    YYX         -0.52766983E-10
-    YYY          -25.124909    
-    YYZ         -0.39864628E-13
-    YZX         -0.28272749E-14
-    YZY         -0.39859425E-13
-    YZZ          -2.1536038    
-    ZXX         -0.40077209E-13
-    ZXY         -0.33235173E-14
-    ZXZ         -0.25573640E-12
-    ZYX         -0.33272042E-14
-    ZYY         -0.37264930E-13
-    ZYZ          -3.5461050    
-    ZZX         -0.25609471E-12
-    ZZY          -3.5461050    
-    ZZZ          0.76506495E-14
+    XXX         -0.13671798E-09
+    XXY          -31.196587    
+    XXZ          0.67855151E-13
+    XYX          -31.196587    
+    XYY          0.16451944E-11
+    XYZ         -0.32742024E-14
+    XZX          0.67834870E-13
+    XZY         -0.32780679E-14
+    XZZ          0.13155782E-10
+    YXX          -32.818864    
+    YXY         -0.84642203E-10
+    YXZ         -0.27829097E-14
+    YYX         -0.84642227E-10
+    YYY          -25.101934    
+    YYZ          0.40874222E-13
+    YZX         -0.27933205E-14
+    YZY          0.40868369E-13
+    YZZ          -2.1530852    
+    ZXX          0.95926178E-13
+    ZXY         -0.35266456E-14
+    ZXZ          0.17170912E-10
+    ZYX         -0.35307433E-14
+    ZYY          0.50856063E-13
+    ZYZ          -3.5461186    
+    ZZX          0.17171213E-10
+    ZZY          -3.5461186    
+    ZZZ          0.76222233E-14
 
 
 
 
 
-    >>>  CPU Time used in LSDALTON RSP is  42.19 seconds
-    >>> wall Time used in LSDALTON RSP is   8.17 seconds
+    >>>  CPU Time used in LSDALTON RSP is   6.13 seconds
+    >>> wall Time used in LSDALTON RSP is   2.11 seconds
  *****************************************************
- **     CPU-TIME USED IN LSDALTON RESPONSE:    42.188918999999999         **
+ **     CPU-TIME USED IN LSDALTON RESPONSE:    6.1253420000000007         **
  *****************************************************
-    Total no. of matmuls used:                      5767
+    Total no. of matmuls used:                      5784
     Total no. of Fock/KS matrix evaluations:           7
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                         33.657 MB
+      Max allocated memory, TOTAL                         33.638 MB
       Max allocated memory, type(matrix)                 291.984 kB
-      Max allocated memory, real(realk)                   33.357 MB
+      Max allocated memory, real(realk)                   33.337 MB
       Max allocated memory, integer                      300.851 kB
-      Max allocated memory, logical                      187.852 kB
+      Max allocated memory, logical                        2.144 kB
       Max allocated memory, character                      2.496 kB
       Max allocated memory, AOBATCH                      102.912 kB
       Max allocated memory, ODBATCH                        5.720 kB
       Max allocated memory, LSAOTENSOR                     5.472 kB
       Max allocated memory, SLSAOTENSOR                    8.280 kB
       Max allocated memory, ATOMTYPEITEM                 306.112 kB
-      Max allocated memory, ATOMITEM                       2.048 kB
+      Max allocated memory, ATOMITEM                       2.112 kB
       Max allocated memory, LSMATRIX                      15.456 kB
       Max allocated memory, OverlapT                     654.336 kB
       Max allocated memory, linkshell                      1.260 kB
@@ -984,7 +1148,7 @@ Residual norm for vector   1 is:   0.417445E-04    and frequency =     0.100000 
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  44.99 seconds
-    >>> wall Time used in LSDALTON is   8.75 seconds
+    >>>  CPU Time used in LSDALTON is   6.63 seconds
+    >>> wall Time used in LSDALTON is   2.30 seconds
 
     End simulation

@@ -1,3 +1,4 @@
+     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -89,30 +90,38 @@
   
   
      Who compiled             | erebolini
-     Host                     | 1x-193-157-252-57.uio.no
-     System                   | Darwin-15.6.0
+     Host                     | stallo-2.local
+     System                   | Linux-2.6.32-431.23.3.el6.x86_64
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /usr/local/bin/gfortran
-     Fortran compiler version | GNU Fortran (GCC) 5.2.0
-     C compiler               | /Applications/Xcode.app/Contents/Developer/usr/bin
-                              | /gcc
-     C compiler version       | Apple LLVM version 8.0.0 (clang-800.0.38)
-     C++ compiler             | /Applications/Xcode.app/Contents/Developer/usr/bin
-                              | /g++
-     C++ compiler version     | Apple LLVM version 8.0.0 (clang-800.0.38)
-     BLAS                     | /usr/lib/libblas.dylib
-     LAPACK                   | /usr/lib/liblapack.dylib
+     Fortran compiler         | /global/apps/pgi/linux86-64/14.4/bin/pgf90
+     Fortran compiler version | pgf90 14.4-0 64-bit target on x86-64 Linux -tp san
+                              | dybridge
+     C compiler               | /global/apps/pgi/linux86-64/14.4/bin/pgcc
+     C compiler version       | pgcc 14.4-0 64-bit target on x86-64 Linux -tp sand
+                              | ybridge
+     C++ compiler             | /global/apps/pgi/linux86-64/14.4/bin/pgc++
+     C++ compiler version     | unknown
+     BLAS                     | /global/apps/intel/2013.1/mkl/lib/intel64/libmkl_i
+                              | ntel_lp64.so;/global/apps/intel/2013.1/mkl/lib/int
+                              | el64/libmkl_sequential.so;/global/apps/intel/2013.
+                              | 1/mkl/lib/intel64/libmkl_core.so;/usr/lib64/libpth
+                              | read.so;/usr/lib64/libm.so
+     LAPACK                   | /global/apps/intel/2013.1/mkl/lib/intel64/libmkl_l
+                              | apack95_lp64.a;/global/apps/intel/2013.1/mkl/lib/i
+                              | ntel64/libmkl_intel_lp64.so
      Static linking           | OFF
-     Last Git revision        | 3b78af0750c56585eb52fed969eeb4bb6be83b36
-     Git branch               | elisa/wannier_shukla
-     Configuration time       | 2016-09-27 15:52:56.534075
+     Last Git revision        | 5d53a7b8c4c952de0aea11e9d1f7a1676b64c2f8
+     Git branch               | master
+     Configuration time       | 2016-11-07 11:47:48.585965
   
  
 
          Start simulation
+     Date and time (Linux)  : Mon Nov  7 12:41:44 2016
+     Host name              : stallo-1.local                          
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -136,8 +145,8 @@
     .THRESH
     1.0D-18
     .NOLINK
-    .NO CS
     .NO PS
+    .NO CS
     **WAVE FUNCTIONS
     .HF
     *DENSOPT
@@ -181,20 +190,20 @@
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
-
+ 
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
-
+ 
     H1DIAG does not work well with only few saved microvectors for ARH...
     Resetting max. size of subspace in ARH linear equations to:       5
-
+ 
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
-
+ 
     Maximum size of Fock/density queue in averaging:   10
-
+ 
     Convergence threshold for gradient        :   0.10E-03
     We perform the calculation in the standard input basis
      
@@ -203,123 +212,147 @@
     The Screening threshold used for Exchange              :  1.0000E-18
     The Screening threshold used for One-electron operators:  1.0000E-25
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
-
+ 
     End of configuration!
-
-
+ 
+ 
     Optimize first density for H1 operator
-
+ 
     Preparing to do cholesky decomposition...
   
     Relative convergence threshold for solver:  1.00000000E-02
     SCF Convergence criteria for gradient norm:  9.99999975E-05
  Calculating max(log(sqrt G0l)) ...
- >>>> Time consumption: maxgab                        ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: maxgab                        ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
   ----- max(logsqrt(Gab)) - matrix calculated ----- 
- Cutoff threshold for layers =         -16
- Cutoff in layers (Lx, Ly, Lz) =           2           0           0
+ Cutoff threshold for layers =          -16
+ Cutoff in layers (Lx, Ly, Lz) =            2            0            0
  Calculating S - matrix...
- >>>> Time consumption: S mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: S mat                         ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
   ----- S - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
- Cutoff in layers (Lx, Ly, Lz) =           2           0           0
+ Cutoff in layers (Lx, Ly, Lz) =            2            0            0
  *** Orthogonalisation of the molecular orbitals ***
  Calculating T - matrix...
- >>>> Time consumption: T mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: T mat                         ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
   ----- T - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
- Cutoff in layers (Lx, Ly, Lz) =           2           0           0
+ Cutoff in layers (Lx, Ly, Lz) =            2            0            0
  Calculating near-field  nuclear - nuclear repulsion energy...
- >>>> Time consumption: Enuc                          ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: Enuc                          ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
  Calculating T - matrix...
- >>>> Time consumption: T mat                         ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: T mat                         ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
   ----- T - matrix calculated ----- 
  Smallest element cutoff threshold for layers =   9.9999999999999998E-017
- Cutoff in layers (Lx, Ly, Lz) =           2           0           0
+ Cutoff in layers (Lx, Ly, Lz) =            2            0            0
  
   ===== Entering Wannier SCF Loop =====
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.75,  CPUtime:     0.74.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.07,  CPUtime:     0.07.
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:     1.18
+ ,  CPUtime:     1.18.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.10
+ ,  CPUtime:     0.10.
  Orthogonalising potential added to the occupied orbitals only
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
  
- Kinetic Energy                   2.8550680042533965     
- Electron-nucleus Interaction    -9.8574945680150527     
- Electron-electron Interaction    2.6061912646521441     
- Nucleus-nucleus Interaction      1.5499432438342460     
+ Kinetic Energy                    2.855068004253396     
+ Electron-nucleus Interaction     -9.857494568015047     
+ Electron-electron Interaction     2.606191264652143     
+ Nucleus-nucleus Interaction       1.549943243834246     
  
- HF energy E0                      -2.8462920552752662     
+ HF energy E0                       -2.846292055275263     
  
  
  ****************************************************************************
- * Iteration            1
+ * Iteration             1
  ****************************************************************************
  
- >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00,  CPUtime:     0.00.
- >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
  *** Orthogonalisation of the molecular orbitals ***
  
  Occupied Eigenvalues:
  Epsilon 1 =  -0.89502202
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.76,  CPUtime:     0.75.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.07,  CPUtime:     0.07.
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:     1.18
+ ,  CPUtime:     1.18.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.10
+ ,  CPUtime:     0.10.
  Orthogonalising potential added to the occupied orbitals only
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
  
- Kinetic Energy                   2.8550680042533965     
- Electron-nucleus Interaction    -9.8574945680150527     
- Electron-electron Interaction    2.6061912646521441     
- Nucleus-nucleus Interaction      1.5499432438342460     
+ Kinetic Energy                    2.855068004253396     
+ Electron-nucleus Interaction     -9.857494568015047     
+ Electron-electron Interaction     2.606191264652143     
+ Nucleus-nucleus Interaction       1.549943243834246     
  
  
- Contribution from orthpot       -1.6303743061829757E-020
+ Contribution from orthpot        8.9369518396620383E-021
  
- TESTING: lambda/2 * Tr(P0)         -1.5905531303589871E-020
- TESTING: difference                 3.9821175823988666E-022
+ TESTING: lambda/2 * Tr(P0)          8.8687349181712451E-021
+ TESTING: difference                -6.8216921490793199E-023
  
- Lagrangian                      -2.8462920552752662        Change in L    -2.8462920552752662     
- HF energy                       -2.8462920552752662        Change in EHF   0.0000000000000000     
+ Lagrangian                       -2.846292055275263        Change in L   
+   -2.846292055275263     
+ HF energy                        -2.846292055275263        Change in EHF 
+    0.000000000000000     
  
- Max off-diagonal Fock matrix element   0.0000000000000000     
+ Max off-diagonal Fock matrix element    0.000000000000000     
  
  ****************************************************************************
- * Iteration            2
+ * Iteration             2
  ****************************************************************************
  
- >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00,  CPUtime:     0.00.
- >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP - P0, S, F to full    ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP - Diag F              ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
  *** Orthogonalisation of the molecular orbitals ***
  
  Occupied Eigenvalues:
  Epsilon 1 =  -0.89502202
- >>>> Time consumption: Fock - nearfield J            ,  Walltime:     0.78,  CPUtime:     0.76.
- >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.07,  CPUtime:     0.07.
+ >>>> Time consumption: Fock - nearfield J            ,  Walltime:     1.17
+ ,  CPUtime:     1.17.
+ >>>> Time consumption: Fock - HFX                    ,  Walltime:     0.10
+ ,  CPUtime:     0.10.
  Orthogonalising potential added to the occupied orbitals only
- >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00,  CPUtime:     0.00.
+ >>>> Time consumption: SCFLOOP orthpot               ,  Walltime:     0.00
+ ,  CPUtime:     0.00.
  
- Kinetic Energy                   2.8550680042533965     
- Electron-nucleus Interaction    -9.8574945680150527     
- Electron-electron Interaction    2.6061912646521441     
- Nucleus-nucleus Interaction      1.5499432438342460     
+ Kinetic Energy                    2.855068004253396     
+ Electron-nucleus Interaction     -9.857494568015047     
+ Electron-electron Interaction     2.606191264652143     
+ Nucleus-nucleus Interaction       1.549943243834246     
  
  
- Contribution from orthpot       -5.6773152465482636E-021
+ Contribution from orthpot        4.7010737045982865E-021
  
- TESTING: lambda/2 * Tr(P0)         -7.8719905206249855E-021
- TESTING: difference                -2.1946752740767219E-021
+ TESTING: lambda/2 * Tr(P0)          4.5931594902229502E-021
+ TESTING: difference                -1.0791421437533628E-022
  
- Lagrangian                      -2.8462920552752662        Change in L     0.0000000000000000     
- HF energy                       -2.8462920552752662        Change in EHF   0.0000000000000000     
+ Lagrangian                       -2.846292055275263        Change in L   
+    0.000000000000000     
+ HF energy                        -2.846292055275263        Change in EHF 
+    0.000000000000000     
  
- Max off-diagonal Fock matrix element   0.0000000000000000     
+ Max off-diagonal Fock matrix element    0.000000000000000     
  
  Wannier SCF Converged
- Final HF energy  -2.8462920552752662        Final Lagrangian  -2.8462920552752662        Final orthpot contribution  -5.6773152465482636E-021
+  Final HF energy   -2.846292055275263     
+  Final Lagrangian   -2.846292055275263     
+  Final orthpot contribution   4.7010737045982865E-021
  HF energy converged
  Lagrangian converged
  
   ===== Exiting Wannier SCF Loop =====
-
+ 
  ===============================================================================================
             TIMINGS:                   Wannier SCF
  ===============================================================================================
@@ -329,15 +362,15 @@
  >>> S mat                                       0.00              0.00           1
  >>> T mat                                       0.00              0.00           2
  >>> Enuc                                        0.00              0.00           1
- >>> Fock - nearfield J                          2.28              2.25           3
- >>> Fock - HFX                                  0.22              0.21           3
+ >>> Fock - nearfield J                          3.53              3.53           3
+ >>> Fock - HFX                                  0.29              0.29           3
  >>> SCFLOOP orthpot                             0.00              0.00           3
  >>> SCFLOOP - P0, S, F to full                  0.00              0.00           2
- >>> SCFLOOP - Diag F                            0.00              0.00           2
+ >>> SCFLOOP - Diag F                            0.01              0.00           2
  ===============================================================================================
  ===============================================================================================
-
-
+ 
+ 
  ===============================================================================================
             TIMINGS:                   Wannier SCF
  ===============================================================================================
@@ -347,14 +380,14 @@
  >>> S mat                                       0.00              0.00           1
  >>> T mat                                       0.00              0.00           2
  >>> Enuc                                        0.00              0.00           1
- >>> Fock - nearfield J                          2.28              2.25           3
- >>> Fock - HFX                                  0.22              0.21           3
+ >>> Fock - nearfield J                          3.53              3.53           3
+ >>> Fock - HFX                                  0.29              0.29           3
  >>> SCFLOOP orthpot                             0.00              0.00           3
  >>> SCFLOOP - P0, S, F to full                  0.00              0.00           2
- >>> SCFLOOP - Diag F                            0.00              0.00           2
+ >>> SCFLOOP - Diag F                            0.01              0.00           2
  ===============================================================================================
  ===============================================================================================
-
+ 
     Total no. of matmuls used:                     65888
     Total no. of Fock/KS matrix evaluations:           1
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
@@ -371,12 +404,12 @@
       Max allocated memory, character                      1.616 kB
       Max allocated memory, AOBATCH                        6.656 kB
       Max allocated memory, ODBATCH                        0.176 kB
-      Max allocated memory, LSAOTENSOR                     0.608 kB
-      Max allocated memory, SLSAOTENSOR                    0.184 kB
-      Max allocated memory, ATOMTYPEITEM                  38.264 kB
+      Max allocated memory, LSAOTENSOR                     1.568 kB
+      Max allocated memory, SLSAOTENSOR                    0.472 kB
+      Max allocated memory, ATOMTYPEITEM                 110.264 kB
       Max allocated memory, ATOMITEM                       1.280 kB
-      Max allocated memory, LSMATRIX                       1.008 kB
-      Max allocated memory, OverlapT                       4.544 kB
+      Max allocated memory, LSMATRIX                       2.736 kB
+      Max allocated memory, OverlapT                      11.456 kB
       Max allocated memory, integrand                    258.048 kB
       Max allocated memory, integralitem                 184.320 kB
       Max allocated memory, IntWork                       38.472 kB
@@ -384,10 +417,12 @@
       Max allocated memory, ODitem                         0.128 kB
       Max allocated memory, LStensor                       0.186 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
+ 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   2.60 seconds
-    >>> wall Time used in LSDALTON is   2.66 seconds
+    >>>  CPU Time used in LSDALTON is   4.41 seconds
+    >>> wall Time used in LSDALTON is   4.41 seconds
 
     End simulation
+     Date and time (Linux)  : Mon Nov  7 12:41:49 2016
+     Host name              : stallo-1.local                          

@@ -80,6 +80,7 @@ Real(realk),dimension(:),pointer    :: ECONT
 !Spherical transformation, and contraction to contracted basis
 !Real(realk),dimension(:,:,:),pointer    :: IntegralIN
 !Real(realk),dimension(:,:,:),pointer    :: IntegralOUT
+INTEGER                :: operator
 INTEGER                :: nAng
 INTEGER                :: nPrim
 INTEGER                :: nOrb
@@ -120,7 +121,7 @@ public :: Integralitem, Allocitem, SET_OVERLAP, MEM_OVERLAP, &
      & SelectODPassTypes2, Allocitem_free, Allocitem_alloc, &
      & ALLOCITEM_COLLECT, Allocitem_init, Allocitem_zero, Allocitem_print, &
      & SET_ALLOC, INIT_PASS_FROM_OVERLAP, MEM_PASS_FROM_OVERLAP, &
-     & getTotalGeoComp, getODgeoComp
+     & getTotalGeoComp, getODgeoComp, get_orbital_atom_batch_numbering
 CONTAINS
 !> \brief One of two routines to set up the overlap (and the two corresponding orbitals) from the OD-batch
 !> \author S. Reine and T. Kjaergaard
@@ -3692,7 +3693,6 @@ ELSE
 ENDIF
 
 call Allocitem_alloc(Alloc,nODTypes,SIDE)
-ngeoderivcomp = 1
 nOperatorComp = 1
 IF(Magderiv.EQ.1)nOperatorComp = 3
 DO iODtype=1,nODTypes
@@ -3702,7 +3702,6 @@ DO iODtype=1,nODTypes
         &((.NOT.ODB%BATCH(I)%AO(1)%p%type_empty.AND.ODB%BATCH(I)%AO(2)%p%type_Empty).OR.&
         &(ODB%BATCH(I)%AO(1)%p%type_empty.AND..NOT.ODB%BATCH(I)%AO(2)%p%type_Empty))
    type_empty = (ODB%BATCH(I)%AO(1)%p%type_empty.AND.ODB%BATCH(I)%AO(2)%p%type_empty)
-   IF(geoderivorder.GT. 0)CALL getDerivComp(ngeoderivcomp,geoderivorder,type_empty,single)
    maxijk = 0
    totOrbitals = 0
    nETUV = 0
@@ -3715,7 +3714,7 @@ DO iODtype=1,nODTypes
          l1   = ODB%BATCH(I)%AO(1)%p%angmom(i1)
          l2   = ODB%BATCH(I)%AO(2)%p%angmom(i2)
          l  = l1+l2+geoderivorder+CMorder+magderiv
-         nTUV = ((l+1)*(l+2)*(l+3)/6) !including nEFG if any
+         nTUV = ((l+1)*(l+2)*(l+3)/6)!including nEFG if any
          CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,geoderivorder,single)
          maxijk = max(maxijk,ijkcart,ijk)*nOperatorComp
          nETUV = nETUV + nTUV*max(ijkcart,ijk)*np*nOperatorComp
@@ -3918,10 +3917,13 @@ CALL ALLOC_OVERLAP(PassP,mp,maxpasses,na,.FALSE.,np,ng,1,ielectron)
 !> \param label3 character string for dimension 3
 !> \param option determines which dimension it should print in the innermost loop
 SUBROUTINE PrintTensor(Tensor,label,dim1,dim2,dim3,Lupri,Label1,Label2,Label3,option)
+implicit none
 integer          :: dim1,dim2,dim3,lupri,option
 real(realk),dimension(dim1,dim2,dim3) :: Tensor
 character(len=20):: Label
 character(len=6) :: Label1,Label2,label3
+!
+integer :: i,j,k
 
   WRITE(LUPRI,'(5X,A)') '***************************************************'
   WRITE(LUPRI,'(5X,A,A20)') '***               ',LABEL
@@ -3950,6 +3952,7 @@ ELSEIF(option .EQ. 3)THEN
 ENDIF
 
 END SUBROUTINE PrintTensor
+
 
 !> \brief determine the number of cartesian or spherical angular components
 !> \author S. Reine and T. Kjaergaard
@@ -4700,36 +4703,52 @@ INTEGER FUNCTION getODgeoComp(derOrder,single)
 implicit none
 Integer,intent(IN) :: derOrder
 Logical,intent(IN) :: single
-IF (derOrder.EQ.0) THEN
-  getODgeoComp = 1
-ELSE IF (derOrder.EQ.1) THEN
-  IF (single) THEN 
-    getODgeoComp = 3       !(100 010 001)(000)
-  ELSE
-    getODgeoComp = 6       !(100 010 001)(000) (000)(100 010 001)
-  ENDIF
-ELSE IF (derOrder.EQ.2) THEN
-  IF (single) THEN 
-    getODgeoComp = 6       !(200 110 101 020 011 002)(000)
-  ELSE
-    getODgeoComp = 6+9+6   !(200 110 101 020 011 002)(000) (100 010 001)(100 010 001) (000)(200 110 101 020 011 002)
-  ENDIF
-ELSE IF (derOrder.EQ.3) THEN
-  IF (single) THEN 
-    getODgeoComp = 10            !(300 210 201 120 111 102 030 021 012 003)(000)
-  ELSE
-    getODgeoComp = 10+18+18+10   !(x3)(x0) (x2)(x1) (x1)(x2) (x0)(x3)
-  ENDIF
-ELSE IF (derOrder.EQ.4) THEN
-  IF (single) THEN 
-    getODgeoComp = 15            !(400 310 301 220 211 202 130 121 112 103 040 031 022 013 004)(000)
-  ELSE
-    getODgeoComp = 15+30+36+30+15   !(x4)(x0) (x3)(x1) (x2)(x2) (x1)(x3) (x0)(x4)
-  ENDIF
-ELSE
-  CALL LSQUIT('Error in function getODgeoComp',-1)
-ENDIF
+!
+Integer :: start,order
+
+start = 0
+IF (single) start=derOrder
+
+getODgeoComp = 0
+DO order=start,derOrder
+  getODgeoComp = getODgeoComp + ncomp2(order)*ncomp2(derOrder-order)
+ENDDO
+
+ CONTAINS
+
+   INTEGER FUNCTION ncomp2(order)
+   implicit none
+   integer,intent(IN) :: order
+   ncomp2 = (order+1)*(order+2)/2
+   END FUNCTION ncomp2
+
 END FUNCTION getODgeoComp
 
+
+SUBROUTINE get_orbital_atom_batch_numbering(P,iPassP,batchA,atomA,fullAtomA,batchB,atomB,fullAtomB)
+implicit none  
+TYPE(Overlap),intent(IN) :: P
+INTEGER,intent(IN)       :: iPassP
+INTEGER,intent(OUT)      :: batchA,atomA,fullAtomA,batchB,atomB,fullAtomB
+!
+logical :: nucleiP
+
+nucleiP = (P%orbital1%type_nucleus.AND.P%orbital2%type_empty).OR. &
+     &    (P%orbital1%type_empty.AND.P%orbital2%type_nucleus)
+
+batchA    = P%orb1batch(iPassP)
+atomA     = P%orb1atom(iPassP)
+fullAtomA = P%orb1mol(iPassP)
+
+batchB    = P%orb2batch(iPassP)
+atomB     = P%orb2atom(iPassP)
+fullAtomB = P%orb2mol(iPassP)
+
+IF (nucleiP) THEN
+  atomA = 1
+  atomB = 1
+ENDIF
+
+END SUBROUTINE get_orbital_atom_batch_numbering
 
 END MODULE Thermite_OD

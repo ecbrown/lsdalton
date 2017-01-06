@@ -517,6 +517,15 @@ contains
           ! DECinfo%AuxReductionThresh=0.1 the actual threshold used in 
           ! the code is DECinfo%FOT*0.1 = 1e-5 (for FOT=1e-4) 
           read(input,*) DECinfo%AuxReductionThresh
+       case('.SOSRIMP2FRAGOPTFACTOR') 
+          ! When using DEC-SOS-RIMP2 for fragment optimization
+          ! The energy used in the fragment optimization 
+          ! is SOSRIMP2FRAGOPTFACTOR*Energy_SOSRIMP2
+          ! (default is 0.5) 
+          read(input,*) DECinfo%SOSRIMP2FRAGOPTFACTOR
+       case('.SOSFACTOR') 
+          ! Change the Scaled opposite spin (SOS) scaling factor
+          read(input,*) DECinfo%SOS_COS
        case('.NOOCCREDUCTION') 
           ! Do not reduce occupied space in fragment reduction
           DECinfo%NoOccReduction=.true.
@@ -562,14 +571,15 @@ contains
           DECinfo%RIMP2_Laplace       = .true.
        case('.RIMP2_FORCELAPLACE')
           DECinfo%RIMP2_ForceLaplace  = .true.
-       case('.RIMP2_MINIMAX')
-          !Use the Minimax quardature algorithm which was courteously provided 
+       case('.RIMP2_NOMINIMAX')
+          !Default is to Use the Minimax quardature 
+          !algorithm which was courteously provided 
           !by Seiichiro Ten-no. This algorithm was published in 
           !"Minimax approximation for the decomposition of energy denominators 
           !in Laplace transformed Møller–Plesset perturbation theories" 
           !> J.Chem.Phys., 129, 044112 (2008)
           !> Author of the Minimax quardature algorithm: Akio Takatsuka (2007)
-          DECinfo%MinimaxLaplace      = .true.
+          DECinfo%MinimaxLaplace      = .false.
        case('.RIMP2_NLAPLACE')
           read(input,*) DECinfo%RIMP2_nLaplace
        case('.RIMP2_NOOMP')
@@ -735,6 +745,26 @@ contains
        case('.PAIRMINDIST'); read(input,*) DECinfo%PairMinDist
        case('.PAIRFOTHR'); read(input,*) DECinfo%pairFOthr
        case('.NOTPAIRESTIMATE'); DECinfo%PairEstimate=.false.
+       case('.PRINTDEGREEOFOVERLAP'); DECinfo%PrintDegreeOfOverlap=.true.
+       case('.NONOVERLAPPINGPAIRS');
+          !special treatment of non overlapping pairs
+          !In case of RIMP2 this would mean using OS-RIMP2 for these 
+          !pairs
+          DECinfo%NONOVERLAPPINGPAIRS = .true.
+          DECinfo%RIMP2_Laplace =.true.
+       case('.NONOVERLAPPINGPAIRSTHR');
+          !Degree of overlap at which pairs are treated using OS-MP2
+          !Requires .NONOVERLAPPINGPAIRS keyword
+          read(input,*) DECinfo%NONOVERLAPPINGPAIRSTHR
+       case('.NONOVERLAPPINGPAIRSNAFTHR');
+          !Degree of overlap at which pairs are treated using NAF
+          !Requires .NONOVERLAPPINGPAIRS keyword
+          read(input,*) DECinfo%NONOVERLAPPINGPAIRSNAFTHR
+       case('.PAIRESTIOSMP2DIST');
+          !Input in Angstrom. Distance at which pair estimates are treated with OS-MP2
+          !Requires .NONOVERLAPPINGPAIRS keyword
+          read(input,*) DECinfo%PAIRESTIOSMP2DIST
+          DECinfo%PAIRESTIOSMP2DIST = DECinfo%PAIRESTIOSMP2DIST/bohr_to_angstrom
        case('.IGNOREPAIRESTIMATE'); DECinfo%PairEstimateIgnore=.true.
        case('.ONLYPAIRESTIMATE') 
           DECinfo%OnlyPairEstimate=.true.
@@ -763,8 +793,15 @@ contains
           call mem_alloc(DECinfo%frag_job_nr,DECinfo%only_n_frag_jobs)
           read(input,*)DECinfo%frag_job_nr(1:DECinfo%only_n_frag_jobs)
        case('.ONLY_PAIR_FRAG_JOBS'); DECinfo%only_pair_frag_jobs = .true.
-
-
+       case('.SELECTNPAIRFRAGMENTS')             
+          !Select for instance 100 pair fragments among the requested
+          !pair fragments
+          !It will chose homogenous (every Xth pair) in the size sorted pair estimate list
+          !When it later build the actual pairs it will calculate the same pairs (as the estimates)
+          !based on file selectedpairs.info
+          read(input,*) DECinfo%SELECTNPAIRFRAGMENTS
+          !Ignore Pair Estimate to ensure that all selected pairs are calculated 
+          DECinfo%PairEstimateIgnore=.true.
        ! FIRST ORDER PROPERTIES KEYWORD
        ! ******************************
        case('.UNRELAXDENSITY') 
@@ -1592,6 +1629,24 @@ contains
              DECinfo%RIMP2_nLaplace = 10
           ENDIF
        endif
+    endif
+
+    if(DECinfo%NAFthreshold.LT.0) then
+       !NAF threshold not chosen 
+       IF(DECinfo%FOT.GE.0.9999999999E-3_realk)THEN
+          !FOT = 1.000000E-3 or higher 
+          DECinfo%NAFthreshold = 1.0E-2_realk
+       ELSEIF(DECinfo%FOT.GE.0.9999999999E-4_realk)THEN
+          !DEFAULT 
+          !FOT = 1.000000E-4 to 9.999E-4
+          DECinfo%NAFthreshold = 2.0E-3_realk
+       ELSEIF(DECinfo%FOT.GE.0.9999999999E-5_realk)THEN
+          !FOT = 1.000000E-5 to 9.999E-5
+          DECinfo%NAFthreshold = 1.0E-4_realk
+       ELSE
+          !FOT = below 1.0000E-5
+          DECinfo%NAFthreshold = 1.0E-5_realk
+       ENDIF
     endif
 
     ! Never use gradient and density at the same time (density is a subset of gradient)

@@ -3338,12 +3338,12 @@ DO J=1,SETTING%MOLECULE(1)%p%nAtoms
             if(nrow2 .EQ. nrow)then !all element nonzero!      
                call lsmat_dense_init(BAS%CC(USHELL),nrow,1)
                call dcopy(nrow,BASIS%ATOMTYPE(type)%&
-                    &SHELL(K)%SEGMENT(L)%elms(1+(N-1)*nrow:N*nrow),&
+                    &SHELL(K)%SEGMENT(L)%elms(1+(N-1)*nrow),&
                     &1,BAS%CC(USHELL)%elms,1)
                IF(dopriexp)then
                   call lsmat_dense_init(BAS%priexpM(USHELL),nrow,1)
                   call dcopy(nrow,BASIS%ATOMTYPE(type)%&
-                       &SHELL(K)%SEGMENT(L)%Exponents(1:nrow),&
+                       &SHELL(K)%SEGMENT(L)%Exponents(1),&
                        &1,BAS%priexpM(USHELL)%elms,1)
                endif
                BAS%CCSTART(USHELL)=OLDnrow
@@ -3362,12 +3362,12 @@ DO J=1,SETTING%MOLECULE(1)%p%nAtoms
                   ELSE
                      call lsmat_dense_init(BAS%CC(USHELL),nrow3,1)
                      call dcopy(nrow3,BASIS%ATOMTYPE(type)%&
-                          &SHELL(K)%SEGMENT(L)%elms(irow+(N-1)*nrow:N*nrow),&
+                          &SHELL(K)%SEGMENT(L)%elms(irow+(N-1)*nrow),&
                           &1,BAS%CC(USHELL)%elms,1)
                      IF(dopriexp)then
                         call lsmat_dense_init(BAS%priexpM(USHELL),nrow3,1)
                         call dcopy(nrow3,BASIS%ATOMTYPE(type)%&
-                             &SHELL(K)%SEGMENT(L)%Exponents(irow:nrow),&
+                             &SHELL(K)%SEGMENT(L)%Exponents(irow),&
                              &1,BAS%priexpM(USHELL)%elms,1)
                      endif
                      BAS%CCSTART(USHELL)=OLDnrow+irow-1

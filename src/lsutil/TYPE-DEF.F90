@@ -306,7 +306,8 @@ LOGICAL  :: ContAng  !Specifies that the AO-shell ordering is contracted first t
 !* JOB REQUESTS
 LOGICAL     :: DO3CENTEROVL
 LOGICAL     :: DO2CENTERERI
-INTEGER     :: CMORDER
+INTEGER     :: CMSTART !Start cartesian moment order
+INTEGER     :: CMORDER !Highest cartesian moment order
 INTEGER     :: CMimat
 LOGICAL     :: MIXEDOVERLAP
 !If OD_MOM true expand multipole moments around OD-center, else use MOM_CENTER

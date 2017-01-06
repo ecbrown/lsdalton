@@ -154,6 +154,8 @@ subroutine lsmpi_slave(comm)
          call lsmpi_setSlaveFunc
       case(DFTADDFU);
          call lsmpi_addSlaveFunc
+      case(DFTSETCAM);
+         call mpi_dftSetCamParam_slave(comm)
       case(LSMPI_IIDFTKSM);
          call lsmpi_II_DFT_KSM_Slave(comm)
       case(LSMPI_IIDFTABSVALOVERLAP);

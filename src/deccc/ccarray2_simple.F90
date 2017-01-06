@@ -467,7 +467,7 @@ private
     !> Output matrix where EOS indices have been extracted (also initialized here)
     type(array2),intent(inout) :: EOS
     integer :: dim1,dim2
-    integer :: i, j,idx1, idx2, ES
+    integer :: i, j,idx1, idx2, ES,dims(2)
     logical :: row,occ, something_wrong
 
 
@@ -548,7 +548,9 @@ private
        dim1 = AOS%dims(1)
        dim2 = MyFragment%nvirtEOS
     end select
-    EOS = array2_init([dim1,dim2])
+    dims(1) = dim1 
+    dims(2) = dim2 
+    EOS = array2_init(dims)
 
 
     ! Loop over orbitals and extract EOS orbitals

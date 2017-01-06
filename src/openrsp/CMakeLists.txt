@@ -1,6 +1,8 @@
 # Wrapper of OpenRSP library
 add_library(ls_openrsp_wrapper
             ls_openrsp_perturbations.F90
+            interface_nuclear.F90
+            rsp_nucpot.F90
             ls_openrsp_callback.F90
             ls_openrsp_wrapper.F90)
 

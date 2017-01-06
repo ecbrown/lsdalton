@@ -8,6 +8,8 @@ module RSPSYMSOLVER
   use rsp_util
   use files
   use memory_handling
+  use excitation_IO, only: read_excitation_energies_and_vectors
+
   !use configuration
   private
   public ::  rsp_sym_solver,rsp_sym_init,expand_on_basis3,orthonormalize22,&
@@ -1325,7 +1327,7 @@ end subroutine get_start_vectors
 !RESTART variables:
     logical                    :: fileexists,OnMaster
     integer                    :: j, k, lurestart
-    real(realk)                :: eival
+    real(realk),pointer        :: eival(:)
     OnMaster = .TRUE.
     ndim = S%nrow
 
@@ -1364,14 +1366,10 @@ end subroutine get_start_vectors
           &     'File "scf_rsp_eigenvecs_ao.restart" does not exist! Must be present with .RESTART'
            CALL lsQUIT('File "scf_rsp_eigenvecs_ao.restart" does not exist!',molcfg%lupri)
        endif
-       lurestart = -1
-       CALL LSOPEN(lurestart,'scf_rsp_eigenvecs_ao.restart','old','UNFORMATTED')
-       do i = 1, molcfg%solver%rsp_restart_nexci
-          read(lurestart) k, eival
-          call mat_read_from_disk(lurestart,Bvec_tmp(i),OnMaster)          
-       enddo
-       call lsCLOSE(lurestart,'DELETE') !Delete so it doesn't conflict with creation of
-    endif                               !new "scf_rsp_eigenvecs_ao.restart" after the calculation is done
+       call mem_alloc(eival,molcfg%solver%rsp_restart_nexci)
+       call read_excitation_energies_and_vectors(Bvec_tmp,eival,molcfg%solver%rsp_restart_nexci,delete=.TRUE.)
+       call mem_dealloc(eival)
+    endif
 !
 ! orthogonalize and remove linear tors
 ! Nb_new is updated inside orthonormalize

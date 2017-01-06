@@ -8,8 +8,18 @@ module gpu_interfaces
   use iso_c_binding
   use precision
 
-  implicit none
+  private
 
+  public :: FLOPonGPU, get_dev_mem, ls_dgemm_acc, ls_sgemm_acc, ls_dgemv_acc,&
+       & ls_dcopy_acc, ls_dscal_acc, ls_ddot_acc, ls_sdot_acc, &
+       & AddFLOP_FLOPonGPUaccouting, AddGEMM_FLOPonGPUaccouting, &
+       & AddGEMV_FLOPonGPUaccouting, AddDOT_FLOPonGPUaccouting,&
+       & Init_FLOPonGPUaccouting, Extract_FLOPonGPUaccouting,&
+       & cublasCreate_v2, cublasDestroy_v2, cudaSetDevice,&
+       & cublasDgemm_v2, cublasSgemm_v2, cublasDgemv_v2,&
+       & cublasDcopy_v2, cublasDscal_v2, cublasDdot_v2,&
+       & cublasSetStream_v2
+  
   !> module variable to count the FLOPs done on the GPU
   real(realk), save :: FLOPonGPU
 

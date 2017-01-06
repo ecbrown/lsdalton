@@ -511,6 +511,10 @@ module dec_typedef_module
      logical :: AuxReduction
      ! The threshold (compared to FOT) used in the Reduction of auxiliary orbitals
      real(realk) :: AuxReductionThresh
+     ! When using DEC-SOS-RIMP2 for fragment optimization 
+     ! The energy used in the fragment optimization 
+     ! is SOSRIMP2FRAGOPTFACTOR*Energy_SOSRIMP2
+     real(realk) :: SOSRIMP2FRAGOPTFACTOR
 
      !> Massively parallel MP2 (Full Molecular canonical MP2)
      logical :: MPMP2
@@ -701,6 +705,8 @@ module dec_typedef_module
      integer,pointer :: frag_job_nr(:)
      !> Use hack to specify only pair fragment jobs
      logical         :: only_pair_frag_jobs
+     !> Zero if not in use - otherwise only do SELECTNPAIRFRAGMENTS pair jobs
+     integer :: SELECTNPAIRFRAGMENTS
      !> Not reduce occupied space in fragment reduction
      logical :: NoOccReduction
      !> Not reduce virtual space in fragment reduction
@@ -724,6 +730,16 @@ module dec_typedef_module
      logical :: OnlyPairEstimate
      !> Carry out pair estimate, but anyway run all pairs.
      logical :: PairEstimateIgnore
+     !> Print degree of overlap 
+     logical :: PrintDegreeOfOverlap
+     !> special treatment of non overlapping pairs
+     logical :: NONOVERLAPPINGPAIRS
+     !> threshold for special treatment of non overlapping pairs
+     real(realk) :: NONOVERLAPPINGPAIRSTHR
+     !> threshold for special treatment of non overlapping pairs using NAF
+     real(realk) :: NONOVERLAPPINGPAIRSNAFTHR
+     !> Distance threshold for special treatment of pair estimates using OS-MP2
+     real(realk) :: PAIRESTIOSMP2DIST
      !> initiation radius of the estimated fragments
      real(realk) :: EstimateINITradius
      !> number of average atoms that will be included in the estimated fragments
@@ -1121,6 +1137,12 @@ module dec_typedef_module
      real(realk) :: Elag_err
      !> Atomic Fragment Optimization Correction 
      real(realk) :: E_AFOC
+     !> Degree Of Overlap 
+     !42.00 means not initialised
+     !1.00 means none of the atomic fragment have "unique" occ obitals 
+     !0.00 means the atomic fragment have no occ obitals in common
+     real(realk) :: DegreeOfOverlap 
+
 
      !> Contributions to the fragment Lagrangian energy from each individual
      !  occupied or virtual orbital.
@@ -1547,6 +1569,7 @@ module dec_typedef_module
      ! Atom 1 in fragment (dimension: njobs)
      integer,pointer :: atom1(:) 
      ! Atom 2 in fragment (dimension: njobs)   (NOTE: atom2=0 for atomic fragments)
+     ! TK: Actually looks like atom1(i)=atom2(i) for atomic fragments !
      integer,pointer :: atom2(:) 
      ! Size of job (dimension: njobs)
      integer,pointer :: jobsize(:) 
@@ -1577,6 +1600,8 @@ module dec_typedef_module
      real(realk),pointer :: gpu_flops(:)
      !> Time used for local master
      real(realk),pointer :: LMtime(:)
+     !> Degree Of Overlap
+     real(realk),pointer :: DegreeOfOverlap(:)
      !> Measure of load distribution:
      !> ( work and communication times for nodes) / {(time for local master) * (number of nodes) }
      !> ( work times for nodes) / {(time for local master) * (number of nodes) }
@@ -1972,6 +1997,7 @@ CONTAINS
     DECinfo%only_n_frag_jobs       =  0
     DECinfo%frag_job_nr            => null()
     DECinfo%only_pair_frag_jobs    =  .false.
+    DECinfo%SELECTNPAIRFRAGMENTS   = 0 
     DECinfo%NoOccReduction         =  .false.
     DECinfo%NoVirReduction         =  .false.
     ! for CC models beyond MP2 (e.g. CCSD), option to use MP2 optimized fragments
@@ -1999,12 +2025,17 @@ CONTAINS
     DECinfo%use_abs_overlap        = .false.
 
     ! -- Pair fragments
-    DECinfo%pair_distance_threshold = 1000.0E0_realk/bohr_to_angstrom
+    DECinfo%pair_distance_threshold = 30.0E0_realk/bohr_to_angstrom
     DECinfo%PairMinDist             = 3.0E0_realk/bohr_to_angstrom  ! 3 Angstrom
     DECinfo%pairFOthr               =  0.0_realk
     DECinfo%PairEstimate            = .true.
     DECinfo%OnlyPairEstimate        = .false.
     DECinfo%PairEstimateIgnore      = .false.
+    DECinfo%PrintDegreeOfOverlap    = .false.
+    DECinfo%NONOVERLAPPINGPAIRS     = .false.
+    DECinfo%NONOVERLAPPINGPAIRSTHR  = 1.0E-16_realk
+    DECinfo%NONOVERLAPPINGPAIRSNAFTHR = 0.70E0_realk 
+    DECinfo%PAIRESTIOSMP2DIST       = 7.0E0_realk/bohr_to_angstrom
     DECinfo%EstimateINITradius      = 2.0E0_realk/bohr_to_angstrom
     DECinfo%EstimateInitAtom        = 1
     DECinfo%PairEstimateModel       = MODEL_MP2
@@ -2047,11 +2078,12 @@ CONTAINS
 
     DECinfo%AuxReduction             = .false.
     DECinfo%AuxReductionThresh       = 1.0E-2_realk 
+    DECinfo%SOSRIMP2FRAGOPTFACTOR    = 0.5E0_realk
 
     !  RIMP2 settings defauls
     DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
-    DECinfo%NAFthreshold             = 1e-6_realk !modified according to FOT
+    DECinfo%NAFthreshold             = -1.0e0_realk
     DECinfo%RIMPSubGroupSize         = 0
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.
@@ -2061,7 +2093,7 @@ CONTAINS
     DECinfo%RIMP2_Laplace            = .false.
     DECinfo%RIMP2_ForceLaplace       = .false.
     DECinfo%RIMP2_nLaplace           = -1
-    DECinfo%MinimaxLaplace           = .false.
+    DECinfo%MinimaxLaplace           = .true.
     DECinfo%RIMP2_deactivateopenmp   = .false.
     DECinfo%DecEnergyOnly            = .false.
     DECinfo%ScaledOppositeSpin       = .false.
