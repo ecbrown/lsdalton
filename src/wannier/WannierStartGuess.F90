@@ -17,7 +17,8 @@ module wannier_startguess_module
   implicit none
   private
   
-  public :: wannier_orthogonalisation, wannier_kspace_lowdin, wannier_normalization
+  public :: wannier_orthogonalisation, &
+       wannier_kspace_lowdin, wannier_normalization
 
   
   !type :: bloch_arrays
@@ -26,7 +27,7 @@ module wannier_startguess_module
 
 contains
 
-
+  
   !> @brief Orthogonalisation of the Wannier starting guess MO coefficients
   !> @author E. Rebolini, A. S. Hansen, K. R. Leikanger
   !> @date Jan. 2016
@@ -45,7 +46,7 @@ contains
     integer                                   :: n_bvk(3), nkpoint, i, j
     real(realk)                               :: killthr
     type(bloch_arrays), dimension(:), pointer :: bloch_mos
-
+    
     write(lupri,*) '*** Orthogonalisation of the molecular orbitals ***'
 
     n_bvk = wconf%n_bvk
@@ -70,6 +71,9 @@ contains
     enddo
 
     do i = 1, nkpoint
+       if (wconf%debug_level >= 4) then
+          write(luerr,'(A,3(3X,F8.4))') '== k-point',kpoint_array(:, i)
+       endif
        call bloch_transform_mos(mos, bloch_mos(i)%bloch_array, &
             & kpoint_array(:, i), nkpoint, nbast, wconf, lupri, luerr)
 
@@ -91,8 +95,8 @@ contains
     
     call mem_dealloc(kpoint_array)
     
-    if (wconf%debug) then
-       killthr=1.e-6_realk ! stop thr for orthonorm. check
+    if (wconf%debug_level >= 0) then
+       killthr=1.e-8_realk ! stop thr for orthonorm. check
        call wtest_orthonormality_wspace(mos,smat,nbast,wconf,lupri,luerr,killthr)
     endif
        
@@ -138,7 +142,7 @@ contains
     
     !Bloch transform of the overlap matrix S_mu,nu -> S(k)_mu,nu 
     call bloch_transform(smat,smat_k,kpoint, nkpoint, nbast, wconf, lupri, luerr)
-
+        
     !S^k_mu nu -> S^k_p q
     call mem_alloc(tmp,norb,nbast)
     tmp(:,:) = 0.0_complexk
@@ -150,16 +154,14 @@ contains
          & tmp,norb,mos_k,nbast,&
          & c0,smat_k_pq,norb)
     call mem_dealloc(tmp)
-    
+
     !Invert overlap matrix
-!    call wannier_invert_svd(smat_k_pq, smat_k_inv, norb, wconf%debug)
-    call wannier_invert(smat_k_pq, smat_k_inv, norb, wconf%debug)
-   
+    !call wannier_invert(smat_k_pq, smat_k_inv, norb, wconf)
+    call wannier_invert_svd(smat_k_pq, smat_k_inv, norb, wconf, lupri, luerr)
+        
     !Compute the square root
-    call wannier_sqrt(smat_k_inv,inv_sqrt_smat_k,norb,wconf)
-    !call wannier_sqrtinvert_svd(smat_k_pq,inv_sqrt_smat_k,norb,wconf%debug)
- 
-    
+    call wannier_sqrt(smat_k_inv,inv_sqrt_smat_k,norb,wconf,lupri,luerr)
+            
     !Orthogonalise the mos 
     call mem_alloc(tmp,nbast,norb)
     tmp(:,:) = 0.0_complexk
@@ -167,10 +169,11 @@ contains
          & c0,tmp,nbast) !transpose?
     mos_k(:,:) = tmp(:,:)
     call mem_dealloc(tmp)
-  
+
     !Test Orthogonalisation
-    if (wconf%debug) then
-       call wtest_orthogonalisation_kspace(mos_k,smat_k,norb,nbast,lupri,luerr)
+    if (wconf%debug_level >= 0) then
+       call wtest_orthogonalisation_kspace(mos_k,smat_k,norb,nbast,wconf,lupri,luerr)
+       write (luerr,'(A,3(2X,F10.4))') 'Test orthonormality at k-point',kpoint 
     endif
 
     !Free memory
@@ -293,4 +296,22 @@ contains
 
   end subroutine wannier_normalization
 
+  subroutine print_complex_mat(mat,nrow,ncol,lunit)
+    complex(complexk), pointer, dimension(:,:) :: mat
+    integer :: nrow,ncol,lunit
+
+    integer :: i,j
+!!$    CHARACTER(LEN=3),DIMENSION(nrow,ncol) :: imag_unit
+!!$
+!!$    imag_unit= '+i*'
+!!$
+!!$    WHERE(AIMAG(Mat)<0.)imag_unit = '-i*'
+
+    do i=1,nrow
+       write(lunit,'(100(g12.5,a,g12.5,2x))') ( REAL(mat(i,j)),'+i*',&
+            AIMAG(mat(i,j)), j=1,ncol )
+    enddo
+    
+  end subroutine print_complex_mat
+  
 end module wannier_startguess_module

@@ -596,6 +596,7 @@ contains
       !call mem_alloc(bopt1tmp,nexc)
       call mem_alloc(Refx,nexc)
       call mem_alloc(converged,nexc)
+      converged = .false.
       !do i=1,nexc
       !   call tensor_minit(bopt1tmp(i),[nv,no],label='bopt1tmp')
       !   call tensor_cp_data(bopt1(i),bopt1tmp(i))

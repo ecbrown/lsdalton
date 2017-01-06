@@ -2077,7 +2077,7 @@ CONTAINS
     DECinfo%MPMP2                    = .false.
 
     DECinfo%AuxReduction             = .false.
-    DECinfo%AuxReductionThresh       = 1.0E-2_realk 
+    DECinfo%AuxReductionThresh       = 1.0E0_realk 
     DECinfo%SOSRIMP2FRAGOPTFACTOR    = 0.5E0_realk
 
     !  RIMP2 settings defauls
