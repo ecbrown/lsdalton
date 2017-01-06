@@ -220,8 +220,7 @@ subroutine read_lofex_data(lofex_data)
 
       call read_64bit_to_int(funit,lofex_data%nexc)
       if (lofex_data%nexc /= DECinfo%ccresp%nexcit) then
-         write(DECinfo%output,*) 'KKHACK - overruling mismatch in nexc!'
-!         call lsquit("Inconsistency in LoFEx data for restart!",DECinfo%output)
+         call lsquit("Inconsistency in LoFEx data for restart!",DECinfo%output)
       end if
 
       call read_64bit_to_int(funit,lofex_data%iexc)
@@ -956,7 +955,7 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
    else
       write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
    end if
-   write(DECinfo%output,*) 'LOFEX read: ', filename
+   write(DECinfo%output,*) 'LOFEX read file: ', filename
    inquire(file=filename,exist=exists)
    if (exists) then
 
@@ -1533,8 +1532,6 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
 
   ! Minimum number of orbitals to add in each iteration (avoid false convergence)
   add = ceiling(real(norb*DECinfo%lofex%navat)/nato)
-  write(DECInfo%output,*) 'KKHACK add,thisiter',add,thisiter
-  write(DECInfo%output,*) 'KKHACK count1',count(occ_list), count(vir_list)
 
   do it=1,thisiter
 
@@ -1566,9 +1563,6 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
      thres = 0.1_realk*thres
 
   end do
-
-  write(DECInfo%output,*) 'KKHACK count2',count(occ_list), count(vir_list)
-  write(DECInfo%output,*) 'KKHACK thres,last',thres,last_included
 
 end subroutine lofex_set_orbital_nto_eigenvalue
 
