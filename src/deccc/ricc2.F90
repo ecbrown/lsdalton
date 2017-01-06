@@ -64,9 +64,9 @@ module ricc2_module
    public :: get_ccs_transition_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
-   public :: ricc2_nto_and_dens, riccs2_nto_and_dens
+   public :: ricc2_nto_and_dens, riccs2_nto_and_dens,riccs2_nto_and_dens_hack
 
-   public :: hack_calc_diplen, hack_calc_dens
+   public :: hack_calc_diplen, hack_calc_dens,riccs2_nto_and_dens_hack2,ricc2_nto_and_dens_hack
 
 contains
 
@@ -2154,12 +2154,14 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
-  denso = 0.0_realk
-  densv = 0.0_realk
 
   ! LOOP OVER FREQUENCIES
   ! =====================
   freq_loop: do iexc=1,nexc
+
+     denso = 0.0_realk
+     densv = 0.0_realk
+
 
      call time_start_phase(PHASE_WORK,dt=dtw)
 
@@ -2337,6 +2339,327 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   call tensor_free(Uv)
 
 end subroutine ricc2_nto_and_dens
+
+
+
+
+
+
+
+
+!> Calculate CC2 natural transition orbitals using (doubles information)
+!> November 2016
+!> Pablo Baudin
+subroutine ricc2_nto_and_dens_hack(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
+
+  implicit none
+
+  !> orbital dimensions and number of states
+  integer, intent(in) :: nb, no, nv, nexc
+  !> singles ground states, right and left excitation amplitudes
+  type(tensor), intent(inout) :: t1, r1(nexc)
+  !> right excitation energies
+  real(realk), intent(in) :: exc(nexc)
+  !> ao fock matrix
+  real(realk), intent(in), target :: fock_f(nb,nb)
+  !> transformation matrices to local basis
+  real(realk), intent(in), target :: Co_f(nb,no), Cv_f(nb,nv)
+  !> LS item with information needed for integrals
+  type(lsitem), intent(inout) :: lsit
+
+  !> Local variables
+  !  ---------------
+  !
+  !> 3-center integral array
+  real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), r2(:), l2(:)
+  real(realk), pointer :: Bbar1_vo(:,:,:), Bbar2_vo(:,:,:)
+
+  ! Other stuff
+  type(tensor) :: Uo, Uv, Co, Cv, yo, xv
+  type(tensor) :: foo, fov, fvo, fvv, t1fock
+  type(tensor) :: fock, Co_l, Cv_l
+  real(realk), pointer :: ybo(:,:), xbv(:,:), xbo(:,:), ybv(:,:)
+  real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
+  real(realk), pointer :: w1(:), r1tmp(:)
+  real(realk), pointer :: denso(:,:), densv(:,:), dtmp(:,:)
+  integer(kind=long) :: w1size, w2size
+
+  real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
+  integer :: aa, ii, iexc, bd, bdim, bsta
+  integer :: ibat, nbat, bmax, nx, output
+  logical :: bg, local
+
+  integer(tensor_standard_int) :: type1
+  real(realk), external :: ddot
+  integer :: pos1, pos2, i,j,k,a,b,c
+
+  ! Timings
+  real(realk) :: dtw, ttot
+  character(80) :: tlabel
+
+  call time_start_phase(PHASE_WORK,twall=ttot)
+
+  ! Background buffering and local argument
+  bg = mem_is_background_buf_init()
+  local = set_default_local_argument()
+  nx = lsit%input%molecule%nbastAUX
+  output = DECinfo%output
+
+  ! get tensors
+  call tensor_minit(Co_l, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+  call tensor_minit(Cv_l, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+  call tensor_convert(Co_f,  Co_l)
+  call tensor_convert(Cv_f,  Cv_l)
+  call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
+
+
+  ! Move to pseudo-canonical basis and get orbital energies
+  ! -------------------------------------------------------
+  type1=tensor_get_type(t1)
+  call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='normal_Uo' )
+  call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='normal_Uv' )
+  ! create transformation matrices and get the basis
+  call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='normal_Co' )
+  call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='normal_Cv' )
+  ! get the fock matrix blocks
+  call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='normal_foo' )
+  call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='normal_fvv' )
+  call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='normal_fvo' )
+  call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='normal_fov' )
+
+  call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+  call tensor_free(Cv_l)
+  call tensor_free(Co_l)
+
+  ! get orbital energies
+  call mem_alloc(eocc,no,"ricc2 normal eocc")
+  call mem_alloc(evir,nv,"ricc2 normal evir")
+  do ii = 1, no 
+     eocc(ii) = tensor_get_elm(foo,[ii,ii])
+  enddo
+  do aa = 1, nv 
+     evir(aa) = tensor_get_elm(fvv,[aa,aa]) 
+  enddo
+  call tensor_free(foo)
+  call tensor_free(fvv)
+  call tensor_free(fov)
+  call tensor_free(fvo)
+
+
+  ! get T1-transformed quantities
+  ! -----------------------------
+  call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+  do iexc=1,nexc
+     call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.true.)
+  end do
+  call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_normal')
+  call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_normal')
+  call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_normal')
+  call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+  call tensor_free(t1fock) ! not needed here
+  call tensor_deassoc(fock)
+
+
+  ! get Bov and Bvo integrals
+  ! -------------------------
+  call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+  call mem_dealloc(Bov)
+
+  call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
+  call mem_alloc(ybo,nb,no,"ricc2 normal ybo")
+
+  call mem_alloc(denso,no,no)
+  call mem_alloc(densv,nv,nv)
+
+  ! LOOP OVER FREQUENCIES
+  ! =====================
+  freq_loop: do iexc=1,nexc
+
+     denso = 0.0_realk
+     densv = 0.0_realk
+
+
+     call time_start_phase(PHASE_WORK,dt=dtw)
+
+
+     ! Get b1 transformation matrices
+     ! ------------------------------
+     call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
+
+     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+
+     ! Batch over occupied index I
+     ! ===========================
+     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
+     call mem_alloc(r2,w2size,"ricc2 normal r2")
+     call mem_alloc(w1,w1size,"ricc2 normal w1")
+
+     ! get density matrices (virtual part => batch over occupied orbs)
+     ! ---------------------------------------------------------------
+     nbat=(no-1)/bdim + 1 ! number of batches
+     bd = bdim ! batch dimension
+     bsta = 1  ! starting index in full space
+write(DECinfo%output,*) 'bd1',bd
+     BatchI2: do ibat=1,nbat
+
+        if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
+
+        ! get right excitation doubles amplitudes
+        ! --------------------------------------
+        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+        r1tmp => r1(iexc)%p%p
+
+        call mem_TurnONThread_Memory()
+        ! get doubles contributions to density matrices
+        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,pos1,pos2,dtmp) &
+        !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,densv)
+        call init_threadmemvar()
+        call mem_alloc(dtmp,nv,nv)
+        dtmp = 0.0_realk
+        !$OMP DO
+        do b=1,nv
+           do a=1,nv
+              do i=1,bd
+!                 do j=1,no
+                 j=i
+                    do c=1,nv
+                       pos1 = a + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
+                       pos2 = b + (i-1)*nv + (c-1)*nv*bd + (j-1)*nv*bd*nv
+                       dtmp(a,b) = dtmp(a,b) + 0.5_realk*r2(pos1)*r2(pos2)
+                    end do
+!                 end do
+                 pos1 = a + (bsta + i - 2)*nv
+                 pos2 = b + (bsta + i - 2)*nv
+                 dtmp(a,b) = dtmp(a,b) + r1tmp(pos1)*r1tmp(pos2)
+              end do
+           end do
+        end do
+        !$OMP END DO
+
+        ! Update virtual density matrix
+        !$OMP CRITICAL
+        do b=1,nv
+           do a=1,nv
+              densv(a,b) = densv(a,b) + dtmp(a,b)
+           end do
+        end do
+        !$OMP END CRITICAL
+        call mem_dealloc(dtmp)
+        call collect_thread_memory()
+        !$OMP END PARALLEL
+        call mem_TurnOffThread_Memory()
+
+
+        bsta = bsta + bd ! starting index for next iteration
+
+     end do BatchI2
+
+
+     call mem_dealloc(r2)
+     call mem_dealloc(w1)
+     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,nv,7)
+     call mem_alloc(r2,w2size,"ricc2 normal r2")
+     call mem_alloc(w1,w1size,"ricc2 normal w1")
+     ! get density matrices (occupied part => batch over virtual orbs)
+     ! ---------------------------------------------------------------
+     nbat=(nv-1)/bdim + 1 ! number of batches
+     bd = bdim ! batch dimension
+     bsta = 1  ! starting index in full space
+write(DECinfo%output,*) 'bd2',bd
+     BatchA: do ibat=1,nbat
+
+        if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimenstion of last batch
+
+        ! get right excitation doubles amplitudes
+        ! ---------------------------------------
+        call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+             & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
+        call mem_TurnONThread_Memory()
+        ! get doubles contributions to density matrices
+        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,pos1,pos2,dtmp) &
+        !$OMP SHARED(nv,no,bd,bsta,r1tmp,r2,denso)
+        call init_threadmemvar()
+        call mem_alloc(dtmp,no,no)
+        dtmp = 0.0_realk
+        !$OMP DO
+        do j=1,no
+           do i=1,no
+              do a=1,bd
+                 do b=1,nv
+!                    do k=1,no
+                       pos1 = a + (i-1)*bd + (b-1)*bd*no + (i-1)*bd*no*nv
+                       pos2 = a + (j-1)*bd + (b-1)*bd*no + (j-1)*bd*no*nv
+                       dtmp(i,j) = dtmp(i,j) + 0.5_realk*r2(pos1)*r2(pos2)
+!                    end do
+                 end do
+                 pos1 = bsta + a - 1 + (i-1)*nv
+                 pos2 = bsta + a - 1 + (j-1)*nv
+                 dtmp(i,j) = dtmp(i,j) + r1tmp(pos1)*r1tmp(pos2)
+              end do
+           end do
+        end do
+        !$OMP END DO
+
+        ! Update virtual density matrix
+        !$OMP CRITICAL
+        do j=1,no
+           do i=1,no
+              denso(i,j) = denso(i,j) + dtmp(i,j)
+           end do
+        end do
+        !$OMP END CRITICAL
+        call mem_dealloc(dtmp)
+        call collect_thread_memory()
+        !$OMP END PARALLEL
+        call mem_TurnOffThread_Memory()
+
+        bsta = bsta + bd ! starting index for next iteration
+
+     end do BatchA
+
+     ! get and store NTOs to disk
+     ! --------------------------
+     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p)
+
+     ! deallocate transformed integrals
+     ! --------------------------------
+     call mem_dealloc(Bbar1_vo)
+     call mem_dealloc(Bbar2_vo)
+     call mem_dealloc(w1)
+     call mem_dealloc(r2)
+  end do freq_loop
+
+
+  ! transform quantities back to the local basis
+  ! --------------------------------------------
+  call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+  do iexc=1,nexc
+     call ccsolver_trafo_basis(Uo,Uv,r1(iexc),.false.)
+  end do
+
+  ! free everything
+  ! ---------------
+  call mem_dealloc(denso)
+  call mem_dealloc(densv)
+  call mem_dealloc(Bvo)
+  call mem_dealloc(eocc)
+  call mem_dealloc(evir)
+  call mem_dealloc(ybo)
+  call mem_dealloc(xbv)
+
+  call tensor_free(yo)
+  call tensor_free(xv)
+  call tensor_free(Co)
+  call tensor_free(Cv)
+  call tensor_free(Uo)
+  call tensor_free(Uv)
+
+end subroutine ricc2_nto_and_dens_hack
+
+
 
 
 
@@ -2696,6 +3019,752 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
 
 end subroutine riccs2_nto_and_dens
+
+
+
+
+
+!> Calculate natural transition orbitals using density matrices with
+!> CCS information, but also some CC2-like terms.     
+!> November 2016
+!> Kasper Kristensen
+subroutine riccs2_nto_and_dens_hack2(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
+
+  implicit none
+
+  !> orbital dimensions and number of states
+  integer, intent(in) :: nb, no, nv, nexc
+  !> right singles excitation amplitudes
+  type(tensor), intent(inout) :: r1(nexc)
+  !> right excitation energies
+  real(realk), intent(in) :: exc(nexc)
+  !> ao fock matrix
+  real(realk), intent(in), target :: fock(nb,nb)
+  !> transformation matrices to local basis
+  real(realk), intent(in), target :: Co(nb,no), Cv(nb,nv)
+  !> LS item with information needed for integrals
+  type(lsitem), intent(inout) :: lsit
+
+  !> Local variables
+  real(realk), pointer :: Lo(:,:), Lv(:,:),CoCCS(:,:),CvCCS(:,:)
+  real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
+  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmp(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
+  real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
+       & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:)
+  real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
+  integer :: iexc, P,ooff,voff,output,aa,ii,nx
+  real(realk), external :: ddot
+  integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN
+  real(realk) :: dtw, tw1,tw2,omega
+  character(80) :: tlabel
+
+  write(DECinfo%output,*) 'Inside riccs2_nto_and_dens_hack2'
+
+  call time_start_phase(PHASE_WORK,twall=tw1)
+
+  ! Init stuff and allocate
+  nx = lsit%input%molecule%nbastAUX
+  output = DECinfo%output
+  call mem_alloc(Lo,nb,no,"ricc2 normal Lo")
+  call mem_alloc(Lv,nb,nv,"ricc2 normal Lv")
+  call mem_alloc(denso,no,no)
+  call mem_alloc(densv,nv,nv)
+  call mem_alloc(CoCCS,nb,no)
+  call mem_alloc(CvCCS,nb,nv)
+  call mem_alloc(R1CCS,nv,no)
+  call mem_alloc(eocc,no,"ricc2 normal eocc")
+  call mem_alloc(evir,nv,"ricc2 normal evir")
+
+
+  ! LOOP OVER FREQUENCIES
+  ! =====================
+  freq_loop: do iexc=1,nexc
+
+     ! Excitation energy
+     omega = exc(iexc)
+
+
+     ! Tranform to CCS-NTO basis
+     ! *************************
+
+     ! Get density matrices in current basis
+     ! -------------------------------------
+
+     ! CCS singles vector
+     r1tmp => r1(iexc)%p%p
+     ! Make copy of R1 
+     pos1=0
+     do i=1,no
+        do a=1,nv
+           pos1=pos1+1
+           R1CCS(a,i) = r1tmp(pos1)
+        end do
+     end do
+     denso = 0.0_realk
+     densv = 0.0_realk
+     ! CCS virtual density matrix
+     call dec_simple_dgemm(nv,no,nv,R1tmp,R1CCS,densv,'n','t')
+     ! CCS occupied density matrix
+     call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
+
+     ! Get eigenvalues and eigenvectors of CCS density matrices
+     call mem_alloc(Uo,no,no)
+     call mem_alloc(eivalo,no)
+     call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
+     call mem_alloc(Uv,nv,nv)
+     call mem_alloc(eivalv,nv)
+     call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
+
+     ! Transforming to CCS-NTO basis
+     ! -----------------------------
+
+     ! Density matrices
+     denso=0.0_realk
+     densv=0.0_realk
+     do i=1,no
+        denso(i,i) = eivalo(i)
+     end do
+     do i=1,nv
+        densv(i,i) = eivalv(i)
+     end do
+
+
+     ! Transform occ and virt MOs to CCS-NTO basis
+     call dec_simple_dgemm(nb,no,no,Co,Uo,CoCCS,'n','n')
+     call dec_simple_dgemm(nb,nv,nv,Cv,Uv,CvCCS,'n','n')
+
+     ! Transform R1 singles vector to CCS-NTO basis
+     call mem_alloc(tmp,nv,no)
+     call dec_simple_dgemm(nv,nv,no,Uv,R1tmp,tmp,'t','n')  ! virtual index
+     call dec_simple_dgemm(nv,no,no,tmp,Uo,R1CCS,'n','n')  ! occupied index
+     call mem_dealloc(tmp)
+     call mem_dealloc(Uo)
+     call mem_dealloc(Uv)
+     nullify(R1tmp)
+
+     ! Calculate R1-transformed transformation matrices in CCS-NTO basis
+     ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
+     ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,Lv,Lo)
+
+     ! Diagonal occ-occ and virt-virt Fock matrix elements in CCS-NTO basis
+     call mem_alloc(foo_tmp,no,no)
+     call dec_simple_basis_transform1(nb,no,CoCCS,fock,foo_tmp)
+     do ii = 1, no 
+        eocc(ii) = foo_tmp(ii,ii)
+     enddo
+     call mem_dealloc(foo_tmp)
+     call mem_alloc(fvv_tmp,nv,nv)
+     call dec_simple_basis_transform1(nb,nv,CvCCS,fock,fvv_tmp)
+     do aa = 1, nv 
+        evir(aa) = fvv_tmp(aa,aa)
+     enddo
+     call mem_dealloc(fvv_tmp)
+
+
+     ! Screening - only conside occ and virt orbitals in CCS-NTO basis with "large" eigenvalues
+     ! ----------------------------------------------------------------------------------------
+
+     ! KKHACK - for now include everything!
+     noRED = no
+     nvRED = nv
+
+
+!!$     ! Number of occupied/virtual orbitals to include in summation for doubles contribution 
+!!$     ! to density matrix
+!!$     noRED=0
+!!$     do i=1,no
+!!$        if(eivalo(i) > DECinfo%lofex%ccsnto_thr) then
+!!$           noRED=noRED+1
+!!$        end if
+!!$     end do
+!!$     nvRED=0
+!!$     do i=1,nv
+!!$        if(eivalv(i) > DECinfo%lofex%ccsnto_thr) then
+!!$           nvRED=nvRED+1
+!!$        end if
+!!$     end do
+!!$
+!!$     ! Minimum number of occupied/virtual orbitals to ensure nonzero eigenvalues
+!!$     nMIN = ceiling( abs(nv-no)**(1.0_realk/3.0_realk) )
+!!$
+!!$     ! Sanity check to ensure that we have included enough
+!!$     if(nvRED<nMIN) then
+!!$        write(DECinfo%output,*) 'WARNING: Increasing nRED from ',  nvRED, ' to ', nMIN
+!!$        nvRED = nMIN
+!!$        noRED = nMIN
+!!$     end if
+
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noRED,nvRED
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (V^2 O)red + V / O ', &
+          & nvRED*nvRED*noRED+nv, no
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (O^2 V)red + O / V ', &
+          & noRED*noRED*nvRED+no, nv
+
+     do i=1,no
+        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx,valocc',iexc,i,eivalo(i)
+     end do
+     do i=1,nv
+        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx,valvir',iexc,i,eivalv(i)
+     end do
+     call mem_dealloc(eivalo)
+     call mem_dealloc(eivalv)
+
+     ! Offsets for reduced occ and virt spaces
+     ooff=no-noRED
+     voff=nv-nvRED
+
+     ! Get integrals (see notation in get_riccs2_integrals)
+     call get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
+          & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
+
+
+
+     ! Add doubles contribution to virt-virt density matrix
+     ! ****************************************************
+     call mem_TurnONThread_Memory()
+     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
+     !$OMP SHARED(ooff,voff,nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,eocc,evir,omega)
+     call init_threadmemvar()
+     call mem_alloc(vir_int,nv)
+     call mem_alloc(R2vir,nv)
+     call mem_alloc(densv_tmp,nv,nv)
+     densv_tmp=0.0_realk
+     !$OMP DO 
+     do i=1,noRED
+        do j=i,i
+           do c=1,nvRED
+
+              ! Generate doubles vector R_ij^ac for all "a" and fixed (i,j,c)
+              ! -------------------------------------------------------------
+              do a=1,nv
+
+                 ! Calculate barred integral ( a i | c j) for all "a" and the given (i,j,c)
+                 ! (a i | c j) = (-a i | c j) + (a -i | c j) + (a i | -c j) + ( a i | c -j)
+                 vir_int(a) = 0.0_realk
+                 do P=1,nx
+                    vir_int(a) = vir_int(a) + LfCr(P,a,i)*CfCr(P,voff+c,j) &
+                         & + CfLr(P,a,i)*CfCr(P,voff+c,j) &
+                         & + CfCr(P,a,i)*LfCr(P,voff+c,j) &
+                         & + CfCr(P,a,i)*CfLr(P,voff+c,j) 
+                 end do
+
+                 ! Get approximate doubles excitation vector R_ij^ac by dividing by 
+                 ! Fock elements and exc. energy
+                 R2vir(a)=vir_int(a) / (eocc(ooff+i) -evir(a) +eocc(ooff+j) -evir(voff+c) +omega )
+              end do
+
+              ! Doubles contribution to density matrix 
+              do b=1,nv
+                 do a=1,nv
+                    densv_tmp(a,b) = densv_tmp(a,b) + 0.5_realk * R2vir(a)*R2vir(b)
+                 end do
+              end do
+
+           end do
+        end do
+     end do
+     !$OMP END DO
+
+     ! Update virtual density matrix
+     !$OMP CRITICAL
+     do b=1,nv
+        do a=1,nv
+           densv(a,b) = densv(a,b) + densv_tmp(a,b)
+        end do
+     end do
+     !$OMP END CRITICAL
+
+     call mem_dealloc(vir_int)
+     call mem_dealloc(R2vir)
+     call mem_dealloc(densv_tmp)
+     call collect_thread_memory()
+     !$OMP END PARALLEL
+     call mem_TurnOffThread_Memory()
+
+
+
+
+
+     ! Add doubles contribution to occ-occ density matrix
+     ! ****************************************************
+
+     call mem_TurnONThread_Memory()
+     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
+     !$OMP SHARED(ooff,voff,nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eocc,evir,omega)
+     call init_threadmemvar()
+     call mem_alloc(occ_int,no)
+     call mem_alloc(R2occ,no)
+     call mem_alloc(denso_tmp,no,no)
+     denso_tmp=0.0_realk
+     !$OMP DO
+!     do k=1,noRED
+        do b=1,nvRED
+           do a=1,nvRED
+
+              ! Generate doubles vector R_ik^ab for all "i" and fixed (a,b,k)
+              ! -------------------------------------------------------------
+              do i=1,no
+                 k=i
+
+                 ! Calculate barred integral ( a i | b k) for all "i" and the given (a,b,k)
+                 ! (a i | b k) = (-a i | b k) + (a -i | b k) + (a i | -b k) + (a i | b -k)
+                 occ_int(i) = 0.0_realk
+                 do P=1,nx
+                    occ_int(i) = occ_int(i) + LrCf(P,a,i)*CrCf(P,b,ooff+k) &
+                         & + CrLf(P,a,i)*CrCf(P,b,ooff+k) &
+                         & + CrCf(P,a,i)*LrCf(P,b,ooff+k) &
+                         & + CrCf(P,a,i)*CrLf(P,b,ooff+k)
+                 end do
+
+                 ! Get approximate doubles excitation vector R_ik^ab by dividing by 
+                 ! Fock elements and exc. energy
+                 R2occ(i)=occ_int(i) / (eocc(i) -evir(voff+a) +eocc(ooff+k) -evir(voff+b) +omega )
+              end do
+
+              ! Doubles contribution to density matrix 
+              do j=1,no
+                 do i=1,no
+                    denso_tmp(i,j) = denso_tmp(i,j) + 0.5_realk * R2occ(i)*R2occ(j)
+                 end do
+              end do
+
+           end do
+        end do
+!     end do
+     !$OMP END DO
+
+     ! Update occupied density matrix
+     !$OMP CRITICAL
+     do j=1,no
+        do i=1,no
+           denso(i,j) = denso(i,j) + denso_tmp(i,j)
+        end do
+     end do
+     !$OMP END CRITICAL    
+
+     call mem_dealloc(occ_int)
+     call mem_dealloc(R2occ)
+     call mem_dealloc(denso_tmp)
+     call collect_thread_memory()
+     !$OMP END PARALLEL
+     call mem_TurnOffThread_Memory()
+
+
+
+
+     ! get and store NTOs to disk
+     ! --------------------------
+     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,CoCCS,CvCCS)
+
+     ! deallocate transformed integrals
+     ! --------------------------------
+     call mem_dealloc(LfCr)
+     call mem_dealloc(CfLr)
+     call mem_dealloc(CfCr)
+     call mem_dealloc(LrCf)
+     call mem_dealloc(CrLf)
+     call mem_dealloc(CrCf)
+
+  end do freq_loop
+
+
+
+  ! free everything
+  ! ---------------
+  call mem_dealloc(Lo)
+  call mem_dealloc(Lv)
+  call mem_dealloc(denso)
+  call mem_dealloc(densv)
+  call mem_dealloc(CoCCS)
+  call mem_dealloc(CvCCS)
+  call mem_dealloc(R1CCS)
+  call mem_dealloc(eocc)
+  call mem_dealloc(evir)
+
+  call time_start_phase(PHASE_WORK,twall=tw2)
+  dtw = tw2-tw1
+  write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
+
+end subroutine riccs2_nto_and_dens_hack2
+
+
+
+
+
+!> Calculate natural transition orbitals using density matrices with
+!> CCS information, but also some CC2-like terms.     
+!> November 2016
+!> Kasper Kristensen
+subroutine riccs2_nto_and_dens_hack(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
+
+  implicit none
+
+  !> orbital dimensions and number of states
+  integer, intent(in) :: nb, no, nv, nexc
+  !> right singles excitation amplitudes
+  type(tensor), intent(inout) :: r1(nexc)
+  !> right excitation energies
+  real(realk), intent(in) :: exc(nexc)
+  !> ao fock matrix
+  real(realk), intent(in), target :: fock(nb,nb)
+  !> transformation matrices to local basis
+  real(realk), intent(in), target :: Co(nb,no), Cv(nb,nv)
+  !> LS item with information needed for integrals
+  type(lsitem), intent(inout) :: lsit
+
+  !> Local variables
+  real(realk), pointer :: Lo(:,:), Lv(:,:),CoCCS(:,:),CvCCS(:,:)
+  real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
+  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmp(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
+  real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
+       & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:)
+  real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
+  integer :: iexc, P,ooff,voff,output,aa,ii,nx
+  real(realk), external :: ddot
+  integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN
+  real(realk) :: dtw, tw1,tw2,omega
+  character(80) :: tlabel
+
+  write(DECinfo%output,*) 'KKHACK inside riccs2_nto_and_dens_hack'
+
+  call time_start_phase(PHASE_WORK,twall=tw1)
+
+  ! Init stuff and allocate
+  nx = lsit%input%molecule%nbastAUX
+  output = DECinfo%output
+  call mem_alloc(Lo,nb,no,"ricc2 normal Lo")
+  call mem_alloc(Lv,nb,nv,"ricc2 normal Lv")
+  call mem_alloc(denso,no,no)
+  call mem_alloc(densv,nv,nv)
+  call mem_alloc(CoCCS,nb,no)
+  call mem_alloc(CvCCS,nb,nv)
+  call mem_alloc(R1CCS,nv,no)
+  call mem_alloc(eocc,no,"ricc2 normal eocc")
+  call mem_alloc(evir,nv,"ricc2 normal evir")
+
+
+  ! LOOP OVER FREQUENCIES
+  ! =====================
+  freq_loop: do iexc=1,nexc
+
+     ! Excitation energy
+     omega = exc(iexc)
+
+
+     ! Tranform to CCS-NTO basis
+     ! *************************
+
+     ! Get density matrices in current basis
+     ! -------------------------------------
+
+     ! CCS singles vector
+     r1tmp => r1(iexc)%p%p
+     ! Make copy of R1 
+     pos1=0
+     do i=1,no
+        do a=1,nv
+           pos1=pos1+1
+           R1CCS(a,i) = r1tmp(pos1)
+        end do
+     end do
+     denso = 0.0_realk
+     densv = 0.0_realk
+     ! CCS virtual density matrix
+     call dec_simple_dgemm(nv,no,nv,R1tmp,R1CCS,densv,'n','t')
+     ! CCS occupied density matrix
+     call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
+
+     ! Get eigenvalues and eigenvectors of CCS density matrices
+     call mem_alloc(Uo,no,no)
+     call mem_alloc(eivalo,no)
+     call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
+     call mem_alloc(Uv,nv,nv)
+     call mem_alloc(eivalv,nv)
+     call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
+
+     ! Transforming to CCS-NTO basis
+     ! -----------------------------
+
+     ! Density matrices
+     denso=0.0_realk
+     densv=0.0_realk
+     do i=1,no
+        denso(i,i) = eivalo(i)
+     end do
+     do i=1,nv
+        densv(i,i) = eivalv(i)
+     end do
+
+
+     ! Transform occ and virt MOs to CCS-NTO basis
+     call dec_simple_dgemm(nb,no,no,Co,Uo,CoCCS,'n','n')
+     call dec_simple_dgemm(nb,nv,nv,Cv,Uv,CvCCS,'n','n')
+
+     ! Transform R1 singles vector to CCS-NTO basis
+     call mem_alloc(tmp,nv,no)
+     call dec_simple_dgemm(nv,nv,no,Uv,R1tmp,tmp,'t','n')  ! virtual index
+     call dec_simple_dgemm(nv,no,no,tmp,Uo,R1CCS,'n','n')  ! occupied index
+     call mem_dealloc(tmp)
+     call mem_dealloc(Uo)
+     call mem_dealloc(Uv)
+     nullify(R1tmp)
+
+     ! Calculate R1-transformed transformation matrices in CCS-NTO basis
+     ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
+     ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,Lv,Lo)
+
+     ! Diagonal occ-occ and virt-virt Fock matrix elements in CCS-NTO basis
+     call mem_alloc(foo_tmp,no,no)
+     call dec_simple_basis_transform1(nb,no,CoCCS,fock,foo_tmp)
+     do ii = 1, no 
+        eocc(ii) = foo_tmp(ii,ii)
+     enddo
+     call mem_dealloc(foo_tmp)
+     call mem_alloc(fvv_tmp,nv,nv)
+     call dec_simple_basis_transform1(nb,nv,CvCCS,fock,fvv_tmp)
+     do aa = 1, nv 
+        evir(aa) = fvv_tmp(aa,aa)
+     enddo
+     call mem_dealloc(fvv_tmp)
+
+
+     ! Screening - only conside occ and virt orbitals in CCS-NTO basis with "large" eigenvalues
+     ! ----------------------------------------------------------------------------------------
+
+     ! Number of occupied/virtual orbitals to include in summation for doubles contribution 
+     ! to density matrix
+
+     ! KKHACK - for now include everything!
+     noRED = no
+     nvRED = nv
+
+!!$     noRED=0
+!!$     do i=1,no
+!!$        if(eivalo(i) > DECinfo%lofex%ccsnto_thr) then
+!!$           noRED=noRED+1
+!!$        end if
+!!$     end do
+!!$     nvRED=0
+!!$     do i=1,nv
+!!$        if(eivalv(i) > DECinfo%lofex%ccsnto_thr) then
+!!$           nvRED=nvRED+1
+!!$        end if
+!!$     end do
+!!$
+!!$     ! Minimum number of occupied/virtual orbitals to ensure nonzero eigenvalues
+!!$     nMIN = ceiling( abs(nv-no)**(1.0_realk/3.0_realk) )
+!!$
+!!$     ! Sanity check to ensure that we have included enough
+!!$     if(nvRED<nMIN) then
+!!$        write(DECinfo%output,*) 'WARNING: Increasing nRED from ',  nvRED, ' to ', nMIN
+!!$        nvRED = nMIN
+!!$        noRED = nMIN
+!!$     end if
+
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noRED,nvRED
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (V^2 O)red + V / O ', &
+          & nvRED*nvRED*noRED+nv, no
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (O^2 V)red + O / V ', &
+          & noRED*noRED*nvRED+no, nv
+
+     do i=1,no
+        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx,valocc',iexc,i,eivalo(i)
+     end do
+     do i=1,nv
+        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx,valvir',iexc,i,eivalv(i)
+     end do
+     call mem_dealloc(eivalo)
+     call mem_dealloc(eivalv)
+
+     ! Offsets for reduced occ and virt spaces
+     ooff=no-noRED
+     voff=nv-nvRED
+
+     ! Get integrals (see notation in get_riccs2_integrals)
+     call get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
+          & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
+
+
+
+     ! Add doubles contribution to virt-virt density matrix
+     ! ****************************************************
+     call mem_TurnONThread_Memory()
+     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
+     !$OMP SHARED(ooff,voff,nx,nv,noRED,nvRED,densv,CrCf,LrCf,CfLr,eocc,evir,omega)
+     call init_threadmemvar()
+     call mem_alloc(vir_int,nv)
+     call mem_alloc(R2vir,nv)
+     call mem_alloc(densv_tmp,nv,nv)
+     densv_tmp=0.0_realk
+     !$OMP DO 
+     do i=1,noRED
+        do j=1,noRED
+           do c=1,nvRED
+
+              ! Generate doubles vector R_ij^ac for all "a" and fixed (i,j,c)
+              ! -------------------------------------------------------------
+              do a=1,nv
+
+                 ! Calculate barred integral ( a i | c j) for all "a" and the given (i,j,c)
+                 ! (a i | c j) = (-a i | c j) + (a -i | c j) + (a i | -c j) + ( a i | c -j)
+                 vir_int(a) = 0.0_realk
+                 do P=1,nx
+                    vir_int(a) = vir_int(a) + CrCf(P,a,i)*CrCf(P,c,j)  +  LrCf(P,a,i)*LrCf(P,c,j) &
+                         + LrCf(P,a,i)*CfLr(P,c,j) + CfLr(P,a,i)*LrCf(P,c,j) + CfLr(P,a,i)*CfLr(P,c,j)
+!!$                    vir_int(a) = vir_int(a) + LfCr(P,a,i)*CfCr(P,voff+c,j) &
+!!$                         & + CfLr(P,a,i)*CfCr(P,voff+c,j) &
+!!$                         & + CfCr(P,a,i)*LfCr(P,voff+c,j) &
+!!$                         & + CfCr(P,a,i)*CfLr(P,voff+c,j) 
+                 end do
+
+                 ! Get approximate doubles excitation vector R_ij^ac by dividing by 
+                 ! Fock elements and exc. energy
+                 R2vir(a)=vir_int(a) / (eocc(ooff+i) -evir(a) +eocc(ooff+j) -evir(voff+c) +omega )
+              end do
+
+              ! Doubles contribution to density matrix 
+              do b=1,nv
+                 do a=1,nv
+                    densv_tmp(a,b) = densv_tmp(a,b) + 0.5_realk * R2vir(a)*R2vir(b)
+                 end do
+              end do
+
+           end do
+        end do
+     end do
+     !$OMP END DO
+
+     ! Update virtual density matrix
+     !$OMP CRITICAL
+     do b=1,nv
+        do a=1,nv
+           densv(a,b) = densv(a,b) + densv_tmp(a,b)
+        end do
+     end do
+     !$OMP END CRITICAL
+
+     call mem_dealloc(vir_int)
+     call mem_dealloc(R2vir)
+     call mem_dealloc(densv_tmp)
+     call collect_thread_memory()
+     !$OMP END PARALLEL
+     call mem_TurnOffThread_Memory()
+
+
+
+
+
+     ! Add doubles contribution to occ-occ density matrix
+     ! ****************************************************
+
+     call mem_TurnONThread_Memory()
+     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
+     !$OMP SHARED(ooff,voff,nx,no,noRED,nvRED,denso,CrCf,LrCf,CfLr,eocc,evir,omega)
+     call init_threadmemvar()
+     call mem_alloc(occ_int,no)
+     call mem_alloc(R2occ,no)
+     call mem_alloc(denso_tmp,no,no)
+     denso_tmp=0.0_realk
+     !$OMP DO
+     do k=1,noRED
+        do b=1,nvRED
+           do a=1,nvRED
+
+              ! Generate doubles vector R_ik^ab for all "i" and fixed (a,b,k)
+              ! -------------------------------------------------------------
+              do i=1,no
+
+                 ! Calculate barred integral ( a i | b k) for all "i" and the given (a,b,k)
+                 ! (a i | b k) = (-a i | b k) + (a -i | b k) + (a i | -b k) + (a i | b -k)
+                 occ_int(i) = 0.0_realk
+                 do P=1,nx
+                    occ_int(i) = occ_int(i) + CrCf(P,a,i)*CrCf(P,b,k) + LrCf(P,a,i)*LrCf(P,b,k) + &
+                         & LrCf(P,a,i)*CfLr(P,b,k) + CfLr(P,a,i)*LrCf(P,b,k) + CfLr(P,a,i)*CfLr(P,b,k)
+
+!!$                    occ_int(i) = occ_int(i) + LrCf(P,a,i)*CrCf(P,b,ooff+k) &
+!!$                         & + CrLf(P,a,i)*CrCf(P,b,ooff+k) &
+!!$                         & + CrCf(P,a,i)*LrCf(P,b,ooff+k) &
+!!$                         & + CrCf(P,a,i)*CrLf(P,b,ooff+k)
+                 end do
+
+                 ! Get approximate doubles excitation vector R_ik^ab by dividing by 
+                 ! Fock elements and exc. energy
+                 R2occ(i)=occ_int(i) / (eocc(i) -evir(voff+a) +eocc(ooff+k) -evir(voff+b) +omega )
+              end do
+
+              ! Doubles contribution to density matrix 
+              do j=1,no
+                 do i=1,no
+                    denso_tmp(i,j) = denso_tmp(i,j) + 0.5_realk * R2occ(i)*R2occ(j)
+                 end do
+              end do
+
+           end do
+        end do
+     end do
+     !$OMP END DO
+
+     ! Update occupied density matrix
+     !$OMP CRITICAL
+     do j=1,no
+        do i=1,no
+           denso(i,j) = denso(i,j) + denso_tmp(i,j)
+        end do
+     end do
+     !$OMP END CRITICAL    
+
+     call mem_dealloc(occ_int)
+     call mem_dealloc(R2occ)
+     call mem_dealloc(denso_tmp)
+     call collect_thread_memory()
+     !$OMP END PARALLEL
+     call mem_TurnOffThread_Memory()
+
+
+
+
+     ! get and store NTOs to disk
+     ! --------------------------
+     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,CoCCS,CvCCS)
+
+     ! deallocate transformed integrals
+     ! --------------------------------
+     call mem_dealloc(LfCr)
+     call mem_dealloc(CfLr)
+     call mem_dealloc(CfCr)
+     call mem_dealloc(LrCf)
+     call mem_dealloc(CrLf)
+     call mem_dealloc(CrCf)
+
+  end do freq_loop
+
+
+
+  ! free everything
+  ! ---------------
+  call mem_dealloc(Lo)
+  call mem_dealloc(Lv)
+  call mem_dealloc(denso)
+  call mem_dealloc(densv)
+  call mem_dealloc(CoCCS)
+  call mem_dealloc(CvCCS)
+  call mem_dealloc(R1CCS)
+  call mem_dealloc(eocc)
+  call mem_dealloc(evir)
+
+  call time_start_phase(PHASE_WORK,twall=tw2)
+  dtw = tw2-tw1
+  write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
+
+end subroutine riccs2_nto_and_dens_hack
+
+
+
+
 
 
 !========================= PRIVATE ROUTINES ============================

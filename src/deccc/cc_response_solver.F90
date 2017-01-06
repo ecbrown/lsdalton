@@ -407,7 +407,7 @@ contains
       ! LOFEX ONLY: read previous optimized excitation vectors
       ! ------------------------------------------------------
       nprev=0
-      if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots)) then
+      if (DECinfo%do_lofex) then
          call lofex_read_previous_roots(no,nv,nb,nprev,b1_prev,Uo,Uv,frag)
       end if
 
@@ -449,14 +449,12 @@ contains
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
 
-         if (.not.DECinfo%lofex%track_roots) then
-            ! free b1_prev
-            do i=1,nprev
-               call tensor_free(b1_prev(i))
-            end do
-            if(nprev>0) then
-               call mem_dealloc(b1_prev)
-            end if
+         ! free b1_prev
+         do i=1,nprev
+            call tensor_free(b1_prev(i))
+         end do
+         if(nprev>0) then
+            call mem_dealloc(b1_prev)
          end if
 
       else
@@ -586,6 +584,7 @@ contains
       type(tensor),intent(in), pointer, optional :: b1_prev(:)
 
       type(tensor), pointer :: bopt1tmp(:)
+      type(tensor) :: btrack1
       real(realk), pointer :: final_eival(:), Refx(:)
       real(realk) :: dif
       integer :: i, iexc, macroiter, microiter
@@ -602,6 +601,10 @@ contains
       !   call tensor_cp_data(bopt1(i),bopt1tmp(i))
       !   final_eival(i) = eival(i) 
       !end do
+      if (DECinfo%lofex%track_roots) then
+         call tensor_minit(btrack1,[nv,no],label='btrack1')
+         call tensor_cp_data(b1(1),btrack1)
+      end if
 
 
       if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
@@ -651,7 +654,7 @@ contains
             ! ---------------------------------------
             call standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,subdim,nprev, &
                & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
-               & pl,microiter,.true.,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,refX=refX)
+               & pl,microiter,.true.,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,refX=refX,btrack1=btrack1)
 
             ! check convergence
             ! -----------------
@@ -690,6 +693,9 @@ contains
 
       call mem_dealloc(Refx)
       call mem_dealloc(converged)
+      if (DECinfo%lofex%track_roots) then
+         call tensor_free(btrack1)
+      end if
       !   final_eival(iexc) = eival(iexc)
       !   call tensor_cp_data(bopt1(iexc),bopt1tmp(iexc))
       !   
@@ -722,7 +728,7 @@ contains
    ! Also the convergence check is different and simply based on the residual.
    subroutine standard_davidson_ccsolver(nb,no,nv,maxnumeival,nexc,M,nprev, &
          & Co,Cv,xv,yo,eocc,evir,t1fock,eival,ccmodel,mylsitem,use_doubles, &
-         & pl,iter,non_linear,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,singlescomp,refX)
+         & pl,iter,non_linear,t1,t2,iajb,b1,b2,bopt1,bopt2,b1_prev,singlescomp,refX,btrack1)
 
       implicit none
 
@@ -774,13 +780,15 @@ contains
       real(realk), intent(inout), optional :: singlescomp(nexc)
       !> Reference excitation energy for effective Jacobian only
       real(realk), intent(in), optional :: RefX(nexc)
+      !> Singles component of vector to track when track_roots is true
+      type(tensor),intent(in),optional :: btrack1
 
-      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc
+      real(realk) :: tmp1,tmp2,fac,bTzeta,bnorm,sc,ov(nexc)
       real(realk) :: overlap,overtmp, thres, check_norm
       real(realk), pointer :: Arbig(:,:),alphaR(:,:),alphaL(:,:),Ar(:,:),alpha(:,:)
       real(realk), pointer :: res(:),lambdaREAL(:), lambdaIMAG(:), Sinv(:,:)
       type(tensor), pointer :: Ab1(:),Ab2(:)
-      type(tensor) :: q1,zeta1,q2,zeta2,btmp
+      type(tensor) :: q1,zeta1,q2,zeta2,btmp,btrack
       integer :: Mold,p,i,j,ii,oldtarg, newtarg, idx
       logical, pointer :: conv(:), incl(:)
       logical :: allconv
@@ -812,10 +820,13 @@ contains
             ! keep track of which vector is the target vector in trial space
             newtarg = 1
             oldtarg = newtarg
-         else
-            ! get inverse of the overlap matrix between previous vectors
-            call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
+            if(.not. present(btrack1)) then
+               call lsquit('standard_davidson_ccsolver: btrack1 not present!',DECinfo%output)
+            end if
          end if
+
+         ! get inverse of the overlap matrix between previous vectors
+         call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
       end if
 
 
@@ -886,6 +897,10 @@ contains
       call mem_alloc(lambdaREAL,maxnumeival)
       lambdaREAL = 0.0_realk
       lambdaREAL(1:M) = eival
+      ! KKHACK - IMPORTANT KEEP THIS WHEN CLEANING UP
+      if(nexc==1) then
+         lambdaREAL=eival(1)
+      end if
       if (pl>1) then
          tlabel = "JAC-TIME: Initialization"
          call time_start_phase(PHASE_INIT,dt=dtw,labeldt=tlabel)
@@ -924,6 +939,7 @@ contains
       Mold=0
       SolverLoop: do iter=1,DECinfo%ccresp%MaxIter
 
+
          ! Get linear transformed vectors:
          ! -------------------------------
          ! MODIFY FOR NEW MODEL
@@ -957,7 +973,7 @@ contains
                   call cc_jacobian_rhtr(mylsitem,Co,Cv,Co,Cv,t2,b1(i),b2(i),Ab1(i),Ab2(i))
                case (MODEL_RICC2)
                   call get_ricc2_right_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,t1%p%p,b1(i)%p%p, &
-                     & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,lambdaREAL(i),mylsitem,t1fock%p%p)
+                       & Co%p%p,Cv%p%p,xv%p%p,yo%p%p,lambdaREAL(i),mylsitem,t1fock%p%p)
                case (MODEL_CCS)
                   call get_ccs_transfo(nb,no,nv,eocc,evir,Ab1(i)%p%p,b1(i)%p%p,Co%p%p,Cv%p%p,mylsitem)
                case default
@@ -1076,11 +1092,12 @@ contains
                   sc = 1.0_realk/tensor_norm(btmp)
                   call tensor_scale(btmp,sc)
                end if
-               overtmp = dabs(tensor_ddot(btmp,b1(1)))
+               overtmp = dabs(tensor_ddot(btmp,btrack1))
                overtmp = overtmp*overtmp
 
                if (overtmp > overlap) then
                   overlap = overtmp
+                  ov(1) = overlap
                   newtarg = p
                   call tensor_cp_data(btmp,bopt1(1))
                end if
@@ -1112,6 +1129,8 @@ contains
                   call tensor_add(bopt1(p),alpha(i,p),b1(i))
                   if (use_doubles) call tensor_add(bopt2(p),alpha(i,p),b2(i))
                end do
+               ov(p) = dabs(tensor_ddot(bopt1(p),b1(1)))
+               ov(p) = ov(p) * ov(p)
 
             end do bopt
          end if
@@ -1180,12 +1199,12 @@ contains
             thres = DECinfo%ccresp%Thres
             if (non_linear) thres = max(thres,abs(RefX(p)-lambdaREAL(idx)))
             conv(p) = (res(p)<thres) 
-            if (pl>0) then
-               write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
-                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p)
-               write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2)') &
-                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p)
-            end if
+!            if (pl>0) then
+               write(*,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2,3X,g17.7)') &
+                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p),ov(p)
+               write(DECinfo%output,'(1X,a,i6,2X,i6,4X,g18.8,1X,g18.8,3X,L2,3X,g17.7)') &
+                  & 'JAC',idx,M,lambdaREAL(idx),res(p),conv(p),ov(p)
+!            end if
             eival(p) = lambdaREAL(idx)
 
             if(conv(p)) then
@@ -1334,7 +1353,7 @@ contains
          call mem_dealloc(Ab2)
       end if
 
-      if (DECinfo%do_lofex.and.(.not.DECinfo%lofex%track_roots).and.(nprev>0)) then
+      if (DECinfo%do_lofex.and.(nprev>0)) then
          call mem_dealloc(Sinv)
          call mem_dealloc(incl)
       end if

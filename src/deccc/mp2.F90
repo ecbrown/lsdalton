@@ -412,6 +412,14 @@ contains
     end if
     CALL LSTIMER('MP2workhorse TransMatInit: ',TS2,TE2,DECinfo%output,ForcePrint)
 
+    do i=1,nocc
+       print '(1X,a,i6,F18.10)','Eocc',i,EVocc(i)
+    end do
+
+    do i=1,nvirt
+       print '(1X,a,i6,F18.10)','Evir',i,EVvirt(i)
+    end do
+
 
     ! Extract occupied and virtual EOS indices from rows of Uocc and Uvirt
     call array2_extract_EOS(Uocc,MyFragment,'O','R',tmparray2)

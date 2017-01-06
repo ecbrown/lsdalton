@@ -4932,6 +4932,10 @@ end subroutine AddF12CcouplingCorrection
         end if
         write(output,'(x,a,F10.6)') "LOFEX: overlap with guess  =",lofex_data%overlap(iexc)
         write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)    =",dtw/60.0_realk
+        if(DECinfo%hack2) then
+           write(DECinfo%output,*) 'KKHACK - enforcing convergence'
+           lofex_data%conv(iexc)= .true.
+        end if
 
         ! check if the full molecule was included
         ! ---------------------------------------

@@ -371,10 +371,22 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
                call tensor_minit(t1f,[nv,no],local=loc,&
                     & Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1f')
                call tensor_zero(t1f)
-               call ricc2_nto_and_dens(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+               if(DECinfo%snoopdebug) then
+                  write(DECinfo%output,*) 'KKHACK Calling ricc2_nto_and_dens_hack'
+                  call ricc2_nto_and_dens_hack(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+               else
+                  write(DECinfo%output,*) 'KKHACK Calling ricc2_nto_and_dens no hack'
+                  call ricc2_nto_and_dens(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+               end if
                call tensor_free(t1f)
             else
-               call riccs2_nto_and_dens(nb,no,nv,nexc,x1f,exc,fock,Co,Cv,lsit)
+               if(DECinfo%snoopdebug) then
+                  write(DECinfo%output,*) 'KKHACK Calling riccs2_nto_and_dens_hack2'
+                  call riccs2_nto_and_dens_hack2(nb,no,nv,nexc,x1f,exc,fock,Co,Cv,lsit)
+               else
+                  write(DECinfo%output,*) 'KKHACK Calling riccs2_nto_and_dens no hack'
+                  call riccs2_nto_and_dens(nb,no,nv,nexc,x1f,exc,fock,Co,Cv,lsit)
+               end if
             end if
          end if
 

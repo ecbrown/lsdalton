@@ -541,9 +541,9 @@ contains
 
      ! Local variables
      type(fullmolecule) :: molecule
-     real(realk), pointer :: NTLMO(:,:), S(:,:)
-     real(realk) :: dummy_ener, global_thres, ttot
-     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
+     real(realk), pointer :: NTLMO(:,:), S(:,:),sv(:)
+     real(realk) :: dummy_ener, global_thres, ttot,omega
+     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk,N,iter
      logical :: use_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
@@ -579,20 +579,19 @@ contains
         end if
      end if
 
-     if (.not.DECinfo%lofex%track_roots) then
-        ! delete MO file to avoid restart issues
-        funit = -1
-        filename = "lofex_opt_roots_mo.restart"
-        inquire(file=filename,exist=exists)
-        if (exists) then
-           call lsopen(funit,filename,'unknown','unformatted')
-           call lsclose(funit,'DELETE')
-        end if
+     ! delete MO file to avoid restart issues (needed for projection)
+     funit = -1
+     filename = "lofex_opt_roots_mo.restart"
+     inquire(file=filename,exist=exists)
+     if (exists) then
+        call lsopen(funit,filename,'unknown','unformatted')
+        call lsclose(funit,'DELETE')
      end if
 
      ! Initialization
      ! --------------
      call lofex_init_molecule(molecule,config,lsit,read_hf_files,D,F)
+
 
 
      ! get AO overlap matrix
@@ -606,6 +605,23 @@ contains
      nv = molecule%nvirt
      nm = molecule%nMO
      call mem_alloc(NTLMO,nb,nm)
+
+     if(DECinfo%SNOOPlocalize) then
+        write(DECinfo%output,*) 'KKHACK: generating plt files!'
+        call mem_alloc(sv,no)
+        omega=0.1_realk
+        iexc=1
+        iter=2
+        call lofex_get_ntos(nb,nm,nc,no,nv,no,sv,omega,S,NTLMO,iexc,use_ccs,iter,lsit)
+        call mem_dealloc(sv)
+        write(DECinfo%output,*) 'KKHACK: done generating plt files!'
+     end if
+
+     if(DECinfo%hack) then
+        N=lofex_data%nexc
+        lofex_data%nexc=0
+        write(DECinfo%output,*) 'KKHACK - skipping LoFEx'
+     end if
 
      ! Loop over required excitation energies
      ! --------------------------------------
@@ -673,21 +689,23 @@ contains
 
         end do lofex_macro
 
-        if ((.not.DECinfo%lofex%track_roots).and.lofex_data%conv(iexc)) then
+        if (lofex_data%conv(iexc)) then
            ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
            ! and increase  nroots_on_disk
            call lofex_append_new_root_to_file(iexc==1,nb,nroots_on_disk)
         end if
 
         if (.not. lofex_data%conv(iexc)) then
-           if (.not. DECinfo%lofex%track_roots) then
-              call lsquit("LOFEX: current state did not converge!",DECInfo%output)
-           end if
            write(DECinfo%output,'(x,a)') "LOFEX: Max number of Macro-iteration reached."
            write(DECinfo%output,'(x,a)') "LOFEX: WARNING!! current state did NOT converge!!"
+           call lsquit("LOFEX: current state did not converge!",DECInfo%output)
         end if
 
      end do exci
+
+     if(DECinfo%hack) then
+        lofex_data%nexc=N
+     end if
 
 
      ! print final lofex information
