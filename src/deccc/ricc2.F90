@@ -2241,7 +2241,7 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      call mem_dealloc(r2)
      call mem_dealloc(w1)
-     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,7)
+     call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,nv,7)
      call mem_alloc(r2,w2size,"ricc2 normal r2")
      call mem_alloc(w1,w1size,"ricc2 normal w1")
      ! get density matrices (occupied part => batch over virtual orbs)
