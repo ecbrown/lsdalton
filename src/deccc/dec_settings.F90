@@ -1421,7 +1421,7 @@ contains
        if (.not.DECinfo%frozencore) then
           write(DECinfo%output,'(4X,A)') "WARNING: LoFEx turns on the frozencore approximation by default"
           print *, "WARNING: LoFEx turns on the frozencore approximation by default"
-!          DECinfo%frozencore = .true.
+          DECinfo%frozencore = .true.
        end if
 
        ! force spectrum option
