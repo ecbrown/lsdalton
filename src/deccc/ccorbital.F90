@@ -2966,7 +2966,7 @@ contains
 
     ! Print out number of orbitals
     ! ****************************
-!    if(.not. DECinfo%do_lofex) then ! this printout does not make sense for LoFEx
+    if(.not. DECinfo%do_lofex) then ! this printout does not make sense for LoFEx
        write(DECinfo%output,*)
        write(DECinfo%output,*)
        write(DECinfo%output,*) '**************************************'
@@ -2984,7 +2984,7 @@ contains
        end do
        write(DECinfo%output,'(1X,A,11X,I6,11X,I6)') 'Total:', nocc-ncore, nvirt
        write(DECinfo%output,*)
-!    end if
+    end if
 
 
     ! Print out orbital extent summary

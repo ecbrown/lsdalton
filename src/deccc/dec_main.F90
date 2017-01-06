@@ -541,9 +541,9 @@ contains
 
      ! Local variables
      type(fullmolecule) :: molecule
-     real(realk), pointer :: NTLMO(:,:), S(:,:),sv(:)
-     real(realk) :: dummy_ener, global_thres, ttot,omega
-     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk,N,iter
+     real(realk), pointer :: NTLMO(:,:), S(:,:)
+     real(realk) :: dummy_ener, global_thres, ttot
+     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
      logical :: use_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
@@ -606,22 +606,6 @@ contains
      nm = molecule%nMO
      call mem_alloc(NTLMO,nb,nm)
 
-     if(DECinfo%SNOOPlocalize) then
-        write(DECinfo%output,*) 'KKHACK: generating plt files!'
-        call mem_alloc(sv,no)
-        omega=0.1_realk
-        iexc=1
-        iter=2
-        call lofex_get_ntos(nb,nm,nc,no,nv,no,sv,omega,S,NTLMO,iexc,use_ccs,iter,lsit)
-        call mem_dealloc(sv)
-        write(DECinfo%output,*) 'KKHACK: done generating plt files!'
-     end if
-
-     if(DECinfo%hack) then
-        N=lofex_data%nexc
-        lofex_data%nexc=0
-        write(DECinfo%output,*) 'KKHACK - skipping LoFEx'
-     end if
 
      ! Loop over required excitation energies
      ! --------------------------------------
@@ -702,10 +686,6 @@ contains
         end if
 
      end do exci
-
-     if(DECinfo%hack) then
-        lofex_data%nexc=N
-     end if
 
 
      ! print final lofex information
