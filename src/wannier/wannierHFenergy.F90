@@ -18,6 +18,9 @@ module wannier_HF
 !-tbp: stuff for testing
   use wannier_fockMO, only: &
        w_calc_orthpot_mo
+  use wannier_asymptotic_expansion
+  use molecule_typetype, only: &
+       moleculeinfo
   
   implicit none
   private
@@ -25,33 +28,51 @@ module wannier_HF
 
 contains
 
-  function wannier_HF_energy(dens, fockmat, tmat, zmat, enn, oneptoper, wconf, lupri, luerr) result(EHF)
+  function wannier_HF_energy(dens, fockmat, smat, tmat, zmat, enn, oneptoper, &
+       wconf, refcell, lupri, luerr) result(EHF)
     
     implicit none
-    type(lmatrixp), intent(inout)       :: dens, fockmat, oneptoper, tmat, zmat
+    type(lmatrixp), intent(inout)       :: dens, fockmat, oneptoper, tmat, zmat, smat
     real(realk), intent(in)             :: enn
     type(wannier_config), intent(inout) :: wconf
+    type(moleculeinfo), intent(in)      :: refcell
     real(realk)                         :: EHF, EHFAB, Ekin, EZ
     integer, intent(in), optional       :: lupri, luerr
 
     type(lattice_domains_type) :: dom
     integer                    :: m, indx_m, nbast, i
-    type(matrix)               :: F_0M, H_0M, D_M0, tmp, tmp2, T_0M, Z_0M
+    type(matrix)               :: F_0M, H_0M, D_M0, tmp, tmp2, T_0M, Z_0M, FF_0M
     logical                    :: lstat_0M, lstat_M0
     real(realk)                :: trace
-    
+    type(lmatrixp)             :: ZAEmat
+    type(matrix),pointer       :: Z_pt
+
     !Initialization of the domain on 2d0
     call ltdom_init(dom, wconf%blat%dims, maxval(dens%cutoffs))
     call ltdom_getdomain(dom, dens%cutoffs, incl_redundant=.true.)
 
     !Allocation of the lattice matrices
     nbast=dens%nrow
+
+    if (wconf%asymptotic_expansion) then
+       call lts_init(ZAEmat, wconf%blat%dims, fockmat%cutoffs, nbast, nbast, &
+            & wconf%no_redundant, .false.)
+       loopm: do m=1, dom%nelms
+          indx_m = dom%indcs(m)
+          call lts_mat_init(ZAEmat,indx_m)
+          Z_pt => lts_get(ZAEmat,indx_m)
+          call mat_zero(Z_pt)
+       enddo loopm
+       call wcalc_ZAE(ZAEmat,smat,refcell,wconf,lupri,luerr)
+    endif
+       
     
     call mat_init(D_M0,nbast,nbast)
     call mat_init(F_0M,nbast,nbast)
     call mat_init(H_0M,nbast,nbast)
     call mat_init(T_0M,nbast,nbast)
     call mat_init(Z_0M,nbast,nbast)
+    call mat_init(FF_0M,nbast,nbast)
     call mat_init(tmp,nbast,nbast)
     call mat_zero(tmp)
     call mat_init(tmp2,nbast,nbast)
@@ -77,15 +98,25 @@ contains
 
        call mat_zero(Z_0M)
        call lts_copy(zmat,indx_m,lstat_0M,Z_0M)
-       
-       if (.not.(lstat_0M .and. lstat_M0)) cycle
 
+       if (wconf%asymptotic_expansion) then
+          call mat_zero(FF_0M)
+          call lts_copy(ZAEmat,indx_m,lstat_0M,FF_0M)
+       endif
+          
+       if (.not.(lstat_0M .and. lstat_M0)) cycle
        call mat_add(1.0_realk,F_0M,-1.0_realk,H_0M,tmp)
-       !call mat_mul(tmp,D_M0,'N','N',0.5_realk,1.0_realk,tmp2)
-       !call mat_mul(D_M0,tmp,'N','N',1.0_realk,1.0_realk,tmp2)
-       EHFAB = EHFAB + mat_trab(tmp,D_M0)
+
        EKin = EKin + mat_trab(T_0M,D_M0)
-       EZ = EZ + mat_trab(Z_0M,D_M0)
+       
+       if (wconf%asymptotic_expansion) then 
+          call mat_add(1.0_realk,tmp,-1.0_realk,FF_0M,tmp2)
+          EHFAB = EHFAB + mat_trab(tmp2,D_M0)
+          EZ = EZ + mat_trab(Z_0M,D_M0) + mat_trab(FF_0M, D_M0)
+       else
+          EHFAB = EHFAB + mat_trab(tmp,D_M0)
+          EZ = EZ + mat_trab(Z_0M,D_M0) 
+       endif
     enddo loop_m
     
     !EHF = mat_tr(tmp2) + enn
@@ -108,12 +139,17 @@ contains
     call mat_free(D_M0)
     call mat_free(T_0M)
     call mat_free(Z_0M)
+    call mat_free(FF_0M)
     call mat_free(tmp)
     call mat_free(tmp2)
         
     !Free the domain
     call ltdom_free(dom)
-    
+
+    if (wconf%asymptotic_expansion) then 
+       call lts_free(ZAEmat)
+    endif
+
   end function wannier_HF_energy
 
   function wannier_P_energy(orthpot, cmo, wconf, lupri, luerr) result(trP)

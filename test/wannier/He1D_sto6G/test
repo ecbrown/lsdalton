@@ -9,7 +9,7 @@ from runtest_lsdalton import Filter, TestRun
 test = TestRun(__file__, sys.argv)
 
 f = Filter()
-f.add(string = 'Final HF energy',
+f.add(string = 'Final PBC-HF energy',
       abs_tolerance = 1.0e-5)
 
 f.add(string = 'Allocated memory (TOTAL)')

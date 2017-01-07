@@ -77,7 +77,7 @@ integer mat_csr_cleanup_(double *val, integer *col, integer *row, integer *dim, 
   double *d1, *d2;
   integer *c1, *c2, *r1, *r2;
   integer nc, ncnew, rr, ic, ir, n;
-  size_t realloc_size;
+  /*  size_t realloc_size; */
 
   if (*nnz == 0){
     return 0;

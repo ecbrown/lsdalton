@@ -49,6 +49,8 @@ module wannier_fockAO
   use wannier_fmm, only: &
        pbc_mat_redefine_q, &
        pbc_multipl_moment_matorder
+  use wannier_mulliken, only: &
+       w_calc_mulliken_pot
   use wannier_utils, only: &
        wu_indxtocoor, &
        wu_indxtolatvec, &
@@ -64,11 +66,14 @@ module wannier_fockAO
        mat_dotproduct, &
        mat_abs_max_elm, &
        mat_trans, &
-       mat_print
+       mat_print, &
+       mat_add
   use integralinterfacemod, only: &
        ii_get_coulomb_mat, &
        ii_get_exchange_mat, &
        II_get_nucel_mat
+  use wannier_asymptotic_expansion, only: &
+	   wcalc_JZAE, wcalc_ZAE
   use configurationType
   use integraloutput_type
   use LSparameters
@@ -143,220 +148,75 @@ contains
     if (wconf%debug_level > 5) then
        write (luerr,*) ''
        write (luerr,*) '***Fock - nearfield J'
-       call lts_print(fockmat,luerr)
+       call lts_print(fockmat,luerr,1)
     endif
-       
+
+    ! Calculate farfield Asymptotic Expansion Coulomb. Add to fockmat.
+    if (wconf%asymptotic_expansion) then
+       call timings_start(timings, 'Fock - AE ')
+       call wcalc_JZAE(fockmat, aoint%smat, dens, refcell, wconf, lupri, luerr)
+       call timings_stop(timings, 'Fock - AE ')
+    
+
+       if (wconf%debug_level > 5) then
+          write (luerr,*) ''
+          write (luerr,*) '***Fock - nearfield + AE J + AE Z'
+          call lts_print(fockmat,luerr,1)
+          write (luerr,*) 'Test hermiticity of the Coulomb contribution'
+          call wtest_redundant(fockmat,luerr)
+       endif
+    endif
+
     ! Calculate HF exchange. Add to fockmat.
     call timings_start(timings, 'Fock - HFX')
     call wcalc_fock_k(lsset, aoint%maxgab, wconf, &
          & refcell, dens, wconf%nf_cutoff, fockmat, lupri, luerr) !ek)
-        
     call timings_stop(timings, 'Fock - HFX')
 
     if (wconf%debug_level > 5) then
        write (luerr,*) ''
-       write (luerr,*) '***Fock - nearfield J + HFX'
-       call lts_print(fockmat,luerr)
+       if (wconf%asymptotic_expansion) then
+          write (luerr,*) '***Fock - J + HFX + AE Z'
+       else
+          write (luerr,*) '***Fock - nearfield J + HFX'
+       endif
+       call lts_print(fockmat,luerr,1)
     endif
-       
-!!$    ! Calculate farfield (fmm). Add to fockmat.
-!    call timings_start(timings, 'Fock - Farfield')
-!!$    call wcalc_fock_farfield(wconf%blat, &
-!!$         & dens, fmmt, wconf%fmm_lmax, fockmat, lupri) !ee, enn)
-!    call timings_stop(timings, 'Fock - Farfield')
-!!$
-!!$    if (wconf%debug) then
-!!$       write (*,*) ''
-!!$       write (*,*) '***Fock - Farfield'
-!!$       call lts_print(fockmat,6)
-!!$    endif
-       
+
     ! Add single particle part of the hamilton operator to fockmat
     call lts_axpy(1.0_realk, aoint%oneptoper, fockmat) !eh1= T + nuc_attr)
 
     if (wconf%debug_level > 5) then
        write (luerr,*) ''
-       write (luerr,*) '***One particle operator'
-       call lts_print(aoint%oneptoper,luerr)
+       if (wconf%asymptotic_expansion) then
+          write (luerr,*) '***Fock - J + HFX + Z'
+       else
+          write (luerr,*) '***Fock - NF J + HFX + NF Z'
+       endif
+       call lts_print(fockmat,luerr,1)
     endif
 
+    if (wconf%debug_level > 5) then
+       write (luerr,*) ''
+       write (luerr,*) '***One particle operator'
+       call lts_print(aoint%oneptoper,luerr,1)
+    endif
+
+    if (wconf%debug_level > 5) then
+       write (luerr,*) ''
+       write (luerr,*) '***Fock - before symmetrization'
+       call lts_print(fockmat,luerr,1)
+    endif
+    
+    call symmetrize_fock(fockmat,wconf,lupri,luerr)
+
+    if (wconf%debug_level > 5) then
+       write (luerr,*) ''
+       write (luerr,*) '***Fock - after symmetrization'
+       call lts_print(fockmat,luerr,1)
+    endif
+    
   end subroutine w_calc_fockmat
-
-  
-  !> @author Karl Leikanger
-  !> @date 2015
-  !> @brief Calculate exchange. Add the K matrix to f_mat.
-  !> this routine is only calculating the non redundant elements K_{refcell, m}, m>0 
-  subroutine wcalc_fock_HFX( lsset, maxgab, blat, &
-       & refcell, dens, nf_cutoff, f_mat, lupri, luerr, e_k)
-
-    integer, intent(in) :: lupri, luerr, nf_cutoff(3)
-    type(lssetting), intent(inout) :: lsset
-    type(lmatrixp), intent(in) :: dens
-    type(bravais_lattice), intent(in) :: blat
-    type(linteger), intent(in) :: maxgab
-    type(lmatrixp), intent(inout) :: f_mat
-    type(moleculeinfo), intent(in) :: refcell
-    real(realk), intent(inout), optional :: e_k
-
-    integer :: i, j, k, indx1, indx2, indx3, indx4, dom1_cutoff, dom2_cutoff, &
-         & layer, layer2, natoms, nbast
-    integer, pointer :: gab2, gab3
-    real(realk) :: rtmp, trans1(3), trans2(3), trans4(3)
-    type(lattice_domains_type) :: dom1, dom2, dom3
-    type(matrix), pointer :: f_mat_ptr, dens_ptr
-    type(matrix) :: mattmp, j_mat_tmp, dens_tmp
-    type(moleculeinfo) :: mol1, mol2, mol3, mol4
-    logical :: nonzero_in_layer2
-
-    real(realk) :: realthr
-    realthr = 10e-16_realk
-
-    if (present(e_k)) then
-       e_k = 0.0_realk
-    end if
-
-    nbast = f_mat%nrow
-    natoms = refcell%natoms
-
-    call mat_init(mattmp, nbast, nbast)
-    call mat_init(dens_tmp, nbast, nbast)
-    call mat_init(j_mat_tmp, nbast, nbast)
-    dom1_cutoff = maxval(f_mat%cutoffs)
-    call ltdom_init(dom1, blat%dims, dom1_cutoff)
-    dom2_cutoff = maxval(f_mat%cutoffs)
-    call ltdom_init(dom2, blat%dims, dom2_cutoff)
-    call ltdom_init(dom3, blat%dims, maxval(dens%cutoffs))
-    call ltdom_getdomain(dom3, dens%cutoffs, incl_redundant=.true.)  ! todo incl_redundant=.true. ??
-
-    call copy_molecule(refcell, mol1, lupri)
-    call copy_molecule(refcell, mol2, lupri)
-    call copy_molecule(refcell, mol3, lupri)
-    call copy_molecule(refcell, mol4, lupri)
-    
-    call ltdom_getdomain(dom1, f_mat%cutoffs, incl_redundant=.false.)
-    do i = 1, dom1%nelms; indx1 = dom1%indcs(i)
-       ! calculating the matrix K_{0, index1} between the refcell and inxd1
-       ! only summing over non-redundant elements indx1
-
-       call wcopy_atompositions(mol1, refcell)
-       trans1 = wu_indxtolatvec(blat, indx1)
-       call wtranslate_molecule(mol1, trans1)
-       call mat_zero(j_mat_tmp)
-
-       ! cycle over all cells
-       ! loop from center cell and outwards until all contributions in a 
-       ! layer are 0. TODO This might not be the optimal way to do it!
-       layer2 = -1
-       nonzero_in_layer2 = .true.
-       layers2: do; layer2 = layer2 + 1 
-          if (.not. nonzero_in_layer2) exit layers2
-          nonzero_in_layer2 = .false.
-
-          ! todo fixme!! shuld be true, but does only give the identical results to Johs
-          call ltdom_getlayer(dom2, layer2, incl_redundant=.true.)  
-          do j = 1, dom2%nelms; indx2 = dom2%indcs(j)
-
-             gab2 => lts_get(maxgab, indx2) !abs ?? 
-             if (.not. associated(gab2)) cycle
-             if (gab2 < -18) cycle  ! TODO set thrsh
-
-             call wcopy_atompositions(mol2, refcell)
-             trans2 = wu_indxtolatvec(blat, indx2)
-             call wtranslate_molecule(mol2, trans2)
-
-             ! cycle over the densitymatrix
-             do k = 1, dom3%nelms; indx3 = dom3%indcs(k)
-
-                indx4 = indx2 + indx3
-
-                dens_ptr => lts_get(dens, abs(indx3))
-                call mat_abs_max_elm(dens_ptr, rtmp)
-
-                gab3 => lts_get(maxgab, indx4 - indx1)
-                if (.not. associated(gab3)) cycle
-                if (gab3 < -18) cycle  
-
-                ! todo look at this criteria. Where does it come from? ask J.
-                if (rtmp > 0.0_realk) then
-                   if ((int(log10(rtmp)) + gab2 + gab3) < int(log10(realthr))) cycle
-                else
-                   !cycle	
-                   ! todo ?? strange rule but this is what gives me the same results as Joh.
-                   if ((rtmp + gab2 + gab3) < int(log10(realthr))) cycle
-                endif
-                !todo  int(log10(realthr)) -> intthr
-
-                ! todo here it is possible to invent a more efficient cutoff
-                ! E.g. Exit when the largest element in mattmp is smaller than some
-                ! value in the layer (layers2). Johannes has chosen a fixed cutoff in the layers
-                ! (only the nearfield)
-                nonzero_in_layer2 = .true.
-
-                !
-                ! calculate the actual matrixelements
-                !
-                !  todo remove mol 2
-                !	call wcopy_atompositions(mol3, refcell)
-                !	call wtranslate_molecule(mol3, wu_indxtolatvec(blat, indx3))
-                call wcopy_atompositions(mol4, refcell)
-                trans4 = wu_indxtolatvec(blat, indx4)
-                call wtranslate_molecule(mol4, trans4)
-
-                call typedef_setmolecules( &
-                     !& lsset, refcell, 1, mol2, 2, mol1, 3, mol4, 4)
-                     & lsset, refcell, 1, mol1, 3, mol2, 2, mol4, 4) 
-
-                call mat_zero(mattmp)
-                if (indx3 < 0) then
-                   call mat_trans(dens_ptr, dens_tmp)  ! todo probably not optimal for speed
-                   call II_get_exchange_mat( &
-                        & lupri, luerr, lsset, dens_tmp, 1, .false., mattmp)
-                else
-                   call II_get_exchange_mat( &
-                        & lupri, luerr, lsset, dens_ptr, 1, .false., mattmp)
-                endif
-                ! and add them to the K matrix
-                call mat_daxpy(0.5_realk, mattmp, j_mat_tmp)
-             enddo
-          enddo
-
-          ! dynamic expansion of domaintype if necc
-          if (layer2 == dom2_cutoff) then
-             call ltdom_free(dom2)
-             dom2_cutoff = dom2_cutoff + 5
-             call ltdom_init(dom2, blat%dims, dom2_cutoff)
-          endif
-       enddo layers2
-
-       ! same as calling e_k = 0.5 * lts_dotprod(dens, k_mat) outside the loop
-       if (present(e_k) .and. ltdom_contains(dom2, indx1)) then
-          e_k = e_k + &
-               & 0.5_realk*mat_dotproduct(j_mat_tmp, lts_get(dens, indx1))
-       endif
-
-       ! copy k_mat_tmp (K_{0,indx1}) to the fock matrix (F_{0,indx1})
-       f_mat_ptr => lts_get(f_mat, indx1)
-       if (.not. associated(f_mat_ptr)) then
-          call lts_mat_init(f_mat, indx1)
-          f_mat_ptr => lts_get(f_mat, indx1)
-          call mat_zero(f_mat_ptr)
-       endif
-       call mat_daxpy(1.0_realk, j_mat_tmp, f_mat_ptr)
-
-    enddo
-    
-    call ltdom_free(dom1)
-    call ltdom_free(dom2)
-    call ltdom_free(dom3)
-    call mat_free(mattmp)
-    call mat_free(dens_tmp)
-    call mat_free(j_mat_tmp)
-    call free_moleculeinfo(mol1)
-    call free_moleculeinfo(mol2)
-    call free_moleculeinfo(mol3)
-    call free_moleculeinfo(mol4)
-  end subroutine wcalc_fock_HFX
 
 
   !> @brief Dummy implementation of the HF exchange contribution to the Fock matrix
@@ -412,37 +272,6 @@ contains
     call copy_molecule(refcell,molL,lupri)
     call copy_molecule(refcell,molNM,lupri)
 
-    if ((wconf%debug_level > 10)) then
-       ! delete existing files. (Inquire is a better way to check if the file exists.)
-       do l = 0, 9
-          iounit=100
-          write (filename,'(A9,I1)') 'wannierK_',l
-          open(UNIT=iounit,FILE=filename,FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE")
-          close(iounit, STATUS='DELETE')
-       enddo
-       ! print header + density for different M values 
-       do m = 1, dom_D%nelms; indxM = dom_D%indcs(m)
-          call mat_zero(dens0M)
-          call lts_copy(dens,indxM,lstat_0M,dens0M)
-          if (lstat_0M) then
-
-             if ((indxM >= 0) .and. (indxM <=9) ) then
-                iounit=100
-                write (filename,'(A9,I1)') 'wannierK_',indxM
-                open(UNIT=iounit,FILE=filename,FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE")
-                write(iounit,*) 'K_0L components with M=',indxM
-                write(iounit,*) 'K_0L = sum_MN D_0M (0 N | L N+M)'
-                write (iounit,*) ''
-                write (iounit,*) '***********************************************************'
-                write (iounit,*) 'Density block', 0,indxM
-                call mat_print(dens0M,1,nbast,1,nbast,iounit)
-                write (iounit,*) '***********************************************************'
-                close(iounit, STATUS='KEEP')
-             endif
-          endif
-       enddo
-    endif
-
     !K_{0 mu, L nu}
     loopL: do l = 1, dom_F%nelms; indxL = dom_F%indcs(l)
        call mat_zero(matK_0L)
@@ -455,12 +284,12 @@ contains
           !Warning: K_mn = sum_kl (mk|nl) D_lk  
           call lts_copy(dens,-indxM,lstat_0M,dens0M)
           if (lstat_0M) then
-             if ((wconf%debug_level > 10) .and. (indxM >= 0) .and. (indxM <=9) ) then
-                iounit=100
-                write (filename,'(A9,I1)') 'wannierK_',indxM
-                open(UNIT=iounit,FILE=filename,FORM="FORMATTED",STATUS="OLD", &
-                     & ACTION="WRITE",POSITION='APPEND')
-             endif
+!!$             if ((wconf%debug_level > 10) .and. (indxM >= 0) .and. (indxM <=9) ) then
+!!$                iounit=100
+!!$                write (filename,'(A9,I1)') 'wannierK_',indxM
+!!$                open(UNIT=iounit,FILE=filename,FORM="FORMATTED",STATUS="OLD", &
+!!$                     & ACTION="WRITE",POSITION='APPEND')
+!!$             endif
 
              loopN: do n = 1, dom_N%nelms; indxN = dom_N%indcs(n)
                 call mat_zero(matK_tmp)
@@ -477,22 +306,10 @@ contains
                 call II_get_exchange_mat( &
                      & lupri, luerr, lsset, dens0M, 1, .false., matK_tmp)
                 
-                if ((wconf%debug_level > 10) .and. (indxM >= 0) .and. (indxN >=0) &
-                     .and. (indxL<=9)) then
-                   write (iounit,*) ''
-                   write (iounit,'(A9,I2,A6,I2,A6,I2,A8,I2)') &
-                        'K block  ', 0, '  L=  ',indxL, ' N=   ',indxN, ' N+M=   ',indxM+indxN
-                   call mat_print(matK_tmp,1,nbast,1,nbast,iounit)
-                endif
-
                 ! and add them to the K matrix
                 call mat_daxpy(1.0_realk, matK_tmp, matK_0L)
                 
              enddo loopN
-          endif
-          
-          if ((wconf%debug_level > 10) .and. (indxM >= 0)  .and. (indxL <= 9)) then
-             close(iounit, STATUS="KEEP")
           endif
        enddo loopM
 
@@ -519,13 +336,11 @@ contains
     if (wconf%debug_level > 5) then
        write (luerr,*) ''
        write (luerr,*) '***Fock - HFX'
-       call lts_print(Kmat_debug, luerr)
+       call lts_print(Kmat_debug, luerr,1)
        write(luerr,*) 'Test redundancy of the K matrix'
        call wtest_redundant(Kmat_debug,luerr)
        call lts_free(Kmat_debug)
     endif
-
-    
     
     !Free domains
     call ltdom_free(dom_D)
@@ -545,6 +360,7 @@ contains
 
   end subroutine wcalc_fock_k
 
+
   !> @brief Dummy implementation of the Coulomb nearfield contribution to the Fock matrix
   !> @date April 2016
   !> @author Elisa Rebolini
@@ -561,7 +377,7 @@ contains
 
     type(bravais_lattice)      :: blat
     type(lattice_domains_type) :: dom_D, dom_F, dom_N
-    integer                    :: nbast, l, m, n, indxL, indxM, indxN, nf_cutoff(3), iounit, i
+    integer                    :: nbast, l, m, n, indxL, indxM, indxN, nf_cutoff(3), iounit, i, j
     type(matrix)               :: dens0M, matJ_0L, matJ_tmp, matZ_0L, h1
     type(matrix),pointer       :: matF_0L,matJ_0L_ptr
     logical                    :: lstat_0M,lstat_0L
@@ -571,17 +387,9 @@ contains
     type(lmatrixp)             :: Jmat_debug
     character                  :: trans   
     
-    
     nbast = dens%nrow
     blat = wconf%blat
     nf_cutoff = wconf%nf_cutoff
-
-    !For debug purposes: J matrix with all elements computed explicitly
-    if (wconf%debug_level > 5) then
-       call lts_init(Jmat_debug, wconf%blat%dims, f_mat%cutoffs, nbast, nbast, &
-            & .true., .false.)
-       call lts_zero(Jmat_debug)
-    endif
     
     !Domain initialisation
     call ltdom_init(dom_D, blat%dims, maxval(dens%cutoffs))
@@ -610,19 +418,6 @@ contains
        call lts_copy(dens,-indxM,lstat_0M,dens0M)
        if (lstat_0M) then
           
-          if ((wconf%debug_level > 10) .and. (indxM >= 0) .and. (indxM <=9) ) then
-             iounit=100
-             write (filename,'(A9,I1)') 'wannierJ_',indxM
-             open(UNIT=iounit,FILE=filename,FORM="FORMATTED",STATUS="REPLACE",ACTION="WRITE")
-             write(iounit,*) 'J_0L components with M=',indxM
-             write(iounit,*) 'J_0L = sum_MN D_0M (0 L | N N+M)'
-             write (iounit,*) ''
-             write (iounit,*) '***********************************************************'
-             write (iounit,*) 'Density block', 0,indxM
-             call mat_print(dens0M,1,nbast,1,nbast,iounit)
-             write (iounit,*) '***********************************************************'
-          endif
-
           !J_{0 mu, L nu} for D_0M
           loopL: do l = 1, dom_F%nelms; indxL = dom_F%indcs(l)
              call mat_zero(matJ_0L)
@@ -632,7 +427,6 @@ contains
              call wtranslate_molecule(molL,transL)
              
              loopN: do n = 1, dom_N%nelms; indxN = dom_N%indcs(n)
-                
                 call mat_zero(matJ_tmp)
                 call wcopy_atompositions(molN, refcell)
                 transN = wu_indxtolatvec(blat, indxN)
@@ -645,35 +439,16 @@ contains
                      & lsset, refcell, 1, molL, 2, molN, 3, molNM, 4)
 
                 call II_get_coulomb_mat(lupri, luerr, lsset, dens0M, matJ_tmp, 1)
-                
-                if ((wconf%debug_level > 10) .and. &
-                     (indxM >= 0) .and. (indxM <=9) .and. &
-                     (indxN <= maxval(f_mat%cutoffs)/2) .and. &
-                     (indxN >= -maxval(f_mat%cutoffs)/2) .and. &
-                     (indxL <= maxval(f_mat%cutoffs)/2) .and. &
-                     (indxL >= -maxval(f_mat%cutoffs)/2) ) then
 
-                   write (iounit,*) ''
-                   write (iounit,'(A9,I2,A6,I2,A6,I2,A8,I2)') &
-                        'J block ', 0, '  L= ',indxL, '  N=           ',indxN, '  N+M=         ',indxM+indxN
-                   call mat_print(matJ_tmp,1,nbast,1,nbast,iounit)
-                                      
-                endif
-                                   
+!!$                if (indxL == 0) then
+!!$                   write(luerr,*) 'J_00: M', indxM,'N', indxNh 
+!!$                   call mat_print(matJ_tmp,1,nbast,1,nbast,luerr)
+!!$                endif
+                   
                 ! and add them to the J matrix
                 call mat_daxpy(1.0_realk, matJ_tmp, matJ_0L)
              enddo loopN
 
-             if (wconf%debug_level > 5) then
-                matJ_0L_ptr => lts_get(Jmat_debug, indxL)
-                if (.not. associated(matJ_0L_ptr)) then
-                   call lts_mat_init(Jmat_debug, indxL)
-                   matJ_0L_ptr => lts_get(Jmat_debug, indxL)
-                   call mat_zero(matJ_0L_ptr)
-                endif
-                call mat_daxpy(1.0_realk, matJ_0L, matJ_0L_ptr)
-             endif
-             
              ! copy matJ_0L for D_0M (J_{0,indx1}) to the fock matrix (F_{0,indx1})
              matF_0L => lts_get(f_mat, indxL)
              if (.not. associated(matF_0L)) then
@@ -683,25 +458,17 @@ contains
              endif
              call mat_daxpy(1.0_realk, matJ_0L, matF_0L)
           enddo loopL
-          
-          if ((wconf%debug_level > 10) .and. (indxM >= 0) .and. (indxM <=9)) then
-             close(iounit)
-          endif
-
+         
        endif
     enddo loopM
-
-    if (wconf%debug_level > 5) then
-       call wtest_redundant(Jmat_debug, luerr)
-       write (luerr,*) ''
-       write (luerr,*) '***Fock - J full-redundant'
-       call lts_print(Jmat_debug, luerr)
-       call lts_free(Jmat_debug)
-    endif
 
     if (wconf%debug_level > 15) then
        write (luerr,*) ''
        write (luerr,*) '***Sum of Z and J'
+
+       iounit=100
+       open(UNIT=iounit,FILE="debug.wannier",FORM="FORMATTED",STATUS="UNKNOWN", &
+            & ACTION="WRITE",POSITION='REWIND')
        
        call mat_init(matZ_0L,nbast,nbast)
        
@@ -711,14 +478,15 @@ contains
           call lts_copy(Zmat,indxL,lstat_0L,matZ_0L)
           call lts_copy(f_mat,indxL,lstat_0L,matJ_0L)
           call mat_daxpy(1.0_realk, matJ_0L, matZ_0L)
-          write (luerr,*) 'Indx L',indxL
-          call mat_print(matZ_0L,1,nbast,1,nbast,luerr)
+          write (iounit,*) 'Indx L',indxL
+          do i=1,nbast
+             write (iounit,*) (matZ_0L%elms((j-1)*nbast +i), j=1,nbast)
+          enddo
+          !call mat_print(matZ_0L,1,nbast,1,nbast,luerr)
        enddo loopL2
-
+       call lsquit("debug",-1)
        call mat_free(matZ_0L)
     endif
-
-
     
     !Free domains
     call ltdom_free(dom_D)
@@ -1043,6 +811,218 @@ contains
 
   end subroutine wcalc_fock_farfield
 
+  !> @author Karl Leikanger
+  !> @date 2015
+  !> @brief Calculate exchange. Add the K matrix to f_mat.
+  !> this routine is only calculating the non redundant elements K_{refcell, m}, m>0 
+  subroutine wcalc_fock_HFX( lsset, maxgab, blat, &
+       & refcell, dens, nf_cutoff, f_mat, lupri, luerr, e_k)
+
+    integer, intent(in) :: lupri, luerr, nf_cutoff(3)
+    type(lssetting), intent(inout) :: lsset
+    type(lmatrixp), intent(in) :: dens
+    type(bravais_lattice), intent(in) :: blat
+    type(linteger), intent(in) :: maxgab
+    type(lmatrixp), intent(inout) :: f_mat
+    type(moleculeinfo), intent(in) :: refcell
+    real(realk), intent(inout), optional :: e_k
+
+    integer :: i, j, k, indx1, indx2, indx3, indx4, dom1_cutoff, dom2_cutoff, &
+         & layer, layer2, natoms, nbast
+    integer, pointer :: gab2, gab3
+    real(realk) :: rtmp  !, max_elm_layer
+    type(lattice_domains_type) :: dom1, dom2, dom3
+    type(matrix), pointer :: f_mat_ptr, dens_ptr
+    type(matrix) :: mattmp, j_mat_tmp, dens_tmp
+    type(moleculeinfo) :: mol1, mol2, mol3, mol4
+    logical :: nonzero_in_layer2
+
+    real(realk) :: realthr
+    realthr = 10e-16_realk
+
+    if (present(e_k)) then
+       e_k = 0.0_realk
+    end if
+
+    nbast = f_mat%nrow
+    natoms = refcell%natoms
+
+    call mat_init(mattmp, nbast, nbast)
+    call mat_init(dens_tmp, nbast, nbast)
+    call mat_init(j_mat_tmp, nbast, nbast)
+    dom1_cutoff = maxval(f_mat%cutoffs)
+    call ltdom_init(dom1, blat%dims, dom1_cutoff)
+    dom2_cutoff = maxval(f_mat%cutoffs)
+    call ltdom_init(dom2, blat%dims, dom2_cutoff)
+    call ltdom_init(dom3, blat%dims, maxval(dens%cutoffs))
+    call ltdom_getdomain(dom3, dens%cutoffs, incl_redundant=.true.)  ! todo incl_redundant=.true. ??
+
+    call copy_molecule(refcell, mol1, lupri)
+    call copy_molecule(refcell, mol2, lupri)
+    call copy_molecule(refcell, mol3, lupri)
+    call copy_molecule(refcell, mol4, lupri)
+    
+    call ltdom_getdomain(dom1, f_mat%cutoffs, incl_redundant=.false.)
+    do i = 1, dom1%nelms; indx1 = dom1%indcs(i)
+       ! calculating the matrix K_{0, index1} between the refcell and inxd1
+       ! only summing over non-redundant elements indx1
+
+       call wcopy_atompositions(mol1, refcell)
+       call wtranslate_molecule(mol1, wu_indxtolatvec(blat, indx1))
+       call mat_zero(j_mat_tmp)
+
+       ! cycle over all cells
+       ! loop from center cell and outwards until all contributions in a 
+       ! layer are 0. TODO This might not be the optimal way to do it!
+       layer2 = -1
+       nonzero_in_layer2 = .true.
+       layers2: do; layer2 = layer2 + 1 
+          if (.not. nonzero_in_layer2) exit layers2
+          nonzero_in_layer2 = .false.
+
+          ! todo fixme!! shuld be true, but does only give the identical results to Johs
+          call ltdom_getlayer(dom2, layer2, incl_redundant=.true.)  
+          do j = 1, dom2%nelms; indx2 = dom2%indcs(j)
+
+             gab2 => lts_get(maxgab, indx2) !abs ?? 
+             if (.not. associated(gab2)) cycle
+             if (gab2 < -18) cycle  ! TODO set thrsh
+
+             call wcopy_atompositions(mol2, refcell)
+             call wtranslate_molecule(mol2, wu_indxtolatvec(blat, indx2))
+
+             ! cycle over the densitymatrix
+             do k = 1, dom3%nelms; indx3 = dom3%indcs(k)
+
+                indx4 = indx2 + indx3
+
+                dens_ptr => lts_get(dens, abs(indx3))
+                call mat_abs_max_elm(dens_ptr, rtmp)
+
+                gab3 => lts_get(maxgab, indx4 - indx1)
+                if (.not. associated(gab3)) cycle
+                if (gab3 < -18) cycle  
+
+                ! todo look at this criteria. Where does it come from? ask J.
+                if (rtmp > 0.0_realk) then
+                   if ((int(log10(rtmp)) + gab2 + gab3) < int(log10(realthr))) cycle
+                else
+                   !cycle	
+                   ! todo ?? strange rule but this is what gives me the same results as Joh.
+                   if ((rtmp + gab2 + gab3) < int(log10(realthr))) cycle
+                endif
+                !todo  int(log10(realthr)) -> intthr
+
+                ! todo here it is possible to invent a more efficient cutoff
+                ! E.g. Exit when the largest element in mattmp is smaller than some
+                ! value in the layer (layers2). Johannes has chosen a fixed cutoff in the layers
+                ! (only the nearfield)
+                nonzero_in_layer2 = .true.
+
+                !
+                ! calculate the actual matrixelements
+                !
+                !  todo remove mol 2
+                !	call wcopy_atompositions(mol3, refcell)
+                !	call wtranslate_molecule(mol3, wu_indxtolatvec(blat, indx3))
+                call wcopy_atompositions(mol4, refcell)
+                call wtranslate_molecule(mol4, wu_indxtolatvec(blat, indx4))
+
+                call typedef_setmolecules( &
+                     !& lsset, refcell, 1, mol2, 2, mol1, 3, mol4, 4)
+                     & lsset, refcell, 1, mol1, 3, mol2, 2, mol4, 4) 
+
+                call mat_zero(mattmp)
+                if (indx3 < 0) then
+                   call mat_trans(dens_ptr, dens_tmp)  ! todo probably not optimal for speed
+                   call II_get_exchange_mat( &
+                        & lupri, luerr, lsset, dens_tmp, 1, .false., mattmp)
+                else
+                   call II_get_exchange_mat( &
+                        & lupri, luerr, lsset, dens_ptr, 1, .false., mattmp)
+                endif
+                ! and add them to the K matrix
+                call mat_daxpy(0.5_realk, mattmp, j_mat_tmp)
+             enddo
+          enddo
+
+          ! dynamic expansion of domaintype if necc
+          if (layer2 == dom2_cutoff) then
+             call ltdom_free(dom2)
+             dom2_cutoff = dom2_cutoff + 5
+             call ltdom_init(dom2, blat%dims, dom2_cutoff)
+          endif
+       enddo layers2
+
+       ! same as calling e_k = 0.5 * lts_dotprod(dens, k_mat) outside the loop
+       if (present(e_k) .and. ltdom_contains(dom2, indx1)) then
+          e_k = e_k + &
+               & 0.5_realk*mat_dotproduct(j_mat_tmp, lts_get(dens, indx1))
+       endif
+
+       ! copy k_mat_tmp (K_{0,indx1}) to the fock matrix (F_{0,indx1})
+       f_mat_ptr => lts_get(f_mat, indx1)
+       if (.not. associated(f_mat_ptr)) then
+          call lts_mat_init(f_mat, indx1)
+          f_mat_ptr => lts_get(f_mat, indx1)
+          call mat_zero(f_mat_ptr)
+       endif
+       call mat_daxpy(1.0_realk, j_mat_tmp, f_mat_ptr)
+
+    enddo
+    
+    call ltdom_free(dom1)
+    call ltdom_free(dom2)
+    call ltdom_free(dom3)
+    call mat_free(mattmp)
+    call mat_free(dens_tmp)
+    call mat_free(j_mat_tmp)
+    call free_moleculeinfo(mol1)
+    call free_moleculeinfo(mol2)
+    call free_moleculeinfo(mol3)
+    call free_moleculeinfo(mol4)
+  end subroutine wcalc_fock_HFX
+
+  subroutine symmetrize_fock(fockmat,wconf,lupri,luerr)
+
+    type(lmatrixp),intent(inout)     :: fockmat
+    type(wannier_config), intent(in) :: wconf
+    integer, intent(in)              :: lupri,luerr
+
+    type(lattice_domains_type) :: dom
+    type(matrix),pointer       :: tmp1, tmp2
+    type(matrix)               :: tmpt, tmpl
+    integer                    :: l, indxl, nbas
+
+    nbas = fockmat%nrow
+    
+    call ltdom_init(dom, wconf%blat%dims, maxval(fockmat%cutoffs))
+    call ltdom_getdomain(dom, fockmat%cutoffs, incl_redundant=.false.)
+
+    call mat_init(tmpt,nbas,nbas)
+    call mat_init(tmpl,nbas,nbas)
+       
+    loopl: do l = 1, dom%nelms
+       indxl = dom%indcs(l)
+       if (indxl .le. 0) cycle
+       tmp1 => lts_get(fockmat,indxl)
+       !call mat_print(tmp1,1,nbas,1,nbas,6)
+       tmp2 => lts_get(fockmat,-indxl)
+       !call mat_print(tmp2,1,nbas,1,nbas,6)
+       call mat_trans(tmp2,tmpt)
+       !call mat_print(tmpt,1,nbas,1,nbas,6)
+       call mat_add(0.5_realk,tmp1,0.5_realk,tmpt,tmpl)
+       
+       tmp1%elms(:) = tmpl%elms(:)
+       call mat_trans(tmp1,tmp2)
+    enddo loopl
+
+    call mat_free(tmpt)
+    call mat_free(tmpl)
+    
+    call ltdom_free(dom)
+    
+  end subroutine symmetrize_fock
 
   
 end module wannier_fockAO

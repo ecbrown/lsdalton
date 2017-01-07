@@ -1,6 +1,7 @@
 bname=$(basename "$0")
 bname=${bname/.bash/}
 ##########
+echo "running continuous/mb-herc-pgi-b32-mod-mpich.bash"
 export LM_LICENSE_FILE=/opt/pgi/license.dat
 source /opt/pgi/linux86-64/15.7/pgi.sh
 source /opt/pgi/linux86-64/15.7/mpi.sh
