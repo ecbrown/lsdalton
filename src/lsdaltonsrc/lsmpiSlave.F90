@@ -40,7 +40,14 @@ subroutine lsmpi_init(OnMaster)
 #ifdef VAR_CHEMSHELL
      MPI_COMM_LSDALTON = lsdalton_chemsh_comm()
 #else
-     call MPI_INIT( ierr )
+     !This used to be
+     !call MPI_INIT( ierr )
+     !Warning this means that all MPI calls are done outside
+     !OpenMP regions by a single thread.
+     !If you want to do MPI calls inside OpenMP regions you
+     !may need MPI_THREAD_FUNNELED, MPI_THREAD_SERIALIZED or
+     !MPI_THREAD_MULTIPLE
+     call MPI_INIT_THREAD( MPI_THREAD_SINGLE, ierr )
      MPI_COMM_LSDALTON        = MPI_COMM_WORLD
 #endif
    endif
