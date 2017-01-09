@@ -2342,12 +2342,14 @@ end subroutine ricc2_nto_and_dens
 
 
 
-
+! **********************************************************************
+! KKHACK - old stuff, remove this routine if new approach works!!!!
+! **********************************************************************
 !> Calculate natural transition orbitals using density matrices with
 !> CCS information, but also some CC2-like terms.     
 !> November 2016
 !> Kasper Kristensen
-subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
+subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
   implicit none
 
@@ -2528,7 +2530,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      voff=nv-nvRED
 
      ! Get integrals (see notation in get_riccs2_integrals)
-     call get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
+     call get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
           & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
 
 
@@ -2677,6 +2679,269 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      call mem_dealloc(LrCf)
      call mem_dealloc(CrLf)
      call mem_dealloc(CrCf)
+
+  end do freq_loop
+
+
+
+  ! free everything
+  ! ---------------
+  call mem_dealloc(Lo)
+  call mem_dealloc(Lv)
+  call mem_dealloc(denso)
+  call mem_dealloc(densv)
+  call mem_dealloc(CoCCS)
+  call mem_dealloc(CvCCS)
+  call mem_dealloc(R1CCS)
+  call mem_dealloc(eocc)
+  call mem_dealloc(evir)
+
+  call time_start_phase(PHASE_WORK,twall=tw2)
+  dtw = tw2-tw1
+  write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
+
+end subroutine riccs2_nto_and_dens_old
+
+
+
+
+
+
+!> Calculate natural transition orbitals using density matrices with
+!> CCS information, but also some CC2-like terms.     
+!> November 2016
+!> Kasper Kristensen
+subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
+
+  implicit none
+
+  !> orbital dimensions and number of states
+  integer, intent(in) :: nb, no, nv, nexc
+  !> right singles excitation amplitudes
+  type(tensor), intent(inout) :: r1(nexc)
+  !> right excitation energies
+  real(realk), intent(in) :: exc(nexc)
+  !> ao fock matrix
+  real(realk), intent(in), target :: fock(nb,nb)
+  !> transformation matrices to local basis
+  real(realk), intent(in), target :: Co(nb,no), Cv(nb,nv)
+  !> LS item with information needed for integrals
+  type(lsitem), intent(inout) :: lsit
+
+  !> Local variables
+  real(realk), pointer :: Lo(:,:), Lv(:,:),CoCCS(:,:),CvCCS(:,:)
+  real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
+  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmp(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
+  real(realk), pointer :: XLC(:,:,:), XCL(:,:,:), XCC(:,:,:)
+  real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
+  integer :: iexc, P,ooff,output,aa,ii,nx
+  real(realk), external :: ddot
+  integer :: pos1, i,j,k,a,b,c,noRED,nMIN
+  real(realk) :: dtw, tw1,tw2,omega
+  character(80) :: tlabel
+
+  call time_start_phase(PHASE_WORK,twall=tw1)
+
+  ! Init stuff and allocate
+  nx = lsit%input%molecule%nbastAUX
+  output = DECinfo%output
+  call mem_alloc(Lo,nb,no,"ricc2 normal Lo")
+  call mem_alloc(Lv,nb,nv,"ricc2 normal Lv")
+  call mem_alloc(denso,no,no)
+  call mem_alloc(densv,nv,nv)
+  call mem_alloc(CoCCS,nb,no)
+  call mem_alloc(CvCCS,nb,nv)
+  call mem_alloc(R1CCS,nv,no)
+  call mem_alloc(eocc,no,"ricc2 normal eocc")
+  call mem_alloc(evir,nv,"ricc2 normal evir")
+
+
+  ! LOOP OVER FREQUENCIES
+  ! =====================
+  freq_loop: do iexc=1,nexc
+
+     ! Excitation energy
+     omega = exc(iexc)
+
+
+     ! Tranform to CCS-NTO basis
+     ! *************************
+
+     ! Get density matrices in current basis
+     ! -------------------------------------
+
+     ! CCS singles vector
+     r1tmp => r1(iexc)%p%p
+     ! Make copy of R1 
+     pos1=0
+     do i=1,no
+        do a=1,nv
+           pos1=pos1+1
+           R1CCS(a,i) = r1tmp(pos1)
+        end do
+     end do
+     denso = 0.0_realk
+     densv = 0.0_realk
+     ! CCS virtual density matrix
+     call dec_simple_dgemm(nv,no,nv,R1tmp,R1CCS,densv,'n','t')
+     ! CCS occupied density matrix
+     call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
+
+     ! Get eigenvalues and eigenvectors of CCS density matrices
+     call mem_alloc(Uo,no,no)
+     call mem_alloc(eivalo,no)
+     call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
+     call mem_alloc(Uv,nv,nv)
+     call mem_alloc(eivalv,nv)
+     call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
+
+     ! Transforming to CCS-NTO basis
+     ! -----------------------------
+
+     ! CCS Density matrices in CCS-NTO basis (diagonal)
+     denso=0.0_realk
+     densv=0.0_realk
+     do i=1,no
+        denso(i,i) = eivalo(i)
+     end do
+     do i=1,nv
+        densv(i,i) = eivalv(i)
+     end do
+
+
+     ! Transform occ and virt MOs to CCS-NTO basis
+     call dec_simple_dgemm(nb,no,no,Co,Uo,CoCCS,'n','n')
+     call dec_simple_dgemm(nb,nv,nv,Cv,Uv,CvCCS,'n','n')
+
+     ! Transform R1 singles vector to CCS-NTO basis
+     call mem_alloc(tmp,nv,no)
+     call dec_simple_dgemm(nv,nv,no,Uv,R1tmp,tmp,'t','n')  ! virtual index
+     call dec_simple_dgemm(nv,no,no,tmp,Uo,R1CCS,'n','n')  ! occupied index
+     call mem_dealloc(tmp)
+     call mem_dealloc(Uo)
+     call mem_dealloc(Uv)
+     nullify(R1tmp)
+
+     ! Calculate R1-transformed transformation matrices in CCS-NTO basis
+     ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
+     ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,Lv,Lo)
+
+     ! Diagonal occ-occ and virt-virt Fock matrix elements in CCS-NTO basis
+     call mem_alloc(foo_tmp,no,no)
+     call dec_simple_basis_transform1(nb,no,CoCCS,fock,foo_tmp)
+     do ii = 1, no 
+        eocc(ii) = foo_tmp(ii,ii)
+     enddo
+     call mem_dealloc(foo_tmp)
+     call mem_alloc(fvv_tmp,nv,nv)
+     call dec_simple_basis_transform1(nb,nv,CvCCS,fock,fvv_tmp)
+     do aa = 1, nv 
+        evir(aa) = fvv_tmp(aa,aa)
+     enddo
+     call mem_dealloc(fvv_tmp)
+
+
+     ! Screening - only consider occ orbitals with eigenvalues above threshold
+     ! -----------------------------------------------------------------------
+
+     ! Number of occupied/virtual orbitals to include in summation for doubles contribution 
+     ! to density matrix
+     noRED=0
+     do i=1,no
+        if(eivalo(i) > DECinfo%lofex%nto_thr) then
+           noRED=noRED+1
+        end if
+     end do
+
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX NTO generation: #occ: ', noRED
+     do i=1,no
+        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx',iexc,i,eivalo(i)
+     end do
+     call mem_dealloc(eivalo)
+     call mem_dealloc(eivalv)
+
+     ! Offset for reduced occ space
+     ooff=no-noRED
+
+     ! Get integrals (see notation in get_riccs2_integrals)
+     call get_riccs2_integrals(nx,nb,no,nv,noRED,Co,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
+
+
+     ! Add doubles contribution to virt-virt density matrix
+     ! ****************************************************
+     call mem_TurnONThread_Memory()
+     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
+     !$OMP SHARED(ooff,nx,nv,noRED,densv,XLC,XCL,XCC,eocc,evir,omega)
+     call init_threadmemvar()
+     call mem_alloc(vir_int,nv)
+     call mem_alloc(R2vir,nv)
+     call mem_alloc(densv_tmp,nv,nv)
+     densv_tmp=0.0_realk
+     !$OMP DO 
+     do i=1,noRED
+        do j=1,noRED
+           do c=1,nv
+
+              ! Generate doubles vector R_ij^ac for all "a" and fixed (i,j,c)
+              ! -------------------------------------------------------------
+              do a=1,nv
+
+                 ! Calculate barred integral ( a i | c j) for all "a" and the given (i,j,c)
+                 ! (a i | c j) = (-a i | c j) + (a -i | c j) + (a i | -c j) + ( a i | c -j)
+                 vir_int(a) = 0.0_realk
+                 do P=1,nx
+                    vir_int(a) = vir_int(a) + XLC(P,i,a)*XCC(P,j,c) &
+                         & + XCL(P,i,a)*XCC(P,j,c) &
+                         & + XCC(P,i,a)*XLC(P,j,c) &
+                         & + XCC(P,i,a)*XCL(P,j,c) 
+                 end do
+
+                 ! Get approximate doubles excitation vector R_ij^ac by dividing by 
+                 ! Fock elements and exc. energy
+                 R2vir(a)=vir_int(a) / (eocc(ooff+i) -evir(a) +eocc(ooff+j) -evir(c) +omega )
+              end do
+
+              ! Doubles contribution to density matrix 
+              do b=1,nv
+                 do a=1,nv
+                    densv_tmp(a,b) = densv_tmp(a,b) + 0.5_realk * R2vir(a)*R2vir(b)
+                 end do
+              end do
+
+           end do
+        end do
+     end do
+     !$OMP END DO
+
+     ! Update virtual density matrix
+     !$OMP CRITICAL
+     do b=1,nv
+        do a=1,nv
+           densv(a,b) = densv(a,b) + densv_tmp(a,b)
+        end do
+     end do
+     !$OMP END CRITICAL
+
+     call mem_dealloc(vir_int)
+     call mem_dealloc(R2vir)
+     call mem_dealloc(densv_tmp)
+     call collect_thread_memory()
+     !$OMP END PARALLEL
+     call mem_TurnOffThread_Memory()
+
+
+
+     ! get and store NTOs to disk
+     ! --------------------------
+     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,CoCCS,CvCCS)
+
+     ! deallocate transformed integrals
+     ! --------------------------------
+     call mem_dealloc(XLC)
+     call mem_dealloc(XCL)
+     call mem_dealloc(XCC)
 
   end do freq_loop
 
@@ -3012,7 +3277,9 @@ subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo,right)
 end subroutine get_ricc2_integrals
 
 
-
+! **********************************************************************
+! KKHACK - old stuff, remove this routine if new approach works!!!!
+! **********************************************************************
 !> \brief  Wrapper to three center integral routine for getting 3-center integrals needed for
 !>         generating RICCS2 NTOs.
 !          Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
@@ -3023,7 +3290,7 @@ end subroutine get_ricc2_integrals
 ! C: transformation matrices Co   and   Cv (MO coefficients)
 ! L: transformation matrices: Lo = - Co R1^T    and    Lv = Cv R1
 ! where R1 (dimension virt,occ) is the CCS singles vector
-! f: Means that the indec uses the full occ or virt orbital space.
+! f: Means that the index uses the full occ or virt orbital space.
 ! r: Means that the index uses the reduced occ or virt orbital space.
 ! The auxiliary index is always full and the order is always (auxiliary,virtual,occ)
 !
@@ -3039,7 +3306,7 @@ end subroutine get_ricc2_integrals
 !
 !> \author Kasper Kristensen
 !> \date   November 2016
-subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
+subroutine get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
      & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
    implicit none
 
@@ -3271,7 +3538,202 @@ subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
    call mem_dealloc(batch2orb)
 
 
+ end subroutine get_riccs2_integrals_old
+
+
+
+
+
+
+
+
+!> \brief  Wrapper to three center integral routine for getting 3-center integrals needed for
+!>         generating RICCS2 NTOs.
+!          Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
+!          All Bpq quantities are allocated during this routine and needs to be deallocated outside. 
+!
+! Notation: 
+!
+! C: transformation matrices Co   and   Cv (MO coefficients)
+! L: transformation matrices: Lo = - Co R1^T    and    Lv = Cv R1
+! where R1 (dimension virt,occ) is the CCS singles vector
+! 
+! The auxiliary index is always full and the order is always (auxiliary,occ,vir)
+! The occupied index is reduced and the virtual index is full.
+!
+! We calculate the following integrals (X is auxiliary index):
+! XLC, XCL, XCC
+!
+! For example, XLC is (auxiliary,occupied L,virtual C)
+! 
+! For the reduced occupied space it is assumed that the important orbital indices are at the END of
+! the coefficient matrices, i.e., the last noRED columns of Co define the reduced occupied space.
+!
+!> \author Kasper Kristensen
+!> \date   November 2016
+subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,Co,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
+   implicit none
+
+   !> dimensions (auxiliary,AO basis,full occ,full virt,reduced occ)
+   integer, intent(in) :: nx, nb, no, nv, noRED
+   !> transformation matrices as defined above
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv), Lo(nb,no), Lv(nb,nv)
+   !> 3-center MO integrals
+   real(realk), pointer, intent(inout) :: XLC(:,:,:), XCL(:,:,:), XCC(:,:,:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:)
+   integer(kind=long) :: w1size, w2size,w3size
+   integer :: os
+
+   real(realk), pointer :: XLCtmp(:,:,:), XCLtmp(:,:,:), XCCtmp(:,:,:)
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: real_max_dim, nbat, output, bsta, bend, ibat, bdim,job
+   character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+   output = DECinfo%output
+
+   ! Start indices for reduced occ space
+   os=no-noRED+1
+
+   ! Allocate memory for temporary integrals to be updated during the loop.
+   ! After the loop the auxiliary index is transformed with VPQ^{-1/2}.
+   ! Thus, these temporary integrals are precursors for the final output integrals and get
+   ! a "tmp" at the end of their name.
+   call mem_alloc(XLCtmp,nx,noRED,nv,"RICC2 int XLCtmp")
+   XLCtmp=0.0_realk
+   call mem_alloc(XCLtmp,nx,noRED,nv,"RICC2 int XCLtmp")
+   XCLtmp=0.0_realk
+   call mem_alloc(XCCtmp,nx,noRED,nv,"RICC2 int XCCtmp")
+   XCCtmp=0.0_realk
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   job=10
+   call get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
+        & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit,&
+        & noRED=noRED,nvRED=noRED)
+   w1size = nx*real_max_dim*nb
+   w2size = nx*real_max_dim*noRED
+   w3size = w2size
+
+   call mem_alloc(w1,w1size,"RICC2 int w1")
+   call mem_alloc(w2,w2size,"RICC2 int w2")
+   call mem_alloc(w3,w3size,"RICC2 int w3")
+
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+   
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat=1,nbat  
+      bdim = batchdim(ibat)                  ! Dimension of beta batch
+      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
+      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
+
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! Notation: 
+      ! Occupied index is always reduced, virtual is full.
+      ! - means transformation with L instead of C
+
+      ! Occupied index transformed with C
+      ! *********************************
+
+      ! w2[Q;beta,i] <= w1[Q;beta,alpha] Co[alpha,i]
+      call dgemm('n','n',nx*bdim,noRED,nb,1.0_realk,w1,nx*bdim,Co(1,os),nb,0.0_realk,w2,nx*bdim)
+
+      ! w3[Q,i,beta] <= w2[Q,beta,i] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,noRED,[1,3,2],0.0_realk,w3)
+
+      ! XCCtmp[Q,i,a] <= w3[Q,i,beta] Cv[beta,a]
+      call dgemm('n','n',nx*noRED,nv,bdim,1.0_realk,w3,nx*noRED,Cv(bsta,1),nb,1.0_realk,XCCtmp,nx*noRED)
+
+      ! XCLtmp[Q,i,-a] <= w3[Q,i,beta] Lv[beta,-a]
+      call dgemm('n','n',nx*noRED,nv,bdim,1.0_realk,w3,nx*noRED,Lv(bsta,1),nb,1.0_realk,XCLtmp,nx*noRED)
+
+      ! Occupied index transformed with L
+      ! *********************************
+
+
+      ! w2[Q;beta,-i] <= w1[Q;beta,alpha] Lo[alpha,-i]
+      call dgemm('n','n',nx*bdim,noRED,nb,1.0_realk,w1,nx*bdim,Lo(1,os),nb,0.0_realk,w2,nx*bdim)
+
+      ! w3[Q,-i,beta] <= w2[Q,beta,-i] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,noRED,[1,3,2],0.0_realk,w3)
+
+      ! XLCtmp[Q,-i,a] <= w3[Q,-i,beta] Cv[beta,a]
+      call dgemm('n','n',nx*noRED,nv,bdim,1.0_realk,w3,nx*noRED,Cv(bsta,1),nb,1.0_realk,XLCtmp,nx*noRED)
+
+
+   end do batch_beta
+
+   ! Done with w2 and w3 working arrays
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+
+
+
+   ! Transform integrals with (P|Q)^(-1/2)
+   ! *************************************
+
+   ! Calculate VPQ^{-1/2} = (P|Q)^(-1/2)
+   call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
+
+   ! XCC[P,a,i] <= VPQ^{-1/2} XCCtmp[Q,a,i]
+   call mem_alloc(XCC,nx,noRED,nv,"RICC2 int XLCtmp")
+   call dgemm('n','n',nx,nv*noRED,nx,1.0_realk,VPQ,nx,XCCtmp,nx,0.0_realk,XCC,nx)   
+   call mem_dealloc(XCCtmp)
+
+   ! XLC[P,a,i] <= VPQ^{-1/2} XLCtmp[Q,a,i]
+   call mem_alloc(XLC,nx,noRED,nv,"RICC2 int XLCtmp")
+   call dgemm('n','n',nx,nv*noRED,nx,1.0_realk,VPQ,nx,XLCtmp,nx,0.0_realk,XLC,nx)   
+   call mem_dealloc(XLCtmp)
+
+   ! XCL[P,a,i] <= VPQ^{-1/2} XCLtmp[Q,a,i]
+   call mem_alloc(XCL,nx,noRED,nv,"RICC2 int XCLtmp")
+   call dgemm('n','n',nx,nv*noRED,nx,1.0_realk,VPQ,nx,XCLtmp,nx,0.0_realk,XCL,nx)   
+   call mem_dealloc(XCLtmp)
+
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+   call mem_dealloc(VPQ)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do ibat=1,nbat
+      call mem_dealloc(batch2orb(ibat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+
  end subroutine get_riccs2_integrals
+
 
 
 
