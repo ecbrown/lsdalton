@@ -2766,7 +2766,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
   integer :: iexc, P,ooff,voff,output,aa,ii,nx
   real(realk), external :: ddot
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN
-  real(realk) :: dtw, tw1,tw2,omega,thres,sum_occ
+  real(realk) :: dtw, tw1,tw2,omega,thres,sum_occ,scale
   character(80) :: tlabel
   real(realk), pointer :: XLC(:,:,:), XCL(:,:,:), XCC(:,:,:)
 
@@ -2847,11 +2847,14 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      ! Density matrices
      denso=0.0_realk
      densv=0.0_realk
+     ! Scale so they add up to one (should not be necessary but just in case...)
+     scale = 1.0_realk/sum(eivalo)
      do i=1,no
-        denso(i,i) = eivalo(i)
+        denso(i,i) = scale*eivalo(i)
      end do
+     scale = 1.0_realk/sum(eivalv)
      do i=1,nv
-        densv(i,i) = eivalv(i)
+        densv(i,i) = scale*eivalv(i)
      end do
 
 
