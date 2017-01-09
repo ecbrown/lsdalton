@@ -2379,6 +2379,7 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN
   real(realk) :: dtw, tw1,tw2,omega
   character(80) :: tlabel
+  real(realk), pointer :: XLC(:,:,:), XCL(:,:,:), XCC(:,:,:)
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
@@ -2509,6 +2510,7 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
         nvRED = nMIN
         noRED = nMIN
      end if
+     nvred=nv
 
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noRED,nvRED
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (V^2 O)red + V / O ', &
@@ -2533,6 +2535,32 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      call get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
           & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
 
+!!$     call get_riccs2_integrals(nx,nb,no,nv,noRED,CoCCS,CvCCS,Lo,Lv,XLC, XCL, XCC,lsit)
+!!$
+!!$     do P=1,nx
+!!$        do i=1,no
+!!$           do a=1,nv
+!!$              write(DECinfo%output,'(a,3i6,3F18.8)') 'XLC',P,i,a, XLC(P,i,a), CfLr(P,a,i),XLC(P,i,a)-CfLr(P,a,i)
+!!$           end do
+!!$        end do
+!!$     end do
+!!$
+!!$     do P=1,nx
+!!$        do i=1,no
+!!$           do a=1,nv
+!!$              write(DECinfo%output,'(a,3i6,3F18.8)') 'XCL',P,i,a, XCL(P,i,a), LfCr(P,a,i),XCL(P,i,a)-LfCr(P,a,i)
+!!$           end do
+!!$        end do
+!!$     end do
+!!$
+!!$
+!!$     do P=1,nx
+!!$        do i=1,no
+!!$           do a=1,nv
+!!$              write(DECinfo%output,'(a,3i6,3F18.8)') 'XCC',P,i,a, XCC(P,i,a), CfCr(P,a,i),XCC(P,i,a)-CfCr(P,a,i)
+!!$           end do
+!!$        end do
+!!$     end do
 
 
      ! Add doubles contribution to virt-virt density matrix
@@ -2652,7 +2680,7 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      !$OMP CRITICAL
      do j=1,no
         do i=1,no
-           denso(i,j) = denso(i,j) + denso_tmp(i,j)
+!           denso(i,j) = denso(i,j) + denso_tmp(i,j)
         end do
      end do
      !$OMP END CRITICAL    
@@ -2729,17 +2757,23 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   type(lsitem), intent(inout) :: lsit
 
   !> Local variables
-  real(realk), pointer :: Lo(:,:), Lv(:,:),CoCCS(:,:),CvCCS(:,:)
+  real(realk), pointer :: Lo(:,:), Lv(:,:),CoCCS(:,:)
   real(realk), pointer :: eocc(:), evir(:),foo_tmp(:,:),fvv_tmp(:,:)
-  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmp(:,:)
-  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
+  real(realk), pointer :: r1tmp(:),Uo(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:), R1CCS(:,:)
   real(realk), pointer :: XLC(:,:,:), XCL(:,:,:), XCC(:,:,:)
   real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
   integer :: iexc, P,ooff,output,aa,ii,nx
   real(realk), external :: ddot
   integer :: pos1, i,j,k,a,b,c,noRED,nMIN
-  real(realk) :: dtw, tw1,tw2,omega
+  real(realk) :: dtw, tw1,tw2,omega,sum_occ,thres,scale
   character(80) :: tlabel
+
+  ! Sanity check
+  if(no>nv) then
+     print *, 'no,nv', no,nv
+     call lsquit('riccs2_nto_and_dens: no cannot be larger than no!',-1)
+  end if
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
@@ -2751,7 +2785,6 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
   call mem_alloc(CoCCS,nb,no)
-  call mem_alloc(CvCCS,nb,nv)
   call mem_alloc(R1CCS,nv,no)
   call mem_alloc(eocc,no,"ricc2 normal eocc")
   call mem_alloc(evir,nv,"ricc2 normal evir")
@@ -2788,47 +2821,40 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! CCS occupied density matrix
      call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
 
-     ! Get eigenvalues and eigenvectors of CCS density matrices
+     ! Get eigenvalues and eigenvectors of occ CCS density matrix
      call mem_alloc(Uo,no,no)
      call mem_alloc(eivalo,no)
      call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
-     call mem_alloc(Uv,nv,nv)
-     call mem_alloc(eivalv,nv)
-     call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
+     ! Sanity check - make sure that the eigenvalues add up to one
+     scale = 1.0_realk / sum(eivalo)
+     do i=1,no
+        eivalo(i) = scale * eivalo(i)
+     end do
 
-     ! Transforming to CCS-NTO basis
-     ! -----------------------------
+     ! Transform occupied orbitals to CCS-NTO basis
+     ! ---------------------------------------------
 
-     ! CCS Density matrices in CCS-NTO basis (diagonal)
+     ! Occupied CCS density matrices in CCS-NTO basis (diagonal)
      denso=0.0_realk
-     densv=0.0_realk
      do i=1,no
         denso(i,i) = eivalo(i)
      end do
-     do i=1,nv
-        densv(i,i) = eivalv(i)
-     end do
 
 
-     ! Transform occ and virt MOs to CCS-NTO basis
+     ! Transform occ MOs to CCS-NTO basis
      call dec_simple_dgemm(nb,no,no,Co,Uo,CoCCS,'n','n')
-     call dec_simple_dgemm(nb,nv,nv,Cv,Uv,CvCCS,'n','n')
 
-     ! Transform R1 singles vector to CCS-NTO basis
-     call mem_alloc(tmp,nv,no)
-     call dec_simple_dgemm(nv,nv,no,Uv,R1tmp,tmp,'t','n')  ! virtual index
-     call dec_simple_dgemm(nv,no,no,tmp,Uo,R1CCS,'n','n')  ! occupied index
-     call mem_dealloc(tmp)
+     ! Transform occupied index of R1 singles vector to CCS-NTO basis
+     call dec_simple_dgemm(nv,no,no,R1tmp,Uo,R1CCS,'n','n')  
      call mem_dealloc(Uo)
-     call mem_dealloc(Uv)
      nullify(R1tmp)
 
      ! Calculate R1-transformed transformation matrices in CCS-NTO basis
      ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
      ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
-     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,Lv,Lo)
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,Cv,Lv,Lo)
 
-     ! Diagonal occ-occ and virt-virt Fock matrix elements in CCS-NTO basis
+     ! Diagonal occ-occ and virt-virt Fock matrix elements in CCS-NTO and canonical bases, respectively
      call mem_alloc(foo_tmp,no,no)
      call dec_simple_basis_transform1(nb,no,CoCCS,fock,foo_tmp)
      do ii = 1, no 
@@ -2836,7 +2862,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      enddo
      call mem_dealloc(foo_tmp)
      call mem_alloc(fvv_tmp,nv,nv)
-     call dec_simple_basis_transform1(nb,nv,CvCCS,fock,fvv_tmp)
+     call dec_simple_basis_transform1(nb,nv,Cv,fock,fvv_tmp)
      do aa = 1, nv 
         evir(aa) = fvv_tmp(aa,aa)
      enddo
@@ -2846,27 +2872,30 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! Screening - only consider occ orbitals with eigenvalues above threshold
      ! -----------------------------------------------------------------------
 
-     ! Number of occupied/virtual orbitals to include in summation for doubles contribution 
-     ! to density matrix
+     ! Number of occupied orbitals to include in summation for doubles contribution to density matrix
+     ! We include orbitals until the accumulated NTO eigenvalues are above thres
+     thres = 1.0_realk - DECinfo%lofex%nto_thr
      noRED=0
-     do i=1,no
-        if(eivalo(i) > DECinfo%lofex%nto_thr) then
-           noRED=noRED+1
-        end if
-     end do
+     sum_occ=0.0_realk
+     iloop: do i=no,1,-1   ! Start loop with the largest eigenvalues
+        if(sum_occ > thres) exit iloop
+        sum_occ = sum_occ + eivalo(i)
+        noRED=noRED+1
+     end do iloop
 
      write(DECinfo%output,'(1X,a,2i10)') 'LOFEX NTO generation: #occ: ', noRED
-     do i=1,no
-        write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: state,idx',iexc,i,eivalo(i)
+     sum_occ=1.0_realk
+     do i=no,1,-1
+        sum_occ = sum_occ - eivalo(i)
+        write(DECinfo%output,'(1X,a,2i8,2F18.8)') 'CCS eival: ',iexc,no-i+1,eivalo(i),sum_occ
      end do
      call mem_dealloc(eivalo)
-     call mem_dealloc(eivalv)
 
      ! Offset for reduced occ space
      ooff=no-noRED
 
      ! Get integrals (see notation in get_riccs2_integrals)
-     call get_riccs2_integrals(nx,nb,no,nv,noRED,Co,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
+     call get_riccs2_integrals(nx,nb,no,nv,noRED,CoCCS,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
 
 
      ! Add doubles contribution to virt-virt density matrix
@@ -2935,7 +2964,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
      ! get and store NTOs to disk
      ! --------------------------
-     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,CoCCS,CvCCS)
+     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,CoCCS,Cv)
 
      ! deallocate transformed integrals
      ! --------------------------------
@@ -2954,7 +2983,6 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   call mem_dealloc(denso)
   call mem_dealloc(densv)
   call mem_dealloc(CoCCS)
-  call mem_dealloc(CvCCS)
   call mem_dealloc(R1CCS)
   call mem_dealloc(eocc)
   call mem_dealloc(evir)
@@ -2986,6 +3014,7 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
   real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
   character(40) :: filename
   integer :: funit, i
+  real(realk) :: scale
 
   ! solve eigenvalue problems
   ! *************************
@@ -2993,11 +3022,13 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
   call mem_alloc(ovalTMP,no)
   call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
   ! Order such that largest eigenvalue comes first
+  ! AND scale them such that they add up to one
   call mem_alloc(Uo,no,no)
   call mem_alloc(oval,no)
+  scale = 1.0_realk / sum(ovalTMP)
   do i=1,no
      Uo(:,i) = UoTMP(:,no-i+1)
-     oval(i) = ovalTMP(no-i+1)
+     oval(i) = scale*ovalTMP(no-i+1)
   end do
   call mem_dealloc(UoTMP)
   call mem_dealloc(ovalTMP)
@@ -3008,9 +3039,10 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
   ! Order such that largest eigenvalue comes first
   call mem_alloc(Uv,nv,nv)
   call mem_alloc(vval,nv)
+  scale = 1.0_realk / sum(vvalTMP)
   do i=1,nv
      Uv(:,i) = UvTMP(:,nv-i+1)
-     vval(i) = vvalTMP(nv-i+1)
+     vval(i) = scale*vvalTMP(nv-i+1)
   end do
   call mem_dealloc(UvTMP)
   call mem_dealloc(vvalTMP)
@@ -3057,9 +3089,11 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
   do i=1,no
      write(DECinfo%output,*) 'oval',i,oval(i)
   end do
+  write(DECinfo%output,*) 'SUM oval',sum(oval)
   do i=1,nv
      write(DECinfo%output,*) 'vval',i,vval(i)
   end do
+  write(DECinfo%output,*) 'SUM vval',sum(vval)
 
   call lsclose(funit,'KEEP')
 

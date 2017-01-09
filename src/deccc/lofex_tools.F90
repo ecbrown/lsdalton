@@ -1519,45 +1519,37 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
   logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
 
   !> local variables
-  integer :: nincl, j, k, add, it,i,last_included
-  real(realk) :: thres
+  integer :: j, k
+  real(realk) :: thres, sum_occ,sum_vir
 
-  ! Initial threshold for including orbitals
-  thres = DECinfo%lofex%nto_thr
+  ! We include orbitals until the accumulated NTO eigenvalues are above thres
+  thres = 1.0_realk - DECinfo%lofex%nto_thr
 
-  ! Minimum number of orbitals to add in each iteration (avoid false convergence)
-  add = ceiling(real(norb*DECinfo%lofex%navat)/nato)
+  sum_occ = 0.0_realk
+  sum_vir = 0.0_realk
+  jloop: do j=1,norb
 
-  do it=1,thisiter
+     ! If accumulated value of occ and virt NTO eigenvalues are above threshold, then exit
+     if (sum_occ > thres .and. sum_vir > thres) exit jloop
 
-     nincl = 0
-     jloop: do j=1,norb
-        ! if NTO eigenvalue is smaller than threshold, exit
-        if (priority_list(j)<thres) exit jloop
-
-        ! else include orbital to XOS:
-        k=track_ntos(j)
-        if (k <= nfco) then
-           cycle ! do not include frozen core
-        else if (k<=nocc) then
-           if(.not. occ_list(k)) then
-              occ_list(k) = .true.
-              nincl = nincl + 1
-              last_included = j
-           end if
-        else
-           if(.not. vir_list(k-nocc)) then
-              vir_list(k-nocc) = .true.
-              nincl = nincl + 1
-              last_included = j
-           end if
+     ! else include orbital to XOS:
+     k=track_ntos(j)
+     if (k <= nfco) then
+        cycle ! do not include frozen core
+     else if (k<=nocc) then
+        if(sum_occ <= thres) then
+           sum_occ = sum_occ + priority_list(j)
+           occ_list(k) = .true.
         end if
-     end do jloop
+     else
+        if(sum_vir <= thres) then
+           sum_vir = sum_vir + priority_list(j)
+           vir_list(k-nocc) = .true.
+        end if
+     end if
 
-     ! Decrease threshold by an order of magnitude 
-     thres = 0.1_realk*thres
+  end do jloop
 
-  end do
 
 end subroutine lofex_set_orbital_nto_eigenvalue
 
