@@ -225,6 +225,11 @@ contains
 
        ! CC SOLVER INFO
        ! ==============
+       case('.RICCSDINTEGRALS')
+          ! Use RI integrals in CC solver applies for CCSD, CC2, MP2 etc. 
+          DECinfo%RICCSDINTEGRALS = .TRUE.
+          doRI = .TRUE. !we need an Aux basis 
+
        case('.CCSDNOSAFE')
           ! Save CCSD amplitudes to be able to restart full CCSD calculation
           DECinfo%CCSDnosaferun=.true.

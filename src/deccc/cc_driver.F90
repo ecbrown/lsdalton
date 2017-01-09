@@ -2367,7 +2367,11 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_minit(RHS(1), [nv,no,nv,no], local=local, Ttype=TT_TiledDistributedTensor, &
             &tdim=[vs,os,vs,os], bg=bg, label='RHSmp2Doubles')
          call tensor_zero(RHS(1))
-         call get_mo_integral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            call get_mo_riintegral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ELSE
+            call get_mo_integral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ENDIF
          call tensor_scale(RHS(1),-1.0E0_realk)
 
 
@@ -2387,7 +2391,11 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_minit(RHS(2), [nv,no,nv,no], local=local, Ttype=TT_TiledDistributedTensor, &
             &tdim=[vs,os,vs,os], label='RHSccsdDoubles')
          call tensor_zero(RHS(2))
-         call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ELSE
+            call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ENDIF
          call tensor_scale(RHS(2),-1.0E0_realk)
 
          ! YANG MODIFY RHS FOR F12 HERE !
@@ -2415,7 +2423,11 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_minit(RHS(2), [nv,no,nv,no], local=local, Ttype=TT_TiledDistributedTensor, &
             &tdim=[vs,os,vs,os], label='RHSccsdDMult')
          call tensor_zero(RHS(2))
-         call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ELSE
+            call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ENDIF
          call tensor_init(tmp,RHS(2),order=[1,4,3,2],bg=bg,label='RHSMultCCSDtmpD')
          ! scaling is taken care of by the prefactors RHS is -2Lovov  for zero order multipliers
          call tensor_add(RHS(2),2.0E0_realk,tmp,a=-4.0E0_tensor_dp,force_sync=.true.)
@@ -2987,8 +2999,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       if(.not.vovo_avail)then
 
          call tensor_zero(iajb)
-         call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
-
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            call get_mo_riintegral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
+         ELSE
+            call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
+         ENDIF
       else
          ! Check external VOVO (no T1 trafo present!!)
          if( nv/=tensor_get_dims_idx(VOVO,1).or.no/=tensor_get_dims_idx(VOVO,2) )then
