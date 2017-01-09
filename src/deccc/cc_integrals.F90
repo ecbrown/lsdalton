@@ -65,7 +65,7 @@ module ccintegrals
        & get_AO_Fock, get_AO_hJ, get_AO_K, get_MO_and_AO_batches_size,&
        & get_mem_mo_ccsd_warrays, unpack_gmo, get_mo_integral_par,&
        & get_max_batch_and_scheme_ccintegral, copy_stripe_from_full_matrix,&
-       & copy_block_from_full_matrix,&
+       & copy_block_from_full_matrix, get_mo_riintegral_par, &
        & getL, getL_simple_from_gmo_memory,get_t1_free_gmo,&
        & getL_simple_from_gmo_file, get_gmo_simple,&
        & get_oopq, get_exchange_as_oopq, get_work_array_size
@@ -4372,4 +4372,39 @@ subroutine get_mo_integral_par_slave()
   call ls_free(mylsitem)
 
 end subroutine get_mo_integral_par_slave
+
+subroutine get_mo_riintegral_par_slave()
+  use dec_typedef_module
+  use daltoninfo
+  use tensor_interface_module
+  use typedeftype, only: lsitem
+  use decmpi_module, only: wake_slaves_for_simple_mo
+  use ccintegrals, only : get_mo_riintegral_par
+  
+  implicit none
+  type(tensor) :: integral,trafo1,trafo2,trafo3,trafo4
+  type(lsitem) :: mylsitem
+  character :: is(5)
+
+  call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,.TRUE.)
+
+  ! Set integral info
+  ! *****************
+  !R = Regular Basis set on the 1th center 
+  !R = Regular Basis set on the 2th center 
+  !R = Regular Basis set on the 3th center 
+  !R = Regular Basis set on the 4th center 
+  !C = Coulomb operator
+  !E = Long-Range Erf operator
+  if (mylsitem%setting%scheme%CAM) then
+     is = ['R','R','R','R','E'] 
+  else
+     is = ['R','R','R','R','C'] 
+  endif
+
+  call get_mo_riintegral_par(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,is,.false.)
+  call ls_free(mylsitem)
+
+end subroutine get_mo_riintegral_par_slave
+
 #endif
