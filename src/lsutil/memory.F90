@@ -1869,7 +1869,8 @@ subroutine debug_mem_stats(lupri)
      !Character(len=3) ::  FORMATSTRING1
      !Character(len=23) ::  FORMATSTRING2
      IF(max_mem_used.GT.0)THEN
-        trimstring = adjustl(string)
+!        trimstring = adjustl(string)
+        trimstring = string(1:min(27,len_trim(string)))
         if (max_mem_used < 100) then !Divide by 1 to typecast real
            WRITE(LUPRI,'(4X,"  Max allocated memory, ", a27, f9.3, " Byte")') trimstring, max_mem_used/1.0E0_realk
         else if (max_mem_used < 1000000) then
