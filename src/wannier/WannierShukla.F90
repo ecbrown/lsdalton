@@ -33,16 +33,23 @@ module wannier_shukla
        mat_sqnorm2, &
        mat_section, &
        mat_daxpy, &
-       mat_insert_section
+       mat_insert_section, &
+       mat_trans
   use wannier_fockMO, only: &
-       w_calc_fock_mo, w_calc_fock_mo_l, w_calc_fock_shukla
+       w_calc_fock_mo, w_calc_mo_l, w_calc_AO2MO_shukla
+  use wannier_complex_utils, only: &
+       wannier_dggev, &
+       sort_virt, &
+       sort_eigenvalue
   use wannier_test_module, only: &
        check_unitary_U, &
        check_unitary_G, &
        wtest_orthonormality_wspace, &
        wtest_projocc, &
        wtest_density, &
-       wtest_virtspace
+       wtest_virtspace, &
+       wtest_fullsol, &
+       wtest_unitary_mat
   use wannier_startguess_module, only: &
        wannier_orthogonalisation
   use wannier_orthpot
@@ -77,16 +84,17 @@ contains
     type(wannier_config), intent(inout) :: wconf
     integer, intent(in)                 :: nocc, lupri, luerr
 
-    integer                     :: norb, nbas, ncell, ndim
+    integer                     :: norb, nbas, ncell, ndim, nvirt
     integer                     :: i, p, indx, l1, lref
     type(lattice_domains_type)  :: dom
-    type(lmatrixp)              :: fockMO,occMO
-    type(matrix)                :: fullfockMO,fullU,SMO,subU
+    type(lmatrixp)              :: fockMO,occMO,SMO
+    type(matrix)                :: fullfockMO,fullU,fullSMO,subU,orthpot
     type(matrix)                :: MOocc_new,MO_old
     real(realk), pointer        :: eival(:)
     real(realk)                 :: lambda
 
     norb = mos%ncol
+    nvirt = norb - nocc 
     nbas = mos%nrow
     !Nb of cells
     ncell =1
@@ -94,63 +102,66 @@ contains
        ncell = ncell * (1 + 2*mos%cutoffs(i))
     enddo
     ! Size of the full Fock matrix
-    ndim = ncell*norb
+    ndim = ncell*nvirt + nocc
 
     !Set up the domain d0
     call ltdom_init(dom, mos%periodicdims, maxval(mos%cutoffs))
     call ltdom_getdomain(dom, mos%cutoffs, incl_redundant=.true.)
 
-    !Transform F_mu,nu^L to F_p,q^L with L in ao cutoff
+    !Transform F_mu,nu^L to F_p,q^L with L in 2*ao cutoff
+    !We need twice the AO cutoff in order to build the matrice in full storage
     call lts_init(fockMO, wconf%blat%dims, 2*mos%cutoffs, norb, norb, &
          & .true., .false.)
-    call w_calc_fock_shukla(fockMO,wconf%orthpot_strength,fockmat,mos,wconf,nocc,lupri,luerr)
+    call w_calc_AO2MO_shukla(fockMO,fockmat,mos,wconf,lupri,luerr)
 
     !Tranform to full storage
     call mat_init(fullfockMO,ndim,ndim)
     call mat_zero(fullfockMO)
-    call lts_tofull(fockMO,fullfockMO,mos%cutoffs)
+    call lts_tofull_nolambda(fockMO,fullfockMO,mos%cutoffs,ncell,nvirt,norb,luerr)
 
-    !Add the orthogonalising potential lambda on the occupied outside the ref cell
-    lambda = wconf%orthpot_strength
-    lref = (ncell-1)/2+1
-    do l1 = 1,ncell
-       if (l1 == lref) cycle
-       do i=1,nocc
-          indx = ((l1-1)*norb + i-1)*ndim + (l1-1)*norb + i
-          fullfockMO%elms(indx) = fullfockMO%elms(indx) + lambda
-       enddo
-    enddo
-    
+    !Transform S_mu,nu^L to S_p,q^L with L in 2*ao cutoff
+    !We need twice the AO cutoff in order to build the matrice in full storage
+    !call lts_init(SMO, wconf%blat%dims, 2*mos%cutoffs, norb, norb, &
+    !     & .true., .false.)
+    !call w_calc_AO2MO_shukla(SMO,smat,mos,wconf,lupri,luerr)
+
+    !Tranform to full storage
+    call mat_init(fullSMO,ndim,ndim)
+    call mat_identity(fullSMO)
+    !call lts_tofull_nolambda(SMO,fullSMO,mos%cutoffs,ncell,nvirt,norb,luerr)
+           
     ! Diagonalize the modified Fock matrix
     call mat_init(fullU,ndim,ndim)
     call mem_alloc(eival,ndim) 
-
-    ! set up "overlap" matrix (unit matrix)
-    call mat_init(SMO,ndim,ndim)
-    call mat_zero(SMO)
-    do p=1,ndim
-       SMO%elms(ndim*(p-1)+p)=1.0e0_realk
-    enddo
-
-    ! diagonalize
-    call mat_diag_f(fullFockMO,SMO,eival,fullU)
-
+    call mat_diag_f(fullFockMO,fullSMO,eival,fullU)
+    !call wannier_dggev(FullfockMO,fullSMO,eival,fullU,lupri,luerr)
+    
     ! print eigenvalues
     write (lupri,*) 'Eigenvalues from MO diagonalization:'
     do p=1,nocc
        write (lupri,'(A8,I4,X,A,X,F16.8)') 'Epsilon',p,'=',eival(p)
     enddo
     call mem_dealloc(eival) ! no longer needed
+
+    !if (wconf%debug_level >= 0) then
+    !   write(luerr,*) 'Test unitarity of the full U matrix'
+    !   call wtest_unitary_mat(fullU,lupri,luerr)
+    !endif
     
     !Update occupied MOs
-    call mat_init(MO_old,ndim,ndim)
+    call mat_init(MO_old,ncell*norb,ncell*norb)
     call lts_tofull(mos,MO_old,mos%cutoffs)
 
-    call mat_init(MOocc_new,ndim,nocc)
+    call mat_init(MOocc_new,ncell*norb,nocc)
 
-    call mat_init(subU,ndim,nocc)
-    call mat_section(fullU,1,ndim,1,nocc,subU)
+    call mat_init(subU,ncell*norb,nocc)
+    call extract_subU(subU,fullU,nocc,nvirt,ncell,lupri,luerr)
 
+    if (wconf%debug_level >= 0) then
+       write(luerr,*) 'Test unitarity of the sub U matrix'
+       call wtest_unitary_mat(subU,lupri,luerr)
+    endif
+    
     call mat_mul(MO_old,subU,'N','N',1.0e0_realk,0.0e0_realk,MOocc_new)
    
     call lts_init(occMO, wconf%blat%dims, mos%cutoffs, nbas, nocc, &
@@ -160,12 +171,16 @@ contains
 
     !Lowdin Orthogonalisation of the occupied MO coefficients
     call wannier_orthogonalisation(occMO,wconf,smat,nbas,lupri,luerr)
-    call wtest_orthonormality_wspace(occMO,smat,nbas,wconf,lupri,luerr)
-    
+    if (wconf%debug_level >= 0) then
+       call wtest_orthonormality_wspace(occMO,smat,nbas,wconf,lupri,luerr,1e-4_realk)
+    endif
+       
     !Update density matrix
     call w_calc_dens(occMO, wconf%blat, wconf%no_redundant, dens, nocc)
-    call wtest_density(dens, smat, occMO, wconf, nocc, lupri, luerr)
-    
+    if (wconf%debug_level >= 0) then
+       call wtest_density(dens, smat, occMO, wconf, nocc, lupri, luerr)
+    endif
+       
     if (norb == nocc) then
        call lts_swap_pointers(mos, occMO)
     else
@@ -174,7 +189,7 @@ contains
        call projectout_occspace(occMO,mos,dens,smat,wconf,lupri,luerr)
     endif
 
-    if (wconf%debug) then
+    if (wconf%debug_level >= 1) then
        write (luerr,*) ''
        write (luerr,*) 'Updated MOs'
        call lts_print(mos,luerr)
@@ -185,7 +200,8 @@ contains
     call mat_free(MO_old)
     call mat_free(MOocc_new)
     call lts_free(occMO)
-    call mat_free(SMO)
+    !call lts_free(SMO)
+    call mat_free(fullSMO)
     call mat_free(fullfockMO)
     call mat_free(fullU)
     call lts_free(fockMO)
@@ -195,7 +211,187 @@ contains
     
   end subroutine scf_shuklaMO
 
+!!$  subroutine w_calc_MOoverlap(SMO,smat,mos,wconf,lupri,luerr)
+!!$
+!!$    type(lmatrixp), intent(out)      :: SMO
+!!$    type(lmatrixp), intent(in)       :: smat,mos
+!!$    type(wannier_config), intent(in) :: wconf
+!!$    integer, intent(in)              :: lupri,luerr
+!!$
+!!$    type(lattice_domains_type) :: dom
+!!$    
+!!$    !Initailization of the domain d0
+!!$    call ltdom_init(dom, wconf%blat%dims, 2*maxval(mos%cutoffs))
+!!$    call ltdom_getdomain(dom, 2*mos%cutoffs, incl_redundant=.true.)
+!!$
+!!$    call lts_zero(SMO)
+!!$    !Transform F_mu,nu^L to F_p,q^L with L in ao cutoff
+!!$    loopl: do l=1, dom%nelms
+!!$       indx_l = dom%indcs(l)
+!!$       call lts_mat_init(fockMO, indx_l)
+!!$       FMO_0L_ptr => lts_get(fockMO, indx_l)
+!!$       call w_calc_fock_mo_l(FMO_0L_ptr, indx_l, dom, fockmat, mos, nocc, wconf, lupri, luerr)
+!!$    enddo loopl
+!!$    
+!!$    call ltdom_free(dom)
+!!$    
+!!$  end subroutine w_calc_MOoverlap
 
+  
+  !> @brief Build the Fock matrix in full storage with lambda to infinity
+  !> The colums and row for the occupied outside the ref cell are removed
+  !>
+  !> @author Elisa Rebolini
+  !> @date November 2016
+  !> @param[in] ltype Fock matrix in lattice storage
+  !> @param[out] fullmat Fock matrix in full storage
+  !> @param[in] cutoffs MO cutoffs
+  !> @param[in] ncell Total number of cell within the MO cutoffs
+  !> @param[in] nvirt Number of virtual orbitals per cell
+  !> @param[in] norb Number of orbitals per cell
+  !> @param[in] luerr Default print-unit for termination
+  subroutine lts_tofull_nolambda(ltype, fullmat, cutoffs, ncell, nvirt, norb, luerr)
+
+    type(lmatrixp), intent(in) :: ltype
+    type(matrix), intent(out)   :: fullmat
+    integer, intent(in)           :: cutoffs(3), ncell, nvirt, norb, luerr
+
+    integer :: ndim, nocc
+    integer :: m, n, m0, n0, l1, l2, indx1, indx2, r1, c1
+    type(lattice_domains_type) :: dom
+    type(matrix), pointer :: ptr
+    type(matrix) :: mattmp, matsec
+    logical :: lstat
+
+    ndim = fullmat%nrow
+    nocc = norb - nvirt
+
+    !if no virtual orbitals, the sull Fock matrix is just the Fock matrix in the ref cell
+    if (nvirt == 0) then
+       call lts_copy(ltype,0,lstat,fullmat)
+    else
+       call ltdom_init(dom, ltype%periodicdims, maxval(cutoffs))
+       call ltdom_getdomain(dom, cutoffs, incl_redundant = .true.)
+       
+       call mat_init(mattmp,norb,norb)
+       
+       ! loop over all blocks in the matrix.
+       r1=0
+       loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
+          c1 = 0
+          loop2: do l2 = 1, dom%nelms; indx2 = dom%indcs(l2)
+             
+             if (indx1 == 0) then
+                m0 = 1
+                m = norb
+             else
+                m0 = nocc +1
+                m = nvirt
+             endif
+             if (indx2 == 0) then
+                n0 = 1
+                n = norb
+             else
+                n0 = nocc + 1
+                n = nvirt
+             endif
+             
+             call mat_init(matsec,m,n)
+             
+             ! For symmetric matrices elements are only stored if the cell 
+             ! index is positive.
+             ! For a negative cell index the block is found by taking the 
+             ! transpose of the elements corresponding to the positive index
+             if ((.not. ltype%redundant) .and. (indx2 < indx1)) then
+                ptr => lts_get(ltype, indx1-indx2)
+                if (associated(ptr)) then
+                   call mat_trans(ptr, mattmp)
+                   call mat_section(mattmp,m0,norb,n0,norb,matsec)
+                else
+                   call mat_zero(matsec)
+                endif
+                ! For non symmetric matrices we just copy the correct block 
+             else
+                ptr => lts_get(ltype, indx2-indx1)
+                if (associated(ptr)) then
+                   call mat_section(ptr,m0,norb,n0,norb,matsec)
+                   call mat_insert_section(matsec, r1+1, r1+m, c1+1, c1+n, fullmat)
+                else
+                   call mat_zero(matsec)
+                endif
+             endif
+             call mat_insert_section(matsec, r1+1, r1+m, c1+1, c1+n, fullmat)
+             
+             call mat_free(matsec)
+             c1 = c1 + n
+             if (c1 >= ndim) cycle 
+          enddo loop2
+          r1 = r1 + m
+          if (r1 >= ndim) cycle
+       enddo loop1
+       
+       !if (.not. ltype%redundant) then 
+       call mat_free(mattmp)
+       !endif
+       call ltdom_free(dom)
+       
+    endif
+
+  end subroutine lts_tofull_nolambda
+
+  !> @brief Extract the part of the unitary matrix U to transform the occupied MO coeff
+  !> Fill the rows for the occupied outside the ref cell with zeros
+  !> @author Elisa Rebolini
+  !> @date Nov. 2016
+  !>
+  !> @param[in] fullU full unitary matrix U in full storage
+  !> @param[out] subU subsection of U to transform the occupied MOs in the ref cell
+  !> @param[in] nocc  Number of occupied orbitals per cell
+  !> @param[in] nvirt Number of virtual orbitals per cell
+  !> @param[in] ncell Total number os cells within the MO cutoffs
+  !> @param lupri Default print-unit for output
+  !> @param luerr Default print-unit for termination
+  subroutine extract_subU(subU,fullU,nocc,nvirt,ncell,lupri,luerr)
+    type(matrix), intent(out) :: subU
+    type(matrix), intent(in)  :: fullU
+    integer, intent(in)       :: nocc, nvirt, ncell, lupri, luerr
+
+    integer      :: norb
+    integer      :: fullr, subr
+    integer      :: l, l0
+    type(matrix) :: tmp
+
+    if (nvirt == 0) then
+       subU%elms(:) = fullU%elms(:)
+    else
+    
+       norb = nocc + nvirt
+       l0 = (ncell - 1)/2 + 1
+       call mat_zero(subU)
+       
+       fullr = 0
+       subr = 0
+       do l = 1, ncell
+          if (l==l0) then
+             call mat_init(tmp, norb, nocc)
+             call mat_section(fullU,fullr+1,fullr+norb,1,nocc,tmp)
+             call mat_insert_section(tmp,subr+1,subr+norb,1,nocc,subU)
+             call mat_free(tmp)
+             fullr = fullr + norb
+             subr = subr + norb
+          else
+             call mat_init(tmp, nvirt, nocc)
+             call mat_section(fullU,fullr+1,fullr+nvirt,1,nocc,tmp)
+             call mat_insert_section(tmp,subr+nocc+1,subr+norb,1,nocc,subU)
+             call mat_free(tmp)
+             fullr = fullr + nvirt
+             subr = subr + norb
+          endif
+       enddo
+    endif
+    
+  end subroutine extract_subU
+  
   
   !> @brief Build the new set of virtual orbitals as the orthonormal complement
   !> @author Elisa Rebolini
@@ -238,19 +434,19 @@ contains
     call lts_zero(projMO)
     
     call w_project_occspace(projMO,occMO,smat,wconf,lupri,luerr)
-    if (wconf%debug) call wtest_virtspace(projMO,occMO,smat,wconf,lupri,luerr)
+    if (wconf%debug_level >=0 ) call wtest_virtspace(projMO,occMO,smat,wconf,lupri,luerr)
       
     !Extract linearly independant basis for the virtual space
     call lts_init(virtMO, wconf%blat%dims, mos%cutoffs, nbas, nvirt, &
          & .true., .false.)
     call lts_zero(virtMO)
     call remove_lindep(projMO,virtMO,smat,lupri,luerr)
-    if (wconf%debug) call wtest_virtspace(virtMO,occMO,smat,wconf,lupri,luerr)
+    if (wconf%debug_level >= 0) call wtest_virtspace(virtMO,occMO,smat,wconf,lupri,luerr)
     
     !Lowdin orthogonalisation of the new set of virtual orbitals
     call wannier_orthogonalisation(virtMO,wconf,smat,nbas,lupri,luerr)
 
-    if (wconf%debug) call wtest_virtspace(virtMO,occMO,smat,wconf,lupri,luerr)
+    if (wconf%debug_level >= 0) call wtest_virtspace(virtMO,occMO,smat,wconf,lupri,luerr)
     
     !Recompose the full MOs in the ref cell
     loop_l: do l=1,dom%nelms
@@ -270,7 +466,17 @@ contains
 
   end subroutine projectout_occspace
 
-  !> @brief |0 mu>' = sum_{L1 nu} Q^{-L1}_{nu mu} |L1 mu>
+  !> @brief build a linearly-dependent basis for the virtuals by projecting out the occ
+  !> |0 mu>' = sum_{L1 nu} Q^{-L1}_{nu mu} |L1 mu>
+  !> @author Elisa Rebolini
+  !> @date Sept 2016
+  !>
+  !> @param projMO
+  !> @param occMO
+  !> @param smat
+  !> @param wconf
+  !> @param lupri
+  !> @param luerr
   subroutine w_project_occspace(projMO,occMO,smat,wconf,lupri,luerr)
 
     type(lmatrixp), intent(inout)       :: projMO,occMO,smat
@@ -284,7 +490,7 @@ contains
     type(matrix),pointer       :: q_ptm,c_ml,c_l2l,S_L
     type(matrix)               :: S_L2,tmp
     logical                    :: lstat_L2, lstat_L1L, lstat_L2L
-
+    
     nbas = projMO%nrow
     nocc = occMO%ncol
     
@@ -429,12 +635,17 @@ contains
     !Diagomalisation
     call mem_alloc(wr,nbas)
     call mem_alloc(wi,nbas)
+    call mem_alloc(vl,nbas,nbas)
     call mem_alloc(vr,nbas,nbas)
     call mem_alloc(work,4*nbas)
     vr(:,:) = 0.0_realk
     call dgeev('N','V', nbas, s2dim, nbas, wr, wi, vl, 1, vr, &
          nbas, work, 4*nbas, info)
-
+    if (info /= 0) then
+       write (*,*) 'DGEEV failed in remove_lindep with info =',info
+       call lsquit('DGEEV in remove_lindep',-1)
+    endif
+    
     call sort_virt(vr,wr,nbas,lupri,luerr)
 
     !Extract the virtual space eigenvectors and eigenvalues
@@ -460,6 +671,7 @@ contains
     call mat_free(matU)
     call mem_dealloc(wr)
     call mem_dealloc(wi)
+    call mem_dealloc(vl)
     call mem_dealloc(vr)
     call mem_dealloc(work)
     call mem_dealloc(s2dim)
@@ -469,77 +681,23 @@ contains
             
   end subroutine remove_lindep
 
-  !> @brief Sort the eigenvectors by increasing overlap
-  subroutine sort_virt(U,sigma,nbas,lupri,luerr)
 
-    integer, intent(in)                :: nbas,lupri,luerr
-    real(realk),pointer, intent(inout) :: U(:,:)
-    real(realk),pointer, intent(inout) :: sigma(:)
-
-    integer :: i, Location 
-
-    do i=1,nbas
-       Location = FindMax(sigma, i, nbas)
-       call dswap(sigma,i,location,nbas)
-       call d2swap(U,i,location,nbas)
-    enddo
-
-  end subroutine sort_virt
-
-  
-  !> @brief returns the location of the maximum in the section between StartIndx and EndIndx.
-  integer function  FindMax(x, StartIndx, EndIndx)
-    implicit  none
-    real(realk), dimension(1:), intent(IN) :: x
-    integer, intent(IN)                    :: StartIndx, EndIndx
-    real(realk)                            :: Mx
-    integer                                :: Location
-    integer                                :: i
-
-    Mx = x(StartIndx)           ! assume the first is the max
-    Location = StartIndx        ! record its position
-    do i = StartIndx+1, EndIndx ! start with next elements
-       if (x(i) > Mx) then      !   if x(i) greater than the max?
-          Mx = x(i)             !      Yes, a new max found
-          Location = i          !      record its position
-       end if
-    end do
-    FindMax = Location          ! return the position
-  end function  FindMax
-
-  !> @ brief swaps the values of its two formal arguments of type real(realk)
-  subroutine  dswap(x, a, b, n)
-    implicit  none
-    integer, intent(in)        :: n
-    integer, intent(INout)     :: a, b
-    real(realk), intent(inout) :: x(n)
-
-    real(realk)                :: tmp
-
-    tmp = x(a)
-    x(a) = x(b)
-    x(b) = tmp
-
-  end subroutine  dswap
-
-  !> @brief swaps the column a and b of a 2d array of type real(realk)
-  subroutine  d2swap(x, a, b, n)
-    implicit  none
-    integer, intent(in)               :: n
-    integer, intent(INOUT)            :: a, b
-    real(realk), intent(inout)        :: x(n,n)
-
-    real(realk),pointer        :: tmp(:)
-
-    call mem_alloc(tmp,n)
-    tmp = x(:,a)
-    x(:,a) = x(:,b)
-    x(:,b) = tmp
-    call mem_dealloc(tmp)
-  end subroutine  d2swap
-
-
-  
+  !> @brief Shukla's algorithm for the SCF iteration 
+  !>
+  !> The Fock matrix is kept in AO space
+  !> the orthogonalising potential is added only to the OCCUPIED orbitals
+  !> The virtual orbitals are never computed
+  !>
+  !> @author Elisa Rebolini
+  !> @date September 2016
+  !> @param fockmat Fock matrix AO basis in lattice storage
+  !> @param smat Overlap matrix AO basis in latice storage
+  !> @prarm orthmat Orthogonalising potential AO basis in lattice storage
+  !> @param mos Input/output MO coefficients in lattice storage
+  !> @param wconf  Contains the Wannier configuration
+  !> @param nocc Number of occupied orbitals
+  !> @param lupri Default print-unit for output
+  !> @param luerr Default print-unit for termination
   subroutine scf_shuklaAO(fockmat, smat, orthmat, &
             &  mos, timings, wconf, lupri, luerr)
 
@@ -550,8 +708,9 @@ contains
     type(wannier_config), intent(inout) :: wconf
     integer                             :: lupri,luerr
 
+    type(lmatrixp)       :: tmpmos
     integer              :: ao_cutoffs(3)
-    integer              :: nbas,ncell,ndim,i
+    integer              :: nbas,ncell,ndim,i,info,j,ij
     type(matrix)         :: fullfockmat,fullSmat,fullOrthmat,fullmos
     real(realk), pointer :: eival(:)
     
@@ -585,7 +744,7 @@ contains
     call lts_tofull(Smat,fullSmat,fockmat%cutoffs/2)
     call lts_tofull(Orthmat,fullOrthmat,fockmat%cutoffs/2)
     call timings_stop(timings, 'SCFLOOP - P0, S, F to full')
-
+    
     ! add the potential to the fock matrix
     call mat_daxpy(wconf%orthpot_strength, fullOrthmat, fullFockmat)
     call mat_free(fullOrthmat) ! not needed anymore
@@ -594,29 +753,46 @@ contains
     call mat_init(fullmos,ndim,ndim)
     call mem_alloc(eival,ndim) 
 
+    !call mat_diag_f(fullFockmat,fullSmat,eival,fullmos)
+    !call mat_print(fullmos,1,ndim,1,ndim,6)
+    call wannier_dggev(Fullfockmat,fullSmat,eival,fullmos,lupri,luerr)
+    !call mat_print(fullmos,1,ndim,1,ndim,6)
+    
     call timings_start(timings, 'SCFLOOP - Diag F')
     call mat_diag_f(Fullfockmat,fullSmat,eival,fullmos)
     call timings_stop(timings, 'SCFLOOP - Diag F')
 
-    ! Back transform the occupied MO coefficients to lattice-type matrix
-    call lts_zero(mos)
-    call select_occmos(fullmos,mos,wconf%nocc,luerr)
-    call wannier_orthogonalisation(mos,wconf,smat,mos%nrow,lupri,luerr)
-
+    call wtest_fullsol(FullFockmat,fullSmat,fullmos,eival,ndim,lupri,luerr,1.0e-6_realk)
+   
     write(lupri,*) ''
     write(lupri,*) 'Occupied Eigenvalues:'
     do i=1,wconf%nocc
-       write (lupri,'(A8,I2,X,A,X,F12.8)') 'Epsilon',i,'=',eival(i)
+       write (lupri,'(A,I2,X,A,X,F12.8)') '  Epsilon',i,'=',eival(i)
     enddo
     
     write(luerr,*) ''
     write(luerr,*) 'Occupied Eigenvalues:'
     do i=1,wconf%nocc
-       write (luerr,'(A8,I2,X,A,X,F12.8)') 'Epsilon',i,'=',eival(i)
+       write (luerr,'(A,I2,X,A,X,F12.8)') '  Epsilon',i,'=',eival(i)
     enddo
-    write(luerr,*) ''
-    write(luerr,*) 'Eigenvectors'
-    call lts_print(mos,luerr)
+    
+    ! Back transform the occupied MO coefficients to lattice-type matrix
+    call lts_zero(mos)
+    call timings_start(timings, 'SCFLOOP - Occ MO')
+    call select_occmos(fullmos,mos,wconf%nocc,luerr)
+    if (wconf%debug_level >= 3) then
+       write(luerr,*) ''
+       write(luerr,*) '*** Occupied Eigenvectors -- Before Lowdin orthogonalisation'
+       call lts_print(mos,luerr,1)
+    endif
+    !call wannier_orthogonalisation(mos,wconf,smat,mos%nrow,lupri,luerr)
+    call timings_start(timings, 'SCFLOOP - Occ MO')
+    
+    if (wconf%debug_level >= 1) then
+       write(luerr,*) ''
+       write(luerr,*) '*** Occupied Eigenvectors -- After Lowdin orthogonalisation'
+       call lts_print(mos,luerr,1)
+    endif
     
     call mem_dealloc(eival)
     call mat_free(fullmos)

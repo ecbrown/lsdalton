@@ -162,12 +162,12 @@ module pno_ccsd_module
 
 
      !zero the relevant quatnities
-     !$OMP WORKSHARE
+     !!!$OMP WORKSHARE
      Gai   = 0.0E0_realk
      goovv = 0.0E0_realk
      Lvoov = 0.0E0_realk
      gooov = 0.0E0_realk
-     !$OMP END WORKSHARE
+     !!!$OMP END WORKSHARE
 
      if(DECinfo%PL>2)then
         call time_start_phase(PHASE_WORK, twall = tamps, ttot = tinit, labelttot =&
@@ -313,13 +313,13 @@ module pno_ccsd_module
      maxsize  = max(i8*no,i8*nv)**4
 
      call mem_TurnONThread_Memory()
-     !$OMP PARALLEL DEFAULT(NONE) PRIVATE(d,t,idx,pnv,pno,a,i,b,j,ns,pnv1,pnv2,pno1,pno2,&
-     !$OMP d1,d2,t21,t22,w1,w2,w3,w4,w5,o,idx1,idx2,p1,p2,p3,p4,h1,h2,&
-     !$OMP oidx1,nidx1,oidx2,nidx2,i_idx,r1,r2,cyc,& 
-     !$OMP nc,nc2,rpd,PS,ic,jc,add_contrib,k,pair,l,bpc,epc) SHARED(pno_cv,pno_s,pno_t2,gvovo,goovv_vvoo,gvvvv,&
-     !$OMP vvf,Lvoov,pno_o2,govov,paircontrib,paircontribs,&
-     !$OMP Gkj, maxsize, nspaces, ovf,  s_idx,o1,sio4,&
-     !$OMP s_nidx,gooov, no, nv, p_idx, p_nidx,spacemax) REDUCTION(+:mo_time)
+     !!$OMP PARALLEL DEFAULT(NONE) PRIVATE(d,t,idx,pnv,pno,a,i,b,j,ns,pnv1,pnv2,pno1,pno2,&
+     !!$OMP d1,d2,t21,t22,w1,w2,w3,w4,w5,o,idx1,idx2,p1,p2,p3,p4,h1,h2,&
+     !!$OMP oidx1,nidx1,oidx2,nidx2,i_idx,r1,r2,cyc,& 
+     !!$OMP nc,nc2,rpd,PS,ic,jc,add_contrib,k,pair,l,bpc,epc) SHARED(pno_cv,pno_s,pno_t2,gvovo,goovv_vvoo,gvvvv,&
+     !!$OMP vvf,Lvoov,pno_o2,govov,paircontrib,paircontribs,&
+     !!$OMP Gkj, maxsize, nspaces, ovf,  s_idx,o1,sio4,&
+     !!$OMP s_nidx,gooov, no, nv, p_idx, p_nidx,spacemax) REDUCTION(+:mo_time)
      call init_threadmemvar()
 
      call mem_alloc( w1, maxsize )
@@ -330,7 +330,7 @@ module pno_ccsd_module
      call mem_alloc( oidx1, spacemax, 3)
      call mem_alloc( oidx2, spacemax, 3)
 
-     !$OMP DO SCHEDULE(DYNAMIC)
+     !!$OMP DO SCHEDULE(DYNAMIC)
      LoopContribs:do ns = 1, nspaces
 
 
@@ -430,9 +430,9 @@ module pno_ccsd_module
               ! carry out w2(\bar{a}\bar{c} kl) w1(\bar{c} kl i) = omega1{\bar{a}i}
               call dgemm('n','n',pnv,no,pnv*rpd**2,m10,w2,pnv,w1,pnv*rpd**2, nul, w3,pnv)
               !transform d(a\bar{a}) omega1{\bar{a} i} -> o1(a,i)
-              !$OMP CRITICAL
+              !!$OMP CRITICAL
               call dgemm('n','n',nv, no,pnv, p10,d, nv, w3, pnv, p10,o1,nv)
-              !$OMP END CRITICAL
+              !!$OMP END CRITICAL
            enddo
 
         else
@@ -459,9 +459,9 @@ module pno_ccsd_module
            ! carry out w2(\bar{a}\bar{c} kl) w1(\bar{c} kl i) = omega1{\bar{a}i}
            call dgemm('n','n',pnv,no,pnv*rpd**2,m10,w2,pnv,w1,pnv*rpd**2, nul, w3,pnv)
            !transform d(a\bar{a}) omega1{\bar{a} i} -> o1(a,i)
-           !$OMP CRITICAL
+           !!$OMP CRITICAL
            call dgemm('n','n',nv, no,pnv, p10,d, nv, w3, pnv, p10,o1,nv)
-           !$OMP END CRITICAL
+           !!$OMP END CRITICAL
 
         endif
 
@@ -475,12 +475,12 @@ module pno_ccsd_module
         pnv =  0
         pno =  0 
      enddo LoopContribs
-     !$OMP END DO NOWAIT
+     !!$OMP END DO NOWAIT
 
      call time_start_phase(PHASE_WORK, twall = mo_time(1) )
 
      ! Add the missing singles contributions
-     !$OMP DO SCHEDULE(DYNAMIC)
+     !!$OMP DO SCHEDULE(DYNAMIC)
      LoopSingles: do nc=1,no
 
 
@@ -569,9 +569,9 @@ module pno_ccsd_module
 !
 !                 call dgemv('n',nv,pnv*pnv,p10,w1,nv,w3, 1, nul,w2,1)
 !
-!                 !$OMP CRITICAL
+!                 !!$OMP CRITICAL
 !                 o1(:,nc) = o1(:,nc) + w2(1:nv)
-!                 !$OMP END CRITICAL
+!                 !!$OMP END CRITICAL
 !              enddo
 !           else
 !
@@ -609,9 +609,9 @@ module pno_ccsd_module
 !
 !              call dgemv('n',nv,pno*pnv*pnv,p10,w1,nv,w3, 1, nul,w2,1)
 !
-!              !$OMP CRITICAL
+!              !!$OMP CRITICAL
 !              o1(:,nc) = o1(:,nc) + w2(1:nv)
-!              !$OMP END CRITICAL
+!              !!$OMP END CRITICAL
 !
 !           endif
 
@@ -668,9 +668,9 @@ module pno_ccsd_module
                  call dgemv('n',pnv,rpd*pnv,p10,w3,pnv,w2,1,nul,w1,1)
 
                  !transform back
-                 !$OMP CRITICAL
+                 !!$OMP CRITICAL
                  call dgemv('n',nv,pnv,p10,d,nv,w1,1,p10,o1(1,nc),1)
-                 !$OMP END CRITICAL
+                 !!$OMP END CRITICAL
               enddo
            else
 
@@ -717,9 +717,9 @@ module pno_ccsd_module
               call dgemv('n',pnv,rpd*pnv,p10,w3,pnv,w2,1,nul,w1,1)
 
               !transform back
-              !$OMP CRITICAL
+              !!$OMP CRITICAL
               call dgemv('n',nv,pnv,p10,d,nv,w1,1,p10,o1(1,nc),1)
-              !$OMP END CRITICAL
+              !!$OMP END CRITICAL
            endif
 
 
@@ -732,7 +732,7 @@ module pno_ccsd_module
            i_idx =  0
         enddo OverlapLoop
      enddo LoopSingles
-     !$OMP END DO NOWAIT
+     !!$OMP END DO NOWAIT
 
      call time_start_phase(PHASE_WORK, ttot = mo_time(1) )
      mo_time(6) = mo_time(6) + mo_time(1)
@@ -747,7 +747,7 @@ module pno_ccsd_module
      o => null()
 
      call collect_thread_memory()
-     !$OMP END PARALLEL
+     !!$OMP END PARALLEL
      call mem_TurnOffThread_Memory()
 
      if(DECinfo%PL>2)then
@@ -843,15 +843,15 @@ module pno_ccsd_module
      ofmindim   = 0
      ofmaxdim   = 0
      call mem_TurnONThread_Memory()
-     !$OMP PARALLEL DEFAULT(NONE) &
-     !$OMP REDUCTION(+:allremoved,ofmindim,ofmaxdim,allocpcount)&
-     !$OMP SHARED(pno_cv,pno_S,n,no,nv,with_svd,thr,mem_overlap_spaces,FracOfMem,just_check)&
-     !$OMP PRIVATE(ns1,ns2,i,j,c,s1,s2,norm,sv,U,VT,work,remove,&
-     !$OMP lwork,info,diag,kerdim,red1,red2,maxdim,mindim,dg,&
-     !$OMP keep_pair)
+     !!$OMP PARALLEL DEFAULT(NONE) &
+     !!$OMP REDUCTION(+:allremoved,ofmindim,ofmaxdim,allocpcount)&
+     !!$OMP SHARED(pno_cv,pno_S,n,no,nv,with_svd,thr,mem_overlap_spaces,FracOfMem,just_check)&
+     !!$OMP PRIVATE(ns1,ns2,i,j,c,s1,s2,norm,sv,U,VT,work,remove,&
+     !!$OMP lwork,info,diag,kerdim,red1,red2,maxdim,mindim,dg,&
+     !!$OMP keep_pair)
      call init_threadmemvar()
 
-     !$OMP DO COLLAPSE(2) SCHEDULE(DYNAMIC)
+     !!$OMP DO COLLAPSE(2) SCHEDULE(DYNAMIC)
      do i=1,n
         do j=1,n
 
@@ -860,30 +860,30 @@ module pno_ccsd_module
            ! COUNT UPPER TRIANGULAR ELEMENTS WITHOUT DIAGONAL ELEMENTS
            c = (j - i + 1) + i*(i-1)/2
 
-           !$OMP CRITICAL
+           !!$OMP CRITICAL
            just_check = (mem_overlap_spaces/(1024.0E0_realk**3) > FracOfMem)
-           !$OMP END CRITICAL
+           !!$OMP END CRITICAL
 
            call get_overlap_matrix_from_pno_spaces(nv,pno_cv(i),pno_cv(j),pno_S(c),with_svd,just_check)
 
            if(pno_S(c)%allocd)then
               if( with_svd )then
-                 !$OMP CRITICAL
+                 !!$OMP CRITICAL
                  mem_overlap_spaces = mem_overlap_spaces + &
                     &(size(pno_S(c)%s1) + size(pno_S(c)%d) + size(pno_S(c)%s2) ) * 8.0E0_realk
-                 !$OMP END CRITICAL
+                 !!$OMP END CRITICAL
               else
-                 !$OMP CRITICAL
+                 !!$OMP CRITICAL
                  mem_overlap_spaces = mem_overlap_spaces + &
                     &( size(pno_S(c)%d) ) * 8.0E0_realk
-                 !$OMP END CRITICAL
+                 !!$OMP END CRITICAL
               endif
            endif
         enddo
      enddo
-     !$OMP END DO NOWAIT
+     !!$OMP END DO NOWAIT
      call collect_thread_memory()
-     !$OMP END PARALLEL
+     !!$OMP END PARALLEL
      call mem_TurnOffThread_Memory()
 
      if(DECinfo%PL>2)then
@@ -1019,7 +1019,7 @@ module pno_ccsd_module
         endif
 
 
-        !$OMP MASTER
+        !!$OMP MASTER
         call solve_eigenvalue_problem_unitoverlap(nv,f%VirtMat,virteival,U)
         call truncate_trafo_mat_from_EV(U,virteival,nv,cv(1),ext_thr=DECinfo%EOSPNOthr)
         call mem_alloc(cv(1)%iaos,f%noccEOS)
@@ -1040,7 +1040,7 @@ module pno_ccsd_module
               & according to the current threshold, skipping this fragment should be&
               & implemented",-1)
         endif
-        !$OMP END MASTER
+        !!$OMP END MASTER
 
         !OMP DO COLLAPSE(2) SCHEDULE(DYNAMIC)
         doi :do i = 1, no
@@ -2500,7 +2500,7 @@ module pno_ccsd_module
               my_w5 => null()
            endif
 
-           !$OMP DO SCHEDULE(DYNAMIC)
+           !!$OMP DO SCHEDULE(DYNAMIC)
            do ns = 1, nspaces
 
               if(.not.pno_cv(ns)%allocd)then
@@ -2633,7 +2633,7 @@ module pno_ccsd_module
 
               my_w3 => null()
            endif
-           !$OMP DO SCHEDULE(DYNAMIC)
+           !!$OMP DO SCHEDULE(DYNAMIC)
            do ns = 1, nspaces
 
               if(.not.pno_cv(ns)%allocd)then
@@ -2724,9 +2724,9 @@ module pno_ccsd_module
                        call dgemm('n','t',la,rpd,contract,p10,h1,la,h2,rpd,nul,my_w5,la)
 
 
-                       !$OMP CRITICAL
+                       !!$OMP CRITICAL
                        Gai(fa:xa,idx(3-pair)) = Gai(fa:xa,idx(3-pair)) + r1(:,1)
-                       !$OMP END CRITICAL
+                       !!$OMP END CRITICAL
                     enddo
                  else
                     call dgemm('t','n',rpd,lg*la*nb,nb,p10,xo_pair(1,1,tid+1),nb,w3,nb,nul,my_w2,rpd)
@@ -2759,11 +2759,11 @@ module pno_ccsd_module
 #else
                     call lsquit("ERROR, YOUR COMPILER IS NOT F2003 COMPATIBLE",-1)
 #endif
-                    !$OMP CRITICAL
+                    !!$OMP CRITICAL
                     do ic = 1, rpd
                        Gai(fa:xa,idx(ic)) = Gai(fa:xa,idx(ic)) + r1(:,ic)
                     enddo
-                    !$OMP END CRITICAL
+                    !!$OMP END CRITICAL
 
                  endif
 #ifndef VAR_OMP
@@ -2869,7 +2869,7 @@ module pno_ccsd_module
 
               endif
 
-              !$OMP DO SCHEDULE(DYNAMIC)
+              !!$OMP DO SCHEDULE(DYNAMIC)
               do ns = 1, nspaces
 
                  if(.not.pno_cv(ns)%allocd)then

@@ -39,18 +39,17 @@ contains
     real(realk) :: nrmG, oVal,old_oVal
     real(realk) :: nrm_thresh,stepsize
     real(realk),pointer :: tmp(:)
-    integer :: lun
+    integer :: lun, j
     logical :: onmaster
 
-        !initializations 
+    !initializations 
     OnMaster=.true.
     call mat_init(X,norb,norb)
     call mat_init(G,norb,norb)
     call mat_init(P,norb,norb)
     call mat_init(expX,X%nrow,X%ncol);    call mat_zero(expX)
 
-
-!    call orbspread_init(CFG%orbspread_inp,m,norb)
+    !call orbspread_init(CFG%orbspread_inp,m,norb)
     call mat_identity(X)
     call orbspread_update_mo_basis(CFG%orbspread_inp,X)
     call orbspread_gradx(G,norb,CFG%orbspread_inp)
@@ -91,8 +90,6 @@ contains
        write (CFG%lupri,'(A,I4,A,f6.2,A,ES8.1,A,ES8.1,A,I2,A,f5.2,A,f5.2)') &
             &'  %LOC%',i,' sigma_2 =',sqrt(CFG%orbspread_inp%spread2(imx)),&
             &  ' mu = ',CFG%mu,' grd = ', nrmG, ' it = ',CFG%it, ' TR = ',CFG%stepsize,' step =', stepsize
-
-
        if( nrmG.le. CFG%macro_thresh .and. i.gt.1) then
           write(CFG%lupri,'(a)') '  %LOC%  ********* Orbital localization converged ************'
           exit
@@ -114,7 +111,7 @@ contains
           !transform back (Uinv = exp(-X))
           call mat_scal(-1.0_realk,X)
           call matrix_exponential(X,expX,1E-12_realk)
-          call orbspread_update(CFG%orbspread_inp,expX)
+          call orbspread_update_mo_basis(CFG%orbspread_inp,expX)
           call orbspread_value(oVal,CFG%orbspread_inp)
           CFG%Stepsize = CFG%Stepsize/2.0_realk
        else
@@ -130,7 +127,6 @@ contains
     
 
     enddo
-   
 
     call mat_free(X)
     call mat_free(G)

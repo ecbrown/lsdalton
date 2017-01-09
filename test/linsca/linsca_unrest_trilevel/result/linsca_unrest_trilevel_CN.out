@@ -1,0 +1,2519 @@
+     THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | tkjaergaard
+     Host                     | localhost.localdomain
+     System                   | Linux-4.7.6-200.fc24.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/ifort
+     Fortran compiler version | ifort (IFORT) 17.0.0 20160721
+     C compiler               | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icc
+     C compiler version       | icc (ICC) 17.0.0 20160721
+     C++ compiler             | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icpc
+     C++ compiler version     | icpc (ICC) 17.0.0 20160721
+     BLAS                     | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so;/o
+                              | pt/intel/mkl/lib/intel64/libmkl_sequential.so;/opt
+                              | /intel/mkl/lib/intel64/libmkl_core.so;/usr/lib64/l
+                              | ibpthread.so;/usr/lib64/libm.so
+     LAPACK                   | /opt/intel/mkl/lib/intel64/libmkl_lapack95_lp64.a;
+                              | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so
+     Static linking           | OFF
+     Last Git revision        | eac54a0159851c0f0b8a6e8bca20e39416e9344a
+     Git branch               | master
+     Configuration time       | 2016-11-09 15:23:21.238901
+  
+
+         Start simulation
+     Date and time (Linux)  : Wed Nov  9 17:06:58 2016
+     Host name              : localhost.localdomain                   
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    ATOMBASIS                               
+    CN                                      
+    ===                                     
+    Atomtypes=2  Generators=0 Bohr                                                                                          
+    Charge=6 Atoms=1  Basis=3-21G PartialCharge=1.0                                                                         
+    C      0  0   0.0                                                                                                       
+    Charge=7 Atoms=1  Basis=3-21G PartialCharge=-1.0                                                                        
+    N    0  0     2.0                                                                                                       
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **INTEGRALS
+    .THRESH
+    1.D-10
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .ARH
+    .NVEC
+    8
+    .CONVTHR
+    3.D-5
+    .START
+    TRILEVEL
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      2
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 C      6.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          2 N      7.000 3-21G                     15        9 [6s3p|3s2p]                                  
+    ---------------------------------------------------------------------
+    total         13                               30       18
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       18
+      Primitive Regular basisfunctions   :       30
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+ 
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+ 
+    Maximum size of subspace in ARH linear equations:       2
+ 
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+ 
+    Maximum size of Fock/density queue in averaging:    8
+ 
+    WARNING WARNING WARNING spin check commented out!!! /Stinne
+ 
+
+    --------------------------
+    <Unrestricted calculation>
+    --------------------------
+    ALPHA spin occupancy =     6
+    BETA  spin occupancy =     7
+
+ 
+    Matrix type: mtype_unres_dense
+ 
+    Convergence threshold for gradient        :   0.30E-04
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-10
+    The Screening threshold used for Coulomb               :  1.0000E-12
+    The Screening threshold used for Exchange              :  1.0000E-10
+    The Screening threshold used for One-electron operators:  1.0000E-17
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+ 
+    End of configuration!
+ 
+    >>>  CPU Time used in *INPUT is   0.00 seconds
+    >>> wall Time used in *INPUT is   0.00 seconds
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+ 
+    Level 1 atomic calculation on 3-21G Charge   6
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -35.4348717450    0.00000000000    0.00      0.00000    0.00    2.838E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      2    -37.0287978260   -1.59392608098    0.00      0.00000    0.00    6.862E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      3    -37.1155940729   -0.08679624687   -1.00      0.00000    0.00    8.330E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      4    -37.1162228512   -0.00062877832   -1.00      0.00000    0.00    1.273E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      5    -37.1162421212   -0.00001927000   -1.00      0.00000    0.00    2.704E-04 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge   7
+    ================================================
+  
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -50.5624413058    0.00000000000    0.00      0.00000    0.00    4.883E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      2    -53.3036435579   -2.74120225217    0.00      0.00000    0.00    1.661E+00 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      3    -53.5318245453   -0.22818098740   -1.00      0.00000    0.00    1.027E-01 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      4    -53.5325447071   -0.00072016176   -1.00      0.00000    0.00    2.209E-02 ###
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
+      5    -53.5325765918   -0.00003188467   -1.00      0.00000    0.00    4.877E-04 ###
+ 
+    Matrix type: mtype_unres_dense
+    >>>  CPU Time used in *ATOM is   0.07 seconds
+    >>> wall Time used in *ATOM is   0.07 seconds
+    >>>  CPU Time used in CS17_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS17_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.01 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.01 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in *S is   0.00 seconds
+    >>> wall Time used in *S is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in *H1 is   0.00 seconds
+    >>> wall Time used in *H1 is   0.01 seconds
+ 
+    First density: Trilevel procedure 
+ 
+    Level 2 molecular calculation
+    =============================
+ 
+    We now perform the 2. Level of the TRILEVEL starting guess 
+    see PCCP 11, 5805-5813 (2009) as well as JCTC 5, 1027 (2009)
+    The 2. level is a full molecular calculation done in a minimal basis
+ 
+    The 2. Level Basis
+    Total number of atoms        :      2
+    ---------------------------------------------------------------------
+    atom label  charge basisset                cont   basis
+    ---------------------------------------------------------------------
+          1 C      6.000 GC Minimal Basis           5   [2s1p]                                       
+          2 N      7.000 GC Minimal Basis           5   [2s1p]                                       
+    ---------------------------------------------------------------------
+    total         13                               10
+    ---------------------------------------------------------------------
+                      
+    >>>  CPU Time used in CS17_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS17_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    Iteration 0 energy:      -92.236302413783
+ 
+ FALLBACK: open shell currently works only with cholesky decomposition
+ - Ask Dr. Jansik to fix it for Lowdin!
+    Preparing to do cholesky decomposition...
+    >>>  CPU Time used in CHOLDC is   0.00 seconds
+    >>> wall Time used in CHOLDC is   0.00 seconds
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  3.00000000E-04
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -91.1889410941    0.00000000000    0.00      0.00000    0.00    7.118E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -16.2964995
+     2    -11.4305108
+     3     -1.5320607
+     4     -0.6991864
+     5     -0.6991864
+     6     -0.5568759
+     7     -0.0000000
+     8      0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -16.3171824
+     2    -11.4372394
+     3     -1.5936166
+     4     -1.0136065
+     5     -0.7195197
+     6     -0.7195197
+     7     -0.5119074
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.2643554
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.0877103
+     9      0.0877103
+    10      0.9756561
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.0561184
+     9      0.0561184
+    10      0.9119084
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   7.986813678305154E-014
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2    -91.1939010506   -0.00495995648    0.00      0.00000    0.00    6.828E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.4428496
+     2    -11.8784302
+     3     -1.3668784
+     4     -0.5438081
+     5     -0.5438081
+     6     -0.4980750
+     7     -0.0000000
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.4521224
+     2    -11.8928017
+     3     -1.4060662
+     4     -0.8453792
+     5     -0.5546669
+     6     -0.5546669
+     7     -0.4950553
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1813722
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6     -0.0000000
+     7      0.0000000
+     8      0.1308091
+     9      0.1308091
+    10      1.0991687
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.0840444
+     9      0.0840444
+    10      1.0311186
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   5.698358824079472E-014
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3    -91.3357857564   -0.14188470582    0.00      0.00000    0.00    9.036E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.9186154
+     2    -11.6258005
+     3     -1.4674888
+     4     -0.6630113
+     5     -0.6630113
+     6     -0.5966184
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.9331500
+     2    -11.6346495
+     3     -1.5031710
+     4     -0.8236361
+     5     -0.6827975
+     6     -0.6827975
+     7     -0.6458327
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1594430
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1423356
+     9      0.1423356
+    10      1.0388255
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1115486
+     9      0.1115486
+    10      0.9895269
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   5.314902789036791E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      4    -91.3398737070   -0.00408795053    0.00      0.00000    0.00    2.800E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8757497
+     2    -11.6505693
+     3     -1.4595747
+     4     -0.6559472
+     5     -0.6559472
+     6     -0.5990066
+     7     -0.0000000
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8879388
+     2    -11.6597469
+     3     -1.4923222
+     4     -0.8013489
+     5     -0.6740702
+     6     -0.6740702
+     7     -0.6599062
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1520160
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1440534
+     9      0.1440534
+    10      1.0439964
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1142650
+     9      0.1142650
+    10      0.9959202
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   1.082105324611616E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.02 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      5    -91.3424966999   -0.00262299298    0.00      0.00000    0.10    2.936E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8690935
+     2    -11.6578889
+     3     -1.4588048
+     4     -0.6543710
+     5     -0.6543710
+     6     -0.6082092
+     7     -0.0000000
+     8      0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8783313
+     2    -11.6683213
+     3     -1.4895508
+     4     -0.7919270
+     5     -0.6703014
+     6     -0.6703014
+     7     -0.6673663
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1483088
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1439858
+     9      0.1439858
+    10      1.0433129
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1144817
+     9      0.1144817
+    10      0.9959571
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   9.627570444132230E-016
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      6    -91.3459791876   -0.00348248763    0.00      0.00000    0.20    2.769E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8625504
+     2    -11.6643101
+     3     -1.4584761
+     4     -0.6524787
+     5     -0.6524787
+     6     -0.6187872
+     7     -0.0000000
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8695804
+     2    -11.6778272
+     3     -1.4873834
+     4     -0.7876373
+     5     -0.6679115
+     6     -0.6670690
+     7     -0.6670690
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1461296
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1458491
+     9      0.1458491
+    10      1.0437944
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1142333
+     9      0.1142333
+    10      0.9947434
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   1.121746004099721E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      7    -91.3530670384   -0.00708785081    0.00      0.00000    0.10    2.442E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8627116
+     2    -11.6681555
+     3     -1.4618644
+     4     -0.6520178
+     5     -0.6520178
+     6     -0.6499795
+     7     -0.0000000
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8639217
+     2    -11.6891778
+     3     -1.4830274
+     4     -0.7936857
+     5     -0.6634183
+     6     -0.6634183
+     7     -0.6573272
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1312517
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1494730
+     9      0.1494730
+    10      1.0410555
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1157451
+     9      0.1157451
+    10      0.9928414
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   2.853035802508381E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      8    -91.3543736683   -0.00130662994    0.00      0.00000    0.20    1.700E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8566588
+     2    -11.6713670
+     3     -1.4624302
+     4     -0.6545294
+     5     -0.6518189
+     6     -0.6518189
+     7     -0.0000000
+     8      0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8558077
+     2    -11.6947792
+     3     -1.4798845
+     4     -0.7971812
+     5     -0.6619903
+     6     -0.6619903
+     7     -0.6514119
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1279895
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1508972
+     9      0.1508972
+    10      1.0410293
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1177846
+     9      0.1177846
+    10      0.9940356
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   9.795098961815094E-016
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      9    -91.3552306407   -0.00085697235    0.00      0.00000    0.20    1.178E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8563014
+     2    -11.6709640
+     3     -1.4642263
+     4     -0.6591332
+     5     -0.6533126
+     6     -0.6533126
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8531462
+     2    -11.6964920
+     3     -1.4776996
+     4     -0.7996035
+     5     -0.6611406
+     6     -0.6611406
+     7     -0.6477903
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1244431
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1514804
+     9      0.1514804
+    10      1.0403087
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1198532
+     9      0.1198532
+    10      0.9945799
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   7.010046310356193E-016
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.02 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     10    -91.3557753996   -0.00054475897    0.00      0.00000    0.10    5.881E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8556842
+     2    -11.6705846
+     3     -1.4659408
+     4     -0.6637019
+     5     -0.6549619
+     6     -0.6549619
+     7     -0.0000000
+     8      0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8503430
+     2    -11.6982546
+     3     -1.4756153
+     4     -0.8021904
+     5     -0.6605206
+     6     -0.6605206
+     7     -0.6438422
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1208146
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1522033
+     9      0.1522033
+    10      1.0397005
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1221483
+     9      0.1221483
+    10      0.9950220
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   9.457888718158524E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     11    -91.3559007016   -0.00012530200    0.00      0.00000    0.10    2.788E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8554558
+     2    -11.6702954
+     3     -1.4667638
+     4     -0.6657832
+     5     -0.6558143
+     6     -0.6558143
+     7     -0.0000000
+     8      0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8491230
+     2    -11.6989502
+     3     -1.4746808
+     4     -0.8033745
+     5     -0.6602974
+     6     -0.6602974
+     7     -0.6420354
+     8     -0.0000000
+     9     -0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1190803
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1525732
+     9      0.1525732
+    10      1.0394334
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1232891
+     9      0.1232891
+    10      0.9951974
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   1.087860267846004E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     12    -91.3559284179   -0.00002771631    0.00      0.00000    0.10    1.327E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8553248
+     2    -11.6701390
+     3     -1.4671650
+     4     -0.6667055
+     5     -0.6562205
+     6     -0.6562205
+     7     -0.0000000
+     8      0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8485183
+     2    -11.6992522
+     3     -1.4742266
+     4     -0.8039088
+     5     -0.6601990
+     6     -0.6601990
+     7     -0.6412106
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1182728
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1527541
+     9      0.1527541
+    10      1.0393022
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1238467
+     9      0.1238467
+    10      0.9953013
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   8.590689105306921E-016
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.05 seconds
+    >>> wall Time used in SCF iteration is   0.05 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     13    -91.3559346463   -0.00000622837    0.00      0.00000    0.10    6.308E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8552961
+     2    -11.6700396
+     3     -1.4673684
+     4     -0.6671429
+     5     -0.6564237
+     6     -0.6564237
+     7     -0.0000000
+     8     -0.0000000
+     9      0.0000000
+    10      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8482588
+     2    -11.6993721
+     3     -1.4740118
+     4     -0.8041510
+     5     -0.6601567
+     6     -0.6601567
+     7     -0.6408350
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1178878
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1528388
+     9      0.1528388
+    10      1.0392320
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1241115
+     9      0.1241115
+    10      0.9953517
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   2.081564349254645E-013
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     14    -91.3559360416   -0.00000139532    0.00      0.00000    0.10    2.999E-04 ###
+    SCF converged in     14 iterations
+    >>>  CPU Time used in SCF iterations is   0.57 seconds
+    >>> wall Time used in SCF iterations is   0.56 seconds
+ 
+    Total no. of matmuls in SCF optimization:       2195
+ 
+    Number of occupied alpha orbitals:       6
+    Number of occupied beta orbitals:        7
+ 
+    Number of virtual alpha orbitals:       4
+    Number of virtual beta orbitals:        3
+ 
+    Number of occupied alpha orbital energies to be found:       1
+    Number of occupied beta orbital energies to be found:        1
+ 
+    Number of virtual alpha orbital energies to be found:       1
+    Number of virtual beta orbital energies to be found:        1
+ 
+ 
+Calculation of alpha occupied orbital energies converged in     4 iterations!
+ 
+Calculation of beta occupied orbital energies converged in     5 iterations!
+ 
+Calculation of alpha virtual orbital energies converged in     2 iterations!
+ 
+Calculation of beta virtual orbital energies converged in     1 iterations!
+ 
+    E(LUMO), alpha:                         -0.117711 au
+   -E(HOMO), alpha:                         -0.667341 au
+   -------------------------------------
+    "Alpha" HOMO-LUMO Gap (iteratively):     0.549630 au
+ 
+ 
+    E(LUMO), beta:                           0.995378 au
+   -E(HOMO), beta:                          -0.640651 au
+   -------------------------------------
+    "Beta" HOMO-LUMO Gap (iteratively):      1.636029 au
+ 
+ 
+    E(LUMO):                                -0.117711 au
+   -E(HOMO):                                -0.640651 au
+   -------------------------------------
+    "Overall" HOMO-LUMO Gap (iteratively):   0.522940 au
+ 
+    >>>  CPU Time used in HL GAP is   0.81 seconds
+    >>> wall Time used in HL GAP is   0.81 seconds
+ 
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.00495995648    0.0000    0.0000    0.0000000
+      3   -0.14188470582    0.0000    0.0000    0.0000000
+      4   -0.00408795053    0.0000    0.0000    0.0000000
+      5   -0.00262299298    0.0000    0.1000    0.0000000
+      6   -0.00348248763    0.0000    0.2000    0.0000000
+      7   -0.00708785081    0.0000    0.1000    0.0000000
+      8   -0.00130662994    0.0000    0.2000    0.0000000
+      9   -0.00085697235    0.0000    0.2000    0.0000000
+     10   -0.00054475897    0.0000    0.1000    0.0000000
+     11   -0.00012530200    0.0000    0.1000    0.0000000
+     12   -0.00002771631    0.0000    0.1000    0.0000000
+     13   -0.00000622837    0.0000    0.1000    0.0000000
+     14   -0.00000139532    0.0000    0.1000    0.0000000
+ 
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -91.18894109412187276575      0.711770897169861D+00
+        2           -91.19390105060571727336      0.682818606359580D+00
+        3           -91.33578575642900432285      0.903555116280669D-01
+        4           -91.33987370695494689699      0.280019176236333D-01
+        5           -91.34249669993245390742      0.293572790638456D-01
+        6           -91.34597918756119838690      0.276890638006174D-01
+        7           -91.35306703837021302661      0.244169825497678D-01
+        8           -91.35437366831138206180      0.170005241631856D-01
+        9           -91.35523064066110521253      0.117803778802196D-01
+       10           -91.35577539963529147826      0.588078975681853D-02
+       11           -91.35590070163461007269      0.278759860965907D-02
+       12           -91.35592841794772311914      0.132718070108004D-02
+       13           -91.35593464632157179039      0.630832773469281D-03
+       14           -91.35593604164512271382      0.299940918409503D-03
+ 
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+ 
+ 
+          Final HF energy:                       -91.355936041645
+          Nuclear repulsion:                      21.000000000000
+          Electronic energy:                    -112.355936041645
+ 
+    Level 2 minimization done! Starting Level 3 minimization...
+    Level 3 is the final level of the TRILEVEL algorithm 
+    and is the standard calculation using the TRILEVEL starting guess
+    obtained from Level 2.
+ 
+    >>>  CPU Time used in CS17_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS17_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in *START is   1.43 seconds
+    >>> wall Time used in *START is   1.43 seconds
+    Preparing to do cholesky decomposition...
+    >>>  CPU Time used in CHOLDC is   0.00 seconds
+    >>> wall Time used in CHOLDC is   0.00 seconds
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  3.00000000E-05
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -91.3559360416    0.00000000000    0.00      0.00000    0.00    1.149E+00 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.8552676
+     2    -11.6700013
+     3     -1.4674615
+     4     -0.6673413
+     5     -0.6565179
+     6     -0.6565179
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14     -0.0000000
+    15     -0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.8481217
+     2    -11.6994379
+     3     -1.4739084
+     4     -0.8042677
+     5     -0.6601373
+     6     -0.6601373
+     7     -0.6406509
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14     -0.0000000
+    15     -0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.1537976
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1473411
+     9      0.1473411
+    10      0.4520251
+    11      0.7782267
+    12      0.7782267
+    13      0.9651325
+    14      1.2195296
+    15      1.3142918
+    16      1.3142918
+    17      1.4489970
+    18      2.6048266
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.1167244
+     9      0.1167244
+    10      0.3819906
+    11      0.7343554
+    12      0.7343554
+    13      0.8656449
+    14      1.1703254
+    15      1.3385619
+    16      1.3385619
+    17      1.4113331
+    18      2.6070196
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   5.316433726986230E-014
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2    -91.6387661786   -0.28283013694    0.00      0.00000    0.00    2.367E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.4422976
+     2    -11.1555381
+     3     -1.2788026
+     4     -0.5499896
+     5     -0.5127762
+     6     -0.5127762
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12      0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.4343142
+     2    -11.1963933
+     3     -1.2940842
+     4     -0.6690505
+     5     -0.5404581
+     6     -0.5248459
+     7     -0.5248459
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11      0.0000000
+    12      0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6     -0.0000000
+     7      0.0236803
+     8      0.2905705
+     9      0.2905705
+    10      0.5490038
+    11      0.9766427
+    12      0.9766427
+    13      1.1496389
+    14      1.3924769
+    15      1.4716650
+    16      1.4716650
+    17      1.7321769
+    18      2.7891317
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2574373
+     9      0.2574373
+    10      0.5118760
+    11      0.9176691
+    12      0.9176691
+    13      1.0244580
+    14      1.3379055
+    15      1.5054219
+    16      1.5054219
+    17      1.6935548
+    18      2.7925006
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   2.563256925399506E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3    -91.6511946476   -0.01242846907    0.00      0.00000    0.00    3.854E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.5303879
+     2    -11.2490141
+     3     -1.3248689
+     4     -0.5832784
+     5     -0.5472707
+     6     -0.5472707
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12      0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.5224967
+     2    -11.2890286
+     3     -1.3432598
+     4     -0.7011244
+     5     -0.5686273
+     6     -0.5591034
+     7     -0.5591034
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0077115
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2647371
+     9      0.2647371
+    10      0.5356458
+    11      0.9443252
+    12      0.9443252
+    13      1.1180909
+    14      1.3659402
+    15      1.4415613
+    16      1.4415613
+    17      1.6786820
+    18      2.7574164
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2309554
+     9      0.2309554
+    10      0.4957150
+    11      0.8871667
+    12      0.8871667
+    13      0.9990664
+    14      1.3174854
+    15      1.4740040
+    16      1.4740040
+    17      1.6430706
+    18      2.7608743
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   1.892895765207652E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      4    -91.6521392979   -0.00094465024    0.00      0.00000    0.00    1.533E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.5220778
+     2    -11.2459067
+     3     -1.3214708
+     4     -0.5840271
+     5     -0.5453498
+     6     -0.5453498
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.5133473
+     2    -11.2873341
+     3     -1.3392651
+     4     -0.7026897
+     5     -0.5627421
+     6     -0.5577543
+     7     -0.5577543
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0061787
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2665129
+     9      0.2665129
+    10      0.5360310
+    11      0.9456882
+    12      0.9456882
+    13      1.1186775
+    14      1.3676576
+    15      1.4441042
+    16      1.4441042
+    17      1.6812660
+    18      2.7611079
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2331647
+     9      0.2331647
+    10      0.4954956
+    11      0.8858022
+    12      0.8858022
+    13      0.9985445
+    14      1.3198074
+    15      1.4787747
+    16      1.4787747
+    17      1.6480930
+    18      2.7653541
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   3.015364758055901E-013
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      5    -91.6525218507   -0.00038255281    0.00      0.00000    0.00    1.748E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.5316733
+     2    -11.2373398
+     3     -1.3240859
+     4     -0.5917439
+     5     -0.5475441
+     6     -0.5475441
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.5213724
+     2    -11.2805590
+     3     -1.3383050
+     4     -0.7022351
+     5     -0.5633007
+     6     -0.5578044
+     7     -0.5578044
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0011330
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2677142
+     9      0.2677142
+    10      0.5366775
+    11      0.9501482
+    12      0.9501482
+    13      1.1195843
+    14      1.3692979
+    15      1.4390141
+    16      1.4390141
+    17      1.6783048
+    18      2.7574988
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5     -0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2336569
+     9      0.2336569
+    10      0.4957207
+    11      0.8863837
+    12      0.8863837
+    13      0.9999571
+    14      1.3192850
+    15      1.4771763
+    16      1.4771763
+    17      1.6477463
+    18      2.7635832
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   7.969932077365008E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      6    -91.6526806105   -0.00015875976    0.00      0.00000    0.00    1.025E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.5196183
+     2    -11.2429160
+     3     -1.3226628
+     4     -0.5889878
+     5     -0.5461091
+     6     -0.5461091
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.5082332
+     2    -11.2870645
+     3     -1.3352850
+     4     -0.7054902
+     5     -0.5574154
+     6     -0.5574154
+     7     -0.5570968
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0023356
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2684835
+     9      0.2684835
+    10      0.5364453
+    11      0.9491166
+    12      0.9491166
+    13      1.1188166
+    14      1.3695968
+    15      1.4426503
+    16      1.4426503
+    17      1.6804752
+    18      2.7609630
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2361836
+     9      0.2361836
+    10      0.4950568
+    11      0.8830915
+    12      0.8830915
+    13      0.9981528
+    14      1.3211813
+    15      1.4836680
+    16      1.4836680
+    17      1.6511218
+    18      2.7682957
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   2.899187581566272E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.05 seconds
+    >>> wall Time used in SCF iteration is   0.05 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      7    -91.6527724678   -0.00009185736    0.00      0.00000    0.00    4.015E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.5251434
+     2    -11.2394441
+     3     -1.3248566
+     4     -0.5919953
+     5     -0.5480301
+     6     -0.5480301
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.5126490
+     2    -11.2844573
+     3     -1.3352043
+     4     -0.7052486
+     5     -0.5579621
+     6     -0.5576666
+     7     -0.5576666
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0001585
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2686691
+     9      0.2686691
+    10      0.5366838
+    11      0.9514512
+    12      0.9514512
+    13      1.1191625
+    14      1.3701844
+    15      1.4393861
+    16      1.4393861
+    17      1.6791229
+    18      2.7585299
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2365372
+     9      0.2365372
+    10      0.4951136
+    11      0.8829406
+    12      0.8829406
+    13      0.9989181
+    14      1.3206610
+    15      1.4830010
+    16      1.4830010
+    17      1.6501597
+    18      2.7672006
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+ Error in purification of it.            1  =   1.697174788063485E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.05 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      8    -91.6528005309   -0.00002806304    0.00      0.00000    0.00    1.200E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.5236666
+     2    -11.2388397
+     3     -1.3250345
+     4     -0.5917846
+     5     -0.5486469
+     6     -0.5486469
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.5102809
+     2    -11.2844538
+     3     -1.3341838
+     4     -0.7057519
+     5     -0.5575229
+     6     -0.5575229
+     7     -0.5565828
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13      0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0005628
+     8      0.2689422
+     9      0.2689422
+    10      0.5368490
+    11      0.9525716
+    12      0.9525716
+    13      1.1193915
+    14      1.3705990
+    15      1.4388383
+    16      1.4388383
+    17      1.6798446
+    18      2.7586008
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4      0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2377165
+     9      0.2377165
+    10      0.4950796
+    11      0.8820209
+    12      0.8820209
+    13      0.9989573
+    14      1.3209980
+    15      1.4848462
+    16      1.4848462
+    17      1.6507996
+    18      2.7682979
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   1.784092255949654E-014
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.05 seconds
+    >>> wall Time used in SCF iteration is   0.05 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      9    -91.6528012474   -0.00000071657    0.00      0.00000    0.10    2.464E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+ Occupied alpha orbital energies:
+     1    -15.5239748
+     2    -11.2388764
+     3     -1.3250853
+     4     -0.5918476
+     5     -0.5487992
+     6     -0.5487992
+     7     -0.0000000
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14     -0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Occupied beta orbital energies:
+     1    -15.5105791
+     2    -11.2844863
+     3     -1.3343248
+     4     -0.7057736
+     5     -0.5575784
+     6     -0.5575784
+     7     -0.5566781
+     8     -0.0000000
+     9     -0.0000000
+    10     -0.0000000
+    11     -0.0000000
+    12     -0.0000000
+    13     -0.0000000
+    14      0.0000000
+    15      0.0000000
+    16      0.0000000
+    17      0.0000000
+    18      0.0000000
+ Virtual alpha orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0005698
+     8      0.2688852
+     9      0.2688852
+    10      0.5368460
+    11      0.9525929
+    12      0.9525929
+    13      1.1193848
+    14      1.3705475
+    15      1.4386733
+    16      1.4386733
+    17      1.6797742
+    18      2.7584995
+ Virtual beta orbital energies:
+     1     -0.0000000
+     2     -0.0000000
+     3     -0.0000000
+     4     -0.0000000
+     5      0.0000000
+     6      0.0000000
+     7      0.0000000
+     8      0.2376889
+     9      0.2376889
+    10      0.4950669
+    11      0.8819833
+    12      0.8819833
+    13      0.9989341
+    14      1.3209240
+    15      1.4847590
+    16      1.4847590
+    17      1.6506499
+    18      2.7681983
+ WARNING: HOMO-LUMO gap not calculated for unrestricted!
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+ Error in purification of it.            1  =   1.805610759394178E-015
+ Purification converged in            1  iterations
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.05 seconds
+    >>> wall Time used in SCF iteration is   0.05 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
+    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in FCK_FO is   0.04 seconds
+    >>> wall Time used in FCK_FO is   0.04 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+     10    -91.6528012988   -0.00000005136    0.00      0.00000    0.00    3.000E-05 ###
+    SCF converged in     10 iterations
+    >>>  CPU Time used in SCF iterations is   0.44 seconds
+    >>> wall Time used in SCF iterations is   0.44 seconds
+ 
+    Total no. of matmuls in SCF optimization:       3169
+ 
+    Number of occupied alpha orbitals:       6
+    Number of occupied beta orbitals:        7
+ 
+    Number of virtual alpha orbitals:      12
+    Number of virtual beta orbitals:       11
+ 
+    Number of occupied alpha orbital energies to be found:       1
+    Number of occupied beta orbital energies to be found:        1
+ 
+    Number of virtual alpha orbital energies to be found:       1
+    Number of virtual beta orbital energies to be found:        1
+ 
+ 
+Calculation of alpha occupied orbital energies converged in     4 iterations!
+ 
+Calculation of beta occupied orbital energies converged in     5 iterations!
+ 
+Calculation of alpha virtual orbital energies converged in     4 iterations!
+ 
+Calculation of beta virtual orbital energies converged in     5 iterations!
+ 
+    E(LUMO), alpha:                          0.000574 au
+   -E(HOMO), alpha:                         -0.591822 au
+   -------------------------------------
+    "Alpha" HOMO-LUMO Gap (iteratively):     0.592396 au
+ 
+ 
+    E(LUMO), beta:                           0.495067 au
+   -E(HOMO), beta:                          -0.556670 au
+   -------------------------------------
+    "Beta" HOMO-LUMO Gap (iteratively):      1.051737 au
+ 
+ 
+    E(LUMO):                                 0.000574 au
+   -E(HOMO):                                -0.556670 au
+   -------------------------------------
+    "Overall" HOMO-LUMO Gap (iteratively):   0.557245 au
+ 
+    >>>  CPU Time used in HL GAP is   0.81 seconds
+    >>> wall Time used in HL GAP is   0.81 seconds
+ 
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.28283013694    0.0000    0.0000    0.0000000
+      3   -0.01242846907    0.0000    0.0000    0.0000000
+      4   -0.00094465024    0.0000    0.0000    0.0000000
+      5   -0.00038255281    0.0000    0.0000    0.0000000
+      6   -0.00015875976    0.0000    0.0000    0.0000000
+      7   -0.00009185736    0.0000    0.0000    0.0000000
+      8   -0.00002806304    0.0000    0.0000    0.0000000
+      9   -0.00000071657    0.0000    0.1000    0.0000000
+     10   -0.00000005136    0.0000    0.0000    0.0000000
+ 
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -91.35593604164515113553      0.114859987484388D+01
+        2           -91.63876617858211659495      0.236695778778456D+00
+        3           -91.65119464764742929219      0.385411277839033D-01
+        4           -91.65213929789018720840      0.153290174539017D-01
+        5           -91.65252185069928714256      0.174820000164474D-01
+        6           -91.65268061046161562899      0.102470578104289D-01
+        7           -91.65277246782548559167      0.401494315407550D-02
+        8           -91.65280053086286216057      0.120028802199349D-02
+        9           -91.65280124743483725069      0.246392901542462D-03
+       10           -91.65280129879330672793      0.299951639465188D-04
+ 
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+ 
+ 
+          Final HF energy:                       -91.652801298793
+          Nuclear repulsion:                      21.000000000000
+          Electronic energy:                    -112.652801298793
+ 
+    Total no. of matmuls used:                      3185
+    Total no. of Fock/KS matrix evaluations:          25
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                          2.515 MB
+      Max allocated memory, type(matrix)                 222.912 kB
+      Max allocated memory, real(realk)                    2.478 MB
+      Max allocated memory, integer                       37.396 kB
+      Max allocated memory, logical                        1.092 kB
+      Max allocated memory, character                      2.496 kB
+      Max allocated memory, AOBATCH                       24.576 kB
+      Max allocated memory, ODBATCH                        3.696 kB
+      Max allocated memory, LSAOTENSOR                     3.392 kB
+      Max allocated memory, SLSAOTENSOR                    3.584 kB
+      Max allocated memory, ATOMTYPEITEM                 337.584 kB
+      Max allocated memory, ATOMITEM                       1.584 kB
+      Max allocated memory, LSMATRIX                       7.680 kB
+      Max allocated memory, OverlapT                     131.712 kB
+      Max allocated memory, linkshell                      0.936 kB
+      Max allocated memory, integrand                    258.048 kB
+      Max allocated memory, integralitem                 460.800 kB
+      Max allocated memory, IntWork                       54.568 kB
+      Max allocated memory, Overlap                        1.551 MB
+      Max allocated memory, ODitem                         2.688 kB
+      Max allocated memory, LStensor                      14.588 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 1 The Atomic Calculation                     
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L1 mat_trans               22            0.0001            0.0000
+   L1 mat_assign              30            0.0001            0.0000
+   L1 mat_copy                12            0.0000            0.0000
+   L1 mat_mul                 30            0.0001            0.0000
+   L1 mat_add                 32            0.0001            0.0000
+   L1 mat_daxpy               56            0.0001            0.0000
+   L1 mat_dotproduct          32            0.0000            0.0010
+   L1 mat_sqnorm2             58            0.0001            0.0000
+   L1 mat_add_block            4            0.0000            0.0000
+   L1 mat_zero                25            0.0001            0.0000
+   L1  mat_inv                 1            0.0001            0.0000
+   L1 mat_write_to_disk        1            0.0000            0.0000
+      ==============================================================
+   L1 TOTAL MAT                             0.0008            0.0010
+      ==============================================================
+   L1     II_get_overlap       2            0.0018            0.0010
+   L1     II_get_kinetic       2            0.0013            0.0000
+   L1   II_get_nucel_mat       2            0.0026            0.0040
+   L1 II_GET_EXCHANGE_MA      10            0.0382            0.0360
+   L1 II_get_coulomb_mat      10            0.0208            0.0220
+      ==============================================================
+   L1 TOTAL INTEGRAL                        0.0648            0.0630
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 2 The Valence Calculation                    
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L2 mat_set_from_full        1            0.0000            0.0000
+   L2 mat_to_full             90            0.0002            0.0000
+   L2 mat_trans             1078            0.0039            0.0060
+   L2 mat_assign            1518            0.0019            0.0000
+   L2 mat_mul               2166            0.0042            0.0030
+   L2 mat_add               5177            0.0077            0.0070
+   L2 mat_daxpy             4031            0.0048            0.0060
+   L2 mat_dotproduct        4100            0.0052            0.0050
+   L2 mat_sqnorm2            385            0.0005            0.0010
+   L2 mat_scal              1234            0.0015            0.0020
+   L2 mat_zero               249            0.0006            0.0000
+   L2 mat_density_from_o       1            0.0000            0.0000
+   L2  mat_inv                 1            0.0000            0.0000
+   L2 mat_identity            13            0.0000            0.0000
+   L2 mat_chol                 1            0.0000            0.0000
+   L2 mat_write_to_disk       13            0.0002            0.0000
+      ==============================================================
+   L2 TOTAL MAT                             0.0307            0.0300
+      ==============================================================
+   L2     II_get_overlap       1            0.0008            0.0010
+   L2     II_get_kinetic       1            0.0008            0.0010
+   L2   II_get_nucel_mat       1            0.0021            0.0020
+   L2 II_precalc_ScreenM       1            0.0156            0.0150
+   L2 II_GET_EXCHANGE_MA      15            0.2816            0.2820
+   L2 II_get_coulomb_mat      15            0.2118            0.2100
+   L2           homolumo       1            0.8075            0.8080
+      ==============================================================
+   L2 TOTAL INTEGRAL                        1.3202            1.3190
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_to_full             62            0.0003            0.0000
+   L3 mat_trans              409            0.0039            0.0010
+   L3 mat_assign             589            0.0008            0.0010
+   L3 mat_mul                988            0.0030            0.0030
+   L3 mat_add               2010            0.0036            0.0050
+   L3 mat_daxpy             1391            0.0018            0.0030
+   L3 mat_dotproduct        1555            0.0022            0.0020
+   L3 mat_sqnorm2            199            0.0003            0.0000
+   L3 mat_scal               460            0.0006            0.0020
+   L3 mat_zero               116            0.0005            0.0000
+   L3  mat_inv                 1            0.0001            0.0000
+   L3 mat_identity             9            0.0001            0.0000
+   L3 mat_chol                 1            0.0001            0.0000
+   L3 mat_write_to_disk       12            0.0004            0.0000
+      ==============================================================
+   L3 TOTAL MAT                             0.0176            0.0170
+      ==============================================================
+   L3     II_get_overlap       1            0.0014            0.0020
+   L3     II_get_kinetic       1            0.0013            0.0020
+   L3   II_get_nucel_mat       1            0.0035            0.0030
+   L3 II_precalc_ScreenM       2            0.0286            0.0290
+   L3      II_get_nucpot       1            0.0000            0.0000
+   L3 II_GET_EXCHANGE_MA      10            0.2985            0.3010
+   L3 II_get_coulomb_mat      10            0.0898            0.0870
+   L3           homolumo       1            0.8067            0.8070
+      ==============================================================
+   L3 TOTAL INTEGRAL                        1.2304            1.2320
+      ==============================================================
+    >>>  CPU Time used in LSDALTON is   2.76 seconds
+    >>> wall Time used in LSDALTON is   2.76 seconds
+
+    End simulation
+     Date and time (Linux)  : Wed Nov  9 17:07:01 2016
+     Host name              : localhost.localdomain                   

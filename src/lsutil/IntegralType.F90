@@ -113,7 +113,8 @@ INTEGER       :: MagderOrderP ! order of magnetic derivative on P
 INTEGER       :: MagderOrderQ ! order of magnetic derivative on Q
 Logical       :: DoMagScreen  ! Exploit Screening effect due to Qmn matrix in magnetic derivative integrals.
 Integer       :: MMorder  !order of multipolmoments
-Integer       :: CMorder !order of cartesianmoments
+Integer       :: CMstart !start order of cartesianmoments
+Integer       :: CMorder !highest order of cartesianmoments
 Integer       :: CMiMat  !specific cartesianmoment
 INTEGER       :: geoderivOrder !the total order of geometrical derivative
 INTEGER       :: MagderivOrder !the total order of magnetic derivative

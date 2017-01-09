@@ -35,7 +35,7 @@ MODULE dal_interface
    use screen_mod, only: DECscreenITEM, free_decscreen,screen_init, screen_free
    use IntegralInterfaceMOD 
    use II_XC_interfaceModule
-   use IIDFTINT, only: II_DFTsetFunc
+   use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
    use gridgenerationmodule
    use crayio_tools_module
    use ls_util, only: ls_print_gradient
@@ -2296,6 +2296,7 @@ CONTAINS
             logical                :: inc_scheme, do_inc
             logical                :: Dsym, copy_IntegralTransformGC
             logical                :: GC3,testNelectrons,grid_done
+            logical                :: separateX
 
             !Consistency checking
             IF(matrix_type .EQ. mtype_unres_dense) THEN
@@ -2306,6 +2307,15 @@ CONTAINS
             IF(inc_scheme .OR. do_inc)THEN
                 call lsquit('II_get_Fock_mat incremental scheme not &
                            & allowed in di_GET_GbDsArray_ADMM_setting()',lupri)
+            ENDIF
+
+            !---Other settings
+            !The separate evaluation (meant for debug purposes) of the full basis GGA correction term 
+            !can be specified on input - default OFF for DFT. However, for HF this GGA correction 
+            !term must be calculated here (as it can not be included in the regular XC evaluation)
+            separateX = setting%scheme%admm_separateX.OR.(.NOT.setting%do_dft)
+            IF(separateX)THEN
+               WRITE(lupri,*)'WARNING setting separateX=.TRUE.  NOT EFFICIENT! '
             ENDIF
 
             !Check for symmetry
@@ -2419,6 +2429,7 @@ CONTAINS
                 ! X3(B)- X2(b): XC-correction
                 !****Calculation of Level 2 XC gradient
                 !     from level 2 Density matrix starts here
+                hfweight = setting%scheme%exchangeFactor !hfweight is input for ADMM functionals
                 call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_ADMML2),hfweight,lupri)
                 !choose the ADMM Level 2 grid
                 setting%scheme%dft%igrid = Grid_ADMML2
@@ -2449,27 +2460,24 @@ CONTAINS
                 call mat_daxpy(-fac,TMPF3,K(ibmat))
                 setting%scheme%dft%testNelectrons = testNelectrons
 
-                !Re-set to level 3 grid
+                !Re-set to level 3 grid and default AOs
                 setting%scheme%dft%igrid = Grid_Default
-
-                !!Only test electrons if the D2 density
-                ! matrix is McWeeny purified
-                testNelectrons = setting%scheme%dft%testNelectrons
-                !setting%scheme%dft%testNelectrons = setting%scheme%ADMM1
-                setting%scheme%dft%testNelectrons = .FALSE. 
-                
-                !Level 3 XC matrix
-                call mat_init(Gx3(ibmat),nbast,nbast)
-                call mat_zero(Gx3(ibmat))
                 call set_default_AOs(AO3,AODFdefault)
-                call II_get_xc_linrsp(lupri,luerr,&
-                      & setting,nbast,Bmat_AO(ibmat),Dmat_AO,Gx3(ibmat),1) 
-                call mat_daxpy(1E0_realk,Gx3(ibmat),K(ibmat))
-                                
-                setting%scheme%dft%testNelectrons = testNelectrons
 
-                IF (setting%do_dft) &
-      &           call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_Default),hfweight,lupri)
+                IF (separateX) THEN !Level 3 XC matrix calculated seprately
+                  call mat_init(Gx3(ibmat),nbast,nbast)
+                  call mat_zero(Gx3(ibmat))
+                  call II_get_xc_linrsp(lupri,luerr,&
+                        & setting,nbast,Bmat_AO(ibmat),Dmat_AO,Gx3(ibmat),1) 
+                  call mat_daxpy(1E0_realk,Gx3(ibmat),K(ibmat))
+                  call mat_free(Gx3(ibmat))
+                ENDIF 
+                                
+                IF (setting%do_dft) THEN
+                  call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_Default),hfweight,lupri)
+                  ! Default: augment XC functional with the GGA correction term (in the full basis)
+                  IF (.NOT.separateX) call II_DFTaddFunc(setting%scheme%dft%DFTfuncObject(dftfunc_ADMML2),hfweight,lupri)
+                ENDIF
             ENDDO
 !            ! ---------------------------------------------------------------
 
@@ -2498,7 +2506,6 @@ CONTAINS
                 call mat_free(B2_AO(i))
                 call mat_free(k2(i))
                 call mat_free(Gx2(i))
-                call mat_free(Gx3(i))
             ENDDO
             call mat_free(TMPF3)
             call mat_free(Dmat_AO)
@@ -2544,7 +2551,9 @@ CONTAINS
       logical                :: inc_scheme, do_inc
       logical                :: Dsym, copy_IntegralTransformGC
       logical                :: GC3,testNelectrons,grid_done
+      logical                :: separateX
 
+      hfweight = setting%scheme%exchangeFactor
       IF(.NOT.setting%scheme%ADMM_EXCHANGE)THEN
          call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat,Cmat,Dmat,T)
       ELSE
@@ -2558,6 +2567,16 @@ CONTAINS
             call lsquit('II_get_Fock_mat incremental scheme not &
                  & allowed in di_GET_quadrsp_ADMM',lupri)
          ENDIF
+
+         !---Other settings
+         !The separate evaluation (meant for debug purposes) of the full basis GGA correction term 
+         !can be specified on input - default OFF for DFT. However, for HF this GGA correction 
+         !term must be calculated here (as it can not be included in the regular XC evaluation)
+         separateX = setting%scheme%admm_separateX.OR.(.NOT.setting%do_dft)
+         IF(separateX)THEN
+            WRITE(lupri,*)'WARNING setting separateX=.TRUE.  NOT EFFICIENT! '
+         ENDIF
+
          ! Get rid of Grand canonical
          copy_IntegralTransformGC = setting%IntegralTransformGC
          call mat_init(Dmat_AO,nbast,nbast)
@@ -2649,28 +2668,25 @@ CONTAINS
          call mat_daxpy(-fac,TMPT3,T)
          setting%scheme%dft%testNelectrons = testNelectrons
             
-         !Re-set to level 3 grid
+         !Re-set to level 3 grid and default AOs
          setting%scheme%dft%igrid = Grid_Default
-            
-         !!Only test electrons if the D2 density
-         ! matrix is McWeeny purified
-         testNelectrons = setting%scheme%dft%testNelectrons
-         !setting%scheme%dft%testNelectrons = setting%scheme%ADMM1
-         setting%scheme%dft%testNelectrons = .FALSE. 
-            
-         !Level 3 XC matrix using the ADMM functional 
-         call mat_zero(TMPT3)
          call set_default_AOs(AO3,AODFdefault)         
-         call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3) 
-         call mat_daxpy(1E0_realk,TMPT3,T)
-
-         setting%scheme%dft%testNelectrons = testNelectrons
             
+         IF (separateX) THEN !Level 3 XC matrix calculated seprately
+           !Level 3 XC matrix using the ADMM functional 
+           call mat_zero(TMPT3)
+           call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3) 
+           !Transform level 2 XC matrix to level 3
+           call mat_daxpy(1E0_realk,TMPT3,T)
+         ENDIF
+
          IF (setting%do_dft)THEN
             !Level 3 XC matrix using the XC functional 
             call mat_zero(TMPT3)
             print*,'II_get_xc_quadrsp T3 using:',setting%scheme%dft%DFTfuncObject(dftfunc_Default)
             call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_Default),hfweight,lupri)
+            ! Default: augment XC functional with the GGA correction term (in the full basis)
+            IF (.NOT.separateX) call II_DFTaddFunc(setting%scheme%dft%DFTfuncObject(dftfunc_ADMML2),hfweight,lupri)
             call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3)
             call mat_daxpy(1E0_realk,TMPT3,T)
          ENDIF

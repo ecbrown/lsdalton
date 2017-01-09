@@ -52,6 +52,7 @@ set(LSUTIL_TYPE_SOURCES
     )
 #These are allowed to depend on the above files
 set(LSUTIL_COMMON_SOURCES2
+    src/lsutil/ThermiteTensorType.F90
     src/lsutil/IntegralOutputType.F90
     src/lsutil/lstensorType.F90
     )
@@ -134,11 +135,13 @@ set(LSUTIL_TYPEOP_SOURCES
     src/lsutil/dft_operations.F90
     src/lsutil/dftMem.F90
     src/lsutil/Basisinfo_operations.F90
+    src/lsutil/ls_shell.F90
     src/lsutil/IntegralOutput_operations.F90
     src/lsutil/lsutil_scalapack.F90
     src/lsutil/TYPE-OP.F90
     src/lsutil/GCtrans.F90
     src/lsutil/Build_AOBATCH.F90
+    src/lsutil/excit_IO.F90
     )
 set(LSUTILLIB_SOURCES
     src/lsutil/lowdin.F90
@@ -256,6 +259,7 @@ set(DEC_SOURCES
     src/deccc/dec_main.F90
     src/deccc/dec_settings.F90
     src/deccc/dec_utils.F90
+    src/deccc/dec_print.F90
     src/deccc/dec_tools.F90
     src/deccc/full_driver_f12contractions.F90
     src/deccc/fullmolecule.F90
@@ -381,6 +385,8 @@ set(WANNIER_FORTRAN_SOURCES
 	 src/wannier/WannierSCF.F90
 	 src/wannier/wannierDensity.F90
 	 src/wannier/WannierShukla.F90
+	 src/wannier/WannierMulliken.F90
+         src/wannier/WannierAsymptoticExpansion.F90
 )
 set(PBC_FORTRAN_SOURCES
     src/pbc2/pbc_compare.F90
@@ -459,6 +465,8 @@ set(LSINT_SOURCES
     src/LSint/ThermiteMem.F90
     src/LSint/dalton-input.F90
     src/LSint/linsolv_df.F90
+    src/LSint/ls_BuildInputAO.F90
+    src/LSint/ThermiteTensor.F90
     src/LSint/ls_IntegralInterface.F90
     src/LSint/pari.F90
     src/LSint/lsmpi.F90
@@ -490,6 +498,7 @@ set(LSDALTON_OWN_BLAS_SOURCES
 set(LSDALTON_OWN_LAPACK_SOURCES
     src/pdpack/gp_dlapack.F
     src/pdpack/gp_zlapack.F
+    src/pdpack/gp_zgesvd.F
     )
 # backend matrix module of QcMatrix library
 if(ENABLE_QCMATRIX)

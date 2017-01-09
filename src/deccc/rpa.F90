@@ -922,7 +922,7 @@ contains
    me   = infpar%lg_mynum
    nnod = infpar%lg_nodtot
    mode = MPI_MODE_NOCHECK
-   if(.not.local.and.me == infpar%master)call rpa_residual_communicate_data(t2,omega2,iajb,oof,vvf,no,nv)
+   if(.not.local.and.me == infpar%master)call rpa_fock_communicate_data(t2,omega2,iajb,oof,vvf,no,nv)
    if(.not.local) call tensor_lock_local_wins(omega2,'e',mode)
     !write(*,*) 'Total nodes in fock_para',nnod,'from',me
    os     = tensor_get_tdim_idx(iajb,1)

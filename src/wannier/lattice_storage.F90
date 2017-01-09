@@ -45,7 +45,7 @@ module lattice_storage
        & lts_mat_to_not_redundant, lts_copy, lts_section, &
        & dump_lmatrixp_to_disk, lts_pyprint, &
        & lts_fromfull_mos, lts_tofull_mos, lts_fnorm, lts_abs_max_elm, &
-		 & lts_swap_pointers
+       & lts_swap_pointers
 
   !> @brief Returns a pointer to storage for the given cell. If the storage 
   !> is 1) not initiated, or 2) not allocated, a nullpointer is returned. The 
@@ -154,7 +154,7 @@ module lattice_storage
   end interface lts_pyprint
 
   interface lts_swap_pointers
-	  module procedure lts_mat_swap_pointers
+     module procedure lts_mat_swap_pointers
   end interface
 
   !> @brief Lattice storage type for lmatrixp. Use for lattice storage of type M_mi,nj, m\neq 0
@@ -325,7 +325,7 @@ contains
        ltype%write2disk = .false.
     endif
 
-    if (.not. ltype%write2disk) then	
+    if (.not. ltype%write2disk) then
        call lsquit('mod: lattice_storage, sr: lts_initmatarray. Not &
             & implemented for write2disk = .false.', -1)
        !allocate(ltype%lc(ltype%nelms))
@@ -387,7 +387,7 @@ contains
 
   !> @brief 
   !> @param
-  !> @param
+  !> @param redundant when set to true all cell indices are allocated
   !> @author KRL
   !> @date 2015
   subroutine lts_initmat(ltype, dims, cutoffs, rows, cols, redundant, write2disk)
@@ -625,7 +625,7 @@ contains
 
   !> @brief 
   !> @param
-  !> @param
+  !> @param redundant when set to true negative and positive cell indices are computed
   !> @author KRL
   !> @date 2015
   subroutine initconsts(lt_dims, lt_cutoffs, lt_redundant, lt_nelms, dims, &
@@ -1376,7 +1376,7 @@ contains
     type(linteger), intent(inout) :: ltype
     integer, intent(in) :: newcutoffs_inp(3)
 
-    integer :: layer, i, j, k, newcutoffs(3), inew, iold, indx, nelms, iter(3)
+    integer :: layer, i, j, k, coor(3), newcutoffs(3), inew, iold, indx, nelms, iter(3)
     integer, pointer :: newlc(:)
     logical :: oldexists, initnew
 
@@ -1396,8 +1396,8 @@ contains
     do k = - iter(3), iter(3)
        do j = - iter(2), iter(2)
           do i = - iter(1), iter(1)
-
-             indx = wu_coortoindx([i, j, k])
+             coor = [i,j,k]
+             indx = wu_coortoindx(coor)
              if (.not. ltype%redundant) then
                 if (indx < 0) cycle
              endif
@@ -1443,7 +1443,7 @@ contains
     type(lmatrixp), intent(inout) :: ltype
     integer, intent(in) :: newcutoffs_inp(3)
 
-    integer :: layer, i, j, k, newcutoffs(3), inew, iold, indx, nelms, iter(3)
+    integer :: layer, i, j, k, coor(3), newcutoffs(3), inew, iold, indx, nelms, iter(3)
     type(matrixp), pointer :: newlc(:)
     logical, pointer :: newmatalloc(:)
     logical :: oldexists, initnew
@@ -1467,7 +1467,9 @@ contains
 
     do k = - iter(3), iter(3)
        do j = - iter(2), iter(2)
-          do i = - iter(1), iter(1); indx = wu_coortoindx([i, j, k])
+          do i = - iter(1), iter(1)
+             coor = [i,j,k]
+             indx = wu_coortoindx(coor)
              if (.not. ltype%redundant) then
                 if (indx < 0) cycle
              endif
@@ -1838,7 +1840,7 @@ contains
             & output is defined to be symmetric.', -1)
     endif
 
-    if	(inputmat1%redundant .neqv. inputmat2%redundant) then
+    if (inputmat1%redundant .neqv. inputmat2%redundant) then
        call mat_init(mat_tmp, inputmat1%nrow, inputmat1%ncol)
     endif
 
@@ -1878,7 +1880,7 @@ contains
        endif
     enddo
 
-    if	(inputmat1%redundant .neqv. inputmat2%redundant) call mat_free(mat_tmp)
+    if (inputmat1%redundant .neqv. inputmat2%redundant) call mat_free(mat_tmp)
     call ltdom_free(dom)
 
   end subroutine lts_mat_daxpy
@@ -2048,10 +2050,11 @@ contains
   !> @date 2015
   !> @param lmatrixp to print.
   !> @param logical print unit.
-  subroutine lts_mat_print(ltype, lpu)
+  subroutine lts_mat_print(ltype, lpu, lmax)
 
     type(lmatrixp), intent(inout) :: ltype
     integer, intent(in) :: lpu
+    integer, optional :: lmax
 
     integer :: i, nrow, ncol, indx
     type(lattice_domains_type) :: dom
@@ -2069,6 +2072,9 @@ contains
     write (lpu, *) '---------------------------'
     do i = 1, dom%nelms
        indx=dom%indcs(i)
+       if (present(lmax)) then
+          if (abs(indx) > lmax) cycle
+       endif
        write (lpu, *) '--- Cell coor: ', wu_indxtocoor(indx), ' ---'
        call mat_init(mat,nrow,ncol)
        call lts_copy(ltype, indx, lstat, mat)
@@ -2129,10 +2135,11 @@ contains
   !> @date 2015
   !> @param lmatrixp to print.
   !> @param logical print unit.
-  subroutine lts_llmatrixp_print(lltype, lpu)
+  subroutine lts_llmatrixp_print(lltype, lpu, lmax)
 
     type(llmatrixp), intent(inout) :: lltype
     integer, intent(in) :: lpu
+    integer, optional :: lmax
 
     integer :: i, j, nrow, ncol, indx1, indx2
     type(matrix) :: mat
@@ -2149,7 +2156,13 @@ contains
     write (lpu, *) '- PRINTING type(llmatrixp) -'
     write (lpu, *) '---------------------------'
     do i = 1, dom%nelms; indx1=dom%indcs(i)
+       if (present(lmax)) then
+          if (abs(indx1) > lmax) cycle
+       endif
        do j = 1, dom%nelms; indx2=dom%indcs(j)
+          if (present(lmax)) then
+             if (abs(indx2) > lmax) cycle
+          endif
           write (lpu, *) '--- Cell coor L1: ', wu_indxtocoor(indx1), ' ---'
           write (lpu, *) '---- Cell coor L2:', wu_indxtocoor(indx2), ' ---'
           call mat_init(mat,nrow,ncol)
@@ -2619,7 +2632,7 @@ contains
     type(lmatrixp), intent(inout) :: ltype
     integer,intent(in)            :: norb,nbas  
 
-    integer                    :: i, j, k, l, m, n, l1, indx1, r1, c1
+    integer                    :: i, j, k, l, m, n, l1, indx1, r1
     integer                    :: mfull, nfull, cutoff, shiftl1, slett
     real(realk)                :: maxabsval
     type(lattice_domains_type) :: dom
@@ -2631,8 +2644,6 @@ contains
     mfull = inputmat%nrow
     nfull = inputmat%ncol
     shiftl1 = (mfull/m - 1)/2
-
-    c1 = 0
 
     cutoff = maxval(ltype%cutoffs)
 
@@ -2650,17 +2661,17 @@ contains
     loop1: do l1 = 1, dom%nelms; indx1 = dom%indcs(l1)
 
        r1 = (indx1 + shiftl1)*nbas
-       if (c1 >= nfull) cycle
 
        ptr => lts_get(ltype, -indx1)
        if (.not. associated(ptr)) then
           call lts_mat_init(ltype, -indx1)
           ptr => lts_get(ltype, -indx1)
        endif
+       call mat_zero(ptr)
        if (n == norb) then
-          call mat_section(inputmat,r1+1,r1+m,c1+1,c1+n,mattmp)
+          call mat_section(inputmat,r1+1,r1+m,1,n,mattmp)
        else
-          call mat_section(inputmat,r1+1,r1+m,c1+1,c1+norb,subtmp)
+          call mat_section(inputmat,r1+1,r1+m,1,norb,subtmp)
           call mat_zero(mattmp)
           call mat_insert_section(subtmp,1,m,1,norb,mattmp)
        endif

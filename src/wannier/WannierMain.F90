@@ -47,7 +47,8 @@ module wannier_main
   use wannier_fockAO, only: &
        w_calc_fockmat, ao_integrals, fmm_tensors
   use wannier_fockMO,only: &
-       w_get_maxODF
+       w_get_maxODF, &
+       w_calc_fock_mo
   use wannier_orthpot
   use wannier_startguess_module
   use matrix_operations, only: &
@@ -70,8 +71,9 @@ module wannier_main
   use davidson_settings
   use wannier_localisation
   use wannier_HF
-  use wannier_scf, only: scf_mokspace, scf_wspace
+  use wannier_scf, only: scf_mokspace, scf_wspace, scf_compute_bandstructure
   use wannier_shukla, only: scf_shuklaAO, scf_shuklaMO, projectout_occspace
+  use wannier_mulliken
   use queue_module
   use queue_ops
   use scfloop_module
@@ -112,9 +114,9 @@ contains
     !> Time calculations
     type(timings_type) :: timings
     !> MO - coefficients
-    type(lmatrixp) :: mos, mol_mos, saved_mos, occmos
+    type(lmatrixp) :: mos, mol_mos, saved_mos, occmos, virtmos
     !> Fock and density matrices
-    type(lmatrixp) :: fockmat, dens
+    type(lmatrixp) :: fockmat, dens, dens_tmp
     !> Related to FMM - Coulomb farfield calculations
     type(fmm_tensors) :: fmmt
     !> AO - integrals, T, S, ...
@@ -130,6 +132,7 @@ contains
     !> Decomposition of the 1-pt operator
     type(lmatrixp) :: tmat, zmat
     type(matrix),pointer :: dens_pt
+    real(realk) :: elr
 
     ! check configuration
     if (wconf%unitary_scf) then
@@ -138,6 +141,12 @@ contains
           & 'WARNING: unitary SCF requires orthonormalised initial guess - orthonormalisation will be turned on'
           wconf%orthonormalise=.true.
        endif
+    endif
+
+    if (wconf%debug_level < 0) then
+       write (*,*) 'WARNING: all sanity tests are disabled in the Wannier module !!!'
+       write (lupri,*) 'WARNING: all tests are disabled !!!'
+       write (luerr,*) 'WARNING: all tests are disabled !!!'
     endif
 
     !- Set the Fock matrix cutoffs to be twice the AO cutoffs.
@@ -157,97 +166,141 @@ contains
           endif
        endif
     enddo
-  
+
+    call lts_init(fockmat, wconf%blat%dims, fockmat_cutoff, nbast, nbast, &
+         & wconf%no_redundant, .false.)  
+    
     call timings_init(timings, 100, lupri, 2)
     
-    mos = w_init_cmat(Cmo, daltoninp%molecule, wconf%blat, nbast, wconf%ao_cutoff, lupri)
-    if (wconf%scf_shuklaAO) then
-       call lts_init(occmos, wconf%blat%dims, mos%cutoffs, nbast, nocc, &
-         & .true., .false.)  
-       call extract_occmo(mos,occmos,wconf,lupri,luerr)
-    endif
-    
+    !Screening
     aoint%maxgab = w_init_maxgab( &
          & lsset, daltoninp%molecule, wconf%blat, nbast, timings, &
          & wconf%screening_thr, lupri, luerr)
 
+    !Overlap
     aoint%smat = wcalc_smat( &
          & lsset, daltoninp%molecule, wconf%blat, nbast, wconf%ao_cutoff, timings, & 
          & wconf%screening_thr, lupri, luerr)
-    
-    if (wconf%debug_level > 5) then
-       write (luerr,*) ''
-       write (luerr,*) '*** Overlap matrix'
-       call lts_print(aoint%smat,luerr)
-       write (luerr,*) ''
-       if (wconf%orthonormalise) then
-          write (luerr,*) '*** Initial MO coefficients before orthogonalisation'
-       else
-          write (luerr,*) '*** Initial MO coefficients'
-       endif
-       call lts_print(mos,luerr)
-    endif
 
-    if (wconf%scf_shuklaAO) then
-       call wannier_orthogonalisation(occmos,wconf,aoint%smat,nbast,lupri,luerr)
-       if (wconf%debug) then
-          write (luerr,*) ''
-          write (Luerr,*) '*** Initial occupied MO coefficients after orthogonalisation'
-          call lts_print(occmos,luerr)
-       endif
-    else
-       if (wconf%orthonormalise) then
-          call wannier_orthogonalisation(mos,wconf,aoint%smat,nbast,lupri,luerr)
-          if (wconf%debug) then
-             write (luerr,*) ''
-             write (Luerr,*) '*** Initial MO coefficients after orthogonalisation'
-             call lts_print(mos,luerr)
-          endif
-       else
-          write(lupri,*) 'WARNING: initial Wannier orbitals NOT orthonormalised!'
-       endif
-    endif
-
-    if (wconf%debug) then
-       ! save initial mos
-       call lts_init(saved_mos, mos%periodicdims, mos%cutoffs, mos%nrow, mos%ncol, mos%redundant)
-       call wtest_copy_lmatrixp(mos,saved_mos)
-    endif
-
+    !T and V_ne (nearfield)
+    !todo computed twice!
     aoint%oneptoper = wcalc_oneptoper( &
          & lsset, aoint%maxgab, daltoninp%molecule, &
          & wconf%blat, nbast, timings, wconf%nf_cutoff, wconf%screening_thr, &
          & fockmat_cutoff, wconf%debug_level, wconf%no_redundant, lupri, luerr)
 
-    aoint%enn = wcalc_nucpot(lsset, daltoninp%molecule, wconf%blat, &
-         & wconf%nf_cutoff, timings, lupri, luerr)
+    ! E_nn (nearfield)
+    if (wconf%asymptotic_expansion) then
+       aoint%enn = wcalc_nucpot(lsset, daltoninp%molecule, wconf%blat, &
+            & wconf%ff_cutoff, timings, lupri, luerr)
+    else
+       aoint%enn = wcalc_nucpot(lsset, daltoninp%molecule, wconf%blat, &
+            & wconf%nf_cutoff, timings, lupri, luerr)
+    endif
 
+    !T
     tmat = wcalc_tmat( &
          & lsset, daltoninp%molecule, wconf%blat, nbast, timings, wconf%screening_thr, lupri, luerr)
 
+    !V_ne (nearfield)
     zmat = wcalc_Z_nearfield(lsset, aoint%maxgab, daltoninp%molecule, &
          & wconf%blat, nbast, timings, wconf%nf_cutoff, fockmat_cutoff, &
          & wconf%screening_thr, wconf%no_redundant, lupri, luerr)
 
-    call lts_init(fockmat, wconf%blat%dims, fockmat_cutoff, nbast, nbast, &
-         & wconf%no_redundant, .false.)  
 
+    !Starting Guess MO coefficients
+    if (wconf%crystal_init) then
+       mos = w_load_cmat_crystal(wconf%blat, nbast, wconf%ao_cutoff, lupri)
+       if (wconf%debug_level >= -1000) then ! todo
+          call wannier_crystal_tests(mos,aoint%smat,tmat,wconf,daltoninp,lsset,orbloc_info,timings,lupri,luerr)
+       endif
+    else
+       mos = w_init_cmat(Cmo, daltoninp%molecule, wconf%blat, nbast, wconf%ao_cutoff, lupri)
+    endif
+
+    if (wconf%scf_shuklaAO) then
+       call lts_init(occmos, wconf%blat%dims, mos%cutoffs, nbast, nocc, &
+         & .true., .false.)
+       call extract_occmo(mos,occmos,wconf,lupri,luerr)
+    endif
+
+    if (wconf%debug_level >= 2) then
+       write (luerr,*) ''
+       write (luerr,*) '*** Overlap matrix (in the first layer)'
+       call lts_print(aoint%smat,luerr)
+       write (luerr,*) ''
+    endif
+    if (wconf%debug_level >= 3 ) then
+       if (wconf%orthonormalise) then
+          write (luerr,*) '*** Initial MO coefficients before orthogonalisation'
+       else
+          write (luerr,*) '*** Initial MO coefficients '
+       endif
+       call lts_print(mos,luerr,1)
+    endif
+
+    !Lowdin Orthogonalisation of the starting guess MO coeff
+    if (.not.(wconf%crystal_init)) then
+       if (wconf%scf_shuklaAO) then
+          write(lupri,*) '*** Lowdin orthogonalisation of the occupied starting guess MO coeff'
+          write(luerr,*) '*** Lowdin orthogonalisation of the occupied starting guess MO coeff'
+          call wannier_orthogonalisation(occmos,wconf,aoint%smat,nbast,lupri,luerr)
+          if (wconf%debug_level >= 1) then
+             write (luerr,*) ''
+             write (Luerr,*) '*** Initial occupied MO coefficients after orthogonalisation'
+             call lts_print(occmos,luerr,1)
+          endif
+       else
+          if (wconf%orthonormalise) then
+             call wannier_orthogonalisation_full(mos,wconf,aoint%smat,nbast,lupri,luerr)
+             if (wconf%debug_level >= 1) then
+                write (luerr,*) ''
+                write (Luerr,*) '*** Initial MO coefficients after orthogonalisation'
+                call lts_print(mos,luerr,1)
+             endif
+          else
+             write(lupri,*) 'WARNING: initial Wannier orbitals NOT orthonormalised!'
+          endif
+       endif
+    endif
+
+    if (wconf%debug_level >= 0) then
+       ! save initial mos
+       call lts_init(saved_mos, mos%periodicdims, mos%cutoffs, mos%nrow, mos%ncol, mos%redundant)
+       call wtest_copy_lmatrixp(mos,saved_mos)
+    endif
+
+       
    ! Allocation and initial calculation of the density matrix
    ! NB: the density matrix is expanded on twice as many lattice cells
    ! as the MO coefficients 
     dens = w_init_dens(mos, wconf%blat, wconf%no_redundant)
-
+    
     if (wconf%dens_start) then
-       write(luerr,*) 'Molecular density'
-       call mat_print(dens_mol,1,dens_mol%nrow,1,dens_mol%ncol,luerr)
-     !  call lts_zero(dens)
-     !  dens_pt => lts_get(dens,0)
-     !  dens_pt%elms(:) = dens_mol%elms(:)
+       !write(luerr,*) 'Molecular density'
+       !call mat_print(dens_mol,1,dens_mol%nrow,1,dens_mol%ncol,luerr)
+       dens_tmp = w_init_dens(mos, wconf%blat, wconf%no_redundant)
+       call lts_zero(dens_tmp)
+       dens_pt => lts_get(dens_tmp,0)
+       dens_pt%elms(:) = dens_mol%elms(:)
+       !write(luerr,*) 'Molecular density in lattice storage'
+       !call lts_print(dens_tmp,luerr,1)
+       !write(lupri,*) ''
+       !write(lupri,*) ' --- Mulliken Charges for the molecular density'
+       !elr = w_calc_mulliken(dens_tmp,aoint%smat,daltoninp%molecule,wconf,lsset,lupri,luerr)
+       call lts_free(dens_tmp)
     endif
     
     if (wconf%scf_shuklaAO) then
        call w_calc_dens(occmos, wconf%blat, wconf%no_redundant, dens, nocc)
-       if (wconf%debug) then
+       !write(luerr,*) 'Periodic density in lattice storage'
+       !call lts_print(dens,luerr,1)
+       !write(lupri,*) ''
+       !write(lupri,*) ' --- Mulliken Charges for the (Lowdin orthogonalised) starting guess density'
+       !elr = w_calc_mulliken(dens,aoint%smat,daltoninp%molecule,wconf,lsset,lupri,luerr)
+       !write(lupri,*) elr
+       
+       if (wconf%debug_level >= 0) then
           write (luerr,*) ''
           write (luerr,*) 'Test hermiticity of the density matrix'
           call wtest_redundant(dens,luerr)
@@ -255,7 +308,7 @@ contains
        endif
     else
        call w_calc_dens(mos, wconf%blat, wconf%no_redundant, dens, nocc)
-       if (wconf%debug) then
+       if (wconf%debug_level >= 0) then
           write (luerr,*) ''
           write (luerr,*) 'Test hermiticity of the density matrix'
           call wtest_redundant(dens,luerr)
@@ -263,10 +316,10 @@ contains
        endif
     endif
 
-    if (wconf%debug_level > 5) then
+    if (wconf%debug_level >= 2) then
        write (luerr,*) ''
        write (luerr,*) '***Initial density matrix'
-       call lts_print(dens,luerr)
+       call lts_print(dens,luerr,1)
     endif
     
     if (wconf%dump_dens > 0) then
@@ -274,7 +327,11 @@ contains
        write (lupri,*) 'Maxiter set to 1 in agreement with dump dens option'
        wconf%maxiter=1
     endif
-    
+
+
+    !-------------------
+    ! SCF Loop
+    !-------------------
     if (wconf%scf_shuklaAO) then
        call wannier_scf_loop(occmos, fockmat, dens, nbast, nocc, aoint, tmat, zmat, fmmt, &
             & daltoninp%molecule, lsset, wconf, timings, &
@@ -284,6 +341,7 @@ contains
        else
           !Build the new set of virtual orbitals as the orthonormal complement
           !of the occupied orbitals
+          write(lupri,*) 'Construction of the complementary virtual space'
           call projectout_occspace(occMOs,mos,dens,aoint%smat,wconf,lupri,luerr)
        endif
        call lts_free(occMOs)
@@ -292,22 +350,46 @@ contains
             & daltoninp%molecule, lsset, wconf, timings, &
             & fockmat_cutoff, lupri, luerr)
     endif
-    
-    if (wconf%debug) then
+
+
+    !-------------------
+    ! Post processing
+    !-------------------
+
+    if (wconf%compute_bandstructure) then
+       call scf_compute_bandstructure(fockmat, mos, aoint%smat, wconf, lupri, luerr)
+    endif
+
+    if (wconf%debug_level >= 0) then
        ! check if the matrix connecting initial and final mos is unitary
-       ! and deallocate saved_mos
        call wtest_connection_between_mos(mos, aoint%smat, saved_mos, lupri, luerr)
        call lts_free(saved_mos)
     endif
    
     if (wconf%localization) then
       write (lupri,*) '*** Localisation'
+      if (wconf%debug_level > 0) then
+         write (luerr,*) ''
+         write (luerr,*) '*** MO coefficients before localisation'
+         call lts_print(mos,luerr,1)
+         ! save mos before localisation
+         call lts_init(saved_mos, mos%periodicdims, mos%cutoffs, mos%nrow, mos%ncol, mos%redundant)
+         call wtest_copy_lmatrixp(mos,saved_mos)
+      endif
       call w_localisation(mos, nbast, nocc, daltoninp, wconf, lsset, &
            &orbloc_info, timings, lupri, luerr)
-      if (wconf%debug) then
+      if (wconf%debug_level > 0) then
          write (luerr,*) ''
          write (luerr,*) '*** MO coefficients after localisation'
-         call lts_print(mos,luerr)
+         call lts_print(mos,luerr,1)
+         ! check if the matrix connecting mos before and after localisation is unitary
+         call wtest_connection_between_mos(mos, aoint%smat, saved_mos, lupri, luerr)
+         ! print difference between mos before and after localisation
+         call lts_axpy(-1.0e0_realk,mos,saved_mos)
+         write (luerr,*) ''
+         write (luerr,*) '*** Difference MO coefficients, before-after localisation'
+         call lts_print(saved_mos,luerr,1)
+         call lts_free(saved_mos)
       endif
       write (lupri,*) '*** End localisation'
    endif
@@ -390,7 +472,7 @@ contains
     logical         :: iterate, need_orthpot
     type(llmatrixp) :: orthpot
     integer         :: i, maxiter
-    real(realk)     :: EHF, EHFold, EP, L, Lold, threshHF, killthr, maxODF
+    real(realk)     :: EHF, EHFold, EP, L, Lold, threshHF, killthr, maxODF, elr
     
     maxiter=wconf%maxiter
     threshHF=wconf%scfthresh
@@ -414,10 +496,10 @@ contains
     call w_calc_fockmat( refcell, dens, lsset, aoint, fmmt, wconf, &
          & timings, fockmat, zmat, lupri, luerr)
     
-    if (wconf%debug_level > 5) then
+    if (wconf%debug_level >= 5) then
        write (luerr,*) ''
        write (luerr,*) '***Fock Matrix'
-       call lts_print(fockmat,luerr)
+       call lts_print(fockmat,luerr,1)
     endif
 
     ! compute orth pot
@@ -425,10 +507,10 @@ contains
        call timings_start(timings, 'SCFLOOP orthpot')
        call w_calc_orthpot(mos, wconf, orthpot, aoint%smat, lupri, luerr)
        call timings_stop(timings, 'SCFLOOP orthpot')
-       if (wconf%debug_level > 5) then
+       if (wconf%debug_level >= 5) then
           write (luerr,*) ''
           write (luerr,*) '***OrthPot Matrix'
-          call lts_print(orthpot,luerr)
+          call lts_print(orthpot,luerr,1)
        endif
     endif
 
@@ -437,14 +519,15 @@ contains
     Lold=0.0e0_realk
     iterate = .true.
 
-    EHFold=wannier_HF_energy(dens, fockmat, tmat, zmat, aoint%enn, aoint%oneptoper, wconf, lupri, luerr)
+    EHFold=wannier_HF_energy(dens, fockmat, aoint%smat,tmat, zmat, aoint%enn, aoint%oneptoper,&
+         wconf, refcell, lupri, luerr)
     write (lupri,*) 'HF energy E0                    ', EHFold
     write (lupri,*) ''
     write (*,*) ''
     write (*,'(A,F16.10)') 'PBC-HF energy E0                    ', EHFold
-    write (*,*) '   *********************************************************************************'
-    write (*,*) '    it        E(SCF-PBC)           dE(SCF)          Max off-diag Fock elmt'
-    write (*,*) '   *********************************************************************************'
+    write (*,*) '   *****************************************************************************************'
+    write (*,*) '    it        E(SCF-PBC)           dE(SCF)          RMS off-diag Fock elmt'
+    write (*,*) '   *****************************************************************************************'
     scfloop: do while (iterate .and. (i <= maxiter))
 
        write (lupri,*) ''
@@ -459,10 +542,10 @@ contains
        write (luerr,*) '****************************************************************************'
        write (luerr,*) ''
        
-       if (wconf%debug_level > 5) then
+       if (wconf%debug_level >= 2 ) then
           write (luerr,*) ''
           write (luerr,*) '***Density Matrix',i
-          call lts_print(dens,luerr)
+          call lts_print(dens,luerr,1)
        endif
 
        if (wconf%unitary_scf) then
@@ -479,14 +562,14 @@ contains
           ! Shukla's algorithm in MO space with P_0 only on the occupied
           call scf_shuklaMO(fockmat, mos, dens, aoint%smat, wconf, &
                &  nocc, lupri, luerr)
-       else
+       else if (wconf%scf_original) then
           ! add the orth. pot. to the Fock matrix and diagonalise it
           call diag_f_to_get_cmo(fockmat, aoint%smat, orthpot, &
             & wconf%orthpot_strength, mos, timings, wconf, nocc, lupri, luerr)
        endif
 
        ! test orthonormality of the Wannier orbitals
-       if (wconf%debug) then
+       if (wconf%debug_level >= 0) then
           if (i<=5) then
              killthr=1.0e-3_realk
              call wtest_orthonormality_wspace(mos,aoint%smat,nbast,wconf,lupri,luerr,killthr)
@@ -500,82 +583,55 @@ contains
        ! compute new density
        if (.not.(wconf%scf_shuklaMO)) then
           call w_calc_dens(mos, wconf%blat, wconf%no_redundant, dens, nocc)
-          if (wconf%debug) then
+          if (wconf%debug_level >= 0 ) then
              call wtest_density(dens, aoint%smat, mos, wconf, nocc, lupri, luerr)
           endif
        endif
 
+       !mulliken population analysis
+       !elr = w_calc_mulliken(dens,aoint%smat,refcell,wconf,lsset,lupri,luerr)
+       
        ! compute new Fock matrix
        call w_calc_fockmat( refcell, dens, lsset, aoint, fmmt, wconf, &
             & timings, fockmat, zmat, lupri, luerr)
-       call wtest_fockblockdiag(fockmat,mos,wconf,nocc,lupri,luerr)
+       if (wconf%debug_level >= 0 ) then
+          call wtest_fockblockdiag(fockmat,mos,maxODF,wconf,nocc,lupri,luerr)
+       endif
        
        ! compute new orth pot
        if (need_orthpot) then
           call timings_start(timings, 'SCFLOOP orthpot')
           call w_calc_orthpot(mos, wconf, orthpot, aoint%smat, lupri, luerr)
           call timings_stop(timings, 'SCFLOOP orthpot')
-          if (wconf%debug) then
+          if (wconf%debug_level>=0) then
              call wtest_orthogonalising_potential(orthpot,aoint%smat,mos,nbast,wconf,lupri,luerr)
           endif
        endif
 
        ! compute energy, test convergence, print
-       EHF=wannier_HF_energy(dens, fockmat, tmat, zmat, aoint%enn, aoint%oneptoper, wconf, lupri, luerr)
-       maxODF=w_get_maxODF(wconf%blat,fockmat,mos)
-       if (wconf%unitary_scf.or.wconf%scf_kspace.or.wconf%scf_shuklaMO) then
-          write (lupri,*) 'HF energy                     ', EHF,'  Change in EHF',EHF-EHFold
-          write (lupri,*) ''
-          write (lupri,*) 'Max off-diagonal Fock matrix element',maxODF
-          write (*,'(3X,I3,3X,F16.10,2X,F16.10,7X,E12.3)') i,EHF,EHF-EHFold,maxODF
-          if (abs(EHF-EHFold)<=threshHF) then
-             iterate = .false.
-             write (lupri,*) ''
-             write (lupri,*) 'Wannier SCF Converged'
-             write (lupri,*) 'Final PBC-HF energy', EHF
-             write (*,*) 'Wannier SCF Converged !!!'
-             write (*,*) 'Final PBC-HF energy', EHF
-             write (*,*) ''
-          endif
-          EHFold=EHF
-       else
+       EHF=wannier_HF_energy(dens, fockmat, aoint%smat, tmat, zmat, aoint%enn, aoint%oneptoper, &
+            wconf, refcell, lupri, luerr)
+       !if (wconf%unitary_scf.or.wconf%scf_kspace.or.wconf%scf_shuklaMO) then
+       !   maxODF=w_get_maxODF(wconf%blat,fockmat,mos)
+       !endif
+       if (need_orthpot) then
           EP=wannier_P_energy(orthpot, mos, wconf, lupri, luerr)
-          L=EHF+EP
-          write (lupri,*) 'Lagrangian                    ', L,'  Change in L  ',L-Lold
-          write (lupri,*) 'HF energy                     ', EHF,'  Change in EHF',EHF-EHFold
-          write (lupri,*) ''
-          write (lupri,*) 'Max off-diagonal Fock matrix element',maxODF
-          write (*,'(3X,I3,3X,F16.10,2X,F16.10,7X,E12.3)') i,EHF,EHF-EHFold,maxODF
-          if (abs(L-Lold)<=threshHF) then
-             iterate = .false.
-             write (lupri,*) ''
-             write (lupri,*) 'Wannier SCF Converged'
-             write (lupri,*) 'Final HF energy', EHF,'  Final Lagrangian',L,'  Final orthpot contribution',EP
-             if (abs(EHF- EHFold)<=threshHF) then
-                write(lupri,*) 'HF energy converged'
-                write (*,*) 'Wannier SCF Converged !!!'
-                write (*,*) 'Final PBC-HF energy', EHF
-                write (*,*) ''
-             else
-                write(lupri,*) 'WARNING: HF energy not converged!'
-             endif
-             if (abs(L- Lold)<=threshHF) then
-                write(lupri,*) 'Lagrangian converged'
-             else
-                write(lupri,*) 'WARNING: Lagrangian not converged!'
-             endif
-          endif
-          Lold=L
-          EHFold=EHF
        endif
+       
+       call wannier_result(EHF,EHFold,L,Lold,maxODF,EP,i,iterate,wconf,lupri,luerr)
+       
        i=i+1
 
        ! test final Wannier orbitals and density matrix
-       if (.not.iterate .or. i>maxiter) then
-          if (need_orthpot) call wtest_orthogonalising_potential(orthpot,aoint%smat,mos,nbast,wconf,lupri,luerr)
-          call wtest_orthonormality_wspace(mos,aoint%smat,nbast,wconf,lupri,luerr,1.0e-5_realk)
-          !call wannier_test_mos(mos,aoint%smat,luerr)
-          call wtest_density(dens, aoint%smat, mos, wconf, nocc, lupri, luerr)
+       if (wconf%debug_level >= 0 ) then
+          if (.not.iterate .or. i>maxiter) then
+             if (need_orthpot) then
+                call wtest_orthogonalising_potential(orthpot,aoint%smat,mos,nbast,wconf,lupri,luerr)
+             endif
+             call wtest_orthonormality_wspace(mos,aoint%smat,nbast,wconf,lupri,luerr,1.0e-5_realk)
+             !call wannier_test_mos(mos,aoint%smat,luerr)
+             call wtest_density(dens, aoint%smat, mos, wconf, nocc, lupri, luerr)
+          endif
        endif
 
     enddo scfloop
@@ -588,31 +644,160 @@ contains
     if (need_orthpot) call lts_free(orthpot)
     
   end subroutine wannier_scf_loop
+
+
+  !> @brief
   
-  
+  subroutine wannier_result(EHF,EHFold,L,Lold,maxODF,EP,i,iterate,wconf,lupri,luerr)
+
+    real(realk), intent(inout)       :: EHF,EHFold,L,Lold,maxODF,EP
+    logical,intent(inout)            :: iterate
+    type(wannier_config), intent(in) :: wconf
+    integer, intent(in)              :: i, lupri, luerr
+
+    real(realk) :: threshHF
+    
+    threshHF=wconf%scfthresh
+
+    !Write the energy and energy changes
+    write (lupri,*)    'HF energy                     ', EHF,'  Change in EHF',EHF-EHFold
+    if (wconf%scf_shuklaAO) then
+       L=EHF+EP
+       write (lupri,*) 'Lagrangian                    ', L,  '  Change in L  ',L-Lold
+    endif
+    if (wconf%unitary_scf.or.wconf%scf_kspace.or.wconf%scf_shuklaMO) then
+       write (lupri,*) ''
+       write (lupri,*) 'Max off-diagonal Fock matrix element',maxODF
+       write (*,'(3X,I3,3X,F16.10,2X,F16.10,7X,E12.3)') i,EHF,EHF-EHFold,maxODF
+    else
+       write (*,'(3X,I3,3X,F16.10,2X,F16.10,7X,A)') i,EHF,EHF-EHFold,'    -- ' 
+    endif
+
+    !Test for convergence
+    if (wconf%unitary_scf.or.wconf%scf_kspace.or.wconf%scf_shuklaMO) then
+       if (abs(EHF-EHFold)<=threshHF) then
+          iterate = .false.
+          write (lupri,*) ''
+          write (lupri,*) 'Wannier SCF Converged'
+          write (lupri,*) 'Final PBC-HF energy', EHF
+          
+          write (*,*) 'Wannier SCF Converged !!!'
+          write (*,*) 'Final PBC-HF energy', EHF
+          write (*,*) ''
+       endif
+       EHFold=EHF
+    else 
+       if (abs(L-Lold)<=threshHF) then
+          iterate = .false.
+          write (lupri,*) ''
+          write (lupri,*) 'Wannier SCF Converged'
+          write (lupri,*) 'Final PBC-HF energy', EHF
+          write (lupri,*) 'Final Lagrangian   ',L
+          write (lupri,*) 'Final orthpot contribution',EP
+          
+          write (*,*) 'Wannier SCF Converged !!!'
+          write (*,*) 'Final PBC-HF energy', EHF
+          write (*,*) ''
+       endif
+       
+       Lold=L
+       EHFold=EHF
+    endif
+    
+  end subroutine wannier_result
+
   !> @brief Initiate storage for the density matrix
   !> @param mos lmatrixp type. Not directly relevant, but contains all info 
   !> that is needed to set up the dens matrix.
   !> @param blat Definition of bravais lattice
+  !> @param redundancy If true, the density matrix is computed for all lattice cell indices
+  !> Otherwise only the non-redundant part is computed 
   !> @author Karl Roald Leikanger
-  function w_init_dens(mos, blat,debug) result(dens)
+  function w_init_dens(mos, blat, redundancy) result(dens)
     type(lmatrixp), intent(in) :: mos
     type(bravais_lattice), intent(in) :: blat
     type(lmatrixp) :: dens
-    logical :: debug
+    logical :: redundancy
 
     type(lattice_domains_type) :: dom
     integer :: i, indx
 
-    call lts_init(dens, blat%dims, 2*mos%cutoffs, mos%nrow, mos%nrow, redundant=debug)
+    call lts_init(dens, blat%dims, 2*mos%cutoffs, mos%nrow, mos%nrow, redundant=redundancy)
     call ltdom_init(dom, blat%dims, 2*maxval(mos%cutoffs))
 
-    call ltdom_getdomain(dom, 2*mos%cutoffs, [0, 0, 0], debug)
+    call ltdom_getdomain(dom, 2*mos%cutoffs, [0, 0, 0], redundancy)
     do i = 1, dom%nelms; indx = dom%indcs(i)
        call lts_mat_init(dens, indx)
     enddo
     call ltdom_free(dom)
   end function w_init_dens
+
+  !> @brief Initiate and load MO coefficients as a lmatrixp - type,
+  !> from Crystal14 wannier functions stored to disk.
+  !> @author Audun Skau Hansen
+  !> @date September 2016
+  !> @param blat Definition of the Bravais lattice
+  !> @param nbast Nb of atomic basis functions per cell
+  !> @param nlayers MO cutoffs
+  !> @param lupri Default print-unit for output
+  !> @return MO matrix on the lattice (lmatrixp type)
+  function w_load_cmat_crystal(blat, nbast, nlayers, lupri)
+    implicit none
+    type(lmatrixp) :: w_load_cmat_crystal
+    type(bravais_lattice), intent(in) :: blat
+    integer, intent(in) :: nbast, nlayers, lupri
+
+    type(lattice_domains_type) :: dom
+    integer :: i, j, indx
+    type(matrix), pointer :: mat_pt
+
+    integer :: b, nlines, nblocks, coor(3), nrows, ncols
+
+    logical :: file_present
+
+    inquire(file="crystal_output.txt", exist=file_present)
+    if (file_present) then
+
+       call lts_init(w_load_cmat_crystal, blat%dims, [nlayers, nlayers, nlayers], &
+                   & nbast, nbast, .true.)
+       call ltdom_init(dom, blat%dims, nlayers)
+
+       !read data from file "crystal_output.txt"  
+       open(unit=100, file="crystal_output.txt", status = "old", action = "read")
+       read(100,*) nblocks
+       if (nblocks > (2*nlayers+1)) then
+          call lsquit('w_load_cmat_crystal: nlayers is too small to read crystal_output.txt',-1)
+       endif
+       read(100,*) nlines
+       do b=1,nblocks
+          read(100,*) coor(1)
+          read(100,*) coor(2)
+          read(100,*) coor(3)
+          read(100,*) nrows
+          read(100,*) ncols
+          if (nrows>nbast .or. ncols>nbast) then
+             call lsquit('w_load_cmat_crystal: dimension mismatch',-1)
+          endif
+          indx = -wu_coortoindx(coor)
+          mat_pt => lts_get(w_load_cmat_crystal, indx)
+          if (.not.associated(mat_pt)) then
+             call lts_mat_init(w_load_cmat_crystal, indx)
+             mat_pt => lts_get(w_load_cmat_crystal, indx)
+          endif
+          do i=1,nrows
+             read(100,*) (mat_pt%elms(nrows*j+i), j=0,ncols-1)
+          enddo
+       enddo
+
+       call ltdom_free(dom)
+
+    else
+
+       call lsquit('File ''crystal_output.txt'' not found',-1)
+
+    endif
+
+  end function w_load_cmat_crystal
 
 
 
@@ -636,10 +821,12 @@ contains
     type(bravais_lattice), intent(in) :: blat
 
     type(lattice_domains_type) :: dom
-    integer :: i, j, layer, indx
+    integer :: i, j, layer, indx, cutoffs(3)
     type(matrix), pointer :: mat_pt
 
-    call lts_init(w_init_cmat, blat%dims, [nlayers, nlayers, nlayers], &
+    cutoffs = [nlayers, nlayers, nlayers]
+    
+    call lts_init(w_init_cmat, blat%dims, cutoffs, &
          & nbast, nbast, .true.)
     call ltdom_init(dom, blat%dims, nlayers)
 
@@ -726,14 +913,14 @@ contains
     call lts_tofull(Orthmat,fullOrthmat,fockmat%cutoffs/2)
     call timings_stop(timings, 'SCFLOOP - pot S F to full')
    
-    if (wconf%debug_level > 5) then
+    if (wconf%debug_level >= 0 ) then
        call wtest_tofrom_full(fockmat,ndim,luerr)
        call wtest_tofrom_full(smat,ndim,luerr)
        call wtest_tofrom_full_pot(orthmat,ndim,luerr)
        call sanity_check_f(fullfockmat,fullSmat,fullOrthmat,luerr)
     endif
  
-    if (wconf%debug_level > 10) then
+    if (wconf%debug_level >= 10) then
        write (luerr,*) ''
        write (luerr,*) 'LTS Fock matrix'
        call lts_print(fockmat,luerr)
@@ -759,7 +946,7 @@ contains
     call mat_daxpy(orth_strength, fullOrthmat, fullFockmat)
     call mat_free(fullOrthmat) ! not needed anymore
 
-    if (wconf%debug_level > 10) then
+    if (wconf%debug_level >= 10) then
        write (luerr,*) ''
        write (luerr,*) 'Sum of the Fock matrix and', orth_strength, ' the orth. pot.'
        call mat_print(fullFockmat,1,fullfockmat%nrow,1,fullfockmat%ncol,luerr)
@@ -774,7 +961,7 @@ contains
     call timings_stop(timings, 'SCFLOOP - Diag F')
 
     ! Test solution
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        thr_fullsol=1.0e-14_realk*orth_strength
        norb=nbast
        call wtest_fullsol(FullFockmat,FullSmat,FullCMO,eival,norb,lupri,luerr,thr_fullsol)
@@ -794,7 +981,7 @@ contains
             & enough, increase it',-1)
     endif
 
-    if (wconf%debug) then
+    if (wconf%debug_level >= 0) then
        call wtest_fock(wconf,fockmat,cmo,smat,orthmat,orth_strength,lupri,luerr,eival)
     endif
 
@@ -984,5 +1171,259 @@ contains
     call ltdom_free(dom)
     
   end subroutine extract_occmo
-  
+
+  !> @brief Extract the virtual MO coefficients
+  !> @author T.B. Pedersen
+  !> @date 2016
+  !> @param mos All MO coefficients in lattice storage
+  !> @param virtmos Virtual MO coefficients in lattice storage
+  !> @param wconf Wannier configuration
+  !> @param lupri Default print-unit for output
+  !> @param luerr Default print-unit for termination
+  subroutine extract_virtmo(mos,virtmos,wconf,lupri,luerr)
+
+    type(lmatrixp), intent(inout)       :: mos, virtmos
+    type(wannier_config), intent(inout) :: wconf
+    integer,intent(in)                  :: lupri,luerr
+
+    type(lattice_domains_type) :: dom
+    integer                    :: l, indx_l
+    type(matrix),pointer       :: virt_pt,mo_pt
+
+    !Initailization of the domain d0
+    call ltdom_init(dom, wconf%blat%dims, maxval(mos%cutoffs))
+    call ltdom_getdomain(dom, mos%cutoffs, incl_redundant=.true.)
+
+    loopl: do l = 1, dom%nelms
+       indx_l = dom%indcs(l)
+       mo_pt => lts_get(mos,-indx_l)
+       if (associated(mo_pt)) then
+          call lts_mat_init(virtmos,-indx_l)
+          virt_pt => lts_get(virtmos,-indx_l)
+          call mat_section(mo_pt,1,mos%nrow,mos%ncol-virtmos%ncol+1,mos%ncol,virt_pt)
+       endif
+    enddo loopl
+
+    !Free domain
+    call ltdom_free(dom)
+
+  end subroutine extract_virtmo
+
+  subroutine wannier_orthogonalisation_full(mos,wconf,smat, nbast, lupri, luerr)
+
+    type(lmatrixp), intent(inout)       :: mos, smat
+    type(wannier_config), intent(inout) :: wconf
+    integer,intent(in)                  :: nbast, lupri, luerr
+
+    type(lmatrixp) :: occmos,dens
+
+    call lts_init(occmos, wconf%blat%dims, mos%cutoffs, nbast, wconf%nocc, &
+         & .true., .false.)  
+    call extract_occmo(mos,occmos,wconf,lupri,luerr)
+    call wannier_orthogonalisation(occmos,wconf,smat,nbast,lupri,luerr)
+    if (mos%ncol == occMOs%ncol) then
+       call lts_swap_pointers(mos, occMOs)
+    else
+       !Build the new set of virtual orbitals as the orthonormal complement
+       !of the occupied orbitals
+       dens = w_init_dens(mos, wconf%blat, wconf%no_redundant)
+       call w_calc_dens(occmos, wconf%blat, wconf%no_redundant, dens, wconf%nocc)
+       call projectout_occspace(occMOs,mos,dens,smat,wconf,lupri,luerr)
+       call lts_free(dens)
+    endif
+    call lts_free(occMOs)
+    
+  end subroutine wannier_orthogonalisation_full
+
+  subroutine wannier_crystal_tests(crystal_mos,smat,tmat,wconf,daltoninp,lsset,orbloc_info,timings,lupri,luerr)
+
+     type(lmatrixp), intent(inout)       :: crystal_mos, smat, tmat
+     type(wannier_config), intent(inout) :: wconf
+     type(daltoninput), intent(inout)    :: daltoninp
+     type(lssetting), intent(inout)      :: lsset
+     type(RedSpaceItem), intent(inout)   :: orbloc_info
+     type(timings_type), intent(inout)   :: timings
+     integer, intent(in)                 :: lupri, luerr
+
+     integer :: nbas, norb, nocc, nvirt, i
+     real(realk) :: killthr, sm
+     real(realk), pointer :: mulliken_charge(:)
+     type(lmatrixp) :: mos, occmos, virtmos, dens
+     type(matrix) :: TMO
+
+     nbas=crystal_mos%nrow
+     norb=crystal_mos%ncol
+     nocc=wconf%nocc
+     nvirt=norb-nocc
+
+     write(luerr,*) ''
+     write(luerr,*) '*** OUTPUT FROM WANNIER_CRYSTAL_TESTS'
+     write(luerr,*) ''
+     write(luerr,*) 'nbas=   ',nbas
+     write(luerr,*) 'norb=   ',norb
+     write(luerr,*) 'nocc=   ',nocc
+     write(luerr,*) 'nvirt=  ',nvirt
+     write(luerr,*) 'cutoffs=',crystal_mos%cutoffs
+
+     ! copy all orbitals
+     call lts_init(mos, wconf%blat%dims, crystal_mos%cutoffs, nbas, nbas, &
+                 & .true., .false.)
+     call wtest_copy_lmatrixp(crystal_mos,mos)
+
+     ! get occupied
+     write(luerr,*) ''
+     write(luerr,*) '*** Occupied MO coefficients read from Crystal'
+     call lts_init(occmos, wconf%blat%dims, mos%cutoffs, nbas, nocc, &
+                 & .true., .false.)
+     call extract_occmo(mos,occmos,wconf,lupri,luerr)
+     call lts_print(occmos,luerr)
+
+     ! get virtual
+     write(luerr,*) ''
+     write(luerr,*) '*** Virtual MO coefficients read from Crystal'
+     call lts_init(virtmos, wconf%blat%dims, mos%cutoffs, nbas, nvirt, &
+                 & .true., .false.)
+     call extract_virtmo(mos,virtmos,wconf,lupri,luerr)
+     call lts_print(virtmos,luerr)
+
+     ! test orthonormality
+     write(luerr,*) ''
+     write(luerr,*) '*** Testing orthonormality of MOs from Crystal'
+     killthr=1.0e-3_realk
+     call wtest_orthonormality_wspace(mos,smat,nbas,wconf,lupri,luerr,killthr)
+
+     ! get kinetic energy by tracing kinetic energy matrix
+     write(luerr,*) ''
+     write(luerr,*) '*** Kinetic energy matrix directly from occupied Crystal MOs'
+     call mat_init(TMO,nocc,nocc)
+     call w_calc_fock_mo(wconf%blat, tmat, occmos, TMO)
+     call mat_print(TMO,1,nocc,1,nocc,luerr)
+     write(luerr,*) ''
+     write(luerr,*) '*** Kinetic energy directly from occupied Crystal MOs'
+     write(luerr,*) 'Ekin=',2.0e0_realk*mat_tr(TMO)
+     call mat_free(TMO)
+
+     ! testing density from Crystal MOs
+     write(luerr,*) ''
+     write(luerr,*) '*** Testing density matrix directly from occupied Crystal MOs'
+     dens=w_init_dens(occmos, wconf%blat, wconf%no_redundant)
+     call w_calc_dens(occmos, wconf%blat, wconf%no_redundant, dens, nocc)
+     call wtest_density(dens, smat, mos, wconf, nocc, lupri, luerr, dontstop=.true.)
+
+     ! get Mulliken charges from Crystal MOs
+     write(luerr,*) ''
+     write(luerr,*) '*** Mulliken charges directly from occupied Crystal MOs'
+     call mem_alloc(mulliken_charge, daltoninp%molecule%natoms)
+     call w_calc_mulliken_charge(mulliken_charge, dens, smat, daltoninp%molecule, wconf, lupri, luerr)
+     sm=0.0e0_realk
+     do i=1,daltoninp%molecule%natoms
+        sm=sm+mulliken_charge(i)
+        write(luerr,*) 'Atom ',daltoninp%molecule%atom(i)%name,' Charge: ',mulliken_charge(i)
+     enddo
+     write(luerr,*) 'Total charge: ',sm
+     if (abs(sm).gt.1.0e-6_realk) then
+        call lsquit('Sum of Mulliken charges != 0',luerr)
+     endif
+     call mem_dealloc(mulliken_charge)
+     call lts_free(dens)
+
+     ! orthonormalise occupied MOs from Crystal
+     write(luerr,*) ''
+     write(luerr,*) '*** Orthonormalized occupied Crystal MOs'
+     call wannier_orthogonalisation(occmos,wconf,smat,nbas,lupri,luerr)
+     call lts_print(occmos,luerr)
+
+     ! orthonormalise virtual MOs from Crystal
+     write(luerr,*) ''
+     write(luerr,*) '*** Orthonormalized virtual Crystal MOs'
+     call wannier_orthogonalisation(virtmos,wconf,smat,nbas,lupri,luerr)
+     call lts_print(virtmos,luerr)
+
+     ! get kinetic energy by tracing kinetic energy matrix
+     write(luerr,*) ''
+     write(luerr,*) '*** Kinetic energy matrix from orthonormalized Crystal MOs'
+     call mat_init(TMO,nocc,nocc)
+     call w_calc_fock_mo(wconf%blat, tmat, occmos, TMO)
+     call mat_print(TMO,1,nocc,1,nocc,luerr)
+     write(luerr,*) ''
+     write(luerr,*) '*** Kinetic energy from orthonormalized occupied Crystal MOs'
+     write(luerr,*) 'Ekin=',2.0e0_realk*mat_tr(TMO)
+     call mat_free(TMO)
+
+     ! testing density from orthonormalized Crystal MOs
+     write(luerr,*) ''
+     write(luerr,*) '*** Testing density matrix from orthonormalized occupied Crystal MOs'
+     dens=w_init_dens(occmos, wconf%blat, wconf%no_redundant)
+     call w_calc_dens(occmos, wconf%blat, wconf%no_redundant, dens, nocc)
+     call wtest_density(dens, smat, mos, wconf, nocc, lupri, luerr, dontstop=.true.)
+
+     ! get Mulliken charges from orthonormalized Crystal MOs
+     write(luerr,*) ''
+     write(luerr,*) '*** Mulliken charges from orthonormalized occupied Crystal MOs'
+     call mem_alloc(mulliken_charge, daltoninp%molecule%natoms)
+     call w_calc_mulliken_charge(mulliken_charge, dens, smat, daltoninp%molecule, wconf, lupri, luerr)
+     sm=0.0e0_realk
+     do i=1,daltoninp%molecule%natoms
+        sm=sm+mulliken_charge(i)
+        write(luerr,*) 'Atom ',daltoninp%molecule%atom(i)%name,' Charge: ',mulliken_charge(i)
+     enddo
+     write(luerr,*) 'Total charge: ',sm
+     if (abs(sm).gt.1.0e-9_realk) then
+        call lsquit('Sum of Mulliken charges != 0',luerr)
+     endif
+     call mem_dealloc(mulliken_charge)
+     call lts_free(dens)
+
+     ! put orthonormalized occupied and virtuals back into mos
+     call insert_occ_and_virt_mos(occmos,virtmos,mos)
+
+     ! test orthonormality
+     write(luerr,*) ''
+     write(luerr,*) '*** Testing orthonormality of orthonormalized MOs from Crystal'
+     killthr=1.0e-6_realk
+     call wtest_orthonormality_wspace(mos,smat,nbas,wconf,lupri,luerr,killthr)
+
+     ! localize the orthonormalized Crystal orbitals
+     write(luerr,*) ''
+     write(luerr,*) '*** Localisation of orthonormalized Crystal MOs'
+     call w_localisation(mos, nbas, nocc, daltoninp, wconf, lsset, &
+                        &orbloc_info, timings, lupri, luerr)
+
+     call lts_free(virtmos)
+     call lts_free(occmos)
+     call lts_free(mos)
+
+     write(luerr,*) ''
+     write(luerr,*) '*** END OF OUTPUT FROM WANNIER_CRYSTAL_TESTS'
+     write(luerr,*) ''
+
+  end subroutine wannier_crystal_tests
+
+  subroutine insert_occ_and_virt_mos(occmos,virtmos,mos)
+
+     type(lmatrixp), intent(inout) :: occmos,virtmos, mos
+
+     integer :: nbas, norb, nocc
+     integer :: l, indx_l
+     type(lattice_domains_type) :: dom
+     type(matrix), pointer      :: occ_pt, virt_pt, full_pt
+
+     nbas=occmos%nrow
+     norb=mos%ncol
+     nocc=occmos%ncol
+
+     call ltdom_init(dom, occmos%periodicdims, maxval(occmos%cutoffs))
+     call ltdom_getdomain(dom, occmos%cutoffs, incl_redundant=.true.)
+     do l=1,dom%nelms
+       indx_l = dom%indcs(l)
+       occ_pt => lts_get(occmos, indx_l)
+       virt_pt => lts_get(virtmos, indx_l)
+       full_pt => lts_get(mos,indx_l)
+       call mat_insert_section(occ_pt,1,nbas,1,nocc,full_pt)
+       call mat_insert_section(virt_pt,1,nbas,nocc+1,norb,full_pt)
+    enddo
+    call ltdom_free(dom)
+
+  end subroutine insert_occ_and_virt_mos
+
 end module wannier_main

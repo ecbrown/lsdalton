@@ -30,7 +30,7 @@ use pcm_config, only: pcmtype
 #endif
 use precision
 #if defined(ENABLE_LS_OPENRSP)
-use ls_openrsp_wrapper, only: openrsp_cfg_t
+use ls_openrsp_wrapper, only: openrsp_input_t
 #endif
 
 private
@@ -146,7 +146,7 @@ type ConfigItem
 #endif
 #if defined(ENABLE_LS_OPENRSP)
    logical :: do_openrsp = .false.
-   type(openrsp_cfg_t) ls_openrsp_cfg
+   type(openrsp_input_t) ls_openrsp_input
 #endif
    !> do MPI testing of mpicopy_setting and mpicopy_screen
    logical              :: doTestMPIcopy

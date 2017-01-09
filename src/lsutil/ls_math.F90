@@ -52,16 +52,26 @@ ENDDO
 !#endif
 end subroutine ls_vdexp
 
-FUNCTION FACULT(LUPRI,N)
+FUNCTION FACULT(N,LUPRI)
 IMPLICIT NONE
+integer,intent(IN) :: N
+integer,optional   :: LUPRI
+real(realk)        :: FACULT
+!
 real(realk), PARAMETER :: D1=1E0_realk
-integer        :: N,I,LUPRI
-real(realk)    :: FACULT
+integer :: I,IUNIT
+
+IF (present(lupri)) THEN
+  IUNIT = LUPRI
+ELSE
+  IUNIT = 6
+ENDIF
+
 IF (N .LT. 0) THEN
-   WRITE (LUPRI,'(/,A,I10,/A)')&
+   WRITE (IUNIT,'(/,A,I10,/A)')&
    &         ' Argument less than zero in FACULT:',N,&
    &         ' Program cannot continue.'
-   CALL LSQUIT('Illegal argument in FACULT',lupri)
+   CALL LSQUIT('Illegal argument in FACULT',IUNIT)
 ELSE
    FACULT = D1
    DO I = 1, N
@@ -98,18 +108,24 @@ ELSE ! N > 0
 END IF
 END FUNCTION FACUL2
 
-FUNCTION BINOM(LUPRI,I,J)
+FUNCTION BINOM(I,J,LUPRI)
 real(realk), PARAMETER  :: D1=1E0_realk
-INTEGER :: I,J,LUPRI
+INTEGER,INTENT(IN) :: I,J
+INTEGER,optional  ::LUPRI
 real(realk)    :: BINOM
+!
+INTEGER :: IUNIT
+
+IUNIT = 6
+IF (present(LUPRI)) IUNIT = LUPRI
 
 IF (I .LT. J) THEN
-   WRITE (LUPRI,'(/,A,2I5,/A)')&
+   WRITE (IUNIT,'(/,A,2I5,/A)')&
    &         ' Second argument larger than first argument in BINOM:',&
    &         I,J,' Program cannot continue.'
-   CALL LSQUIT('Illegal arguments in BINOM',lupri)
+   CALL LSQUIT('Illegal arguments in BINOM',IUNIT)
 ELSE
-   BINOM = FACULT(LUPRI,I)/(FACULT(LUPRI,I-J)*FACULT(LUPRI,J))
+   BINOM = FACULT(I,IUNIT)/(FACULT(I-J,IUNIT)*FACULT(J,IUNIT))
 END IF
 END FUNCTION BINOM
 

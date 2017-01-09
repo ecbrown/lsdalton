@@ -1,6 +1,7 @@
 bname=$(basename "$0")
 bname=${bname/.bash/}
 ##########
+echo "running continuous/mb-herc-gcc48-b32-modcc-mpich.bash"
 source /opt/mpich-3.1.4-gnu-4.8/source.bash
 export DALTON_NUM_MPI_PROCS=3
 export OMP_NUM_THREADS=2

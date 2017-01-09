@@ -56,6 +56,11 @@ then
 else
    cdashdir=${pname/\/"$sname"/}
 fi
+echo "cdashdir " $cdashdir
+echo "host     " $host
+echo "buil     " $buil
+echo "testext  " $testext
+
 p=$cdashdir/$host/$buil$testext
 #check if info for host exists
 ret=0

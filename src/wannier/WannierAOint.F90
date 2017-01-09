@@ -106,10 +106,10 @@ contains
     
     if (debug_level > 5) then
        write(luerr,*) 'Kinetic matrix'
-       call lts_print(tmat,luerr)
+       call lts_print(tmat,luerr,1)
        
        write(luerr,*) 'Vne matrix'
-       call lts_print(zmat,luerr)
+       call lts_print(zmat,luerr,1)
     endif
        
     !Returns the sum of the Z and T matrix with the cutoffs set as the max of the two
@@ -141,7 +141,7 @@ contains
     type(timings_type), intent(inout) :: timings
     real(realk) :: enuc
 
-    real(realk) :: enuctmp
+    real(realk) :: enuctmp, transl(3)
     integer :: i, indx
     type(lattice_domains_type) :: dom
     type(moleculeinfo) :: moltmp
@@ -157,8 +157,9 @@ contains
     call ltdom_getdomain(dom, nfcutoffs, incl_redundant=.true.) !TODO incl_redundant?
     do i = 1, dom%nelms; indx = dom%indcs(i)
 
+       transl =  wu_indxtolatvec(blat, indx)
        call wcopy_atompositions(moltmp, refcell)
-       call wtranslate_molecule(moltmp, wu_indxtolatvec(blat, indx))
+       call wtranslate_molecule(moltmp,transl)
        call typedef_setmolecules(lsset, refcell, 1, moltmp, 3)
 
        if (indx == 0) then
@@ -233,10 +234,11 @@ contains
     type(timings_type), intent(inout) :: timings
     type(lmatrixp)                    :: zmat
     real(realk), intent(in)           :: screening_thr
-	 logical, intent(in)  :: no_redundant
+    logical, intent(in)               :: no_redundant
 
     type(lattice_domains_type) :: dom_F, dom_nf
     integer                    :: l, indxl, m ,indxM
+    real(realk)                :: transL(3), transM(3)
     type(matrix),pointer       :: zmat_0L
     type(matrix)               :: zmat_tmp, h1
     type(moleculeinfo)         :: molL, molM
@@ -266,12 +268,17 @@ contains
        call mat_zero(zmat_0L)
        !Translate cell L
        call wcopy_atompositions(molL, refcell)
-       call wtranslate_molecule(molL, wu_indxtolatvec(blat, indxL))
+       transL =  wu_indxtolatvec(blat, indxL)
+       call wtranslate_molecule(molL,transL)
 
        call mat_zero(zmat_tmp)
        loopm: do m = 1, dom_nf%nelms; indxM = dom_nf%indcs(m)
+          !debug
+          !if (abs(indxM) /= maxval(nfcutoffs)) cycle
+          !debug
           call wcopy_atompositions(molM, refcell)
-          call wtranslate_molecule(molM, wu_indxtolatvec(blat, indxM))
+          transM = wu_indxtolatvec(blat, indxM)
+          call wtranslate_molecule(molM, transM)
           call typedef_setmolecules(lsset, refcell, 1, molL, 2, molM, 3)
           call II_get_nucel_mat(lupri, luerr, lsset, H1)
           call mat_daxpy(1._realk, H1, zmat_tmp)
@@ -309,7 +316,7 @@ contains
     type(lmatrixp) :: zmat
     real(realk), intent(in) :: screening_thr
 
-    real(realk) :: maxelm_layer, maxelm
+    real(realk) :: maxelm_layer, maxelm, trans1(3), trans2(3)
     integer :: i, j, indx1, indx2, layer, newcutoffs(3), coor(3)
     integer, pointer :: gabtmp
     type(lattice_domains_type) :: dom1, dom2
@@ -329,7 +336,7 @@ contains
     call mat_init(h1, nbast, nbast)
 
     i = maxval(nfcutoffs) ! todo [i ,i ,i] -> nfcutoffs
-    call lts_init(zmat, blat%dims, [i, i, i], nbast, nbast, .false.) 
+    call lts_init(zmat, blat%dims, nfcutoffs, nbast, nbast, .false.) 
     call ltdom_init(dom1, blat%dims, maxval(nfcutoffs))
     call ltdom_init(dom2, blat%dims, maxval(nfcutoffs))
     call copy_molecule(refcell, moltmp1, lupri)
@@ -354,7 +361,8 @@ contains
 
           ! get translated refcell indx1
           call wcopy_atompositions(moltmp1, refcell)
-          call wtranslate_molecule(moltmp1, wu_indxtolatvec(blat, indx1))
+          trans1 = wu_indxtolatvec(blat, indx1)
+          call wtranslate_molecule(moltmp1, trans1)
 
           call mat_zero(tmp1)
           call ltdom_getdomain(dom2, nfcutoffs, incl_redundant=.true.) !include redundant
@@ -362,7 +370,8 @@ contains
 
              ! get translated refcell indx2
              call wcopy_atompositions(moltmp2, refcell)
-             call wtranslate_molecule(moltmp2, wu_indxtolatvec(blat, indx2))
+             trans2 = wu_indxtolatvec(blat, indx2)
+             call wtranslate_molecule(moltmp2, trans2)
              call typedef_setmolecules(lsset, refcell, 1, moltmp1, &
                   & 2, moltmp2, 3)
 
@@ -421,7 +430,7 @@ contains
     logical :: iterate
     type(moleculeinfo) :: moltmp
     type(matrix), pointer :: tmat_tmp
-    real(realk) :: maxelm
+    real(realk) :: maxelm, trans(3)
 
     write (lupri, *) 'Calculating T - matrix...'
     call timings_start(timings, 'T mat')
@@ -443,7 +452,8 @@ contains
        do i = 1, dom%nelms; indx = dom%indcs(i)
           ! get translated refcell
           call wcopy_atompositions(moltmp, refcell)
-          call wtranslate_molecule(moltmp, wu_indxtolatvec(blat, indx))
+          trans =wu_indxtolatvec(blat, indx)
+          call wtranslate_molecule(moltmp, trans)
           call typedef_setmolecules(lsset, refcell, 1, moltmp, 3)
 
           ! get tmat of indx
@@ -508,13 +518,14 @@ contains
 
     type(moleculeinfo), target :: moltmp 
     integer :: indx, i, j, layer, maxl, maxelm_layer, newcutoff(3), coor(3), &
-         & maxgab_thr
+         & maxgab_thr, cutoff0(3)
     type(lattice_domains_type) :: dom
     character (len=22) :: molname
     logical :: iterate
     integer, pointer :: maxgab_ptr
     integer(short) :: maxgabtmp
     type(linteger) :: maxgab
+    real(realk) :: trans(3)
 
     write (lupri, *) 'Calculating max(log(sqrt G0l)) ...'
     call timings_start(timings, 'maxgab')
@@ -523,8 +534,8 @@ contains
 
     maxl = 10
     newcutoff = [0, 0, 0]
-
-    call lts_init(maxgab, blat%dims, [maxl, maxl, maxl], .true.)
+    cutoff0 = [maxl, maxl, maxl]
+    call lts_init(maxgab, blat%dims, cutoff0, .true.)
     call ltdom_init(dom, blat%dims, maxl)
     call copy_molecule(refcell, moltmp, lupri)
 
@@ -538,7 +549,8 @@ contains
 
           ! set up molecule for cell indx
           call wcopy_atompositions(moltmp, refcell)
-          call wtranslate_molecule(moltmp, wu_indxtolatvec(blat, indx))
+          trans = wu_indxtolatvec(blat, indx)
+          call wtranslate_molecule(moltmp, trans)
           call typedef_setmolecules( &
                & lsset, refcell, 1, moltmp, 2, refcell, 3, moltmp, 4)
 
@@ -611,8 +623,8 @@ contains
 
     type(lmatrixp) :: smat
     type(moleculeinfo), target :: moltmp
-    integer :: indx, i, j, coor(3), newcutoff(3), k, layer, maxl
-    real(realk) :: maxelm
+    integer :: indx, i, j, coor(3), newcutoff(3), cutoff0(3), k, layer, maxl
+    real(realk) :: maxelm, trans(3)
     type(lattice_domains_type) :: dom
     type(matrix), pointer :: smat_tmp
     logical :: iterate
@@ -623,8 +635,8 @@ contains
 
     maxl = 2*nlayers+1
     newcutoff = [0, 0, 0]
-
-    call lts_init(smat, blat%dims, [maxl, maxl, maxl], nbast, nbast, .false.)
+    cutoff0 = [maxl, maxl, maxl]
+    call lts_init(smat, blat%dims, cutoff0, nbast, nbast, .false.)
     call ltdom_init(dom, blat%dims, maxl)
     call copy_molecule(refcell, moltmp, lupri)
 
@@ -639,7 +651,8 @@ contains
              call typedef_setmolecules(lsset, refcell, 1, 3)
           else 
              call wcopy_atompositions(moltmp, refcell)
-             call wtranslate_molecule(moltmp, wu_indxtolatvec(blat, indx))
+             trans = wu_indxtolatvec(blat, indx)
+             call wtranslate_molecule(moltmp, trans)
              call typedef_setmolecules(lsset, refcell, 1, moltmp, 3)
           endif
 

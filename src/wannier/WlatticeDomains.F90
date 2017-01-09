@@ -176,36 +176,39 @@ end subroutine
 !> @date
 !> @author
 subroutine getlayer1d(dom, incl_redundant_elms, layer)
-	integer, intent(in) :: layer
-	logical, intent(in) :: incl_redundant_elms
-	type(lattice_domains_type), intent(inout) :: dom
+  integer, intent(in) :: layer
+  logical, intent(in) :: incl_redundant_elms
+  type(lattice_domains_type), intent(inout) :: dom
+  
+  integer :: nelem, indx, i, coor(3)
+  
+  if (layer == 0) then
 
-	integer :: nelem, indx, i
+     coor = [0,0,0]
+     dom%indcs(1) = wu_coortoindx(coor)
+     dom%nelms = 1
+     return
+  endif
+  
+  nelem = 1
+  indx = 2*layer - 1
+  do i = -layer, layer, 2*layer
+     coor = [i,0,0]
+     indx = wu_coortoindx(coor)
+     
+     if (.not. incl_redundant_elms) then
+        if (indx < 0) then 
+           cycle
+        endif
+     endif
+     
+     dom%indcs(nelem) = indx
+     nelem = nelem + 1
+  enddo
 
-	if (layer == 0) then
-		dom%indcs(1) = wu_coortoindx([0, 0, 0])
-		dom%nelms = 1
-		return
-	endif
-
-	nelem = 1
-	indx = 2*layer - 1
-	do i = -layer, layer, 2*layer
-		indx = wu_coortoindx([i, 0, 0])
-
-		if (.not. incl_redundant_elms) then
-			if (indx < 0) then 
-				cycle
-			endif
-		endif
-
-		dom%indcs(nelem) = indx
-		nelem = nelem + 1
-	enddo
-
-	dom%nelms = nelem - 1
-
-end subroutine
+  dom%nelms = nelem - 1
+  
+end subroutine getlayer1d
 
 !> @brief Get the indices of all cells in a layer.
 !> @param
@@ -215,40 +218,42 @@ end subroutine
 !> @date
 !> @author
 subroutine getlayer2d(dom, incl_redundant_elms, layer)
-	integer, intent(in) :: layer
-	logical, intent(in) :: incl_redundant_elms
-	type(lattice_domains_type), intent(inout) :: dom
-
-	integer :: i, j, nelem, indx, isteps
-
-	if (layer == 0) then
-		dom%indcs(1) = wu_coortoindx([0, 0, 0])
-		dom%nelms = 1
-		return
-	endif
-
-	nelem = 1
-	do j = -layer, layer
-		if (abs(j)==layer) then 
-			isteps = 1
-		else 
-			isteps = 2*layer
-		endif
-		do i = -layer, layer, isteps
-			indx = wu_coortoindx([i, j, 0])
-
-			if (.not. incl_redundant_elms) then
-				if (indx < 0) then 
-					cycle
-				endif
-			endif
-
-			dom%indcs(nelem) = indx
-			nelem = nelem + 1
-		enddo
-	enddo
-
-	dom%nelms = nelem - 1
+  integer, intent(in) :: layer
+  logical, intent(in) :: incl_redundant_elms
+  type(lattice_domains_type), intent(inout) :: dom
+  
+  integer :: i, j, nelem, indx, isteps, coor(3)
+  
+  if (layer == 0) then
+     coor = [0,0,0]
+     dom%indcs(1) = wu_coortoindx(coor)
+     dom%nelms = 1
+     return
+  endif
+  
+  nelem = 1
+  do j = -layer, layer
+     if (abs(j)==layer) then 
+        isteps = 1
+     else 
+        isteps = 2*layer
+     endif
+     do i = -layer, layer, isteps
+        coor = [i,j,0]
+        indx = wu_coortoindx(coor)
+        
+        if (.not. incl_redundant_elms) then
+           if (indx < 0) then 
+              cycle
+           endif
+        endif
+        
+        dom%indcs(nelem) = indx
+        nelem = nelem + 1
+     enddo
+  enddo
+  
+  dom%nelms = nelem - 1
 end subroutine
 
 !> @brief Get the indices of all cells in a layer.
@@ -259,44 +264,45 @@ end subroutine
 !> @date
 !> @author
 subroutine getlayer3d(dom, incl_redundant_elms, layer)
-	integer, intent(in) :: layer
-	logical, intent(in) :: incl_redundant_elms
-	type(lattice_domains_type), intent(inout) :: dom
+  integer, intent(in) :: layer
+  logical, intent(in) :: incl_redundant_elms
+  type(lattice_domains_type), intent(inout) :: dom
+  
+  integer :: i, j, k, nelem, indx, isteps,coor(3)
 
-	integer :: i, j, k, nelem, indx, isteps
+ if (layer == 0) then
+    coor = [0,0,0]
+    dom%indcs(1) = wu_coortoindx(coor)
+    dom%nelms = 1
+    return
+ endif
 
-	if (layer == 0) then
-		dom%indcs(1) = wu_coortoindx([0, 0, 0])
-		dom%nelms = 1
-		return
-	endif
-
-	! first_elem in layer
-	nelem = 1
-	do k = -layer, layer
-		do j = -layer, layer
-			if (abs(k)==layer .or. abs(j)==layer) then
-				isteps = 1
-			else
-				isteps = 2*layer
-			endif
-			do i = -layer, layer, isteps
-
-				indx = wu_coortoindx([i, j, k])
-
-				if (.not. incl_redundant_elms) then
-					if (indx < 0) then 
-						cycle
-					endif
-				endif
-			
-				dom%indcs(nelem) = indx	
-				nelem = nelem + 1
-
-			end do
-		end do
-	end do
-	dom%nelms = nelem - 1
+ ! first_elem in layer
+ nelem = 1
+ do k = -layer, layer
+    do j = -layer, layer
+       if (abs(k)==layer .or. abs(j)==layer) then
+          isteps = 1
+       else
+          isteps = 2*layer
+       endif
+       do i = -layer, layer, isteps
+          coor = [i,j,k]
+          indx = wu_coortoindx(coor)
+          
+          if (.not. incl_redundant_elms) then
+             if (indx < 0) then 
+                cycle
+             endif
+          endif
+          
+          dom%indcs(nelem) = indx	
+          nelem = nelem + 1
+          
+       end do
+    end do
+ end do
+ dom%nelms = nelem - 1
 end subroutine
 
 !> @brief
@@ -307,50 +313,51 @@ end subroutine
 !> @date
 !> @author
 subroutine ltdom_getdomain(dom, cutoffs, translation, incl_redundant)
-	integer, intent(in) :: cutoffs(3)
-	type(lattice_domains_type), intent(inout) :: dom
-	integer, optional :: translation(3)
-	logical, intent(in), optional :: incl_redundant
+  integer, intent(in) :: cutoffs(3)
+  type(lattice_domains_type), intent(inout) :: dom
+  integer, optional :: translation(3)
+  logical, intent(in), optional :: incl_redundant
+  
+  integer :: i, j, k, nelem, transl(3), indx, coor(3)
+  logical :: incl_red
 
-	integer :: i, j, k, nelem, transl(3), indx
-	logical :: incl_red
-
-	if (present(incl_redundant)) then
-		incl_red = incl_redundant
-	else
-		incl_red = .true.
-	endif
-
-	if (present(translation)) then 
-		transl = translation
-		if (any(transl(1+dom%dims:3) /= 0)) then
-				call lsquit('sr: get_domain, mod: wlattice_domains,&
-					& translation vector nonzero along nonperiodic direction', -1)
-		endif
-	else 
-		transl = [0, 0, 0]
-	endif
-
-	!todo necc?
-	if (any(cutoffs(1+dom%dims:3) /= 0)) then
-		call lsquit('sr: get_domain, mod: wlattice_domains,&
-			& cutoff nonzero along nonperiodic direction', -1)
-	endif
-
-	nelem = 1
-	do k = - cutoffs(3), cutoffs(3)
-		do j = - cutoffs(2), cutoffs(2)
-			do i = - cutoffs(1), cutoffs(1)
-				indx = wu_coortoindx([i, j, k] + transl) 
-				if ((.not. incl_red) .and. (indx < 0)) cycle
-				dom%indcs(nelem) = indx
-				nelem = nelem + 1
-			enddo
-		enddo
-	enddo
-	dom%nelms = nelem - 1
-
-	dom%iter = 1
+  if (present(incl_redundant)) then
+     incl_red = incl_redundant
+  else
+     incl_red = .true.
+  endif
+  
+  if (present(translation)) then 
+     transl = translation
+     if (any(transl(1+dom%dims:3) /= 0)) then
+        call lsquit('sr: get_domain, mod: wlattice_domains,&
+             & translation vector nonzero along nonperiodic direction', -1)
+     endif
+  else 
+     transl = [0, 0, 0]
+  endif
+ 
+ !todo necc?
+  if (any(cutoffs(1+dom%dims:3) /= 0)) then
+     call lsquit('sr: get_domain, mod: wlattice_domains,&
+          & cutoff nonzero along nonperiodic direction', -1)
+  endif
+  
+  nelem = 1
+  do k = - cutoffs(3), cutoffs(3)
+     do j = - cutoffs(2), cutoffs(2)
+        do i = - cutoffs(1), cutoffs(1)
+           coor = [i,j,k] + transl
+           indx = wu_coortoindx(coor) 
+          if ((.not. incl_red) .and. (indx < 0)) cycle
+          dom%indcs(nelem) = indx
+          nelem = nelem + 1
+       enddo
+    enddo
+ enddo
+ dom%nelms = nelem - 1
+ 
+ dom%iter = 1
 end subroutine
 
 !!> @brief
@@ -585,7 +592,7 @@ subroutine getintrsct(dom, cutoff1, transl1, cutoff2, transl2, &
 		& loopmin_x, loopmax_x, &
 		& loopmin_y, loopmax_y, &
 		& loopmin_z, loopmax_z, &
-		& nelem, i, j, k
+		& nelem, i, j, k, coor(3)
 
 	max_x1 = cutoff1(1) + transl1(1)
 	min_x1 = - cutoff1(1) + transl1(1)
@@ -609,18 +616,19 @@ subroutine getintrsct(dom, cutoff1, transl1, cutoff2, transl2, &
 	loopmin_z = max(min_z1, min_z2)
 	loopmax_z = min(max_z1, max_z2)
 
-	nelem = 1
-	do i = loopmin_x, loopmax_x
-		do j = loopmin_y, loopmax_y
-			do k = loopmin_z, loopmax_z
-				dom%indcs(nelem) = wu_coortoindx([i, j, k]) 
-				nelem = nelem + 1
-			enddo
-		enddo
-	enddo
-	dom%nelms = nelem - 1
-
-end subroutine
+ nelem = 1
+ do i = loopmin_x, loopmax_x
+    do j = loopmin_y, loopmax_y
+       do k = loopmin_z, loopmax_z
+          coor = [i,j,k]
+          dom%indcs(nelem) = wu_coortoindx(coor) 
+          nelem = nelem + 1
+       enddo
+    enddo
+ enddo
+ dom%nelms = nelem - 1
+ 
+end subroutine getintrsct
 
 
 !--------------------------------------------------
@@ -677,47 +685,48 @@ end subroutine
 !> @date
 !> @author
 subroutine getintrsct2d(dom, max_layer1, transl1, max_layer2, transl2, &
-		& incl_redundant_elms_inp)
-	integer, intent(in) :: max_layer1, max_layer2, transl1(3), transl2(3)
-	logical, intent(in) :: incl_redundant_elms_inp
-	type(lattice_domains_type), intent(inout) :: dom
+     & incl_redundant_elms_inp)
+  integer, intent(in) :: max_layer1, max_layer2, transl1(3), transl2(3)
+  logical, intent(in) :: incl_redundant_elms_inp
+  type(lattice_domains_type), intent(inout) :: dom
 
-	integer :: &
-		& max_x1, max_x2, min_x1, min_x2, &
-		& max_y1, max_y2, min_y1, min_y2, &
-		& loopmin_x, loopmax_x, &
-		& loopmin_y, loopmax_y, &
-		& nelem, i, j, k
-
-	k = abs(transl1(3)) + abs(transl2(3))
-	if (k /= 0) then
-		call lsquit('sr: getintrsct2d, mod: wlattice_domains, &
-			& translation vector nonzero along nonperiodic direction', -1)
-	endif
-
-	max_x1 = max_layer1 + transl1(1)
-	min_x1 = - max_layer1 + transl1(1)
-	max_x2 = max_layer2 + transl2(1)
-	min_x2 = - max_layer2 + transl2(1)
-	
-	max_y1 = max_layer1 + transl1(2)
-	min_y1 = - max_layer1 + transl1(2)
-	max_y2 = max_layer2 + transl2(2)
-	min_y2 = - max_layer2 + transl2(2)
-
-	loopmin_x = max(min_x1, min_x2)
-	loopmax_x = min(max_x1, max_x2)
-	loopmin_y = max(min_y1, min_y2)
-	loopmax_y = min(max_y1, max_y2)
-
-	nelem = 1
-	do i = loopmin_x, loopmax_x
-		do j = loopmin_y, loopmax_y
-			dom%indcs(nelem) = wu_coortoindx([i, j, 0]) 
-			nelem = nelem + 1
-		enddo
-	enddo
-	dom%nelms = nelem - 1
+  integer :: &
+       & max_x1, max_x2, min_x1, min_x2, &
+       & max_y1, max_y2, min_y1, min_y2, &
+       & loopmin_x, loopmax_x, &
+       & loopmin_y, loopmax_y, &
+       & nelem, i, j, k, coor(3)
+  
+  k = abs(transl1(3)) + abs(transl2(3))
+  if (k /= 0) then
+     call lsquit('sr: getintrsct2d, mod: wlattice_domains, &
+          & translation vector nonzero along nonperiodic direction', -1)
+  endif
+  
+  max_x1 = max_layer1 + transl1(1)
+  min_x1 = - max_layer1 + transl1(1)
+  max_x2 = max_layer2 + transl2(1)
+  min_x2 = - max_layer2 + transl2(1)
+  
+  max_y1 = max_layer1 + transl1(2)
+  min_y1 = - max_layer1 + transl1(2)
+  max_y2 = max_layer2 + transl2(2)
+  min_y2 = - max_layer2 + transl2(2)
+  
+  loopmin_x = max(min_x1, min_x2)
+  loopmax_x = min(max_x1, max_x2)
+  loopmin_y = max(min_y1, min_y2)
+  loopmax_y = min(max_y1, max_y2)
+  
+  nelem = 1
+  do i = loopmin_x, loopmax_x
+     do j = loopmin_y, loopmax_y
+        coor = [i,j,0]
+        dom%indcs(nelem) = wu_coortoindx(coor) 
+        nelem = nelem + 1
+     enddo
+  enddo
+  dom%nelms = nelem - 1
 
 end subroutine
 

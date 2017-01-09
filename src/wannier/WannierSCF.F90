@@ -38,7 +38,7 @@ module wannier_scf
        mat_daxpy, &
        mat_insert_section
   use wannier_fockMO, only: &
-       w_calc_fock_mo, w_calc_fock_mo_l, w_calc_fock_shukla
+       w_calc_fock_mo, w_calc_mo_l!, w_calc_fock_shukla
   use wannier_test_module, only: &
        check_unitary_U, check_unitary_G,wtest_orthonormality_wspace,wtest_projocc
   use wannier_startguess_module, only: &
@@ -49,7 +49,7 @@ module wannier_scf
   implicit none
   private
 
-  public :: scf_mokspace, scf_kspace, scf_wspace
+  public :: scf_mokspace, scf_kspace, scf_wspace, scf_compute_bandstructure
 
 contains
 
@@ -101,7 +101,7 @@ contains
        call lts_mat_init(fockMO,indx_l)
        FMO_0L_ptr => lts_get(fockMO,indx_l)
        call mat_zero(FMO_0L_ptr)
-       call w_calc_fock_mo_l(FMO_0L_ptr,indx_l,dom,fockAO,mos,0,wconf,lupri,luerr)
+       call w_calc_mo_l(FMO_0L_ptr,indx_l,dom,fockAO,mos,wconf,lupri,luerr)
     enddo loopl1
     ! note: Have not tested whether the FM is correct after introducing new cuoffs
 
@@ -543,8 +543,8 @@ contains
 
   subroutine  dswap(x, a, b, n)
     implicit  none
-    integer, intent(in)         :: n
-    integer, intent(INout)     :: a, b
+    integer, intent(in)        :: n
+    integer, intent(IN)        :: a, b
     real(realk), intent(inout) :: x(n)
 
     real(realk)                :: tmp
@@ -562,8 +562,8 @@ contains
 
   subroutine  zswap(x, a, b, n)
     implicit  none
-    integer, intent(in)               :: n
-    integer, intent(INOUT)           :: a, b
+    integer, intent(in)              :: n
+    integer, intent(IN)              :: a, b
     complex(complexk), intent(inout) :: x(n,n)
 
     complex(complexk),pointer        :: tmp(:)
@@ -639,5 +639,161 @@ contains
     call mat_free(U)
 
   end subroutine scf_wspace
+
+  !> @brief Compute the band structure for the input fock matrix. 
+  !> TODO (best way?) The band structure is calculated separately for the occ-occ and the virt-virt block og the matrix.
+  !> TODO move to bandstructure tools?
+  !>
+  !> @author Karl R. Leikanger
+  !> @date November 2016
+  !> @param fockAO Fock matrix AO basis in lattice storage
+  !> @param mos Input/output MO coefficients in lattice storage
+  !> @param wconf  Contains the Wannier configuration
+  !> @param lupri Default print-unit for output
+  !> @param luerr Default print-unit for termination
+  subroutine scf_compute_bandstructure(fockAO, mos, smat, wconf, lupri, luerr)
+
+    type(lmatrixp), intent(in)          :: fockAO
+    type(lmatrixp), intent(inout)       :: mos, smat
+    type(wannier_config), intent(inout) :: wconf
+    integer, intent(in)                 :: lupri, luerr
+
+    type(lattice_domains_type) :: dom
+    type(lmatrixp) :: fockmo
+    type(matrix), pointer :: FMO_0L_ptr
+    type(matrix) :: tmp
+    real(realk), pointer :: kpoint_array(:, :)
+    integer :: n_bvk(3), nkpoint, kpoint, i, l, indx_l, m, indx_m, norb, nbas, nocc, nvirt
+    type(matrixp), pointer :: matpointer_tmp(:)
+    complex(complexk) :: norm
+    real(realk) :: res,dasum,rms,maxelm
+    integer, dimension(3) :: bvk_cutoffs
+    real(realk), pointer :: band_occ(:, :), band_virt(:, :)
+
+    bvk_cutoffs(:) = 0 
+    bvk_cutoffs(1:wconf%blat%dims) = wconf%nbvk_scf_kspace 
+
+    norb = mos%ncol
+    nbas = mos%nrow
+	 nocc = wconf%nocc
+	 nvirt = norb - nocc
+
+    !Set up the domain d0
+    call ltdom_init(dom, mos%periodicdims, maxval(bvk_cutoffs))
+    call ltdom_getdomain(dom, bvk_cutoffs, incl_redundant=.true.)
+
+    !Transform F_mu,nu^L to F_p,q^L with L in L_BVK (changed from ao cutoff)
+    call lts_init(fockMO, wconf%blat%dims, bvk_cutoffs, norb, norb, &
+         & .true., .false.)
+    call lts_zero(fockMO)
+    loopl1: do l=1, dom%nelms
+       indx_l = dom%indcs(l)
+       call lts_mat_init(fockMO,indx_l)
+       FMO_0L_ptr => lts_get(fockMO,indx_l)
+       call mat_zero(FMO_0L_ptr)
+       call w_calc_mo_l(FMO_0L_ptr,indx_l,dom,fockAO,mos,wconf,lupri,luerr)
+    enddo loopl1
+
+    !Set up the BvK zone
+    !    n_bvk = wconf%n_bvk
+    n_bvk = 2*bvk_cutoffs + 1
+    nkpoint = 1
+    do i = 1, wconf%blat%dims
+       nkpoint = nkpoint * n_bvk(i)
+    enddo
+    call w_set_kmesh(kpoint_array, nkpoint, wconf%blat, n_bvk) 
+    
+    ! get bandstrutures
+    band_occ => scf_diag_F_section(& 
+         & fockMO, 1, nocc, bvk_cutoffs, kpoint_array, nkpoint, dom, wconf, lupri, luerr)
+    band_virt => scf_diag_F_section(&
+         & fockMO, nocc+1, norb, bvk_cutoffs, kpoint_array, nkpoint, dom, wconf, lupri, luerr)
+    
+    write (*, *) '============'
+    write (*, *) 'Band structures:'
+    write (*, *) '============'
+    do i = 1, nkpoint
+       write (*, *) 'K - point:', kpoint_array(:, i)
+       write (*, *) 'Eigenvalues:'
+       write (*, *) band_occ(:, i), band_virt(:, i)
+    enddo
+    write (*, *) '============'
+    
+    
+    !Cleanup
+    call lts_free(fockMO)
+    call mem_dealloc(kpoint_array)
+    call ltdom_free(dom)
+    deallocate(band_occ)
+    deallocate(band_virt)
+
+  end subroutine scf_compute_bandstructure
+
+  ! @brief Calculate the band structures from a section the Fock matrix 
+  !> (oc-occ or virt-virt).
+  !> @param fockmo The fock matrix in MO - basis
+  !> @param nf The first orbital or the section
+  !> @param ne The last orbital of the section
+  !> @param bvk_cutoffs The Born von Karman cutoff corresponding to the k - grid 
+  !> @param kpoint_array  All k points
+  !> @param nkpoint The number of k - points
+  !> @param dom the domain corresponding to the cutoff
+  !> @param wconf wannierconfig type
+  !> @param lupri logical print unit print to file
+  !> @param luerr logical print unit error
+  !> @author Karl R. Leikanger.
+  !> @date October 2016
+  function scf_diag_F_section( &
+		  & fockmo, nf, ne, bvk_cutoffs, kpoint_array, nkpoint, dom, wconf, lupri, luerr) &
+		  & result(eps_k)
+
+	  type(lmatrixp), intent(in) :: fockmo
+	  real(realk), pointer :: kpoint_array(:, :)
+	  type(wannier_config), intent(inout) :: wconf
+	  integer, intent(in) :: nf, ne, bvk_cutoffs(3), nkpoint, lupri, luerr
+	  type(lattice_domains_type) :: dom
+
+	  type(matrix), pointer :: FMO_0L_ptr, FMO_occ_0L_ptr
+	  complex(complexk), pointer :: bloch_array(:, :)
+	  complex(complexk), pointer :: fock_k(:, :)
+	  real(realk), pointer :: eps_k(:, :)
+	  type(lmatrixp) :: fockMO_sec
+	  integer :: norb, l, kpoint, indx_l
+
+	  norb = ne - nf + 1
+
+	  allocate(bloch_array(norb, norb))
+	  bloch_array = 0.0_complexk
+
+	  !Initialise Fock MO matrix in kspace and tmp matrices for eigenproblem
+	  call mem_alloc(fock_k, norb, norb)
+	  call mem_alloc(eps_k, norb, nkpoint)
+
+	  ! init the occupied matrix
+	  call lts_init(fockMO_sec, wconf%blat%dims, bvk_cutoffs, norb, norb, &
+		  & .true., .false.)
+	  call lts_zero(fockMO_sec)
+	  do l=1, dom%nelms
+		  indx_l = dom%indcs(l)
+		  call lts_mat_init(fockMO_sec,indx_l)
+		  FMO_occ_0L_ptr => lts_get(fockMO_sec,indx_l)
+		  call mat_zero(FMO_occ_0L_ptr)  ! TODO not necc
+		  FMO_0L_ptr => lts_get(fockMO,indx_l)
+		  call mat_section(FMO_0L_ptr, nf, ne, nf, ne, FMO_occ_0L_ptr)
+		  !call mat_print(FMO_occ_0L_ptr, 1, norb, 1, norb, lupri)
+	  enddo
+
+	  !Loop over k points
+	  do kpoint = 1, nkpoint
+		  !Fourier transform F_pq(k) = sum F_pq^L e^ikL
+		  call bloch_transform(fockMO_sec,fock_k,kpoint_array(:, kpoint),nkpoint,norb,wconf,lupri,luerr)
+		  !Diagnoalise F_pq^k
+		  call bloch_diagonalisation(fock_k,eps_k(:, kpoint),bloch_array,norb,lupri,luerr)
+	  enddo
+
+	  deallocate(bloch_array)
+     call mem_dealloc(fock_k)
+     !call mem_dealloc(eps_k)
+  end function
 
 end module wannier_scf

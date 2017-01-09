@@ -2906,6 +2906,7 @@ scheme%contAng               = dalton_inp%contAng
 scheme%DO3CENTEROVL          = dalton_inp%DO3CENTEROVL
 scheme%DO2CENTERERI          = dalton_inp%DO2CENTERERI
 scheme%CMORDER               = 0
+scheme%CMstart               = 0
 scheme%CMiMat                = 0
 scheme%MIXEDOVERLAP          = dalton_inp%MIXEDOVERLAP
 scheme%ADMM_EXCHANGE         = dalton_inp%ADMM_EXCHANGE
@@ -3041,6 +3042,7 @@ WRITE(IUNIT,'(3X,A22,L7)') 'NOSEGMENT             ', scheme%NOSEGMENT
 WRITE(IUNIT,'(3X,A22,L7)') 'ContAng               ', scheme%ContAng               
 WRITE(IUNIT,'(3X,A22,L7)') 'DO3CENTEROVL          ', scheme%DO3CENTEROVL          
 WRITE(IUNIT,'(3X,A22,L7)') 'DO2CENTERERI          ', scheme%DO2CENTERERI          
+WRITE(IUNIT,'(3X,A22,L7)') 'CMSTART               ', scheme%CMSTART
 WRITE(IUNIT,'(3X,A22,L7)') 'CMORDER               ', scheme%CMORDER
 WRITE(IUNIT,'(3X,A22,I7)') 'CMIMAT                ', scheme%CMIMAT
 WRITE(IUNIT,'(3X,A22,L7)') 'MIXEDOVERLAP          ', scheme%MIXEDOVERLAP

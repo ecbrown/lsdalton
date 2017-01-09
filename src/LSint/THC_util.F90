@@ -396,16 +396,16 @@ DO M1 = 0, 2*L
    V0 = 0
    IF (M .LT. 0) V0 = 1 
    FACNRM = D1
-   IF (M .NE. 0) FACNRM = SQRT(D2*FACULT(LUPRI,L+MABS)*&
-        &FACULT(LUPRI,L-MABS))/(FACULT(LUPRI,L)*(D2**MABS))
+   IF (M .NE. 0) FACNRM = SQRT(D2*FACULT(L+MABS,LUPRI)*&
+        &FACULT(L-MABS,LUPRI))/(FACULT(L,LUPRI)*(D2**MABS))
    FACNRM = FACNRM*DM1**((0-MOD(0,2))/2)*D2**(-0)
    FACNRM = FACNRM/SQRT(FACUL2(LUPRI,2*L-1))
    DO T = 0, L - MABS, 2
    DO U = 0, T, 2
    DO V = V0, MABS, 2
       !        almost 6.4.48 in the book
-      FAC3 = FACNRM*BINOM(LUPRI,L,T/2)*BINOM(LUPRI,L-T/2,MABS+T/2)&
-           &                    *BINOM(LUPRI,T/2,U/2)*BINOM(LUPRI,MABS,V)
+      FAC3 = FACNRM*BINOM(L,T/2,LUPRI)*BINOM(L-T/2,MABS+T/2,LUPRI)&
+           &                    *BINOM(T/2,U/2,LUPRI)*BINOM(MABS,V,LUPRI)
       DO A = 0, MIN(0,T+MABS-U-V) 
       DO B = 0, MIN(0,U+V)
       DO C = 0, MIN(0,L-T-MABS)
