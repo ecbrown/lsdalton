@@ -23,7 +23,7 @@ subroutine lsmpi_init(OnMaster)
 #endif
    implicit none
    logical, intent(inout) :: OnMaster
-   integer(kind=ls_mpik)  :: ierr, comm
+   integer(kind=ls_mpik)  :: ierr, comm,provided
 #ifdef VAR_CHEMSHELL
    integer(kind=ls_mpik)  :: lsdalton_chemsh_comm
    external lsdalton_chemsh_comm
@@ -47,7 +47,8 @@ subroutine lsmpi_init(OnMaster)
      !If you want to do MPI calls inside OpenMP regions you
      !may need MPI_THREAD_FUNNELED, MPI_THREAD_SERIALIZED or
      !MPI_THREAD_MULTIPLE
-     call MPI_INIT_THREAD( MPI_THREAD_SINGLE, ierr )
+     call MPI_INIT_THREAD( MPI_THREAD_FUNNELED, provided, ierr )
+     IF(MPI_THREAD_FUNNELED.NE.provided)print*,'WARNING MPI provided .NE. required'
      MPI_COMM_LSDALTON        = MPI_COMM_WORLD
 #endif
    endif
