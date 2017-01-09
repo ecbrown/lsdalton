@@ -13,6 +13,7 @@ module ccintegrals
   use LSTIMING!,only:lstimer
   use matrix_module!, only:matrix
   use matrix_operations
+  use molecule_module,only: getmoleculardimensions
   use integralinterfaceDEC
   use screen_mod
   use LSparameters
@@ -48,7 +49,7 @@ module ccintegrals
 #ifdef VAR_MPI
   use decmpi_module
 #endif
-
+  use ri_util_module
   interface getL
      module procedure getL_simple
      module procedure getL_simple_from_gmo
@@ -2530,7 +2531,7 @@ contains
 #ifdef VAR_MPI
     if(master)then
        call time_start_phase( PHASE_COMM )
-       if(wake_up)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+       if(wake_up)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,.FALSE.)
        call time_start_phase( PHASE_WORK )
     endif
 #endif
@@ -3820,12 +3821,12 @@ contains
           call tensor_switch_access(TensorCalpha12)
           call lsmpi_barrier(infpar%lg_comm)
 #endif          
-          IF(master)THEN
-             do ii=1,nAux
-                print*,'TensorCalpha12(',ii,',1,1) = ',tensor_get_elm(TensorCalpha12,[ii,1,1]),tensor_get_elm(TensorCalpha12,[ii,2,1]) 
-             enddo
-             print*,'master done printing Calpha12'
-          ENDIF
+!          IF(master)THEN
+!             do ii=1,nAux
+!                print*,'TensorCalpha12(',ii,',1,1) = ',tensor_get_elm(TensorCalpha12,[ii,1,1]),tensor_get_elm(TensorCalpha12,[ii,2,1]) 
+!             enddo
+!             print*,'master done printing Calpha12'
+!          ENDIF
 #ifdef VAR_MPI
           call lsmpi_barrier(infpar%lg_comm)
           
@@ -3855,18 +3856,19 @@ contains
              if(.not. (tensor_identical(trafo1,trafo3) .or. tensor_identical(trafo2,trafo3)))then
                 call tensor_switch_access(trafo3)
              endif
-             if(.not. (tensor_identical(trafo1,trafo4) .or. tensor_identical(trafo2,trafo4) .or. tensor_identical(trafo3,trafo4)))then
+             if(.not. (tensor_identical(trafo1,trafo4) .or. &
+                  & tensor_identical(trafo2,trafo4) .or. tensor_identical(trafo3,trafo4)))then
                 call tensor_switch_access(trafo4)
              endif
              call tensor_switch_access(integral)
           endif
 #endif
-          print*,'master',master
-          IF(master)THEN
-             do ii=1,n1
-                print*,'integral(',ii,',1,1,1) = ',tensor_get_elm(integral,[ii,1,1,1]),tensor_get_elm(integral,[ii,2,1,1])
-             enddo
-          ENDIF
+!          print*,'master',master
+!          IF(master)THEN
+!             do ii=1,n1
+!                print*,'integral(',ii,',1,1,1) = ',tensor_get_elm(integral,[ii,1,1,1]),tensor_get_elm(integral,[ii,2,1,1])
+!             enddo
+!          ENDIF
 #ifdef VAR_MPI
           print*,'at barrier  me',infpar%lg_mynum,'master',master
           call lsmpi_barrier(infpar%lg_comm)
@@ -4352,7 +4354,7 @@ subroutine get_mo_integral_par_slave()
   type(lsitem) :: mylsitem
   character :: is(5)
 
-  call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+  call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,.FALSE.)
 
   ! Set integral info
   ! *****************

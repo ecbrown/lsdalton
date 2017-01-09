@@ -2991,11 +2991,12 @@ contains
 
   end subroutine mpi_dec_fullinfo_master_to_slaves_precursor
 
-  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,RI)
      implicit none
      type(tensor),intent(inout)   :: integral
      type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
      type(lsitem), intent(inout) :: mylsitem
+     logical,intent(in) :: RI
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
      integer :: addr3(infpar%lg_nodtot)
@@ -3006,7 +3007,11 @@ contains
 
      master = (infpar%lg_mynum == infpar%master)
 
-     if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     IF(RI)THEN
+        if(master) call ls_mpibcast(MO_RIINTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     ELSE
+        if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     ENDIF
 
      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
