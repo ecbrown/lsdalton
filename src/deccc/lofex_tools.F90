@@ -420,7 +420,7 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
    !> which file should be read
    integer, intent(in) :: job
    !> output matrix containing excitation vector in MO basis
-   real(realk), intent(inout) :: vector(:,:)
+   real(realk), intent(inout) :: vector(nv,no)
    !> excitation energy
    real(realk), intent(inout) :: energy
 
@@ -487,21 +487,19 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
 
    ! Get transition density matrix in MO basis
    ! -----------------------------------------
-   ncol =  size(vector,2) ! might be occupied or valence orbitals
-   do i=1,ncol
+   do i=1,no  ! no might be occupied or valence orbitals
       do a=1,nv
 
          p = a + no 
-         q = (no-ncol) + i
 
          if (job==2) then
             ! for SCF we need to take into account the dexcitation part of the vector
-            xvec = tmp2(p,q)
-            yvec = tmp2(q,p)
+            xvec = tmp2(p,i)
+            yvec = tmp2(i,p)
             vector(a,i) = (xvec + yvec)/dabs(xvec + yvec) * &
                & dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
          else
-            vector(a,i) = tmp2(p,q)
+            vector(a,i) = tmp2(p,i)
          end if
 
       end do
@@ -605,7 +603,7 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,use_ccs,iter,lsi
    type(matrix) :: NTO_mat
    type(pltinfo) :: myplt
 
-   integer :: nval, funit, INFO, lwork, job, nrow, ncol
+   integer :: nval, funit, INFO, lwork, job, nrow, ncol, dim2
    integer, pointer :: iwork(:)
 
    character(len=40) :: filename
@@ -644,7 +642,8 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,use_ccs,iter,lsi
       call lsquit("lofex_get_ntos: read CMOs from disk, dimension mismatch",DECinfo%output)
    end if
    call lsclose(funit,'KEEP')
-   call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,CMO,ix,job,vector,energy)
+   dim2 = nm - nc  ! effective second dimension of CMO
+   call lofex_get_MO_excitation_vector(nb,dim2,nval,nv,S,CMO(:,nc+1:nm),ix,job,vector,energy)
 
 
    ! Get NTOs by SVD of response vector

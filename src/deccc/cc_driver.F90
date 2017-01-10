@@ -364,6 +364,9 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
             & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
 
+         ! KKHACK remove!!!
+if(DECinfo%hack) then
+write(DECinfo%output,*) 'KKHACK OLD CODE'
          ! calculate hybrid CCS-CC2 NTOs and store to disk
          if ((DECinfo%lofex%ccs2_hack) .and. DECinfo%full_molecular_cc) then
             if(DECinfo%lofex%cisd_hack) then
@@ -377,6 +380,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
                call riccs2_nto_and_dens(nb,no,nv,nexc,x1f,exc,fock,Co,Cv,lsit)
             end if
          end if
+      end if
 
          ! for trans. moments calculation we need to keep the optimized vectors
          if (.not.DECinfo%ccresp%spectrum) then

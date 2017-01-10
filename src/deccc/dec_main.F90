@@ -43,6 +43,7 @@ module dec_main_mod
   use full,only: full_driver
   use fullrimp2f12,only: NaturalLinearScalingF12Terms
   use lofex_tools
+  use ricc2_module
   public :: dec_main_prog_input, dec_main_prog_file, &
        & get_mp2gradient_and_energy_from_inputs, get_total_CCenergy_from_inputs, &
        & lofex_driver
@@ -573,6 +574,11 @@ contains
      ! -----------------------------------------------------
      if (use_ccs) then
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
+        ! Calculate CIS(D') or CCS2 NTOs
+        if(DECinfo%hack2) then
+           write(DECinfo%output,*) 'KKHACK NEW CODE'
+           call riccs2_nto_and_dens_from_file(lsit)
+        end if
 
         if (DECinfo%ccresp%spectrum.and.DECinfo%lofex%add_ccs_contrib) then
            ! setup oscillator strength from full CCS in lofex_data from file

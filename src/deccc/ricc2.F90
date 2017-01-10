@@ -48,6 +48,7 @@ module ricc2_module
    use crop_tools_module
    use ccintegrals
    use full_molecule
+   use lofex_tools
 
    !temp!!!!
   use files
@@ -66,7 +67,7 @@ module ricc2_module
    public :: get_ccs_transition_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
-   public :: ricc2_nto_and_dens, riccs2_nto_and_dens
+   public :: ricc2_nto_and_dens, riccs2_nto_and_dens,riccs2_nto_and_dens_from_file
 
    public :: hack_calc_diplen, hack_calc_dens
 
@@ -2746,11 +2747,34 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   type(tensor), pointer :: r1(:)
   type(tensor) :: t1
   real(realk),pointer :: exc(:), S(:,:),Ctmp(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
-  logical :: local,bg
+  logical :: local,bg,all_files_exist
+  logical,pointer :: files_exist(:)
+  character(len=40) :: filename
 
-  ! Init stuff
-  ! **********
-  ! Dimensions
+
+  ! Check if files already exist for all requested transitions
+  ! **********************************************************
+  nexc=DECinfo%ccresp%nexcit  ! # excitation energies
+  call mem_alloc(files_exist,nexc)
+  files_exist=.false.
+  funit = -1
+  do ix=1,nexc
+     write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",ix
+     inquire(file=filename,exist=files_exist(ix))
+  end do
+  all_files_exist = all(files_exist)
+  call mem_dealloc(files_exist)
+  if(all_files_exist .and. DECinfo%DECrestart) then
+     call mem_dealloc(files_exist)
+     write(DECinfo%output,*) 'Correlated NTOs already exist, no need to calculate them...'
+     return
+  else
+     write(DECinfo%output,*) 'Calculating correlated NTOs from scratch...'
+  end if
+
+
+  ! Init remaining dimenions etc.
+  ! *****************************
   nb = get_num_basis_functions(mylsitem) ! basis functions
   nel= get_num_electrons(mylsitem) ! electrons
   notot = nel / 2  ! total occupied orbitals (assumes closed-shell!!!)
@@ -2766,9 +2790,6 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
      offset=0
   end if
   nm = no + nv  ! molecular orbitals
-  nexc=DECinfo%ccresp%nexcit  ! # excitation energies
-  call mem_alloc(r1,nexc)
-  call mem_alloc(exc,nexc)
 
   ! Tensor stuff
   bg = mem_is_background_buf_init()
@@ -2796,15 +2817,15 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   end if
   call lsclose(funit,'KEEP')
 
-
   ! Read canonical MO coefficients
   call mem_alloc(Ctmp,nb,nb)
   funit = -1
   call lsopen(funit,'cmo_orbitals.u','old','unformatted')
   call read_64bit_to_int(funit,nrow)
   call read_64bit_to_int(funit,ncol)
+
   if (nrow==nb .and. ncol==nb ) then
-     read(funit) C
+     read(funit) Ctmp
   else
      call lsquit('riccs2_nto_and_dens_from_file: C dimension mismatch!',-1)
   end if
@@ -2826,9 +2847,12 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
 
 
   ! Loop over transitions and read CCS excitation vector and exc. energy for each transition
+  call mem_alloc(R1,nexc)
+  call mem_alloc(exc,nexc)
+
   do ix=1,nexc
-     call tensor_minit(r1(ix),[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='r1_ix')
-     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,R1(ix),exc)
+     call tensor_minit(R1(ix),[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='r1_ix')
+     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,R1(ix)%p%p,exc(ix))
   end do
   call mem_dealloc(S)
   call mem_dealloc(C)
@@ -2845,7 +2869,6 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
      call riccs2_nto_and_dens(nb,no,nv,nexc,R1,exc,fock,Co,Cv,mylsitem)
   end if
 
-
   do ix=1,nexc
      call tensor_free(r1(ix))
   end do
@@ -2853,6 +2876,7 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   call mem_dealloc(fock)
   call mem_dealloc(Co)
   call mem_dealloc(Cv)
+  call mem_dealloc(exc)
 
 end subroutine riccs2_nto_and_dens_from_file
 
