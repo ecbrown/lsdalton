@@ -50,7 +50,7 @@ module lofex_tools
    public :: lofex_write_singles_amplitudes
    public :: lofex_driver_mpi
    public :: lofex_setup_ccs_full_strength
-   public :: get_lofex_cc2_hack_list
+   public :: get_lofex_cc_nto_list
    public :: lofex_set_orbital_nto_eigenvalue,lofex_get_ntos
    public :: lofex_get_MO_excitation_vector
 
@@ -514,7 +514,7 @@ end subroutine lofex_get_MO_excitation_vector
 !
 !> \author: Pablo Baudin
 !> \date:   Apr. 2016
-subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,use_ccs,iter,lofex_data)
+subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,nto_ccs,iter,lofex_data)
 
    implicit none
 
@@ -523,7 +523,7 @@ subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,use_ccs,iter,lofex_data)
    !> overlap, and MO coefficient matrices
    real(realk), intent(in) :: S(nb,nb), C(nb,nm)
    !> using CCS or TDSCF info
-   logical, intent(in) :: use_ccs 
+   logical, intent(in) :: nto_ccs 
    !> counter for lofex macro iterations
    integer, intent(in) :: iter
    !> lofex info
@@ -537,7 +537,7 @@ subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,use_ccs,iter,lofex_data)
    ! define which vector should be read
    ! ----------------------------------
    if (iter==1) then
-      if (use_ccs) then
+      if (nto_ccs) then
          job=1 ! read ccs vector
          filename = "ccs_rsp_eigenvecs_ao.restart"
       else
@@ -573,7 +573,7 @@ end subroutine lofex_get_starting_guess
 !> \brief:  Genereate NTOs by SVD of transition density matrix from file
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
-subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,use_ccs,iter,lsit)
+subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,nto_ccs,iter,lsit)
 
    implicit none
 
@@ -592,7 +592,7 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,use_ccs,iter,lsi
    !> target excitation energy
    integer, intent(in) :: ix
    !> using CCS or TDSCF info
-   logical, intent(in) :: use_ccs
+   logical, intent(in) :: nto_ccs
    !> lofex macro iteration counter
    integer, intent(in) :: iter
    !> Integral settings
@@ -614,7 +614,7 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,use_ccs,iter,lsi
    ! define which vector should be read
    ! ----------------------------------
    if (iter==1) then
-      if (use_ccs) then
+      if (nto_ccs) then
          job=1 ! read ccs vector
          filename = "ccs_rsp_eigenvecs_ao.restart"
       else
@@ -808,7 +808,7 @@ end subroutine lofex_transform_previous_roots
 !> \author: Pablo Baudin
 !> \date:   Feb. 2016
 subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
-      & restart,use_ccs,omega,lsit,config,iter)
+      & restart,nto_ccs,omega,lsit,config,iter)
 
    implicit none
 
@@ -823,7 +823,7 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    !> Try to read files from disk
    logical, intent(in) :: restart
    !> Use vector to get NTOs
-   logical, intent(in) :: use_ccs
+   logical, intent(in) :: nto_ccs
    !> CCS excitation energy (output)
    real(realk), intent(inout) :: omega
    !> Integral settings
@@ -843,8 +843,8 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
    output = DECinfo%output
 
-   if (DECinfo%lofex%cc2_hack .or. DECinfo%lofex%ccs2_hack) then
-      call read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
+   if (DECinfo%lofex%nto_cc2 .or. DECinfo%lofex%nto_CISD .or. DECinfo%lofex%nto_CISDp) then
+      call read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO)
       return
    end if
 
@@ -875,7 +875,7 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    !
    ! Generate NTOs from CC/CCS/TDSCF response vector
    ! -----------------------------------------------
-   call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,omega,S,NTLMO,iexc,use_ccs,iter,lsit)
+   call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,omega,S,NTLMO,iexc,nto_ccs,iter,lsit)
 
 
    ! Keep only dominant pair of NTOs
@@ -933,7 +933,7 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
 end subroutine lofex_generate_mixed_orbital_space
 
-subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
+subroutine read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO)
    implicit none
    integer, intent(in) :: nb,nm,nc,no,nv,iexc
    real(realk), intent(inout) :: NTLMO(nb,nm)
@@ -945,10 +945,10 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
 
    output = DECinfo%output
    funit = -1
-   if(DECinfo%lofex%ccs2_hack) then
-      write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",iexc
+   if(DECinfo%lofex%nto_CISDp) then 
+      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
    else
-      write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
    end if
    write(DECinfo%output,*) 'LOFEX read file: ', filename
    inquire(file=filename,exist=exists)
@@ -971,18 +971,18 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
 
       call lsclose(funit,'KEEP')
    else
-      call lsquit("read_lofex_cc2_nto_hack file missing "//filename,output)
+      call lsquit("read_lofex_cc_nto file missing "//filename,output)
    end if
 
    nval = no - nc
    if (dimb /= nb) then
-      call lsquit("read_lofex_cc2_nto_hack dim mismatch 1",output)
+      call lsquit("read_lofex_cc_nto dim mismatch 1",output)
    end if
    if (dimv /= nv) then
-      call lsquit("read_lofex_cc2_nto_hack dim mismatch 2",output)
+      call lsquit("read_lofex_cc_nto dim mismatch 2",output)
    end if
    if ((dimo /= no) .and. (dimo /= nval))  then
-      call lsquit("read_lofex_cc2_nto_hack dim mismatch 3",output)
+      call lsquit("read_lofex_cc_nto dim mismatch 3",output)
    end if
 
    nfc = 0
@@ -997,7 +997,7 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
       if (dimo==nb .and. dimv==nm ) then
          read(funit) CMO
       else
-         call lsquit("read_lofex_cc2_nto_hack: read CMOs, dimension mismatch",DECinfo%output)
+         call lsquit("read_lofex_cc_nto: read CMOs, dimension mismatch",DECinfo%output)
       end if
       call lsclose(funit,'KEEP')
       NTLMO(:,1:nfc) = CMO(:,1:nfc)
@@ -1010,14 +1010,14 @@ subroutine read_lofex_cc2_nto_hack(nb,nm,nc,no,nv,iexc,NTLMO)
    call mem_dealloc(To)
    call mem_dealloc(Tv)
 
-   if(DECinfo%lofex%ccs2_hack) then
-      write(output,*) "LOFEX: CCS2 hack NTOs succesfully read from file"
+   if(DECinfo%lofex%nto_CISDp) then
+      write(output,*) "LOFEX: CIS(Dp) NTOs succesfully read from file"
    else
-      write(output,*) "LOFEX: CC2 hack NTOs succesfully read from file"
+      write(output,*) "LOFEX: CC2 NTOs succesfully read from file"
    end if
 
-end subroutine read_lofex_cc2_nto_hack
-subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
+end subroutine read_lofex_cc_nto
+subroutine get_lofex_cc_nto_list(iexc,nm,nc,no,nv,track,list)
    implicit none
    integer, intent(in) :: iexc, nm, nc, no, nv
    integer, intent(inout) :: track(nm)
@@ -1029,10 +1029,10 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
    character(len=40) :: filename
 
    funit = -1
-   if (DECinfo%lofex%ccs2_hack) then
-      write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",iexc
+   if(DECinfo%lofex%nto_CISDp) then 
+      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
    else
-      write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
    end if
    inquire(file=filename,exist=exists)
    if (exists) then
@@ -1047,19 +1047,15 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
       read(funit) oval, vval
       call lsclose(funit,'KEEP')
    else
-      if (DECinfo%lofex%ccs2_hack) then
-         call lsquit("get_lofex_ccs2_hack_list: file missing "//filename,DECInfo%output)
+      if (DECinfo%lofex%nto_CISDp) then
+         call lsquit("get_lofex_cc_nto_list: file missing "//filename,DECInfo%output)
       else
-         call lsquit("get_lofex_cc2_hack_list: file missing "//filename,DECInfo%output)
+         call lsquit("get_lofex_cc_nto_list: file missing "//filename,DECInfo%output)
       end if
    end if
 
    if (dimv /= nv) then
-      if (DECinfo%lofex%ccs2_hack) then
-         call lsquit("get_lofex_ccs2_hack_list: dim mismatch 1",DECInfo%output)
-      else
-         call lsquit("get_lofex_cc2_hack_list: dim mismatch 1",DECInfo%output)
-      end if
+      call lsquit("get_lofex_cc_nto_list: dim mismatch 1",DECInfo%output)
    end if
 
    ! set up list
@@ -1081,11 +1077,7 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
          list(nc+i) = oval(i)
       end do
    else
-      if (DECinfo%lofex%ccs2_hack) then
-         call lsquit("get_lofex_ccs2_hack_list: dim mismatch 2",DECInfo%output)
-      else
-         call lsquit("get_lofex_cc2_hack_list: dim mismatch 2",DECInfo%output)
-      end if
+      call lsquit("get_lofex_cc_nto_list: dim mismatch 2",DECInfo%output)
    end if
 
    do i=1,nv
@@ -1105,15 +1097,15 @@ subroutine get_lofex_cc2_hack_list(iexc,nm,nc,no,nv,track,list)
       write(DECinfo%output,'(1X,a,i10,g15.5,i10)') 'THELIST', iexc,list(i),i
    end do
 
-end subroutine get_lofex_cc2_hack_list
+ end subroutine get_lofex_cc_nto_list
 
 !> \brief: final print of lofex information
 !> \author: Pablo Baudin
 !> \date: Feb. 2016
-subroutine lofex_final_print(lofex_data,use_ccs,funit)
+subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    implicit none
    type(lofex_item), intent(in) :: lofex_data
-   logical, intent(in) :: use_ccs
+   logical, intent(in) :: nto_ccs
    integer, intent(in) :: funit
 
    real(realk) :: exc
@@ -1135,7 +1127,7 @@ subroutine lofex_final_print(lofex_data,use_ccs,funit)
    write(funit,*)
    write(funit,*)
    write(funit,'(6x,a)')   '******************************************************************************'
-   if (use_ccs) then
+   if (nto_ccs) then
       write(funit,'(6x,a)')   '*                           CCS excitation energies                          *'
    else
       write(funit,'(6x,a)')   '*                           TDHF excitation energies                         *'

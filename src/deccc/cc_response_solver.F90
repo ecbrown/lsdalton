@@ -2102,7 +2102,7 @@ contains
       ! orbital space (NTLMO) and starting vector for each new state.
       if ((ccmodel==MODEL_CCS).and.(DECinfo%full_molecular_cc)) then
          filename = "ccs_rsp_eigenvecs_ao.restart"
-      else if ((DECinfo%lofex%cc2_hack) .and. (DECinfo%full_molecular_cc)) then
+      else if ((DECinfo%lofex%nto_cc2) .and. (DECinfo%full_molecular_cc)) then
          filename = "ccs_rsp_eigenvecs_ao.restart"
       else
          filename = "cc_rsp_eigenvecs_ao.restart"

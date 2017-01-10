@@ -4789,13 +4789,13 @@ end subroutine AddF12CcouplingCorrection
 
      case(7)
         ! Use CC2 NTO eigenvalues as list
-        if (.not. DECinfo%lofex%cc2_hack) call lsquit("ERROR(lofex_fragment_driver): CC2hack inconsitency")
-        call get_lofex_cc2_hack_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
+        if (.not. DECinfo%lofex%nto_cc2) call lsquit("ERROR(lofex_fragment_driver): CC2hack inconsitency")
+        call get_lofex_cc_nto_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
 
      case(8)
-        ! Use CCS2 NTO eigenvalues as list
-        if (.not. DECinfo%lofex%ccs2_hack) call lsquit("ERROR(lofex_fragment_driver): CCS2hack inconsitency")
-        call get_lofex_cc2_hack_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
+        ! Use CIS(D') NTO eigenvalues as list
+        if (.not. DECinfo%lofex%nto_CISDp) call lsquit("ERROR(lofex_fragment_driver): CIS(Dp) inconsitency")
+        call get_lofex_cc_nto_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
 
      case default
         call lsquit("ERROR(lofex_fragment_driver): lofex_list not defined",output)
@@ -4974,7 +4974,7 @@ end subroutine AddF12CcouplingCorrection
         end if
         write(output,'(x,a,F10.6)') "LOFEX: overlap with guess  =",lofex_data%overlap(iexc)
         write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)    =",dtw/60.0_realk
-        if(DECinfo%lofex%ccs2_hack .or. DECinfo%lofex%cc2_hack .or. DECinfo%lofex%cisd_hack) then
+        if(DECinfo%lofex%nto_cc2 .or. DECinfo%lofex%nto_CISD .or. DECinfo%lofex%nto_CISDp) then
            write(DECinfo%output,*) 'WARNING - for now we do not optimize for &
                 & NTO-based orbital spaces!' 
            write(DECinfo%output,*) '        --> convergence is enforced!'

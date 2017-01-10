@@ -67,7 +67,7 @@ module ricc2_module
    public :: get_ccs_transition_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
-   public :: ricc2_nto_and_dens, riccs2_nto_and_dens,riccs2_nto_and_dens_from_file
+   public :: ricc2_nto_and_dens, riCISDp_nto_and_dens,riCISDp_nto_and_dens_from_file
 
    public :: hack_calc_diplen, hack_calc_dens
 
@@ -2352,7 +2352,7 @@ end subroutine ricc2_nto_and_dens
 !> CCS information, but also some CC2-like terms.     
 !> November 2016
 !> Kasper Kristensen
-subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
+subroutine riCISDp_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
   implicit none
 
@@ -2515,10 +2515,10 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      end if
      nvred=nv
 
-     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CCS2-NTOS: ', noRED,nvRED
-     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (V^2 O)red + V / O ', &
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: Number of occ/virt CIS(Dp)-NTOS: ', noRED,nvRED
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CIS(Dp)-NTOS (V^2 O)red + V / O ', &
           & nvRED*nvRED*noRED+nv, no
-     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CCS2-NTOS (O^2 V)red + O / V ', &
+     write(DECinfo%output,'(1X,a,2i10)') 'LOFEX: CIS(Dp)-NTOS (O^2 V)red + O / V ', &
           & noRED*noRED*nvRED+no, nv
 
      do i=1,no
@@ -2534,11 +2534,11 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ooff=no-noRED
      voff=nv-nvRED
 
-     ! Get integrals (see notation in get_riccs2_integrals)
-     call get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
+     ! Get integrals (see notation in get_riCISDp_integrals)
+     call get_riCISDp_integrals_old(nx,nb,no,nv,noRED,nvRED,CoCCS,CvCCS,Lo,Lv,&
           & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
 
-!!$     call get_riccs2_integrals(nx,nb,no,nv,noRED,CoCCS,CvCCS,Lo,Lv,XLC, XCL, XCC,lsit)
+!!$     call get_riCISDp_integrals(nx,nb,no,nv,noRED,CoCCS,CvCCS,Lo,Lv,XLC, XCL, XCC,lsit)
 !!$
 !!$     do P=1,nx
 !!$        do i=1,no
@@ -2731,15 +2731,15 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   dtw = tw2-tw1
   write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
 
-end subroutine riccs2_nto_and_dens_old
+end subroutine riCISDp_nto_and_dens_old
 
 
 
-!> Wrapper for riccs2_nto_and_dens, which reads all relevant information from file
+!> Wrapper for riCISDp_nto_and_dens, which reads all relevant information from file
 !> (except lsitem).
 !> January 2017
 !> Kasper Kristensen
-subroutine riccs2_nto_and_dens_from_file(mylsitem)
+subroutine riCISDp_nto_and_dens_from_file(mylsitem)
   implicit none
   !> LSitem
   type(lsitem), intent(inout) :: mylsitem
@@ -2759,7 +2759,7 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   files_exist=.false.
   funit = -1
   do ix=1,nexc
-     write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",ix
+     write(filename,'(a,i3.3)') "lofex_cisd_nto.",ix
      inquire(file=filename,exist=files_exist(ix))
   end do
   all_files_exist = all(files_exist)
@@ -2813,7 +2813,7 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   if (nrow==nb .and. ncol==nb ) then
      read(funit) fock
   else
-     call lsquit('riccs2_nto_and_dens_from_file: Fock dimension mismatch!',-1)
+     call lsquit('riCISDp_nto_and_dens_from_file: Fock dimension mismatch!',-1)
   end if
   call lsclose(funit,'KEEP')
 
@@ -2827,7 +2827,7 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   if (nrow==nb .and. ncol==nb ) then
      read(funit) Ctmp
   else
-     call lsquit('riccs2_nto_and_dens_from_file: C dimension mismatch!',-1)
+     call lsquit('riCISDp_nto_and_dens_from_file: C dimension mismatch!',-1)
   end if
   call lsclose(funit,'KEEP')
 
@@ -2858,15 +2858,15 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   call mem_dealloc(C)
 
   ! Calculate NTOs and save to file
-  if(DECinfo%lofex%cisd_hack) then
+  if(DECinfo%lofex%nto_cisd) then
      ! CIS(D)
      call tensor_minit(t1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1')
      call tensor_zero(t1)      ! Dummy t1
      call ricc2_nto_and_dens(nb,no,nv,nexc,t1,R1,exc,fock,Co,Cv,mylsitem)
      call tensor_free(t1)
   else
-     ! Default CCS2
-     call riccs2_nto_and_dens(nb,no,nv,nexc,R1,exc,fock,Co,Cv,mylsitem)
+     ! CIS(D')
+     call riCISDp_nto_and_dens(nb,no,nv,nexc,R1,exc,fock,Co,Cv,mylsitem)
   end if
 
   do ix=1,nexc
@@ -2878,7 +2878,7 @@ subroutine riccs2_nto_and_dens_from_file(mylsitem)
   call mem_dealloc(Cv)
   call mem_dealloc(exc)
 
-end subroutine riccs2_nto_and_dens_from_file
+end subroutine riCISDp_nto_and_dens_from_file
 
 
 
@@ -2887,7 +2887,7 @@ end subroutine riccs2_nto_and_dens_from_file
 !> CCS information, but also some CC2-like terms.     
 !> November 2016
 !> Kasper Kristensen
-subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
+subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
 
   implicit none
 
@@ -2922,7 +2922,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
   ! Sanity check
   if(no>nv) then
      print *, 'no,nv', no,nv
-     call lsquit('riccs2_nto_and_dens: no cannot be larger than no!',-1)
+     call lsquit('riCISDp_nto_and_dens: no cannot be larger than no!',-1)
   end if
 
   call time_start_phase(PHASE_WORK,twall=tw1)
@@ -3089,8 +3089,8 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      ooff=no-noRED
      voff=nv-nvRED
 
-     ! Get integrals (see notation in get_riccs2_integrals)
-     call get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,&
+     ! Get integrals (see notation in get_riCISDp_integrals)
+     call get_riCISDp_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,&
           & CoCCS,CvCCS,LoCCS,LvCCS, LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
 
 
@@ -3269,7 +3269,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
   dtw = tw2-tw1
   write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
 
-end subroutine riccs2_nto_and_dens
+end subroutine riCISDp_nto_and_dens
 
 
 
@@ -3280,7 +3280,7 @@ end subroutine riccs2_nto_and_dens
 !> CCS information, but also some CC2-like terms.     
 !> November 2016
 !> Kasper Kristensen
-subroutine riccs2_nto_and_dens_onlyvirt(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
+subroutine riCISDp_nto_and_dens_onlyvirt(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
   implicit none
 
@@ -3313,7 +3313,7 @@ subroutine riccs2_nto_and_dens_onlyvirt(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   ! Sanity check
   if(no>nv) then
      print *, 'no,nv', no,nv
-     call lsquit('riccs2_nto_and_dens: no cannot be larger than no!',-1)
+     call lsquit('riCISDp_nto_and_dens: no cannot be larger than no!',-1)
   end if
 
   call time_start_phase(PHASE_WORK,twall=tw1)
@@ -3435,8 +3435,8 @@ subroutine riccs2_nto_and_dens_onlyvirt(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
      ! Offset for reduced occ space
      ooff=no-noRED
 
-     ! Get integrals (see notation in get_riccs2_integrals)
-     call get_riccs2_integrals_onlyvirt(nx,nb,no,nv,noRED,CoCCS,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
+     ! Get integrals (see notation in get_riCISDp_integrals)
+     call get_riCISDp_integrals_onlyvirt(nx,nb,no,nv,noRED,CoCCS,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
 
 
      ! Add doubles contribution to virt-virt density matrix
@@ -3532,7 +3532,7 @@ subroutine riccs2_nto_and_dens_onlyvirt(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
   dtw = tw2-tw1
   write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
 
-end subroutine riccs2_nto_and_dens_onlyvirt
+end subroutine riCISDp_nto_and_dens_onlyvirt
 
 
 
@@ -3611,10 +3611,10 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
 
   ! store on disk
   funit = -1
-  if(DECinfo%lofex%ccs2_hack) then
-     write(filename,'(a,i3.3)') "lofex_ccs2_nto_hack.",iexc
+  if(DECinfo%lofex%nto_CISDp) then
+     write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
   else
-     write(filename,'(a,i3.3)') "lofex_cc2_nto_hack.",iexc
+     write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
   end if
   call lsopen(funit,filename,'unknown','unformatted')
 
@@ -3856,7 +3856,7 @@ end subroutine get_ricc2_integrals
 ! KKHACK - old stuff, remove this routine if new approach works!!!!
 ! **********************************************************************
 !> \brief  Wrapper to three center integral routine for getting 3-center integrals needed for
-!>         generating RICCS2 NTOs.
+!>         generating RICIS(Dp) NTOs.
 !          Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
 !          All Bpq quantities are allocated during this routine and needs to be deallocated outside. 
 !
@@ -3881,7 +3881,7 @@ end subroutine get_ricc2_integrals
 !
 !> \author Kasper Kristensen
 !> \date   November 2016
-subroutine get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
+subroutine get_riCISDp_integrals_old(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
      & LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
    implicit none
 
@@ -4113,7 +4113,7 @@ subroutine get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
    call mem_dealloc(batch2orb)
 
 
- end subroutine get_riccs2_integrals_old
+ end subroutine get_riCISDp_integrals_old
 
 
 
@@ -4125,7 +4125,7 @@ subroutine get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
 
 
 !> \brief  Wrapper to three center integral routine for getting 3-center integrals needed for
-!>         generating RICCS2 NTOs.
+!>         generating RICIS(Dp) NTOs.
 !          Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
 !          All Bpq quantities are allocated during this routine and needs to be deallocated outside. 
 !
@@ -4153,7 +4153,7 @@ subroutine get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
 !
 !> \author Kasper Kristensen
 !> \date   November 2016
-subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,&
+subroutine get_riCISDp_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,&
      & CoCCS,CvCCS,LoCCS,LvCCS, LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
    implicit none
 
@@ -4387,7 +4387,7 @@ subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,
    call mem_dealloc(batch2orb)
 
 
- end subroutine get_riccs2_integrals
+ end subroutine get_riCISDp_integrals
 
 
 
@@ -4397,7 +4397,7 @@ subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,
 
 ! KKHACK remove
 !> \brief  Wrapper to three center integral routine for getting 3-center integrals needed for
-!>         generating RICCS2 NTOs.
+!>         generating RICIS(Dp) NTOs.
 !          Get Bpq quantities by transformation of C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
 !          All Bpq quantities are allocated during this routine and needs to be deallocated outside. 
 !
@@ -4420,7 +4420,7 @@ subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,
 !
 !> \author Kasper Kristensen
 !> \date   November 2016
-subroutine get_riccs2_integrals_onlyvirt(nx,nb,no,nv,noRED,Co,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
+subroutine get_riCISDp_integrals_onlyvirt(nx,nb,no,nv,noRED,Co,Cv,Lo,Lv,XLC, XCL, XCC,lsit)
    implicit none
 
    !> dimensions (auxiliary,AO basis,full occ,full virt,reduced occ)
@@ -4581,7 +4581,7 @@ subroutine get_riccs2_integrals_onlyvirt(nx,nb,no,nv,noRED,Co,Cv,Lo,Lv,XLC, XCL,
    call mem_dealloc(batch2orb)
 
 
- end subroutine get_riccs2_integrals_onlyvirt
+ end subroutine get_riCISDp_integrals_onlyvirt
 
 
 
@@ -6311,7 +6311,7 @@ subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, 
   character, intent(in) :: intspec(5)
   !> LS item with information needed for integrals
   type(lsitem), intent(inout) :: lsit
-  !> Reduced number of occupied and virtual orbitals (needed for CCS2-NTO integrals)
+  !> Reduced number of occupied and virtual orbitals (needed for CIS(Dp)-NTO integrals)
   integer,intent(in),optional :: noRED,nvRED
 
   integer :: output, est_max_dim, iCenter
@@ -6446,7 +6446,7 @@ end subroutine get_ricc2_doubles_batch_dim
 !           job = 7: generation of doubles from get_ricc2_xi_density_matrix (virtual loop)
 !           job = 8: generation of doubles from get_ricc2_eta_density_matrix (occupied loop)
 !           job = 9: generation of doubles from get_ricc2_eta_density_matrix (virtual loop)
-!           job =10: generation of integrals needed for CCS2 NTOs 
+!           job =10: generation of integrals needed for CIS(Dp) NTOs 
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
@@ -6456,7 +6456,7 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED)
    integer, intent(in) :: job,nx,no,nv,nb,bdim
    integer(kind=long), intent(inout) :: w1size, w2size
    real(realk), intent(inout) :: mem
-   !> Reduced number of occupied and virtual orbitals (needed for CCS2-NTO integrals)
+   !> Reduced number of occupied and virtual orbitals (needed for CIS(Dp)-NTO integrals)
    integer,intent(in),optional :: noRED,nvRED
    integer :: imem, nm
 
@@ -6519,7 +6519,7 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED)
       w2size = max(bdim*no*no*nv, nx*bdim*no)
       imem = w1size + 4*w2size
    case(10)
-      ! generation of integrals needed for CCS2 NTOs
+      ! generation of integrals needed for CIS(Dp) NTOs
       if( (.not. present(noRED)) .or. (.not. present(nvRED)) ) then
          call lsquit('get_ricc2_mem: noRED and nvRED must be present!',DECinfo%output)
       end if

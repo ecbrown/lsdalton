@@ -528,7 +528,7 @@ contains
   !
   ! .HFRESTART option doesn't really work with LoFEx it can be used
   ! but it will try to read other files as well. Also if it is used
-  ! without .USE_CCS then it will assume that the both response vectors
+  ! without .NTO_CCS then it will assume that the both response vectors
   ! and NTOs are present on disk.
   subroutine lofex_driver(lsit,config,F,D)
 
@@ -546,7 +546,7 @@ contains
      real(realk), pointer :: NTLMO(:,:), S(:,:)
      real(realk) :: dummy_ener, global_thres, ttot
      integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
-     logical :: use_ccs, save_info, read_hf_files, restart, exists
+     logical :: nto_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
 
@@ -556,7 +556,7 @@ contains
 #endif 
 
      nb = get_num_basis_functions(lsit)
-     use_ccs = DECinfo%lofex%use_ccs
+     nto_ccs = DECinfo%lofex%nto_ccs
 
      ! Should we read HF (ground states) files?
      read_hf_files = DECinfo%HFrestart .or. DECinfo%DECrestart
@@ -572,10 +572,10 @@ contains
 
      ! Get CCS excitation energies and vectors (put on disk)
      ! -----------------------------------------------------
-     if (use_ccs) then
+     if (nto_ccs) then
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
-        ! Calculate CIS(D') or CCS2 NTOs
-        call riccs2_nto_and_dens_from_file(lsit)
+        ! Calculate CIS(D) or CIS(D') NTOs
+        call riCISDp_nto_and_dens_from_file(lsit)
 
         if (DECinfo%ccresp%spectrum.and.DECinfo%lofex%add_ccs_contrib) then
            ! setup oscillator strength from full CCS in lofex_data from file
@@ -634,7 +634,7 @@ contains
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
            call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
-              & restart,use_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
+              & restart,nto_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
 
            ! MO Fock matrix and MO coef in molecule structure
            call molecule_generate_basis(molecule,config,NTLMO)
@@ -650,7 +650,7 @@ contains
            call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
            call GetDistances(molecule,lsit,DECinfo%output) 
 
-           call lofex_get_starting_guess(nb,nm,no,nv,S,NTLMO,use_ccs,imacro,lofex_data)
+           call lofex_get_starting_guess(nb,nm,no,nv,S,NTLMO,nto_ccs,imacro,lofex_data)
 
            if (nroots_on_disk>0) then
               ! transform previous opt vectors in AO basis to new mixed NTLMO basis
@@ -694,8 +694,8 @@ contains
 
      ! print final lofex information
      ! -----------------------------
-     call lofex_final_print(lofex_data,use_ccs,DECinfo%output)
-     call lofex_final_print(lofex_data,use_ccs,6)
+     call lofex_final_print(lofex_data,nto_ccs,DECinfo%output)
+     call lofex_final_print(lofex_data,nto_ccs,6)
      call write_lofex_data(lofex_data)
      ttot = lofex_data%tot_time/60.0_realk
      write(DECinfo%output,'(4x,a,f10.2,a)') "Total wall-time in LoFEx (includes restarts): ",ttot," min."
@@ -772,7 +772,7 @@ contains
         DECinfo%full_molecular_cc = .true.
         DECinfo%do_lofex = .false.
         DECinfo%use_singles=.true. 
-        if (DECinfo%lofex%cc2_hack) then
+        if (DECinfo%lofex%nto_cc2) then
            ! get CC2 NTOs instead of CCS
            DECinfo%ccmodel = MODEL_RICC2
         else
