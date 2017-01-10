@@ -1089,7 +1089,7 @@ contains
         case('.NTO_CC2') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_cc2 = .true.
-        case('.NTO_CIS(Dp)') 
+        case('.NTO_CIS(DP)') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
         case('.NTO_CIS(D)') 
