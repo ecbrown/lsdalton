@@ -161,13 +161,13 @@ module dec_typedef_module
      real(realk) :: list_step
      !> Use CC2 information to generate NTOs (default is to use TDHF)
      !  JUST FOR ANALYSIS PURPOSES
-     logical :: cc2_hack
-     !> Use hybrid CCS-CC2 information to generate NTOs
-     logical :: ccs2_hack
+     logical :: nto_cc2
+     !> Use CIS(D') appproximation to generate NTOs
+     logical :: nto_CISDp
      !> Use CIS(D) method to generate NTOs
-     logical :: cisd_hack
+     logical :: nto_CISD
      !> Use CCS information to generate NTOs (default is to use TDHF)
-     logical :: use_ccs
+     logical :: nto_ccs
      !> Add CCS contribution from outside the XOS (dirty)
      logical :: add_ccs_contrib
      !> Plot NTOs generated
@@ -189,7 +189,7 @@ module dec_typedef_module
      real(realk) :: overlap_thr
      !> Threshold for initial LoFEx fragment based on eigenvalues of natural transition orbitals
      real(realk) :: nto_thr
-     !> Threshold for including CCS-NTOs when setting up CCS2 density matrix
+     !> Threshold for including CCS-NTOs when setting up CIS(D') density matrix
      real(realk) :: ccsnto_thr
      !> Use minimal atomic orbital bath size in LoFEx integral calculation (memory conservative)
      logical :: minAObatch
@@ -1846,10 +1846,10 @@ CONTAINS
     DECinfo%lofex%list = 3 ! lowdist
     DECinfo%lofex%list_thres = 10.0_realk
     DECinfo%lofex%list_step = 5.0_realk
-    DECinfo%lofex%use_ccs = .false.
-    DECinfo%lofex%cc2_hack = .false.
-    DECinfo%lofex%ccs2_hack = .false.
-    DECinfo%lofex%cisd_hack = .false.
+    DECinfo%lofex%nto_ccs = .false.
+    DECinfo%lofex%nto_cc2 = .false.
+    DECinfo%lofex%nto_CISDp = .false.
+    DECinfo%lofex%nto_CISD = .false.
     DECinfo%lofex%add_ccs_contrib = .false.
     DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1

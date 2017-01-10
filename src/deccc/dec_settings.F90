@@ -1084,20 +1084,20 @@ contains
            read(input,*) DECinfo%lofex%list_thres 
         case('.LIST_STEP')
            read(input,*) DECinfo%lofex%list_step
-        case('.USE_CCS') 
-           DECinfo%lofex%use_ccs = .true.
-        case('.USE_CC2') 
-           DECinfo%lofex%use_ccs = .true.
-           DECinfo%lofex%cc2_hack = .true.
-        case('.USE_CCS2') 
-           DECinfo%lofex%use_ccs = .true.
-           DECinfo%lofex%ccs2_hack = .true.
-        case('.USE_CIS(D)') 
-           ! Note: We use the same strategy and files and for ccs2_hack,
+        case('.NTO_CCS') 
+           DECinfo%lofex%nto_ccs = .true.
+        case('.NTO_CC2') 
+           DECinfo%lofex%nto_ccs = .true.
+           DECinfo%lofex%nto_cc2 = .true.
+        case('.NTO_CIS(DP)') 
+           DECinfo%lofex%nto_ccs = .true.
+           DECinfo%lofex%nto_CISDp = .true.
+        case('.NTO_CIS(D)') 
+           ! Note: We use the same strategy and files as for CIS(D'),
            ! only at one place do we call a different subroutine
-           DECinfo%lofex%use_ccs = .true.
-           DECinfo%lofex%ccs2_hack = .true.
-           DECinfo%lofex%cisd_hack = .true.
+           DECinfo%lofex%nto_ccs = .true.
+           DECinfo%lofex%nto_CISDp = .true.
+           DECinfo%lofex%nto_CISD = .true.
         case('.NO_PLOT_NTOS') 
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
@@ -1113,7 +1113,7 @@ contains
           read(input,*) DECinfo%lofex%proj_thres
        case('.ADD_CCS_CONTRIB') 
            DECinfo%lofex%add_ccs_contrib = .true.
-           DECinfo%lofex%use_ccs = .true.
+           DECinfo%lofex%nto_ccs = .true.
        case('.OVERLAP_THR')
            read(input,*)DECinfo%lofex%overlap_thr
        case('.NTO_THR')
@@ -1476,11 +1476,11 @@ contains
           write(DECinfo%output,'(4X,A)') "   option instead of projection of previous roots."
        end if
 
-       if (DECinfo%lofex%cc2_hack) then
+       if (DECinfo%lofex%nto_cc2) then
           write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
           DECinfo%lofex%list = 7
        end if
-       if (DECinfo%lofex%ccs2_hack) then
+       if (DECinfo%lofex%nto_CISDp) then
           DECinfo%lofex%list = 8
        end if
     end if LoFEx
@@ -1974,10 +1974,10 @@ contains
     write(lupri,*) 'lofex%list',  DECinfo%lofex%list
     write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
-    write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
-    write(lupri,*) 'lofex%cc2_hack',  DECinfo%lofex%cc2_hack
-    write(lupri,*) 'lofex%ccs2_hack',  DECinfo%lofex%ccs2_hack
-    write(lupri,*) 'lofex%cisd_hack',  DECinfo%lofex%cisd_hack
+    write(lupri,*) 'lofex%nto_ccs',  DECinfo%lofex%nto_ccs
+    write(lupri,*) 'lofex%nto_cc2',  DECinfo%lofex%nto_cc2
+    write(lupri,*) 'lofex%nto_CISDp',  DECinfo%lofex%nto_CISDp
+    write(lupri,*) 'lofex%nto_CISD',  DECinfo%lofex%nto_CISD
     write(lupri,*) 'lofex%add_ccs_contrib',  DECinfo%lofex%add_ccs_contrib
     write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit

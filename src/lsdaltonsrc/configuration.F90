@@ -1109,10 +1109,10 @@ subroutine DEC_meaningful_input(config)
 
      ! Check consistency of lofex input
      if (DECinfo%do_Lofex) then
-        if (DECinfo%lofex%use_ccs) then
+        if (DECinfo%lofex%nto_ccs) then
            if (config%response%tasks%doResponse) then
               write(DECinfo%output,*) "   "
-              write(DECinfo%output,*) "WARNING: Because of .USE_CCS keyword, the SCF response&
+              write(DECinfo%output,*) "WARNING: Because of .NTO_CCS keyword, the SCF response&
                  & calculation will be ignored by LoFEx" 
            end if
         else 
