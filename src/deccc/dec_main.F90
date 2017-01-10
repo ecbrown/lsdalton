@@ -575,10 +575,7 @@ contains
      if (use_ccs) then
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
         ! Calculate CIS(D') or CCS2 NTOs
-        if(DECinfo%hack2) then
-           write(DECinfo%output,*) 'KKHACK NEW CODE'
-           call riccs2_nto_and_dens_from_file(lsit)
-        end if
+        call riccs2_nto_and_dens_from_file(lsit)
 
         if (DECinfo%ccresp%spectrum.and.DECinfo%lofex%add_ccs_contrib) then
            ! setup oscillator strength from full CCS in lofex_data from file
