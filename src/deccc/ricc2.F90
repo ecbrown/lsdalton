@@ -2807,8 +2807,8 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      ! Tranform to CCS-NTO basis
      ! *************************
 
-     ! Get density matrices in current basis
-     ! -------------------------------------
+     ! Get density matrices in canonical basis
+     ! ---------------------------------------
 
      ! CCS singles vector
      r1tmp => r1(iexc)%p%p
@@ -2877,8 +2877,8 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,LvCCS,LoCCS)
 
 
-     ! Diagonal matrix elements in canonical and CCS bases
-     ! ***************************************************
+     ! Diagonal Fock matrix elements in canonical and CCS bases
+     ! ********************************************************
 
      ! Occupied
      ! --------
@@ -2953,7 +2953,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
-     !$OMP SHARED(ooff,nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,eoccCAN,evirCAN,eoccCCS,evirCCS,omega)
+     !$OMP SHARED(ooff,nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,evirCAN,eoccCCS,omega)
      call init_threadmemvar()
      call mem_alloc(vir_int,nv)
      call mem_alloc(R2vir,nv)
@@ -3021,7 +3021,7 @@ subroutine riccs2_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
-     !$OMP SHARED(voff,nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eoccCAN,evirCAN,eoccCCS,evirCCS,omega)
+     !$OMP SHARED(voff,nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eoccCAN,evirCCS,omega)
      call init_threadmemvar()
      call mem_alloc(occ_int,no)
      call mem_alloc(R2occ,no)
@@ -3987,13 +3987,13 @@ subroutine get_riccs2_integrals_old(nx,nb,no,nv,noRED,nvRED,Co,Cv,Lo,Lv,&
 ! where R1 (dimension virt,occ) is the CCS singles vector
 !
 ! f: Means that the index uses the full occ or virt orbital space and CANONICAL BASIS.
-! r: Means that the index uses the reduced occ or virt orbital space using CCS-NTO BASIS.
+! r: Means that the index uses the reduced occ or virt orbital space and CCS-NTO BASIS.
 ! The auxiliary index is always full and the order is always (auxiliary,virtual,occ)
 !
 ! Example:
 ! LfCr = (full auxiliary,
 !         full virtual canonical index transformed with Lv,
-!         reduced occ index transformed with Co)
+!         reduced occupied CCS-NTO index transformed with Co)
 !
 ! We calculate the following integrals:
 ! LfCr, CfLr, CfCr
@@ -4053,11 +4053,11 @@ subroutine get_riccs2_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,
    ! and in some cases also a final reordering is necessary.
    ! Thus, these integrals are precursors for the final output integrals and get
    ! a "P" at the end of their name.
-   call mem_alloc(LfCrP,nx,nv,noRED,"RICC2 int LfCrP")
+   call mem_alloc(LfCrP,nx,noRED,nv,"RICC2 int LfCrP") ! different index order than output
    LfCrP=0.0_realk
-   call mem_alloc(CfLrP,nx,nv,noRED,"RICC2 int CfLrP")
+   call mem_alloc(CfLrP,nx,noRED,nv,"RICC2 int CfLrP") ! different index order than output
    CfLrP=0.0_realk
-   call mem_alloc(CfCrP,nx,nv,noRED,"RICC2 int CfCrP")
+   call mem_alloc(CfCrP,nx,noRED,nv,"RICC2 int CfCrP") ! different index order than output
    CfCrP=0.0_realk
    call mem_alloc(LrCfP,nx,nvRED,no,"RICC2 int LrCfP")
    LrCfP=0.0_realk
