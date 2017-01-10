@@ -52,6 +52,7 @@ module lofex_tools
    public :: lofex_setup_ccs_full_strength
    public :: get_lofex_cc2_hack_list
    public :: lofex_set_orbital_nto_eigenvalue,lofex_get_ntos
+   public :: lofex_get_MO_excitation_vector
 
    private
 

@@ -18,6 +18,7 @@ module ricc2_module
    use lsparameters
    use screen_mod
    use fundamental
+   use TYPEDEF
 
 #ifdef VAR_MPI
    use infpar_module
@@ -46,6 +47,7 @@ module ricc2_module
    use dec_tools_module
    use crop_tools_module
    use ccintegrals
+   use full_molecule
 
    !temp!!!!
   use files
@@ -2730,6 +2732,129 @@ subroutine riccs2_nto_and_dens_old(nb,no,nv,nexc,r1,exc,fock,Co,Cv,lsit)
 
 end subroutine riccs2_nto_and_dens_old
 
+
+
+!> Wrapper for riccs2_nto_and_dens, which reads all relevant information from file
+!> (except lsitem).
+!> January 2017
+!> Kasper Kristensen
+subroutine riccs2_nto_and_dens_from_file(mylsitem)
+  implicit none
+  !> LSitem
+  type(lsitem), intent(inout) :: mylsitem
+  integer :: ix,nexc,no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,offset,i
+  type(tensor), pointer :: r1(:)
+  type(tensor) :: t1
+  real(realk),pointer :: exc(:), S(:,:),Ctmp(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
+  logical :: local,bg
+
+  ! Init stuff
+  ! **********
+  ! Dimensions
+  nb = get_num_basis_functions(mylsitem) ! basis functions
+  nel= get_num_electrons(mylsitem) ! electrons
+  notot = nel / 2  ! total occupied orbitals (assumes closed-shell!!!)
+  nv = nb - notot ! virtual orbitals
+  nc = count_ncore(mylsitem) ! core orbitals
+  if(DECinfo%frozencore) then    
+     ! Occupied --> only valence
+     no = notot - nc
+     offset = nc
+  else
+     ! All occupied
+     no = notot
+     offset=0
+  end if
+  nm = no + nv  ! molecular orbitals
+  nexc=DECinfo%ccresp%nexcit  ! # excitation energies
+  call mem_alloc(r1,nexc)
+  call mem_alloc(exc,nexc)
+
+  ! Tensor stuff
+  bg = mem_is_background_buf_init()
+  bg = .false. !FIXME: reactivate bg buffer if needed                                               
+  local = set_default_local_argument()
+
+  ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart
+  job = 1
+
+  ! Calculate AO overlap matrix
+  call mem_alloc(S,nb,nb)
+  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
+       & S,nb,nb,AORdefault,AORdefault)
+
+  ! Read AO Fock matrix
+  call mem_alloc(fock,nb,nb)
+  funit = -1
+  call lsopen(funit,'fock.restart','old','unformatted')
+  call read_64bit_to_int(funit,nrow)
+  call read_64bit_to_int(funit,ncol)
+  if (nrow==nb .and. ncol==nb ) then
+     read(funit) fock
+  else
+     call lsquit('riccs2_nto_and_dens_from_file: Fock dimension mismatch!',-1)
+  end if
+  call lsclose(funit,'KEEP')
+
+
+  ! Read canonical MO coefficients
+  call mem_alloc(Ctmp,nb,nb)
+  funit = -1
+  call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+  call read_64bit_to_int(funit,nrow)
+  call read_64bit_to_int(funit,ncol)
+  if (nrow==nb .and. ncol==nb ) then
+     read(funit) C
+  else
+     call lsquit('riccs2_nto_and_dens_from_file: C dimension mismatch!',-1)
+  end if
+  call lsclose(funit,'KEEP')
+
+  ! Copy relevant MO coefficients (no core orbitals for frozen core)
+  call mem_alloc(C,nb,nm)
+  call mem_alloc(Co,nb,no)
+  call mem_alloc(Cv,nb,nv)
+  do i=1,no
+     C(:,i) = Ctmp(:,offset+i)
+     Co(:,i) = Ctmp(:,offset+i)
+  end do
+  do i=1,nv
+     C(:,no+i) = Ctmp(:,notot+i)
+     Cv(:,i) = Ctmp(:,notot+i)
+  end do
+  call mem_dealloc(Ctmp)
+
+
+  ! Loop over transitions and read CCS excitation vector and exc. energy for each transition
+  do ix=1,nexc
+     call tensor_minit(r1(ix),[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='r1_ix')
+     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,R1(ix),exc)
+  end do
+  call mem_dealloc(S)
+  call mem_dealloc(C)
+
+  ! Calculate NTOs and save to file
+  if(DECinfo%lofex%cisd_hack) then
+     ! CIS(D)
+     call tensor_minit(t1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1')
+     call tensor_zero(t1)      ! Dummy t1
+     call ricc2_nto_and_dens(nb,no,nv,nexc,t1,R1,exc,fock,Co,Cv,mylsitem)
+     call tensor_free(t1)
+  else
+     ! Default CCS2
+     call riccs2_nto_and_dens(nb,no,nv,nexc,R1,exc,fock,Co,Cv,mylsitem)
+  end if
+
+
+  do ix=1,nexc
+     call tensor_free(r1(ix))
+  end do
+  call mem_dealloc(r1)
+  call mem_dealloc(fock)
+  call mem_dealloc(Co)
+  call mem_dealloc(Cv)
+
+end subroutine riccs2_nto_and_dens_from_file
 
 
 
