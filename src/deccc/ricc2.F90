@@ -2922,7 +2922,7 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
   ! Sanity check
   if(no>nv) then
      print *, 'no,nv', no,nv
-     call lsquit('riCISDp_nto_and_dens: no cannot be larger than no!',-1)
+     call lsquit('riCISDp_nto_and_dens: no cannot be larger than nv!',-1)
   end if
 
   call time_start_phase(PHASE_WORK,twall=tw1)
