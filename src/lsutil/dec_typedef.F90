@@ -280,9 +280,6 @@ module dec_typedef_module
      !> ************
      !> Screening threshold for Integral evaluation
      real(realk) :: IntegralThreshold
-     !> Use Ichor Integral Code
-     logical :: UseIchor
-
 
      !> Memory stuff
      !> ************
@@ -1936,7 +1933,6 @@ CONTAINS
 
     !Integral
     DECinfo%IntegralThreshold            = 1.0E-10_realk
-    DECinfo%UseIchor = .false.  !Use Ichor Integral Code
 
     ! -- Fragment
     DECinfo%MaxIter                = 20

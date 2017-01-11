@@ -31,7 +31,6 @@ use lsparameters
 use IntegralInterfaceMod
 use IntegralInterfaceDEC
 use IntegralInterfaceModuleDF
-use IchorErimoduleHost
 use background_buffer_module
 use tensor_interface_module
 use reorder_frontend_module
