@@ -2952,14 +2952,7 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      ! Excitation energy
      omega = exc(iexc)
 
-
-     ! Tranform to CCS-NTO basis
-     ! *************************
-
-     ! Get density matrices in canonical basis
-     ! ---------------------------------------
-
-     ! CCS singles vector
+     ! CCS singles vector (currently in canonical basis)
      r1tmp => r1(iexc)%p%p
      ! Make copy of R1 
      pos1=0
@@ -2969,11 +2962,21 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
            R1CCS(a,i) = r1tmp(pos1)
         end do
      end do
+
+     ! Calculate R1-transformed transformation matrices in canonical basis
+     ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
+     ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
+     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCAN,CvCAN,LvCAN,LoCAN)
+
+
+     ! Get density matrices in canonical basis
+     ! ---------------------------------------
+
      denso = 0.0_realk
      densv = 0.0_realk
-     ! CCS virtual density matrix
+     ! CCS virtual density matrix in canonical basis
      call dec_simple_dgemm(nv,no,nv,R1tmp,R1CCS,densv,'n','t')
-     ! CCS occupied density matrix
+     ! CCS occupied density matrix in canonical basis
      call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
 
      ! Get eigenvalues and eigenvectors of CCS density matrices
@@ -2984,28 +2987,32 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      call mem_alloc(eivalv,nv)
      call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
 
-     ! Calculate R1-transformed transformation matrices in canonical basis
-     ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
-     ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
-     call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCAN,CvCAN,LvCAN,LoCAN)
+     ! Scale density matrices
+     ! ----------------------
+     ! Scale so they add up to one (should not be necessary but just in case...)
+
+     ! Occupied
+     scale = 1.0_realk/sum(eivalo)
+     do j=1,no
+        eivalo(j) = scale*eivalo(j)
+        do i=1,no
+           denso(i,j) = scale*denso(i,j)
+        end do
+     end do
+
+     ! Virtual
+     scale = 1.0_realk/sum(eivalv)
+     do j=1,nv
+        eivalv(j) = scale*eivalv(j)
+        do i=1,nv
+           densv(i,j) = scale*densv(i,j)
+        end do
+     end do
+
 
 
      ! Transforming to CCS-NTO basis
      ! -----------------------------
-
-     ! Density matrices
-     denso=0.0_realk
-     densv=0.0_realk
-     ! Scale so they add up to one (should not be necessary but just in case...)
-     scale = 1.0_realk/sum(eivalo)
-     do i=1,no
-        denso(i,i) = scale*eivalo(i)
-     end do
-     scale = 1.0_realk/sum(eivalv)
-     do i=1,nv
-        densv(i,i) = scale*eivalv(i)
-     end do
-
 
      ! Transform occ and virt MOs to CCS-NTO basis
      call dec_simple_dgemm(nb,no,no,CoCAN,Uo,CoCCS,'n','n')
@@ -3024,6 +3031,11 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
      ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
      call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,LvCCS,LoCCS)
+
+
+     ! Note: Density matrices "denso" and "densv" are still in canonical basis and they should
+     !       stay in the canonical basis throughout.
+
 
 
      ! Diagonal Fock matrix elements in canonical and CCS bases
@@ -3060,8 +3072,8 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      call mem_dealloc(fvv_tmp)
 
 
-     ! Screening - only conside occ and virt orbitals in CCS-NTO basis with "large" eigenvalues
-     ! ----------------------------------------------------------------------------------------
+     ! Screening - only consider occ and virt orbitals in CCS-NTO basis with "large" eigenvalues
+     ! -----------------------------------------------------------------------------------------
 
      ! Number of orbitals to include in summation for doubles contribution to density matrix 
      ! (same for occ and virt)
@@ -3099,6 +3111,8 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      ! **************************************************************************
      !            Add doubles contribution to virt-virt density matrix
      ! **************************************************************************
+     ! Virtual indices in full canonical basis, 
+     ! occupied indices in reduced CCS-NTO basis.
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
@@ -3132,7 +3146,7 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
                  R2vir(a)=vir_int(a) / (eoccCCS(ooff+i)-evirCAN(a)+eoccCCS(ooff+j)-evirCAN(c)+omega)
               end do
 
-              ! Doubles contribution to density matrix 
+              ! Doubles contribution to virtual density matrix (in canonical basis)
               do b=1,nv
                  do a=1,nv
                     densv_tmp(a,b) = densv_tmp(a,b) + 0.5_realk * R2vir(a)*R2vir(b)
@@ -3167,6 +3181,8 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
      ! **************************************************************************
      !              Add doubles contribution to occ-occ density matrix
      ! **************************************************************************
+     ! Occupied indices in full canonical basis, 
+     ! virtual indices in reduced CCS-NTO basis.
 
      call mem_TurnONThread_Memory()
      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
@@ -3200,7 +3216,7 @@ subroutine riCISDp_nto_and_dens(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
                  R2occ(i)=occ_int(i) / (eoccCAN(i) -evirCCS(voff+a) +eoccCAN(k) -evirCCS(voff+b)+omega)
               end do
 
-              ! Doubles contribution to density matrix 
+              ! Doubles contribution to occupied density matrix (in canonical basis)
               do j=1,no
                  do i=1,no
                     denso_tmp(i,j) = denso_tmp(i,j) + 0.5_realk * R2occ(i)*R2occ(j)
