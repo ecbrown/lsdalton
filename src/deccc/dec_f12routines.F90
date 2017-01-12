@@ -13,7 +13,6 @@ module decf12_routines_module
   use matrix_module
   use matrix_operations
   use memory_handling
-  use IchorErimoduleHost
 
   ! DEC DEPENDENCIES (within deccc directory)   
   ! *****************************************

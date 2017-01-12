@@ -613,9 +613,6 @@ contains
              write(*,'(A)')'you could use .NO SCREEN (you may have to deactivate LinK with .NOLINK)'
              call lsquit('Error in choice of integral threshold',-1)
           ENDIF
-       !Use the Ichor Integral Code (default is Thermite Code)   
-       case('.ICHOR'); DECinfo%UseIchor = .true.
-
 
        ! MEMORY HANDLING KEYWORDS
        ! **************************
@@ -1922,7 +1919,6 @@ contains
     write(lupri,*) 'TimeBackup ', DECitem%TimeBackup
     write(lupri,*) 'only_generate_DECorbs ', DECitem%only_generate_DECorbs
     write(lupri,*) 'IntegralThreshold ', DECitem%IntegralThreshold
-    write(lupri,*) 'UseIchor ', DECitem%UseIchor
     write(lupri,*) 'memory ', DECitem%memory
     write(lupri,*) 'memory_defined ', DECitem%memory_defined
     write(lupri,*) 'fullmolecule_memory ', DECitem%fullmolecule_memory
