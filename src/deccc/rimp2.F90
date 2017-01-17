@@ -1541,7 +1541,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       useGPU1 = useGPU
 #ifdef VAR_OPENACC
       !GPU memory requirements in bytes (Calpha2,Calpha3,Calpha)
-      MemGPUreq = (2*nsize+NBA*nvirt*nocc)*8.0E0_realk
+      MemGPUreq = (2*nsize+NBA*nvirt*nocc+noccOut*noccOut*nvirt*nvirt)*8.0E0_realk
       IF(MemGPUreq.GT.total_gpu)THEN
          UseGPU1 = .FALSE.
          WRITE(DECInfo%output,*)'Deactivate GPU for goccEOS'
@@ -1656,7 +1656,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                 nsize4 = nba*nvirtOut*nocctot
                 MemGPUreq = (nsize+nsize2+nsize4+NBA*nvirt*nocc)*8.0E0_realk
              ELSE
-                MemGPUreq = (nsize+nsize2+NBA*nvirt*nocc)*8.0E0_realk
+                MemGPUreq = (nsize+nsize2+NBA*nvirt*nocc+nvirtOut*nocctot*nvirtOut*nocctot)*8.0E0_realk
              ENDIF
              IF(MemGPUreq.GT.total_gpu)THEN
                 UseGPU1 = .FALSE.
