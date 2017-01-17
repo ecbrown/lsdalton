@@ -1026,7 +1026,7 @@ INTERFACE mem_alloc
       integer,intent(in) :: lupri
       !
       character(len=100) :: trimstring
-      trimstring = adjustl(string)
+      trimstring = string(1:min(100,len_trim(string)))
       mem_allocated = mem_allocated_Heap_global
       Max_mem_used = max_mem_used_Heap_global
 !      if (max_mem_used_Heap_global < 100) then !Divide by 1 to typecast real
@@ -1869,7 +1869,6 @@ subroutine debug_mem_stats(lupri)
      !Character(len=3) ::  FORMATSTRING1
      !Character(len=23) ::  FORMATSTRING2
      IF(max_mem_used.GT.0)THEN
-!        trimstring = adjustl(string)
         trimstring = string(1:min(27,len_trim(string)))
         if (max_mem_used < 100) then !Divide by 1 to typecast real
            WRITE(LUPRI,'(4X,"  Max allocated memory, ", a27, f9.3, " Byte")') trimstring, max_mem_used/1.0E0_realk
@@ -1896,7 +1895,7 @@ subroutine debug_mem_stats(lupri)
      !> Name of data type for which memory usage is printed
      Character*(*)    ::  STRING
      character(len=20) :: trimstring
-     trimstring = adjustl(string)
+     trimstring = string(1:min(20,len_trim(string)))
      if (mem_used < 100) then !Divide by 1 to typecast real
         WRITE(LUPRI,'(4X,"  Allocated memory, ", a24, f9.3, " Byte")')&
            &trimstring, mem_used/1.0E0_realk
