@@ -2609,7 +2609,6 @@ contains
     call ls_mpi_buffer(DECitem%lofex%save_ao_vectors,Master)
     call ls_mpi_buffer(DECitem%lofex%overlap_thr,Master)
     call ls_mpi_buffer(DECitem%lofex%nto_thr,Master)
-    call ls_mpi_buffer(DECitem%lofex%ccsnto_thr,Master)
     call ls_mpi_buffer(DECitem%lofex%minAObatch,Master)
     call ls_mpi_buffer(DECitem%lofex%debug,Master)
 

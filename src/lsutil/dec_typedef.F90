@@ -187,10 +187,8 @@ module dec_typedef_module
      real(realk) :: proj_thres
      !> threshold to check overlap with starting guess
      real(realk) :: overlap_thr
-     !> Threshold for initial LoFEx fragment based on eigenvalues of natural transition orbitals
+     !> Threshold tau' for XOS based on eigenvalues of natural transition orbitals
      real(realk) :: nto_thr
-     !> Threshold for including CCS-NTOs when setting up CIS(D') density matrix
-     real(realk) :: ccsnto_thr
      !> Use minimal atomic orbital bath size in LoFEx integral calculation (memory conservative)
      logical :: minAObatch
      !> Call debug routines in LoFEx calculation
@@ -1860,7 +1858,6 @@ CONTAINS
     DECinfo%lofex%proj_thres = 1.0e-8_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
     DECinfo%lofex%nto_thr = 1.0e-6_realk
-    DECinfo%lofex%ccsnto_thr = 1.0e-4_realk
     DECinfo%lofex%minAObatch = .false.
     DECinfo%lofex%debug = .false.
 

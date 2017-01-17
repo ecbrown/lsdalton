@@ -1118,8 +1118,6 @@ contains
            read(input,*)DECinfo%lofex%overlap_thr
        case('.NTO_THR')
            read(input,*)DECinfo%lofex%nto_thr
-       case('.CCSNTO_THR')
-           read(input,*)DECinfo%lofex%ccsnto_thr
        case('.MINAOBATCH')
           DECinfo%lofex%minAObatch=.true.
        case('.DEBUG')
@@ -1989,7 +1987,6 @@ contains
     write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
     write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
     write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
-    write(lupri,*) 'lofex%ccsnto_thr',  DECinfo%lofex%ccsnto_thr
     write(lupri,*) 'lofex%minAObatch',  DECinfo%lofex%minAObatch
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
 
