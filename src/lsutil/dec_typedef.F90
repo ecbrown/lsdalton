@@ -1855,7 +1855,7 @@ CONTAINS
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .false.
     DECinfo%lofex%force_spectrum = .false.
-    DECinfo%lofex%save_ao_vectors = .false.
+    DECinfo%lofex%save_ao_vectors = .true.
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-8_realk
     DECinfo%lofex%overlap_thr = 0.5_realk

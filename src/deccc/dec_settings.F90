@@ -1124,6 +1124,8 @@ contains
           DECinfo%lofex%minAObatch=.true.
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
+        case('.NOT_SAVE_AO_VECTORS')
+           DECinfo%lofex%save_ao_vectors = .false.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
