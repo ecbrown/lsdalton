@@ -205,7 +205,7 @@ contains
       type(tensor) :: t1fock, foo, fvv, fov, fvo
 
       real(realk), pointer :: eocc(:),evir(:),dummy(:)
-      real(realk) :: overlap, sc
+      real(realk) :: overlap
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
@@ -430,7 +430,6 @@ contains
       excit = eival(1:nexc)
 
 
-
       ! LOFEX ONLY (finalization)
       ! -------------------------
       if (DECinfo%do_lofex) then
@@ -441,10 +440,6 @@ contains
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
             & read_file,job=1,frag=frag,lofex_data=lofex_data)
          call mem_dealloc(dummy)
-
-         ! normalize read vector
-         sc = 1.0_realk/tensor_norm(b1(1))
-         call tensor_scale(b1(1),sc)
 
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
