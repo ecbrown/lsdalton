@@ -53,6 +53,7 @@ module lofex_tools
    public :: get_lofex_cc_nto_list
    public :: lofex_set_orbital_nto_eigenvalue,lofex_get_ntos
    public :: lofex_get_MO_excitation_vector
+   public :: get_CIS_coeff_for_CC_vector
 
    private
 
@@ -89,6 +90,7 @@ subroutine setup_lofex_data(lofex_data)
    call mem_alloc(lofex_data%osc_guess,n) ! oscillator strength for all states at start guess level
    call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
    call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
+   call mem_alloc(lofex_data%coeff,n,n) ! Coefficients when expanding in term of low-level states
 
    ! in some cases a last step after the XOS optimization is required
    ! last_step_done is thus true for a given state whenever the last step
@@ -110,6 +112,7 @@ subroutine setup_lofex_data(lofex_data)
       lofex_data%osc_guess(i) = 0.0_realk
       lofex_data%osc_str(i) = 0.0_realk
       lofex_data%overlap(i) = 0.0_realk
+      lofex_data%coeff(:,i) = 0.0_realk
       lofex_data%iter(i) = 0
    end do
 
@@ -142,6 +145,7 @@ subroutine free_lofex_data(lofex_data)
    call mem_dealloc(lofex_data%osc_guess) 
    call mem_dealloc(lofex_data%osc_str) 
    call mem_dealloc(lofex_data%overlap) 
+   call mem_dealloc(lofex_data%coeff) 
    call mem_dealloc(lofex_data%iter) 
 
 end subroutine free_lofex_data
@@ -182,6 +186,7 @@ subroutine write_lofex_data(lofex_data)
       write(funit) lofex_data%osc_guess(i)
       write(funit) lofex_data%osc_str(i)
       write(funit) lofex_data%overlap(i)
+      write(funit) lofex_data%coeff(:,i)
       write(funit) int(lofex_data%iter(i), kind=long)
    end do
 
@@ -234,6 +239,7 @@ subroutine read_lofex_data(lofex_data)
          read(funit) lofex_data%osc_guess(i)
          read(funit) lofex_data%osc_str(i)
          read(funit) lofex_data%overlap(i)
+         read(funit) lofex_data%coeff(:,i)
          call read_64bit_to_int(funit,lofex_data%iter(i))
       end do
 
@@ -486,23 +492,32 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
 
    ! Get transition density matrix in MO basis
    ! -----------------------------------------
-   do i=1,no  ! no might be occupied or valence orbitals
-      do a=1,nv
+   if (job==2) then
 
-         p = a + no 
-
-         if (job==2) then
-            ! for SCF we need to take into account the dexcitation part of the vector
+      ! for SCF we need to take into account the dexcitation part of the vector
+      do i=1,no  ! no might be occupied or valence orbitals
+         do a=1,nv
+            p = a + no 
             xvec = tmp2(p,i)
             yvec = tmp2(i,p)
             vector(a,i) = (xvec + yvec)/dabs(xvec + yvec) * &
-               & dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
-         else
-            vector(a,i) = tmp2(p,i)
-         end if
-
+                 & dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+         end do
       end do
-   end do
+
+   else
+      ! Just copy data (no deexcitation part)
+
+      do i=1,no  ! no might be occupied or valence orbitals
+         do a=1,nv
+            p = a + no 
+            vector(a,i) = tmp2(p,i)
+         end do
+      end do
+
+   end if
+
+
    call mem_dealloc(tmp2)
 
    ! Normalize vector before writing to file
@@ -1654,6 +1669,125 @@ subroutine lofex_driver_mpi()
 
 #endif
 end subroutine lofex_driver_mpi
+
+
+! Calculate expansion coefficients of current optimial CC vector with all CIS vectors
+! and determine new (normalized) vector to track from these coefficients - i.e.,
+! R1track = sum_{CIS states} coefficent * R1CIS
+! where R1CIS lives in the full orbital space.
+! Kasper Kristensen
+! January 2017
+subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
+  implicit none
+  !> LSitem for full molecule
+  type(lsitem), intent(inout) :: mylsitem
+  !> Full molecule information
+  type(fullmolecule), intent(in) :: mol
+  !> lofex information (calculated coefficients are stored in lofex_data%coeff(:,ix)
+  type(lofex_item), intent(inout) :: lofex_data
+  !> New vector to track:
+  !> Current CC vector expanded in the all CIS vectors in the full space
+  !> NOTE: THIS TENSOR IS INITIALIZED INSIDE THIS SUBROUTINE AND SHOULD BE FREED OUTSIDE!
+  type(tensor),intent(inout) :: R1track
+  real(realk),pointer :: R1CIS(:,:),R1CCcurrent(:,:)
+  integer :: nexc,nb,nm,iCC,iCIS,no,nv
+  integer :: job,offset,i,idx,j
+  real(realk),pointer :: S(:,:),C(:,:)
+  real(realk) :: exc,tmp
+  logical :: bg,local
+
+
+  ! Dimensions
+  nb = mol%nbasis
+  nv = mol%nvirt
+  if(DECinfo%frozencore) then
+     ! Occupied is only valence for frozen core
+     no = mol%nval
+     offset = mol%ncore*mol%nbasis
+  else
+     ! All occupied                                                                                    
+     no=mol%nocc
+     offset=0
+  end if
+  nm = no + nv  ! molecular orbitals 
+  ! Number of CIS states
+  nexc = lofex_data%nexc
+  ! Current CC state 
+  iCC = lofex_data%iexc
+
+  ! Calculate AO overlap matrix
+  call mem_alloc(S,nb,nb)
+  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
+       & S,nb,nb,AORdefault,AORdefault)
+
+  ! Copy relevant MO coefficients (no core orbitals for frozen core)
+  call mem_alloc(C,nb,nm)
+  idx=0
+  do j=1,no
+     do i=1,nb
+        idx=idx+1
+        C(i,j) = mol%Co%p%p(offset+idx)
+     end do
+  end do
+  idx=0
+  do j=1,nv
+     do i=1,nb
+        idx=idx+1
+        C(i,j+no) =mol%Cv%p%p(idx)
+     end do
+  end do
+
+  ! Initialize and zero new tracking vector
+  bg = .false. !FIXME: reactivate bg buffer if needed 
+  local = set_default_local_argument()
+  call tensor_minit(R1track,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='R1track')
+  call tensor_zero(R1track)
+
+  ! Get current CC excitation vector 
+  call mem_alloc(R1CCcurrent,nv,no)
+  ! Job=3 --> read cc_rsp_eigenvecs_ao.restart (current CC vector)
+  job=3
+  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCC,job,R1CCcurrent,exc)
+
+
+  ! Get CIS coefficients and new tracking vector
+  ! ********************************************
+
+  call mem_alloc(R1CIS,nv,no)
+  do iCIS=1,nexc ! Loop over CIS states
+     ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart (CIS vector for state "iCIS")
+     job = 1
+     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCIS,job,R1CIS,exc)
+     tmp = 0.0_realk
+     do j=1,no
+        do i=1,nv
+           tmp = tmp + R1CIS(i,j)*R1CCcurrent(i,j)
+        end do
+     end do
+     lofex_data%coeff(iCIS,iCC) = tmp
+     ! New tracking vector:
+     ! R1track = sum_{iCIS} R1CIS(iCIS)   ! sum over all CIS states 
+     idx=0
+     do j=1,no
+        do i=1,nv
+           idx=idx+1
+           R1track%p%p(idx) = R1track%p%p(idx) + tmp*R1CIS(i,j)
+        end do
+     end do
+  end do
+
+  ! Normalize new tracing vector
+  call normalize_matrix_real(nv,no,R1track%p%p)
+
+
+  call mem_dealloc(S)
+  call mem_dealloc(C)
+  call mem_dealloc(R1CCcurrent)
+  call mem_dealloc(R1CIS)
+
+end subroutine get_CIS_coeff_for_CC_vector
+
+
 
 end module lofex_tools
 

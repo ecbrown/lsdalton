@@ -4693,6 +4693,7 @@ end subroutine AddF12CcouplingCorrection
      !> local variables
      real(realk) :: old_str, tw1, tw2, dtw
      real(realk), pointer :: priority_list(:)
+     type(tensor) :: R1track(1)
      integer :: nato, ncor, nfco, nval, nocc, nvir, norb, nnto, central_site
      integer :: i, j, k, nincl, nto_oidx, nto_vidx, output, iter, norb_in_xos
      !> Orbital lists
@@ -4703,7 +4704,7 @@ end subroutine AddF12CcouplingCorrection
      type(tensor) :: t1, t2, vovo, tb1, tb2
      !> Main LoFEx fragment
      type(decfrag) :: fragment
-     logical :: full_mol, do_last_spectrum
+     logical :: full_mol, do_last_spectrum,ntoscheme
      integer :: funit, iexc, lofit, save_ccmodel, save_ccmodel2
      real(realk) :: ccs_exc_xos, ccs_osc_xos
      character(40) :: filename
@@ -4734,6 +4735,9 @@ end subroutine AddF12CcouplingCorrection
      nfco = 0
      if (DECinfo%frozencore) nfco = ncor
      output = DECinfo%output
+
+     ! Is this a scheme using only NTOs (rather than NTO/LMO hybrid space)?
+     ntoscheme = DECinfo%lofex%nto_cc2 .or. DECinfo%lofex%nto_CISD .or. DECinfo%lofex%nto_CISDp
 
      call mem_alloc(track_ntos,norb,'lofex_fragment_driver: track_ntos')
      call mem_alloc(priority_list,norb,'lofex_fragment_driver: priority_list')
@@ -4942,7 +4946,7 @@ end subroutine AddF12CcouplingCorrection
         call time_start_phase(PHASE_WORK,twall=tw2)
         dtw = tw2 - tw1
         tw1 = tw2
-        if (DECinfo%lofex%force_spectrum) then
+        Spectrum: if (DECinfo%lofex%force_spectrum) then
            ! this option is checking only the oscillator strength, not
            ! the excitation energy such that no time is spent on state
            ! with small oscillator strength. It is only compatible with 
@@ -4960,27 +4964,36 @@ end subroutine AddF12CcouplingCorrection
               & abs(old_str-lofex_data%osc_str(iexc))
            old_str = lofex_data%osc_str(iexc)
         else
-           if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
-              write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
-              lofex_data%conv(iexc)= .true.
-           else
-              write(output,'(/x,a,i4)')   "LOFEX: excitation energy NOT converged yet:",lofit
-           end if
+
+           ThisIsNTOscheme: if(ntoscheme) then
+
+              NTOconv: if (lofex_data%overlap(iexc) > DECinfo%lofex%overlap_thr) then
+                 write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
+                 lofex_data%conv(iexc)= .true.
+              else
+                 write(output,'(/x,a,i4)')   "LOFEX: excitation energy NOT converged yet:",lofit
+              end if NTOconv
+
+           else   ! NTO/LMO hybrid scheme
+
+              if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
+                 write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
+                 lofex_data%conv(iexc)= .true.
+              else
+                 write(output,'(/x,a,i4)')   "LOFEX: excitation energy NOT converged yet:",lofit
+              end if
+
+           end if ThisIsNTOscheme
+
            write(output,'(x,a,i4)')    "LOFEX: state index       =",iexc
            write(output,'(x,a,F10.6)') "LOFEX: excitation energy =",lofex_data%excit(iexc)
            write(output,'(x,a,F10.6)') "LOFEX: energy difference =", &
-              & abs(lofex_data%oldx-lofex_data%excit(iexc))
+                & abs(lofex_data%oldx-lofex_data%excit(iexc))
            lofex_data%oldx = lofex_data%excit(iexc)
-        end if
+        end if Spectrum
         write(output,'(x,a,F10.6)') "LOFEX: overlap with guess  =",lofex_data%overlap(iexc)
         write(output,'(x,a,F10.2)') "LOFEX: wall-time (min.)    =",dtw/60.0_realk
-        if(DECinfo%lofex%nto_cc2 .or. DECinfo%lofex%nto_CISD .or. DECinfo%lofex%nto_CISDp) then
-           write(DECinfo%output,*) 'WARNING - for now we do not optimize for &
-                & NTO-based orbital spaces!' 
-           write(DECinfo%output,*) '        --> convergence is enforced!'
-           lofex_data%conv(iexc)= .true.
-        end if
-
+        
         ! check if the full molecule was included
         ! ---------------------------------------
         if (full_mol) then
@@ -4994,6 +5007,25 @@ end subroutine AddF12CcouplingCorrection
            endif
         end if
 
+        ! NTO scheme: Recalculate NTOs from new target vector if overlap is too small
+        NTOschemeRecalculate: if(ntoscheme .and. (.not. lofex_data%conv(iexc))) then
+           if(lofex_data%nexc==1) then
+              ! We cannot improve target vector when there is only one state
+              call lsquit('SNOFLEx: too small overlap with CIS state, try to increase &
+                   & number of states',-1)
+           end if
+           ! Calculate improved target vector as linear combination of all CIS vectors
+           ! where the expansion coefficients are determined from the current CC vector
+           call get_CIS_coeff_for_CC_vector(lsit,mol,lofex_data,R1track(1))
+           ! 4. Generate new CIS(D')-NTOs from new vector
+           !    a) 
+           ! 5. Generate new XOS from new CIS(D')-NTOs
+           ! 6. Calculate new CC excitation vector and energy and goto 1.
+           call tensor_free(R1track(1))
+           stop 'KKHACK FIXME'
+        end if NTOschemeRecalculate
+
+
         ! save lofex data to disk for restart and exit if state is converged
         ! ------------------------------------------------------------------
         call write_lofex_data(lofex_data)
@@ -5003,17 +5035,19 @@ end subroutine AddF12CcouplingCorrection
         ! check overlap matrix with guess. If the value is to small it means
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
-        if (lofex_data%overlap(iexc) < DECinfo%lofex%overlap_thr) then 
-           lofex_data%conv(iexc)= .false.
-           write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess to small!!"
-           write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"
-           write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
-           write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
-           write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
-           write(output,'(x,a,F10.2)') "       Current value is: ",DECinfo%lofex%overlap_thr
-           ! reset iteration count (not very clear if its good or not...)
-           lofex_data%iter(iexc) = 0
-           exit xos_opt_loop
+        if(.not. ntoscheme) then
+           if (lofex_data%overlap(iexc) < DECinfo%lofex%overlap_thr) then 
+              lofex_data%conv(iexc)= .false.
+              write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess to small!!"
+              write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"
+              write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
+              write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
+              write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
+              write(output,'(x,a,F10.2)') "       Current value is: ",DECinfo%lofex%overlap_thr
+              ! reset iteration count (not very clear if its good or not...)
+              lofex_data%iter(iexc) = 0
+              exit xos_opt_loop
+           end if
         end if
 
      end do xos_opt_loop

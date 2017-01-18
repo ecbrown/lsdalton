@@ -1752,6 +1752,10 @@ module dec_typedef_module
      real(realk), pointer :: osc_guess(:)
      real(realk), pointer :: osc_str(:)
      real(realk), pointer :: overlap(:)
+     ! Coefficients when expanding CC state in terms of reference states
+     ! For example, CC2 state expanded in terms of CIS states,
+     ! in which case element (i,j) is coefficient of CIS state "i" for CC2 state "j"
+     real(realk), pointer :: coeff(:,:)
   end type lofex_item
 
 !MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
