@@ -1881,7 +1881,7 @@ contains
          ! It is assume that all vector have the same dimensions
          call mem_alloc(vector,dim1,dim2)
          read(funit) vector
-
+         
          ! Is it the right state?
          if (state==nread) then
 

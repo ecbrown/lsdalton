@@ -552,6 +552,9 @@ subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,nto_ccs,iter,lofex_data)
    call mem_alloc(vector,nv,no) 
    call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,lofex_data%exc_guess(ix))
 
+   ! Normalize vector before writing to file
+   call normalize_matrix_real(nv,no,vector)
+
    ! write MO vector to disk
    ! -----------------------
    funit = -1
