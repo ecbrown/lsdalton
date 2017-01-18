@@ -441,7 +441,6 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
       call lsquit("lofex_get_MO_excitation_vector: inconsistent input",DECinfo%output)
    end select
 
-
    ! Read excitation vector
    ! ----------------------
    call mem_alloc(tmp1,nb,nb)
@@ -506,6 +505,9 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
    end do
    call mem_dealloc(tmp2)
 
+   ! Normalize vector before writing to file
+   call normalize_matrix_real(nv,no,vector)
+
 end subroutine lofex_get_MO_excitation_vector
 
 
@@ -551,9 +553,6 @@ subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,nto_ccs,iter,lofex_data)
 
    call mem_alloc(vector,nv,no) 
    call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,lofex_data%exc_guess(ix))
-
-   ! Normalize vector before writing to file
-   call normalize_matrix_real(nv,no,vector)
 
    ! write MO vector to disk
    ! -----------------------
