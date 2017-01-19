@@ -965,6 +965,10 @@ contains
            DECinfo%CCexci = .true.
            read(input,*) DECinfo%ccresp%nexcit
 
+        case('.NEXCITCCS')
+           DECinfo%CCexci = .true.
+           read(input,*) DECinfo%ccresp%nexcitCCS
+
         case('.SPECTRUM')
            DECinfo%ccresp%spectrum = .true.
            DECinfo%CCmultipliers = .true.
@@ -1406,6 +1410,13 @@ contains
 
 
        end if RightTransfo
+
+       ! Number of excited states for CCS should be at least the same as for the target CC model
+       if(DECinfo%ccresp%nexcitCCS < DECinfo%ccresp%nexcit) then
+          DECinfo%ccresp%nexcitCCS = DECinfo%ccresp%nexcit
+          write(DECinfo%output,'(4X,A)') 'WARNING: Setting CCS excitation energies to, ', &
+               & DECinfo%ccresp%nexcitCCS
+       end if
 
     end if CCresponse
 
@@ -1952,6 +1963,7 @@ contains
 
     write(lupri,*) 'CCexci ', DECinfo%CCexci
     write(lupri,*) 'CCresp%Nexcit ',           DECinfo%ccresp%nexcit
+    write(lupri,*) 'CCresp%NexcitCCS',         DECinfo%ccresp%nexcitCCS
     write(lupri,*) 'CCresp%spectrum ',         DECinfo%ccresp%spectrum
     write(lupri,*) 'CCresp%Oper ',             DECinfo%ccresp%Oper
     write(lupri,*) 'CCresp%LHTR ',             DECinfo%ccresp%LHTR

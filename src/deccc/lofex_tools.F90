@@ -65,7 +65,7 @@ contains
 subroutine setup_lofex_data(lofex_data)
    implicit none
    type(lofex_item), intent(inout) :: lofex_data
-   integer :: n,i
+   integer :: n,i,nCCS
    logical :: do_last_spectrum, no_last_step
    integer :: date(8)
 
@@ -81,6 +81,7 @@ subroutine setup_lofex_data(lofex_data)
    call ls_get_walltime(date,lofex_data%chk_time)
 
    n = DECinfo%ccresp%nexcit
+   nCCS = DECinfo%ccresp%nexcitCCS
    lofex_data%nexc = n ! total number of excited states to consider
    lofex_data%iexc = 1 ! index of current state
    lofex_data%oldx = 0.0_realk ! old excitation energy used for convergence checks
@@ -90,7 +91,7 @@ subroutine setup_lofex_data(lofex_data)
    call mem_alloc(lofex_data%osc_guess,n) ! oscillator strength for all states at start guess level
    call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
    call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
-   call mem_alloc(lofex_data%coeff,n,n) ! Coefficients when expanding in term of low-level states
+   call mem_alloc(lofex_data%coeff,nCCS,n) ! Coefficients when expanding in term of low-level states
 
    ! in some cases a last step after the XOS optimization is required
    ! last_step_done is thus true for a given state whenever the last step
@@ -1700,7 +1701,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   !> NOTE 2: R1TRACK IS EXPRESSED IN CANONICAL BASIS!
   type(tensor),intent(inout) :: R1track
   real(realk),pointer :: R1CIS(:,:),R1CCcurrent(:,:)
-  integer :: nexc,nb,nm,iCC,iCIS,no,nv
+  integer :: nexcCIS,nb,nm,iCC,iCIS,no,nv
   integer :: job,i,idx,j
   real(realk),pointer :: S(:,:),C(:,:)
   real(realk) :: exc,tmp,overlap
@@ -1718,8 +1719,8 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
      no=mol%nocc
   end if
   nm = no + nv  ! molecular orbitals 
-  ! Number of CIS states
-  nexc = lofex_data%nexc
+  ! Number of CIS states (same as CCS)
+  nexcCIS = DECinfo%ccresp%nexcitCCS
   ! Current CC state 
   iCC = lofex_data%iexc
 
@@ -1750,7 +1751,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   write(DECinfo%output,*) 'LOFEX: Calculate new tracking vector'
 
   call mem_alloc(R1CIS,nv,no)
-  do iCIS=1,nexc ! Loop over CIS states
+  do iCIS=1,nexcCIS ! Loop over CIS states
      ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart (CIS vector for state "iCIS")
      job = 1
      call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCIS,job,R1CIS,exc)
@@ -1774,7 +1775,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
 
   write(DECinfo%output,*) 'CIS coefficients for CC state ', iCC
   overlap = 0.0_realk
-  do iCIS=1,nexc
+  do iCIS=1,nexcCIS
      write(DECinfo%output,'(1X,i6,F20.10)') iCIS,lofex_data%coeff(iCIS,iCC)
      overlap = overlap + lofex_data%coeff(iCIS,iCC)**2
   end do

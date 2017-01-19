@@ -102,8 +102,10 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 34 !SOS-RI-MP2 occupied partitioning scheme
 
   type ccresponse
-     !> Number of Jacobian eigenvalues to determine
+     !> Number of CC Jacobian eigenvalues to determine
      integer :: nexcit
+     !> Possible to determine more CCS eigenvalues than CC eigenvalues for target model
+     integer :: nexcitCCS
      !> Compute electronic spectrum (excitation energies,
      ! transition moments and oscillator strength)
      logical :: spectrum
@@ -1825,6 +1827,7 @@ CONTAINS
     DECinfo%ccresp%spectrum = .false.
     DECinfo%ccresp%Oper = 'DIPLEN '
     DECinfo%ccresp%nexcit = 1
+    DECinfo%ccresp%nexcitCCS = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4
     DECinfo%ccresp%MaxSubspace = 200

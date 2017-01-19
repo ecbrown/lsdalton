@@ -1480,7 +1480,11 @@ contains
          k = 1
          M = k
       else
-         k = DECinfo%ccresp%nexcit
+         if(DECinfo%ccmodel==MODEL_CCS) then
+            k = DECinfo%ccresp%nexcitCCS
+         else
+            k = DECinfo%ccresp%nexcit
+         end if
          ! Size of zero-order orthonormal subspace M (M must be equal to or larger than k)
          M = DECinfo%ccresp%InitialSubspace
       end if
