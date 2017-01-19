@@ -487,7 +487,8 @@ contains
       ! write singles eigenvectors to disk for restart
       ! ----------------------------------------------
       if (DECinfo%ccresp%save_vectors) then
-         call cc_write_singles_vector(bopt1(1:nexc),nexc,excit,frag,mol)
+         call cc_write_singles_vector(bopt1(1:nexc),nexc,excit,&
+              &frag=frag,mol=mol,lofex_data=lofex_data)
       end if
 
 
@@ -2174,11 +2175,11 @@ contains
    !> \brief:  Write singles excitation vectors to disk
    !> \author: Pablo Baudin
    !> \date:   Jan. 2016
-   subroutine cc_write_singles_vector(b1,M,eival,frag,mol)
+   subroutine cc_write_singles_vector(b1,M,eival,frag,mol,lofex_data)
 
       implicit none
 
-      !> Number of converged vector
+      !> Number of converged vectors
       integer,intent(in) :: M
       !> Singles components of start vectors
       type(tensor),intent(inout) :: b1(M)
@@ -2188,6 +2189,8 @@ contains
       type(decfrag), intent(in), optional :: frag
       !> Full molecule info
       type(fullmolecule), intent(in), optional :: mol
+      !> lofex information
+      type(lofex_item), intent(inout), optional :: lofex_data
 
       real(realk), pointer :: vector(:,:)
       integer :: funit, ivec, io, iv, nof, nvf, fulliv, fullio, nv, no
@@ -2205,6 +2208,8 @@ contains
             &inconsistent input with LoFEx 1",DECinfo%output)
          if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
             &inconsistent input with LoFEx 2",DECinfo%output)
+         if (.not.present(lofex_data)) call lsquit("cc_write_singles_vector: &
+            &inconsistent input with LoFEx 3",DECinfo%output)
 
          nvf = mol%nvirt
          nof = mol%nocc
@@ -2213,7 +2218,7 @@ contains
 
          ! write only first vector
          write(funit) int(1,kind=long) ! number of vectors written
-         write(funit) int(DECinfo%ccresp%nexcit,kind=long) ! state correponding to vector
+         write(funit) int(lofex_data%iexc,kind=long) ! state correponding to vector
          write(funit) eival(1) ! excitation energy corresponding to vector
          write(funit) int(nvf,kind=long) ! first dimension of vector
          write(funit) int(nof,kind=long) ! second dimension of vector

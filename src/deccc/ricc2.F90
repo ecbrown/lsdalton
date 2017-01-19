@@ -2349,11 +2349,13 @@ end subroutine ricc2_nto_and_dens
 !> (except lsitem).
 !> January 2017
 !> Kasper Kristensen
-subroutine riCISDp_nto_and_dens_from_file(mylsitem)
+subroutine riCISDp_nto_and_dens_from_file(mylsitem,nexc)
   implicit none
   !> LSitem
   type(lsitem), intent(inout) :: mylsitem
-  integer :: ix,nexc,no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,offset,i
+  ! Number of transitions
+  integer,intent(in) :: nexc
+  integer :: ix,no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,offset,i
   type(tensor), pointer :: r1(:)
   type(tensor) :: t1
   real(realk),pointer :: exc(:), S(:,:),Ctmp(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
@@ -2364,7 +2366,6 @@ subroutine riCISDp_nto_and_dens_from_file(mylsitem)
 
   ! Check if files already exist for all requested transitions
   ! **********************************************************
-  nexc=DECinfo%ccresp%nexcit  ! # excitation energies
   call mem_alloc(files_exist,nexc)
   files_exist=.false.
   funit = -1
