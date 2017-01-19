@@ -669,6 +669,21 @@ contains
            DECinfo%ccresp%nexcit = iexc
            call dec_main_prog(lsit,config,molecule,D,dummy_ener,lofex_data)
 
+           if(DECinfo%lofex%nto_CISDp) then
+!           if(lofex_data%nexc==1) then
+!              ! We cannot improve target vector when there is only one state
+!              call lsquit('SNOFLEx: too small overlap with CIS state, try to increase &
+!                   & number of states',-1)
+ !          end if
+           ! Calculate improved target vector as linear combination of all CIS vectors
+           ! where the expansion coefficients are determined from the current CC vector
+           ! call get_CIS_coeff_for_CC_vector(lsit,mol,lofex_data,R1track)
+           ! 4. Generate new CIS(D')-NTOs from new vector
+           ! 5. Generate new XOS from new CIS(D')-NTOs
+           ! 6. Calculate new CC excitation vector and energy and goto 1.
+              stop 'kkfixme kkhack'
+           end if
+
            ! Deallocate state specific information
            call molecule_finalize(molecule,.true.,free_lofex=.false.)
 

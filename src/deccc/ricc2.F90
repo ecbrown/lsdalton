@@ -2345,7 +2345,7 @@ end subroutine ricc2_nto_and_dens
 
 
 
-!> Wrapper for riCISDp_nto_and_dens, which reads all relevant information from file
+!> Wrapper for calculating correlated NTOs, which reads all relevant information from file
 !> (except lsitem).
 !> January 2017
 !> Kasper Kristensen
@@ -2489,6 +2489,78 @@ subroutine riCISDp_nto_and_dens_from_file(mylsitem)
   call mem_dealloc(exc)
 
 end subroutine riCISDp_nto_and_dens_from_file
+
+
+!> Wrapper for riCISDp_nto_and_dens_onestate.
+!> January 2017
+!> Kasper Kristensen
+subroutine riCISDp_nto_and_dens_onestate_wrapper(mol,mylsitem,ix,r1,exc)
+  implicit none
+  !> Full molecule info
+  type(fullmolecule), intent(inout) :: mol
+  !> LSitem
+  type(lsitem), intent(inout) :: mylsitem
+  !> Index of state of interest
+  integer,intent(in) :: ix
+  !> right singles excitation vector for state of interest
+  type(tensor), intent(inout) :: r1
+  !> right excitation energy for state of interest
+  real(realk), intent(in) :: exc
+  integer :: nb,nv,nc,no,offset,nm
+  real(realk),pointer :: Co(:,:),Cv(:,:)
+
+!!$  ! Init dimenions
+!!$  nb = mol%nbasis
+!!$  nv = mol%nvirt
+!!$  nc = mol%ncore
+!!$  if(DECinfo%frozencore) then    
+!!$     ! Occupied --> only valence
+!!$     no = mol%nval
+!!$     offset = nc
+!!$  else
+!!$     ! All occupied
+!!$     no = mol%nocc
+!!$     offset=0
+!!$  end if
+!!$  nm = no + nv  ! molecular orbitals
+!!$
+!!$
+!!$
+!!$  ! Read canonical MO coefficients
+!!$  call mem_alloc(Ctmp,nb,nb)
+!!$  funit = -1
+!!$  call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+!!$  call read_64bit_to_int(funit,nrow)
+!!$  call read_64bit_to_int(funit,ncol)
+!!$
+!!$  if (nrow==nb .and. ncol==nb ) then
+!!$     read(funit) Ctmp
+!!$  else
+!!$     call lsquit('riCISDp_nto_and_dens_from_file: C dimension mismatch!',-1)
+!!$  end if
+!!$  call lsclose(funit,'KEEP')
+!!$
+!!$  ! Copy relevant MO coefficients (no core orbitals for frozen core)
+!!$  call mem_alloc(C,nb,nm)
+!!$  call mem_alloc(Co,nb,no)
+!!$  call mem_alloc(Cv,nb,nv)
+!!$  do i=1,no
+!!$     C(:,i) = Ctmp(:,offset+i)
+!!$     Co(:,i) = Ctmp(:,offset+i)
+!!$  end do
+!!$  do i=1,nv
+!!$     C(:,no+i) = Ctmp(:,notot+i)
+!!$     Cv(:,i) = Ctmp(:,notot+i)
+!!$  end do
+!!$  call mem_dealloc(Ctmp)
+!!$
+!!$
+!!$  call riCISDp_nto_and_dens_onestate(nb,no,nv,ix,r1,exc,mol%fock,CoCAN,CvCAN,lsit)
+!!$
+!!$  call mem_dealloc(Co)
+!!$  call mem_dealloc(Cv)
+
+end subroutine riCISDp_nto_and_dens_onestate_wrapper
 
 
 
