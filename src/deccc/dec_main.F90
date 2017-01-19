@@ -577,7 +577,7 @@ contains
      if (nto_ccs) then
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
         ! Calculate CIS(D) or CIS(D') NTOs
-        call riCISDp_nto_and_dens_from_file(lsit,lofex_data%nexc)
+        call riCISDp_nto_from_file(lsit,lofex_data%nexc)
 
         if (DECinfo%ccresp%spectrum.and.DECinfo%lofex%add_ccs_contrib) then
            ! setup oscillator strength from full CCS in lofex_data from file
@@ -674,16 +674,15 @@ contains
               !Recalculate NTOs from new target vector if state was not converged
               if(lofex_data%nexc==1) then
                  ! We cannot improve target vector when there is only one state
-                 call lsquit('SNOFLEx: too small overlap with CIS state, try to increase &
+                 call lsquit('LOFEX: SNOFLEx gives too small overlap with CIS state, try to increase &
                       & number of states',-1)
               end if
               ! Calculate improved tracking singles vector as linear combination of all CIS vectors
               ! where the expansion coefficients are determined from the current CC vector
               call get_CIS_coeff_for_CC_vector(lsit,molecule,lofex_data,R1track)
-              ! 4. Generate new CIS(D')-NTOs from new vector
-              ! 5. Generate new XOS from new CIS(D')-NTOs
-              ! 6. Calculate new CC excitation vector and energy and goto 1.
-              stop 'kkfixme kkhack'
+              ! Generate new CIS(D')-NTOs from new vector
+              call riCISDp_nto_onestate_wrapper(molecule,lsit,lofex_data%iexc,&
+                   & R1track,lofex_data%excit(lofex_data%iexc))
               call tensor_free(R1track)
            end if NewNTOs
 

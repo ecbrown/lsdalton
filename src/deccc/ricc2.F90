@@ -67,7 +67,7 @@ module ricc2_module
    public :: get_ccs_transition_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
-   public :: ricc2_nto_and_dens, riCISDp_nto_and_dens_from_file
+   public :: ricc2_nto, riCISDp_nto_from_file,riCISDp_nto_onestate_wrapper
 
    public :: hack_calc_diplen, hack_calc_dens
 
@@ -2037,7 +2037,7 @@ end subroutine ricc2_normalize_excitation_vectors
 !> Calculate CC2 natural transition orbitals using (doubles information)
 !> November 2016
 !> Pablo Baudin
-subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
+subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   implicit none
 
@@ -2306,7 +2306,7 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      ! get and store NTOs to disk
      ! --------------------------
-     call get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p)
+     call get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p)
 
      ! deallocate transformed integrals
      ! --------------------------------
@@ -2341,7 +2341,7 @@ subroutine ricc2_nto_and_dens(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   call tensor_free(Uo)
   call tensor_free(Uv)
 
-end subroutine ricc2_nto_and_dens
+end subroutine ricc2_nto
 
 
 
@@ -2349,16 +2349,16 @@ end subroutine ricc2_nto_and_dens
 !> (except lsitem).
 !> January 2017
 !> Kasper Kristensen
-subroutine riCISDp_nto_and_dens_from_file(mylsitem,nexc)
+subroutine riCISDp_nto_from_file(mylsitem,nexc)
   implicit none
   !> LSitem
   type(lsitem), intent(inout) :: mylsitem
   ! Number of transitions
   integer,intent(in) :: nexc
-  integer :: ix,no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,offset,i
+  integer :: ix,no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,i
   type(tensor), pointer :: r1(:)
   type(tensor) :: t1
-  real(realk),pointer :: exc(:), S(:,:),Ctmp(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
+  real(realk),pointer :: exc(:), S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
   logical :: local,bg,all_files_exist
   logical,pointer :: files_exist(:)
   character(len=40) :: filename
@@ -2394,11 +2394,9 @@ subroutine riCISDp_nto_and_dens_from_file(mylsitem,nexc)
   if(DECinfo%frozencore) then    
      ! Occupied --> only valence
      no = notot - nc
-     offset = nc
   else
      ! All occupied
      no = notot
-     offset=0
   end if
   nm = no + nv  ! molecular orbitals
 
@@ -2424,37 +2422,22 @@ subroutine riCISDp_nto_and_dens_from_file(mylsitem,nexc)
   if (nrow==nb .and. ncol==nb ) then
      read(funit) fock
   else
-     call lsquit('riCISDp_nto_and_dens_from_file: Fock dimension mismatch!',-1)
+     call lsquit('riCISDp_nto_from_file: Fock dimension mismatch!',-1)
   end if
   call lsclose(funit,'KEEP')
 
   ! Read canonical MO coefficients
-  call mem_alloc(Ctmp,nb,nb)
-  funit = -1
-  call lsopen(funit,'cmo_orbitals.u','old','unformatted')
-  call read_64bit_to_int(funit,nrow)
-  call read_64bit_to_int(funit,ncol)
-
-  if (nrow==nb .and. ncol==nb ) then
-     read(funit) Ctmp
-  else
-     call lsquit('riCISDp_nto_and_dens_from_file: C dimension mismatch!',-1)
-  end if
-  call lsclose(funit,'KEEP')
-
-  ! Copy relevant MO coefficients (no core orbitals for frozen core)
   call mem_alloc(C,nb,nm)
+  call get_canonical_orbitals_from_file_real(nc,no,nv,nb,C)
+  ! We also need canonical MO separated into occ and virt matrices
   call mem_alloc(Co,nb,no)
   call mem_alloc(Cv,nb,nv)
   do i=1,no
-     C(:,i) = Ctmp(:,offset+i)
-     Co(:,i) = Ctmp(:,offset+i)
+     Co(:,i) = C(:,i)
   end do
   do i=1,nv
-     C(:,no+i) = Ctmp(:,notot+i)
-     Cv(:,i) = Ctmp(:,notot+i)
+     Cv(:,i) = C(:,no+i)
   end do
-  call mem_dealloc(Ctmp)
 
 
   ! Loop over transitions and read CCS excitation vector and exc. energy for each transition
@@ -2473,11 +2456,11 @@ subroutine riCISDp_nto_and_dens_from_file(mylsitem,nexc)
      ! CIS(D)
      call tensor_minit(t1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1')
      call tensor_zero(t1)      ! Dummy t1
-     call ricc2_nto_and_dens(nb,no,nv,nexc,t1,R1,exc,fock,Co,Cv,mylsitem)
+     call ricc2_nto(nb,no,nv,nexc,t1,R1,exc,fock,Co,Cv,mylsitem)
      call tensor_free(t1)
   else
      ! CIS(D')
-     call riCISDp_nto_and_dens_allstates(nb,no,nv,nexc,R1,exc,fock,Co,Cv,mylsitem)
+     call riCISDp_nto_allstates(nb,no,nv,nexc,R1,exc,fock,Co,Cv,mylsitem)
   end if
 
   do ix=1,nexc
@@ -2489,13 +2472,13 @@ subroutine riCISDp_nto_and_dens_from_file(mylsitem,nexc)
   call mem_dealloc(Cv)
   call mem_dealloc(exc)
 
-end subroutine riCISDp_nto_and_dens_from_file
+end subroutine riCISDp_nto_from_file
 
 
-!> Wrapper for riCISDp_nto_and_dens_onestate.
+!> Wrapper for riCISDp_nto_onestate.
 !> January 2017
 !> Kasper Kristensen
-subroutine riCISDp_nto_and_dens_onestate_wrapper(mol,mylsitem,ix,r1,exc)
+subroutine riCISDp_nto_onestate_wrapper(mol,mylsitem,ix,R1,exc)
   implicit none
   !> Full molecule info
   type(fullmolecule), intent(inout) :: mol
@@ -2504,64 +2487,48 @@ subroutine riCISDp_nto_and_dens_onestate_wrapper(mol,mylsitem,ix,r1,exc)
   !> Index of state of interest
   integer,intent(in) :: ix
   !> right singles excitation vector for state of interest
-  type(tensor), intent(inout) :: r1
+  type(tensor), intent(inout) :: R1
   !> right excitation energy for state of interest
   real(realk), intent(in) :: exc
-  integer :: nb,nv,nc,no,offset,nm
-  real(realk),pointer :: Co(:,:),Cv(:,:)
+  integer :: nb,nv,nc,no,nm,i
+  real(realk),pointer :: Co(:,:),Cv(:,:),C(:,:)
 
-!!$  ! Init dimenions
-!!$  nb = mol%nbasis
-!!$  nv = mol%nvirt
-!!$  nc = mol%ncore
-!!$  if(DECinfo%frozencore) then    
-!!$     ! Occupied --> only valence
-!!$     no = mol%nval
-!!$     offset = nc
-!!$  else
-!!$     ! All occupied
-!!$     no = mol%nocc
-!!$     offset=0
-!!$  end if
-!!$  nm = no + nv  ! molecular orbitals
-!!$
-!!$
-!!$
-!!$  ! Read canonical MO coefficients
-!!$  call mem_alloc(Ctmp,nb,nb)
-!!$  funit = -1
-!!$  call lsopen(funit,'cmo_orbitals.u','old','unformatted')
-!!$  call read_64bit_to_int(funit,nrow)
-!!$  call read_64bit_to_int(funit,ncol)
-!!$
-!!$  if (nrow==nb .and. ncol==nb ) then
-!!$     read(funit) Ctmp
-!!$  else
-!!$     call lsquit('riCISDp_nto_and_dens_from_file: C dimension mismatch!',-1)
-!!$  end if
-!!$  call lsclose(funit,'KEEP')
-!!$
-!!$  ! Copy relevant MO coefficients (no core orbitals for frozen core)
-!!$  call mem_alloc(C,nb,nm)
-!!$  call mem_alloc(Co,nb,no)
-!!$  call mem_alloc(Cv,nb,nv)
-!!$  do i=1,no
-!!$     C(:,i) = Ctmp(:,offset+i)
-!!$     Co(:,i) = Ctmp(:,offset+i)
-!!$  end do
-!!$  do i=1,nv
-!!$     C(:,no+i) = Ctmp(:,notot+i)
-!!$     Cv(:,i) = Ctmp(:,notot+i)
-!!$  end do
-!!$  call mem_dealloc(Ctmp)
-!!$
-!!$
-!!$  call riCISDp_nto_and_dens_onestate(nb,no,nv,ix,r1,exc,mol%fock,CoCAN,CvCAN,lsit)
-!!$
-!!$  call mem_dealloc(Co)
-!!$  call mem_dealloc(Cv)
+  ! Init dimenions
+  nb = mol%nbasis
+  nv = mol%nvirt
+  nc = mol%ncore
+  if(DECinfo%frozencore) then    
+     ! Occupied --> only valence
+     no = mol%nval
+  else
+     ! All occupied
+     no = mol%nocc
+  end if
+  nm = no + nv  ! molecular orbitals
 
-end subroutine riCISDp_nto_and_dens_onestate_wrapper
+  ! Read canonical MO coefficients
+  call mem_alloc(C,nb,nm)
+  call get_canonical_orbitals_from_file_real(nc,no,nv,nb,C)
+
+  ! Canonical MOs partioned into occupied (only valence for frozen core) and virtual orbitals
+  call mem_alloc(Co,nb,no)
+  call mem_alloc(Cv,nb,nv)
+  do i=1,no
+     Co(:,i) = C(:,i)
+  end do
+  do i=1,nv
+     Cv(:,i) = C(:,no+i)
+  end do
+  call mem_dealloc(C)
+
+  ! Calculate new NTOs and store them to file 
+  call riCISDp_nto_onestate(nb,no,nv,ix,R1,exc,mol%fock%p%p,Co,Cv,mylsitem)
+
+  call mem_dealloc(Co)
+  call mem_dealloc(Cv)
+  call mem_dealloc(C)
+
+end subroutine riCISDp_nto_onestate_wrapper
 
 
 
@@ -2570,7 +2537,7 @@ end subroutine riCISDp_nto_and_dens_onestate_wrapper
 !> CIS information, but also some CC2-like terms.
 !> November 2016
 !> Kasper Kristensen
-subroutine riCISDp_nto_and_dens_allstates(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
+subroutine riCISDp_nto_allstates(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
 
   implicit none
 
@@ -2592,11 +2559,11 @@ subroutine riCISDp_nto_and_dens_allstates(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,
   ! =====================
   freq_loop: do ix=1,nexc
 
-     call riCISDp_nto_and_dens_onestate(nb,no,nv,ix,r1(ix),exc(ix),fock,CoCAN,CvCAN,lsit)
+     call riCISDp_nto_onestate(nb,no,nv,ix,r1(ix),exc(ix),fock,CoCAN,CvCAN,lsit)
 
   end do freq_loop
 
-end subroutine riCISDp_nto_and_dens_allstates
+end subroutine riCISDp_nto_allstates
 
 
 
@@ -2606,11 +2573,11 @@ end subroutine riCISDp_nto_and_dens_allstates
 !> CIS information, but also some CC2-like terms.
 !> November 2016
 !> Kasper Kristensen
-subroutine riCISDp_nto_and_dens_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
+subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
 
   implicit none
 
-  !> orbital dimensions
+  !> orbital dimensions (no is only valence for frozen core)
   integer, intent(in) :: nb, no, nv
   !> Index of state of interest
   integer,intent(in) :: ix
@@ -2644,7 +2611,7 @@ subroutine riCISDp_nto_and_dens_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsi
   ! Sanity check
   if(no>nv) then
      print *, 'no,nv', no,nv
-     call lsquit('riCISDp_nto_and_dens: no cannot be larger than nv!',-1)
+     call lsquit('riCISDp_nto: no cannot be larger than nv!',-1)
   end if
 
   call time_start_phase(PHASE_WORK,twall=tw1)
@@ -2967,7 +2934,7 @@ subroutine riCISDp_nto_and_dens_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsi
 
   ! get and store NTOs to disk
   ! --------------------------
-  call get_and_store_ricc2_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)
+  call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)
 
   ! deallocate transformed integrals
   ! --------------------------------
@@ -3001,7 +2968,7 @@ subroutine riCISDp_nto_and_dens_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsi
   dtw = tw2-tw1
   write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
 
-end subroutine riCISDp_nto_and_dens_onestate
+end subroutine riCISDp_nto_onestate
 
 
 
@@ -3013,7 +2980,7 @@ end subroutine riCISDp_nto_and_dens_onestate
 ! 
 !> Author:  Pablo Baudin
 !> Date:    November 2016
-subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
+subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
   implicit none
   integer, intent(in) :: iexc, no, nv, nb
   real(realk), intent(in) :: denso(no,no), densv(nv,nv)
@@ -3066,18 +3033,6 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
   call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
   call mem_dealloc(Uv)
 
-  !write(6,*)
-  !write(6,*) "LOFEX: CC2 NTOs occ val: state =", iexc
-  !do i=1,no
-  !   write(6,*) oval(i)
-  !end do
-  !write(6,*)
-  !write(6,*) "LOFEX: CC2 NTOs vir val: state =", iexc
-  !do i=1,nv
-  !   write(6,*) vval(i)
-  !end do
-
-
   ! store on disk
   funit = -1
   if(DECinfo%lofex%nto_CISDp) then
@@ -3112,7 +3067,7 @@ subroutine get_and_store_ricc2_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
   call mem_dealloc(oval)
   call mem_dealloc(vval)
 
-end subroutine get_and_store_ricc2_ntos
+end subroutine get_and_store_cc_ntos
 
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals

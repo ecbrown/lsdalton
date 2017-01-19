@@ -1675,6 +1675,7 @@ end subroutine lofex_driver_mpi
 ! and determine new (normalized) vector to track from these coefficients - i.e.,
 ! R1track = sum_{CIS states} coefficent * R1CIS
 ! where R1CIS lives in the full orbital space.
+! Note: R1track is always expressed in CANONICAL BASIS!
 ! Kasper Kristensen
 ! January 2017
 subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
@@ -1687,11 +1688,12 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   type(lofex_item), intent(inout) :: lofex_data
   !> New vector to track:
   !> Current CC vector expanded in the all CIS vectors in the full space
-  !> NOTE: THIS TENSOR IS INITIALIZED INSIDE THIS SUBROUTINE AND SHOULD BE FREED OUTSIDE!
+  !> NOTE 1: THIS TENSOR IS INITIALIZED INSIDE THIS SUBROUTINE AND SHOULD BE FREED OUTSIDE!
+  !> NOTE 2: R1TRACK IS EXPRESSED IN CANONICAL BASIS!
   type(tensor),intent(inout) :: R1track
   real(realk),pointer :: R1CIS(:,:),R1CCcurrent(:,:)
   integer :: nexc,nb,nm,iCC,iCIS,no,nv
-  integer :: job,offset,i,idx,j
+  integer :: job,i,idx,j
   real(realk),pointer :: S(:,:),C(:,:)
   real(realk) :: exc,tmp
   logical :: bg,local
@@ -1703,11 +1705,9 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   if(DECinfo%frozencore) then
      ! Occupied is only valence for frozen core
      no = mol%nval
-     offset = mol%ncore*mol%nbasis
   else
      ! All occupied                                                                                    
      no=mol%nocc
-     offset=0
   end if
   nm = no + nv  ! molecular orbitals 
   ! Number of CIS states
@@ -1720,22 +1720,9 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
        & S,nb,nb,AORdefault,AORdefault)
 
-  ! Copy relevant MO coefficients (no core orbitals for frozen core)
+  ! Read canonical MO coefficients (no core orbitals for frozen core)
   call mem_alloc(C,nb,nm)
-  idx=0
-  do j=1,no
-     do i=1,nb
-        idx=idx+1
-        C(i,j) = mol%Co%p%p(offset+idx)
-     end do
-  end do
-  idx=0
-  do j=1,nv
-     do i=1,nb
-        idx=idx+1
-        C(i,j+no) =mol%Cv%p%p(idx)
-     end do
-  end do
+  call get_canonical_orbitals_from_file_real(mol%ncore,no,nv,nb,C)
 
   ! Initialize and zero new tracking vector
   bg = .false. !FIXME: reactivate bg buffer if needed 
@@ -1752,6 +1739,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
 
   ! Get CIS coefficients and new tracking vector
   ! ********************************************
+  write(DECinfo%output,*) 'LOFEX: Calculate new tracking vector'
 
   call mem_alloc(R1CIS,nv,no)
   do iCIS=1,nexc ! Loop over CIS states
@@ -1774,6 +1762,11 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
            R1track%p%p(idx) = R1track%p%p(idx) + tmp*R1CIS(i,j)
         end do
      end do
+  end do
+
+  write(DECinfo%output,*) 'CIS coefficients for CC state ', iCC
+  do iCIS=1,nexc
+     write(DECinfo%output,'(1X,i6,F20.10)') iCIS,lofex_data%coeff(iCIS,iCC)
   end do
 
   ! Normalize new tracing vector

@@ -133,7 +133,7 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
-     & read_masterwalltimerestart, write_masterwalltimerestart
+     & read_masterwalltimerestart, write_masterwalltimerestart, get_canonical_orbitals_from_file_real
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -6746,5 +6746,55 @@ end function max_batch_dimension
        call lsclose(funit,'KEEP')
     ENDIF
   end subroutine read_masterwalltimeRestart
+
+
+  ! Read canonical orbitals from file cmo_orbitals.u and store them in two Fortran arrays,
+  ! Co and Cv.
+  ! NOTE: For frozen core, ONLY valence orbitals are stored in C!!!!
+  subroutine get_canonical_orbitals_from_file_real(ncore,nocc,nvir,nbas,C)
+    implicit none
+    ! Number of core, occupied, virtual orbitals, and basis functions, such that
+    ! nocc = valence orbitals for frozen core
+    ! nocc = total number of occupied orbitals withut frozen core
+    integer,intent(in) :: ncore,nocc,nvir,nbas
+    ! MO coefficients
+    real(realk),intent(inout) :: C(nbas,nocc+nvir)
+    integer :: offset, funit,nrow,ncol,i
+    real(realk),pointer :: Ctmp(:,:)
+
+    if(DECinfo%frozencore) then
+       offset = ncore
+    else
+       offset=0
+    end if
+
+    ! Read canonical MO coefficients
+    call mem_alloc(Ctmp,nbas,nbas)
+    funit = -1
+    call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+    call read_64bit_to_int(funit,nrow)
+    call read_64bit_to_int(funit,ncol)
+
+    if (nrow==nbas .and. ncol==nbas ) then
+       read(funit) Ctmp
+    else
+       print *, 'nbas,nrow,ncol',nbas,nrow,ncol
+       call lsquit('get_canonical_orbitals_from_file_real: C dimension mismatch!',-1)
+    end if
+    call lsclose(funit,'KEEP')
+
+    ! Copy relevant MO coefficients (no core orbitals for frozen core)
+    do i=1,nocc
+       C(:,i) = Ctmp(:,offset+i)
+    end do
+    offset = offset+nocc
+    do i=1,nvir
+       C(:,nocc+i) = Ctmp(:,offset+i)
+    end do
+
+    call mem_dealloc(Ctmp)
+
+  end subroutine get_canonical_orbitals_from_file_real
+
 
 end module dec_fragment_utils

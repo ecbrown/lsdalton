@@ -399,7 +399,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
 
          if ((DECinfo%lofex%nto_cc2) .and. DECinfo%full_molecular_cc) then
             ! calculate improved CC2 NTOs and store to disk
-            call ricc2_nto_and_dens(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
+            call ricc2_nto(nb,no,nv,nexc,t1f,x1f,exc,fock,Co,Cv,lsit)
          end if
 
          ! for trans. moments calculation we need to keep the optimized vectors
