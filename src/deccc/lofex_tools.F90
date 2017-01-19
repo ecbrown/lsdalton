@@ -1125,8 +1125,15 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    logical, intent(in) :: nto_ccs
    integer, intent(in) :: funit
 
-   real(realk) :: exc
-   integer :: i
+   real(realk) :: ordered_exc(lofex_data%nexc), exc
+   integer :: i,idx, trackvec(lofex_data%nexc), tmptrack(lofex_data%nexc)
+
+   ! Order excitation energies with smallest first
+   ordered_exc = lofex_data%excit
+   call real_inv_sort_with_tracking(ordered_exc,tmptrack,lofex_data%nexc)
+   do i=1,lofex_data%nexc
+      trackvec(i) = tmptrack(lofex_data%nexc-i+1)
+   end do
 
    ! print to LSDALTON.OUT
    write(funit,*)
@@ -1164,15 +1171,16 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
       write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
    end if
    do i=1,lofex_data%nexc
-      if (.not.lofex_data%conv(i)) then
-         write(funit,'(8x,i7,4X,a)') i, "WARNING: State not converged!!"
+      idx = trackvec(i)
+      if (.not.lofex_data%conv(idx)) then
+         write(funit,'(8x,i7,4X,a)') idx, "WARNING: State not converged!!"
          cycle
       end if
-      exc = lofex_data%excit(i)
+      exc = lofex_data%excit(idx)
       if (DECinfo%ccresp%spectrum) then 
-         write(funit,'(8x,i7,4X,3g15.7,f15.7)') i, exc, exc*hartree_to_eV, lofex_data%overlap(i), lofex_data%osc_str(i)
+         write(funit,'(8x,i7,4X,3g15.7,f15.7)') idx, exc, exc*hartree_to_eV, lofex_data%overlap(idx), lofex_data%osc_str(idx)
       else
-         write(funit,'(8x,i7,4X,4g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(i)
+         write(funit,'(8x,i7,4X,4g15.7)') idx, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(idx)
       end if
    end do
    write(funit,*)
@@ -1695,7 +1703,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   integer :: nexc,nb,nm,iCC,iCIS,no,nv
   integer :: job,i,idx,j
   real(realk),pointer :: S(:,:),C(:,:)
-  real(realk) :: exc,tmp
+  real(realk) :: exc,tmp,overlap
   logical :: bg,local
 
 
@@ -1765,9 +1773,17 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   end do
 
   write(DECinfo%output,*) 'CIS coefficients for CC state ', iCC
+  overlap = 0.0_realk
   do iCIS=1,nexc
      write(DECinfo%output,'(1X,i6,F20.10)') iCIS,lofex_data%coeff(iCIS,iCC)
+     overlap = overlap + lofex_data%coeff(iCIS,iCC)**2
   end do
+  write(DECinfo%output,'(1X,a,F20.10)') 'CIS states overlap ', overlap
+  if(overlap < DECinfo%lofex%overlap_thr) then
+     write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!'
+     write(DECinfo%output,*) 'LOFEX: Please increase the number of CIS states!'
+     call lsquit('LOFEX: Overlap with CIS states is too small!',-1)
+  end if
 
   ! Normalize new tracing vector
   call normalize_matrix_real(nv,no,R1track%p%p)
