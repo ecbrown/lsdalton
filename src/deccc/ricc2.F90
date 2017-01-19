@@ -2526,7 +2526,6 @@ subroutine riCISDp_nto_onestate_wrapper(mol,mylsitem,ix,R1,exc)
 
   call mem_dealloc(Co)
   call mem_dealloc(Cv)
-  call mem_dealloc(C)
 
 end subroutine riCISDp_nto_onestate_wrapper
 
@@ -2966,7 +2965,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
 
   call time_start_phase(PHASE_WORK,twall=tw2)
   dtw = tw2-tw1
-  write(output,'(x,a,F10.2)') "LOFEX: CCS-NTO wall-time (min.) =",dtw/60.0_realk
+  write(output,'(x,a,F10.2)') "LOFEX: CIS(Dp)-NTO wall-time (min.) =",dtw/60.0_realk
 
 end subroutine riCISDp_nto_onestate
 
