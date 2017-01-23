@@ -29,7 +29,7 @@ module cc_response_solver_module
    use crop_tools_module
    use ricc2_noddy_module
 
-   public :: cc_response_solver_wrapper, cc_response_solver, print_cc_excit
+   public :: cc_response_solver_wrapper, cc_response_solver, print_cc_excit,lofex_write_cc_vector_ao
    private
 
 contains
@@ -582,9 +582,11 @@ contains
       type(tensor), pointer :: bopt1tmp(:)
       type(tensor) :: btrack1
       real(realk), pointer :: final_eival(:), Refx(:)
-      real(realk) :: dif
+      real(realk) :: dif,bnorm,sc
       integer :: i, iexc, macroiter, microiter
       logical, pointer :: converged(:)
+      logical, pointer :: incl(:)
+      real(realk), pointer :: Sinv(:,:)
 
 
       ! temporary tensor to save the optimized vectors
@@ -593,16 +595,38 @@ contains
       call mem_alloc(Refx,nexc)
       call mem_alloc(converged,nexc)
       converged = .false.
-      !do i=1,nexc
-      !   call tensor_minit(bopt1tmp(i),[nv,no],label='bopt1tmp')
-      !   call tensor_cp_data(bopt1(i),bopt1tmp(i))
-      !   final_eival(i) = eival(i) 
-      !end do
-      if (DECinfo%lofex%track_roots) then
+
+      Track: if (DECinfo%lofex%track_roots) then
          call tensor_minit(btrack1,[nv,no],label='btrack1')
          call tensor_cp_data(b1(1),btrack1)
-      end if
 
+         ! Make btrack1 orthogonal to previous roots
+         ! *****************************************
+
+         if (nprev>0) then
+
+            ! get inverse of the overlap matrix between previous vectors
+            if(.not. present(b1_prev)) call lsquit('non_linear_davidson_ccsolver: b1_prev not present',-1)
+            call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
+            
+            ! Project out previous vectors from btrack1
+            call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,btrack1)
+            
+            ! Normalize btrack1
+            bnorm = tensor_norm(btrack1)
+            if (bnorm<0.1_realk) then
+               print *, 'bnorm ', bnorm
+               call lsquit('non_linear_davidson_ccsolver: bnorm too small!',-1)
+            end if
+            sc = 1.0_realk/bnorm
+            call tensor_scale(btrack1,sc)
+
+            call mem_dealloc(Sinv)
+            call mem_dealloc(incl)
+            
+         end if
+
+      end if Track
 
       if (subdim/=nexc) call lsquit("non-linear Davidson solver require init subspace&
          & to have dimension nexcit",DECinfo%output)
@@ -2070,108 +2094,127 @@ contains
    !> \brief:  Write singles excitation vectors to disk
    !> \author: Pablo Baudin
    !> \date:   Mar. 2016
-   subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol,lofex_data)
+   subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol,lofex_data,StateIdx)
 
-      implicit none
+     implicit none
 
-      !> Number of converged vector and ccmodel
-      integer,intent(in) :: M, ccmodel
-      !> Singles components of start vectors
-      type(tensor),intent(inout) :: b1(M)
-      !> Eigenvalues for start vectors
-      real(realk),intent(inout) :: eival(M)
-      !> Number of basis function
-      integer,intent(in) :: nb
-      !> transformation matrices from pseudo-canonical space to AO
-      type(tensor),intent(in) :: Co, Cv
-      !> DEC/LoFEx fragment
-      type(decfrag), intent(in), optional :: frag
-      !> Full molecule info
-      type(fullmolecule), intent(in), optional :: mol
-      !> lofex info
-      type(lofex_item), intent(in), optional :: lofex_data
+     !> Number of converged vector and ccmodel
+     integer,intent(in) :: M, ccmodel
+     !> Singles components of start vectors
+     type(tensor),intent(inout) :: b1(M)
+     !> Eigenvalues for start vectors
+     real(realk),intent(inout) :: eival(M)
+     !> Number of basis function
+     integer,intent(in) :: nb
+     !> transformation matrices from pseudo-canonical space to AO
+     type(tensor),intent(in) :: Co, Cv
+     !> DEC/LoFEx fragment
+     type(decfrag), intent(in), optional :: frag
+     !> Full molecule info
+     type(fullmolecule), intent(in), optional :: mol
+     !> lofex info
+     type(lofex_item), intent(in), optional :: lofex_data
+     !> b1 only contains one state with full dimensions corresponding to this state index
+     integer, intent(in),optional :: StateIdx
 
-      real(realk), pointer :: vector(:,:), tmp(:,:)
-      integer :: funit, ivec, nv, no, nbf, i1, i2, fulli1, fulli2
-      character(40) :: filename
+     real(realk), pointer :: vector(:,:), tmp(:,:)
+     integer :: funit, ivec, nv, no, nbf, i1, i2, fulli1, fulli2
+     character(40) :: filename
 
 
-      funit = -1
-      ! The CCS file needs to have a different name not to be overwritten
-      ! in the first lofex iteration as it is needed to generate the 
-      ! orbital space (NTLMO) and starting vector for each new state.
-      if ((ccmodel==MODEL_CCS).and.(DECinfo%full_molecular_cc)) then
-         filename = "ccs_rsp_eigenvecs_ao.restart"
-      else if ((DECinfo%lofex%nto_cc2) .and. (DECinfo%full_molecular_cc)) then
-         filename = "ccs_rsp_eigenvecs_ao.restart"
-      else
-         filename = "cc_rsp_eigenvecs_ao.restart"
-      end if
-      call lsopen(funit,filename,'unknown','unformatted')
-      rewind(funit)
+     funit = -1
+     ! The CCS file needs to have a different name not to be overwritten
+     ! in the first lofex iteration as it is needed to generate the 
+     ! orbital space (NTLMO) and starting vector for each new state.
+     if ((ccmodel==MODEL_CCS).and.(DECinfo%full_molecular_cc)) then
+        filename = "ccs_rsp_eigenvecs_ao.restart"
+     else if ((DECinfo%lofex%nto_cc2) .and. (DECinfo%full_molecular_cc)) then
+        filename = "ccs_rsp_eigenvecs_ao.restart"
+     else
+        filename = "cc_rsp_eigenvecs_ao.restart"
+     end if
+     call lsopen(funit,filename,'unknown','unformatted')
+     rewind(funit)
 
-      nv = tensor_get_dims_idx(b1(1),1)
-      no = tensor_get_dims_idx(b1(1),2)
+     nv = tensor_get_dims_idx(b1(1),1)
+     no = tensor_get_dims_idx(b1(1),2)
 
-      ! Write information to file
-      if (DECinfo%do_lofex) then
-         if (.not.present(frag)) call lsquit("cc_write_singles_vector: &
-            &inconsistent input with LoFEx 1",DECinfo%output)
-         if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
-            &inconsistent input with LoFEx 2",DECinfo%output)
-         if (.not.present(lofex_data)) call lsquit("cc_write_singles_vector: &
-            &inconsistent input with LoFEx 3",DECinfo%output)
+     ! Write information to file
+     OneState: if(present(StateIdx)) then
+        ! Write one state with index "StateIdx" to file
+        write(funit) int(1,kind=long) ! number of vectors written
+        write(funit) int(StateIdx,kind=long) ! state correponding to vector
+        write(funit) eival(1) ! excitation energy corresponding to vector
+        write(funit) int(nb,kind=long) ! first dimension of vector
+        write(funit) int(nb,kind=long) ! second dimension of vector
+        call mem_alloc(vector,nb,nb)
+        call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
+        write(funit) vector ! vector itself
+        call mem_dealloc(vector) 
 
-         nbf = mol%nbasis
+     else
+        ! StateIdx not present, distiguish between LoFEx and full
 
-         ! write only first vector
-         write(funit) int(1,kind=long) ! number of vectors written
-         write(funit) int(lofex_data%iexc,kind=long) ! state correponsding to vector
-         write(funit) eival(1) ! excitation energy corresponding to vector
-         write(funit) int(nbf,kind=long) ! first dimension of vector
-         write(funit) int(nbf,kind=long) ! second dimension of vector
+        if (DECinfo%do_lofex) then
+           if (.not.present(frag)) call lsquit("cc_write_singles_vector: &
+                &inconsistent input with LoFEx 1",DECinfo%output)
+           if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
+                &inconsistent input with LoFEx 2",DECinfo%output)
+           if (.not.present(lofex_data)) call lsquit("cc_write_singles_vector: &
+                &inconsistent input with LoFEx 3",DECinfo%output)
 
-         ! allocate vector in frag dim and transform to AO basis
-         call mem_alloc(vector,nb,nb) 
-         call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(1)%p%p,vector)
-         ! vector written to disk needs to have full dimenssions
-         call mem_alloc(tmp,nbf,nbf) 
-         tmp = 0.0_realk
+           nbf = mol%nbasis
 
-         ! loop over reduced dim
-         do i2=1,nb
-            fulli2 = frag%basis_idx(i2)
-            do i1=1,nb
-               fulli1 = frag%basis_idx(i1)
-               ! Set quantity in full vector
-               tmp(fulli1,fulli2) = vector(i1,i2)
-            end do
-         end do
+           ! write only first vector
+           write(funit) int(1,kind=long) ! number of vectors written
+           write(funit) int(lofex_data%iexc,kind=long) ! state correponsding to vector
+           write(funit) eival(1) ! excitation energy corresponding to vector
+           write(funit) int(nbf,kind=long) ! first dimension of vector
+           write(funit) int(nbf,kind=long) ! second dimension of vector
 
-         write(funit) tmp ! write vector to disk
-         call mem_dealloc(tmp) 
-         call mem_dealloc(vector) 
+           ! allocate vector in frag dim and transform to AO basis
+           call mem_alloc(vector,nb,nb) 
+           call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(1)%p%p,vector)
+           ! vector written to disk needs to have full dimenssions
+           call mem_alloc(tmp,nbf,nbf) 
+           tmp = 0.0_realk
 
-      else
-         call mem_alloc(vector,nb,nb)
+           ! loop over reduced dim
+           do i2=1,nb
+              fulli2 = frag%basis_idx(i2)
+              do i1=1,nb
+                 fulli1 = frag%basis_idx(i1)
+                 ! Set quantity in full vector
+                 tmp(fulli1,fulli2) = vector(i1,i2)
+              end do
+           end do
 
-         ! write all vectors
-         write(funit) int(M,kind=long) ! number of vectors written
+           write(funit) tmp ! write vector to disk
+           call mem_dealloc(tmp) 
+           call mem_dealloc(vector) 
 
-         do ivec=1,M
-            write(funit) int(ivec,kind=long) ! state correponding to vector
-            write(funit) eival(ivec) ! excitation energy corresponding to vector
-            write(funit) int(nb,kind=long) ! first dimension of vector
-            write(funit) int(nb,kind=long) ! second dimension of vector
+        else
+           call mem_alloc(vector,nb,nb)
 
-            call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
-            write(funit) vector ! vector itself
-         end do
-         call mem_dealloc(vector) 
+           ! write all vectors
+           write(funit) int(M,kind=long) ! number of vectors written
 
-      end if
+           do ivec=1,M
+              write(funit) int(ivec,kind=long) ! state correponding to vector
+              write(funit) eival(ivec) ! excitation energy corresponding to vector
+              write(funit) int(nb,kind=long) ! first dimension of vector
+              write(funit) int(nb,kind=long) ! second dimension of vector
 
-      call lsclose(funit,'KEEP')
+              call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
+              write(funit) vector ! vector itself
+           end do
+           call mem_dealloc(vector) 
+
+        end if
+
+     end if OneState
+
+     call lsclose(funit,'KEEP')
 
    end subroutine lofex_write_cc_vector_ao
 

@@ -45,6 +45,7 @@ module dec_main_mod
   use fullrimp2f12,only: NaturalLinearScalingF12Terms
   use lofex_tools
   use ricc2_module
+  use cc_response_solver_module
   public :: dec_main_prog_input, dec_main_prog_file, &
        & get_mp2gradient_and_energy_from_inputs, get_total_CCenergy_from_inputs, &
        & lofex_driver
@@ -545,12 +546,12 @@ contains
      ! Local variables
      type(fullmolecule) :: molecule
      real(realk), pointer :: NTLMO(:,:), S(:,:)
-     real(realk) :: dummy_ener, global_thres, ttot
-     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
+     real(realk) :: dummy_ener, global_thres, ttot,eival(1)
+     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk,M
      logical :: nto_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
-     type(tensor) :: R1track
+     type(tensor) :: R1track(1)
 
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
@@ -679,11 +680,16 @@ contains
               end if
               ! Calculate improved tracking singles vector as linear combination of all CIS vectors
               ! where the expansion coefficients are determined from the current CC vector
-              call get_CIS_coeff_for_CC_vector(lsit,molecule,lofex_data,R1track)
+              call get_CIS_coeff_for_CC_vector(lsit,molecule,lofex_data,R1track(1))
+              ! Write  R1track in AO basis to file cc_rsp_eigenvecs_ao.restart!
+              M=1
+              eival(1)=lofex_data%excit(lofex_data%iexc)
+              call lofex_write_cc_vector_ao(R1track,M,DECinfo%ccmodel,eival,nb,molecule%Co,&
+                   & molecule%Cv,StateIdx=lofex_data%iexc)
               ! Generate new CIS(D')-NTOs from new vector
               call riCISDp_nto_onestate_wrapper(molecule,lsit,lofex_data%iexc,&
-                   & R1track,lofex_data%excit(lofex_data%iexc))
-              call tensor_free(R1track)
+                   & R1track(1),lofex_data%excit(lofex_data%iexc))
+              call tensor_free(R1track(1))
            end if NewNTOs
 
            ! Deallocate state specific information
