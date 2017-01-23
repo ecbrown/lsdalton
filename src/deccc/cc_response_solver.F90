@@ -2148,7 +2148,7 @@ contains
         write(funit) int(nb,kind=long) ! first dimension of vector
         write(funit) int(nb,kind=long) ! second dimension of vector
         call mem_alloc(vector,nb,nb)
-        call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
+        call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(1)%p%p,vector)
         write(funit) vector ! vector itself
         call mem_dealloc(vector) 
 

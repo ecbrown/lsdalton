@@ -680,12 +680,14 @@ contains
               end if
               ! Calculate improved tracking singles vector as linear combination of all CIS vectors
               ! where the expansion coefficients are determined from the current CC vector
+
               call get_CIS_coeff_for_CC_vector(lsit,molecule,lofex_data,R1track(1))
               ! Write  R1track in AO basis to file cc_rsp_eigenvecs_ao.restart!
               M=1
               eival(1)=lofex_data%excit(lofex_data%iexc)
               call lofex_write_cc_vector_ao(R1track,M,DECinfo%ccmodel,eival,nb,molecule%Co,&
                    & molecule%Cv,StateIdx=lofex_data%iexc)
+
               ! Generate new CIS(D')-NTOs from new vector
               call riCISDp_nto_onestate_wrapper(molecule,lsit,lofex_data%iexc,&
                    & R1track(1),lofex_data%excit(lofex_data%iexc))
