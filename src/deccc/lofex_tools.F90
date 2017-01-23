@@ -1705,7 +1705,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   integer :: nexcCIS,nb,nm,iCC,iCIS,no,nv
   integer :: job,i,idx,j,M
   real(realk),pointer :: S(:,:),C(:,:)
-  real(realk) :: exc(1),tmp,overlap
+  real(realk) :: exc,tmp,overlap,excCC(1)
   logical :: bg,local
   type(tensor) :: Co,Cv
   
@@ -1746,7 +1746,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   call mem_alloc(R1CCcurrent,nv,no)
   ! Job=3 --> read cc_rsp_eigenvecs_ao.restart (current CC vector)
   job=3
-  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCC,job,R1CCcurrent,exc(1))
+  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCC,job,R1CCcurrent,exc)
 
 
   ! Get CIS coefficients and new tracking vector
@@ -1757,7 +1757,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   do iCIS=1,nexcCIS ! Loop over CIS states
      ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart (CIS vector for state "iCIS")
      job = 1
-     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCIS,job,R1CIS,exc(1))
+     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCIS,job,R1CIS,exc)
      tmp = 0.0_realk
      do j=1,no
         do i=1,nv
@@ -1806,7 +1806,8 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
 
   ! Save to file
   M=1
-  call lofex_write_cc_vector_ao(R1track,M,DECinfo%ccmodel,exc,nb,Co,Cv,StateIdx=iCC)
+  excCC(1) = lofex_data%excit(iCC)
+  call lofex_write_cc_vector_ao(R1track,M,DECinfo%ccmodel,excCC, nb,Co,Cv,StateIdx=iCC)
   call mem_dealloc(C)
   call tensor_free(Co)
   call tensor_free(Cv)
