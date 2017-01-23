@@ -673,7 +673,7 @@ contains
 
            NewNTOs: if(DECinfo%lofex%nto_CISDp .and. (.not. lofex_data%conv(iexc))) then
               !Recalculate NTOs from new target vector if state was not converged
-              if(lofex_data%nexc==1) then
+              if(DECinfo%ccresp%nexcitCCS==1) then
                  ! We cannot improve target vector when there is only one state
                  call lsquit('LOFEX: SNOFLEx gives too small overlap with CIS state, try to increase &
                       & number of states',-1)
