@@ -4962,7 +4962,7 @@ end subroutine AddF12CcouplingCorrection
            old_str = lofex_data%osc_str(iexc)
         else
 
-           if(DECinfo%lofex%nto_CISDp) then
+           if(DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_CISD .or. DECinfo%lofex%nto_cc2) then
               ! Check for convergence based on overlap with CIS for CIS(D') scheme
               if (lofex_data%overlap(iexc) > DECinfo%lofex%overlap_thr) then
                  lofex_data%conv(iexc)= .true.
