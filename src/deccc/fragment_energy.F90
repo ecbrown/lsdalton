@@ -4874,10 +4874,11 @@ end subroutine AddF12CcouplingCorrection
         ! Print some information
         ! ----------------------
         full_mol = ((count(occ_list) + count(vir_list)) >= (nvir + nocc - nfco) )
-        write(output,'(/x,a,i4)') "LOFEX: fragment nocc: ", fragment%noccAOS
-        write(output,'(x,a,i4)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
-        write(output,'(x,a,i4)')  "LOFEX: fragment nbas: ", fragment%nbasis
-        write(output,'(x,a,i4/)') "LOFEX: fragment naux: ", fragment%nauxbasis
+        write(output,'(/x,a,i6)') "LOFEX: fragment nocc: ", fragment%noccAOS
+        write(output,'(x,a,i6)')  "LOFEX: fragment nvir: ", fragment%nvirtAOS
+        write(output,'(x,a,i6)')  "LOFEX: fragment nMO : ", fragment%noccAOS+fragment%nvirtAOS
+        write(output,'(x,a,i6)')  "LOFEX: fragment nbas: ", fragment%nbasis
+        write(output,'(x,a,i6/)') "LOFEX: fragment naux: ", fragment%nauxbasis
         if (full_mol) then
            write(output,'(/x,a)') "WARNING: LoFEx fragment include full molecule!!"
         end if
