@@ -577,8 +577,6 @@ contains
      ! -----------------------------------------------------
      if (nto_ccs) then
         call lofex_ccs_starting_guess(nb,restart,read_hf_files,F,D,lsit,config)
-        ! Calculate CIS(D) or CIS(D') NTOs
-        call riCISDp_nto_from_file(lsit,lofex_data%nexc)
 
         if (DECinfo%ccresp%spectrum.and.DECinfo%lofex%add_ccs_contrib) then
            ! setup oscillator strength from full CCS in lofex_data from file
@@ -630,11 +628,16 @@ contains
         lofex_data%iexc = iexc
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
-           lofex_data%imacro = imacro
-
            write(DECinfo%output,*) "=================================================================="
            write(DECinfo%output,'(a,i3,a,i3)') "   LOFEX: Starting MACRO-ITERATION ",imacro," for state ", iexc
            write(DECinfo%output,*) "=================================================================="
+           lofex_data%imacro = imacro
+
+           if(DECinfo%lofex%nto_CISDp .and. imacro==1) then
+              ! Calculate CIS(D')-NTOs for the given state in first macroiteration
+              call riCISDp_nto_from_file(lsit,iexc)
+           end if
+
 
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------

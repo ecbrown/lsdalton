@@ -2349,40 +2349,34 @@ end subroutine ricc2_nto
 !> (except lsitem).
 !> January 2017
 !> Kasper Kristensen
-subroutine riCISDp_nto_from_file(mylsitem,nexc)
+subroutine riCISDp_nto_from_file(mylsitem,iexc)
   implicit none
   !> LSitem
   type(lsitem), intent(inout) :: mylsitem
-  ! Number of transitions
-  integer,intent(in) :: nexc
-  integer :: ix,no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,i
-  type(tensor), pointer :: r1(:)
-  type(tensor) :: t1
-  real(realk),pointer :: exc(:), S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
-  logical :: local,bg,all_files_exist
-  logical,pointer :: files_exist(:)
+  ! Transition of interest (i.e., index of CIS transition)
+  integer,intent(in) :: iexc
+  integer :: no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,i
+  type(tensor) :: R1
+  real(realk),pointer :: S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
+  real(realk) :: exc
+  logical :: local,bg
+  logical :: file_exists
   character(len=40) :: filename
 
   ! CC2-NTOs already generated 
   if(DECinfo%lofex%nto_cc2) return
 
-  ! Check if files already exist for all requested transitions
-  ! **********************************************************
-  call mem_alloc(files_exist,nexc)
-  files_exist=.false.
+  ! Check if file already exists for the requested transition
+  ! *********************************************************
   funit = -1
-  do ix=1,nexc
-     write(filename,'(a,i3.3)') "lofex_cisd_nto.",ix
-     inquire(file=filename,exist=files_exist(ix))
-  end do
-  all_files_exist = all(files_exist)
-  call mem_dealloc(files_exist)
-  if(all_files_exist .and. DECinfo%DECrestart) then
-     call mem_dealloc(files_exist)
-     write(DECinfo%output,*) 'Correlated NTOs already exist, no need to calculate them...'
+  write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
+  inquire(file=filename,exist=file_exists)
+  if(file_exists .and. DECinfo%DECrestart) then
+     write(DECinfo%output,'(1X,a,i8,a)') 'CIS(D)-NTO', iexc, &
+          & ' already exists - no need to recalculate...'
      return
   else
-     write(DECinfo%output,*) 'Calculating correlated NTOs from scratch...'
+     write(DECinfo%output,'(1X,a,i8,a)') 'Calculating CIS(D)-NTO ', iexc, ' from scratch...'
   end if
 
 
@@ -2406,10 +2400,7 @@ subroutine riCISDp_nto_from_file(mylsitem,nexc)
   bg = mem_is_background_buf_init()
   bg = .false. !FIXME: reactivate bg buffer if needed                                               
   local = set_default_local_argument()
-
-  ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart
-  job = 1
-
+ 
   ! Calculate AO overlap matrix
   call mem_alloc(S,nb,nb)
   call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,MyLsitem%SETTING,&
@@ -2442,37 +2433,22 @@ subroutine riCISDp_nto_from_file(mylsitem,nexc)
   end do
 
 
-  ! Loop over transitions and read CCS excitation vector and exc. energy for each transition
-  call mem_alloc(R1,nexc)
-  call mem_alloc(exc,nexc)
-
-  do ix=1,nexc
-     call tensor_minit(R1(ix),[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='r1_ix')
-     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,R1(ix)%p%p,exc(ix))
-  end do
+  ! Read CCS excitation vector and exc. energy for transition of interest
+  ! *********************************************************************
+  ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart
+  job = 1
+  call tensor_minit(R1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='r1_iexc')
+  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iexc,job,R1%p%p,exc)
   call mem_dealloc(S)
   call mem_dealloc(C)
 
-  ! Calculate NTOs and save to file
-  if(DECinfo%lofex%nto_cisd) then
-     ! CIS(D)
-     call tensor_minit(t1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='t1')
-     call tensor_zero(t1)      ! Dummy t1
-     call ricc2_nto(nb,no,nv,nexc,t1,R1,exc,fock,Co,Cv,mylsitem)
-     call tensor_free(t1)
-  else
-     ! CIS(D')
-     call riCISDp_nto_allstates(nb,no,nv,nexc,R1,exc,fock,Co,Cv,mylsitem)
-  end if
+  ! Calculate NTO for transition of interest and save to file
+  call riCISDp_nto_onestate(nb,no,nv,iexc,R1,exc,fock,Co,Cv,mylsitem)
 
-  do ix=1,nexc
-     call tensor_free(r1(ix))
-  end do
-  call mem_dealloc(r1)
+  call tensor_free(R1)
   call mem_dealloc(fock)
   call mem_dealloc(Co)
   call mem_dealloc(Cv)
-  call mem_dealloc(exc)
 
 end subroutine riCISDp_nto_from_file
 
@@ -2530,42 +2506,6 @@ subroutine riCISDp_nto_onestate_wrapper(mol,mylsitem,ix,R1,exc)
   call mem_dealloc(Cv)
 
 end subroutine riCISDp_nto_onestate_wrapper
-
-
-
-!> Calculate CIS(D') natural transition orbitals for all requested states.
-!> This procedure uses density matrices with
-!> CIS information, but also some CC2-like terms.
-!> November 2016
-!> Kasper Kristensen
-subroutine riCISDp_nto_allstates(nb,no,nv,nexc,r1,exc,fock,CoCAN,CvCAN,lsit)
-
-  implicit none
-
-  !> orbital dimensions and number of states
-  integer, intent(in) :: nb, no, nv, nexc
-  !> right singles excitation amplitudes
-  type(tensor), intent(inout) :: r1(nexc)
-  !> right excitation energies
-  real(realk), intent(in) :: exc(nexc)
-  !> ao fock matrix
-  real(realk), intent(in) :: fock(nb,nb)
-  !> transformation matrices to canonical basis
-  real(realk), intent(in) :: CoCAN(nb,no), CvCAN(nb,nv)
-  !> LS item with information needed for integrals
-  type(lsitem), intent(inout) :: lsit
-  integer :: ix
-
-  ! LOOP OVER FREQUENCIES
-  ! =====================
-  freq_loop: do ix=1,nexc
-
-     call riCISDp_nto_onestate(nb,no,nv,ix,r1(ix),exc(ix),fock,CoCAN,CvCAN,lsit)
-
-  end do freq_loop
-
-end subroutine riCISDp_nto_allstates
-
 
 
 
@@ -2672,6 +2612,20 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   call mem_alloc(Uv,nv,nv)
   call mem_alloc(eivalv,nv)
   call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
+  
+  ! Quick and dirty way of getting CIS(D) orbitals:
+  ! Let Uo and Uv be identity matrices such that the CCS-NTO and canonical bases are identical
+  if(DECinfo%lofex%nto_CISD) then
+     Uo=0.0_realk
+     Uv=0.0_realk
+     do i=1,no
+        Uo(i,i) = 1.0_realk
+     end do
+     do i=1,nv
+        Uv(i,i) = 1.0_realk
+     end do
+  end if
+
 
   ! Scale density matrices
   ! ----------------------
@@ -2773,6 +2727,12 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
      noRED=noRED+1
   end do iloop
   nvRED=noRED
+
+  ! Quick and dirty CIS(D)-NTOs --> include all occ and virt orbitals
+  if(DECinfo%lofex%nto_CISD) then
+     noRED=no
+     nvRED=nv
+  end if
 
   write(DECinfo%output,'(1X,a,2i10)') 'LOFEX NTO generation: #orbitals', noRED
   sum_occ=1.0_realk

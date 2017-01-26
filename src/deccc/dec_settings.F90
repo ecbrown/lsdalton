@@ -1097,8 +1097,7 @@ contains
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
         case('.NTO_CIS(D)') 
-           ! Note: We use the same strategy and files as for CIS(D'),
-           ! only at one place do we call a different subroutine
+           ! Note: We use the same strategy and files as for CIS(D').
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
            DECinfo%lofex%nto_CISD = .true.
