@@ -2363,6 +2363,8 @@ subroutine riCISDp_nto_from_file(mylsitem,nexc)
   logical,pointer :: files_exist(:)
   character(len=40) :: filename
 
+  ! CC2-NTOs already generated 
+  if(DECinfo%lofex%nto_cc2) return
 
   ! Check if files already exist for all requested transitions
   ! **********************************************************
