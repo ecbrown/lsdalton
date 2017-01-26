@@ -2439,6 +2439,8 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc)
   job = 1
   call tensor_minit(R1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='r1_iexc')
   call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iexc,job,R1%p%p,exc)
+  ! Project out previously determined CC singles vector from CCS vector
+  call project_out_previous_states_full(iexc,nb,no,nv,S,C,R1)
   call mem_dealloc(S)
   call mem_dealloc(C)
 

@@ -57,6 +57,7 @@ module lofex_tools
    public :: lofex_write_cc_vector_ao
    public :: lofex_build_inv_overlap_matrix
    public :: lofex_project_out_previous_roots
+   public :: project_out_previous_states_full
 
    private
 
@@ -1881,47 +1882,8 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   end if
 
 
-  ! Project out previously determined roots from new tracking vector
-  ! (this will probably change things very little since the CC vector
-  !  is already orthogonal to the previously determined states within the XOS
-  ! So it should also be orthogonal in the full space - but we do it here to make sure
-  ! that the new tracking vector is exactly orthogonal to the precious roots.
-  if(iCC>1) then
-     ! Number of previously determined roots (current state index minus 1)
-     nprev = iCC - 1
-     call mem_alloc(b1_prev,nprev)
-     do i=1,nprev
-        call tensor_minit(b1_prev(i),[nv,no],local=local,&
-             & Ttype=TT_DenseReplicatedTensor,bg=bg,label='b1_prev')
-     end do
-     ! Get previous roots in canonical MO basis by reading from file
-     call lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
-
-     ! Build inverse overlap matrix for previous solutions
-     ! (it is in principle the unit matrix but there can be a little noise
-     !  because we fit the MOs so we do it to be sure the projection is clean)
-     call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
-
-     ! Sanity check - all CCC vectors should be included in the full space
-     if(.not. all(incl)) then
-        print *, 'incl ', incl
-        call lsquit('get_CIS_coeff_for_CC_vector: Not all CC states are included.',-1)
-     end if
-
-     ! Project out previous vectors from R1track
-     call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,R1track(1))
-
-     do i=1,nprev
-        call tensor_free(b1_prev(i))
-     end do
-     call mem_dealloc(b1_prev)
-     call mem_dealloc(Sinv)
-     call mem_dealloc(incl)
-  end if
-
-
-  ! Normalize new tracking vector
-  call normalize_matrix_real(nv,no,R1track(1)%p%p)
+  ! Project out previously determined roots from new tracking vector and normalize
+  call project_out_previous_states_full(iCC,nb,no,nv,S,C,R1track(1))
   call mem_dealloc(S)
   call mem_dealloc(R1CCcurrent)
   call mem_dealloc(R1CIS)
@@ -2177,6 +2139,80 @@ end subroutine lofex_write_cc_vector_ao
       end do
 
    end subroutine lofex_project_out_previous_roots
+
+
+
+! Project out previously determined states from input singles vector AND normalize
+! input singles vector after that. All quantities are in the full basis.
+! If iexc=1, we just normalize since there is no previous roots to project out.
+! Kasper Kristensen
+! January 2017
+subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
+  implicit none
+  !> Index for transition corresponding R1track output vector
+  integer,intent(in) :: iexc
+  !> Number of basis functions, occupied MOs, virtual MOs (no is #valence orbitals for frozen core)
+  integer,intent(in) :: nb,no,nv
+  !> Overlap matrix in AO basis
+  real(realk),intent(in) :: S(nb,nb)
+  !> MO coefficients in MO basis
+  real(realk),intent(in) :: C(nb,no+nv)
+  !> Vector for which we want to project out previous roots
+  type(tensor),intent(inout) :: R1track
+  type(tensor),pointer :: b1_prev(:)
+  integer :: nprev,i,nm
+  logical :: bg,local
+  logical, pointer :: incl(:)
+  real(realk), pointer :: Sinv(:,:)
+  
+  ! Initialize stuff
+  bg = .false. !FIXME: reactivate bg buffer if needed 
+  local = set_default_local_argument()
+  nm = no+nv
+
+  ! Project out previously determined roots from new tracking vector
+  ! (this will probably change things very little since the CC vector
+  !  is already orthogonal to the previously determined states within the XOS
+  ! So it should also be orthogonal in the full space - but we do it here to make sure
+  ! that the new tracking vector is exactly orthogonal to the precious roots.
+  if(iexc>1) then
+     ! Number of previously determined roots (current state index minus 1)
+     nprev = iexc - 1
+     call mem_alloc(b1_prev,nprev)
+     do i=1,nprev
+        call tensor_minit(b1_prev(i),[nv,no],local=local,&
+             & Ttype=TT_DenseReplicatedTensor,bg=bg,label='b1_prev')
+     end do
+     ! Get previous roots in canonical MO basis by reading from file
+     call lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
+
+     ! Build inverse overlap matrix for previous solutions
+     ! (it is in principle the unit matrix but there can be a little noise
+     !  because we fit the MOs so we do it to be sure the projection is clean)
+     call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
+
+     ! Sanity check - all CCC vectors should be included in the full space
+     if(.not. all(incl)) then
+        print *, 'incl ', incl
+        call lsquit('project_out_previous_states_full: Not all CC states are included.',-1)
+     end if
+
+     ! Project out previous vectors from R1track
+     call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,R1track)
+
+     do i=1,nprev
+        call tensor_free(b1_prev(i))
+     end do
+     call mem_dealloc(b1_prev)
+     call mem_dealloc(Sinv)
+     call mem_dealloc(incl)
+  end if
+
+
+  ! Normalize new tracking vector
+  call normalize_matrix_real(nv,no,R1track%p%p)
+
+end subroutine project_out_previous_states_full
 
 
 end module lofex_tools
