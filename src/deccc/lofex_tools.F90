@@ -55,6 +55,8 @@ module lofex_tools
    public :: lofex_get_MO_excitation_vector
    public :: get_CIS_coeff_for_CC_vector
    public :: lofex_write_cc_vector_ao
+   public :: lofex_build_inv_overlap_matrix
+   public :: lofex_project_out_previous_roots
 
    private
 
@@ -821,6 +823,89 @@ subroutine lofex_transform_previous_roots(nb,nm,no,nv,S,C,nroots_on_disk)
    end if
 
 end subroutine lofex_transform_previous_roots
+
+
+! Read previously determined CC singles excitation vectors in AO basis and return them in MO basis
+! Kasper Kristensen
+! Janurary 2017
+subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nroots_on_disk,b1_prev)
+
+  implicit none
+
+  !> number of orbitals
+  integer, intent(in) :: nb,nm,no,nv
+  !> overlap, and MO coefficient matrices
+  real(realk), intent(in) :: S(nb,nb), C(nb,nm)
+  !> number of roots on disk
+  integer, intent(in) :: nroots_on_disk
+  !> Previously determined CC singles excitation vectors in MO basis defined by C input
+  ! (assumed to be initialized with dimensions (nv,no) before calling this routine)
+  type(tensor) :: b1_prev(nroots_on_disk)
+  real(realk), pointer :: tempm1(:,:), tempm2(:,:), eivec(:,:)
+  integer :: fu_ao, i, a, k, p, q, nrow, ncol
+  logical :: file_exists
+  character(40) :: fn_ao
+
+
+  ! read previous vectors
+  fn_ao = "lofex_opt_roots_ao.restart"
+  inquire(file=fn_ao,exist=file_exists)
+  if(.not. file_exists) then
+     call lsquit("lofex_read_previous_roots_ao_to_mo: lofex_opt_roots_ao.restart does not exist!",-1)
+  end if
+
+  ! open file
+  fu_ao = -1
+  call lsopen(fu_ao,fn_ao,'old','unformatted')
+  rewind(fu_ao)
+
+  call mem_alloc(eivec,nb,nb)
+  call mem_alloc(tempm1,nm,nm)
+  call mem_alloc(tempm2,nv,no)
+
+
+  ! loop over roots on disk
+  ! =======================
+  do k=1,nroots_on_disk
+
+     ! read singles excitation vector in AO basis
+     call read_64bit_to_int(fu_ao,nrow) 
+     call read_64bit_to_int(fu_ao,ncol) 
+     if (nrow==nb .and. ncol==nb ) then
+        read(fu_ao) eivec
+     else
+        call lsquit("lofex_read_previous_roots_ao_to_mo: read vector from disk, dimension mismatch",-1)
+     end if
+
+
+     ! convert root to MO basis
+     ! ========================
+     !
+     ! X_mo = C^T S X_ao S C
+     call contravariant_transfo(nm,nb,S,C,eivec,tempm1)
+
+     ! Get transition density matrix for the relevant nonzero (virt,occ) block
+     do i=1,no
+        do a=1,nv
+           q = a + no
+           tempm2(a,i) = tempm1(q,i)
+        end do
+     end do
+
+     ! Convert to output tensor format
+     call tensor_convert(tempm2,b1_prev(k))
+
+  end do
+
+  call lsclose(fu_ao,'KEEP')
+  call mem_dealloc(eivec)
+  call mem_dealloc(tempm1)
+  call mem_dealloc(tempm2)
+
+end subroutine lofex_read_previous_roots_ao_to_mo
+
+
+
 
 
 !> \brief:  Genereate mixed orbital space (NTO/LMO).
@@ -1704,16 +1789,17 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   !> NOTE 1: THIS TENSOR IS INITIALIZED INSIDE THIS SUBROUTINE AND SHOULD BE FREED OUTSIDE!
   !> NOTE 2: R1TRACK IS EXPRESSED IN CANONICAL BASIS!
   type(tensor),intent(inout) :: R1track(1)
+  type(tensor),pointer :: b1_prev(:)
   real(realk),pointer :: R1CIS(:,:),R1CCcurrent(:,:)
-  integer :: nexcCIS,nb,nm,iCC,iCIS,no,nv
+  integer :: nexcCIS,nb,nm,iCC,iCIS,no,nv,nprev
   integer :: job,i,idx,j,M
   real(realk),pointer :: S(:,:),C(:,:)
-  real(realk) :: exc,tmp,overlap,excCC(1)
+  real(realk) :: exc,tmp,overlap,excCC(1),check
   logical :: bg,local
   type(tensor) :: Co,Cv
+  logical, pointer :: incl(:)
+  real(realk), pointer :: Sinv(:,:)
   
-
-
   ! Dimensions
   nb = mol%nbasis
   nv = mol%nvirt
@@ -1779,6 +1865,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
      end do
   end do
 
+
   write(DECinfo%output,*) 'CIS coefficients for CC state ', iCC
   overlap = 0.0_realk
   do iCIS=1,nexcCIS
@@ -1786,13 +1873,54 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
      overlap = overlap + lofex_data%coeff(iCIS,iCC)**2
   end do
   write(DECinfo%output,'(1X,a,F20.10)') 'CIS states overlap ', overlap
-  if(overlap < DECinfo%lofex%overlap_thr) then
-     write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!'
+  check = 0.1_realk
+  if(overlap < check) then
+     write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!', overlap
      write(DECinfo%output,*) 'LOFEX: Please increase the number of CIS states!'
      call lsquit('LOFEX: Overlap with CIS states is too small!',-1)
   end if
 
-  ! Normalize new tracing vector
+
+  ! Project out previously determined roots from new tracking vector
+  ! (this will probably change things very little since the CC vector
+  !  is already orthogonal to the previously determined states within the XOS
+  ! So it should also be orthogonal in the full space - but we do it here to make sure
+  ! that the new tracking vector is exactly orthogonal to the precious roots.
+  if(iCC>1) then
+     ! Number of previously determined roots (current state index minus 1)
+     nprev = iCC - 1
+     call mem_alloc(b1_prev,nprev)
+     do i=1,nprev
+        call tensor_minit(b1_prev(i),[nv,no],local=local,&
+             & Ttype=TT_DenseReplicatedTensor,bg=bg,label='b1_prev')
+     end do
+     ! Get previous roots in canonical MO basis by reading from file
+     call lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
+
+     ! Build inverse overlap matrix for previous solutions
+     ! (it is in principle the unit matrix but there can be a little noise
+     !  because we fit the MOs so we do it to be sure the projection is clean)
+     call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
+
+     ! Sanity check - all CCC vectors should be included in the full space
+     if(.not. all(incl)) then
+        print *, 'incl ', incl
+        call lsquit('get_CIS_coeff_for_CC_vector: Not all CC states are included.',-1)
+     end if
+
+     ! Project out previous vectors from R1track
+     call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,R1track(1))
+
+     do i=1,nprev
+        call tensor_free(b1_prev(i))
+     end do
+     call mem_dealloc(b1_prev)
+     call mem_dealloc(Sinv)
+     call mem_dealloc(incl)
+  end if
+
+
+  ! Normalize new tracking vector
   call normalize_matrix_real(nv,no,R1track(1)%p%p)
   call mem_dealloc(S)
   call mem_dealloc(R1CCcurrent)
@@ -1946,6 +2074,109 @@ subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol,lofex_d
 
 end subroutine lofex_write_cc_vector_ao
 
+
+   subroutine lofex_build_inv_overlap_matrix(n,incl,B,Sinv)
+
+      implicit none
+
+      !> number of vectors in B
+      integer, intent(in) :: n
+      !> which vector to consider
+      logical, pointer, intent(inout) :: incl(:)
+      !> set of previous vectors
+      type(tensor), intent(in) :: B(:)
+      !> Invert of overlap matrix of previous roots
+      real(realk), pointer, intent(inout) :: Sinv(:,:)
+
+      real(realk), pointer :: S(:,:)
+      integer :: i,j, ii,jj,Neff
+
+      if (n<1) return
+
+      ! find vectors with significant contribution in current space
+      call mem_alloc(incl,n)
+      incl = .false.
+      Neff = 0
+      do i=1,n
+         if (tensor_norm(B(i))>DECinfo%lofex%proj_thres) then 
+            incl(i) = .true.
+            Neff = Neff + 1
+         end if
+      end do
+
+      call  mem_alloc(S,Neff,Neff)
+      S = 0.0e0_realk
+
+      ! get overlap matrix
+      jj = 0
+      do j=1,n
+         if (.not.incl(j)) cycle
+         jj = jj + 1
+
+         ii = 0
+         do i=1,n
+            if (.not.incl(i)) cycle
+            ii = ii + 1
+
+            S(ii,jj) = tensor_ddot(B(i),B(j))
+
+         end do
+      end do
+
+      ! invert matrix
+      call  mem_alloc(Sinv,Neff,Neff)
+      Sinv = 0.0_realk
+      if (Neff>0) call invert_matrix(S,Sinv,Neff)
+      call mem_dealloc(S)
+
+   end subroutine lofex_build_inv_overlap_matrix
+
+
+   !> \brief:  Project out n vectors B(i) from a given vector V
+   !        
+   !           V := V - sum_ij B(i) S_ij^-1 B(j)^T V
+   !           S_ij = B(i)^T B(j)  ! denoted div
+   !           B(j)^T V            ! denoted coef
+   !
+   !> \author: Pablo Baudin
+   !> \date:   Apr. 2016
+   subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V)
+
+      implicit none
+
+      !> number of vectors in B
+      integer, intent(in) :: n
+      !> which vector to consider
+      logical, intent(in) :: incl(n)
+      !> set of vectors to project out
+      type(tensor), intent(in) :: B(n)
+      !> Invert of overlap matrix of previous roots
+      real(realk), intent(in) :: Sinv(:,:)
+      !> vector to be orthogonalized
+      type(tensor), intent(inout) :: V
+
+      real(realk) :: div, coef, factor
+      integer :: i,j, ii, jj
+
+      jj = 0
+      do j=1,n
+         if (.not.incl(j)) cycle
+         jj = jj + 1
+         coef = tensor_ddot(B(j),V)
+
+         ii = 0
+         do i=1,n
+            if (.not.incl(i)) cycle
+            ii = ii + 1
+
+            ! the previous vector are not usually orthonormal in the
+            ! current space, so we use the inverse of the overlap matrix 
+            factor = -coef*Sinv(ii,jj)
+            call tensor_add(V, factor, B(i))
+         end do
+      end do
+
+   end subroutine lofex_project_out_previous_roots
 
 
 end module lofex_tools
