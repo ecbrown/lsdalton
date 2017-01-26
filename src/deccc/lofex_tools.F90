@@ -2191,7 +2191,7 @@ subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
      !  because we fit the MOs so we do it to be sure the projection is clean)
      call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
 
-     ! Sanity check - all CCC vectors should be included in the full space
+     ! Sanity check - all CC vectors should be included in the full space
      if(.not. all(incl)) then
         print *, 'incl ', incl
         call lsquit('project_out_previous_states_full: Not all CC states are included.',-1)
