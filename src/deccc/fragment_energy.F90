@@ -4940,6 +4940,7 @@ end subroutine AddF12CcouplingCorrection
 
         ! check convergence
         ! -----------------
+        lofex_data%conv(iexc)=.false.
         call time_start_phase(PHASE_WORK,twall=tw2)
         dtw = tw2 - tw1
         tw1 = tw2
@@ -4961,7 +4962,6 @@ end subroutine AddF12CcouplingCorrection
               & abs(old_str-lofex_data%osc_str(iexc))
            old_str = lofex_data%osc_str(iexc)
         else
-
 
            WhichScheme: if(DECinfo%lofex%nto_CISDp) then
 
@@ -5053,6 +5053,9 @@ end subroutine AddF12CcouplingCorrection
            lofex_data%iter(iexc) = 0
            exit xos_opt_loop
         end if
+        
+        ! Always exit for SNOFLEx
+        if(DECinfo%lofex%nto_CISDp) exit xos_opt_loop
 
      end do xos_opt_loop
 
