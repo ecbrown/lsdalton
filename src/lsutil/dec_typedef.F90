@@ -1743,6 +1743,7 @@ module dec_typedef_module
      integer :: nvir
      integer :: nexc
      integer :: iexc
+     integer :: imacro  ! current macroiteration
      real(realk) :: chk_time
      real(realk) :: tot_time
      real(realk) :: oldx

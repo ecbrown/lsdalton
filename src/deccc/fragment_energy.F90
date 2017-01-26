@@ -4962,17 +4962,43 @@ end subroutine AddF12CcouplingCorrection
            old_str = lofex_data%osc_str(iexc)
         else
 
-           if(DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_CISD .or. DECinfo%lofex%nto_cc2) then
-              ! Check for convergence based on overlap with CIS for CIS(D') scheme
-              if (lofex_data%overlap(iexc) > DECinfo%lofex%overlap_thr) then
-                 lofex_data%conv(iexc)= .true.
-              end if
+
+           WhichScheme: if(DECinfo%lofex%nto_CISDp) then
+
+              ! SNOFLEx CIS(D')-NTO scheme
+              ! **************************
+              ! In macroiteration one, we are converged if the overlap with the state that we
+              ! are tracking is above threshold.
+              ! In macroitetation two or higher, we require both a high overlap AND a small
+              ! change in excitation energy compared to the previous macroiteration.
+
+              WhichMacro: if(lofex_data%imacro==1) then
+                 ! Check for convergence based on overlap with CIS for CIS(D') scheme
+                 if (lofex_data%overlap(iexc) .ge. DECinfo%lofex%overlap_thr) then
+                    lofex_data%conv(iexc)= .true.
+                 end if
+
+              else  ! Macroiteration two or higher
+                 ! Check for convergence based on overlap with CIS for CIS(D') scheme
+                 if ( (lofex_data%overlap(iexc) > DECinfo%lofex%overlap_thr) .and. &
+                      & (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) ) then
+                    lofex_data%conv(iexc)= .true.
+                 end if
+              end if WhichMacro
+
            else
-              ! Check for convergence based on excitation energy for LoFEx
+
+              ! LoFEx scheme
+              ! ************
+              ! Always check for convergence by comparing to previously calculated excitation energy
               if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
                  lofex_data%conv(iexc)= .true.
               end if
-           end if
+
+           end if WhichScheme
+
+           ! Enforce convergence for CC2-NTOs (test calculation)
+           if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
 
            if(lofex_data%conv(iexc)) then 
               write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit

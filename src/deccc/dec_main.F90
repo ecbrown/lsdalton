@@ -630,6 +630,8 @@ contains
         lofex_data%iexc = iexc
         lofex_macro: do imacro=1,DECinfo%lofex%nmacroit
 
+           lofex_data%imacro = imacro
+
            write(DECinfo%output,*) "=================================================================="
            write(DECinfo%output,'(a,i3,a,i3)') "   LOFEX: Starting MACRO-ITERATION ",imacro," for state ", iexc
            write(DECinfo%output,*) "=================================================================="

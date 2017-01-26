@@ -85,6 +85,7 @@ subroutine setup_lofex_data(lofex_data)
    nCCS = DECinfo%ccresp%nexcitCCS
    lofex_data%nexc = n ! total number of excited states to consider
    lofex_data%iexc = 1 ! index of current state
+   lofex_data%imacro = 1  ! current macro-iteration
    lofex_data%oldx = 0.0_realk ! old excitation energy used for convergence checks
    call mem_alloc(lofex_data%conv,n) ! convergence status of all states
    call mem_alloc(lofex_data%excit,n) ! excitation energy for all states at target level
@@ -180,6 +181,7 @@ subroutine write_lofex_data(lofex_data)
                  
    write(funit) int(lofex_data%nexc, kind=long)
    write(funit) int(lofex_data%iexc, kind=long)
+   write(funit) int(lofex_data%imacro, kind=long)
    do i=1,lofex_data%nexc
       write(funit) lofex_data%conv(i)
       write(funit) lofex_data%last_step_done(i)
@@ -232,6 +234,7 @@ subroutine read_lofex_data(lofex_data)
       end if
 
       call read_64bit_to_int(funit,lofex_data%iexc)
+      call read_64bit_to_int(funit,lofex_data%imacro)
 
       do i=1,lofex_data%nexc
          read(funit) lofex_data%conv(i)
