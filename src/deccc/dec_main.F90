@@ -643,10 +643,6 @@ contains
            ! -----------------------------------------------
            call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
               & restart,nto_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
-           if(imacro==1) then
-              ! store TDHF/CCS excitation energy
-              lofex_data%exc_hf(iexc) = lofex_data%exc_guess(iexc)
-           end if
 
            ! MO Fock matrix and MO coef in molecule structure
            call molecule_generate_basis(molecule,config,NTLMO)
@@ -663,6 +659,10 @@ contains
            call GetDistances(molecule,lsit,DECinfo%output) 
 
            call lofex_get_starting_guess(nb,nm,no,nv,S,NTLMO,nto_ccs,imacro,lofex_data)
+           if(imacro==1) then
+              ! store TDHF/CCS excitation energy
+              lofex_data%exc_hf(iexc) = lofex_data%exc_guess(iexc)
+           end if
 
            if (nroots_on_disk>0) then
               ! transform previous opt vectors in AO basis to new mixed NTLMO basis
