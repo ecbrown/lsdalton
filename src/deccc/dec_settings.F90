@@ -1413,7 +1413,7 @@ contains
        ! Number of excited states for CCS should be at least the same as for the target CC model
        if(DECinfo%ccresp%nexcitCCS < DECinfo%ccresp%nexcit) then
           DECinfo%ccresp%nexcitCCS = DECinfo%ccresp%nexcit
-          write(DECinfo%output,'(4X,A)') 'WARNING: Setting CCS excitation energies to, ', &
+          write(DECinfo%output,'(4X,A,i8)') 'WARNING: Setting number of CCS excitation energies to ', &
                & DECinfo%ccresp%nexcitCCS
        end if
 
