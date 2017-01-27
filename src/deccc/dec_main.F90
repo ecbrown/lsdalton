@@ -643,6 +643,10 @@ contains
            ! -----------------------------------------------
            call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
               & restart,nto_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
+           if(imacro==1) then
+              ! store TDHF/CCS excitation energy
+              lofex_data%exc_hf(iexc) = lofex_data%exc_guess(iexc)
+           end if
 
            ! MO Fock matrix and MO coef in molecule structure
            call molecule_generate_basis(molecule,config,NTLMO)

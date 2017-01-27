@@ -1752,6 +1752,7 @@ module dec_typedef_module
      logical, pointer :: last_step_done(:)
      real(realk), pointer :: excit(:)
      real(realk), pointer :: exc_guess(:)
+     real(realk), pointer :: exc_hf(:)  ! excitation energies at HF or CCS level
      real(realk), pointer :: osc_guess(:)
      real(realk), pointer :: osc_str(:)
      real(realk), pointer :: overlap(:)

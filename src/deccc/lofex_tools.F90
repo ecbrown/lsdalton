@@ -93,6 +93,7 @@ subroutine setup_lofex_data(lofex_data)
    call mem_alloc(lofex_data%conv,n) ! convergence status of all states
    call mem_alloc(lofex_data%excit,n) ! excitation energy for all states at target level
    call mem_alloc(lofex_data%exc_guess,n) ! excitation energy for all states at start guess level
+   call mem_alloc(lofex_data%exc_hf,n) ! excitation energy for all states at TDHF/CCS level
    call mem_alloc(lofex_data%osc_guess,n) ! oscillator strength for all states at start guess level
    call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
    call mem_alloc(lofex_data%overlap,n) ! overlap with start guess for all states
@@ -115,6 +116,7 @@ subroutine setup_lofex_data(lofex_data)
       lofex_data%last_step_done(i) = .false.
       lofex_data%excit(i) = 0.0_realk
       lofex_data%exc_guess(i) = 0.0_realk
+      lofex_data%exc_hf(i) = 0.0_realk
       lofex_data%osc_guess(i) = 0.0_realk
       lofex_data%osc_str(i) = 0.0_realk
       lofex_data%overlap(i) = 0.0_realk
@@ -148,6 +150,7 @@ subroutine free_lofex_data(lofex_data)
    call mem_dealloc(lofex_data%last_step_done) 
    call mem_dealloc(lofex_data%excit) 
    call mem_dealloc(lofex_data%exc_guess) 
+   call mem_dealloc(lofex_data%exc_hf) 
    call mem_dealloc(lofex_data%osc_guess) 
    call mem_dealloc(lofex_data%osc_str) 
    call mem_dealloc(lofex_data%overlap) 
@@ -190,6 +193,7 @@ subroutine write_lofex_data(lofex_data)
       write(funit) lofex_data%last_step_done(i)
       write(funit) lofex_data%excit(i)
       write(funit) lofex_data%exc_guess(i)
+      write(funit) lofex_data%exc_hf(i)
       write(funit) lofex_data%osc_guess(i)
       write(funit) lofex_data%osc_str(i)
       write(funit) lofex_data%overlap(i)
@@ -244,6 +248,7 @@ subroutine read_lofex_data(lofex_data)
          read(funit) lofex_data%last_step_done(i)
          read(funit) lofex_data%excit(i)
          read(funit) lofex_data%exc_guess(i)
+         read(funit) lofex_data%exc_hf(i)
          read(funit) lofex_data%osc_guess(i)
          read(funit) lofex_data%osc_str(i)
          read(funit) lofex_data%overlap(i)
@@ -1250,7 +1255,7 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    write(funit,'(6x,a)')   '******************************************************************************'
    write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
    do i=1,lofex_data%nexc
-      exc = lofex_data%exc_guess(i)
+      exc = lofex_data%exc_hf(i)
       write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
    end do
    write(funit,'(//6x,a)') '******************************************************************************'
