@@ -1864,7 +1864,7 @@ CONTAINS
     DECinfo%lofex%force_spectrum = .false.
     DECinfo%lofex%save_ao_vectors = .true.
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
-    DECinfo%lofex%proj_thres = 1.0e-8_realk
+    DECinfo%lofex%proj_thres = 1.0e-2_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
     DECinfo%lofex%nto_thr = 1.0e-6_realk
     DECinfo%lofex%minAObatch = .false.

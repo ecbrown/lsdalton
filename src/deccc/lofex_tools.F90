@@ -1879,7 +1879,7 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
      overlap = overlap + lofex_data%coeff(iCIS,iCC)**2
   end do
   write(DECinfo%output,'(1X,a,F20.10)') 'CIS states overlap ', overlap
-  check = 0.1_realk
+  check = 0.9_realk
   if(overlap < check) then
      write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!', overlap
      write(DECinfo%output,*) 'LOFEX: Please increase the number of CIS states!'
