@@ -33,6 +33,9 @@ def cli():
                       action='store_true',
                       default=False,
                       help='skip actual calculation(s) [default: %default]')
+    parser.add_option('--log',
+                      action='store',
+                      help='inactive option (kept for backwards compatibility with caller in LSDalton')
 
     (options, args) = parser.parse_args(args=sys.argv[1:])
 
