@@ -398,6 +398,8 @@ contains
        case('.CHECKLCM'); DECinfo%check_lcm_orbitals=.true.
        case('.CHECKSUBSYSTEMLOC'); DECinfo%check_Occ_SubSystemLocality=.true.
        case('.FORCESUBSYSTEMLOC'); DECinfo%force_Occ_SubSystemLocality=.true.
+       case('.RICC2_MINAOBATCH')
+          DECinfo%ricc2_minAObatch=.true.
 
 
     
@@ -552,9 +554,11 @@ contains
           !Include all atomic orbitals on all atoms in the molecule 
           DECinfo%FullAuxAtomicExtent  = .true.
        case('.NAF')
-          DECinfo%NAF                      = .true.
+          DECinfo%NAF                  = .true.
        case('.NAFTHRESHOLD')
           read(input,*) DECinfo%NAFthreshold
+       case('.MO_NAFS') ! Only used in RICC2
+          DECinfo%MO_NAFs             = .true.
        case('.RIMP2SUBGROUPSIZE')
           read(input,*) DECinfo%RIMPSubGroupSize
        case('.RIMP2PDMTENSOR')
@@ -1121,8 +1125,6 @@ contains
            read(input,*)DECinfo%lofex%overlap_thr
        case('.NTO_THR')
            read(input,*)DECinfo%lofex%nto_thr
-       case('.MINAOBATCH')
-          DECinfo%lofex%minAObatch=.true.
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
         case('.NOT_SAVE_AO_VECTORS')
@@ -1998,8 +2000,8 @@ contains
     write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
     write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
     write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
-    write(lupri,*) 'lofex%minAObatch',  DECinfo%lofex%minAObatch
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
+    write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO

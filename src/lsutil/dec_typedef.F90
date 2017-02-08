@@ -191,8 +191,6 @@ module dec_typedef_module
      real(realk) :: overlap_thr
      !> Threshold tau' for XOS based on eigenvalues of natural transition orbitals
      real(realk) :: nto_thr
-     !> Use minimal atomic orbital bath size in LoFEx integral calculation (memory conservative)
-     logical :: minAObatch
      !> Call debug routines in LoFEx calculation
      logical :: debug
   end type lofextype
@@ -328,6 +326,8 @@ module dec_typedef_module
      logical     :: AllocFullInfoTensorOnBG
      !> GB NOT to allocate in background buffer 
      real(realk) :: MemNotInBackgroundBuffer 
+     !> Use minimal atomic orbital bath size in LoFEx integral calculation (memory conservative)
+     logical :: ricc2_minAObatch
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -527,6 +527,9 @@ module dec_typedef_module
      logical :: NAF
      !> Natural Auxiliary Functions Threshold
      real(realk) :: NAFthreshold
+     !> Calculate NAFs from MO integral (ia|bj) instead of AO integrals
+     ! (only used in RICC2 code)
+     logical :: MO_NAFs
      !> Hardcode the Group size used in RIMP(build_CalphaMO)
      integer :: RIMPSubGroupSize
      !> Use Tensor Framework to Construct Calpha
@@ -1867,8 +1870,8 @@ CONTAINS
     DECinfo%lofex%proj_thres = 1.0e-2_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
     DECinfo%lofex%nto_thr = 1.0e-6_realk
-    DECinfo%lofex%minAObatch = .false.
     DECinfo%lofex%debug = .false.
+    DECinfo%ricc2_minAObatch = .false.
 
     DECinfo%doDEC                  = .false.
 
@@ -2090,6 +2093,7 @@ CONTAINS
     DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
     DECinfo%NAFthreshold             = -1.0e0_realk
+    DECinfo%MO_NAFs                  = .false.
     DECinfo%RIMPSubGroupSize         = 0
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.

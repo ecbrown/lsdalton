@@ -2610,7 +2610,7 @@ contains
     call ls_mpi_buffer(DECitem%lofex%save_ao_vectors,Master)
     call ls_mpi_buffer(DECitem%lofex%overlap_thr,Master)
     call ls_mpi_buffer(DECitem%lofex%nto_thr,Master)
-    call ls_mpi_buffer(DECitem%lofex%minAObatch,Master)
+    call ls_mpi_buffer(DECitem%ricc2_minAObatch,Master)
     call ls_mpi_buffer(DECitem%lofex%debug,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
@@ -2728,6 +2728,7 @@ contains
     !RIMP2 settings
     call ls_mpi_buffer(DECitem%FullAuxAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%NAF,Master)
+    call ls_mpi_buffer(DECitem%MO_NAFs,Master)
     call ls_mpi_buffer(DECitem%NAFthreshold,Master)
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)
     call ls_mpi_buffer(DECitem%RIMP2PDMTENSOR,Master)

@@ -290,6 +290,12 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    ! --------------------------------------------------
    solver_ccmodel = ccmodel
    if(ccmodel == MODEL_CCSDpT) solver_ccmodel = MODEL_CCSD
+
+   if (DECinfo%NAF .and. (solver_ccmodel == MODEL_RICC2)) then
+      ! calculate NAFs and put transformation matrix to disk
+      call get_ricc2_nafs(nb,no,nv,co,cv,lsit)
+   end if
+
    select case(solver_ccmodel)
    case(MODEL_CCS)
       ! ground state amplitudes are zero
