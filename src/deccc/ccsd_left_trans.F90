@@ -22,7 +22,6 @@ module ccsd_left_trans
   use ccintegrals
   use reorder_frontend_module
   use BUILDAOBATCH
-  use IchorErimoduleHost
   use decmpi_module
   use dec_fragment_utils
   use IntegralInterfaceDEC
@@ -611,30 +610,17 @@ endif
     nv = tensor_get_dims_idx(trafo2,2)
     !DEBUG DEBUG DEBUG
 
-    IF(DECinfo%useIchor)THEN
-       iprint     = 0       !print level for Ichor Integral code
-       MoTrans    = .FALSE. !Do not transform to MO basis! 
-       NoSymmetry = .FALSE. !Use Permutational Symmetry! 
-       SameMol    = .TRUE.  !Same molecule on all centers of the 4 center 2 electron integral
-       !Determine the full number of AO batches - not to be confused with the batches of AOs
-       !Required by the MAIN_ICHORERI_DRIVER unless all four dimensions are batched 
-       iAO = 1
-       call determine_Ichor_nAObatches(mylsitem%setting,iAO,'R',nAObatches,DECinfo%output)
-       nullify(AOGammabatchinfo)
-       nullify(AOalphabatchinfo)    
-    ELSE
-       doscreen = MyLsItem%setting%scheme%cs_screen.OR.MyLsItem%setting%scheme%ps_screen
-       nullify(orb2batchAlpha)
-       !nullify(batchdimAlpha)
-       nullify(batchsizeAlpha)
-       nullify(batch2orbAlpha)
-       nullify(batchindexAlpha)
-       nullify(orb2batchGamma)
-       !nullify(batchdimGamma)
-       nullify(batchsizeGamma)
-       nullify(batch2orbGamma)
-       nullify(batchindexGamma)
-    ENDIF
+    doscreen = MyLsItem%setting%scheme%cs_screen.OR.MyLsItem%setting%scheme%ps_screen
+    nullify(orb2batchAlpha)
+    !nullify(batchdimAlpha)
+    nullify(batchsizeAlpha)
+    nullify(batch2orbAlpha)
+    nullify(batchindexAlpha)
+    nullify(orb2batchGamma)
+    !nullify(batchdimGamma)
+    nullify(batchsizeGamma)
+    nullify(batch2orbGamma)
+    nullify(batchindexGamma)
 
     !==================================================
     !                  Batch construction             !
@@ -658,17 +644,7 @@ endif
     ! Get free memory and determine maximum batch sizes
     ! -------------------------------------------------
     if(master)then
-       IF(DECinfo%useIchor)THEN
-          !Determine the minimum allowed AObatch size MinAObatch
-          !In case of pure Helium atoms in cc-pVDZ ((4s,1p) -> [2s,1p]) MinAObatch = 3 (Px,Py,Pz)
-          !In case of pure Carbon atoms in cc-pVDZ ((9s,4p,1d) -> [3s,2p,1d]) MinAObatch = 6 (the 2*(Px,Py,Pz))
-          !In case of pure Carbon atoms in 6-31G   ((10s,4p) -> [3s,2p]) MinAObatch = 3 (Px,Py,Pz) 
-          !'R'  !Specifies that it is the Regular AO basis that should be batched
-          iAO = 4 !the center that the batching should occur on (they are all the same in this case)  
-          call determine_MinimumAllowedAObatchSize(MyLsItem%setting,iAO,'R',MinAObatch)
-       ELSE
-          call determine_maxBatchOrbitalsize(DECinfo%output,MyLsItem%setting,MinAObatch,'R')
-       ENDIF
+       call determine_maxBatchOrbitalsize(DECinfo%output,MyLsItem%setting,MinAObatch,'R')
     endif
 
     if(.not.local)then
@@ -785,7 +761,7 @@ endif
                 call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                      & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                      & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,Cint%p%p,w2,&
-                     & DECinfo%IntegralThreshold,DECinfo%useIchor)
+                     & DECinfo%IntegralThreshold)
 
                !DEallocate scratch for integrals
                if( use_bg_buf )then
@@ -829,7 +805,7 @@ endif
                     call II_GET_ERI_INTEGRALBLOCK(DECinfo%output,DECinfo%output,Mylsitem%setting,&
                          & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
                          & ndimAs,ndimBs,ndimCs,ndimDs,INTSPEC,ltp,w2,&
-                         & DECinfo%IntegralThreshold,DECinfo%useIchor)
+                         & DECinfo%IntegralThreshold)
 
                     !DEallocate scratch for integrals
                     if( use_bg_buf )then

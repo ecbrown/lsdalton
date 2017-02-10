@@ -31,7 +31,6 @@ use lsparameters
 use IntegralInterfaceMod
 use IntegralInterfaceDEC
 use IntegralInterfaceModuleDF
-use IchorErimoduleHost
 use background_buffer_module
 use tensor_interface_module
 use reorder_frontend_module
@@ -2213,6 +2212,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    ENDIF
    call LSTIMER('DEC-RIMP2 ',TS,TE,DECinfo%output,ForcePrint)
 #ifdef VAR_TIME
+#ifdef VAR_MPI   
    call time_phases_get_diff(current_wt=phase_cntrs)
    time_w = phase_cntrs( PHASE_WORK_IDX )
    time_c = phase_cntrs( PHASE_COMM_IDX )
@@ -2220,6 +2220,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    write(*,'(A,g10.3,A)')"DECRIMP2 time WORK",time_w," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2 time COMM",time_c," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2 time IDLE",time_i," seconds"
+#endif
 #endif
    IF(MyFragment%PairEsti)THEN
       DECinfo%IntegralThreshold = saveIntThresh

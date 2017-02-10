@@ -23,7 +23,7 @@ subroutine lsmpi_init(OnMaster)
 #endif
    implicit none
    logical, intent(inout) :: OnMaster
-   integer(kind=ls_mpik)  :: ierr, comm
+   integer(kind=ls_mpik)  :: ierr, comm,provided
 #ifdef VAR_CHEMSHELL
    integer(kind=ls_mpik)  :: lsdalton_chemsh_comm
    external lsdalton_chemsh_comm
@@ -40,7 +40,22 @@ subroutine lsmpi_init(OnMaster)
 #ifdef VAR_CHEMSHELL
      MPI_COMM_LSDALTON = lsdalton_chemsh_comm()
 #else
+     !This used to be
      call MPI_INIT( ierr )
+     
+     !Warning this should be done using
+
+     !call MPI_INIT_THREAD( MPI_THREAD_FUNNELED, provided, ierr )
+     !IF(MPI_THREAD_FUNNELED.NE.provided)print*,'WARNING MPI provided .NE. required'
+
+     !but that seem to give stalls on MB-Grendel-ifort14-mpi-omp
+     
+     !The MPI_INIT means that all MPI calls are done outside
+     !OpenMP regions by a single thread.
+     !If you want to do MPI calls inside OpenMP regions you
+     !may need MPI_THREAD_FUNNELED, MPI_THREAD_SERIALIZED or
+     !MPI_THREAD_MULTIPLE
+
      MPI_COMM_LSDALTON        = MPI_COMM_WORLD
 #endif
    endif

@@ -5022,23 +5022,23 @@ end function max_batch_dimension
        if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)THEN
           if(.not.DECinfo%onlyvirtpart) then  
              call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
-                  & 'Opposite Spin (Coulomb type) occupied single energies','AF_SOS_RI_MP2_OCC')
+                  & 'Opposite Spin (Coulomb type) occupied single energies','AF_OS_RI_MP2_OCC')
           endif
           if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
              call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
                   & DistanceTable, 'Opposite Spin (Coulomb type) occupied pair energies',&
-                  & 'PF_SOS_RI_MP2_OCC')
+                  & 'PF_OS_RI_MP2_OCC')
           endif
        endif
        if(DECinfo%SpinComponentsScaled)THEN
           if(.not.DECinfo%onlyvirtpart) then  
              call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
-                  & 'Same Spin (Exchange type) occupied single energies','AF_SOS_RI_MP2_OCC')
+                  & 'Same Spin (Exchange type) occupied single energies','AF_SS_RI_MP2_OCC')
           endif
           if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
              call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
                   & DistanceTable, 'Same Spin (Exchange type) occupied pair energies',&
-                  & 'PF_SOS_RI_MP2_OCC')
+                  & 'PF_SS_RI_MP2_OCC')
           endif
        endif
 

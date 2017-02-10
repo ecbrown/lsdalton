@@ -98,13 +98,15 @@ Module LaplaceTransformBestapMod
     IF (K_Lap.EQ.0) CALL DfineK(K_Lap,R,InitR,Demand) 
     IDim = 2*K_Lap 
     !                                                                       
-    RMax0=RMax(K_Lap) 
-    WRITE(IW,'(1X,"# of quadrature points =",I3/)')K_Lap 
-    WRITE(IW,'(1X,"Maximum R =",F20.10)')RMax0 
-    WRITE(IW,'(" MO energy")') 
-    WRITE(IW,'(4X,"Min =",2X,F14.8)')EMin 
-    WRITE(IW,'(4X,"Max =",2X,F14.8)')EMax 
-    WRITE(IW,'(4X,"R   =",F16.8)')R 
+    RMax0=RMax(K_Lap)
+    IF (Dbg)THEN
+       WRITE(IW,'(1X,"# of quadrature points =",I3/)')K_Lap 
+       WRITE(IW,'(1X,"Maximum R =",F20.10)')RMax0 
+       WRITE(IW,'(" MO energy")') 
+       WRITE(IW,'(4X,"Min =",2X,F14.8)')EMin 
+       WRITE(IW,'(4X,"Max =",2X,F14.8)')EMax 
+       WRITE(IW,'(4X,"R   =",F16.8)')R
+    ENDIF
     !                                                                       
     !     ===== Check the R value =====                                     
     !       R.LE.RMin(K_Lap) or R.GT.RMax(K_Lap)                            
@@ -127,11 +129,13 @@ Module LaplaceTransformBestapMod
        IMes = 2 
     ENDIF
     IF (SkpRem) THEN 
-       WRITE(IW,'(/" Remez step are skipped.")') 
-       IF (IMes.EQ.0) WRITE(IW,'(" Because R is smaller than",F8.3,   &
-            &                        ".")')RLim                                
-       IF (IMes.EQ.1) WRITE(IW,'(" Because R is larger than",F8.3,    &
-            &                        ".")')RMax(K_Lap)                         
+       IF (Dbg) THEN
+          WRITE(IW,'(/" Remez step are skipped.")') 
+          IF (IMes.EQ.0) WRITE(IW,'(" Because R is smaller than",F8.3,   &
+               &                        ".")')RLim                                
+          IF (IMes.EQ.1) WRITE(IW,'(" Because R is larger than",F8.3,    &
+               &                        ".")')RMax(K_Lap)                         
+       ENDIF
        GOTO 999 
     ENDIF
     !                                                                       
@@ -153,7 +157,7 @@ Module LaplaceTransformBestapMod
     Theta  = ZERO 
     Theta2 = ONE 
     !                                                                       
-    WRITE(IW,'(" Remez step starts from ",F5.0/)')RIni 
+    IF (Dbg) WRITE(IW,'(" Remez step starts from ",F5.0/)')RIni 
     CALL FdExtr(K_Lap,T,Coeff,R,Theta,DD,StopBA) 
     IF (Dbg) THEN 
        WRITE(IW,'(" Error output (initial)"/)') 
@@ -205,10 +209,10 @@ Module LaplaceTransformBestapMod
                &                                "Max DD",17X,"Max error")')       
           WRITE(IW,'(I3,3(2X,E23.15E3)," (",I2,")")')                 &
                &            Iter,DCofMx,VVMax,DDMax,IMax                          
-       ELSE 
-          IF (Iter.EQ.1) WRITE(IW,'(" Iter",5X,"Max Change",15X,      &
-               &                             "Max DD")')                          
-          WRITE(IW,'(I3,2(2X,E23.15E3))')Iter,DCofMx,VVMax 
+!       ELSE 
+!          IF (Iter.EQ.1) WRITE(IW,'(" Iter",5X,"Max Change",15X,      &
+!               &                             "Max DD")')                          
+!          WRITE(IW,'(I3,2(2X,E23.15E3))')Iter,DCofMx,VVMax 
        ENDIF
        !                                                                       
        IF ((VVMax.LT.5.0D-16).AND.(DCofMx.LT.1.0D-05)) GOTO 777 
@@ -233,10 +237,10 @@ Module LaplaceTransformBestapMod
     !     ===== Change parameters =====                                     
     !     If the convergence isn't good, the larger R's parameters are used.
     !                                                                       
-    WRITE(IW,'(/" Iteration =",I6)')Iter 
+    IF (Dbg) WRITE(IW,'(/" Iteration =",I6)')Iter 
 999 CONTINUE 
     IF (Change.OR.SkpRem) THEN 
-       WRITE(IW,'(1X,"Change!!")') 
+       !WRITE(IW,'(1X,"Change!!")') 
        CALL SetExp(K_Lap,InitR,R,RIni,Coeff,T) 
     ENDIF
     !                                                                       
@@ -249,23 +253,27 @@ Module LaplaceTransformBestapMod
     ENDIF
     !     CALL TStat(" Newton1",1)                                          
     !                                                                       
-    WRITE(IW,'(/" Optimized solution in R = ",F10.4/)')R 
+    IF (Dbg) WRITE(IW,'(/" Optimized solution in R = ",F10.4/)')R 
     DO I=1,K_Lap 
-       Idx = 2*I-1 
-       WRITE(IW,'(" Omega(",I3,") = ",F21.18,2X,"Alpha(",I3,") = ",   &
-            &             F20.17)')I,Coeff(Idx),I,Coeff(Idx+1)                 
+       Idx = 2*I-1
+       IF (Dbg) THEN
+          WRITE(IW,'(" Omega(",I3,") = ",F21.18,2X,"Alpha(",I3,") = ",   &
+               &             F20.17)')I,Coeff(Idx),I,Coeff(Idx+1)
+       ENDIF
     ENDDO
-    WRITE(IW,*) 
+    IF (Dbg) WRITE(IW,*) 
     CALL FdExtr(K_Lap,T,Coeff,R,Theta,DD,StopBA) 
-    DO I=1,IDim+1 
-       WRITE(IW,'(" Error(",I2,") = ",F20.17,2X," X = ",F20.14)')     &
-            &         I,DD(I),DD(2*K_Lap+1+I)                                  
-    ENDDO
-    WRITE(IW,*) 
-    DO I=1,IDim 
-       WRITE(IW,'(" Xi(",I2,") = ",F20.15)')I,T(I) 
-    ENDDO
-    WRITE(IW,'()') 
+    IF (Dbg) THEN
+       DO I=1,IDim+1 
+          WRITE(IW,'(" Error(",I2,") = ",F20.17,2X," X = ",F20.14)')     &
+               &         I,DD(I),DD(2*K_Lap+1+I)                                  
+       ENDDO
+       WRITE(IW,*) 
+       DO I=1,IDim 
+          WRITE(IW,'(" Xi(",I2,") = ",F20.15)')I,T(I) 
+       ENDDO
+       WRITE(IW,'()')
+    ENDIF
     !                                                                       
     !     ===== Multiply the scaling parameter (EMinIv = 1/EMin) =====      
     !        

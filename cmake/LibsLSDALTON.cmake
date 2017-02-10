@@ -250,9 +250,6 @@ add_dependencies(lsintlib pdpacklib)
 add_dependencies(lsintlib lsutillib)
 add_dependencies(lsintlib xcfun_interface)
 
-# https://gitlab.com/dalton/IchorIntegralLibrary
-include(IchorIntegralLibrary)
-
 # https://gitlab.com/pett/tensor_lib
 include(TensorLibrary)
 
