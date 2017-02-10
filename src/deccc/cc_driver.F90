@@ -2191,7 +2191,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    type(tensor) :: Co, Cv, fock, t1fock, yo, xv
    logical :: bg
-   character             :: intspec(5)
+   character             :: intspec(5),mospec(4)
    integer(kind=ls_mpik) :: nnod
    type(tensor), pointer :: RHS(:)
 
@@ -2325,7 +2325,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
    integer(kind=ls_mpik) :: nnod
    type(tensor) :: tmp
    logical      :: bg
-   character             :: intspec(5)
+   character             :: intspec(5),mospec(4)
 
    nb = tensor_get_dims_idx(Co,1)
    no = tensor_get_dims_idx(Co,2)
@@ -2368,7 +2368,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
             &tdim=[vs,os,vs,os], bg=bg, label='RHSmp2Doubles')
          call tensor_zero(RHS(1))
          IF(DECinfo%RICCSDINTEGRALS)THEN
-            call get_mo_riintegral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
+            MOSPEC(1) = 'V';  MOSPEC(2) = 'O';  MOSPEC(3) = 'V';  MOSPEC(4) = 'O'  
+            call get_mo_riintegral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local, MOSPEC )
          ELSE
             call get_mo_integral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
          ENDIF
@@ -2392,7 +2393,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
             &tdim=[vs,os,vs,os], label='RHSccsdDoubles')
          call tensor_zero(RHS(2))
          IF(DECinfo%RICCSDINTEGRALS)THEN
-            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+            MOSPEC(1) = 'V';  MOSPEC(2) = 'O';  MOSPEC(3) = 'V';  MOSPEC(4) = 'O'  
+            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local , MOSPEC)
          ELSE
             call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
          ENDIF
@@ -2424,7 +2426,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
             &tdim=[vs,os,vs,os], label='RHSccsdDMult')
          call tensor_zero(RHS(2))
          IF(DECinfo%RICCSDINTEGRALS)THEN
-            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+            MOSPEC(1) = 'V';  MOSPEC(2) = 'O';  MOSPEC(3) = 'V';  MOSPEC(4) = 'O'  
+            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local , MOSPEC)
          ELSE
             call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
          ENDIF
@@ -2600,7 +2603,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: trafo_p8_in, trafo_p8_out
    logical                :: prec, prec_not1, prec_in_b, decricc2
    integer(4)             :: atype,m2_orig_atype,atypeTMP
-   character              :: intspec(5)
+   character              :: intspec(5),mospec(4)
    integer :: RHSdoubles_idx, RHSsingles_idx,ierr
    integer, pointer :: order(:)
 
@@ -3000,7 +3003,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
          call tensor_zero(iajb)
          IF(DECinfo%RICCSDINTEGRALS)THEN
-            call get_mo_riintegral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
+            MOSPEC(1) = 'O';  MOSPEC(2) = 'V';  MOSPEC(3) = 'O';  MOSPEC(4) = 'V'  
+            call get_mo_riintegral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local ,MOSPEC)
          ELSE
             call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
          ENDIF

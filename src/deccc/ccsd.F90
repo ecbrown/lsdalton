@@ -2368,10 +2368,21 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            ! Store integral in tmp1(1:dim1) array in (beta,delta,alphaB,gammaB) order
            call LSTIMER('START',tcpu1,twall1,DECinfo%output)
            !Mylsitem%setting%scheme%intprint=6
-           call II_GET_DECPACKED4CENTER_J_ERI(DECinfo%output,DECinfo%output, Mylsitem%setting, w1%d,batchindexAlpha(alphaB),&
-              &batchindexGamma(gammaB),&
-              &batchsizeAlpha(alphaB),batchsizeGamma(gammaB),nb,nb,dimAlpha,dimGamma,fullRHS,INTSPEC,DECinfo%IntegralThreshold)
-           !Mylsitem%setting%scheme%intprint=0
+
+           IF(DECinfo%RICCSDINTEGRALS)THEN           
+              !FIXME make a build (beta,delta,alphaB,gammaB) corresponding to
+              !w1%d(beta,delta,1:dimAlpha,1:dimGamma) = Calpha(P,beta,delta)*Calpha(P,AlphaStart:AlphaEnd,GammaStart:GammaEnd)
+              !so extract subblock CalphaRed(P,1:dimAlpha,1:dimGamma) = 
+              !
+              !IN CASE OF MPI Calpha is too big and is normally distributed, but this loop is already MPI parallel so each node
+              !need to entire Calpha to make
+              !so need to transform to MO and store the CalphaVO,CalphaOO,.. as  needed
+              call lsquit('DECPACKED4CENTER RI not implemented',-1)
+           ELSE
+              call II_GET_DECPACKED4CENTER_J_ERI(DECinfo%output,DECinfo%output, Mylsitem%setting, w1%d,batchindexAlpha(alphaB),&
+                   &batchindexGamma(gammaB),&
+                   &batchsizeAlpha(alphaB),batchsizeGamma(gammaB),nb,nb,dimAlpha,dimGamma,fullRHS,INTSPEC,DECinfo%IntegralThreshold)
+           ENDIF
         ENDIF
         call LSTIMER('START',tcpu2,twall2,DECinfo%output)
 

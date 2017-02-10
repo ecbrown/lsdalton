@@ -913,6 +913,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 #ifdef VAR_ICHOR
   use IchorSaveGabMod
 #endif
+  use ccintegrals,only: init_riccsdintegrals
   use infpar_module
   use lsmpi_typeParam,only: NullifyMPIbuffers
   implicit none
@@ -950,6 +951,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   call InitIchorSaveGabModule()
 #endif
   call init_AO2GCAO_GCAO2AO()
+  call init_riccsdintegrals()
   ! MPI initialization
   call lsmpi_init(OnMaster)
 
