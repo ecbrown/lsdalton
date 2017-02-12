@@ -3395,9 +3395,8 @@ contains
     real(realk), pointer :: t1p(:),    t2p(:),    t3p(:),    t4p(:),   ltp(:)
     real(realk), pointer :: t1p2(:,:), t2p2(:,:), t3p2(:,:), t4p2(:,:),IntTmp(:)
     integer :: nb,n1,n2,n3,n4,BLOCKSIZE,nAux,nAtomsAux,nBasis,nba,ii
-    integer :: n1s,n2s,n3s,n4s
+    integer :: n1s,n2s,n3s,n4s,mynum
     character :: RIINTSPEC(5)
-
 
     !MOSPEC is a list like 'VOVO' which means transform AO integrals to (aibj) so:
     !O = Occupied MOs           =  Co(M,i) also denoted xo
@@ -3424,6 +3423,7 @@ contains
        nnod          = infpar%lg_nodtot
 #endif
        wake_up       = .not.(local.or.tensor_get_access_type(integral) == AT_All)
+       mynum = me
        IF(.NOT.wake_up)THEN
           !The local master and local slaves are already awake
 !          print*,'The local master and local slaves are already awake   me=',me 
@@ -3493,7 +3493,7 @@ contains
        RIintspec(5) = intspec(5)
        call Build_CalphaMO2(mylsitem,master,nb,nb,naux,DECinfo%output,&
             & FORCEPRINT,SlavesAwake,t1p2,n1,t2p2,n2,&
-            & me,nnod,Calpha12,NBA,ABdecomp,ABdecompCreate,RIintspec,use_bg_buf,&
+            & mynum,nnod,Calpha12,NBA,ABdecomp,ABdecompCreate,RIintspec,use_bg_buf,&
             & TensorTiling3C)
        
        
