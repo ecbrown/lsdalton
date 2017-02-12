@@ -3503,10 +3503,12 @@ contains
        n3s = tensor_get_tdim_idx(integral,3)
        n4s = tensor_get_tdim_idx(integral,4)
 
-       IF(BLOCKSIZE.NE.naux)THEN          
+       IF(BLOCKSIZE.NE.naux)THEN
+          !MPI CODE
           call tensor_ainit(TensorCalpha12,[naux,n1,n2],local=local,Ttype=TT_TiledDistributedTensor,&
                & tdim=[BLOCKSIZE,n1,n2] )
-          !
+          !Changes from Calpha(nAlphaBlocked,n1,n2) with nAlpha blocked according to CalphaMO
+          !To TensorCalpha12(nAlphaBlockSize,n1,n2) wihh nAlpha blocked according to ScaTeLib
 #ifdef VAR_MPI
           call redist_ri_to_tensor(Calpha12,TensorCalpha12,NBA,nAux,n1,n2)
           call lsmpi_barrier(infpar%lg_comm)
@@ -3514,13 +3516,26 @@ contains
           call tensor_convert(Calpha12,TensorCalpha12)
 #endif
           IF(.NOT.use_bg_buf)call mem_dealloc(Calpha12)
-       ENDIF
+       ENDIF       
        call tensor_ainit(TensorCalpha12D,[naux,n1,n2],local=local,Ttype=TT_TiledDistributedTensor,&
-            & tdim=[BLOCKSIZE,n1s,n2s] )
+            & tdim=[BLOCKSIZE,n1s,n2s] )       
        IF(BLOCKSIZE.NE.naux)THEN
+          !MPI CODE
+          
+          !Changes from TensorCalpha12(nAlphaBlockSize,n1,n2) to
+          !TensorCalpha12D(BLOCKSIZE,n1s,n2s) with n1 and n2 blocked
+#ifdef VAR_MPI
           call dil_tensor_redistribute(TensorCalpha12,TensorCalpha12D)
+#else
+          call lsquit('This should not happen. get_mo_riintegral_par',-1)
+#endif
        ELSE
+          !Serial code BLOCKSIZE=naux
+#ifdef VAR_MPI
           call redist_ri_to_tensor(Calpha12,TensorCalpha12D,NBA,nAux,n1,n2)
+#else
+          call tensor_convert(Calpha12,TensorCalpha12D)
+#endif
           IF(.NOT.use_bg_buf)call mem_dealloc(Calpha12)
 
        ENDIF
@@ -3547,7 +3562,11 @@ contains
           IF(.NOT.use_bg_buf.AND.Trans12ne34)call mem_dealloc(Calpha34)
           call tensor_ainit(TensorCalpha34D,[naux,n3,n4],local=local,Ttype=TT_TiledDistributedTensor,&
                & tdim=[BLOCKSIZE,n3s,n4s] )
+#ifdef VAR_MPI           
           call dil_tensor_redistribute(TensorCalpha34,TensorCalpha34D)
+#else
+          call lsquit('This should not happen.2. get_mo_riintegral_par',-1)
+#endif
           call tensor_free(TensorCalpha34)
        ELSE
           call tensor_ainit(TensorCalpha34D,[naux,n3,n4],local=local,Ttype=TT_TiledDistributedTensor,&
