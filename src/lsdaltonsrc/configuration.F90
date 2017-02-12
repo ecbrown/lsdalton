@@ -647,7 +647,7 @@ DO
       call config_rsp_input(config,lucmd,readword,WORD)
    END IF ResponseInput
 
-   ! Input for DEC calculation
+   ! Input for DEC (Divide-Expand-Consolidate) calculation
    DECInput: IF (WORD(1:5) == '**DEC') THEN
 #ifdef VAR_DEC
       READWORD=.TRUE.
