@@ -229,7 +229,7 @@ contains
           ! Use RI integrals in CC solver applies for CCSD, CC2, MP2 etc. 
           DECinfo%RICCSDINTEGRALS = .TRUE.
           doRI = .TRUE. !we need an Aux basis 
-
+          call lsquit('RICCSDINTEGRALS not consistently implemented',-1)
        case('.CCSDNOSAFE')
           ! Save CCSD amplitudes to be able to restart full CCSD calculation
           DECinfo%CCSDnosaferun=.true.
