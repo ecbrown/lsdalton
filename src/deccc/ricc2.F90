@@ -260,8 +260,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo,lsit,ecor
 
    ! Get three center integrals in MO B^Q_pi 
    ! ---------------------------------------
-   !FIXME: nx_naf should not be optional
-   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf=nx_naf,Boo=Boo)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo=Boo)
 
    if (pl>1) then
       write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
@@ -428,9 +427,8 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   !FIXME: nx_naf should not be optional
-   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf=nx_naf,Boo=Boo)
-   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,nx_naf=nx_naf)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo=Boo)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,nx_naf)
 
    call mem_dealloc(xbv)
    call mem_dealloc(ybo)
@@ -588,7 +586,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    real(realk), pointer :: xbo(:,:), ybv(:,:)
    !> E-intermediates
    real(realk), pointer :: Eab(:,:), Eij(:,:)
-   integer :: nx, pl
+   integer :: nx, pl, nx_naf
    integer :: i,j,a,b,ii,jj
 
    ! Timings
@@ -621,7 +619,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo=Boo,right=.false.)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
 
    call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
    call mem_dealloc(xbo)
@@ -763,7 +761,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: eocc(:), evir(:)
    real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
-   integer :: ii,aa, nx
+   integer :: ii,aa, nx, nx_naf
    integer(tensor_standard_int) :: type1
    logical :: bg, local
 
@@ -812,7 +810,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! get Boo, Bov and Bvo integrals
    ! ------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo=Boo,right=.false.)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
 
 
    ! Get t1-fock matrix contribution F_ia
@@ -913,7 +911,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    real(realk), pointer :: r1fock(:,:), dens(:,:), tfov(:,:)
    real(realk), pointer :: w1(:), w2(:), trans(:)
 
-   integer :: nx, aa, ii, trsize
+   integer :: nx, aa, ii, trsize, nx_naf
    integer(tensor_standard_int) :: type1
    logical :: bg, local
 
@@ -973,8 +971,8 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    ! get 3 center integrals required to build right doubles vector
    ! -------------------------------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo=Boo,right=.false.)
-   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,Boo=Bbar2_oo,co=co%p%p)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf,Boo=Bbar2_oo,co=co%p%p)
 
 
    ! get Yinter built from right doubles vector and Cinter
@@ -1699,13 +1697,13 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
    !> local variables
    real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: w1(:,:,:,:), w2(:,:,:,:)
-   integer :: nx, i ,a, j, b
+   integer :: nx, i ,a, j, b, nx_naf
 
    nx = lsit%input%molecule%nbastAUX
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
    call mem_alloc(w1,nv,no,nv,no,"decricc2 doubles w1")
    call mem_alloc(w2,nv,no,nv,no,"decricc2 doubles w2")
      
@@ -1803,7 +1801,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
 
    real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
    integer :: aa, ii, iexc, bd, bdim, bsta
-   integer :: ibat, nbat, bmax, nx, output
+   integer :: ibat, nbat, bmax, nx, output, nx_naf
    logical :: bg, local
 
    integer(tensor_standard_int) :: type1
@@ -1892,7 +1890,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
 
    ! get Bov and Bvo integrals
    ! -------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
 
 
    call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
@@ -1927,7 +1925,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
       call get_b1_transformation_matrices_left(nb,no,nv,l1(iexc)%p%p,xv%p%p,yo%p%p,xbo,ybv)
 
 
-      call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+      call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf)
       call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
 
 
@@ -2075,7 +2073,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
   integer :: aa, ii, iexc, bd, bdim, bsta
-  integer :: ibat, nbat, bmax, nx, output
+  integer :: ibat, nbat, bmax, nx, output, nx_naf
   logical :: bg, local
 
   integer(tensor_standard_int) :: type1
@@ -2151,7 +2149,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   ! get Bov and Bvo integrals
   ! -------------------------
-  call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+  call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
   call mem_dealloc(Bov)
 
   call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
@@ -2175,7 +2173,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
      ! ------------------------------
      call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
 
-     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf)
 
      ! Batch over occupied index I
      ! ===========================
@@ -3320,7 +3318,7 @@ subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo,r
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
    !> number of auxilliary function effectively used
-   integer, intent(out), optional :: nx_naf
+   integer, intent(out) :: nx_naf
    !> 3-center MO integrals not always needed
    real(realk), pointer, intent(inout), optional :: Boo(:,:,:)
    !> called for left or right transfo (relevant for Boo order)
@@ -3799,7 +3797,7 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
    !> number of auxilliary function effectively used
-   integer, intent(out), optional :: nx_naf
+   integer, intent(out) :: nx_naf
    !> 3-center MO integrals occ-occ
    real(realk), pointer, intent(inout), optional :: Boo(:,:,:)
    !> transformation matrix
@@ -5776,7 +5774,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    real(realk), pointer :: w1(:), w2(:), t2(:), b2(:), trans(:)
 
    integer(kind=long) :: trsize, w1size, w2size
-   integer :: nx, i, a, pos
+   integer :: nx, i, a, pos, nx_naf
    integer :: bdim, nbat, bd, bsta, ibat
    logical :: fm
 
@@ -5793,7 +5791,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
 
    call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv%p%p,Bbar2,co%p%p,ybv,lsit)
    call mem_dealloc(xbo)
@@ -6061,7 +6059,7 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
    real(realk), pointer :: w1(:), w2(:), w3(:), r2(:), t2(:), tb2(:)
 
    integer(kind=long) :: w1size, w2size
-   integer :: nx, i, a, pos1, pos2, pos3
+   integer :: nx, i, a, pos1, pos2, pos3, nx_naf
    integer :: bdim, nbat, bd, bsta, ibat
 
    nx = lsit%input%molecule%nbastAUX
@@ -6078,9 +6076,9 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
      
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
      
-   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf)
    call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
    call mem_dealloc(xbo)
    call mem_dealloc(ybv)
