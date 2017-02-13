@@ -4759,7 +4759,7 @@ end subroutine AddF12CcouplingCorrection
      ! Initialized excitation orbitals space (XOS)
      ! -------------------------------------------
      call lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
-        & OccOrbitals,VirOrbitals,occ_list,vir_list)
+        & OccOrbitals,VirOrbitals,occ_list,vir_list,lofex_data%nnto)
 
 
      ! Get priority list of all orbitals
@@ -4776,13 +4776,13 @@ end subroutine AddF12CcouplingCorrection
      case(3)
         ! get combined (occupied and virtual) distance list
         ! weighted with lowdin charges
-        call get_lofex_lowdist_list(mol,nto_oidx,nto_vidx,track_ntos,lsit)
+        call get_lofex_lowdist_list(mol,nto_oidx,nto_vidx,track_ntos,lsit,lofex_data%nnto)
 
      case(4)
         ! Get combined (occupied and virtual) distance list
         ! weighted with lowdin charges (get actual list not just the track list)
         call get_lofex_lowdist_list(mol,nto_oidx,nto_vidx,track_ntos, &
-           & lsit,list=priority_list)
+           & lsit,lofex_data%nnto,list=priority_list)
 
      case(5,6)
         ! do nothing here, we are not relying on a list but on the atomic extent
@@ -4843,7 +4843,7 @@ end subroutine AddF12CcouplingCorrection
         ! Get new XOS and initialize fragment (see above for list descriptions)
         ! ---------------------------------------------------------------------
         call lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
-             & OccOrbitals,VirOrbitals,occ_list,vir_list)
+             & OccOrbitals,VirOrbitals,occ_list,vir_list,lofex_data%nnto)
 
         select case(DECinfo%lofex%list)
         case(5)
@@ -5185,7 +5185,7 @@ end subroutine AddF12CcouplingCorrection
      ! Get XOS corresponding to a specific list and iteration index
      ! ------------------------------------------------------------
      call lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
-        & OccOrbitals,VirOrbitals,occ_list,vir_list)
+        & OccOrbitals,VirOrbitals,occ_list,vir_list,lofex_data%nnto)
 
      select case(DECinfo%lofex%list)
      case(5)
@@ -5313,7 +5313,7 @@ end subroutine AddF12CcouplingCorrection
      ! Get XOS corresponding to a specific list and iteration index
      ! ------------------------------------------------------------
      call lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
-        & OccOrbitals,VirOrbitals,occ_list,vir_list)
+        & OccOrbitals,VirOrbitals,occ_list,vir_list,lofex_data%nnto)
 
      select case(DECinfo%lofex%list)
      case(5)

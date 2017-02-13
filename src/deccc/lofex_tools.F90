@@ -73,8 +73,8 @@ subroutine setup_lofex_data(lofex_data)
    logical :: do_last_spectrum, no_last_step
    integer :: date(8)
 
+   lofex_data%nnto = 0 ! number of pairs of NTOs included in mixed space
    ! FIXME: This info is not really used right now, consider deleting
-   lofex_data%nNTO_pairs = 0
    lofex_data%nocc = 0
    lofex_data%nvir = 0
 
@@ -180,7 +180,7 @@ subroutine write_lofex_data(lofex_data)
    call lsopen(funit,filename,'unknown','unformatted')
 
    rewind(funit)
-   write(funit) int(lofex_data%nNTO_pairs, kind=long)
+   write(funit) int(lofex_data%nnto, kind=long)
    write(funit) int(lofex_data%nocc, kind=long)
    write(funit) int(lofex_data%nvir, kind=long)
    write(funit) lofex_data%tot_time
@@ -229,7 +229,7 @@ subroutine read_lofex_data(lofex_data)
       call lsopen(funit,filename,'unknown','unformatted')
 
       rewind(funit)
-      call read_64bit_to_int(funit,lofex_data%nNTO_pairs)
+      call read_64bit_to_int(funit,lofex_data%nnto)
       call read_64bit_to_int(funit,lofex_data%nocc)
       call read_64bit_to_int(funit,lofex_data%nvir)
       read(funit) ttot
@@ -921,7 +921,7 @@ end subroutine lofex_read_previous_roots_ao_to_mo
 !> \author: Pablo Baudin
 !> \date:   Feb. 2016
 subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
-      & restart,nto_ccs,omega,lsit,config,iter)
+      & restart,nto_ccs,lsit,config,iter,lofex_data)
 
    implicit none
 
@@ -937,17 +937,16 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    logical, intent(in) :: restart
    !> Use vector to get NTOs
    logical, intent(in) :: nto_ccs
-   !> CCS excitation energy (output)
-   real(realk), intent(inout) :: omega
    !> Integral settings
    type(lsitem), intent(inout) :: lsit
    !> General configuration settings
    type(configItem), intent(inout) :: config
    !> lofex macro iterations counter
    integer, intent(in) :: iter
+   type(lofex_item), intent(inout) :: lofex_data
 
    ! Local variables
-   real(realk) :: norm, dummy
+   real(realk) :: norm, dummy, eigval
    real(realk), pointer :: sv(:), tmp(:,:)
    type(matrix) :: tmp_mat
    integer :: i, nsv, nolmo, nvlmo, funit, output, nrow, ncol
@@ -988,7 +987,8 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    !
    ! Generate NTOs from CC/CCS/TDSCF response vector
    ! -----------------------------------------------
-   call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,omega,S,NTLMO,iexc,nto_ccs,iter,lsit)
+   call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,lofex_data%exc_guess(iexc),S,NTLMO,iexc, &
+      & nto_ccs,iter,lsit)
 
 
    ! Keep only dominant pair of NTOs
@@ -997,9 +997,18 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    do i=1,nsv
       norm = norm + sv(i)*sv(i)
    end do
-   i = 1
-   write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
-      & 100*sv(i)*sv(i)/norm,"%" 
+
+   do i=1,nsv
+      eigval = sv(i)*sv(i)/norm
+      if (eigval>DECinfo%lofex%nto_thr) then
+         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+            & 100*eigval,"%" 
+      else
+         exit
+      end if
+   end do
+   i = i - 1
+   lofex_data%nnto = i
    call mem_dealloc(sv)
 
 
@@ -1366,7 +1375,7 @@ end subroutine lofex_append_new_root_to_file
 !> \author: Pablo Baudin
 !> \date:   Sep. 2016
 subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nto_vidx, &
-      & OccOrbitals,VirOrbitals,occ_list,vir_list)
+      & OccOrbitals,VirOrbitals,occ_list,vir_list,nnto)
 
    implicit none
 
@@ -1379,6 +1388,8 @@ subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nt
    type(decorbital), intent(inout) :: VirOrbitals(nvir)
    !> orbitals included in fragment
    logical, intent(inout) :: occ_list(nocc), vir_list(nvir)
+   !> number of NTOs included in space (only for lofex!!)
+   integer, intent(in) :: nnto
 
    !> local variables
    integer :: i
@@ -1407,8 +1418,10 @@ subroutine lofex_init_orbital_space(ncor,nfco,nocc,nvir,central_site,nto_oidx,nt
    ! All NTOs also need to be included
    nto_oidx = ncor + 1
    nto_vidx = nocc + 1
-   occ_list(nto_oidx) = .true.
-   vir_list(1) = .true.
+   do i=1,nnto
+      occ_list(ncor + i) = .true.
+      vir_list(i) = .true.
+   end do
 
 end subroutine lofex_init_orbital_space
 

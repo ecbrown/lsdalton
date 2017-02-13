@@ -1495,6 +1495,18 @@ contains
        if (DECinfo%lofex%nto_CISDp) then
           DECinfo%lofex%list = 8
        end if
+
+       if (DECinfo%lofex%nto_thr<0.0_realk) then
+          !threshold not specify by user get default depending on input
+          if (DECinfo%lofex%nto_ccs) then
+             ! Threshold used for snoflex
+             DECinfo%lofex%nto_thr = 1.0e-6_realk
+          else
+             ! Threshold used for lofex
+             DECinfo%lofex%nto_thr = 1.0e-1_realk
+          end if
+       end if
+
     end if LoFEx
 
 

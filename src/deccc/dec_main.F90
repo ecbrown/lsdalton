@@ -642,7 +642,7 @@ contains
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
            call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
-              & restart,nto_ccs,lofex_data%exc_guess(iexc),lsit,config,imacro)
+              & restart,nto_ccs,lsit,config,imacro,lofex_data)
 
            ! MO Fock matrix and MO coef in molecule structure
            call molecule_generate_basis(molecule,config,NTLMO)
