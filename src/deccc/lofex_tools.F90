@@ -19,6 +19,7 @@ module lofex_tools
    use optimlocMOD, only: optimloc
    use tensor_interface_module
    use IntegralInterfaceMOD
+   use II_XC_interfaceModule
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_param
@@ -58,6 +59,7 @@ module lofex_tools
    public :: lofex_build_inv_overlap_matrix
    public :: lofex_project_out_previous_roots
    public :: project_out_previous_states_full
+   public :: cisdp_nto_list
 
    private
 
@@ -2219,6 +2221,212 @@ subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
 
 end subroutine project_out_previous_states_full
 
+
+
+! Calculate logical lists defining which occupied/virtual orbitals should be 
+! included in the summation restriction when the CIS(D') density matrices
+! are calculated. All quantities are expressed in CCS-NTO basis. 
+! Criterion for including orbitals:
+! 
+! 1. Include orbitals until until CCS-NTO eigenvalues sum up one minus nto_thr
+! 2. Include additional orbital "i" if 
+!    a) max absolute overlap of "i" with an orbital included in point 1 is above
+!       abso-threshold
+!    AND
+!    b) diagonal Fock element for "i" minus Fermi energy is below Fd-threshold      
+! Kasper Kristensen
+! Februrary 2017
+subroutine cisdp_nto_list(nb,no,nv,eoccCCS,evirCCS,eivalo,eivalv,lsit,&
+     & CoCCS,CvCCS,occ_list,vir_list)
+  implicit none
+  ! Number of basis functions and occupied/virtual orbitals in full molecule 
+  ! (nocc is only valence orbitals for frozen core)
+  integer,intent(in) :: nb,no,nv
+  ! Diagonal Fock matrix eigenvalues in CCS-NTO basis
+  real(realk),intent(in) :: eoccCCS(no), evirCCS(nv)
+  ! Occupied/virtual CIS-NTO eigenvalues (should be identical but we keep it general)
+  real(realk),intent(in) :: eivalo(no), eivalv(nv)
+  !> LS item with information needed for integrals
+  type(lsitem), intent(inout) :: lsit
+  !> Occupied/virtual MO coefficients in CCS-NTO basis
+  real(realk),intent(in) :: CoCCS(nb,no), CvCCS(nb,nv)
+  ! List of which occupied/virtual orbitals should be summation when CIS(D') density
+  ! matrices are calculated.
+  logical,intent(inout) :: occ_list(no), vir_list(nv)
+  logical :: occ_list1(no), vir_list1(nv)
+  integer :: i,j,a,b,igrid
+  real(realk) :: eHOMO, eLUMO, eF,thres,thesum,maxABSO
+  logical :: DOI
+  real(realk),pointer :: ov_abs_overlap(:,:),oo_abs_overlap(:,:),vv_abs_overlap(:,:)
+
+  ! Init stuff
+  occ_list=.false.
+  vir_list=.false.
+  thres = 1.0_realk - DECinfo%lofex%nto_thr
+
+  ! Include occupied orbitals until CCS-NTO eigenvalues sum up to threshold
+  thesum=0.0_realk
+  iloop: do i=no,1,-1   ! Start loop with the largest eigenvalues
+     thesum = thesum + eivalo(i)
+     occ_list(i) = .true.
+     if(thesum > thres) exit iloop
+  end do iloop
+
+  ! Include virtual orbitals until CCS-NTO eigenvalues sum up to threshold
+  thesum=0.0_realk
+  aloop: do a=nv,1,-1   ! Start loop with the largest eigenvalues
+     thesum = thesum + eivalv(a)
+     vir_list(a) = .true.
+     if(thesum > thres) exit aloop
+  end do aloop
+
+  ! Save occ and virt lists based on CCS-NTO eigenvalues
+  occ_list1 = occ_list
+  vir_list1 = vir_list
+
+
+  ! Calculate absolute overlap integrals
+  ! ************************************
+  call mem_alloc(ov_abs_overlap,no,nv)
+  call mem_alloc(oo_abs_overlap,no,no)
+  call mem_alloc(vv_abs_overlap,nv,nv)
+  ov_abs_overlap=0.0E0_realk
+  oo_abs_overlap=0.0E0_realk
+  vv_abs_overlap=0.0E0_realk
+  DOI = .FALSE.
+
+  ! KK quick fix to DFT grid issue (better solution is under construction by TK)
+  igrid = lsit%SETTING%scheme%DFT%igrid
+  lsit%SETTING%scheme%DFT%GridObject(igrid)%GRIDDONE = 0
+  lsit%SETTING%scheme%DFT%GridDone = 0
+  call II_get_AbsoluteValue_overlap(DECinfo%output,6,lsit%SETTING,nb,&
+       & no,nv,CoCCS,CvCCS,ov_abs_overlap,DOI)
+  call II_get_AbsoluteValue_overlap(DECinfo%output,6,lsit%SETTING,nb,&
+       & no,no,CoCCS,CoCCS,oo_abs_overlap,DOI)
+  call II_get_AbsoluteValue_overlap(DECinfo%output,6,lsit%SETTING,nb,&
+       & nv,nv,CvCCS,CvCCS,vv_abs_overlap,DOI)
+
+  do i=1,no
+     do j=1,no
+        write(DECinfo%output,'(1X,a,2i6,F20.10)') 'ABSOO', i,j,oo_abs_overlap(i,j)
+     end do
+  end do
+  do i=1,no
+     do j=1,nv
+        write(DECinfo%output,'(1X,a,2i6,F20.10)') 'ABSOV', i,j,ov_abs_overlap(i,j)
+     end do
+  end do
+  do i=1,nv
+     do j=1,nv
+        write(DECinfo%output,'(1X,a,2i6,F20.10)') 'ABSVV', i,j,vv_abs_overlap(i,j)
+     end do
+  end do
+
+
+  ! Fermi energy in CCS-NTO basis
+  ! *****************************
+
+  ! "HOMO" in CCS-NTO basis (largest diagonal occupied Fock element)
+  eHOMO=eoccCCS(1)
+  do i=2,no
+     eHOMO = max(eHOMO,eoccCCS(i))
+  end do
+  ! "LUMO" in CCS-NTO basis (smallest diagonal virtual Fock element)
+  eLUMO=evirCCS(1)
+  do i=2,nv
+     eLUMO = min(eLUMO,evirCCS(i))
+  end do
+  ! "Fermi" energy in CCS-NTO basis (energy halfway between "HOMO" and "LUMO")
+  eF = eHOMO + 0.5_realk * (eLUMO - eHOMO)
+
+
+  do i=1,no
+     write(DECinfo%output,'(1X,a,i6,F20.10)') 'FOO', i, eoccCCS(i)-eF
+  end do
+  do i=1,nv
+     write(DECinfo%output,'(1X,a,i6,F20.10)') 'FVV', i, evirCCS(i)-eF
+  end do
+
+  
+  ! Include more occupied orbitals
+  ! ******************************
+
+  do i=1,no
+
+     ! If occupied orbital "i" is not included already, check whether to include it
+     IsOccIncluded: if(.not. occ_list1(i)) then
+
+        ! find maxium absolute overlap between occupied "i"
+        ! and one of the orbitals included based on CCS-NTO eigenvalues
+        maxABSO=0.0_realk
+        do j=1,no
+           if(occ_list1(j)) then ! occupied "j" is included based on CCS-NTO
+              maxABSO = max(maxABSO,oo_abs_overlap(j,i))
+           end if
+        end do
+        do a=1,nv
+           if(vir_list1(a)) then ! virtual "a" is included based on CCS-NTO
+              maxABSO = max(maxABSO,ov_abs_overlap(i,a))
+           end if
+        end do
+
+        ! Include occupied "i" if maximum absolute overlap is above abso-threshold
+        ! and diagonal Fock element minus Fermi energy is below Fd-threshold
+        if( ( abs(eoccCCS(i)-eF) < DECinfo%lofex%Fd_thr ) .and. &
+             & ( maxABSO > DECinfo%lofex%abso_thr ) ) then
+           occ_list(i) = .true.
+        end if
+
+     end if IsOccIncluded
+
+  end do
+
+
+
+  ! Include more virtual orbitals
+  ! ******************************
+
+  do a=1,nv
+
+     ! If virtual orbital "a" is not included already, check whether to include it
+     IsVirIncluded: if(.not. vir_list1(a)) then
+
+        ! find maxium absolute overlap between virtual "a"
+        ! and one of the orbitals included based on CCS-NTO eigenvalues
+        maxABSO=0.0_realk
+        do j=1,no
+           if(occ_list1(j)) then ! occupied "j" is included based on CCS-NTO
+              maxABSO = max(maxABSO,ov_abs_overlap(j,a))
+           end if
+        end do
+        do b=1,nv
+           if(vir_list1(b)) then ! virtual "b" is included based on CCS-NTO
+              maxABSO = max(maxABSO,vv_abs_overlap(b,a))
+           end if
+        end do
+
+        ! Include virtual "a" if maximum absolute overlap is above abso-threshold
+        ! and diagonal Fock element minus Fermi energy is below Fd-threshold
+        if( ( abs(evirCCS(a)-eF) < DECinfo%lofex%Fd_thr ) .and. &
+             & ( maxABSO > DECinfo%lofex%abso_thr ) ) then
+           vir_list(a) = .true.
+        end if
+
+     end if IsVirIncluded
+
+  end do
+
+  write(DECinfo%output,'(1X,a,2i8)') 'CISDP OCC before/after', &
+       & count(occ_list1),count(occ_list)
+  write(DECinfo%output,'(1X,a,2i8)') 'CISDP VIR before/after', &
+       & count(vir_list1),count(vir_list)
+
+
+  call mem_dealloc(ov_abs_overlap)
+  call mem_dealloc(oo_abs_overlap)
+  call mem_dealloc(vv_abs_overlap)
+
+end subroutine cisdp_nto_list
 
 end module lofex_tools
 

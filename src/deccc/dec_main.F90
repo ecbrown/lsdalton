@@ -680,6 +680,7 @@ contains
            !> Repeat until self-consistent excitation energy
            call dec_main_prog(lsit,config,molecule,D,dummy_ener,lofex_data)
 
+
            NewNTOs: if(DECinfo%lofex%nto_CISDp .and. (.not. lofex_data%conv(iexc))) then
               !Recalculate NTOs from new target vector if state was not converged
               if(DECinfo%ccresp%nexcitCCS==1) then

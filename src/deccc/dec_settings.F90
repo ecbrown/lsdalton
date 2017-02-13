@@ -1122,9 +1122,13 @@ contains
            DECinfo%lofex%add_ccs_contrib = .true.
            DECinfo%lofex%nto_ccs = .true.
        case('.OVERLAP_THR')
-           read(input,*)DECinfo%lofex%overlap_thr
+           read(input,*) DECinfo%lofex%overlap_thr
        case('.NTO_THR')
-           read(input,*)DECinfo%lofex%nto_thr
+           read(input,*) DECinfo%lofex%nto_thr
+       case('.FD_THR')
+           read(input,*) DECinfo%lofex%Fd_thr
+       case('.ABSO_THR')
+           read(input,*) DECinfo%lofex%abso_thr
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
         case('.NOT_SAVE_AO_VECTORS')
@@ -2000,6 +2004,8 @@ contains
     write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
     write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
     write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
+    write(lupri,*) 'lofex%Fd_thr',  DECinfo%lofex%Fd_thr
+    write(lupri,*) 'lofex%abso_thr',  DECinfo%lofex%abso_thr
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
     write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
 

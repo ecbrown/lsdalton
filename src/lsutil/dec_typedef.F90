@@ -191,6 +191,10 @@ module dec_typedef_module
      real(realk) :: overlap_thr
      !> Threshold tau' for XOS based on eigenvalues of natural transition orbitals
      real(realk) :: nto_thr
+     !> Threshold for checking diagonal Fock elements in CIS-NTO basis
+     real(realk) :: Fd_thr
+     !> Threshold for checking absolute overlap of CIS-NTOs
+     real(realk) :: abso_thr
      !> Call debug routines in LoFEx calculation
      logical :: debug
   end type lofextype
@@ -1870,6 +1874,8 @@ CONTAINS
     DECinfo%lofex%proj_thres = 1.0e-2_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
     DECinfo%lofex%nto_thr = 1.0e-6_realk
+    DECinfo%lofex%Fd_thr = 1.83747_realk
+    DECinfo%lofex%abso_thr = 0.05_realk
     DECinfo%lofex%debug = .false.
     DECinfo%ricc2_minAObatch = .false.
 
