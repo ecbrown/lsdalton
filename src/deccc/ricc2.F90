@@ -3224,21 +3224,22 @@ subroutine get_nafs_from_wmat(nx,wmat,VPQ)
    call mem_dealloc(evaltmp)
    call mem_dealloc(evectmp)
 
-   write(DECinfo%output,*) 
-   write(DECinfo%output,*) "NAF eigenvalues larger than: ",DECinfo%NAFthreshold 
+   if (DECinfo%PL > 1) then
+      write(DECinfo%output,*) 
+      write(DECinfo%output,*) "NAF eigenvalues larger than: ",DECinfo%NAFthreshold 
+   end if
    nx_naf = 0
    do i=1,nx
       if (eigval(i) > DECinfo%NAFthreshold) then
          nx_naf = nx_naf + 1
-         write(DECinfo%output,*) "NAF eigval: ",nx_naf,eigval(i)
+         if (DECinfo%PL > 1) write(DECinfo%output,*) "NAF eigval: ",nx_naf,eigval(i)
       else
-         write(DECinfo%output,*) 
-         write(DECinfo%output,*) "Total  number of remaining NAFs :",nx_naf
-         write(DECinfo%output,*) "Total  number of auxilliary fun.:",nx
-         write(DECinfo%output,*) 
          exit
       end if
    end do
+   write(DECinfo%output,*) 
+   write(DECinfo%output,*) "Number of remaining NAFs :",nx_naf
+   write(DECinfo%output,*) 
 
 
    ! generate reduced transformation matrix
