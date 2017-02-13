@@ -2619,19 +2619,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   call mem_alloc(eivalv,nv)
   call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
   
-  ! Quick and dirty way of getting CIS(D) orbitals:
-  ! Let Uo and Uv be identity matrices such that the CCS-NTO and canonical bases are identical
-  if(DECinfo%lofex%nto_CISD) then
-     Uo=0.0_realk
-     Uv=0.0_realk
-     do i=1,no
-        Uo(i,i) = 1.0_realk
-     end do
-     do i=1,nv
-        Uv(i,i) = 1.0_realk
-     end do
-  end if
-
 
   ! Scale density matrices
   ! ----------------------
@@ -2654,6 +2641,23 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
         densv(i,j) = scale*densv(i,j)
      end do
   end do
+
+
+  
+
+
+  ! Quick and dirty way of getting CIS(D) orbitals:
+  ! Let Uo and Uv be identity matrices such that the CCS-NTO and canonical bases are identical
+  if(DECinfo%lofex%nto_CISD) then
+     Uo=0.0_realk
+     Uv=0.0_realk
+     do i=1,no
+        Uo(i,i) = 1.0_realk
+     end do
+     do i=1,nv
+        Uv(i,i) = 1.0_realk
+     end do
+  end if
 
 
 

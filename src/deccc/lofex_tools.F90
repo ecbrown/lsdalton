@@ -20,6 +20,7 @@ module lofex_tools
    use tensor_interface_module
    use IntegralInterfaceMOD
    use II_XC_interfaceModule
+   use dft_typetype
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_param
@@ -2254,7 +2255,7 @@ subroutine cisdp_nto_list(nb,no,nv,eoccCCS,evirCCS,eivalo,eivalv,lsit,&
   ! matrices are calculated.
   logical,intent(inout) :: occ_list(no), vir_list(nv)
   logical :: occ_list1(no), vir_list1(nv)
-  integer :: i,j,a,b,igrid
+  integer :: i,j,a,b
   real(realk) :: eHOMO, eLUMO, eF,thres,thesum,maxABSO
   logical :: DOI
   real(realk),pointer :: ov_abs_overlap(:,:),oo_abs_overlap(:,:),vv_abs_overlap(:,:)
@@ -2296,8 +2297,7 @@ subroutine cisdp_nto_list(nb,no,nv,eoccCCS,evirCCS,eivalo,eivalv,lsit,&
   DOI = .FALSE.
 
   ! KK quick fix to DFT grid issue (better solution is under construction by TK)
-  igrid = lsit%SETTING%scheme%DFT%igrid
-  lsit%SETTING%scheme%DFT%GridObject(igrid)%GRIDDONE = 0
+  lsit%SETTING%scheme%DFT%GridObject(grid_absval)%GRIDDONE = 0
   lsit%SETTING%scheme%DFT%GridDone = 0
   call II_get_AbsoluteValue_overlap(DECinfo%output,6,lsit%SETTING,nb,&
        & no,nv,CoCCS,CvCCS,ov_abs_overlap,DOI)
