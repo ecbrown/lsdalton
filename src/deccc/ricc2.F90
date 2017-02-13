@@ -3045,9 +3045,9 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   real(realk), pointer :: VPQ(:), w1(:), w2(:), wmat(:)
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), wmat(:), transfo(:,:)
    integer(kind=long) :: w1size, w2size
-   integer :: i, j, nx_naf, nx
+   integer :: i, j, nx_naf, nx, nm
 
    ! integral batch stuff
    type(batchtoorb), pointer :: batch2orb(:)
@@ -3068,6 +3068,7 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    output = DECinfo%output
 
    nx = lsit%input%molecule%nbastAUX
+   nm = no + nv
 
    ! Calculate (P|Q)^(-1/2)
    ! ----------------------
@@ -3080,10 +3081,16 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
    if (DECinfo%MO_NAFs) then
-      w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no)
-      w2size = max(nx*real_max_dim*no, nx*no*nv)
+      !w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no)
+      !w2size = max(nx*real_max_dim*no, nx*no*nv)
+      w1size = max(nx*real_max_dim*nb, nx*real_max_dim*nm)
+      w2size = max(nx*real_max_dim*nm, nx*nm*nm)
       call mem_alloc(w1,w1size,"RICC2 int w1")
       call mem_alloc(w2,w2size,"RICC2 int w2")
+      call mem_alloc(transfo,nb,nm,"RICC2 int transfo")
+      ! build transformation matrix
+      call dcopy(nb*no,co,1,transfo,1)
+      call dcopy(nb*nv,cv,1,transfo(1,no+1),1)
    else
       w1size = nx*real_max_dim*nb
       call mem_alloc(w1,w1size,"RICC2 int w1")
@@ -3108,17 +3115,31 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
       if (DECinfo%MO_NAFs) then
-         ! w2[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
-         call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,co,nb,0.0_realk,w2,nx*bdim)
+         ! FOR AI INTEGRALS ONLY
+         !! w2[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
+         !call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,co,nb,0.0_realk,w2,nx*bdim)
+           
+         !! w1[Q,i,beta] <= w2[Q,beta,i] (reordering)
+         !call array_reorder_3d(1.0_realk,w2,nx,bdim,no,[1,3,2],0.0_realk,w1)
+         !!
+         !! w2[Q,i,a] <= w1[Q,i,beta] cv[beta,a]
+         !call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w1,nx*no,cv(bsta,1),nb,0.0_realk,w2,nx*no)
+           
+         !! wmat[P,Q] += w2[P,i,a] w2[Q,i,a]
+         !call dgemm('n','t',nx,nx,no*nv,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
 
-         ! w1[Q,i,beta] <= w2[Q,beta,i] (reordering)
-         call array_reorder_3d(1.0_realk,w2,nx,bdim,no,[1,3,2],0.0_realk,w1)
+         ! FOR RS INTEGRALS:
+         ! w2[Q;beta,r] <= w1[Q;beta,alpha] transfo[alpha,r]
+         call dgemm('n','n',nx*bdim,nm,nb,1.0_realk,w1,nx*bdim,transfo,nb,0.0_realk,w2,nx*bdim)
+
+         ! w1[Q,r,beta] <= w2[Q,beta,r] (reordering)
+         call array_reorder_3d(1.0_realk,w2,nx,bdim,nm,[1,3,2],0.0_realk,w1)
          !
-         ! w2[Q,i,a] <= w1[Q,i,beta] cv[beta,a]
-         call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w1,nx*no,cv(bsta,1),nb,0.0_realk,w2,nx*no)
+         ! w2[Q,r,s] <= w1[Q,r,beta] cv[beta,s]
+         call dgemm('n','n',nx*nm,nm,bdim,1.0_realk,w1,nx*nm,transfo(bsta,1),nb,0.0_realk,w2,nx*nm)
 
-         ! wmat[P,Q] += w2[P,i,a] w2[Q,i,a]
-         call dgemm('n','t',nx,nx,no*nv,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
+         ! wmat[P,Q] += w2[P,r,s] w2[Q,r,s]
+         call dgemm('n','t',nx,nx,nm*nm,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
 
       else
          ! wmat[P,Q] += w1[P,beta,alpha] w1[Q,beta,alpha]
@@ -3131,6 +3152,7 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    if (DECinfo%MO_NAFs) then
       write(decinfo%output,*) "GET NAFS FROM MO INTEGRALS"
       call mem_dealloc(w2)
+      call mem_dealloc(transfo)
    else
       write(decinfo%output,*) "GET NAFS FROM AO INTEGRALS"
    end if
