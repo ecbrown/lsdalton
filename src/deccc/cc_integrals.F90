@@ -13,6 +13,7 @@ module ccintegrals
   use LSTIMING!,only:lstimer
   use matrix_module!, only:matrix
   use matrix_operations
+  use molecule_module,only: getmoleculardimensions
   use integralinterfaceDEC
   use screen_mod
   use LSparameters
@@ -47,7 +48,7 @@ module ccintegrals
 #ifdef VAR_MPI
   use decmpi_module
 #endif
-
+  use ri_util_module
   interface getL
      module procedure getL_simple
      module procedure getL_simple_from_gmo
@@ -64,12 +65,44 @@ module ccintegrals
        & get_AO_Fock, get_AO_hJ, get_AO_K, get_MO_and_AO_batches_size,&
        & get_mem_mo_ccsd_warrays, unpack_gmo, get_mo_integral_par,&
        & get_max_batch_and_scheme_ccintegral, copy_stripe_from_full_matrix,&
-       & copy_block_from_full_matrix,&
+       & copy_block_from_full_matrix, get_mo_riintegral_par, &
        & getL, getL_simple_from_gmo_memory,get_t1_free_gmo,&
        & getL_simple_from_gmo_file, get_gmo_simple,&
-       & get_oopq, get_exchange_as_oopq, get_work_array_size
+       & get_oopq, get_exchange_as_oopq, get_work_array_size,&
+       & init_riccsdintegrals
 
+  !FIXME it should be possible to reuse fitting coef. But due to T1 transform
+  !      we would need more than just OO,VO,VV,(OV) but which? 
+!  type(tensor) :: TensorCalphaVO,TensorCalphaOY,TensorCalphaXV,TensorCalphaXY
+!  logical :: TensorCalphaVOalloc,TensorCalphaOYalloc,TensorCalphaXValloc,TensorCalphaXYalloc
+!  logical :: SaveRICCSDFittingCoefs
 contains
+  subroutine init_riccsdintegrals()
+    implicit none
+!    TensorCalphaVOalloc=.FALSE.
+!    TensorCalphaOYalloc=.FALSE.
+!    TensorCalphaXValloc=.FALSE.
+!    TensorCalphaXYalloc=.FALSE.
+!    SaveRICCSDFittingCoefs = .FALSE.
+  end subroutine init_riccsdintegrals
+!
+!  subroutine save_RICCSD_FittingCoefs()
+!    implicit none    
+!    SaveRICCSDFittingCoefs = .TRUE.
+!  end subroutine save_RICCSD_FittingCoefs
+!
+!  subroutine clean_RICCSD_FittingCoefs()
+!    implicit none    
+!    SaveRICCSDFittingCoefs = .FALSE.
+!    call tensor_free(TensorCalphaVO)
+!    call tensor_free(TensorCalphaOY)
+!    call tensor_free(TensorCalphaXV)
+!    call tensor_free(TensorCalphaXY)
+!    TensorCalphaVOalloc=.FALSE.
+!    TensorCalphaOYalloc=.FALSE.
+!    TensorCalphaXValloc=.FALSE.
+!    TensorCalphaXYalloc=.FALSE.
+!  end subroutine clean_RICCSD_FittingCoefs
 
   !> \brief Get full two-electron integrals in AO basis using DALTONs integral program
   subroutine get_full_eri(mylsitem,nbasis,g_ao)
@@ -2272,7 +2305,6 @@ contains
 #ifdef VAR_MPI
     integer(kind=ls_mpik), parameter :: mode = MPI_MODE_NOCHECK
 #endif
-
     call time_start_phase( PHASE_WORK, twall = total_integral_time )
 
     master        = .true.
@@ -2349,7 +2381,7 @@ contains
 #ifdef VAR_MPI
     if(master)then
        call time_start_phase( PHASE_COMM )
-       if(wake_up)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+       if(wake_up)call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,.FALSE.)
        call time_start_phase( PHASE_WORK )
     endif
 #endif
@@ -3346,6 +3378,395 @@ contains
 
   end subroutine get_mo_integral_par
 
+  subroutine get_mo_riintegral_par(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,INTSPEC,local,MOSPEC)
+    implicit none
+    type(tensor),intent(inout)  :: integral
+    type(tensor),intent(inout)  :: trafo1,trafo2,trafo3,trafo4
+    type(lsitem), intent(inout) :: mylsitem
+    character, intent(inout)    :: INTSPEC(5),MOSPEC(4)
+    logical, intent(in)    :: local
+    !Integral stuff
+    integer(kind=ls_mpik) :: me, nnod
+    logical :: master,wake_up,FORCEPRINT,ABdecompCreate,NOMOTRANSVIRT
+    logical :: TensorTiling3C,Trans12ne34,SlavesAwake,use_bg_buf
+    real(realk),pointer :: Calpha12(:),Calpha34(:),ABdecomp(:,:)
+    type(tensor) :: TensorCalpha12,TensorCalpha34
+    type(tensor) :: TensorCalpha12D,TensorCalpha34D
+    real(realk), pointer :: t1p(:),    t2p(:),    t3p(:),    t4p(:),   ltp(:)
+    real(realk), pointer :: t1p2(:,:), t2p2(:,:), t3p2(:,:), t4p2(:,:),IntTmp(:)
+    integer :: nb,n1,n2,n3,n4,BLOCKSIZE,nAux,nAtomsAux,nBasis,nba,ii
+    integer :: n1s,n2s,n3s,n4s,mynum,numnodes
+    character :: RIINTSPEC(5)
+
+    !MOSPEC is a list like 'VOVO' which means transform AO integrals to (aibj) so:
+    !O = Occupied MOs           =  Co(M,i) also denoted xo
+    !V = Virtual MOs            =  Cv(M,a) also denoted yv
+    !X = T1 transformed using xv = Co(M,i)*t1(a,i) 
+    !Y = T1 transformed using yo = Cv(M,a)*t1(a,i) 
+
+    !OY,XV,OV,XY used in ccsd_left_trans
+    !(OY|XV),(OY|OV),(XY|OY),(OY|OY),(XY|OV)
+    !in cc_driver: (VO|VO), (OV|OV)
+    Trans12ne34 = .NOT.( (MOSPEC(1).EQ.MOSPEC(3)) .AND. (MOSPEC(2).EQ.MOSPEC(4)))
+    
+    call time_start_phase( PHASE_WORK )
+    
+    if(DECinfo%ccsolverskip)then
+       call tensor_random(integral)
+    else
+       master        = .true.
+       me            = 0
+       nnod          = 1
+#ifdef VAR_MPI
+       master        = (infpar%lg_mynum == infpar%master)
+       me            = infpar%lg_mynum
+       nnod          = infpar%lg_nodtot
+#endif
+       wake_up       = .not.(local.or.tensor_get_access_type(integral) == AT_All)
+       mynum = me
+       numnodes = nnod
+       IF(.NOT.wake_up)THEN
+          !The local master and local slaves are already awake
+!          print*,'The local master and local slaves are already awake   me=',me 
+       ELSE
+!          print*,'wake up slaves   me=',me 
+          !wake up the slaves to participate in the construction of the integral
+#ifdef VAR_MPI
+          if(master)then
+             call time_start_phase( PHASE_COMM )
+!             print*,'Master wake_slaves_for_simple_mo  me=',me 
+             !This call also changes the acces pattern "calls to tensor_switch_access"
+             call wake_slaves_for_simple_rimo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,MOSPEC)
+             call time_start_phase( PHASE_WORK )
+          else
+!             print*,'slaves number   me=',me 
+          endif
+#endif       
+       ENDIF
+       SlavesAwake   = nnod.GT.1
+       
+       FORCEPRINT = .FALSE.
+       nb = tensor_get_dims_idx(trafo1,1)
+       n1 = tensor_get_dims_idx(trafo1,2)
+       n2 = tensor_get_dims_idx(trafo2,2)
+       n3 = tensor_get_dims_idx(trafo3,2)
+       n4 = tensor_get_dims_idx(trafo4,2)       
+       call getMolecularDimensions(mylsitem%SETTING%MOLECULE(1)%p,nAtomsAux,nBasis,naux)
+       
+       if( tensor_get_dims_idx(integral,1) /= n1 .or. tensor_get_dims_idx(integral,2) /= n2 .or. &
+            & tensor_get_dims_idx(integral,3) /= n3 .or. tensor_get_dims_idx(integral,4) /= n4)then
+          call lsquit("ERROR(get_mo_integral_par)wrong dimensions of the integrals&
+               & or the transformation matrices",-1)
+       endif
+
+       t1p  => tensor_get_data_ptr(trafo1)
+       t1p2(1:nb,1:n1) => t1p
+       t2p  => tensor_get_data_ptr(trafo2)
+       t2p2(1:nb,1:n2) => t2p
+       t3p  => tensor_get_data_ptr(trafo3)
+       t3p2(1:nb,1:n3) => t3p
+       t4p  => tensor_get_data_ptr(trafo4)
+       t4p2(1:nb,1:n4) => t4p
+       
+       ABdecompCreate = .TRUE.
+       NOMOTRANSVIRT = .FALSE.
+       TensorTiling3C = .TRUE.
+       !Calc Calpha(naux,n1,n2)
+       use_bg_buf = .FALSE.
+#ifdef VAR_MPI
+       IF(DECinfo%use_bg_buffer)use_bg_buf = mem_is_background_buf_init()
+#endif
+       
+       IF(use_bg_buf)THEN
+          call mem_pseudo_alloc(ABdecomp,naux*i8,naux*i8)
+       ELSE   
+          call mem_alloc(ABdecomp,naux,naux,'CCINT:ABdecomp')
+       ENDIF
+
+       !===========================
+       !      Calpha12
+       !===========================
+       
+       RIintspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+       RIintspec(2) = intspec(1)
+       RIintspec(3) = intspec(2)
+       RIintspec(4) = intspec(5)
+       RIintspec(5) = intspec(5)
+       call Build_CalphaMO2(mylsitem,master,nb,nb,naux,DECinfo%output,&
+            & FORCEPRINT,SlavesAwake,t1p2,n1,t2p2,n2,&
+            & mynum,numnodes,Calpha12,NBA,ABdecomp,ABdecompCreate,RIintspec,use_bg_buf,&
+            & TensorTiling3C)
+       
+       
+       BLOCKSIZE=naux/nnod       
+       n1s = tensor_get_tdim_idx(integral,1)
+       n2s = tensor_get_tdim_idx(integral,2)
+       n3s = tensor_get_tdim_idx(integral,3)
+       n4s = tensor_get_tdim_idx(integral,4)
+
+       IF(BLOCKSIZE.NE.naux)THEN
+          !MPI CODE
+          call tensor_ainit(TensorCalpha12,[naux,n1,n2],local=local,Ttype=TT_TiledDistributedTensor,&
+               & tdim=[BLOCKSIZE,n1,n2] )
+          !Changes from Calpha(nAlphaBlocked,n1,n2) with nAlpha blocked according to CalphaMO
+          !To TensorCalpha12(nAlphaBlockSize,n1,n2) wihh nAlpha blocked according to ScaTeLib
+#ifdef VAR_MPI
+          call redist_ri_to_tensor(Calpha12,TensorCalpha12,NBA,nAux,n1,n2)
+          call lsmpi_barrier(infpar%lg_comm)
+#else
+          call tensor_convert(Calpha12,TensorCalpha12)
+#endif
+          IF(.NOT.use_bg_buf)call mem_dealloc(Calpha12)
+       ENDIF       
+       call tensor_ainit(TensorCalpha12D,[naux,n1,n2],local=local,Ttype=TT_TiledDistributedTensor,&
+            & tdim=[BLOCKSIZE,n1s,n2s] )       
+       IF(BLOCKSIZE.NE.naux)THEN
+          !MPI CODE
+          
+          !Changes from TensorCalpha12(nAlphaBlockSize,n1,n2) to
+          !TensorCalpha12D(BLOCKSIZE,n1s,n2s) with n1 and n2 blocked
+#ifdef VAR_MPI
+          call dil_tensor_redistribute(TensorCalpha12,TensorCalpha12D)
+#else
+          call lsquit('This should not happen. get_mo_riintegral_par',-1)
+#endif
+       ELSE
+          !Serial code BLOCKSIZE=naux
+#ifdef VAR_MPI
+          call redist_ri_to_tensor(Calpha12,TensorCalpha12D,NBA,nAux,n1,n2)
+#else
+          call tensor_convert(Calpha12,TensorCalpha12D)
+#endif
+          IF(.NOT.use_bg_buf)call mem_dealloc(Calpha12)
+
+       ENDIF
+       call tensor_free(TensorCalpha12)
+
+       !===========================
+       !      Calpha34
+       !===========================
+       
+       IF(Trans12ne34)THEN
+          RIintspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+          RIintspec(2) = intspec(3)
+          RIintspec(3) = intspec(4)
+          RIintspec(4) = intspec(5)
+          RIintspec(5) = intspec(5)
+          call Build_CalphaMO2(mylsitem,master,nb,nb,naux,DECinfo%output,&
+               & FORCEPRINT,SlavesAwake,t3p2,n3,t4p2,n4,&
+               & mynum,numnodes,Calpha34,NBA,ABdecomp,ABdecompCreate,RIintspec,use_bg_buf,&
+               & TensorTiling3C)
+          BLOCKSIZE=naux/nnod
+          call tensor_ainit(TensorCalpha34,[naux,n3,n4],local=local,Ttype=TT_TiledDistributedTensor,&
+               & tdim=[BLOCKSIZE,n3,n4] )
+          call redist_ri_to_tensor(Calpha34,TensorCalpha34,NBA,nAux,n3,n4)
+          IF(.NOT.use_bg_buf.AND.Trans12ne34)call mem_dealloc(Calpha34)
+          call tensor_ainit(TensorCalpha34D,[naux,n3,n4],local=local,Ttype=TT_TiledDistributedTensor,&
+               & tdim=[BLOCKSIZE,n3s,n4s] )
+#ifdef VAR_MPI           
+          call dil_tensor_redistribute(TensorCalpha34,TensorCalpha34D)
+#else
+          call lsquit('This should not happen.2. get_mo_riintegral_par',-1)
+#endif
+          call tensor_free(TensorCalpha34)
+       ELSE
+          call tensor_ainit(TensorCalpha34D,[naux,n3,n4],local=local,Ttype=TT_TiledDistributedTensor,&
+               & tdim=[BLOCKSIZE,n3s,n4s] )
+          call tensor_cp_data(TensorCalpha12D,TensorCalpha34D)
+       ENDIF
+#ifdef VAR_MPI
+       call lsmpi_barrier(infpar%lg_comm)
+#endif
+       call tensor_contract(integral,'Int(a,i,b,j)=C(k,a,i)*D(k,b,j)',TensorCalpha12D,TensorCalpha34D)
+       
+       call tensor_free(TensorCalpha34D)       
+       call tensor_free(TensorCalpha12D)
+
+
+!       IF(.TRUE.)THEN
+!          call mem_alloc(IntTmp,n1*i8*n2*i8*n3*n4*i8)
+!          IF(Trans12ne34)THEN
+!             call dgemm('T','N',n1*n2,n3*n4,NBA,1.0E0_realk,Calpha12,NBA,Calpha34,NBA,0.0E0_realk,IntTmp,n1*n2)
+!          ELSE
+!             call dgemm('T','N',n1*n2,n3*n4,NBA,1.0E0_realk,Calpha12,NBA,Calpha12,NBA,0.0E0_realk,IntTmp,n1*n2)
+!          ENDIF
+!          call lsmpi_reduction(IntTmp,n1*i8*n2*i8*n3*n4*i8,infpar%master,infpar%lg_comm)          
+!          IF(master)THEN
+!             Write(6,*)'FINAL IntTmp  ME=',infpar%lg_mynum
+!             call ls_output(IntTmp,1,n1*n2,1,n3*n4,n1*n2,n3*n4,1,6)
+!          ENDIF
+!          call mem_dealloc(IntTmp)
+!
+!          call lsmpi_barrier(infpar%lg_comm)
+!          print*,'DIL: infpar%lg_nodtot',infpar%lg_nodtot,'infpar%lg_mynum',infpar%lg_mynum
+!          call dil_tensor_print(Integral,'RIINT') !MPI
+!          call lsmpi_barrier(infpar%lg_comm)
+!
+!          print*,'DIL2: infpar%lg_nodtot',infpar%lg_nodtot,'infpar%lg_mynum',infpar%lg_mynum
+!          call dil_tensor_print(TensorCalpha12D,'Ccoef') !MPI
+!          call lsmpi_barrier(infpar%lg_comm)
+          
+!          call sleep(infpar%lg_mynum*10)
+!          Write(6,*)'Calpha12  ME=',infpar%lg_mynum
+!          call ls_output(Calpha12,1,nBA,1,n1*n2,NBA,n1*n2,1,6)
+!          print*,'BAR: infpar%lg_nodtot',infpar%lg_nodtot,'infpar%lg_mynum',infpar%lg_mynum
+!          call lsmpi_barrier(infpar%lg_comm)
+!          call lsquit('test done',-1)
+!       ENDIF
+
+       IF(use_bg_buf)THEN
+          IF(Trans12ne34)call mem_pseudo_dealloc(Calpha34)
+          call mem_pseudo_dealloc(Calpha12)
+          call mem_pseudo_dealloc(ABdecomp)
+       ELSE          
+          call mem_dealloc(ABdecomp)
+       ENDIF
+#ifdef VAR_MPI
+       call lsmpi_barrier(infpar%lg_comm)
+#endif          
+       if(DECinfo%PL>2)then
+          call print_norm(integral," NORM of the ri integral :",print_=(me==0))
+       endif
+#ifdef VAR_MPI
+       if(wake_up)then
+          call tensor_switch_access(trafo1)
+          if(.not. tensor_identical(trafo1,trafo2))then
+             call tensor_switch_access(trafo2)
+          endif
+          if(.not. (tensor_identical(trafo1,trafo3) .or. tensor_identical(trafo2,trafo3)))then
+             call tensor_switch_access(trafo3)
+          endif
+          if(.not. (tensor_identical(trafo1,trafo4) .or. &
+               & tensor_identical(trafo2,trafo4) .or. tensor_identical(trafo3,trafo4)))then
+             call tensor_switch_access(trafo4)
+          endif
+          call tensor_switch_access(integral)
+       endif
+       call lsmpi_barrier(infpar%lg_comm)
+#endif
+    ENDIF
+  end subroutine get_mo_riintegral_par
+
+  !> Purpose: Redistribute a 3 dimensional fitting coef to Tensor format
+  !> Author:  Patrick Ettenhuber
+  !> Date:    June 2016
+  subroutine redist_ri_to_tensor(RI,T,nbaMine,nAux,no,nv)
+    implicit none
+    integer :: nbaMine,nAux,no,nv
+    real(realk),intent(in)     :: RI(nbaMine,no,nv) 
+    type(tensor),intent(inout) :: T
+    !local variables
+    real(realk),pointer :: spchunck(:)
+    integer :: nlti_nBA,bs,os,vs,i,a,b,j,nBA_i, nBA_mod,nBA
+    integer :: nt_in_idx(3)
+    integer :: felsRI(3), mtidxRI(3), felsT(3), mtidxT(3)
+    integer :: ctidxri
+    
+#ifdef VAR_MPI
+    !FIXME use Dimitrys thing instead    devel_dil
+    IF(nAux.NE.tensor_get_dims_idx(T,1))CALL LSQUIT('dim mismatch1 in redist_ri_to_tensor',-1)
+    IF(no  .NE.tensor_get_dims_idx(T,2))CALL LSQUIT('dim mismatch2 in redist_ri_to_tensor',-1)
+    IF(nv  .NE.tensor_get_dims_idx(T,3))CALL LSQUIT('dim mismatch3 in redist_ri_to_tensor',-1)
+
+    bs = tensor_get_tdim_idx(T,1)
+    os = tensor_get_tdim_idx(T,2)
+    vs = tensor_get_tdim_idx(T,3)
+
+    nBA = nAux/infpar%lg_nodtot
+    nBA_mod = mod(nAux,infpar%lg_nodtot)
+
+    nt_in_idx(1) = 1
+    nt_in_idx(2) = no/os
+    nt_in_idx(3) = nv/vs
+
+    if (mod(no,os) > 0) then
+       nt_in_idx(2) = nt_in_idx(2) + 1
+    endif
+
+    if (mod(nv,vs) > 0) then
+       nt_in_idx(3) = nt_in_idx(3) + 1
+    endif
+    
+    !Thomas distribution
+    if(nBA_mod > 0 .AND. infpar%lg_mynum == infpar%master)then
+       nBA = nBA + nBA_mod
+       nt_in_idx(1) = nt_in_idx(1) + 1
+    endif
+
+    IF(NBA.NE.nbaMine)CALL LSQUIT('dim mismatch4 in redist_ri_to_tensor',-1)
+
+    call mem_alloc(spchunck,bs*os*vs) 
+
+    !The second tile on master is the last chunck e.g if nAux = 32 and nnods = 3, then we get 
+    ! chuncks: 10 10 10  2, which are distributed
+    ! on nodes: 0  1  2  0 
+    ! nBAs:    12 10 10  
+    ! ----------------------- Global
+    !   bs:    10 10 10 
+    !felsRI:    1  1  1 11
+    !felsT:     1 11 21 31  
+    !------------------------
+    
+    do i=1,no,os
+       do a=1,nv,vs
+          ! RI Distribution
+          ! Local Addressing in Fortran RI Array
+          felsRI  = [1,i,a]
+          mtidxRI = [(felsRI(1)-1)/bs+1,(felsRI(2)-1)/os+1,(felsRI(3)-1)/vs+1]
+          ctidxRI = get_cidx(mtidxRI,nt_in_idx,3)
+          
+          ! Tensor distribution PE thesis Eqs (3.5) and (3.6)
+          ! Global Tensor Adressing (Difference first dim is Naux in Tensor while its NBA in RI)
+          felsT  = [1+infpar%lg_mynum*bs,i,a]
+          mtidxT = [(felsT(1)-1)/bs+1,(felsT(2)-1)/os+1,(felsT(3)-1)/vs+1]
+          
+          ! Extract chuncks from fort RI array and put in to global Tensor T
+          print*,'felsT',felsT,' me=',infpar%lg_mynum
+          print*,'tile_from_fort: dim=',nBA,no,nv,'=',nba*no*nv,'size(RI)',size(RI),'bs,os,vs',bs,os,vs,'me',infpar%lg_mynum
+          print*,'tile_from_fort ctidxRI',ctidxRI
+          call tile_from_fort(1.0E0_realk,RI,[nBA,no,nv],3,0.0E0_realk,spchunck,ctidxRI,[bs,os,vs],[1,2,3])
+          print*,'mtidxT',mtidxT,' me ',infpar%lg_mynum
+          call tensor_put_tile(T,mtidxT,spchunck)
+       enddo
+    enddo
+
+    print*,'nBA_mod',nBA_mod
+    if(nBA_mod > 0 .AND. infpar%lg_mynum == infpar%master)then
+
+       !FIX THIS
+       do i=1,no,os
+          do a=1,nv,vs
+             ! RI Distribution
+             ! Local Addressing in Fortran RI Array
+             felsRI  = [bs+1,i,a]
+             mtidxRI = [(felsRI(1)-1)/bs+1,(felsRI(2)-1)/os+1,(felsRI(3)-1)/vs+1]
+             ctidxRI = get_cidx(mtidxRI,nt_in_idx,3)
+             
+             ! Tensor distribution PE thesis Eqs (3.5) and (3.6)
+             ! Global Tensor Adressing (Difference first dim is Naux in Tensor while its NBA in RI)
+             felsT  = [1+infpar%lg_nodtot*bs,i,a]
+             mtidxT = [(felsT(1)-1)/bs+1,(felsT(2)-1)/os+1,(felsT(3)-1)/vs+1]
+             
+             ! Extract chuncks from fort RI array and put in to global Tensor T 
+             print*,'felsT',felsT,' me=',infpar%lg_mynum
+             print*,'tile_from_fort: dim=',nBA,no,nv,'=',nba*no*nv,'size(RI)',size(RI),'bs,os,vs',bs,os,vs,'me',infpar%lg_mynum
+             print*,'remainder tile_from_fort ctidxRI',ctidxRI
+             call tile_from_fort(1.0E0_realk,RI,[nBA,no,nv],3,0.0E0_realk,spchunck,ctidxRI,[bs,os,vs],[1,2,3])
+             call tensor_put_tile(T,mtidxT,spchunck)
+             
+          enddo
+       enddo
+    endif
+
+    call mem_dealloc(spchunck)
+    !This is neccessary for the syncronization, to make sure all the nodes are done before exiting subroutine
+    call lsmpi_barrier(infpar%lg_comm)
+    
+#else
+    call lsquit("Error in redist_RI_to_tensor",-1)
+#endif
+
+  end subroutine redist_RI_to_tensor
 
   subroutine get_max_batch_and_scheme_ccintegral(maxsize,MinAObatch,s,MaxADA,MaxADG,n1,n2,n3,n4,n1s,n2s,n3s,n4s,nb,bs,&
         &nbuffs,nbu,set,MemToUse,use_bg_buf)
@@ -3699,7 +4120,7 @@ subroutine get_mo_integral_par_slave()
   type(lsitem) :: mylsitem
   character :: is(5)
 
-  call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+  call wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,.FALSE.)
 
   ! Set integral info
   ! *****************
@@ -3719,4 +4140,39 @@ subroutine get_mo_integral_par_slave()
   call ls_free(mylsitem)
 
 end subroutine get_mo_integral_par_slave
+
+subroutine get_mo_riintegral_par_slave()
+  use dec_typedef_module
+  use daltoninfo
+  use tensor_interface_module
+  use typedeftype, only: lsitem
+  use decmpi_module, only: wake_slaves_for_simple_rimo
+  use ccintegrals, only : get_mo_riintegral_par
+  
+  implicit none
+  type(tensor) :: integral,trafo1,trafo2,trafo3,trafo4
+  type(lsitem) :: mylsitem
+  character :: is(5),mospec(4)
+
+  call wake_slaves_for_simple_rimo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,MOSPEC)
+
+  ! Set integral info
+  ! *****************
+  !R = Regular Basis set on the 1th center 
+  !R = Regular Basis set on the 2th center 
+  !R = Regular Basis set on the 3th center 
+  !R = Regular Basis set on the 4th center 
+  !C = Coulomb operator
+  !E = Long-Range Erf operator
+  if (mylsitem%setting%scheme%CAM) then
+     is = ['R','R','R','R','E'] 
+  else
+     is = ['R','R','R','R','C'] 
+  endif
+
+  call get_mo_riintegral_par(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,is,.false.,mospec)
+  call ls_free(mylsitem)
+
+end subroutine get_mo_riintegral_par_slave
+
 #endif

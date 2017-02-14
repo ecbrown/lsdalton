@@ -221,6 +221,8 @@ subroutine lsmpi_slave(comm)
          call set_dec_settings_on_slaves
       case(CCSDDATA);
          call ccsd_data_preparation
+      case(MO_RIINTEGRAL_SIMPLE);
+         call get_mo_riintegral_par_slave         
       case(MO_INTEGRAL_SIMPLE);
          call get_mo_integral_par_slave
       case(CCSDSLV4E2);

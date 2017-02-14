@@ -101,7 +101,7 @@ module ccsd_left_trans
     type(tensor)                  :: gvvvv, govvv
     type(mpi_realk)               :: w1
     integer(kind=ls_mpik)         :: lg_me, mode
-    character                     :: intspec(5)
+    character                     :: intspec(5),MOSPEC(4)
     integer(kind=ls_mpik)         :: me,nnod
  
     !Service variables
@@ -178,15 +178,34 @@ module ccsd_left_trans
     !Get classes of MO integrals
     call tensor_ainit(goovv, [no,no,nv,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,vs,vs],bg=bg )
     call tensor_zero(goovv)
-    call get_mo_integral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local)
-
+    IF(DECinfo%RICCSDINTEGRALS)THEN
+       MOSPEC(1) = 'O';  MOSPEC(2) = 'Y';  MOSPEC(3) = 'X';  MOSPEC(4) = 'V'     
+       call get_mo_riintegral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local,MOSPEC)
+    ELSE
+       call get_mo_integral_par(goovv,xo,yo,xv,yv,mylsitem,intspec,local)
+    ENDIF
     call tensor_ainit(gooov, [no,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,vs],bg=bg )
-    call get_mo_integral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local)
+    IF(DECinfo%RICCSDINTEGRALS)THEN
+       MOSPEC(1) = 'O';  MOSPEC(2) = 'Y';  MOSPEC(3) = 'O';  MOSPEC(4) = 'V'     
+       call get_mo_riintegral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local,MOSPEC)
+    ELSE
+       call get_mo_integral_par(gooov,xo,yo,xo,yv,mylsitem,intspec,local)
+    ENDIF
     call tensor_ainit(gvooo, [nv,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,os],bg=bg )
-    call get_mo_integral_par(gvooo,xv,yo,xo,yo,mylsitem,intspec,local)
+    IF(DECinfo%RICCSDINTEGRALS)THEN
+       MOSPEC(1) = 'X';  MOSPEC(2) = 'Y';  MOSPEC(3) = 'O';  MOSPEC(4) = 'Y'     
+       call get_mo_riintegral_par(gvooo,xv,yo,xo,yo,mylsitem,intspec,local,MOSPEC)
+    ELSE
+       call get_mo_integral_par(gvooo,xv,yo,xo,yo,mylsitem,intspec,local)
+    ENDIF
     call tensor_ainit(goooo, [no,no,no,no], local=local, Ttype=TT_TiledDistributedTensor, tdim=[os,os,os,os],bg=bg )
-    call get_mo_integral_par(goooo,xo,yo,xo,yo,mylsitem,intspec,local)
-
+    IF(DECinfo%RICCSDINTEGRALS)THEN
+       MOSPEC(1) = 'O';  MOSPEC(2) = 'Y';  MOSPEC(3) = 'O';  MOSPEC(4) = 'Y'     
+       call get_mo_riintegral_par(goooo,xo,yo,xo,yo,mylsitem,intspec,local,MOSPEC)
+    ELSE
+       call get_mo_integral_par(goooo,xo,yo,xo,yo,mylsitem,intspec,local)
+    ENDIF
+       
     if(DECinfo%PL>DebugPrint)then
       call print_norm(goovv,"goovv norm:",print_=.true.)
       call print_norm(gooov,"gooov norm:",print_=.true.)
@@ -201,7 +220,12 @@ module ccsd_left_trans
 
     call tensor_ainit(lvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs],bg=bg )
     call tensor_ainit(gvoov, [nv,no,no,nv], local=local, Ttype=TT_TiledDistributedTensor, tdim=[vs,os,os,vs],bg=bg )
-    call get_mo_integral_par(gvoov,xv,yo,xo,yv,mylsitem,intspec,local)
+    IF(DECinfo%RICCSDINTEGRALS)THEN
+       MOSPEC(1) = 'X';  MOSPEC(2) = 'Y';  MOSPEC(3) = 'O';  MOSPEC(4) = 'V'     
+       call get_mo_riintegral_par(gvoov,xv,yo,xo,yv,mylsitem,intspec,local,MOSPEC)
+    ELSE
+       call get_mo_integral_par(gvoov,xv,yo,xo,yv,mylsitem,intspec,local)
+    ENDIF
     call tensor_add(lvoov, 2.0E0_realk,gvoov, a = 0.0E0_realk)
     call tensor_free(gvoov)
     call tensor_add(lvoov,-1.0E0_realk,goovv, order=[3,2,1,4] )
