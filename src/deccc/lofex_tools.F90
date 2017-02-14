@@ -34,6 +34,7 @@ module lofex_tools
    ! *****************************************
    use dec_fragment_utils
    use dec_tools_module
+   use orbital_operations
 
    public :: setup_lofex_data
    public :: free_lofex_data
@@ -2222,6 +2223,239 @@ subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
   call normalize_matrix_real(nv,no,R1track%p%p)
 
 end subroutine project_out_previous_states_full
+
+
+
+! Generate reduced CCS-NTO/LMO orbital space to used CIS(D')-NTO genetation by:
+! 1. Define set of atomic orbitals for the "important" CCS-NTOs 
+! 2. Occupied orbitals
+!    a) Localize the "unimportant" CCS-NTOs
+!    b) include localized occ orbitals based on their overlap with the AOs in (1) and Fock elements
+! 3. Virtual orbitals
+!    a) Generate projected atomic orbitals (PAOs) for "unimportant" CCS-NTOs
+!    b) choose subset of PAOs based on their overlap with the AOs in (1) 
+!    c) Remove redundancies and orthonormalize subset of PAOs (--> OPAOs)
+!    d) include OPAOs based on Fock matrix elements
+!
+! --> Output CoCCSr and CvCCSr: Reduced set of occupied and virtual MO coefficients
+! 
+! Kasper Kristensen
+! February 2017
+subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,CoCCS,CvCCS,&
+     & lsit,config,CoCCSr,CvCCSr)
+  implicit none
+  ! Number of occupied/virtual orbitals and basis functions
+  ! (no is only valence orbitals for frozen core)
+  integer,intent(in) :: no,nv,nb
+  ! Occupied/virtual CCS-NTO eigenvalues
+  real(realk),intent(in) :: eivalo(no), eivalv(nv)
+  ! AO overlap matrix S
+  real(realk),intent(in) :: S(nb,nb)
+  !> Occupied/virtual MO coefficients in CCS-NTO basis
+  real(realk),intent(in) :: CoCCS(nb,no), CvCCS(nb,nv)
+  !> LS item with information needed for localization
+  type(lsitem), intent(inout) :: lsit
+  !> General configuration settings
+  type(configItem), intent(inout) :: config
+  !> Occupied/virtual MO coefficients in reduced (ehnce the "r") CCS-NTO/LMO basis
+  !> (These are also initialized inside this routine since we don't know the dimensions in advance)
+  type(tensor),intent(inout) :: CoCCSr, CvCCSr
+  logical :: occ_list(no), vir_list(nv), occ_listCCS(no), vir_listCCS(nv)
+  integer :: i,j,a, noCCS,nvCCS,idx,nmCCS,nolmo,dummy
+  real(realk) :: eHOMO, eLUMO, eF,thres,thesum,maxABSO
+  real(realk),pointer:: CmCCS(:,:),Shalf(:,:),tmp(:,:)
+  logical,pointer :: CCS_AE(:),orbital_extents(:,:)
+  type(matrix) :: tmp_mat
+
+  
+  ! *************************************************************
+  ! 1. Define set of atomic orbitals for the "important" CCS-NTOs
+  ! *************************************************************
+
+  ! Init stuff
+  occ_list=.false.
+  vir_list=.false.
+  thres = 1.0_realk - DECinfo%lofex%nto_thr
+
+  ! Include occupied orbitals until CCS-NTO eigenvalues sum up to threshold
+  thesum=0.0_realk
+  iloop: do i=no,1,-1   ! Start loop with the largest eigenvalues
+     thesum = thesum + eivalo(i)
+     occ_list(i) = .true.
+     if(thesum > thres) exit iloop
+  end do iloop
+
+  ! Include virtual orbitals until CCS-NTO eigenvalues sum up to threshold
+  thesum=0.0_realk
+  aloop: do a=nv,1,-1   ! Start loop with the largest eigenvalues
+     thesum = thesum + eivalv(a)
+     vir_list(a) = .true.
+     if(thesum > thres) exit aloop
+  end do aloop
+
+  ! Save occ and virt lists based on CCS-NTO eigenvalues
+  occ_listCCS = occ_list
+  vir_listCCS = vir_list
+  noCCS= count(occ_listCCS)
+  nvCCS= count(vir_listCCS)
+
+
+  ! Calculate Lowdin charges of important CCS-NTOs
+  ! ----------------------------------------------
+  ! Number of important CCS-NTOs
+  nmCCS = noCCS + nvCCS
+
+  ! Subset of important CCS-NTOs
+  call mem_alloc(CmCCS,nb,nmCCS)
+  idx=0
+  do i=1,no
+     if(occ_listCCS(i)) then
+        idx=idx+1
+        CmCCS(:,idx) = CoCCS(:,i)
+     end if
+  end do
+  do i=1,nv
+     if(vir_listCCS(i)) then
+        idx=idx+1
+        CmCCS(:,idx) = CvCCS(:,i)
+     end if
+  end do 
+
+  ! Get S^{1/2} matrix 
+  call mem_alloc(Shalf,nb,nb)
+  call get_power_of_symmetric_matrix(nb,0.5E0_realk,S,Shalf)
+
+  ! Find orbital extents for the important CCS-NTOs
+  call mem_alloc(orbital_extents,nb,nmCCS)
+  call lofex_orbital_extents(nmCCS,nb,Shalf,CmCCS,orbital_extents)
+
+  ! Union of orbital extents --> CCS atomic extent
+  call mem_alloc(CCS_AE,nb)
+  CCS_AE=.false.
+  do i=1,nmCCS
+     do j=1,nb
+        if(orbital_extents(j,i)) then
+           CCS_AE(j) = .true.
+        end if
+     end do
+  end do
+  call mem_dealloc(orbital_extents)
+  write(DECinfo%output,'(1X,a,2i8)') 'Total number of AOs / CCS atomic extent', nb,count(CCS_AE)
+
+
+
+
+  ! ************************************************
+  ! 2. Occupied orbitals: Localize and choose subset
+  ! ************************************************
+
+  ! a) Localize the "unimportant" CCS-NTOs
+  ! --------------------------------------
+
+  ! Number of occ orbitals to localize: Total occ - important CCS-NTOs
+  nolmo = no - noCCS
+
+  ! Copy occ orbitals to be localized and convert to matrix format (yes it's ugly...)
+  call mem_alloc(tmp,nb,nolmo)
+  idx=0
+  do i=1,no
+     if(.not. occ_listCCS(i)) then
+        idx=idx+1
+        tmp(:,idx) = CoCCS(:,i)
+     end if
+  end do
+  call mat_init(tmp_mat,nb,nolmo)
+  call mat_set_from_full(tmp,1.0_realk,tmp_mat)
+
+  ! Localize 
+  ! (use trick where we set second argument to zero such that it localizes all input orbitals together,
+  !  i.e., no core-valence-virtual separation)
+  dummy=0
+  call optimloc(tmp_mat,dummy,config%decomp%cfg_mlo_m,lsit,config%davidOrbLoc)
+
+  ! Convert back to Fortran format
+  call mat_to_full(tmp_mat,1.0_realk,tmp)
+  call mat_free(tmp_mat)
+
+
+  ! b) include localized occ orbitals based on their overlap with the AOs in (1) and Fock elements
+  ! ----------------------------------------------------------------------------------------------
+
+  ! Calculate orbital extents of the localized occ orbitals
+  call mem_alloc(orbital_extents,nb,nolmo)
+  call lofex_orbital_extents(nolmo,nb,Shalf,tmp,orbital_extents)
+
+
+
+
+  call mem_dealloc(orbital_extents)
+
+  call mem_dealloc(CCS_AE)
+  call mem_dealloc(Shalf)
+  call mem_dealloc(CmCCS)
+
+end subroutine generate_ccs_lmo_space_for_cisdp_ntos
+
+
+
+
+
+! Define orbital extents for general set of MOs using the standard DEC style 
+! (see appendix in The Journal of Chemical Physics 144, 164116 (2016))
+! Kasper Kristensen
+! February 2017
+subroutine lofex_orbital_extents(nm,nb,Shalf,Cm,orbital_extents)
+
+  implicit none
+  ! Number of atomic functions and MOs to consider
+  integer,intent(in) :: nb,nm
+  ! AO overlap matrix S to power 1/2, S^{1/2}
+  real(realk),intent(in) :: Shalf(nb,nb)
+  !> MO coefficients 
+  real(realk),intent(in) :: Cm(nb,nm)
+  ! List of atomic orbitals to include for each of the nm orbitals
+  logical,intent(inout) :: orbital_extents(nb,nm)
+  integer :: i,j,idx
+  real(realk) :: acc,err
+  real(realk),pointer:: tmp(:,:),Lowdin(:)
+  integer,pointer :: basis_idx(:)
+
+
+  ! tmp = S^{1/2} Cm
+  call mem_alloc(tmp,nb,nm)
+  call dec_simple_dgemm(nb,nb,nm,Shalf,Cm,tmp,'n','n')
+
+  ! Find orbital extent for all MOs and determine union
+  call mem_alloc(lowdin,nb)
+  call mem_alloc(basis_idx,nb)
+  orbital_extents=.false.
+  do i=1,nm
+     ! Calculate Lowdin charges for orbital "i"
+     call GetLowdinVector(i,nb,nm,tmp,lowdin)
+     ! Sort according to charges
+     call real_inv_sort_with_tracking(lowdin,basis_idx,nb)
+
+     ! Include atomic functions in atomic extent until Lowdin charges sum op to 1 - threshold
+     acc = 0.0_realk
+     IncludeAO: do j=1,nb
+        idx = basis_idx(j)  ! Index for basis function
+        acc = acc + lowdin(idx)  ! accumulated sum
+        err = 1.0_realk - acc  ! error with current accumulated sum
+        orbital_extents(idx,j) = .true.
+        if(err < DECinfo%simple_orbital_threshold) then
+           exit IncludeAO
+        end if
+     end do IncludeAO
+  end do
+
+  call mem_dealloc(tmp)
+  call mem_dealloc(basis_idx)
+  call mem_dealloc(Lowdin)
+
+end subroutine lofex_orbital_extents
+
+
+
 
 
 

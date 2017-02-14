@@ -2651,6 +2651,12 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_dealloc(Uv)
 
   ! Localize "nonimportant" CCS-NTOs to generate CCS/LMO basis
+  ! **********************************************************
+  ! AO overlap
+  call mem_alloc(S,nb,nb)
+  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
+       & S,nb,nb,AORdefault,AORdefault)
+
   stop 'KKHACK FIXME - here we need to make the call that calculates CoCCSr and CvCCSr!'
   ! ALSO RETURN noRED and nvRED !!!!!!!!!!!!!
 
@@ -2691,10 +2697,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      end do
   end do
 
-  ! AO overlap
-  call mem_alloc(S,nb,nb)
-  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
-       & S,nb,nb,AORdefault,AORdefault)
 
   ! Transform R1 vector from AO basis to CCS/LMO basis
   call mem_alloc(tmpMO,nmRED,nmRED)
