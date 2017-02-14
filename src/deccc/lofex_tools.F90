@@ -61,6 +61,7 @@ module lofex_tools
    public :: lofex_project_out_previous_roots
    public :: project_out_previous_states_full
    public :: cisdp_nto_list
+   public :: contravariant_transfo, generate_CCS_PAOs
 
    private
 
@@ -2427,6 +2428,157 @@ subroutine cisdp_nto_list(nb,no,nv,eoccCCS,evirCCS,eivalo,eivalv,lsit,&
   call mem_dealloc(vv_abs_overlap)
 
 end subroutine cisdp_nto_list
+
+
+! Generate virtual orbitals spanning the part of the virtual space with
+! zero CCS-NTO eigenvalues by:
+! (1) projecting all occupied orbitals and virtual orbitals with nonzero CCS-NTO eigenvalues
+!     out of the atomic orbitals
+! (2) Orthogonalize and remove redundancies from the resulting orbitals
+! (3) Normalize resulting orbitals and put them back into the CvCCS vector to replace
+!     the virtual orbitals with zero CCS-NTO eigenvalues.
+subroutine generate_CCS_PAOs(no,nv,nb,S,CvCCS)
+  implicit none
+  ! Number of occupied/virtual orbitals and basis functions
+  ! (no is only valence orbitals for frozen core)
+  integer,intent(in) :: no,nv,nb
+  ! AO overlap matrix S
+  real(realk),intent(in) :: S(nb,nb)
+  ! Virtual MO coefficients for CCS-NTOs such that the LAST no columns correspond to the
+  ! virtual orbitals with nonzero NTO-eigenvalues.
+  ! Thus, the last no columns are not modified, 
+  ! while the first nv-no columns are changed as described above.
+  real(realk),intent(inout) :: CvCCS(nb,nv)
+  real(realk),pointer :: Docc(:,:), Dvir(:,:), CvSUB(:,:),D(:,:),P(:,:),tmp(:,:)
+  real(realk),pointer :: U(:,:),lambda(:),CPAO(:,:)
+  real(realk) :: scal
+  integer :: funit,nrow,ncol,i,j,iCCS,iPAO
+
+
+  ! Sanity check 
+  if(no .ge. nv) then
+     ! Only something to do if nv>no
+     return
+  end if
+
+
+  ! We follow the three points listed above.
+
+
+  ! *********************************************
+  ! 1. Construct redundant and nonorthogonal PAOs
+  ! *********************************************
+
+  ! Read (occupied) HF density matrix from file
+  ! -------------------------------------------
+  call mem_alloc(Docc,nb,nb)
+  funit = -1
+  call lsopen(funit,'dens.restart','old','unformatted')
+  call read_64bit_to_int(funit,nrow)
+  call read_64bit_to_int(funit,ncol)
+  if (nrow==nb .and. ncol==nb ) then
+     read(funit) Docc
+  else
+     call lsquit('generate_CCS_PAOs: Density matrix dimension mismatch!',-1)
+  end if
+  call lsclose(funit,'KEEP')
+
+
+  ! Construct virtual density matrix for the virtual CCS-NTOs with nonzero eigenvalues
+  ! ----------------------------------------------------------------------------------
+
+  ! Subset of virtual orbitals with nonzero eigenvalues
+  call mem_alloc(CvSUB,nb,no)
+  do i=1,no
+     CvSUB(:,i) = CvCCS(:,nv-no+i)
+  end do
+
+  ! Virtual density matrix
+  call mem_alloc(Dvir,nb,nb)
+  call dec_simple_dgemm(nb,no,nb,CvCCS(:,nv-no+1:nv),CvSUB,Dvir,'n','t')
+  call mem_dealloc(CvSUB)
+
+  ! Density matrix for both occupied orbitals and virtuals with nonzero eigenvalues
+  call mem_alloc(D,nb,nb)
+  do j=1,nb
+     do i=1,nb
+        D(i,j) = Docc(i,j) + Dvir(i,j)
+     end do
+  end do
+  call mem_dealloc(Docc)
+  call mem_dealloc(Dvir)
+
+  ! Projector onto the occ-vir space with nonzero eigenvalues: DS
+  call mem_alloc(tmp,nb,nb)
+  call dec_simple_dgemm(nb,nb,nb,D,S,tmp,'n','n')
+  call mem_dealloc(D)
+
+  ! Projector that removes occ-vir components with nonzero eigenvalues
+  call mem_alloc(P,nb,nb)
+  P = 0.0_realk
+  do j=1,nb
+     do i=1,nb
+        P(i,j) = - tmp(i,j)
+     end do
+     P(j,j) = 1.0_realk + P(j,j) 
+  end do
+
+
+
+
+  ! ******************************************************
+  ! 2. Orthogonalize and remove redundancies from the PAOs
+  ! ******************************************************
+
+  ! Calculate overlap matrix for PAOs: P^T S P
+  call dec_simple_basis_transform1(nb,nb,P,S,tmp)
+
+  ! Diagonalize PAO overlap matrix
+  call mem_alloc(lambda,nb)
+  call mem_alloc(U,nb,nb)
+  call solve_eigenvalue_problem_unitoverlap(nb,tmp,lambda,U)
+
+  ! Coefficients for PAOs in orthogonal (but still redundant) basis: CPAO = P U
+  call mem_alloc(CPAO,nb,nb)
+  call dec_simple_dgemm(nb,nb,nb,P,U,CPAO,'n','n')  
+
+
+  do i=1,nb
+     write(DECinfo%output,'(1X,a,i6,F22.12)') 'lambda ',i, lambda(i)
+  end do
+
+
+  ! ***********************************************************************
+  ! 3. Normalize resulting orbitals and put them back into the CvCCS vector
+  ! ***********************************************************************
+
+  ! The last nv-no columns in CPAO now represents the nonredudant orthogonal orbitals
+  ! --> normalize these and put them into the output CvCCS matrix
+
+  do i=1,nv-no
+     ! Index in CPAO (we are interested in the last nv-no columns)
+     iPAO = nb - i
+     ! Index in CvCCS (we want to replace the first nv-no columns)
+     iCCS = i
+     
+     ! Scaling factor to normalize
+     scal = 1.0_realk / ( sqrt(lambda(iPAO)) )
+
+     do j=1,nb
+        CvCCS(j,iCCS) = scal*CPAO(j,iPAO)
+     end do
+  end do
+
+
+
+  call mem_dealloc(CPAO)
+  call mem_dealloc(lambda)
+  call mem_dealloc(U)
+  call mem_dealloc(P)
+  call mem_dealloc(tmp)
+
+
+end subroutine generate_CCS_PAOs
 
 end module lofex_tools
 

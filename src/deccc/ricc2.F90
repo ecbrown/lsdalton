@@ -2542,18 +2542,17 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   real(realk), intent(in) :: CoCAN(nb,no), CvCAN(nb,nv)
   !> LS item with information needed for integrals
   type(lsitem), intent(inout) :: lsit
-
   !> Local variables
   real(realk), pointer :: LoCAN(:,:), LvCAN(:,:),CoCCS(:,:),CvCCS(:,:),LoCCS(:,:), LvCCS(:,:)
   real(realk), pointer :: CoCCSr(:,:),CvCCSr(:,:),LoCCSr(:,:), LvCCSr(:,:)
   real(realk), pointer :: eoccCAN(:), evirCAN(:),eoccCCS(:), evirCCS(:),foo_tmp(:,:),fvv_tmp(:,:)
-  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmp(:,:)
+  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmpMO(:,:),tmpAO(:,:)
   real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
   real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
-       & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:)
+       & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:),S(:,:)
   real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
-  real(realk),pointer :: eoccCCSr(:), evirCCSr(:)
-  integer :: P,output,aa,ii,nx
+  real(realk),pointer :: eoccCCSr(:), evirCCSr(:),CmCCS(:,:)
+  integer :: P,output,aa,ii,nx,nm
   real(realk), external :: ddot
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN,idx
   real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale
@@ -2565,6 +2564,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
 
   ! Init stuff and allocate
   nx = lsit%input%molecule%nbastAUX
+  nm = no + nv
   output = DECinfo%output
   call mem_alloc(LoCAN,nb,no,"ricc2 LoCAN")
   call mem_alloc(LvCAN,nb,nv,"ricc2 LvCAN")
@@ -2620,9 +2620,9 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
   
 
-  ! Scale density matrices
-  ! ----------------------
-  ! Scale so they add up to one (should not be necessary but just in case...)
+  ! Scale density matrix eigenvalues so they add up to one 
+  ! ------------------------------------------------------
+  ! (should not be necessary but just in case...)
 
   ! Occupied
   scale = 1.0_realk/sum(eivalo)
@@ -2643,9 +2643,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   end do
 
 
-  
-
-
   ! Quick and dirty way of getting CIS(D) orbitals:
   ! Let Uo and Uv be identity matrices such that the CCS-NTO and canonical bases are identical
   if(DECinfo%lofex%nto_CISD) then
@@ -2660,27 +2657,56 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   end if
 
 
-
-  ! Transforming to CCS-NTO basis
-  ! -----------------------------
-
   ! Transform occ and virt MOs to CCS-NTO basis
   call dec_simple_dgemm(nb,no,no,CoCAN,Uo,CoCCS,'n','n')
   call dec_simple_dgemm(nb,nv,nv,CvCAN,Uv,CvCCS,'n','n')
-
-  ! Transform R1 singles vector to CCS-NTO basis
-  call mem_alloc(tmp,nv,no)
-  call dec_simple_dgemm(nv,nv,no,Uv,R1tmp,tmp,'t','n')  ! virtual index
-  call dec_simple_dgemm(nv,no,no,tmp,Uo,R1CCS,'n','n')  ! occupied index
-  call mem_dealloc(tmp)
   call mem_dealloc(Uo)
   call mem_dealloc(Uv)
+
+
+  ! Generate projected atomic orbitals from the virtual orbitals with zero eigenvalues
+  ! --> defines CCS/PAO basis
+  call mem_alloc(S,nb,nb)
+  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,Lsit%SETTING,&
+       & S,nb,nb,AORdefault,AORdefault)
+   if(.not. DECinfo%lofex%nto_CISD) then  ! Not necessary for CIS(D)-NTOs
+      call generate_CCS_PAOs(no,nv,nb,S,CvCCS)
+   endif
+
+
+  ! Transforming to CCS/PAO basis
+  ! -----------------------------
+
+  ! Transform R1 vector from canonical to AO basis
+  call mem_alloc(tmpAO,nb,nb)
+  call dec_diff_basis_transform2(nb,nv,no,CvCAN,CoCAN,R1tmp,tmpAO)
+  ! Collect MOs in one matrix
+  call mem_alloc(CmCCS,nb,nm)
+  do i=1,no
+     CmCCS(:,i) = CoCCS(:,i)
+  end do
+  do i=1,nv
+     CmCCS(:,i+no) = CvCCS(:,i)
+  end do
+  ! Transform R1 vector from AO basis to CCS-NTO-PAO basis
+  call mem_alloc(tmpMO,nm,nm)
+  call contravariant_transfo(nm,nb,S,CmCCS,tmpAO,tmpMO)
+  do i=1,no 
+     do a=1,nv
+        R1CCS(a,i) = tmpMO(a+no,i)
+     end do
+  end do
+  call mem_dealloc(tmpAO)
+  call mem_dealloc(tmpMO)
+  call mem_dealloc(S)
+  call mem_dealloc(CmCCS)
   nullify(R1tmp)
 
   ! Calculate R1-transformed transformation matrices in CCS-NTO basis
   ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
   ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
   call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,LvCCS,LoCCS)
+
 
 
   ! Note: Density matrices "denso" and "densv" are still in canonical basis and they should
@@ -2723,12 +2749,14 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
 
 
   ! Define orbital list for summation restriction in CIS(D')-NTO generation
-  call cisdp_nto_list(nb,no,nv,eoccCCS,evirCCS,eivalo,eivalv,lsit,&
-       & CoCCS,CvCCS,occ_list,vir_list)
-  ! Quick and dirty CIS(D)-NTOs --> include all occ and virt orbitals
+  ! ***********************************************************************
   if(DECinfo%lofex%nto_CISD) then
+     ! Quick and dirty CIS(D)-NTOs --> include all occ and virt orbitals
      occ_list=.true.
      vir_list=.true.
+  else
+     call cisdp_nto_list(nb,no,nv,eoccCCS,evirCCS,eivalo,eivalv,lsit,&
+          & CoCCS,CvCCS,occ_list,vir_list)
   end if
 
   ! Dimension of reduced occ/vir spaces
