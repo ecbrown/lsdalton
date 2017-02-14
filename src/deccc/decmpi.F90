@@ -2728,7 +2728,6 @@ contains
     !RIMP2 settings
     call ls_mpi_buffer(DECitem%FullAuxAtomicExtent,Master)
     call ls_mpi_buffer(DECitem%NAF,Master)
-    call ls_mpi_buffer(DECitem%MO_NAFs,Master)
     call ls_mpi_buffer(DECitem%NAFthreshold,Master)
     call ls_mpi_buffer(DECitem%RIMPSubGroupSize,Master)
     call ls_mpi_buffer(DECitem%RIMP2PDMTENSOR,Master)

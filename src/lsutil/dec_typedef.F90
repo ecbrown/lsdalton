@@ -527,9 +527,6 @@ module dec_typedef_module
      logical :: NAF
      !> Natural Auxiliary Functions Threshold
      real(realk) :: NAFthreshold
-     !> Calculate NAFs from MO integral (ia|bj) instead of AO integrals
-     ! (only used in RICC2 code)
-     logical :: MO_NAFs
      !> Hardcode the Group size used in RIMP(build_CalphaMO)
      integer :: RIMPSubGroupSize
      !> Use Tensor Framework to Construct Calpha
@@ -2093,7 +2090,6 @@ CONTAINS
     DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
     DECinfo%NAFthreshold             = -1.0e0_realk
-    DECinfo%MO_NAFs                  = .false.
     DECinfo%RIMPSubGroupSize         = 0
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.

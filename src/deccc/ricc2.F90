@@ -2934,104 +2934,13 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
 end subroutine riCISDp_nto_onestate
 
 
-
-
-!========================= PRIVATE ROUTINES ============================
-
-!> Purpose: Calculate NTOs from occupied and virtual one-particle density matrices
-!           and store them on disk
+!> Purpose: Calculate natural auxiliary functions (NAFs) for RICC2 model 
+!           (useful when nb >> no+nv)
+!           The decomposition is done based on W[P,Q] = sum_rs (P|rs) (rs|Q).
+!           The transformation matrix from standard aux functions to NAFs are stored on disk.
 ! 
 !> Author:  Pablo Baudin
-!> Date:    November 2016
-subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
-  implicit none
-  integer, intent(in) :: iexc, no, nv, nb
-  real(realk), intent(in) :: denso(no,no), densv(nv,nv)
-  real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
-
-  real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
-  real(realk), pointer :: To(:,:), Tv(:,:)
-  real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
-  character(40) :: filename
-  integer :: funit, i
-  real(realk) :: scale
-
-  ! solve eigenvalue problems
-  ! *************************
-  call mem_alloc(UoTMP,no,no)
-  call mem_alloc(ovalTMP,no)
-  call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
-  ! Order such that largest eigenvalue comes first
-  ! AND scale them such that they add up to one
-  call mem_alloc(Uo,no,no)
-  call mem_alloc(oval,no)
-  scale = 1.0_realk / sum(ovalTMP)
-  do i=1,no
-     Uo(:,i) = UoTMP(:,no-i+1)
-     oval(i) = scale*ovalTMP(no-i+1)
-  end do
-  call mem_dealloc(UoTMP)
-  call mem_dealloc(ovalTMP)
-
-  call mem_alloc(UvTMP,nv,nv)
-  call mem_alloc(vvalTMP,nv)
-  call solve_eigenvalue_problem_unitoverlap(nv,densv,vvalTMP,UvTMP)
-  ! Order such that largest eigenvalue comes first
-  call mem_alloc(Uv,nv,nv)
-  call mem_alloc(vval,nv)
-  scale = 1.0_realk / sum(vvalTMP)
-  do i=1,nv
-     Uv(:,i) = UvTMP(:,nv-i+1)
-     vval(i) = scale*vvalTMP(nv-i+1)
-  end do
-  call mem_dealloc(UvTMP)
-  call mem_dealloc(vvalTMP)
-
-  ! get transformation matrices
-  call mem_alloc(To,nb,no)
-  call dec_simple_dgemm(nb,no,no,Co,Uo,To,'n','n')
-  call mem_dealloc(Uo)
-
-  call mem_alloc(Tv,nb,nv)
-  call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
-  call mem_dealloc(Uv)
-
-  ! store on disk
-  funit = -1
-  if(DECinfo%lofex%nto_CISDp) then
-     write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
-  else
-     write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
-  end if
-  call lsopen(funit,filename,'replace','unformatted')
-
-  write(funit) int(no,kind=long)
-  write(funit) int(nv,kind=long)
-  write(funit) int(nb,kind=long)
-  write(funit) oval
-  write(funit) vval
-  write(funit) To
-  write(funit) Tv
-
-  ! KKHACK remove this after proper testing!
-  do i=1,no
-     write(DECinfo%output,*) 'oval',i,oval(i)
-  end do
-  write(DECinfo%output,*) 'SUM oval',sum(oval)
-  do i=1,nv
-     write(DECinfo%output,*) 'vval',i,vval(i)
-  end do
-  write(DECinfo%output,*) 'SUM vval',sum(vval)
-
-  call lsclose(funit,'KEEP')
-
-  call mem_dealloc(To)
-  call mem_dealloc(Tv)
-  call mem_dealloc(oval)
-  call mem_dealloc(vval)
-
-end subroutine get_and_store_cc_ntos
-
+!> Date:    Feb. 2017
 subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
 
    implicit none
@@ -3054,6 +2963,7 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    character :: intspec(5)
    type(DECscreenItem) :: screen_rhs
    logical :: do_screen_batch, fullRHS
+   real(realk) :: dtw, tw1,tw2
 
    ! Set 3-center integrals specifications
    ! -------------------------------------
@@ -3064,37 +2974,34 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    intspec(5) = 'C' !Coulomb Operator
 
    output = DECinfo%output
-
    nx = lsit%input%molecule%nbastAUX
    nm = no + nv
+
+   call time_start_phase(PHASE_WORK,twall=tw1)
+   write(decinfo%output,*) "RICC2: Get NAFs from MO integrals"
 
    ! Calculate (P|Q)^(-1/2)
    ! ----------------------
    call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
 
 
+   ! build transformation matrix
+   call mem_alloc(transfo,nb,nm,"RICC2 int transfo")
+   call dcopy(nb*no,co,1,transfo,1)
+   call dcopy(nb*nv,cv,1,transfo(1,no+1),1)
+   ! wpq array used to get NAFs
+   call mem_alloc(wmat,nx*nx,"RICC2 int wmat")
+   wmat = 0.0_realk
+
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
    call get_beta_loop_batch_info(2,nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
-   if (DECinfo%MO_NAFs) then
-      !w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no)
-      !w2size = max(nx*real_max_dim*no, nx*no*nv)
-      w1size = max(nx*real_max_dim*nb, nx*real_max_dim*nm)
-      w2size = max(nx*real_max_dim*nm, nx*nm*nm)
-      call mem_alloc(w1,w1size,"RICC2 int w1")
-      call mem_alloc(w2,w2size,"RICC2 int w2")
-      call mem_alloc(transfo,nb,nm,"RICC2 int transfo")
-      ! build transformation matrix
-      call dcopy(nb*no,co,1,transfo,1)
-      call dcopy(nb*nv,cv,1,transfo(1,no+1),1)
-   else
-      w1size = nx*real_max_dim*nb
-      call mem_alloc(w1,w1size,"RICC2 int w1")
-   end if
-   call mem_alloc(wmat,nx*nx,"RICC2 int wmat")
-   wmat = 0.0_realk
+   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*nm)
+   w2size = max(nx*real_max_dim*nm, nx*nm*nm)
+   call mem_alloc(w1,w1size,"RICC2 int w1")
+   call mem_alloc(w2,w2size,"RICC2 int w2")
 
    call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
@@ -3112,49 +3019,23 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
       call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
-      if (DECinfo%MO_NAFs) then
-         ! FOR AI INTEGRALS ONLY
-         !! w2[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
-         !call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,co,nb,0.0_realk,w2,nx*bdim)
-           
-         !! w1[Q,i,beta] <= w2[Q,beta,i] (reordering)
-         !call array_reorder_3d(1.0_realk,w2,nx,bdim,no,[1,3,2],0.0_realk,w1)
-         !!
-         !! w2[Q,i,a] <= w1[Q,i,beta] cv[beta,a]
-         !call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w1,nx*no,cv(bsta,1),nb,0.0_realk,w2,nx*no)
-           
-         !! wmat[P,Q] += w2[P,i,a] w2[Q,i,a]
-         !call dgemm('n','t',nx,nx,no*nv,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
+      ! w2[Q;beta,r] <= w1[Q;beta,alpha] transfo[alpha,r]
+      call dgemm('n','n',nx*bdim,nm,nb,1.0_realk,w1,nx*bdim,transfo,nb,0.0_realk,w2,nx*bdim)
 
-         ! FOR RS INTEGRALS:
-         ! w2[Q;beta,r] <= w1[Q;beta,alpha] transfo[alpha,r]
-         call dgemm('n','n',nx*bdim,nm,nb,1.0_realk,w1,nx*bdim,transfo,nb,0.0_realk,w2,nx*bdim)
+      ! w1[Q,r,beta] <= w2[Q,beta,r] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,nm,[1,3,2],0.0_realk,w1)
+      !
+      ! w2[Q,r,s] <= w1[Q,r,beta] cv[beta,s]
+      call dgemm('n','n',nx*nm,nm,bdim,1.0_realk,w1,nx*nm,transfo(bsta,1),nb,0.0_realk,w2,nx*nm)
 
-         ! w1[Q,r,beta] <= w2[Q,beta,r] (reordering)
-         call array_reorder_3d(1.0_realk,w2,nx,bdim,nm,[1,3,2],0.0_realk,w1)
-         !
-         ! w2[Q,r,s] <= w1[Q,r,beta] cv[beta,s]
-         call dgemm('n','n',nx*nm,nm,bdim,1.0_realk,w1,nx*nm,transfo(bsta,1),nb,0.0_realk,w2,nx*nm)
+      ! wmat[P,Q] += w2[P,r,s] w2[Q,r,s]
+      call dgemm('n','t',nx,nx,nm*nm,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
 
-         ! wmat[P,Q] += w2[P,r,s] w2[Q,r,s]
-         call dgemm('n','t',nx,nx,nm*nm,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
-
-      else
-         ! wmat[P,Q] += w1[P,beta,alpha] w1[Q,beta,alpha]
-         call dgemm('n','t',nx,nx,bdim*nb,1.0_realk,w1,nx,w1,nx,1.0_realk,wmat,nx)
-
-      end if
-       
    end do batch_beta
 
-   if (DECinfo%MO_NAFs) then
-      write(decinfo%output,*) "GET NAFS FROM MO INTEGRALS"
-      call mem_dealloc(w2)
-      call mem_dealloc(transfo)
-   else
-      write(decinfo%output,*) "GET NAFS FROM AO INTEGRALS"
-   end if
    call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(transfo)
    call get_nafs_from_wmat(nx,wmat,VPQ)
 
    nullify(lsit%setting%lst_gab_lhs)
@@ -3177,9 +3058,119 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    end do
    call mem_dealloc(batch2orb)
 
+   call time_start_phase(PHASE_WORK,twall=tw2)
+   dtw = tw2-tw1
+   write(output,'(x,a,F10.2)') "RICC2: Get NAFs wall-time (min.) =",dtw/60.0_realk
 
 end subroutine get_ricc2_nafs
 
+
+
+
+!========================= PRIVATE ROUTINES ============================
+
+!> Purpose: Calculate NTOs from occupied and virtual one-particle density matrices
+!           and store them on disk
+! 
+!> Author:  Pablo Baudin
+!> Date:    November 2016
+subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
+
+   implicit none
+   integer, intent(in) :: iexc, no, nv, nb
+   real(realk), intent(in) :: denso(no,no), densv(nv,nv)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+
+   real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
+   real(realk), pointer :: To(:,:), Tv(:,:)
+   real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
+   character(40) :: filename
+   integer :: funit, i
+   real(realk) :: scale
+
+   ! solve eigenvalue problems
+   ! *************************
+   call mem_alloc(UoTMP,no,no)
+   call mem_alloc(ovalTMP,no)
+   call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
+   ! Order such that largest eigenvalue comes first
+   ! AND scale them such that they add up to one
+   call mem_alloc(Uo,no,no)
+   call mem_alloc(oval,no)
+   scale = 1.0_realk / sum(ovalTMP)
+   do i=1,no
+      Uo(:,i) = UoTMP(:,no-i+1)
+      oval(i) = scale*ovalTMP(no-i+1)
+   end do
+   call mem_dealloc(UoTMP)
+   call mem_dealloc(ovalTMP)
+
+   call mem_alloc(UvTMP,nv,nv)
+   call mem_alloc(vvalTMP,nv)
+   call solve_eigenvalue_problem_unitoverlap(nv,densv,vvalTMP,UvTMP)
+   ! Order such that largest eigenvalue comes first
+   call mem_alloc(Uv,nv,nv)
+   call mem_alloc(vval,nv)
+   scale = 1.0_realk / sum(vvalTMP)
+   do i=1,nv
+      Uv(:,i) = UvTMP(:,nv-i+1)
+      vval(i) = scale*vvalTMP(nv-i+1)
+   end do
+   call mem_dealloc(UvTMP)
+   call mem_dealloc(vvalTMP)
+
+   ! get transformation matrices
+   call mem_alloc(To,nb,no)
+   call dec_simple_dgemm(nb,no,no,Co,Uo,To,'n','n')
+   call mem_dealloc(Uo)
+
+   call mem_alloc(Tv,nb,nv)
+   call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
+   call mem_dealloc(Uv)
+
+   ! store on disk
+   funit = -1
+   if(DECinfo%lofex%nto_CISDp) then
+      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
+   else
+      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
+   end if
+   call lsopen(funit,filename,'replace','unformatted')
+
+   write(funit) int(no,kind=long)
+   write(funit) int(nv,kind=long)
+   write(funit) int(nb,kind=long)
+   write(funit) oval
+   write(funit) vval
+   write(funit) To
+   write(funit) Tv
+
+   ! KKHACK remove this after proper testing!
+   do i=1,no
+      write(DECinfo%output,*) 'oval',i,oval(i)
+   end do
+   write(DECinfo%output,*) 'SUM oval',sum(oval)
+   do i=1,nv
+      write(DECinfo%output,*) 'vval',i,vval(i)
+   end do
+   write(DECinfo%output,*) 'SUM vval',sum(vval)
+
+   call lsclose(funit,'KEEP')
+
+   call mem_dealloc(To)
+   call mem_dealloc(Tv)
+   call mem_dealloc(oval)
+   call mem_dealloc(vval)
+
+end subroutine get_and_store_cc_ntos
+
+
+!> Purpose: Calculate natural auxiliary functions (NAFs) from wmat:
+!           wmat[P,Q] = sum_rs (P|rs) (rs|Q).
+!           The transformation matrix from standard aux functions to NAFs are stored on disk.
+! 
+!> Author:  Pablo Baudin
+!> Date:    Feb. 2017
 subroutine get_nafs_from_wmat(nx,wmat,VPQ)
 
    implicit none
@@ -3235,9 +3226,8 @@ subroutine get_nafs_from_wmat(nx,wmat,VPQ)
          exit
       end if
    end do
-   write(DECinfo%output,*) 
-   write(DECinfo%output,*) "Number of remaining NAFs :",nx_naf
-   write(DECinfo%output,*) 
+   write(DECinfo%output,'(x,a,e10.2)') "RICC2: NAFs Threshold            :",DECinfo%NAFthreshold
+   write(DECinfo%output,'(x,a,i10)')   "RICC2: Number of remaining NAFs  :",nx_naf
 
 
    ! generate reduced transformation matrix
@@ -3260,6 +3250,10 @@ subroutine get_nafs_from_wmat(nx,wmat,VPQ)
 
 end subroutine get_nafs_from_wmat
 
+
+!> Purpose: Read transformation matrix from standard aux function to NAFs from disk
+!> Author:  Pablo Baudin
+!> Date:    Feb. 2017
 subroutine ricc2_get_NAF_from_disk(nx,nx_naf,NAF)
    implicit none
    integer, intent(in) :: nx
@@ -3290,6 +3284,7 @@ subroutine ricc2_get_NAF_from_disk(nx,nx_naf,NAF)
    end if
 
 end subroutine ricc2_get_NAF_from_disk
+
 
 !> \brief  Wrapper to three center integral routine for ricc2 integrals
 !> \author Pablo Baudin
@@ -5647,6 +5642,7 @@ end subroutine get_ricc2_doubles_batch_dim
 !           job = 8: generation of doubles from get_ricc2_eta_density_matrix (occupied loop)
 !           job = 9: generation of doubles from get_ricc2_eta_density_matrix (virtual loop)
 !           job =10: generation of integrals needed for CIS(Dp) NTOs 
+!           job =11: generation of natural auxiliary functions NAFs
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
@@ -5727,6 +5723,11 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED)
       w2size = max(nx*bdim*noRED,nx*bdim*nvRED)
       ! There is also a w3 of the same size as w2 so we multiply by 2
       imem = w1size + 2*w2size
+   case(11)
+      ! generation of natural auxiliary functions NAFs
+      w1size = max(nx*bdim*nb, nx*bdim*(no+nv))
+      w2size = max(nx*bdim*(no+nv), nx*(no+nv)*(no+nv))
+      imem = w1size + w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select

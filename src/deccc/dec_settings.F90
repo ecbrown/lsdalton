@@ -557,8 +557,6 @@ contains
           DECinfo%NAF                  = .true.
        case('.NAFTHRESHOLD')
           read(input,*) DECinfo%NAFthreshold
-       case('.MO_NAFS') ! Only used in RICC2
-          DECinfo%MO_NAFs             = .true.
        case('.RIMP2SUBGROUPSIZE')
           read(input,*) DECinfo%RIMPSubGroupSize
        case('.RIMP2PDMTENSOR')
