@@ -19,6 +19,7 @@ module ricc2_module
    use screen_mod
    use fundamental
    use TYPEDEF
+   use configurationType
 
 #ifdef VAR_MPI
    use infpar_module
@@ -2351,12 +2352,15 @@ end subroutine ricc2_nto
 !> (except lsitem).
 !> January 2017
 !> Kasper Kristensen
-subroutine riCISDp_nto_from_file(mylsitem,iexc)
+subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   implicit none
   !> LSitem
   type(lsitem), intent(inout) :: mylsitem
   ! Transition of interest (i.e., index of CIS transition)
   integer,intent(in) :: iexc
+  !> General configuration settings 
+  type(configItem), intent(inout) :: config
+
   integer :: no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,i
   type(tensor) :: R1
   real(realk),pointer :: S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
@@ -2452,7 +2456,7 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc)
      call riCISDp_nto_onestate_old(nb,no,nv,iexc,R1,exc,fock,Co,Cv,mylsitem)
   else
      write(DECinfo%output,*) 'KKHACK using new code'
-     call riCISDp_nto_onestate(nb,no,nv,iexc,R1,exc,fock,Co,Cv,mylsitem)
+     call riCISDp_nto_onestate(nb,no,nv,iexc,R1,exc,fock,Co,Cv,mylsitem,config)
   end if
 
   call tensor_free(R1)
@@ -2466,12 +2470,14 @@ end subroutine riCISDp_nto_from_file
 !> Wrapper for riCISDp_nto_onestate.
 !> January 2017
 !> Kasper Kristensen
-subroutine riCISDp_nto_onestate_wrapper(mol,mylsitem,ix,R1,exc)
+subroutine riCISDp_nto_onestate_wrapper(mol,mylsitem,config,ix,R1,exc)
   implicit none
   !> Full molecule info
   type(fullmolecule), intent(inout) :: mol
   !> LSitem
   type(lsitem), intent(inout) :: mylsitem
+  !> General configuration settings 
+  type(configItem), intent(inout) :: config
   !> Index of state of interest
   integer,intent(in) :: ix
   !> right singles excitation vector for state of interest
@@ -2510,7 +2516,7 @@ subroutine riCISDp_nto_onestate_wrapper(mol,mylsitem,ix,R1,exc)
   call mem_dealloc(C)
 
   ! Calculate new NTOs and store them to file 
-  call riCISDp_nto_onestate(nb,no,nv,ix,R1,exc,mol%fock%p%p,Co,Cv,mylsitem)
+  call riCISDp_nto_onestate(nb,no,nv,ix,R1,exc,mol%fock%p%p,Co,Cv,mylsitem,config)
 
   call mem_dealloc(Co)
   call mem_dealloc(Cv)
@@ -2524,7 +2530,7 @@ end subroutine riCISDp_nto_onestate_wrapper
 !> CIS information, but also some CC2-like terms.
 !> November 2016
 !> Kasper Kristensen
-subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
+subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
 
   implicit none
 
@@ -2542,43 +2548,40 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   real(realk), intent(in) :: CoCAN(nb,no), CvCAN(nb,nv)
   !> LS item with information needed for integrals
   type(lsitem), intent(inout) :: lsit
+  !> General configuration settings    
+  type(configItem), intent(inout) :: config
+
   !> Local variables
-  real(realk), pointer :: LoCAN(:,:), LvCAN(:,:),CoCCS(:,:),CvCCS(:,:),LoCCS(:,:), LvCCS(:,:)
-  real(realk), pointer :: CoCCSr(:,:),CvCCSr(:,:),LoCCSr(:,:), LvCCSr(:,:)
-  real(realk), pointer :: eoccCAN(:), evirCAN(:),eoccCCS(:), evirCCS(:),foo_tmp(:,:),fvv_tmp(:,:)
+  real(realk), pointer :: LoCAN(:,:), LvCAN(:,:),CoCCS(:,:),CvCCS(:,:)
+  real(realk), pointer :: LoCCSr(:,:), LvCCSr(:,:)
+  real(realk), pointer :: eoccCAN(:), evirCAN(:),eoccCCSr(:), evirCCSr(:),foo_tmp(:,:),fvv_tmp(:,:)
   real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmpMO(:,:),tmpAO(:,:)
-  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCS(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCSr(:,:),R1can(:,:)
   real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
-       & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:),S(:,:)
+       & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:),CmCCSr(:,:),S(:,:)
   real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
-  real(realk),pointer :: eoccCCSr(:), evirCCSr(:),CmCCS(:,:)
-  integer :: P,output,aa,ii,nx,nm
+  integer :: P,output,aa,ii,nx,nmRED
   real(realk), external :: ddot
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN,idx
   real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale
   character(80) :: tlabel
-  logical :: occ_list(no), vir_list(nv)
+  type(tensor) :: CoCCSr,CvCCSr
 
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
   ! Init stuff and allocate
   nx = lsit%input%molecule%nbastAUX
-  nm = no + nv
   output = DECinfo%output
   call mem_alloc(LoCAN,nb,no,"ricc2 LoCAN")
   call mem_alloc(LvCAN,nb,nv,"ricc2 LvCAN")
-  call mem_alloc(LoCCS,nb,no,"ricc2 LoCCS")
-  call mem_alloc(LvCCS,nb,nv,"ricc2 LvCCS")
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
   call mem_alloc(CoCCS,nb,no)
   call mem_alloc(CvCCS,nb,nv)
-  call mem_alloc(R1CCS,nv,no)
+  call mem_alloc(R1CAN,nv,no)
   call mem_alloc(eoccCAN,no,"ricc2 eoccCAN")
   call mem_alloc(evirCAN,nv,"ricc2 evirCAN")
-  call mem_alloc(eoccCCS,no,"ricc2 eoccCCS")
-  call mem_alloc(evirCCS,nv,"ricc2 evirCCS")
 
 
   ! Excitation energy
@@ -2591,25 +2594,24 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   do i=1,no
      do a=1,nv
         pos1=pos1+1
-        R1CCS(a,i) = r1tmp(pos1)
+        R1CAN(a,i) = r1tmp(pos1)
      end do
   end do
 
   ! Calculate R1-transformed transformation matrices in canonical basis
   ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
   ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
-  call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCAN,CvCAN,LvCAN,LoCAN)
+  call get_b1_transformation_matrices_right(nb,no,nv,R1CAN,CoCAN,CvCAN,LvCAN,LoCAN)
 
 
   ! Get CCS density matrices in canonical basis
   ! -------------------------------------------
 
-  denso = 0.0_realk
-  densv = 0.0_realk
   ! CCS virtual density matrix in canonical basis
-  call dec_simple_dgemm(nv,no,nv,R1tmp,R1CCS,densv,'n','t')
+  call dec_simple_dgemm(nv,no,nv,R1tmp,R1CAN,densv,'n','t')
   ! CCS occupied density matrix in canonical basis
-  call dec_simple_dgemm(no,nv,no,R1tmp,R1CCS,denso,'t','n')
+  call dec_simple_dgemm(no,nv,no,R1tmp,R1CAN,denso,'t','n')
+  call mem_dealloc(R1CAN)
 
   ! Get eigenvalues and eigenvectors of CCS density matrices
   call mem_alloc(Uo,no,no)
@@ -2642,70 +2644,79 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
      end do
   end do
 
-
-  ! Quick and dirty way of getting CIS(D) orbitals:
-  ! Let Uo and Uv be identity matrices such that the CCS-NTO and canonical bases are identical
-  if(DECinfo%lofex%nto_CISD) then
-     Uo=0.0_realk
-     Uv=0.0_realk
-     do i=1,no
-        Uo(i,i) = 1.0_realk
-     end do
-     do i=1,nv
-        Uv(i,i) = 1.0_realk
-     end do
-  end if
-
-
   ! Transform occ and virt MOs to CCS-NTO basis
   call dec_simple_dgemm(nb,no,no,CoCAN,Uo,CoCCS,'n','n')
   call dec_simple_dgemm(nb,nv,nv,CvCAN,Uv,CvCCS,'n','n')
   call mem_dealloc(Uo)
   call mem_dealloc(Uv)
 
+  ! Localize "nonimportant" CCS-NTOs to generate CCS/LMO basis
+  stop 'KKHACK FIXME - here we need to make the call that calculates CoCCSr and CvCCSr!'
+  ! ALSO RETURN noRED and nvRED !!!!!!!!!!!!!
 
-  ! Generate projected atomic orbitals from the virtual orbitals with zero eigenvalues
-  ! --> defines CCS/PAO basis
-  call mem_alloc(S,nb,nb)
-  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,Lsit%SETTING,&
-       & S,nb,nb,AORdefault,AORdefault)
-   if(.not. DECinfo%lofex%nto_CISD) then  ! Not necessary for CIS(D)-NTOs
-      call generate_CCS_PAOs(no,nv,nb,S,CvCCS)
-   endif
+  write(DECinfo%output,'(1X,a,2i10)') 'LOFEX NTO generation: occ/vir ', noRED,nvRED
+  do i=no,1,-1
+     write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: ',ix,no-i+1,eivalo(i)
+  end do
+
+  call mem_dealloc(eivalo)
+  call mem_dealloc(eivalv)
+  call mem_dealloc(CoCCS)
+  call mem_dealloc(CvCCS)
 
 
-  ! Transforming to CCS/PAO basis
+  ! Transforming to CCS/LMO basis
   ! -----------------------------
 
-  ! Transform R1 vector from canonical to AO basis
+  ! Transform R1 vector from canonical to CCS/LMO basis
   call mem_alloc(tmpAO,nb,nb)
   call dec_diff_basis_transform2(nb,nv,no,CvCAN,CoCAN,R1tmp,tmpAO)
+  nullify(R1tmp)
+
   ! Collect MOs in one matrix
-  call mem_alloc(CmCCS,nb,nm)
-  do i=1,no
-     CmCCS(:,i) = CoCCS(:,i)
+  nmRED = noRED + nvRED
+  call mem_alloc(CmCCSr,nb,nmRED)
+  idx=0
+  do i=1,noRED
+     do j=1,nb
+        idx=idx+1
+        CmCCSr(j,i) = CoCCSr%p%p(idx)
+     end do
   end do
-  do i=1,nv
-     CmCCS(:,i+no) = CvCCS(:,i)
+  idx=0
+  do i=1,nvRED
+     do j=1,nb
+        idx=idx+1
+        CmCCSr(j,i+noRED) = CvCCSr%p%p(idx)
+     end do
   end do
-  ! Transform R1 vector from AO basis to CCS-NTO-PAO basis
-  call mem_alloc(tmpMO,nm,nm)
-  call contravariant_transfo(nm,nb,S,CmCCS,tmpAO,tmpMO)
-  do i=1,no 
-     do a=1,nv
-        R1CCS(a,i) = tmpMO(a+no,i)
+
+  ! AO overlap
+  call mem_alloc(S,nb,nb)
+  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
+       & S,nb,nb,AORdefault,AORdefault)
+
+  ! Transform R1 vector from AO basis to CCS/LMO basis
+  call mem_alloc(tmpMO,nmRED,nmRED)
+  call contravariant_transfo(nmRED,nb,S,CmCCSr,tmpAO,tmpMO)
+  call mem_alloc(R1CCSr,nvRED,noRED)
+  do i=1,noRED 
+     do a=1,nvRED
+        R1CCSr(a,i) = tmpMO(a+no,i)
      end do
   end do
   call mem_dealloc(tmpAO)
   call mem_dealloc(tmpMO)
   call mem_dealloc(S)
-  call mem_dealloc(CmCCS)
-  nullify(R1tmp)
+  call mem_dealloc(CmCCSr)
+
 
   ! Calculate R1-transformed transformation matrices in CCS-NTO basis
   ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
   ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
-  call get_b1_transformation_matrices_right(nb,no,nv,R1CCS,CoCCS,CvCCS,LvCCS,LoCCS)
+  call mem_alloc(LoCCSr,nb,noRED)
+  call mem_alloc(LvCCSr,nb,nvRED)
+  call get_b1_transformation_matrices_right(nb,noRED,nvRED,R1CCSr,CoCCSr%p%p,CvCCSr%p%p,LvCCSr,LoCCSr)
 
 
 
@@ -2714,8 +2725,10 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
 
 
 
-  ! Diagonal Fock matrix elements in canonical and CCS bases
-  ! ********************************************************
+  ! Diagonal Fock matrix elements in canonical and CCS/LMO bases
+  ! ************************************************************
+  call mem_alloc(eoccCCSr,noRED)
+  call mem_alloc(evirCCSr,nvRED)
 
   ! Occupied
   ! --------
@@ -2725,10 +2738,10 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   do ii = 1, no 
      eoccCAN(ii) = foo_tmp(ii,ii)
   enddo
-  ! CCS basis
-  call dec_simple_basis_transform1(nb,no,CoCCS,fock,foo_tmp)
-  do ii = 1, no 
-     eoccCCS(ii) = foo_tmp(ii,ii)
+  ! CCS/LMO basis
+  call dec_simple_basis_transform1(nb,noRED,CoCCSr%p%p,fock,foo_tmp)
+  do ii = 1, noRED
+     eoccCCSr(ii) = foo_tmp(ii,ii)
   enddo
   call mem_dealloc(foo_tmp)
 
@@ -2740,67 +2753,13 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   do aa = 1, nv 
      evirCAN(aa) = fvv_tmp(aa,aa)
   enddo
-  ! CCS basis
-  call dec_simple_basis_transform1(nb,nv,CvCCS,fock,fvv_tmp)
-  do aa = 1, nv 
-     evirCCS(aa) = fvv_tmp(aa,aa)
+  ! CCS/LMO basis
+  call dec_simple_basis_transform1(nb,nvRED,CvCCSr%p%p,fock,fvv_tmp)
+  do aa = 1, nvRED
+     evirCCSr(aa) = fvv_tmp(aa,aa)
   enddo
   call mem_dealloc(fvv_tmp)
 
-
-  ! Define orbital list for summation restriction in CIS(D')-NTO generation
-  ! ***********************************************************************
-  if(DECinfo%lofex%nto_CISD) then
-     ! Quick and dirty CIS(D)-NTOs --> include all occ and virt orbitals
-     occ_list=.true.
-     vir_list=.true.
-  else
-     call cisdp_nto_list(nb,no,nv,eoccCCS,evirCCS,eivalo,eivalv,lsit,&
-          & CoCCS,CvCCS,occ_list,vir_list)
-  end if
-
-  ! Dimension of reduced occ/vir spaces
-  noRED = count(occ_list)
-  nvRED = count(vir_list)
-
-  ! Transformation matrices in CCS-NTO with reduced dimensions
-  call mem_alloc(CoCCSr,nb,noRED)
-  call mem_alloc(LoCCSr,nb,noRED)
-  call mem_alloc(CvCCSr,nb,nvRED)
-  call mem_alloc(LvCCSr,nb,nvRED)
-  call mem_alloc(eoccCCSr,noRED)
-  call mem_alloc(evirCCSr,nvRED)
-  idx=0
-  do i=1,no
-     if(occ_list(i)) then
-        idx=idx+1
-        CoCCSr(:,idx) = CoCCS(:,i)
-        LoCCSr(:,idx) = LoCCS(:,i)
-        eoccCCSr(idx) = eoccCCS(i)
-     end if
-  end do
-  idx=0
-  do i=1,nv
-     if(vir_list(i)) then
-        idx=idx+1
-        CvCCSr(:,idx) = CvCCS(:,i)
-        LvCCSr(:,idx) = LvCCS(:,i)
-        evirCCSr(idx) = evirCCS(i)
-     end if
-  end do
-
-  write(DECinfo%output,'(1X,a,2i10)') 'LOFEX NTO generation: occ/vir ', noRED,nvRED
-  do i=no,1,-1
-     write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: ',ix,no-i+1,eivalo(i)
-  end do
-  call mem_dealloc(eivalo)
-  call mem_dealloc(eivalv)
-  call mem_dealloc(LoCCS)
-  call mem_dealloc(LvCCS)
-  call mem_dealloc(CoCCS)
-  call mem_dealloc(CvCCS)
-  call mem_dealloc(eoccCCS)
-  call mem_dealloc(evirCCS)
 
   call time_start_phase(PHASE_WORK,twall=tw2)
   dtw = tw2-tw1
@@ -2808,11 +2767,11 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
 
   ! Get integrals (see notation in get_riCISDp_integrals)
   call get_riCISDp_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,&
-       & CoCCSr,CvCCSr,LoCCSr,LvCCSr, LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
+       & CoCCSr%p%p,CvCCSr%p%p,LoCCSr,LvCCSr, LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
   call mem_dealloc(LoCCSr)
   call mem_dealloc(LvCCSr)
-  call mem_dealloc(CoCCSr)
-  call mem_dealloc(CvCCSr)
+  call tensor_free(CoCCSr)
+  call tensor_free(CvCCSr)
   call mem_dealloc(LoCAN)
   call mem_dealloc(LvCAN)
 
@@ -2981,7 +2940,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit)
   call mem_dealloc(evirCCSr)
   call mem_dealloc(denso)
   call mem_dealloc(densv)
-  call mem_dealloc(R1CCS)
   call mem_dealloc(eoccCAN)
   call mem_dealloc(evirCAN)
 

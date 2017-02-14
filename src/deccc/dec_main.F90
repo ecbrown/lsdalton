@@ -635,7 +635,7 @@ contains
 
            if(DECinfo%lofex%nto_CISDp .and. imacro==1) then
               ! Calculate CIS(D')-NTOs for the given state in first macroiteration
-              call riCISDp_nto_from_file(lsit,iexc)
+              call riCISDp_nto_from_file(lsit,iexc,config)
            end if
 
 
@@ -692,7 +692,7 @@ contains
               ! where the expansion coefficients are determined from the current CC vector
               call get_CIS_coeff_for_CC_vector(lsit,molecule,lofex_data,R1track(1))
               ! Generate new CIS(D')-NTOs from new vector
-              call riCISDp_nto_onestate_wrapper(molecule,lsit,lofex_data%iexc,&
+              call riCISDp_nto_onestate_wrapper(molecule,lsit,config,lofex_data%iexc,&
                    & R1track(1),lofex_data%excit(lofex_data%iexc))
               call tensor_free(R1track(1))
            end if NewNTOs
