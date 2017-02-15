@@ -1611,7 +1611,7 @@ subroutine hack_calc_diplen(iexc,mol,lsit)
    ! write it to disk
    write(filename,'(a,i3.3,a)') "hack_diplen_",iexc,".plt"
    funit =-1
-   call lsopen(funit,filename,'unknown','formatted')
+   call lsopen(funit,filename,'replace','formatted')
 
    write(funit,*) "ncor, nval, nvir, ntot", nc, (no-nc), nv, nm
    write(funit,*) "                                diplen (x,y,z)                                &
@@ -1652,7 +1652,7 @@ subroutine hack_calc_dens(iexc,frag,mol,lsit,no,nv,x1,m1)
    ! write it to diskA
    write(filename,'(a,i3.3,a)') "hack_dens_",iexc,".plt"
    funit =-1
-   call lsopen(funit,filename,'unknown','formatted')
+   call lsopen(funit,filename,'replace','formatted')
 
    write(funit,*) "nocc, nvir", no,nv
    write(funit,*) "          dens_r                   dens_l                     a           i        distance"
@@ -3254,7 +3254,7 @@ subroutine get_nafs_from_wmat(nx,wmat,VPQ)
 
    ! put to disk
    funit = -1
-   call lsopen(funit,'NAF_transfo_mat','unknown','unformatted')
+   call lsopen(funit,'NAF_transfo_mat','replace','unformatted')
    write(funit) int(nx,kind=long)
    write(funit) int(nx_naf,kind=long)
    write(funit) eigval(1:nx_naf)
