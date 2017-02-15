@@ -2636,7 +2636,7 @@ subroutine lofex_orbital_extents(nm,nb,Shalf,Cm,orbital_extents)
         idx = basis_idx(j)  ! Index for basis function
         acc = acc + lowdin(idx)  ! accumulated sum
         err = 1.0_realk - acc  ! error with current accumulated sum
-        orbital_extents(idx,j) = .true.
+        orbital_extents(idx,i) = .true.
         if(err < DECinfo%simple_orbital_threshold) then
            exit IncludeAO
         end if
