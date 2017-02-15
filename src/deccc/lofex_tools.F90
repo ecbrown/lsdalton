@@ -2245,7 +2245,7 @@ end subroutine project_out_previous_states_full
 !    b) include localized occ orbitals based on their overlap with the AOs in (1) and Fock elements
 ! 3. Virtual orbitals
 !    a) Generate projected atomic orbitals (PAOs) for "unimportant" CCS-NTOs
-!    b) choose subset of PAOs based on their overlap with the AOs in (1) 
+!    b) choose subset of PAOs which correspond to the AOs in (1) 
 !    c) Remove redundancies and orthonormalize subset of PAOs (--> OPAOs)
 !    d) include OPAOs based on Fock matrix elements
 !
@@ -2497,28 +2497,11 @@ end if LocalizeOcc2
   call mem_dealloc(CvSUB)
 
 
-  ! b) choose subset of PAOs based on their overlap with the AOs in (1) 
-  ! -------------------------------------------------------------------
-
-  ! Get orbital extents for PAOs
-  call mem_alloc(orbital_extents,nb,nb)
-  call lofex_orbital_extents(nb,nb,Shalf,CPAO,orbital_extents)
-
+  ! b) choose subset of PAOs which correspond to the AOs in (1) 
+  ! -----------------------------------------------------------
 
   call mem_alloc(PAO_list,nb)
-  PAO_list=.false.
-
-  ! Include PAO if it has at least one atomic function in common with the
-  ! atomic extent for the important CCS-NTOs
-  do i=1,nb  ! PAO index
-     do j=1,nb  ! AO index
-        if(  ( orbital_extents(j,i) .and. CCS_AE(j) ) ) then
-           ! Overlap of orbital extents ---> include PAO "i"
-           PAO_list(i) = .true.
-        end if
-     end do
-  end do
-  call mem_dealloc(orbital_extents)
+  PAO_list=CCS_AE
 
 
   ! c) Remove redundancies and orthonormalize subset of PAOs (--> OPAOs)
@@ -2829,7 +2812,6 @@ subroutine PAO_subset_nonredudant_orthonormal(nb,S,PAO_list,nOPAO,CPAO)
      end if
 
   end do
-
 
   call mem_dealloc(nonred_list)
   call mem_dealloc(lambda)
