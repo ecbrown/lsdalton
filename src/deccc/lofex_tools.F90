@@ -2255,7 +2255,7 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   type(lsitem), intent(inout) :: lsit
   !> General configuration settings
   type(configItem), intent(inout) :: config
-  !> Reduced number of occ/virt orbitaÃls
+  !> Reduced number of occ/virt orbitals
   integer,intent(inout) :: noRED,nvRED
   !> Input: Occupied/virtual MO coefficients in CCS-NTO basis
   !> Output: the first noRED/nvRED columns contain the relevant occ/virt MO coefficients in red space.
@@ -2269,6 +2269,14 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   type(matrix) :: tmp_mat
   logical :: include_orb
 
+  if(no >= nv) then
+     write(DECinfo%output,*) 'WARNING - more occupied than virtual orbitals'
+     write(DECinfo%output,*) 'WARNING - no savings possible in NTO summation restriction!'
+     noRED=no
+     nvRED=nv
+     return
+  end if
+  
 
   ! *************************************************************
   ! 1. Define set of atomic orbitals for the "important" CCS-NTOs
@@ -2295,10 +2303,17 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
      if(thesum > thres) exit aloop
   end do aloop
 
-  ! Number of important occ/vir CCS-NTOs (will be the same but we keep it general)
+  ! Number of important occ/vir CCS-NTOs 
   noCCS= count(occ_listCCS)
   nvCCS= count(vir_listCCS)
 
+  if(noCCS==no .and. nvCCS==nv) then
+     ! No savings possible
+     write(DECinfo%output,*) 'No savings possible in NTO summation restriction'
+     noRED=no
+     nvRED=nv
+     return
+  end if
 
   ! Calculate Lowdin charges of important CCS-NTOs
   ! ----------------------------------------------
@@ -2356,6 +2371,8 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   ! Number of occ orbitals to localize: Total occ - important CCS-NTOs
   nolmo = no - noCCS
 
+LocalizeOcc1: if(nolmo>0) then
+
   ! Copy occ orbitals to be localized and convert to matrix format (yes it's ugly...)
   call mem_alloc(Clmo,nb,nolmo)
   idx=0
@@ -2378,6 +2395,9 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   call mat_to_full(tmp_mat,1.0_realk,Clmo)
   call mat_free(tmp_mat)
 
+end if LocalizeOcc1
+
+
 
   ! b) include localized occ orbitals based on their overlap with the AOs in (1) and Fock elements
   ! ----------------------------------------------------------------------------------------------
@@ -2396,6 +2416,8 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
      CoCCS(:,i) = tmp(:,i)
   end do
   call mem_dealloc(tmp)
+
+LocalizeOcc2: if(nolmo>0) then
 
   ! Calculate orbital extents of the localized occ orbitals
   call mem_alloc(orbital_extents,nb,nolmo)
@@ -2434,6 +2456,9 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   call mem_dealloc(Clmo)
   call mem_dealloc(orbital_extents)
 
+else
+   noRED=no
+end if LocalizeOcc2
 
 
   ! ****************************************************************************
@@ -2487,7 +2512,11 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   ! c) Remove redundancies and orthonormalize subset of PAOs (--> OPAOs)
   ! --------------------------------------------------------------------
 
-  call PAO_subset_nonredudant_orthonormal(nb,S,PAO_list,nOPAO,CPAO)
+  if(nv > nvCCS) then
+     call PAO_subset_nonredudant_orthonormal(nb,S,PAO_list,nOPAO,CPAO)
+  else
+     nOPAO=0
+  end if
   ! --> Now the first nOPAO columns of CPAO contains orthonormalized, nonredudant PAOs (OPAOs)
 
 
@@ -2509,6 +2538,8 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   end do
   call mem_dealloc(tmp)
 
+
+IncludeOPAOs: if(nv > nvCCS) then
 
   ! Calculate orbital extents of the OPAOs
   call mem_alloc(orbital_extents,nb,nOPAO)
@@ -2548,6 +2579,11 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
 
   call mem_dealloc(orbital_extents)
   call mem_dealloc(f_tmp)
+
+else
+   nvRED=nv
+end if IncludeOPAOs
+
   call mem_dealloc(PAO_list)
   call mem_dealloc(CPAO)
   call mem_dealloc(CCS_AE)
@@ -2960,7 +2996,7 @@ subroutine PAO_subset_nonredudant_orthonormal(nb,S,PAO_list,nOPAO,CPAO)
   call mem_dealloc(CPAOsub)
 
   ! List of nonredudant orbitals (eigenvalues below 1.0e-3)
-  thr = 1.0-3_realk
+  thr = 1.0E-3_realk
   call mem_alloc(nonred_list,nSUB)
   nonred_list=.false.
   do i=1,nSUB

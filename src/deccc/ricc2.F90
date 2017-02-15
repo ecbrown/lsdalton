@@ -2708,6 +2708,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_alloc(LvCCSr,nb,nvRED)
   call get_b1_transformation_matrices_right(nb,noRED,nvRED,R1CCSr,CoCCS(:,1:noRED),&
        & CvCCS(:,1:nvRED),LvCCSr,LoCCSr)
+  call mem_dealloc(R1CCSr)
 
 
 
