@@ -2700,7 +2700,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_alloc(R1CCSr,nvRED,noRED)
   do i=1,noRED 
      do a=1,nvRED
-        R1CCSr(a,i) = tmpMO(a+no,i)
+        R1CCSr(a,i) = tmpMO(a+noRED,i)
      end do
   end do
   call mem_dealloc(tmpAO)
