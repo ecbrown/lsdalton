@@ -2565,7 +2565,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN,idx
   real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale
   character(80) :: tlabel
-  type(tensor) :: CoCCSr,CvCCSr
 
 
   call time_start_phase(PHASE_WORK,twall=tw1)
@@ -2656,10 +2655,10 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_alloc(S,nb,nb)
   call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
        & S,nb,nb,AORdefault,AORdefault)
-
-  stop 'KKHACK FIXME - here we need to make the call that calculates CoCCSr and CvCCSr!'
-  ! ALSO RETURN noRED and nvRED !!!!!!!!!!!!!
-
+  call generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
+       & lsit,config,noRED,nvRED,CoCCS,CvCCS)
+  ! --> the first noRED/nvRED columns of CoCCS/CvCCS now contains 
+  !     the MO coefficients for the reduced set of occ/virt orbitals in the CCS/LMO basis
   write(DECinfo%output,'(1X,a,2i10)') 'LOFEX NTO generation: occ/vir ', noRED,nvRED
   do i=no,1,-1
      write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: ',ix,no-i+1,eivalo(i)
@@ -2667,8 +2666,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
 
   call mem_dealloc(eivalo)
   call mem_dealloc(eivalv)
-  call mem_dealloc(CoCCS)
-  call mem_dealloc(CvCCS)
 
 
   ! Transforming to CCS/LMO basis
@@ -2682,21 +2679,12 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! Collect MOs in one matrix
   nmRED = noRED + nvRED
   call mem_alloc(CmCCSr,nb,nmRED)
-  idx=0
   do i=1,noRED
-     do j=1,nb
-        idx=idx+1
-        CmCCSr(j,i) = CoCCSr%p%p(idx)
-     end do
+     CmCCSr(:,i) = CoCCS(:,i)
   end do
-  idx=0
   do i=1,nvRED
-     do j=1,nb
-        idx=idx+1
-        CmCCSr(j,i+noRED) = CvCCSr%p%p(idx)
-     end do
+     CmCCSr(:,i+noRED) = CvCCS(:,i)
   end do
-
 
   ! Transform R1 vector from AO basis to CCS/LMO basis
   call mem_alloc(tmpMO,nmRED,nmRED)
@@ -2718,7 +2706,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
   call mem_alloc(LoCCSr,nb,noRED)
   call mem_alloc(LvCCSr,nb,nvRED)
-  call get_b1_transformation_matrices_right(nb,noRED,nvRED,R1CCSr,CoCCSr%p%p,CvCCSr%p%p,LvCCSr,LoCCSr)
+  call get_b1_transformation_matrices_right(nb,noRED,nvRED,R1CCSr,CoCCS(:,1:noRED),&
+       & CvCCS(:,1:nvRED),LvCCSr,LoCCSr)
 
 
 
@@ -2741,7 +2730,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      eoccCAN(ii) = foo_tmp(ii,ii)
   enddo
   ! CCS/LMO basis
-  call dec_simple_basis_transform1(nb,noRED,CoCCSr%p%p,fock,foo_tmp)
+  call dec_simple_basis_transform1(nb,noRED,CoCCS(:,1:noRED),fock,foo_tmp)
   do ii = 1, noRED
      eoccCCSr(ii) = foo_tmp(ii,ii)
   enddo
@@ -2756,7 +2745,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      evirCAN(aa) = fvv_tmp(aa,aa)
   enddo
   ! CCS/LMO basis
-  call dec_simple_basis_transform1(nb,nvRED,CvCCSr%p%p,fock,fvv_tmp)
+  call dec_simple_basis_transform1(nb,nvRED,CvCCS(:,1:nvRED),fock,fvv_tmp)
   do aa = 1, nvRED
      evirCCSr(aa) = fvv_tmp(aa,aa)
   enddo
@@ -2769,11 +2758,11 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
 
   ! Get integrals (see notation in get_riCISDp_integrals)
   call get_riCISDp_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN,&
-       & CoCCSr%p%p,CvCCSr%p%p,LoCCSr,LvCCSr, LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
+       & CoCCS(:,1:noRED),CvCCS(:,1:nvRED),LoCCSr,LvCCSr, LfCr, CfLr, CfCr,LrCf, CrLf, CrCf,lsit)
   call mem_dealloc(LoCCSr)
   call mem_dealloc(LvCCSr)
-  call tensor_free(CoCCSr)
-  call tensor_free(CvCCSr)
+  call mem_dealloc(CoCCS)
+  call mem_dealloc(CvCCS)
   call mem_dealloc(LoCAN)
   call mem_dealloc(LvCAN)
 
