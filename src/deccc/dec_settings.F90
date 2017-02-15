@@ -1097,14 +1097,17 @@ contains
         case('.NTO_CC2') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_cc2 = .true.
+           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(DP)') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
+           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(D)') 
            ! Note: We use the same strategy and files as for CIS(D').
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
            DECinfo%lofex%nto_CISD = .true.
+           DECinfo%lofex%track_roots = .true.
         case('.NO_PLOT_NTOS') 
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
@@ -1127,8 +1130,6 @@ contains
            read(input,*) DECinfo%lofex%nto_thr
        case('.FD_THR')
            read(input,*) DECinfo%lofex%Fd_thr
-       case('.ABSO_THR')
-           read(input,*) DECinfo%lofex%abso_thr
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
         case('.NOT_SAVE_AO_VECTORS')
@@ -2005,7 +2006,6 @@ contains
     write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
     write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
     write(lupri,*) 'lofex%Fd_thr',  DECinfo%lofex%Fd_thr
-    write(lupri,*) 'lofex%abso_thr',  DECinfo%lofex%abso_thr
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
     write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
 

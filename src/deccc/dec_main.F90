@@ -680,8 +680,16 @@ contains
            !> Repeat until self-consistent excitation energy
            call dec_main_prog(lsit,config,molecule,D,dummy_ener,lofex_data)
 
+           if(DECinfo%lofex%nto_CISDp .and. DECinfo%lofex%nmacroit==1) then
+              ! Enforce convergence
+              if(.not. lofex_data%conv(iexc)) then
+                 write(DECinfo%output,'(1X,a,i7)') 'WARNING - enforcing SNOFLEx convergence for state ', iexc
+              end if
+              lofex_data%conv(iexc)=.true.
+           end if
 
-           NewNTOs: if(DECinfo%lofex%nto_CISDp .and. (.not. lofex_data%conv(iexc))) then
+           NewNTOs: if(DECinfo%lofex%nto_CISDp .and. (.not. lofex_data%conv(iexc)) ) then
+
               !Recalculate NTOs from new target vector if state was not converged
               if(DECinfo%ccresp%nexcitCCS==1) then
                  ! We cannot improve target vector when there is only one state
@@ -695,6 +703,7 @@ contains
               call riCISDp_nto_onestate_wrapper(molecule,lsit,config,lofex_data%iexc,&
                    & R1track(1),lofex_data%excit(lofex_data%iexc))
               call tensor_free(R1track(1))
+
            end if NewNTOs
 
            ! Deallocate state specific information
