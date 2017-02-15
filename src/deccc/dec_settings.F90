@@ -557,8 +557,6 @@ contains
           DECinfo%NAF                  = .true.
        case('.NAFTHRESHOLD')
           read(input,*) DECinfo%NAFthreshold
-       case('.MO_NAFS') ! Only used in RICC2
-          DECinfo%MO_NAFs             = .true.
        case('.RIMP2SUBGROUPSIZE')
           read(input,*) DECinfo%RIMPSubGroupSize
        case('.RIMP2PDMTENSOR')
@@ -1500,6 +1498,18 @@ contains
        if (DECinfo%lofex%nto_CISDp) then
           DECinfo%lofex%list = 8
        end if
+
+       if (DECinfo%lofex%nto_thr<0.0_realk) then
+          !threshold not specify by user get default depending on input
+          if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+             ! Threshold used for snoflex
+             DECinfo%lofex%nto_thr = 1.0e-4_realk
+          else
+             ! Threshold used for lofex
+             DECinfo%lofex%nto_thr = 1.0e-1_realk
+          end if
+       end if
+
     end if LoFEx
 
 

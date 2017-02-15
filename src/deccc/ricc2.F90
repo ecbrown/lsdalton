@@ -261,8 +261,7 @@ subroutine get_ricc2_residual(nb,no,nv,eocc,evir,omega1,t1,Co,Cv,xv,yo,lsit,ecor
 
    ! Get three center integrals in MO B^Q_pi 
    ! ---------------------------------------
-   !FIXME: nx_naf should not be optional
-   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf=nx_naf,Boo=Boo)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo=Boo)
 
    if (pl>1) then
       write(tlabel,'(a)') "RI-CC2: Get 3-center intergrals"
@@ -429,9 +428,8 @@ subroutine get_ricc2_right_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, 
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   !FIXME: nx_naf should not be optional
-   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf=nx_naf,Boo=Boo)
-   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,nx_naf=nx_naf)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo=Boo)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,nx_naf)
 
    call mem_dealloc(xbv)
    call mem_dealloc(ybo)
@@ -589,7 +587,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    real(realk), pointer :: xbo(:,:), ybv(:,:)
    !> E-intermediates
    real(realk), pointer :: Eab(:,:), Eij(:,:)
-   integer :: nx, pl
+   integer :: nx, pl, nx_naf
    integer :: i,j,a,b,ii,jj
 
    ! Timings
@@ -622,7 +620,7 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,Boo=Boo,right=.false.)
+   call get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
 
    call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
    call mem_dealloc(xbo)
@@ -764,7 +762,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: eocc(:), evir(:)
    real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
-   integer :: ii,aa, nx
+   integer :: ii,aa, nx, nx_naf
    integer(tensor_standard_int) :: type1
    logical :: bg, local
 
@@ -813,7 +811,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! get Boo, Bov and Bvo integrals
    ! ------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo=Boo,right=.false.)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
 
 
    ! Get t1-fock matrix contribution F_ia
@@ -914,7 +912,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    real(realk), pointer :: r1fock(:,:), dens(:,:), tfov(:,:)
    real(realk), pointer :: w1(:), w2(:), trans(:)
 
-   integer :: nx, aa, ii, trsize
+   integer :: nx, aa, ii, trsize, nx_naf
    integer(tensor_standard_int) :: type1
    logical :: bg, local
 
@@ -974,8 +972,8 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    ! get 3 center integrals required to build right doubles vector
    ! -------------------------------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,Boo=Boo,right=.false.)
-   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,Boo=Bbar2_oo,co=co%p%p)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf,Boo=Bbar2_oo,co=co%p%p)
 
 
    ! get Yinter built from right doubles vector and Cinter
@@ -1700,13 +1698,13 @@ subroutine dec_get_ricc2_doubles(nb,no,nv,iajb,t2,eocc,evir,Co,Cv,xv,yo,lsit)
    !> local variables
    real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: w1(:,:,:,:), w2(:,:,:,:)
-   integer :: nx, i ,a, j, b
+   integer :: nx, i ,a, j, b, nx_naf
 
    nx = lsit%input%molecule%nbastAUX
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
    call mem_alloc(w1,nv,no,nv,no,"decricc2 doubles w1")
    call mem_alloc(w2,nv,no,nv,no,"decricc2 doubles w2")
      
@@ -1804,7 +1802,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
 
    real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
    integer :: aa, ii, iexc, bd, bdim, bsta
-   integer :: ibat, nbat, bmax, nx, output
+   integer :: ibat, nbat, bmax, nx, output, nx_naf
    logical :: bg, local
 
    integer(tensor_standard_int) :: type1
@@ -1893,7 +1891,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
 
    ! get Bov and Bvo integrals
    ! -------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
 
 
    call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
@@ -1928,7 +1926,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
       call get_b1_transformation_matrices_left(nb,no,nv,l1(iexc)%p%p,xv%p%p,yo%p%p,xbo,ybv)
 
 
-      call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+      call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf)
       call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
 
 
@@ -2076,7 +2074,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   real(realk) :: facr, facl, nrm1, nrm2, nrm3, nrm4, diff, singles
   integer :: aa, ii, iexc, bd, bdim, bsta
-  integer :: ibat, nbat, bmax, nx, output
+  integer :: ibat, nbat, bmax, nx, output, nx_naf
   logical :: bg, local
 
   integer(tensor_standard_int) :: type1
@@ -2152,7 +2150,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
   ! get Bov and Bvo integrals
   ! -------------------------
-  call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+  call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
   call mem_dealloc(Bov)
 
   call mem_alloc(xbv,nb,nv,"ricc2 normal xbv")
@@ -2176,7 +2174,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
      ! ------------------------------
      call get_b1_transformation_matrices_right(nb,no,nv,r1(iexc)%p%p,Co%p%p,Cv%p%p,xbv,ybo)
 
-     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+     call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf)
 
      ! Batch over occupied index I
      ! ===========================
@@ -2952,104 +2950,13 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
 end subroutine riCISDp_nto_onestate
 
 
-
-
-!========================= PRIVATE ROUTINES ============================
-
-!> Purpose: Calculate NTOs from occupied and virtual one-particle density matrices
-!           and store them on disk
+!> Purpose: Calculate natural auxiliary functions (NAFs) for RICC2 model 
+!           (useful when nb >> no+nv)
+!           The decomposition is done based on W[P,Q] = sum_rs (P|rs) (rs|Q).
+!           The transformation matrix from standard aux functions to NAFs are stored on disk.
 ! 
 !> Author:  Pablo Baudin
-!> Date:    November 2016
-subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
-  implicit none
-  integer, intent(in) :: iexc, no, nv, nb
-  real(realk), intent(in) :: denso(no,no), densv(nv,nv)
-  real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
-
-  real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
-  real(realk), pointer :: To(:,:), Tv(:,:)
-  real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
-  character(40) :: filename
-  integer :: funit, i
-  real(realk) :: scale
-
-  ! solve eigenvalue problems
-  ! *************************
-  call mem_alloc(UoTMP,no,no)
-  call mem_alloc(ovalTMP,no)
-  call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
-  ! Order such that largest eigenvalue comes first
-  ! AND scale them such that they add up to one
-  call mem_alloc(Uo,no,no)
-  call mem_alloc(oval,no)
-  scale = 1.0_realk / sum(ovalTMP)
-  do i=1,no
-     Uo(:,i) = UoTMP(:,no-i+1)
-     oval(i) = scale*ovalTMP(no-i+1)
-  end do
-  call mem_dealloc(UoTMP)
-  call mem_dealloc(ovalTMP)
-
-  call mem_alloc(UvTMP,nv,nv)
-  call mem_alloc(vvalTMP,nv)
-  call solve_eigenvalue_problem_unitoverlap(nv,densv,vvalTMP,UvTMP)
-  ! Order such that largest eigenvalue comes first
-  call mem_alloc(Uv,nv,nv)
-  call mem_alloc(vval,nv)
-  scale = 1.0_realk / sum(vvalTMP)
-  do i=1,nv
-     Uv(:,i) = UvTMP(:,nv-i+1)
-     vval(i) = scale*vvalTMP(nv-i+1)
-  end do
-  call mem_dealloc(UvTMP)
-  call mem_dealloc(vvalTMP)
-
-  ! get transformation matrices
-  call mem_alloc(To,nb,no)
-  call dec_simple_dgemm(nb,no,no,Co,Uo,To,'n','n')
-  call mem_dealloc(Uo)
-
-  call mem_alloc(Tv,nb,nv)
-  call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
-  call mem_dealloc(Uv)
-
-  ! store on disk
-  funit = -1
-  if(DECinfo%lofex%nto_CISDp) then
-     write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
-  else
-     write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
-  end if
-  call lsopen(funit,filename,'replace','unformatted')
-
-  write(funit) int(no,kind=long)
-  write(funit) int(nv,kind=long)
-  write(funit) int(nb,kind=long)
-  write(funit) oval
-  write(funit) vval
-  write(funit) To
-  write(funit) Tv
-
-  ! KKHACK remove this after proper testing!
-  do i=1,no
-     write(DECinfo%output,*) 'oval',i,oval(i)
-  end do
-  write(DECinfo%output,*) 'SUM oval',sum(oval)
-  do i=1,nv
-     write(DECinfo%output,*) 'vval',i,vval(i)
-  end do
-  write(DECinfo%output,*) 'SUM vval',sum(vval)
-
-  call lsclose(funit,'KEEP')
-
-  call mem_dealloc(To)
-  call mem_dealloc(Tv)
-  call mem_dealloc(oval)
-  call mem_dealloc(vval)
-
-end subroutine get_and_store_cc_ntos
-
+!> Date:    Feb. 2017
 subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
 
    implicit none
@@ -3061,9 +2968,9 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
 
-   real(realk), pointer :: VPQ(:), w1(:), w2(:), wmat(:)
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), wmat(:), transfo(:,:)
    integer(kind=long) :: w1size, w2size
-   integer :: i, j, nx_naf, nx
+   integer :: i, j, nx_naf, nx, nm
 
    ! integral batch stuff
    type(batchtoorb), pointer :: batch2orb(:)
@@ -3072,6 +2979,7 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    character :: intspec(5)
    type(DECscreenItem) :: screen_rhs
    logical :: do_screen_batch, fullRHS
+   real(realk) :: dtw, tw1,tw2
 
    ! Set 3-center integrals specifications
    ! -------------------------------------
@@ -3082,30 +2990,34 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    intspec(5) = 'C' !Coulomb Operator
 
    output = DECinfo%output
-
    nx = lsit%input%molecule%nbastAUX
+   nm = no + nv
+
+   call time_start_phase(PHASE_WORK,twall=tw1)
+   write(decinfo%output,*) "RICC2: Get NAFs from MO integrals"
 
    ! Calculate (P|Q)^(-1/2)
    ! ----------------------
    call ricc2_get_VPQ(nx,VPQ,intspec,lsit)
 
 
+   ! build transformation matrix
+   call mem_alloc(transfo,nb,nm,"RICC2 int transfo")
+   call dcopy(nb*no,co,1,transfo,1)
+   call dcopy(nb*nv,cv,1,transfo(1,no+1),1)
+   ! wpq array used to get NAFs
+   call mem_alloc(wmat,nx*nx,"RICC2 int wmat")
+   wmat = 0.0_realk
+
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
    call get_beta_loop_batch_info(2,nx,no,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,intspec,lsit)
 
-   if (DECinfo%MO_NAFs) then
-      w1size = max(nx*real_max_dim*nb, nx*real_max_dim*no)
-      w2size = max(nx*real_max_dim*no, nx*no*nv)
-      call mem_alloc(w1,w1size,"RICC2 int w1")
-      call mem_alloc(w2,w2size,"RICC2 int w2")
-   else
-      w1size = nx*real_max_dim*nb
-      call mem_alloc(w1,w1size,"RICC2 int w1")
-   end if
-   call mem_alloc(wmat,nx*nx,"RICC2 int wmat")
-   wmat = 0.0_realk
+   w1size = max(nx*real_max_dim*nb, nx*real_max_dim*nm)
+   w2size = max(nx*real_max_dim*nm, nx*nm*nm)
+   call mem_alloc(w1,w1size,"RICC2 int w1")
+   call mem_alloc(w2,w2size,"RICC2 int w2")
 
    call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
@@ -3123,34 +3035,23 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
       call II_GET_3CenterInt(output,output,lsit%setting,nx,bdim,nb,w1,1,batchindex(ibat), &
          & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
 
-      if (DECinfo%MO_NAFs) then
-         ! w2[Q;beta,i] <= w1[Q;beta,alpha] co[alpha,i]
-         call dgemm('n','n',nx*bdim,no,nb,1.0_realk,w1,nx*bdim,co,nb,0.0_realk,w2,nx*bdim)
+      ! w2[Q;beta,r] <= w1[Q;beta,alpha] transfo[alpha,r]
+      call dgemm('n','n',nx*bdim,nm,nb,1.0_realk,w1,nx*bdim,transfo,nb,0.0_realk,w2,nx*bdim)
 
-         ! w1[Q,i,beta] <= w2[Q,beta,i] (reordering)
-         call array_reorder_3d(1.0_realk,w2,nx,bdim,no,[1,3,2],0.0_realk,w1)
-         !
-         ! w2[Q,i,a] <= w1[Q,i,beta] cv[beta,a]
-         call dgemm('n','n',nx*no,nv,bdim,1.0_realk,w1,nx*no,cv(bsta,1),nb,0.0_realk,w2,nx*no)
+      ! w1[Q,r,beta] <= w2[Q,beta,r] (reordering)
+      call array_reorder_3d(1.0_realk,w2,nx,bdim,nm,[1,3,2],0.0_realk,w1)
+      !
+      ! w2[Q,r,s] <= w1[Q,r,beta] cv[beta,s]
+      call dgemm('n','n',nx*nm,nm,bdim,1.0_realk,w1,nx*nm,transfo(bsta,1),nb,0.0_realk,w2,nx*nm)
 
-         ! wmat[P,Q] += w2[P,i,a] w2[Q,i,a]
-         call dgemm('n','t',nx,nx,no*nv,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
+      ! wmat[P,Q] += w2[P,r,s] w2[Q,r,s]
+      call dgemm('n','t',nx,nx,nm*nm,1.0_realk,w2,nx,w2,nx,1.0_realk,wmat,nx)
 
-      else
-         ! wmat[P,Q] += w1[P,beta,alpha] w1[Q,beta,alpha]
-         call dgemm('n','t',nx,nx,bdim*nb,1.0_realk,w1,nx,w1,nx,1.0_realk,wmat,nx)
-
-      end if
-       
    end do batch_beta
 
-   if (DECinfo%MO_NAFs) then
-      write(decinfo%output,*) "GET NAFS FROM MO INTEGRALS"
-      call mem_dealloc(w2)
-   else
-      write(decinfo%output,*) "GET NAFS FROM AO INTEGRALS"
-   end if
    call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(transfo)
    call get_nafs_from_wmat(nx,wmat,VPQ)
 
    nullify(lsit%setting%lst_gab_lhs)
@@ -3173,9 +3074,119 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    end do
    call mem_dealloc(batch2orb)
 
+   call time_start_phase(PHASE_WORK,twall=tw2)
+   dtw = tw2-tw1
+   write(output,'(x,a,F10.2)') "RICC2: Get NAFs wall-time (min.) =",dtw/60.0_realk
 
 end subroutine get_ricc2_nafs
 
+
+
+
+!========================= PRIVATE ROUTINES ============================
+
+!> Purpose: Calculate NTOs from occupied and virtual one-particle density matrices
+!           and store them on disk
+! 
+!> Author:  Pablo Baudin
+!> Date:    November 2016
+subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
+
+   implicit none
+   integer, intent(in) :: iexc, no, nv, nb
+   real(realk), intent(in) :: denso(no,no), densv(nv,nv)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+
+   real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
+   real(realk), pointer :: To(:,:), Tv(:,:)
+   real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
+   character(40) :: filename
+   integer :: funit, i
+   real(realk) :: scale
+
+   ! solve eigenvalue problems
+   ! *************************
+   call mem_alloc(UoTMP,no,no)
+   call mem_alloc(ovalTMP,no)
+   call solve_eigenvalue_problem_unitoverlap(no,denso,ovalTMP,UoTMP)
+   ! Order such that largest eigenvalue comes first
+   ! AND scale them such that they add up to one
+   call mem_alloc(Uo,no,no)
+   call mem_alloc(oval,no)
+   scale = 1.0_realk / sum(ovalTMP)
+   do i=1,no
+      Uo(:,i) = UoTMP(:,no-i+1)
+      oval(i) = scale*ovalTMP(no-i+1)
+   end do
+   call mem_dealloc(UoTMP)
+   call mem_dealloc(ovalTMP)
+
+   call mem_alloc(UvTMP,nv,nv)
+   call mem_alloc(vvalTMP,nv)
+   call solve_eigenvalue_problem_unitoverlap(nv,densv,vvalTMP,UvTMP)
+   ! Order such that largest eigenvalue comes first
+   call mem_alloc(Uv,nv,nv)
+   call mem_alloc(vval,nv)
+   scale = 1.0_realk / sum(vvalTMP)
+   do i=1,nv
+      Uv(:,i) = UvTMP(:,nv-i+1)
+      vval(i) = scale*vvalTMP(nv-i+1)
+   end do
+   call mem_dealloc(UvTMP)
+   call mem_dealloc(vvalTMP)
+
+   ! get transformation matrices
+   call mem_alloc(To,nb,no)
+   call dec_simple_dgemm(nb,no,no,Co,Uo,To,'n','n')
+   call mem_dealloc(Uo)
+
+   call mem_alloc(Tv,nb,nv)
+   call dec_simple_dgemm(nb,nv,nv,Cv,Uv,Tv,'n','n')
+   call mem_dealloc(Uv)
+
+   ! store on disk
+   funit = -1
+   if(DECinfo%lofex%nto_CISDp) then
+      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
+   else
+      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
+   end if
+   call lsopen(funit,filename,'replace','unformatted')
+
+   write(funit) int(no,kind=long)
+   write(funit) int(nv,kind=long)
+   write(funit) int(nb,kind=long)
+   write(funit) oval
+   write(funit) vval
+   write(funit) To
+   write(funit) Tv
+
+   ! KKHACK remove this after proper testing!
+   do i=1,no
+      write(DECinfo%output,*) 'oval',i,oval(i)
+   end do
+   write(DECinfo%output,*) 'SUM oval',sum(oval)
+   do i=1,nv
+      write(DECinfo%output,*) 'vval',i,vval(i)
+   end do
+   write(DECinfo%output,*) 'SUM vval',sum(vval)
+
+   call lsclose(funit,'KEEP')
+
+   call mem_dealloc(To)
+   call mem_dealloc(Tv)
+   call mem_dealloc(oval)
+   call mem_dealloc(vval)
+
+end subroutine get_and_store_cc_ntos
+
+
+!> Purpose: Calculate natural auxiliary functions (NAFs) from wmat:
+!           wmat[P,Q] = sum_rs (P|rs) (rs|Q).
+!           The transformation matrix from standard aux functions to NAFs are stored on disk.
+! 
+!> Author:  Pablo Baudin
+!> Date:    Feb. 2017
 subroutine get_nafs_from_wmat(nx,wmat,VPQ)
 
    implicit none
@@ -3218,21 +3229,21 @@ subroutine get_nafs_from_wmat(nx,wmat,VPQ)
    call mem_dealloc(evaltmp)
    call mem_dealloc(evectmp)
 
-   write(DECinfo%output,*) 
-   write(DECinfo%output,*) "NAF eigenvalues larger than: ",DECinfo%NAFthreshold 
+   if (DECinfo%PL > 1) then
+      write(DECinfo%output,*) 
+      write(DECinfo%output,*) "NAF eigenvalues larger than: ",DECinfo%NAFthreshold 
+   end if
    nx_naf = 0
    do i=1,nx
       if (eigval(i) > DECinfo%NAFthreshold) then
          nx_naf = nx_naf + 1
-         write(DECinfo%output,*) "NAF eigval: ",nx_naf,eigval(i)
+         if (DECinfo%PL > 1) write(DECinfo%output,*) "NAF eigval: ",nx_naf,eigval(i)
       else
-         write(DECinfo%output,*) 
-         write(DECinfo%output,*) "Total  number of remaining NAFs :",nx_naf
-         write(DECinfo%output,*) "Total  number of auxilliary fun.:",nx
-         write(DECinfo%output,*) 
          exit
       end if
    end do
+   write(DECinfo%output,'(x,a,e10.2)') "RICC2: NAFs Threshold            :",DECinfo%NAFthreshold
+   write(DECinfo%output,'(x,a,i10)')   "RICC2: Number of remaining NAFs  :",nx_naf
 
 
    ! generate reduced transformation matrix
@@ -3255,6 +3266,10 @@ subroutine get_nafs_from_wmat(nx,wmat,VPQ)
 
 end subroutine get_nafs_from_wmat
 
+
+!> Purpose: Read transformation matrix from standard aux function to NAFs from disk
+!> Author:  Pablo Baudin
+!> Date:    Feb. 2017
 subroutine ricc2_get_NAF_from_disk(nx,nx_naf,NAF)
    implicit none
    integer, intent(in) :: nx
@@ -3286,6 +3301,7 @@ subroutine ricc2_get_NAF_from_disk(nx,nx_naf,NAF)
 
 end subroutine ricc2_get_NAF_from_disk
 
+
 !> \brief  Wrapper to three center integral routine for ricc2 integrals
 !> \author Pablo Baudin
 !> \date   Jul. 2016
@@ -3313,7 +3329,7 @@ subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo,r
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
    !> number of auxilliary function effectively used
-   integer, intent(out), optional :: nx_naf
+   integer, intent(out) :: nx_naf
    !> 3-center MO integrals not always needed
    real(realk), pointer, intent(inout), optional :: Boo(:,:,:)
    !> called for left or right transfo (relevant for Boo order)
@@ -3785,7 +3801,7 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
    !> number of auxilliary function effectively used
-   integer, intent(out), optional :: nx_naf
+   integer, intent(out) :: nx_naf
    !> 3-center MO integrals occ-occ
    real(realk), pointer, intent(inout), optional :: Boo(:,:,:)
    !> transformation matrix
@@ -5635,6 +5651,7 @@ end subroutine get_ricc2_doubles_batch_dim
 !           job = 8: generation of doubles from get_ricc2_eta_density_matrix (occupied loop)
 !           job = 9: generation of doubles from get_ricc2_eta_density_matrix (virtual loop)
 !           job =10: generation of integrals needed for CIS(Dp) NTOs 
+!           job =11: generation of natural auxiliary functions NAFs
 !
 !> Author:  Pablo Baudin
 !> Date:    Jul. 2016
@@ -5715,6 +5732,11 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED)
       w2size = max(nx*bdim*noRED,nx*bdim*nvRED)
       ! There is also a w3 of the same size as w2 so we multiply by 2
       imem = w1size + 2*w2size
+   case(11)
+      ! generation of natural auxiliary functions NAFs
+      w1size = max(nx*bdim*nb, nx*bdim*(no+nv))
+      w2size = max(nx*bdim*(no+nv), nx*(no+nv)*(no+nv))
+      imem = w1size + w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
@@ -5762,7 +5784,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
    real(realk), pointer :: w1(:), w2(:), t2(:), b2(:), trans(:)
 
    integer(kind=long) :: trsize, w1size, w2size
-   integer :: nx, i, a, pos
+   integer :: nx, i, a, pos, nx_naf
    integer :: bdim, nbat, bd, bsta, ibat
    logical :: fm
 
@@ -5779,7 +5801,7 @@ subroutine get_ricc2_xi_density_matrix(nb,no,nv,nm,dens,t1,b1,Co,Cv,xv,yo, &
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
 
    call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv%p%p,Bbar2,co%p%p,ybv,lsit)
    call mem_dealloc(xbo)
@@ -6047,7 +6069,7 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
    real(realk), pointer :: w1(:), w2(:), w3(:), r2(:), t2(:), tb2(:)
 
    integer(kind=long) :: w1size, w2size
-   integer :: nx, i, a, pos1, pos2, pos3
+   integer :: nx, i, a, pos1, pos2, pos3, nx_naf
    integer :: bdim, nbat, bd, bsta, ibat
 
    nx = lsit%input%molecule%nbastAUX
@@ -6064,9 +6086,9 @@ subroutine get_ricc2_eta_density_matrix(nb,no,nv,nm,dens,t1,tbar1,r1,Co,Cv,xv,yo
      
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx_naf)
      
-   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit)
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,yo%p%p,Bbar2_vo,xv%p%p,ybo,lsit,nx_naf)
    call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit)
    call mem_dealloc(xbo)
    call mem_dealloc(ybv)

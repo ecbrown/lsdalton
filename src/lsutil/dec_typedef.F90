@@ -529,9 +529,6 @@ module dec_typedef_module
      logical :: NAF
      !> Natural Auxiliary Functions Threshold
      real(realk) :: NAFthreshold
-     !> Calculate NAFs from MO integral (ia|bj) instead of AO integrals
-     ! (only used in RICC2 code)
-     logical :: MO_NAFs
      !> Hardcode the Group size used in RIMP(build_CalphaMO)
      integer :: RIMPSubGroupSize
      !> Use Tensor Framework to Construct Calpha
@@ -1743,7 +1740,7 @@ module dec_typedef_module
   ! see setup_lofex_data routine in lofex_tools.F90 for details
   ! about each element of the structure
   type lofex_item
-     integer :: nNTO_pairs
+     integer :: nnto
      integer :: nocc
      integer :: nvir
      integer :: nexc
@@ -1871,8 +1868,8 @@ CONTAINS
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-2_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
-    DECinfo%lofex%nto_thr = 1.0e-6_realk
     DECinfo%lofex%Fd_thr = 1.83747_realk
+    DECinfo%lofex%nto_thr = -1.0e-1_realk
     DECinfo%lofex%debug = .false.
     DECinfo%ricc2_minAObatch = .false.
 
@@ -2096,7 +2093,6 @@ CONTAINS
     DECinfo%FullAuxAtomicExtent      = .false.
     DECinfo%NAF                      = .false.
     DECinfo%NAFthreshold             = -1.0e0_realk
-    DECinfo%MO_NAFs                  = .false.
     DECinfo%RIMPSubGroupSize         = 0
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.
