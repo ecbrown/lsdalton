@@ -893,7 +893,9 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   use papi_module, only: mypapi_init, eventset
 #endif
   use gpu_device_handling
+#ifdef VAR_DEC
   use ccintegrals,only: init_riccsdintegrals
+#endif
   use infpar_module
   use lsmpi_typeParam,only: NullifyMPIbuffers
   implicit none
