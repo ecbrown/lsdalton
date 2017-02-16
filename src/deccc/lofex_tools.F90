@@ -2244,7 +2244,7 @@ end subroutine project_out_previous_states_full
 
 
 ! Generate reduced CCS-NTO/LMO orbital space to used CIS(D')-NTO genetation by:
-! 1. Define set of atomic orbitals for the "important" CCS-NTOs 
+! 1. Define set of atomic orbitals for the "important" CCS-NTOs (large NTO eigenvalues)
 ! 2. Occupied orbitals
 !    a) Localize the "unimportant" CCS-NTOs
 !    b) include localized occ orbitals based on their overlap with the AOs in (1) and Fock elements
@@ -2302,7 +2302,7 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   ! Init stuff
   occ_listCCS=.false.
   vir_listCCS=.false.
-  thres = 1.0_realk - DECinfo%lofex%nto_thr
+  thres = 1.0_realk - DECinfo%lofex%ccs_nto_thr
 
   ! Include occupied orbitals until CCS-NTO eigenvalues sum up to threshold
   thesum=0.0_realk

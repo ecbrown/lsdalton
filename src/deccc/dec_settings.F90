@@ -1126,6 +1126,8 @@ contains
            read(input,*) DECinfo%lofex%overlap_thr
        case('.NTO_THR')
            read(input,*) DECinfo%lofex%nto_thr
+       case('.CCS_NTO_THR')
+           read(input,*) DECinfo%lofex%ccs_nto_thr
        case('.FD_THR')
            read(input,*) DECinfo%lofex%Fd_thr
        case('.DEBUG')
@@ -2015,6 +2017,7 @@ contains
     write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
     write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
     write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
+    write(lupri,*) 'lofex%ccs_nto_thr',  DECinfo%lofex%ccs_nto_thr
     write(lupri,*) 'lofex%Fd_thr',  DECinfo%lofex%Fd_thr
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
     write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
