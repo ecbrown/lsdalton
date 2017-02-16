@@ -3059,7 +3059,6 @@ contains
      type(tensor),intent(inout)   :: integral
      type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
      type(lsitem), intent(inout) :: mylsitem
-     logical,intent(in) :: RI
      character, intent(inout)    :: MOSPEC(4)
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
