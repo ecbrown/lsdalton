@@ -2561,18 +2561,12 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
-  ! Init stuff and allocate
+  ! Init stuff
   nx = lsit%input%molecule%nbastAUX
   output = DECinfo%output
-  call mem_alloc(LoCAN,nb,no,"ricc2 LoCAN")
-  call mem_alloc(LvCAN,nb,nv,"ricc2 LvCAN")
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
-  call mem_alloc(CoCCS,nb,no)
-  call mem_alloc(CvCCS,nb,nv)
   call mem_alloc(R1CAN,nv,no)
-  call mem_alloc(eoccCAN,no,"ricc2 eoccCAN")
-  call mem_alloc(evirCAN,nv,"ricc2 evirCAN")
 
 
   ! Excitation energy
@@ -2589,11 +2583,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      end do
   end do
 
-  ! Calculate R1-transformed transformation matrices in canonical basis
-  ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
-  ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
-  call get_b1_transformation_matrices_right(nb,no,nv,R1CAN,CoCAN,CvCAN,LvCAN,LoCAN)
-
 
   ! Get CCS density matrices in canonical basis
   ! -------------------------------------------
@@ -2602,6 +2591,24 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call dec_simple_dgemm(nv,no,nv,R1tmp,R1CAN,densv,'n','t')
   ! CCS occupied density matrix in canonical basis
   call dec_simple_dgemm(no,nv,no,R1tmp,R1CAN,denso,'t','n')
+
+  if(DECinfo%InclFullMolecule) then
+     ! Just store CIS-NTOs to file - we are using all orbitals anyways 
+     ! so there is not reason to generate CIS(D')-NTOs
+     call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)     
+     call mem_dealloc(denso)
+     call mem_dealloc(densv)
+     call mem_dealloc(R1CAN)
+     nullify(R1tmp)
+     return
+  end if
+
+  ! Calculate R1-transformed transformation matrices in canonical basis
+  ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
+  ! Lo[alpha;i] <=   Cv[alpha;a] R1[a;i] 
+  call mem_alloc(LoCAN,nb,no,"ricc2 LoCAN")
+  call mem_alloc(LvCAN,nb,nv,"ricc2 LvCAN")
+  call get_b1_transformation_matrices_right(nb,no,nv,R1CAN,CoCAN,CvCAN,LvCAN,LoCAN)
   call mem_dealloc(R1CAN)
 
   ! Get eigenvalues and eigenvectors of CCS density matrices
@@ -2635,6 +2642,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      end do
   end do
 
+
   ! Simple way of enforcing CIS(D)-NTOs
   if(DECinfo%lofex%nto_CISD) then
      Uo=0.0_realk
@@ -2650,6 +2658,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   end if
 
   ! Transform occ and virt MOs to CCS-NTO basis
+  call mem_alloc(CoCCS,nb,no)
+  call mem_alloc(CvCCS,nb,nv)
   call dec_simple_dgemm(nb,no,no,CoCAN,Uo,CoCCS,'n','n')
   call dec_simple_dgemm(nb,nv,nv,CvCAN,Uv,CvCCS,'n','n')
   call mem_dealloc(Uo)
@@ -2729,6 +2739,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! ************************************************************
   call mem_alloc(eoccCCSr,noRED)
   call mem_alloc(evirCCSr,nvRED)
+  call mem_alloc(eoccCAN,no)
+  call mem_alloc(evirCAN,nv)
 
   ! Occupied
   ! --------

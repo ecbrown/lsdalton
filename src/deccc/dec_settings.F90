@@ -1499,7 +1499,7 @@ contains
           DECinfo%lofex%list = 8
        end if
 
-       if (DECinfo%lofex%nto_thr<0.0_realk) then
+       if (DECinfo%lofex%nto_thr<-10.0_realk) then
           !threshold not specify by user get default depending on input
           if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
              ! Threshold used for snoflex

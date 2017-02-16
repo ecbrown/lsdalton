@@ -1869,7 +1869,7 @@ CONTAINS
     DECinfo%lofex%proj_thres = 1.0e-2_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
     DECinfo%lofex%Fd_thr = 1.83747_realk
-    DECinfo%lofex%nto_thr = -1.0e-1_realk
+    DECinfo%lofex%nto_thr = -100.0_realk
     DECinfo%lofex%debug = .false.
     DECinfo%ricc2_minAObatch = .false.
 

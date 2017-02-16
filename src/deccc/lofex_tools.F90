@@ -1680,6 +1680,11 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
 
   end do jloop
 
+  if(DECinfo%InclFullMolecule) then
+     ! We include all orbitals
+     occ_list(nfco+1:nocc) = .true.
+     vir_list=.true.
+  end if
 
 end subroutine lofex_set_orbital_nto_eigenvalue
 
