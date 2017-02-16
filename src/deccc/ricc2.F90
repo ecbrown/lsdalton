@@ -2738,7 +2738,9 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   do ii = 1, no 
      eoccCAN(ii) = foo_tmp(ii,ii)
   enddo
+  call mem_dealloc(foo_tmp)
   ! CCS/LMO basis
+  call mem_alloc(foo_tmp,noRED,noRED)
   call dec_simple_basis_transform1(nb,noRED,CoCCS(:,1:noRED),fock,foo_tmp)
   do ii = 1, noRED
      eoccCCSr(ii) = foo_tmp(ii,ii)
@@ -2753,6 +2755,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   do aa = 1, nv 
      evirCAN(aa) = fvv_tmp(aa,aa)
   enddo
+  call mem_dealloc(fvv_tmp)
+  call mem_alloc(fvv_tmp,nvRED,nvRED)
   ! CCS/LMO basis
   call dec_simple_basis_transform1(nb,nvRED,CvCCS(:,1:nvRED),fock,fvv_tmp)
   do aa = 1, nvRED

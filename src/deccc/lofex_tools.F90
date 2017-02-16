@@ -2435,6 +2435,7 @@ LocalizeOcc2: if(nolmo>0) then
   call mem_alloc(orbital_extents,nb,nolmo)
   call lofex_orbital_extents(nolmo,nb,Shalf,Clmo,orbital_extents)
 
+
   ! Fock matrix block for localized occ orbitals
   call mem_alloc(f_tmp,nolmo,nolmo)
   call dec_simple_basis_transform1(nb,nolmo,Clmo,fock,f_tmp)
@@ -2460,9 +2461,12 @@ LocalizeOcc2: if(nolmo>0) then
         CoCCS(:,idx)= Clmo(:,i)
      end if
 
+
+
   end do
   ! Number of occupied orbitals in reduced space
   noRED = idx
+
 
   call mem_dealloc(f_tmp)
   call mem_dealloc(Clmo)
@@ -2547,6 +2551,7 @@ IncludeOPAOs: if(nv > nvCCS) then
   ! Include OPAOs if they have at least one atomic function in common with the
   ! atomic extent for the important CCS-NTOs AND the Fock matrix element is below threshold
   idx=nvCCS
+
   do i=1,nOPAO
 
      include_orb=.false.
@@ -2664,23 +2669,46 @@ subroutine generate_CCS_PAOs(no,nv,nb,nvCCS,S,CvCCS,CPAO)
   real(realk),intent(in) :: CvCCS(nb,nvCCS)
   ! Nonorthogonal and redundant PAOs
   real(realk),intent(inout) :: CPAO(nb,nb)
-  real(realk),pointer :: Docc(:,:), Dvir(:,:), CvCCS2(:,:),D(:,:),DS(:,:)
-  integer :: funit,nrow,ncol,i,j
+  real(realk),pointer :: Docc(:,:), Dvir(:,:), CvCCS2(:,:),D(:,:),DS(:,:),Ccan(:,:),Cocc(:,:),Cocc2(:,:)
+  integer :: funit,nrow,ncol,i,j,notot
+  character(40) :: filename
+  logical :: file_exists
 
 
-  ! Read (occupied) HF density matrix from file
-  ! -------------------------------------------
-  call mem_alloc(Docc,nb,nb)
+  ! Read canonical MO coefficients from file
+  ! ----------------------------------------
+  filename='cmo_orbitals.u'
+  inquire(file=filename,exist=file_exists)
+  if(.not. file_exists) then
+     call lsquit('generate_CCS_PAOs: Canonical MOs do not exist. Rerun with .CANONICAL keyword!',-1)
+  end if
+  call mem_alloc(Ccan,nb,nb)
   funit = -1
-  call lsopen(funit,'dens.restart','old','unformatted')
+  call lsopen(funit,filename,'old','unformatted')
   call read_64bit_to_int(funit,nrow)
   call read_64bit_to_int(funit,ncol)
   if (nrow==nb .and. ncol==nb ) then
-     read(funit) Docc
+     read(funit) Ccan
   else
-     call lsquit('generate_CCS_PAOs: Density matrix dimension mismatch!',-1)
+     call lsquit('generate_CCS_PAOs: CMO matrix dimension mismatch!',-1)
   end if
   call lsclose(funit,'KEEP')
+
+  ! Occupied orbitals (core+valence)
+  notot = nb-nv
+  call mem_alloc(Cocc,nb,notot)
+  call mem_alloc(Cocc2,nb,notot)
+  do i=1,notot
+     Cocc(:,i) = Ccan(:,i)
+     Cocc2(:,i) = Ccan(:,i)
+  end do
+  call mem_dealloc(Ccan)
+
+  ! Occupied density matrix
+  call mem_alloc(Docc,nb,nb)
+  call dec_simple_dgemm(nb,notot,nb,Cocc,Cocc2,Docc,'n','t')
+  call mem_dealloc(Cocc)
+  call mem_dealloc(Cocc2)
 
 
   ! Construct virtual density matrix for the important virtual CCS-NTOs
