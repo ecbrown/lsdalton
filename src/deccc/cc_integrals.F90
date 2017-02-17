@@ -68,8 +68,8 @@ module ccintegrals
        & copy_block_from_full_matrix, get_mo_riintegral_par, &
        & getL, getL_simple_from_gmo_memory,get_t1_free_gmo,&
        & getL_simple_from_gmo_file, get_gmo_simple,&
-       & get_oopq, get_exchange_as_oopq, get_work_array_size,&
-       & init_riccsdintegrals
+       & get_oopq, get_exchange_as_oopq, get_work_array_size!,&
+!       & init_riccsdintegrals
 
   !FIXME it should be possible to reuse fitting coef. But due to T1 transform
   !      we would need more than just OO,VO,VV,(OV) but which? 
@@ -77,14 +77,14 @@ module ccintegrals
 !  logical :: TensorCalphaVOalloc,TensorCalphaOYalloc,TensorCalphaXValloc,TensorCalphaXYalloc
 !  logical :: SaveRICCSDFittingCoefs
 contains
-  subroutine init_riccsdintegrals()
-    implicit none
+!  subroutine init_riccsdintegrals()
+!    implicit none
 !    TensorCalphaVOalloc=.FALSE.
 !    TensorCalphaOYalloc=.FALSE.
 !    TensorCalphaXValloc=.FALSE.
 !    TensorCalphaXYalloc=.FALSE.
 !    SaveRICCSDFittingCoefs = .FALSE.
-  end subroutine init_riccsdintegrals
+!  end subroutine init_riccsdintegrals
 !
 !  subroutine save_RICCSD_FittingCoefs()
 !    implicit none    
