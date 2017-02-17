@@ -669,11 +669,11 @@ Implicit Real(realk) (A-H,O-Z)
 !        Implicit Real(realk) (A-H,O-Z)
         Integer :: lupri,MXRCRD
         TYPE(opt_setting) :: optinfo
-        Real(realk) GRDOLD(MXRCRD)
-        PARAMETER (IPRMIN = 1, IPRMED = 3, IPRMAX = 5, IPRDBG = 12)
-        Real(realk) GAMMAA(MXRCRD), HESOLD(MXRCRD,MXRCRD) 
+        Real(realk) :: GRDOLD(MXRCRD)
+        integer :: NCOOR,i
+        integer,PARAMETER :: IPRMIN = 1, IPRMED = 3, IPRMAX = 5, IPRDBG = 12
+        Real(realk) :: GAMMAA(MXRCRD), HESOLD(MXRCRD,MXRCRD) 
         CHARACTER UPDTXT*6, OUTTXT*18
-        integer :: NCOOR,iprmin,iprmed,iprmax,iprdbg,i
       !
       NCOOR = optinfo%ICartCoord
       IF (optinfo%RedInt .OR. optinfo%DelInt) NCOOR = optinfo%NIntCoord
