@@ -657,22 +657,24 @@ Implicit Real(realk) (A-H,O-Z)
       END
 
 !  /* Deck upoutp */
-      SUBROUTINE LS_UPOUTP(MXRCRD,GRDOLD,GAMMA,HESOLD,UPDTXT,lupri,optinfo)
-use ls_util 
-use precision
-use optimization_input
-use files
-!
-!     Some common output for the updating subroutines.
-!
-Implicit Real(realk) (A-H,O-Z)
-      Integer :: lupri
-      TYPE(opt_setting) :: optinfo
-      Real(realk) GRDOLD(MXRCRD)
-      PARAMETER (IPRMIN = 1, IPRMED = 3, IPRMAX = 5, IPRDBG = 12)
-      Real(realk) GAMMA(MXRCRD), HESOLD(MXRCRD,MXRCRD) 
-      CHARACTER UPDTXT*6, OUTTXT*18
-!
+      SUBROUTINE LS_UPOUTP(MXRCRD,GRDOLD,GAMMAA,HESOLD,UPDTXT,lupri,optinfo)
+        use ls_util 
+        use precision
+        use optimization_input
+        use files
+        !
+        !     Some common output for the updating subroutines.
+        !
+        implicit none
+!        Implicit Real(realk) (A-H,O-Z)
+        Integer :: lupri,MXRCRD
+        TYPE(opt_setting) :: optinfo
+        Real(realk) GRDOLD(MXRCRD)
+        PARAMETER (IPRMIN = 1, IPRMED = 3, IPRMAX = 5, IPRDBG = 12)
+        Real(realk) GAMMAA(MXRCRD), HESOLD(MXRCRD,MXRCRD) 
+        CHARACTER UPDTXT*6, OUTTXT*18
+        integer :: NCOOR,iprmin,iprmed,iprmax,iprdbg,i
+      !
       NCOOR = optinfo%ICartCoord
       IF (optinfo%RedInt .OR. optinfo%DelInt) NCOOR = optinfo%NIntCoord
       OUTTXT = 'Output from ' // UPDTXT
@@ -701,18 +703,21 @@ Implicit Real(realk) (A-H,O-Z)
 !     The gradient difference (gamma) is calculated. The Cartesian
 !     vector has to be scaled, to make it "compatible" with the step
 !     vector and the Hessian.
-!
-      call ls_DZERO(GAMMA,MXRCRD)
-      DO 20 I = 1, NCOOR
-         IF (optinfo%RedInt .OR. optinfo%DelInt) THEN
-            GAMMA(I) = optinfo%GRDINT(I) - GRDOLD(I)
-         ELSE
-            GAMMA(I) = (optinfo%GradMol(I) - GRDOLD(I))
-         END IF
- 20   CONTINUE
+      call ls_DZERO(GAMMAA,MXRCRD)
+         
+      IF (optinfo%RedInt .OR. optinfo%DelInt) THEN
+         DO I = 1, NCOOR
+            GAMMAA(I) = optinfo%GRDINT(I) - GRDOLD(I)
+         ENDDO
+      ELSE
+         DO I = 1, NCOOR
+            GAMMAA(I) = optinfo%GradMol(I) - GRDOLD(I)
+         ENDDO
+      END IF
+
       IF (optinfo%IPrint .GE. IPRMED) THEN
          call lsheader(lupri,'Scaled gradient difference')
-         call ls_output(GAMMA,1,1,1,NCOOR,1,MXRCRD,1,LUPRI)
+         call ls_output(GAMMAA,1,1,1,NCOOR,1,MXRCRD,1,LUPRI)
       END IF
       RETURN
       END
