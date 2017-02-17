@@ -2551,13 +2551,11 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCSr(:,:),R1can(:,:)
   real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
        & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:),CmCCSr(:,:),S(:,:)
-  real(realk), pointer :: vir_int(:), occ_int(:), R2vir(:), R2occ(:),densv_tmp(:,:),denso_tmp(:,:)
-  integer :: P,output,aa,ii,nx,nmRED
-  real(realk), external :: ddot
-  integer :: pos1, i,j,k,a,b,c,noRED,nvRED,nMIN,idx
+  real(realk),pointer :: w1(:),w2(:)
+  integer :: output,aa,ii,nx,nmRED,bd,bdim,nbat,job,bsta
+  integer(kind=long) :: wdim
+  integer :: pos1, i,j,a,noRED,nvRED,ibat,abat
   real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale
-  character(80) :: tlabel
-
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
@@ -2618,7 +2616,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_alloc(Uv,nv,nv)
   call mem_alloc(eivalv,nv)
   call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
-  
+
 
   ! Scale density matrix eigenvalues so they add up to one 
   ! ------------------------------------------------------
@@ -2669,7 +2667,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! **********************************************************
   ! AO overlap
   call mem_alloc(S,nb,nb)
-  call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
+  call II_get_mixed_overlap_full(output,output,lsit%SETTING,&
        & S,nb,nb,AORdefault,AORdefault)
   if(.not. DECinfo%lofex%nto_CISD) then
      call generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
@@ -2677,9 +2675,9 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      ! --> the first noRED/nvRED columns of CoCCS/CvCCS now contains 
      !     the MO coefficients for the reduced set of occ/virt orbitals in the CCS/LMO basis
   end if
-  write(DECinfo%output,'(1X,a,2i10)') 'LOFEX NTO generation: occ/vir ', noRED,nvRED
+  write(output,'(1X,a,2i10)') 'LOFEX NTO generation: occ/vir ', noRED,nvRED
   do i=no,1,-1
-     write(DECinfo%output,'(1X,a,2i8,F18.8)') 'CCS eival: ',ix,no-i+1,eivalo(i)
+     write(output,'(1X,a,2i8,F18.8)') 'CCS eival: ',ix,no-i+1,eivalo(i)
   end do
 
   call mem_dealloc(eivalo)
@@ -2796,77 +2794,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   write(output,'(x,a,F15.5)') "LOFEX: CIS(Dp)-NTO integrals (min.) =",dtw/60.0_realk
 
 
-  ! **************************************************************************
-  !            Add doubles contribution to virt-virt density matrix
-  ! **************************************************************************
-  ! Virtual indices in full canonical basis, 
-  ! occupied indices in reduced CCS-NTO basis.
-
-  call mem_TurnONThread_Memory()
-  !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,c,P,vir_int,R2vir,densv_tmp) &
-  !$OMP SHARED(nx,nv,noRED,nvRED,densv,LfCr,CfLr,CfCr,evirCAN,eoccCCSr,omega)
-  call init_threadmemvar()
-  call mem_alloc(vir_int,nv)
-  call mem_alloc(R2vir,nv)
-  call mem_alloc(densv_tmp,nv,nv)
-  densv_tmp=0.0_realk
-  !$OMP DO 
-  do i=1,noRED
-     do j=1,noRED
-        do c=1,nv
-
-           ! Generate doubles vector R_ij^ac for all "a" and fixed (i,j,c)
-           ! -------------------------------------------------------------
-           do a=1,nv
-
-              ! Calculate barred integral ( a i | c j) for all "a" and the given (i,j,c)
-              ! (a i | c j) = (-a i | c j) + (a -i | c j) + (a i | -c j) + ( a i | c -j)
-              vir_int(a) = 0.0_realk
-              do P=1,nx
-                 vir_int(a) = vir_int(a) + LfCr(P,a,i)*CfCr(P,c,j) &
-                      & + CfLr(P,a,i)*CfCr(P,c,j) &
-                      & + CfCr(P,a,i)*LfCr(P,c,j) &
-                      & + CfCr(P,a,i)*CfLr(P,c,j) 
-              end do
-
-              ! Get approximate doubles excitation vector R_ij^ac by dividing by 
-              ! Fock elements and exc. energy
-              R2vir(a)=vir_int(a) / (eoccCCSr(i)-evirCAN(a)+eoccCCSr(j)-evirCAN(c)+omega)
-           end do
-
-           ! Doubles contribution to virtual density matrix (in canonical basis)
-           do b=1,nv
-              do a=1,nv
-                 densv_tmp(a,b) = densv_tmp(a,b) + 0.5_realk * R2vir(a)*R2vir(b)
-              end do
-           end do
-
-        end do
-     end do
-  end do
-  !$OMP END DO
-
-  ! Update virtual density matrix
-  !$OMP CRITICAL
-  do b=1,nv
-     do a=1,nv
-        densv(a,b) = densv(a,b) + densv_tmp(a,b)
-     end do
-  end do
-  !$OMP END CRITICAL
-
-  call mem_dealloc(vir_int)
-  call mem_dealloc(R2vir)
-  call mem_dealloc(densv_tmp)
-  call collect_thread_memory()
-  !$OMP END PARALLEL
-  call mem_TurnOffThread_Memory()
-
-
-  call time_start_phase(PHASE_WORK,twall=tw4)
-  dtw = tw4-tw3
-  write(output,'(x,a,F15.5)') "LOFEX: CIS(Dp)-NTO virvir (min.) =",dtw/60.0_realk
-
 
   ! **************************************************************************
   !              Add doubles contribution to occ-occ density matrix
@@ -2874,69 +2801,92 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! Occupied indices in full canonical basis, 
   ! virtual indices in reduced CCS-NTO basis.
 
-  call mem_TurnONThread_Memory()
-  !$OMP PARALLEL DEFAULT(NONE) PRIVATE(a,b,i,j,k,P,occ_int,R2occ,denso_tmp) &
-  !$OMP SHARED(nx,no,noRED,nvRED,denso,LrCf,CrLf,CrCf,eoccCAN,evirCCSr,omega)
-  call init_threadmemvar()
-  call mem_alloc(occ_int,no)
-  call mem_alloc(R2occ,no)
-  call mem_alloc(denso_tmp,no,no)
-  denso_tmp=0.0_realk
-  !$OMP DO
-  do k=1,no
-     do b=1,nvRED
-        do a=1,nvRED
 
-           ! Generate doubles vector R_ik^ab for all "i" and fixed (a,b,k)
-           ! -------------------------------------------------------------
-           do i=1,no
+  bdim=1  ! Batch over occupied index, each batch is just of dimension 1 for now
+  nbat=(no-1)/bdim + 1 ! number of batches
+  bd = bdim ! batch dimension
+  bsta = 1  ! starting index in full space
+  job=8 ! Calculate excitation vector and store in w1
 
-              ! Calculate barred integral ( a i | b k) for all "i" and the given (a,b,k)
-              ! (a i | b k) = (-a i | b k) + (a -i | b k) + (a i | -b k) + (a i | b -k)
-              occ_int(i) = 0.0_realk
-              do P=1,nx
-                 occ_int(i) = occ_int(i) + LrCf(P,a,i)*CrCf(P,b,k) &
-                      & + CrLf(P,a,i)*CrCf(P,b,k) &
-                      & + CrCf(P,a,i)*LrCf(P,b,k) &
-                      & + CrCf(P,a,i)*CrLf(P,b,k)
-              end do
+  wdim=int(nvRED,kind=long)*int(nvRED,kind=long)*int(no,kind=long)*int(bdim,kind=long)
+  call mem_alloc(w1,wdim)
+  nullify(w2)  ! dummy input
 
-              ! Get approximate doubles excitation vector R_ik^ab by dividing by 
-              ! Fock elements and exc. energy
-              R2occ(i)=occ_int(i) / (eoccCAN(i) -evirCCSr(a) +eoccCAN(k) -evirCCSr(b)+omega)
-           end do
 
-           ! Doubles contribution to occupied density matrix (in canonical basis)
-           do j=1,no
-              do i=1,no
-                 denso_tmp(i,j) = denso_tmp(i,j) + 0.5_realk * R2occ(i)*R2occ(j)
-              end do
-           end do
+  i_batch: do ibat=1,nbat  ! Batch over occupied index
 
-        end do
-     end do
-  end do
-  !$OMP END DO
+     if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
 
-  ! Update occupied density matrix
-  !$OMP CRITICAL
-  do j=1,no
-     do i=1,no
-        denso(i,j) = denso(i,j) + denso_tmp(i,j)
-     end do
-  end do
-  !$OMP END CRITICAL    
+     ! Calculate doubles excitation vector R(a,ibat,b,j) (=w1) where ibat is batched
+     call get_batched_doubles_vectors(nx,nb,no,nvRED,bd,bsta,eoccCAN,evirCCSr,job,w1,w2, &
+          & excit=omega,Bvo=CrCf,Bbar1_vo=LrCf,Bbar2_vo=CrLf,twocme=.false.)
 
-  call mem_dealloc(occ_int)
-  call mem_dealloc(R2occ)
-  call mem_dealloc(denso_tmp)
-  call collect_thread_memory()
-  !$OMP END PARALLEL
-  call mem_TurnOffThread_Memory()
+     ! Update: denso(j,k) += 0.5_realk * sum_{a,b,ibat} R(a,ibat,b,j) R(a,ibat,b,k)
+     call dgemm('t','n',no,no,nvRED*nvRED*bd,0.5_realk,w1,nvRED*nvRED*bd,w1,nvRED*nvRED*bd,&
+          & 1.0_realk,denso,no)
+
+     bsta = bsta + bd ! starting batch index for next step
+
+  end do i_batch
+  call mem_dealloc(w1)
+  call mem_dealloc(CrCf)
+  call mem_dealloc(LrCf)
+  call mem_dealloc(CrLf)
+
+
+  call time_start_phase(PHASE_WORK,twall=tw4)
+  dtw = tw4-tw3
+  write(output,'(x,a,F15.5)') "LOFEX: CIS(Dp)-NTO occocc (min.) =",dtw/60.0_realk
+
+
+
+
+  ! **************************************************************************
+  !            Add doubles contribution to virt-virt density matrix
+  ! **************************************************************************
+  ! Virtual indices in full canonical basis, 
+  ! occupied indices in reduced CCS-NTO basis.
+
+
+  bdim=1  ! Batch over virtual index, each batch is just of dimension 1 for now
+  nbat=(nv-1)/bdim + 1 ! number of batches
+  bd = bdim ! batch dimension
+  bsta = 1  ! starting index in full space
+  job=8 ! Calculate excitation vector and store in w1
+
+  ! Dimension of working array
+  wdim=int(noRED,kind=long)*int(noRED,kind=long)*int(nv,kind=long)*int(bdim,kind=long)
+  call mem_alloc(w1,wdim)
+  call mem_alloc(w2,wdim)
+
+  a_batch: do abat=1,nbat  ! Batch over virtual index
+
+     if (abat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
+
+     ! Calculate doubles excitation vector R(i,abat,b,j) (=w1) where ibat is batched
+     call get_batched_vir_doubles_vectors(nx,nb,noRED,nv,bd,bsta,eoccCCSr,evirCAN,job,w1,w2, &
+          & excit=omega,Bvo=CfCr,Bbar1_vo=LfCr,Bbar2_vo=CfLr,twocme=.false.)
+
+     ! Reorder: R(i,abat,b,j) --> R(i,abat,j,b)   (w1 --> w2)
+     call array_reorder_3d(1.0_realk,w1,noRED*bd,nv,noRED,[1,3,2],0.0_realk,w2)
+
+     ! Update: densv(b,c) += 0.5_realk * sum_{i,abat,j} R(i,abat,j,b) R(i,abat,j,c)
+     call dgemm('t','n',nv,nv,noRED*noRED*bd,0.5_realk,w2,noRED*noRED*bd,w2,noRED*noRED*bd,&
+          & 1.0_realk,densv,nv)
+
+     bsta = bsta + bd ! starting batch index for next step
+
+  end do a_batch
+
+  call mem_dealloc(w1)
+  call mem_dealloc(w2)
+  call mem_dealloc(LfCr)
+  call mem_dealloc(CfLr)
+  call mem_dealloc(CfCr)
 
   call time_start_phase(PHASE_WORK,twall=tw5)
   dtw = tw5-tw4
-  write(output,'(x,a,F15.5)') "LOFEX: CIS(Dp)-NTO occocc (min.) =",dtw/60.0_realk
+  write(output,'(x,a,F15.5)') "LOFEX: CIS(Dp)-NTO virvir (min.) =",dtw/60.0_realk
 
 
   ! get and store NTOs to disk
@@ -2944,14 +2894,9 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)
 
 
+
   ! free everything
   ! ---------------
-  call mem_dealloc(LfCr)
-  call mem_dealloc(CfLr)
-  call mem_dealloc(CfCr)
-  call mem_dealloc(LrCf)
-  call mem_dealloc(CrLf)
-  call mem_dealloc(CrCf)
   call mem_dealloc(eoccCCSr)
   call mem_dealloc(evirCCSr)
   call mem_dealloc(denso)
@@ -2961,7 +2906,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
 
   call time_start_phase(PHASE_WORK,twall=tw6)
   dtw = tw6-tw1
-  write(output,'(x,a,F15.5)') "LOFEX: CIS(Dp)-NTO wall-time (min.) =",dtw/60.0_realk
+  write(output,'(x,a,F15.5)') "LOFEX: CIS(Dp)-NTO total (min.) =",dtw/60.0_realk
 
 end subroutine riCISDp_nto_onestate
 
@@ -4800,9 +4745,9 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    real(realk), intent(in) :: eocc(no), evir(nv)
    !> Job ID, which type of doubles to compute
    integer, intent(in) :: job
-   !> working array for integrals
+   !> working array for integrals  (or doubles amplitudes for job=8)
    real(realk), intent(inout) :: w1(:) 
-   !> working array, return doubles amplitudes
+   !> working array, return doubles amplitudes  (not used for job=8)
    real(realk), intent(inout) :: w2(:)
 
    !> correlation energy
@@ -4854,7 +4799,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
       ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
 
-   case(4)
+   case(4,8)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
       ! w1[a,I;b,j]
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar1_vo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
@@ -4934,8 +4879,8 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    if (present(twocme)) do_twocme = twocme
 
 
-   ! Get doubles amplitudes or excitation vector (in w2)
-   ! ---------------------------------------------------
+   ! Get doubles amplitudes or excitation vector (in w2 OR in w1 if job=8)
+   ! ---------------------------------------------------------------------
    !
    ! w2[a,I,b,j] <= (2 w1[a,I,b,j] - w1[a,j,b,I])/(eo[I] - ev[a] + eo[j] - ev[b] + (exc))
    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,pos2,extra) &
@@ -4954,7 +4899,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
                pos1 = i + bsta - 1
 
                select case(job)
-               case(1,2,3,4)
+               case(1,2,3,4,8)
                   ii = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
                   jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
 
@@ -4976,10 +4921,14 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
 
                ! Main doubles vector
                ! -------------------
-               if (do_twocme) then
-                  w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
+               if(job==8) then
+                  w1(kk) = w1(kk)/div
                else
-                  w2(kk) = (w1(ii) + extra)/div
+                  if (do_twocme) then
+                     w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
+                  else
+                     w2(kk) = (w1(ii) + extra)/div
+                  end if
                end if
 
 
@@ -5023,9 +4972,9 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
    real(realk), intent(in) :: eocc(no), evir(nv)
    !> Job ID, which type of doubles to compute
    integer, intent(in) :: job
-   !> working array for integrals
+   !> working array for integrals    (or doubles amplitudes for job=8)  
    real(realk), intent(inout) :: w1(:) 
-   !> working array, return doubles amplitudes
+   !> working array, return doubles amplitudes    (not used for job=8)
    real(realk), intent(inout) :: w2(:)
 
    !> correlation energy
@@ -5075,7 +5024,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
       call dgemm('t','n',bd*no,nv*no,nx,1.0_realk,w2,nx,Bvo,nx,0.0_realk,w1,bd*no)
       nullify(temp)
 
-   case(4)
+   case(4,8)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
       ! w1[i,A;b,j]
       temp => Bbar1_vo(:,bsta:bsta+bd-1,:)
@@ -5135,8 +5084,8 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
    if (present(twocme)) do_twocme = twocme
 
 
-   ! Get doubles amplitudes or excitation vector (in w2)
-   ! ---------------------------------------------------
+   ! Get doubles amplitudes or excitation vector (in w2 OR in w1 if job=8)  
+   ! ---------------------------------------------------------------------
    !
    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,pos2,extra) &
    !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1) &
@@ -5154,7 +5103,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
                pos1 = a + bsta - 1
 
                select case(job)
-               case(1,2,3,4)
+               case(1,2,3,4,8)
                   ii = i + (a-1)*no + (b-1)*no*bd + (j-1)*no*bd*nv
                   jj = j + (a-1)*no + (b-1)*no*bd + (i-1)*no*bd*nv
 
@@ -5176,10 +5125,14 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
 
                ! Main doubles vector
                ! -------------------
-               if (do_twocme) then
-                  w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
+               if(job==8) then
+                  w1(kk) = w1(kk)/div
                else
-                  w2(kk) = (w1(ii) + extra)/div
+                  if (do_twocme) then
+                     w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
+                  else
+                     w2(kk) = (w1(ii) + extra)/div
+                  end if
                end if
 
 
