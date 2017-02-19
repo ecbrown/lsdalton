@@ -1,6 +1,7 @@
 bname=$(basename "$0")
 bname=${bname/.bash/}"_$CI_BUILD_REF_NAME"
 ##########
+echo " Running GitlabCI-i64/herc-gcc48-b64-modc-mpich.bash"
 source /opt/mpich-3.1.4-gnu-4.8/source.bash
 export DALTON_NUM_MPI_PROCS=3
 export OMP_NUM_THREADS=2
@@ -22,6 +23,5 @@ fi
 #
 cd $bname
 #
-#ctest -D Nightly --track GitLabCI -L ContinuousIntegration
-ctest -D Nightly --track GitLabCI 
+ctest -D Nightly --track GitLabCI -L ContinuousIntegration
 exit $?
