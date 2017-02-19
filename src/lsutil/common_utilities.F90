@@ -602,8 +602,78 @@ end subroutine ls_dcopy
            int(i) = 0
         enddo
      endif
-  end subroutine ls_izero
+   end subroutine ls_izero
 
+   subroutine ls_vecmul(a,b,nb1,nb2,transb,alpha,beta,c,n,m)
+     implicit none
+     integer,intent(in) :: nb1,nb2,n,m
+     real(8), intent(in)  :: a(nb1)
+     real(8), intent(IN)  :: b(nb1,nb2)
+     character, intent(in)    :: transb
+     REAL(8), INTENT(IN)  :: alpha, beta
+     real(8),intent(inout):: c(n,m)  
+     INTEGER                  :: i,j
+     
+     if (ABS(beta).LT.1.0E-15_8)then
+        !BETA = 0 
+        if (transb == 'n' .or. transb == 'N') then
+           !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(C,A,B,n,m,alpha)
+           do j=1,m
+              do i=1,n
+                 C(i,j) = alpha*a(i)*b(i,j)
+              enddo
+           enddo
+           !$OMP END PARALLEL DO
+        else
+           !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(C,A,B,n,m,alpha)
+           do j=1,m
+              do i=1,n
+                 C(i,j) = alpha*b(j,i)*a(i)
+              enddo
+           enddo
+           !$OMP END PARALLEL DO
+        endif
+     elseif (ABS(beta-1.0E0_8).GT.1.0E-15_8) then
+        !BETA not zero and not 1  
+        if (transb == 'n' .or. transb == 'N') then
+           !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(C,A,B,n,m,alpha,beta)
+           do j=1,m
+              do i=1,n
+                 C(i,j) = beta*C(i,j) + alpha*a(i)*b(i,j)
+              enddo
+           enddo
+           !$OMP END PARALLEL DO
+        else
+           !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(C,A,B,n,m,alpha,beta)
+           do j=1,m
+              do i=1,n
+                 C(i,j) = beta*C(i,j) + alpha*b(j,i)*a(i)
+              enddo
+           enddo
+           !$OMP END PARALLEL DO
+        endif
+     else
+        !BETA=1
+        if (transb == 'n' .or. transb == 'N') then
+           !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(C,A,B,n,m,alpha)
+           do j=1,m
+              do i=1,n
+                 C(i,j) = C(i,j) + alpha*a(i)*b(i,j)
+              enddo
+           enddo
+           !$OMP END PARALLEL DO
+        else
+           !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,J) SHARED(C,A,B,n,m,alpha)
+           do j=1,m
+              do i=1,n
+                 C(i,j) = C(i,j) + alpha*b(j,i)*a(i)
+              enddo
+           enddo
+           !$OMP END PARALLEL DO
+        endif
+     endif
+
+   end subroutine ls_vecmul
   !> \brief End program with a text message
   !> \author T. Helgaker. F90'fied by S. Host
   !> \date 1984

@@ -142,6 +142,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   Real(realk),pointer   ::      geomHessian(:,:)
   type(matrix) :: tempm1,tempm2
   character(len=30) :: filename
+  logical :: gcbasis2
 
   type(LowAccuracyStartType)  :: LAStype
   real(realk) :: ts_pcm, te_pcm
@@ -764,37 +765,61 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   OnlyLoc:  if (config%davidOrbLoc%OnlyLocalize) then
            CALL Print_Memory_info(lupri,'before LOCALIZING ORBITALS L3')
            ! read orbitals
+           gcbasis2 = .FALSE.
            lun = -1
            call mat_init(CMO,nbast,nbast)
            if (config%davidOrbLoc%orbloc_restart) then
-               WRITE(ls%lupri,'(a)') ' %LOC% Reading from "localized_orbitals.restart"'
-               CALL LSOPEN(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
+              WRITE(ls%lupri,'(a)') ' %LOC% Reading from "localized_orbitals.restart"'
+              IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+                 filename = ' '
+                 filename = 'localized_orbitals.restart'
+                 call mat_scalapack_read_single_mat_from_disk(CMO,filename,gcbasis2)
+              ELSE
+                 CALL LSOPEN(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
+                 call mat_read_from_disk(LUN,cmo,OnMaster)
+                 call LSclose(LUN,'KEEP')
+              ENDIF
            else
-               WRITE(ls%lupri,'(a)') ' %LOC% Reading from "orbitals_in.u"'
-               CALL LSOPEN(lun,'orbitals_in.u','unknown','UNFORMATTED')
+              WRITE(ls%lupri,'(a)') ' %LOC% Reading from "orbitals_in.u"'
+              IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
+                 filename = ' '
+                 filename = 'orbitals_in.u'
+                 call mat_scalapack_read_single_mat_from_disk(CMO,filename,gcbasis2)
+              ELSE            
+                 CALL LSOPEN(lun,'orbitals_in.u','unknown','UNFORMATTED')
+                 call mat_read_from_disk(LUN,cmo,OnMaster)
+                 call LSclose(LUN,'KEEP')
+              ENDIF
            endif
-           call mat_read_from_disk(LUN,cmo,OnMaster)
-           call LSclose(LUN,'KEEP')
+           
            if (config%decomp%cfg_mlo) then
               write(ls%lupri,*)
               call optimloc(Cmo,config%decomp%nocc,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
            else
                call lsquit('No localization type was requested',ls%lupri)
            end if
+
            ! write localized orbitals
            IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
               filename = ' '
               filename = 'localized_orbitals.u'
               call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
+              filename = ' '
+              filename = 'localized_orbitals.restart'
+              call mat_scalapack_write_single_mat_to_disk(Cmo,filename)
            ELSE
               lun = -1
               CALL LSOPEN(lun,'localized_orbitals.u','unknown','UNFORMATTED')
               call mat_write_to_disk(lun,Cmo,OnMaster)
+              call LSclose(LUN,'KEEP')
+              lun = -1
+              CALL LSOPEN(lun,'localized_orbitals.restart','unknown','UNFORMATTED')
+              call mat_write_to_disk(lun,Cmo,OnMaster)
+              call LSclose(LUN,'KEEP')
            ENDIF
            write(ls%lupri,'(a)') '  %LOC%'
            write(ls%lupri,'(a)') '  %LOC% Localized orbitals written to localized_orbitals.u'
            write(ls%lupri,'(a)') '  %LOC%'
-           call LSclose(LUN,'KEEP')
            call mat_free(cmo)
            CALL Print_Memory_info(lupri,'after LOCALIZING ORBITALS L3')
   end if OnlyLoc

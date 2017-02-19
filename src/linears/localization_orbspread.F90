@@ -346,20 +346,19 @@ contains
     type(Matrix), target  ::  X, P, G
     integer ::  i,imx,idamax,iter_number
     real(realk) :: nrmG, oVal,old_oVal
-    real(realk) :: nrm_thresh,stepsize
+    real(realk) :: nrm_thresh,stepsize,TS,TE,TS3,TE3
     real(realk),pointer :: max_orbspreads(:),old_nrmG(:)  
     real(realk),pointer :: tmp(:)
     integer :: lun, counter,nbas,counter2
     logical :: onmaster,DoMPIIO
     character(len=30) :: filename
-
 #ifdef VAR_MPI
     DoMPIIO = infpar%ScalapackMPIIO
 #else
     DoMPIIO = .FALSE.
 #endif
 
-    !initializations 
+    !initializations
     OnMaster=.true.
     nbas=CMOall%nrow
     counter=0
@@ -495,7 +494,7 @@ contains
        !new gradient
        call orbspread_gradx(G,norb,CFG%orbspread_inp)
        call orbspread_precond_matrix2(CFG%orbspread_inp,P,norb)
-    
+
        !make restart file
        counter = counter + 1
        if (counter == CFG%orbital_save_interval) then
@@ -514,8 +513,6 @@ contains
           counter = 0
           write(CFG%lupri,'(4X,a)') '  %LOC% temporary orbitals written to localized_orbitals.restart'
        endif
-
-
     enddo
     if (iter_number==CFG%max_macroit) then
        write(CFG%lupri,'(4X,a)') '  %LOC% '

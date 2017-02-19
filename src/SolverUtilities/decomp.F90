@@ -18,11 +18,17 @@ public :: orbspread_data,  DecompItem, decomp_set_default_config, &
      & x_from_oao_basis, get_oao_transformed_matrices, project_oao_basis,&
      & TestLinearDependenciesOfBasis
 
+type orbspdarray
+   real(realk),pointer :: p(:)
+end type orbspdarray
+
 type orbspread_data
  integer :: norb
  integer :: m
  real(realk), pointer :: spread2(:)
  type(Matrix) :: R(3)
+ type(orbspdarray) :: diagR(3)
+ real(realk),pointer :: tmpR(:)
  type(Matrix) :: Q
  type(Matrix) :: S
  type(Matrix), pointer :: G

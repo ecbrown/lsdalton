@@ -4,12 +4,13 @@ use matrix_module
 use matrix_operations
 use davidson_settings
 use typedef
+use lstiming
 use decompMod
 use arhDensity
 use kurtosis
 use direct_dens_util
 use memory_handling
-use orbspread_hess_prec_mod,only: orbspread_hesslin, orbspread_precond
+use orbspread_hess_prec_mod!,only: orbspread_hesslin, orbspread_precond
 CONTAINS
 
 !> \brief Contains reduced space solver which solves the (level-shifted) Newton equation (Hoeyvik et al., JCTC, 8)
@@ -31,12 +32,11 @@ CONTAINS
     real(realk)        :: resnorm_2D 
     integer            :: coldim,rowdim,iter,i,j
     logical            :: Levelshift
-    real(realk)        :: xHx,gx
+    real(realk)        :: xHx,gx,TS,TE
     real(realk)        :: initial_stepsize
     integer            :: MoreRed
     real(realk) :: minel,arh_thresh=0_realk
     integer :: minel_pos(2)
-
     ! Initialize reduced space matrices
     call mem_alloc(CFG%Ared,CFG%max_it,CFG%max_it) 
     call mem_alloc(CFG%Gred,CFG%max_it)
@@ -214,6 +214,7 @@ CONTAINS
     end do
     call mem_dealloc(CFG%Allb)
     call mem_dealloc(CFG%AllSigma)
+    if (CFG%orbspread)call free_mem_lintran()
 
   end subroutine davidson_solver
 
@@ -454,7 +455,7 @@ CONTAINS
     type(RedSpaceItem) :: CFG
     type(matrix)       :: b_current, sigma_temp,temp
     type(matrix),intent(in)  :: grad
-
+    if (CFG%orbspread)call alloc_mem_lintran(b_current%nrow)
     call mat_assign(b_current ,grad)
     call normalize_mat(b_current)
     call LinearTransformations(CFG,b_current,sigma_temp,grad)
