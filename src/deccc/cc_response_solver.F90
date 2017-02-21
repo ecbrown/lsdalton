@@ -430,6 +430,13 @@ contains
       end if
       excit = eival(1:nexc)
 
+      if ( (ccmodel == MODEL_CCS) .and. DECinfo%ccresp%CISpD ) then
+         ! calculate doubles correction to CIS excitation energies
+         do i =1,nexc
+            write(DECinfo%output,*)" Calculating doubles correction to CIS excitation energies",i,excit(i)
+            call get_cispd_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
+         end do
+      end if
 
       ! LOFEX ONLY (finalization)
       ! -------------------------

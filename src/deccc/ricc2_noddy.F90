@@ -10,6 +10,7 @@ module ricc2_noddy_module
    use dec_typedef_module
    use tensor_type_def_module
    use lsparameters
+   use Fundamental
 
    ! routines
    use ri_util_module
@@ -49,8 +50,262 @@ module ricc2_noddy_module
    public :: get_ricc2_eta_density_matrix_dbg
    public :: get_ricc2_right_transfo_dbg
    public :: get_ccs_mult_RHS
+   public :: get_cispd_exc_energy
 
 contains
+
+subroutine get_cispd_exc_energy(nb,no,nv,state,omega,b1,co,cv,eocc,evir,lsit)
+
+   implicit none
+
+   integer, intent(in) :: nb, no, nv,state
+   real(realk), intent(in) :: omega
+   real(realk), intent(in) :: b1(nv,no)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   type(lsitem), intent(inout) :: lsit 
+
+   type(array2) :: aco, acv, axmodo, aymodv, axbarv, aybaro
+   type(array4) :: gao, gvovo, govov, gmod_ovov, gbar_vovo, atmp
+   real(realk), pointer :: tcc1(:,:,:,:), rcc1(:,:,:,:), bfov(:,:), Dvir(:,:), Docc(:,:)
+   real(realk), pointer :: tmp(:,:,:,:)
+   real(realk) :: div, exc
+   integer :: i,a,j,b,c,k,l,d,p,q
+
+
+   ! TRANSFORMATION MATRICES
+
+   ! standard
+   aco = array2_init([nb,no],Co)
+   acv = array2_init([nb,nv],Cv)
+   call get_full_eri(lsit,nb,gao)
+
+
+   ! modified with right vector
+   axbarv = array2_init([nb,nv])
+   aybaro = array2_init([nb,no])
+   call array2_zero(axbarv)
+   call array2_zero(aybaro)
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            axbarv%val(p,a) = axbarv%val(p,a) - co(p,i)*b1(a,i)
+         end do
+      end do
+   end do
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            aybaro%val(p,i) = aybaro%val(p,i) + cv(p,a)*b1(a,i)
+         end do
+      end do
+   end do
+
+   ! modified with left vector
+   axmodo = array2_init([nb,no])
+   aymodv = array2_init([nb,nv])
+   call array2_zero(axmodo)
+   call array2_zero(aymodv)
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            axmodo%val(p,i) = axmodo%val(p,i) + cv(p,a)*b1(a,i)
+         end do
+      end do
+   end do
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            aymodv%val(p,a) = aymodv%val(p,a) - co(p,i)*b1(a,i)
+         end do
+      end do
+   end do
+
+
+   ! INTEGRALS AND FOCK MATRIX
+
+   ! standard
+   gvovo = get_gmo_simple(gao,acv,aco,acv,aco)
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+
+   ! (vo|vo) barred integrals
+   gbar_vovo = get_gmo_simple(gao,axbarv,aco,acv,aco)
+   atmp = get_gmo_simple(gao,acv,aybaro,acv,aco)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,acv,aco,axbarv,aco)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,acv,aco,acv,aybaro)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   call array2_free(axbarv)
+   call array2_free(aybaro)
+
+   ! (ov|ov) left transformed integral
+   gmod_ovov = get_gmo_simple(gao,axmodo,acv,aco,acv)
+   atmp = get_gmo_simple(gao,aco,aymodv,aco,acv)
+   call array4_add_to(gmod_ovov, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,aco,acv,axmodo,acv)
+   call array4_add_to(gmod_ovov, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,aco,acv,aco,aymodv)
+   call array4_add_to(gmod_ovov, 1.0_realk, atmp)
+   call array4_free(atmp)
+   call array2_free(axmodo)
+   call array2_free(aymodv)
+   call array2_free(aco)
+   call array2_free(acv)
+
+
+   ! barred ov fock matrix
+   call mem_alloc(bfov,no,nv)
+   bfov = 0.0_realk
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               bfov(i,a) = bfov(i,a) + (2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*b1(b,j)
+            end do
+         end do
+      end do
+   end do
+
+
+   ! DOUBLES VECTOR (2C-E)
+
+   ! ground state (mp2)
+   call mem_alloc(tcc1,nv,no,nv,no)
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               tcc1(a,i,b,j) = (2.0_realk*gvovo%val(a,i,b,j) - gvovo%val(a,j,b,i))/div
+            end do
+         end do
+      end do
+   end do
+
+   ! transition
+   call mem_alloc(rcc1,nv,no,nv,no)
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
+               rcc1(a,i,b,j) = (2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+            end do
+         end do
+      end do
+   end do
+
+
+   ! DENSITY MATRICES
+
+   ! virtual
+   call mem_alloc(Dvir,nv,nv)
+   Dvir = 0.0_realk
+   do a=1,nv
+      do b=1,nv
+         do i=1,no
+            Dvir(a,b) = Dvir(a,b) + b1(a,i)*b1(b,i)
+         end do
+      end do
+   end do
+
+   ! occupied
+   call mem_alloc(Docc,no,no)
+   Docc = 0.0_realk
+   do j=1,no
+      do i=1,no
+         do a=1,nv
+            Docc(i,j) = Docc(i,j) + b1(a,i)*b1(a,j)
+         end do
+      end do
+   end do
+
+
+   ! CONTRACT AND GET EXCITATION ENERGY
+   exc = 0.0_realk
+
+   ! term 1 
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               do c=1,nv
+                  exc = exc - Dvir(a,c) * tcc1(a,i,b,j) * govov%val(j,b,i,c)
+               end do
+            end do
+         end do
+      end do
+   end do
+   write(DECinfo%output,*) "term 1 = ",exc
+
+   ! term 2
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               do k=1,no
+                  exc = exc - Docc(i,k) * tcc1(a,i,b,j) * govov%val(j,b,k,a)
+               end do
+            end do
+         end do
+      end do
+   end do
+   write(DECinfo%output,*) "term 2 = ",exc
+
+   ! term 3
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+                  exc = exc + b1(a,i) * tcc1(a,i,b,j) * bfov(j,b)
+            end do
+         end do
+      end do
+   end do
+   write(DECinfo%output,*) "term 3 = ",exc
+
+   ! term 4
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+                  exc = exc + 0.5_realk*rcc1(a,i,b,j) * gmod_ovov%val(i,a,j,b)
+            end do
+         end do
+      end do
+   end do
+   write(DECinfo%output,*) "term 4 = ",exc
+
+
+   ! PRINT
+   write(DECinfo%output,*) 
+   write(DECinfo%output,*) " CIS(D) excitation energy for state ",state
+   write(DECinfo%output,*) " CIS(D) excitation energy (a.u.) = ",omega + exc
+   write(DECinfo%output,*) " CIS(D) excitation energy (eV)   = ",(omega + exc)*hartree_to_eV
+   write(DECinfo%output,*) 
+   write(DECinfo%output,*) " (D) correction along (a.u.)     = ",exc
+   write(DECinfo%output,*) " (D) correction along (eV)       = ",exc*hartree_to_eV
+   write(DECinfo%output,*) 
+
+   ! DE-ALLOC
+   call mem_dealloc(rcc1)
+   call mem_dealloc(tcc1)
+   call mem_dealloc(bfov)
+   call mem_dealloc(Dvir)
+   call mem_dealloc(Docc)
+   call array4_free(gao) 
+   call array4_free(gvovo) 
+   call array4_free(govov) 
+   call array4_free(gmod_ovov) 
+   call array4_free(gbar_vovo) 
+
+end subroutine get_cispd_exc_energy
 
 subroutine get_ccs_mult_RHS(nb,no,nv,sigma1,b1,co,cv,lsit)
 

@@ -1025,6 +1025,9 @@ contains
         case('.CCS_HACK')
            DECinfo%ccresp%ccs_hack = .true.
 
+        case('.CIS(D)')
+           DECinfo%ccresp%CISpD = .true. 
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -1423,6 +1426,10 @@ contains
           write(DECinfo%output,'(4X,A,i8)') 'WARNING: Setting number of CCS excitation energies to ', &
                & DECinfo%ccresp%nexcitCCS
        end if
+
+      if (DECinfo%ccresp%CISpD .and. (DECinfo%ccmodel/=MODEL_CCS)) then
+          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CIS(D) correction requires the CCS model under **CC or **DEC'
+      end if
 
     end if CCresponse
 
