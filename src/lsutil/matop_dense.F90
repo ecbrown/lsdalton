@@ -79,7 +79,7 @@ public :: mat_dense_sum
 public :: mat_dense_report_sparsity
 public :: mat_dense_insert_section
 public :: mat_dense_get_elm
-
+public :: mat_dense_diagAB
 private
 
   contains
@@ -391,17 +391,32 @@ private
           & beta,c%elms,C%nrow,C%ncol)     
    end subroutine mat_dense_vecmul
 
-!> \brief Extract diagonal
-  subroutine mat_dense_extract_diagonal(diag,A)
-      implicit none
-      real(realk), intent(inout) :: diag(:)
-      type(Matrix), intent(in) :: A
-      integer :: n
+   !> \brief Extract diagonal
+   subroutine mat_dense_extract_diagonal(diag,A)
+     implicit none
+     real(realk), intent(inout) :: diag(:)
+     type(Matrix), intent(in) :: A
+     integer :: n
+     
+     n=A%nrow
+     call dcopy(n,A%elms,n+1,diag,1)
+     
+   end subroutine mat_dense_extract_diagonal
 
-      n=A%nrow
-      call dcopy(n,A%elms,n+1,diag,1)
-
-  end subroutine mat_dense_extract_diagonal
+   !> \brief see mat_diagAB
+   subroutine mat_dense_diagAB(n,diag,A,B)
+     implicit none
+     integer,intent(in) :: n
+     real(realk), intent(inout) :: diag(n)
+     type(Matrix), intent(in) :: A,B
+     !
+     integer :: i,k
+     real(realk), external :: ddot     
+     k=B%nrow
+     do i=1,n
+        diag(i) = ddot(A%ncol,A%elms(i),n,B%elms(1+(i-1)*k),1)
+     enddo     
+   end subroutine mat_dense_diagAB
 
 !> \brief Extract diagonal
   subroutine mat_dense_add_to_diagonal(diag,A)

@@ -107,6 +107,7 @@ module matrix_operations_scalapack
   integer,parameter  :: Job_sparsity = 62
   integer,parameter  :: Job_vecmul = 63
   integer,parameter  :: Job_orbshesslin = 64
+  integer,parameter  :: Job_chol = 65
   Type(Grid) :: SLGrid
   Type(Matrix) :: darray(500)
   integer  :: BLOCK_SIZE
@@ -165,7 +166,7 @@ module matrix_operations_scalapack
        & mat_scalapack_insert_section, mat_scalapack_dgesvd_aux, Job_sparsity,&
        & mat_scalapack_report_sparsity,mat_scalapack_vecmul,Job_vecmul,scalapack_vecmul,&
        & mat_scalapack_orbspread_hesslin, scalapack_orbspread_hesslin, PDM_SYNC2, &
-       & Job_orbshesslin
+       & Job_orbshesslin, mat_scalapack_chol, mat_scalapack_chol_aux, Job_chol
   
 
   contains
@@ -495,13 +496,13 @@ module matrix_operations_scalapack
                   IF (PRESENT(matM))TMP(38) = matM%addr_on_grid(i,j)
                ENDIF
                if (.not.((i.eq. 0).and.(j.eq. 0))) then
-                  CALL IGESD2D(SLGrid%ictxt,10,1,TMP,10,i,j)
+                  CALL IGESD2D(SLGrid%ictxt,40,1,TMP,40,i,j)
                endif
             enddo
          enddo
       else !code for slaves
          !recieves TMP array
-         CALL IGERV2D(SLGrid%ictxt,10,1,TMP,10,0,0)
+         CALL IGERV2D(SLGrid%ictxt,40,1,TMP,40,0,0)
          JOB = TMP(10) !slaves needs to know what to do
          IF (TMP(3).gt. 0) THEN 
             A = darray(TMP(3))
@@ -2516,7 +2517,37 @@ module matrix_operations_scalapack
      call pdger(A%nrow,A%ncol,AB(1),x,1,1,DESC_X,1,y,1,1,DESC_Y,1,A%p,1,1,DESC_A,ierr)
 #endif     
    end subroutine mat_scalapack_dger
-   
+
+   !> \brief Cholesky factorization of an N-by-N real sym pos def Mat
+   !> \autor Thomas Kjaergaard
+   !> \date Feb, 2017
+   subroutine mat_scalapack_chol(A)
+     implicit none
+     TYPE(Matrix), intent(INOUT) :: A
+     INTEGER      :: DESC_A(9)
+#ifdef VAR_SCALAPACK
+     CALL PDM_SYNC(Job_chol,A) 
+     call PDM_DSCINIT(DESC_A,A)
+     call mat_scalapack_chol_aux(A,DESC_A)
+#endif
+   end subroutine mat_scalapack_chol
+
+   subroutine mat_scalapack_chol_aux(A,DESC_A)
+     implicit none
+     TYPE(Matrix), intent(INOUT) :: A
+     integer,intent(IN)          :: DESC_A(9)
+     !
+     integer :: INFO
+#ifdef VAR_SCALAPACK
+     !   Finds the Cholesky factorization of A 
+     CALL PDPOTRF('U',A%nrow,A%p,1,1,DESC_A,INFO)
+     IF(INFO.NE. 0)THEN
+        print*,'INFO = ',INFO
+        CALL LSQUIT('matop_scalapack mat_dpotrf_aux: PDPOTRF Failed',-1)
+     ENDIF
+#endif
+   end subroutine mat_scalapack_chol_aux   
+
    !> \brief calculate the hadamard product for pdms
    !> \autor Patrick Ettenhuber
    !> \date May, 2012
@@ -2853,6 +2884,11 @@ module matrix_operations_scalapack
         & diagRx,diagRy,diagRz,m,spread2,norb,&
         & diagQV,diagRVx,diagRVy,diagRVz)
      
+     call mem_dealloc(diagQV)
+     call mem_dealloc(diagRVx)
+     call mem_dealloc(diagRVy)
+     call mem_dealloc(diagRVz)
+
      call mat_scalapack_free(QVT)
      call mat_scalapack_free(inptmpMxT)
      call mat_scalapack_free(inptmpMyT)
@@ -2875,55 +2911,69 @@ module matrix_operations_scalapack
      real(realk), intent(in)   :: diagRx(norb),diagRVx(norb)
      real(realk), intent(in)   :: diagRy(norb),diagRVy(norb)
      real(realk), intent(in)   :: diagRz(norb),diagRVz(norb)
-     real(realk)  :: tmp1(norb),tmp2(norb),tmp3(norb),tmp4(norb)
-     real(realk)  :: tmp5(norb),tmp6(norb),tmp7(norb),tmp8(norb)
 #ifdef VAR_SCALAPACK
+     real(realk)  :: tmp1(HV%localnrow),tmp2(HV%localnrow)
+     real(realk)  :: tmp3(HV%localnrow),tmp4(HV%localnrow)
+     real(realk)  :: tmp5(HV%localnrow),tmp6(HV%localnrow)
+     real(realk)  :: tmp7(HV%localnrow),tmp8(HV%localnrow)
      !
      INTEGER :: a_dim,i,j,locI,glb,l,max_block_idx
      INTEGER :: lk,k,max_block_jdx,jk,locJ,offsetlocI,glboff
 
      !only build the parts needed
      
-     !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(I)
-     do i=1,norb
-        tmp1(i) = 8E0_realk*m*(m-1)*diagRx(i)*diagQV(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRx(i)*diagRx(i)*&
-             & diagRVx(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRy(i)*diagRx(i)*&
-             & diagRVy(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRz(i)*diagRx(i)*&
-             & diagRVz(i)*(spread2(i)**(m-2))&         
-             & + 8E0_realk*m*diagRVx(i)*(spread2(i)**(m-1))
+     l=0
+     do i=1,HV%localnrow,BLOCK_SIZE
+        if((l+1)*BLOCK_SIZE > HV%localnrow)then
+           max_block_idx = mod(HV%localnrow,BLOCK_SIZE)
+        else
+           max_block_idx=BLOCK_SIZE
+        endif
         
-        tmp2(i) = 8E0_realk*m*(m-1)*diagRy(i)*diagQV(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRx(i)*diagRy(i)*&
-             & diagRVx(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRy(i)*diagRy(i)*&
-             & diagRVy(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRz(i)*diagRy(i)*&
-             & diagRVz(i)*(spread2(i)**(m-2))&
-             & + 8E0_realk*m*diagRVy(i)*(spread2(i)**(m-1))
-        
-        tmp3(i) = 8E0_realk*m*(m-1)*diagRz(i)*diagQV(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRx(i)*diagRz(i)*&
-             & diagRVx(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRy(i)*diagRz(i)*&
-             & diagRVy(i)*(spread2(i)**(m-2))&
-             &  -16E0_realk*m*(m-1)*diagRz(i)*diagRz(i)*&
-             & diagRVz(i)*(spread2(i)**(m-2))&
-             & + 8E0_realk*m*diagRVz(i)*(spread2(i)**(m-1))
-        
-        tmp4(i) = 4E0_realk*m*diagRx(i)*(spread2(i)**(m-1))
-        tmp5(i) = 4E0_realk*m*diagRy(i)*(spread2(i)**(m-1))
-        tmp6(i) = 4E0_realk*m*diagRz(i)*(spread2(i)**(m-1))
-        
-        tmp7(i) = - 4E0_realk*m*(m-1)*diagQV(i)*(spread2(i)**(m-2)) &
-             &    + 8E0_realk*m*(m-1)*diagRx(i)*diagRVx(i)*(spread2(i)**(m-2))&
-             &    + 8E0_realk*m*(m-1)*diagRy(i)*diagRVy(i)*(spread2(i)**(m-2))&
-             &    + 8E0_realk*m*(m-1)*diagRz(i)*diagRVz(i)*(spread2(i)**(m-2))
-        tmp8(i) = -2E0_realk*m*(spread2(i)**(m-1))
+        offsetlocI=l*BLOCK_SIZE
+        glboff = (l*SLGrid%nprow+SLGrid%myrow)*BLOCK_SIZE
+        !$OMP PARALLEL DO PRIVATE(J) DEFAULT(SHARED)
+        do j=1,max_block_idx
+           
+           tmp1(offsetlocI + j) = 8E0_realk*m*(m-1)*diagRx(glboff+j)*diagQV(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRx(glboff+j)*diagRx(glboff+j)*&
+                & diagRVx(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRy(glboff+j)*diagRx(glboff+j)*&
+                & diagRVy(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRz(glboff+j)*diagRx(glboff+j)*&
+                & diagRVz(glboff+j)*(spread2(glboff+j)**(m-2))&         
+                & + 8E0_realk*m*diagRVx(glboff+j)*(spread2(glboff+j)**(m-1))
+           
+           tmp2(offsetlocI + j) = 8E0_realk*m*(m-1)*diagRy(glboff+j)*diagQV(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRx(glboff+j)*diagRy(glboff+j)*&
+                & diagRVx(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRy(glboff+j)*diagRy(glboff+j)*&
+                & diagRVy(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRz(glboff+j)*diagRy(glboff+j)*&
+                & diagRVz(glboff+j)*(spread2(glboff+j)**(m-2))&
+                & + 8E0_realk*m*diagRVy(glboff+j)*(spread2(glboff+j)**(m-1))
+           
+           tmp3(offsetlocI + j) = 8E0_realk*m*(m-1)*diagRz(glboff+j)*diagQV(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRx(glboff+j)*diagRz(glboff+j)*&
+                & diagRVx(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRy(glboff+j)*diagRz(glboff+j)*&
+                & diagRVy(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &  -16E0_realk*m*(m-1)*diagRz(glboff+j)*diagRz(glboff+j)*&
+                & diagRVz(glboff+j)*(spread2(glboff+j)**(m-2))&
+                & + 8E0_realk*m*diagRVz(glboff+j)*(spread2(glboff+j)**(m-1))
+           
+           tmp4(offsetlocI + j) = 4E0_realk*m*diagRx(glboff+j)*(spread2(glboff+j)**(m-1))
+           tmp5(offsetlocI + j) = 4E0_realk*m*diagRy(glboff+j)*(spread2(glboff+j)**(m-1))
+           tmp6(offsetlocI + j) = 4E0_realk*m*diagRz(glboff+j)*(spread2(glboff+j)**(m-1))
+           
+           tmp7(offsetlocI + j) = - 4E0_realk*m*(m-1)*diagQV(glboff+j)*(spread2(glboff+j)**(m-2)) &
+                &    + 8E0_realk*m*(m-1)*diagRx(glboff+j)*diagRVx(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &    + 8E0_realk*m*(m-1)*diagRy(glboff+j)*diagRVy(glboff+j)*(spread2(glboff+j)**(m-2))&
+                &    + 8E0_realk*m*(m-1)*diagRz(glboff+j)*diagRVz(glboff+j)*(spread2(glboff+j)**(m-2))
+           tmp8(offsetlocI + j) = -2E0_realk*m*(spread2(glboff+j)**(m-1))
+        enddo
+        !$OMP END PARALLEL DO
      enddo
-     !$OMP END PARALLEL DO
      
      lk=0
      do k=1,HV%localncol,BLOCK_SIZE
@@ -2932,46 +2982,38 @@ module matrix_operations_scalapack
         else
            max_block_jdx=BLOCK_SIZE
         endif
-        do jk=1,max_block_jdx
-           locJ=lk*BLOCK_SIZE + jk
-           
-           l=0
-           do i=1,HV%localnrow,BLOCK_SIZE
-              if((l+1)*BLOCK_SIZE > HV%localnrow)then
-                 max_block_idx = mod(HV%localnrow,BLOCK_SIZE)
-              else
-                 max_block_idx=BLOCK_SIZE
-              endif
+        
+        l=0
+        do i=1,HV%localnrow,BLOCK_SIZE
+           if((l+1)*BLOCK_SIZE > HV%localnrow)then
+              max_block_idx = mod(HV%localnrow,BLOCK_SIZE)
+           else
+              max_block_idx=BLOCK_SIZE
+           endif
               
-              offsetlocI=l*BLOCK_SIZE
-              glboff = (l*SLGrid%nprow+SLGrid%myrow)*BLOCK_SIZE
+           offsetlocI=l*BLOCK_SIZE
+           glboff = (l*SLGrid%nprow+SLGrid%myrow)*BLOCK_SIZE
+           !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(jk,locJ,j) 
+           do jk=1,max_block_jdx
+              locJ=lk*BLOCK_SIZE + jk
               do j=1,max_block_idx
                  Hv%p(offsetlocI + j,locJ) = &
-                      & + tmp1(glboff+j)*Rx%p(offsetlocI + j,locJ) &
-                      & + tmp2(glboff+j)*Ry%p(offsetlocI + j,locJ) &
-                      & + tmp3(glboff+j)*Rz%p(offsetlocI + j,locJ) &
-                      & + tmp4(glboff+j)*inptmpMx%p(offsetlocI + j,locJ) &
-                      & + tmp5(glboff+j)*inptmpMy%p(offsetlocI + j,locJ) &
-                      & + tmp6(glboff+j)*inptmpMz%p(offsetlocI + j,locJ) &
-                      & + tmp4(glboff+j)*inptmpMxT%p(offsetlocI + j,locJ) &
-                      & + tmp5(glboff+j)*inptmpMyT%p(offsetlocI + j,locJ) &
-                      & + tmp6(glboff+j)*inptmpMzT%p(offsetlocI + j,locJ) &
-                      & + tmp7(glboff+j)*Q%p(offsetlocI + j,locJ) &
-                      & + tmp8(glboff+j)*QV%p(offsetlocI + j,locJ) &
-                      & + tmp8(glboff+j)*QVT%p(offsetlocI + j,locJ) 
+                      & + tmp1(offsetlocI+j)*Rx%p(offsetlocI + j,locJ) &
+                      & + tmp2(offsetlocI+j)*Ry%p(offsetlocI + j,locJ) &
+                      & + tmp3(offsetlocI+j)*Rz%p(offsetlocI + j,locJ) &
+                      & + tmp4(offsetlocI+j)*inptmpMx%p(offsetlocI + j,locJ) &
+                      & + tmp5(offsetlocI+j)*inptmpMy%p(offsetlocI + j,locJ) &
+                      & + tmp6(offsetlocI+j)*inptmpMz%p(offsetlocI + j,locJ) &
+                      & + tmp4(offsetlocI+j)*inptmpMxT%p(offsetlocI + j,locJ) &
+                      & + tmp5(offsetlocI+j)*inptmpMyT%p(offsetlocI + j,locJ) &
+                      & + tmp6(offsetlocI+j)*inptmpMzT%p(offsetlocI + j,locJ) &
+                      & + tmp7(offsetlocI+j)*Q%p(offsetlocI + j,locJ) &
+                      & + tmp8(offsetlocI+j)*QV%p(offsetlocI + j,locJ) &
+                      & + tmp8(offsetlocI+j)*QVT%p(offsetlocI + j,locJ) 
               enddo
-              
-              !do i=1,norb
-              !   do j=1,norb
-              !      Hv(j,i) = tmp1(j)*Rx(j,i) + tmp2(j)*Ry(j,i) + tmp3(j)*Rz(j,i) &
-              !           &  + tmp4(j)*inptmpMx(j,i)+ tmp5(j)*inptmpMy(j,i)+ tmp6(j)*inptmpMz(j,i) &
-              !           &  + tmp4(j)*inptmpMxT(j,i)+ tmp5(j)*inptmpMyT(j,i)+ tmp6(j)*inptmpMzT(j,i) &
-              !           &  + tmp7(j)*Q(j,i)+ tmp8(j)*QV(j,i)+ tmp8(j)*QVT(j,i)
-              !   enddo
-              !enddo              
-              
-              l=l+1
            enddo
+           !$OMP END PARALLEL DO
+           l=l+1
         enddo
         lk=lk+1
      enddo
@@ -3625,7 +3667,6 @@ module matrix_operations_scalapack
 
   !> \brief See mat_dpotrf in mat-operations.f90
   subroutine mat_scalapack_dpotrf(A)
-    !B will be eigenvectors and eival the eigenvalues  
     implicit none
     TYPE(Matrix), intent(INOUT) :: A
     !
@@ -3667,6 +3708,7 @@ module matrix_operations_scalapack
     CALL PDM_SYNC(Job_inv,A)
     CALL PDM_DSCINIT(DESC_A,A)
     call mat_scalapack_inv_aux(A,DESC_A)
+    call mat_scalapack_setlowertriangular_zero(A)
 #endif
   end subroutine mat_scalapack_inv
 
@@ -3682,7 +3724,8 @@ module matrix_operations_scalapack
     integer :: LWORK,LIWORK
 
 #ifdef VAR_SCALAPACK
-!   Finds the Cholesky factorization of A 
+    !Finds the Cholesky factorization of A
+    INFO=0
     CALL PDGETRF(A%nrow,A%ncol,A%p,1,1,DESC_A,IPIV,INFO)
     IF(INFO.NE. 0)THEN
        print*,'INFO = ',INFO
@@ -3700,14 +3743,12 @@ module matrix_operations_scalapack
     !The workspace query functionality is broken!
     LWORK  = MAX(NINT(WORK(1))+(A%localnrow*A%ncol+A%nrow*A%localncol),5)
     LIWORK = MAX(IWORK(1)+(A%localnrow*A%ncol+A%nrow*A%localncol),5)
-!    WORKING
-!    LWORK  = NINT(WORK(1))+A%nrow*A%ncol
-!    LIWORK = IWORK(1)+A%nrow*A%ncol!+2*A%localnrow*A%localncol
     call mem_dealloc(WORK)
     call mem_dealloc(IWORK)
     call mem_alloc(WORK,LWORK)
     call mem_alloc(IWORK,LIWORK)
-
+    !
+    INFO=0
     CALL PDGETRI(A%nrow,A%p,1,1,DESC_A,IPIV,WORK,LWORK,IWORK,LIWORK,INFO)
     IF(INFO.NE. 0)THEN
        print*,'INFO = ',INFO
@@ -4631,6 +4672,7 @@ module matrix_operations_scalapack
       enddo
       m = NINT(TmpBuf(4*norb+1))
 
+      call mem_dealloc(TmpBuf)
       !QV^T
       CALL PDM_DSCINIT(DESC_F,matF)
       CALL PDM_DSCINIT(DESC_G,matG)
@@ -4789,6 +4831,9 @@ module matrix_operations_scalapack
    CASE(Job_dpotrf)
       CALL PDM_DSCINIT(DESC_A,A)
       call mat_scalapack_dpotrf_aux(A,DESC_A)
+   CASE(Job_chol)
+      CALL PDM_DSCINIT(DESC_A,A)
+      call mat_scalapack_chol_aux(A,DESC_A)
    CASE(Job_dpotrs)
       CALL PDM_DSCINIT(DESC_A,A)
       CALL PDM_DSCINIT(DESC_B,B)

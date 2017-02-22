@@ -34,7 +34,7 @@ CONTAINS
     integer,       intent(in)    :: nocc
     integer,       intent(in)    :: m(2)
     integer                      :: nvirt, nbas, ncore, nval, nMO
-    real(realk) :: TIMSTR,TIMEND
+    real(realk) :: TIMSTR,TIMEND,TIMSTR2,TIMEND2
     type(matrix) :: SC,CSC,S,unitmat
     logical :: ForcePrint
 
@@ -61,14 +61,17 @@ CONTAINS
        call kurtosis_test(ls,cmo,nbas,CMO%ncol)
        return
     elseif (CFG%PRINT_INFO) then
+       if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
+       if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,nbas)
        call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt)
+       if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
+       if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
        return
     end if
 
 
     if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
     if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,nbas)
-
 
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',ncore,' CORE ORBITALS ******'
@@ -90,11 +93,13 @@ CONTAINS
     CFG%offset=nocc+1
     call localization(CMO,m(2),nvirt,nbas,ls,CFG,.false.)
 
-    if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
-    if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
     if (CFG%PM) call mat_free(CFG%PM_input%SU)
 
-    call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt) 
+    call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt)
+
+
+    if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
+    if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
 
     ! SANITY CHECK
     call mat_init(S,nbas,nbas)
@@ -215,14 +220,11 @@ CONTAINS
 
     if (CFG%orbspread) then
        call orbspread_localize_davidson(CFG,CMO,m,ls,norb)
-       return
     elseif (CFG%PFM) then
        call PFM_localize_davidson(CFG,CMO,m,ls,norb)
-       return
     else
        call charge_localize_davidson(CFG,CMO,m,ls,norb)
     end if
-
 
   end subroutine localize_davidson
 

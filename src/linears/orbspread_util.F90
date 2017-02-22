@@ -75,7 +75,6 @@ contains
     ! init and compute propint property integrals
     ! propint(2:4) -> DIPX,DIPY,DIPZ
     ! propint(5)   -> SECX+SECY+SECZ 
-
     !     n   = ls%setting%BASIS(1)%p%REGULAR%nbast
     n = getNbasis(AORdefault,Contractedinttype,ls%SETTING%MOLECULE(1)%p,ls%lupri)
 
@@ -95,23 +94,23 @@ contains
        call mat_daxpy(1E0_realk,orbspread_input%propint(10),orbspread_input%propint(5))
        call mat_free(orbspread_input%propint(10))
     ELSE !memory optimized version
+       ! propint(5)   -> SECX+SECY+SECZ
+       do I = 2,4
+          call mat_init(orbspread_input%propint(I),n,n)
+       enddo
        I = 5
        call mat_init(orbspread_input%propint(I),n,n)
        call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        I = 8
-       call mat_init(orbspread_input%propint(I),n,n)
-       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
-       ! propint(5)   -> SECX+SECY+SECZ 
-       call mat_daxpy(1E0_realk,orbspread_input%propint(8),orbspread_input%propint(5))
-       call mat_free(orbspread_input%propint(8))
+       !use orbspread_input%propint(2) as a temporary variable to store prop(8)
+       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(2),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+       call mat_daxpy(1E0_realk,orbspread_input%propint(2),orbspread_input%propint(5))
        I = 10
-       call mat_init(orbspread_input%propint(I),n,n)
-       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
-       ! propint(5)   -> SECX+SECY+SECZ 
-       call mat_daxpy(1E0_realk,orbspread_input%propint(10),orbspread_input%propint(5))
-       call mat_free(orbspread_input%propint(10))                
+       !use orbspread_input%propint(2) as a temporary variable to store prop(10)
+       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(2),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+       call mat_daxpy(1E0_realk,orbspread_input%propint(2),orbspread_input%propint(5))
+       !prop(5) is now SECX+SECY+SECZ
        do I = 2,4
-          call mat_init(orbspread_input%propint(I),n,n)
           call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        enddo
     ENDIF

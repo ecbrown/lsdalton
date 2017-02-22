@@ -120,6 +120,8 @@ integer :: offset
 integer :: orbital_save_interval
 ! restart from localized_orbitals.restart
 logical :: orbloc_restart
+!Should a memory reduced version be used for PFM
+logical :: MAJORMEMREDUCED
 !**************************
 !* ARH specific settings  *
 !**************************
@@ -180,8 +182,6 @@ real(realk) :: eigval_S
 real(realk) :: r_denom
 ! If step should be accepted
 logical     :: step_accepted
-
-
 ENDTYPE RedSpaceItem
 
 CONTAINS
@@ -246,7 +246,7 @@ CFG%orbital_save_interval = 20
 CFG%orbloc_restart = .false.
 CFG%minel_diagonal_hessian=-1000.0_realk !large negative
 
-
+CFG%MAJORMEMREDUCED = .FALSE.
 !General solver related keywords
 CFG%max_it = 25
 CFG%max_macroit = 200

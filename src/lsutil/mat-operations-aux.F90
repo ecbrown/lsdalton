@@ -42,7 +42,8 @@ MODULE matrix_operations_aux
         & MAT_TO_VEC, mat_report_sparsity, mat_inquire_cutoff, mat_dmul,&
         & mat_hmul, mat_hdiv, mat_dger, mat_dhmul, mat_zero_cutoff,&
         & mat_dE_dmu, mat_column_norm, mat_sum, mat_Condition_Number,&
-        & mat_plugin_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd, mat_vecmul
+        & mat_plugin_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd, mat_vecmul,&
+        & mat_diagAB
    contains
 
 SUBROUTINE Mat_Condition_Number(A,ConditionNumber)
@@ -1441,6 +1442,34 @@ subroutine mat_read_from_disk2(iunit,A)
     end subroutine mat_inquire_cutoff
 #endif
 
+    !> \brief calc diagonal of A*B (same as mat_mul + mat_extract_diagonal)
+    !> \author Thomas Kjaergaard
+    !> \date 2017
+    !> \param diag The diagonal
+    !> \param A The first matrix 
+    !> \param B The second matrix 
+    subroutine mat_diagAB(n,diag,A,B)
+      implicit none
+      integer,intent(in) :: n
+      real(realk), intent(inout)  :: diag(n)
+      TYPE(Matrix), intent(IN) :: A,b
+      !
+      type(matrix) :: C
+
+      call time_mat_operations1
+      select case(matrix_type)
+      case(mtype_dense)
+         call mat_dense_diagAB(n,diag,A,B)
+      case default
+         call mat_init(C,A%nrow,B%ncol)
+         call mat_mul(A,B,'n','n',1.0_realk,0.0_realk,C)
+         call mat_extract_diagonal(diag,C)
+         call mat_free(C)
+      end select
+      call time_mat_operations2(JOB_mat_diagAB)
+      
+    end subroutine mat_diagAB
+    
 !> \brief Make c = alpha*diag(a)b + beta*c, where a is realk(:) b,c are type(matrix) and alpha,beta are parameters
 !> \author B. Jansik
 !> \date 2010

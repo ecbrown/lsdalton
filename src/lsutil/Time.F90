@@ -90,6 +90,7 @@ Integer,parameter :: JOB_mat_section                     = 76
 Integer,parameter :: JOB_mat_swaprow                     = 77
 Integer,parameter :: JOB_mat_dgesvd                      = 78
 Integer,parameter :: JOB_mat_vecmul                      = 79
+Integer,parameter :: JOB_mat_diagAB                      = 80
 !parameters that are not job specifiers
 
 !> nphases should coincinde with the number of phase jobs in !PHASE PARAMETERS
@@ -140,7 +141,7 @@ Integer :: nmat_section(3)
 Integer :: nmat_swaprow(3)
 Integer :: nmat_dgesvd(3)
 Integer :: nmat_vecmul(3)
-
+Integer :: nmat_diagAB(3)
 !counters for integral interface routines. 
 Integer :: nII_get_overlap(3)
 Integer :: nII_get_magderivOverlap(3)
@@ -198,7 +199,7 @@ real(realk) :: CPUTIME_mat_chol(3),CPUTIME_mat_inv(3),CPUTIME_mat_dsyev(3)
 real(realk) :: CPUTIME_mat_dmul(3),CPUTIME_mat_hmul(3),CPUTIME_mat_hdiv(3),CPUTIME_mat_dger(3)
 real(realk) :: CPUTIME_mat_dhmul(3),CPUTIME_mat_section(3),CPUTIME_mat_swaprow(3),CPUTIME_mat_dgesvd(3)
 real(realk) :: CPUTIME_mat_setlowertriangular_zero(3),CPUTIME_mat_dsyevx(3),CPUTIME_mat_identity(3)
-real(realk) :: CPUTIME_mat_vecmul(3)
+real(realk) :: CPUTIME_mat_vecmul(3),CPUTIME_mat_diagAB(3)
 real(realk) :: WALLTIME_TOTAL_mat(3),WALLTIME_mat_set_from_full(3),WALLTIME_mat_to_full(3)
 real(realk) :: WALLTIME_mat_trans(3),WALLTIME_mat_assign(3),WALLTIME_mat_copy(3),WALLTIME_mat_tr(3)
 real(realk) :: WALLTIME_mat_trAB(3),WALLTIME_mat_mul(3),WALLTIME_mat_add(3),WALLTIME_mat_daxpy(3)
@@ -211,7 +212,7 @@ real(realk) :: WALLTIME_mat_chol(3),WALLTIME_mat_inv(3),WALLTIME_mat_dsyev(3)
 real(realk) :: WALLTIME_mat_dmul(3),WALLTIME_mat_hmul(3),WALLTIME_mat_hdiv(3),WALLTIME_mat_dger(3)
 real(realk) :: WALLTIME_mat_dhmul(3),WALLTIME_mat_section(3),WALLTIME_mat_swaprow(3),WALLTIME_mat_dgesvd(3)
 real(realk) :: WALLTIME_mat_setlowertriangular_zero(3),WALLTIME_mat_dsyevx(3),WALLTIME_mat_identity(3)
-real(realk) :: WALLTIME_mat_vecmul(3)
+real(realk) :: WALLTIME_mat_vecmul(3),WALLTIME_mat_diagAB(3)
 !Timers for Integral interface routines
 real(realk) :: CPUTIME_II_get_overlap(3),CPUTIME_II_get_magderivOverlap(3)
 real(realk) :: CPUTIME_II_get_maggradOverlap(3),CPUTIME_II_get_kinetic(3),CPUTIME_II_get_nucel_mat(3)
@@ -321,6 +322,7 @@ subroutine init_timers()
    CPUTIME_mat_swaprow(1:3) = 0.0E0_realk
    CPUTIME_mat_dgesvd(1:3) = 0.0E0_realk
    CPUTIME_mat_vecmul(1:3) = 0.0E0_realk
+   CPUTIME_mat_diagAB(1:3) = 0.0E0_realk
 
    CPUTIME_II_get_overlap(1:3) = 0.0E0_realk  
    CPUTIME_II_get_magderivOverlap(1:3) = 0.0E0_realk  
@@ -401,6 +403,7 @@ subroutine init_timers()
    WALLTIME_mat_swaprow(1:3) = 0.0E0_realk
    WALLTIME_mat_dgesvd(1:3) = 0.0E0_realk
    WALLTIME_mat_vecmul(1:3) = 0.0E0_realk
+   WALLTIME_mat_diagAB(1:3) = 0.0E0_realk
 
    WALLTIME_II_get_overlap(1:3) = 0.0E0_realk  
    WALLTIME_II_get_magderivOverlap(1:3) = 0.0E0_realk  
@@ -479,6 +482,7 @@ subroutine init_timers()
    nmat_swaprow = 0
    nmat_dgesvd = 0
    nmat_vecmul = 0
+   nmat_diagAB = 0
    !
    nII_get_overlap(1:3) = 0  
    nII_get_magderivOverlap(1:3) = 0  
@@ -931,6 +935,10 @@ subroutine add_time_to_job(job,deltacpu,deltawall)
       nmat_vecmul(matoptlevel) = nmat_vecmul(matoptlevel)+1 
       CPUTIME_mat_vecmul(matoptlevel) = CPUTIME_mat_vecmul(matoptlevel) + deltacpu
       WALLTIME_mat_vecmul(matoptlevel) = WALLTIME_mat_vecmul(matoptlevel) + deltawall
+   CASE(JOB_mat_diagAB)
+      nmat_diagAB(matoptlevel) = nmat_diagAB(matoptlevel)+1 
+      CPUTIME_mat_diagAB(matoptlevel) = CPUTIME_mat_diagAB(matoptlevel) + deltacpu
+      WALLTIME_mat_diagAB(matoptlevel) = WALLTIME_mat_diagAB(matoptlevel) + deltawall
    CASE(JOB_mat_hmul)
       nmat_hmul(matoptlevel) = nmat_hmul(matoptlevel)+1 
       CPUTIME_mat_hmul(matoptlevel) = CPUTIME_mat_hmul(matoptlevel) + deltacpu
@@ -1221,6 +1229,8 @@ subroutine print_timers(lupri)
          &nmat_dmul(I),CPUTIME_mat_dmul(I),WALLTIME_mat_dmul(I)
       IF(nmat_vecmul(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_vecmul        ',&
          &nmat_vecmul(I),CPUTIME_mat_vecmul(I),WALLTIME_mat_vecmul(I)
+      IF(nmat_diagAB(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_diagAB        ',&
+         &nmat_diagAB(I),CPUTIME_mat_diagAB(I),WALLTIME_mat_diagAB(I)
       IF(nmat_hmul(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_hmul          ',&
          &nmat_hmul(I),CPUTIME_mat_hmul(I),WALLTIME_mat_hmul(I)
       IF(nmat_hdiv(I).GT.0)write(lupri,'(3X,A3,A18,I8,2F18.4)') ID,'mat_hdiv          ',&

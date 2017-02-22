@@ -357,7 +357,6 @@ contains
 #else
     DoMPIIO = .FALSE.
 #endif
-
     !initializations
     OnMaster=.true.
     nbas=CMOall%nrow

@@ -11,7 +11,7 @@ module localityMeasureMod
   use matrix_util!, only: matrix_exponential
   use memory_handling
   use decompMod
-
+  use lstiming
   private 
   public :: LocalityMeasure
 
@@ -22,21 +22,47 @@ CONTAINS
     type(RedSpaceItem) :: CFG
     type(orbspread_data)  :: orbspread_input
     type(lsitem) :: ls
+    type(matrix) :: cmo
+    integer :: ncore,nval,nvirt    
+    IF(CFG%orbspread)THEN       
+       call LocalityMeasure2(CFG,ls,cmo,ncore,nval,nvirt,CFG%orbspread_inp)
+    ELSE
+       call LocalityMeasure2(CFG,ls,cmo,ncore,nval,nvirt,orbspread_input)
+    ENDIF
+  end subroutine LocalityMeasure
+
+  subroutine LocalityMeasure2(CFG,ls,cmo,ncore,nval,nvirt,orbspread_input)
+    implicit none
+    type(RedSpaceItem) :: CFG
+    type(orbspread_data)  :: orbspread_input
+    type(lsitem) :: ls
     type(matrix) :: cmo,CMOblock
     integer :: i,ncore,nval,nvirt,nbas,indx(1) 
     real(realk), pointer :: kurtvec(:),tmp(:)
     logical :: DoNotAllocateTmpM,Memreduced,MajorMemreduced
+    
     DoNotAllocateTmpM = .TRUE.
     Memreduced = .TRUE.
-    MajorMemreduced = .TRUE.
-
+    MajorMemreduced = .FALSE.
+    
     nbas = cmo%nrow
 
     ! *** COMPUTE FOURTH MOMENT FOR ORBITALS ***
     CFG%PFM_input%crossterms=.true.
     CFG%PFM_input%m=1
-    IF(.NOT.MajorMemreduced)call kurt_initAO(CFG%PFM_input,ls,cmo%nrow)
-    call orbspread_propint(orbspread_input,ls)
+    !In case of CFG%orbspread orbspread_propint should have been called
+    IF(.NOT.CFG%orbspread)call orbspread_propint(orbspread_input,ls)
+
+    IF(CFG%PFM)THEN
+       !In case of CFG%PFM kurt_initAO should have already been called
+    ELSE
+       IF(mat_is_scalapack_type())THEN
+          MajorMemreduced = .FALSE.
+       ELSE
+          MajorMemreduced = CFG%MAJORMEMREDUCED
+       ENDIF
+       IF(.NOT.MajorMemreduced)call kurt_initAO(CFG%PFM_input,ls,cmo%nrow)
+    ENDIF
     if (ncore > 0) then
        !######### CORE #############
        CFG%PFM_input%norb=ncore
@@ -127,12 +153,11 @@ CONTAINS
        call  mat_free(CMOblock)
     end if
 
-
-    call orbspread_propint_free(orbspread_input)
-    IF(.NOT.MajorMemreduced)THEN
-       call kurt_freeAO(CFG%PFM_input)
+    IF(.NOT.CFG%orbspread) call orbspread_propint_free(orbspread_input)
+    IF(.NOT.CFG%PFM)THEN
+       IF(.NOT.MajorMemreduced)call kurt_freeAO(CFG%PFM_input)
     ENDIF
-  end subroutine LocalityMeasure
+  end subroutine LocalityMeasure2
 
   subroutine LocalityMeasure_print(CFG,inp,ndim,offset)
     implicit none
