@@ -2038,6 +2038,10 @@ type(LowAccuracyStartType)  :: LAStype
   !2. Perform a Fock matrix build followed by a diagonalization
   McWeeny = config%opt%MWPURIFYATOMSTART  !Option 1 
   DiagFmat = .FALSE.  !option 2
+  if (restart_from_dens) then
+     McWeeny = .FALSE.
+  endif
+     
   IF(McWeeny)THEN
      write(config%lupri,'(A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
      Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
@@ -2061,6 +2065,7 @@ type(LowAccuracyStartType)  :: LAStype
      call mat_free(Dpure)
   ELSE
      DiagFmat = .TRUE. 
+     if (restart_from_dens) DiagFmat = .False.
   ENDIF
   
   IF(DiagFmat)THEN
