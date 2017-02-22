@@ -604,6 +604,9 @@ end subroutine ls_dcopy
      endif
    end subroutine ls_izero
 
+   !> \brief Performs C(i,j) = beta*C(i,j) + alpha*op(b(j,i))*a(i)   
+   !> \author Thomas Kjaergaard
+   !> \date 2017
    subroutine ls_vecmul(a,b,nb1,nb2,transb,alpha,beta,c,n,m)
      implicit none
      integer,intent(in) :: nb1,nb2,n,m

@@ -16,7 +16,10 @@ module localityMeasureMod
   public :: LocalityMeasure
 
 CONTAINS
-
+  
+  !> \brief wrapper to print and calculate locality measures 
+  !> \author Thomas Kjaergaard, Branislav Jansik, Ida-Marie Hoeyvik 
+  !> \date 2017
   subroutine LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt)
     implicit none
     type(RedSpaceItem) :: CFG
@@ -31,6 +34,9 @@ CONTAINS
     ENDIF
   end subroutine LocalityMeasure
 
+  !> \brief print and calculate locality measures
+  !> \author Thomas Kjaergaard, Branislav Jansik, Ida-Marie Hoeyvik 
+  !> \date 2017
   subroutine LocalityMeasure2(CFG,ls,cmo,ncore,nval,nvirt,orbspread_input)
     implicit none
     type(RedSpaceItem) :: CFG
@@ -159,6 +165,9 @@ CONTAINS
     ENDIF
   end subroutine LocalityMeasure2
 
+  !> \brief print routine to print locality measures
+  !> \author Thomas Kjaergaard, Branislav Jansik, Ida-Marie Hoeyvik 
+  !> \date 2017
   subroutine LocalityMeasure_print(CFG,inp,ndim,offset)
     implicit none
     type(RedSpaceItem) :: CFG
