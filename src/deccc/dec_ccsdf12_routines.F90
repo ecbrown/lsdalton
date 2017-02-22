@@ -26,7 +26,6 @@ module dec_ccsdf12_routines_module
   use matrix_module
   use matrix_operations
   use memory_handling
-  use IchorErimoduleHost
 
   ! Tensor
   use tensor_interface_module  
@@ -809,6 +808,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
 
 end subroutine get_f12A_fragment_energy
 !
+
 ! 
 subroutine get_f12_singles_and_doubles(t1,t2,MyFragment) 
    implicit none
@@ -2501,70 +2501,51 @@ end subroutine get_Cijab_doubles3_energy
 !
 !
 subroutine get_Cijab_doubles(nBA,nAux,nocc,nvirt,CalphaC,CalphaD,RHS)
-   implicit none
-   integer,intent(in)         :: nAux,nBA,nocc,nvirt
-   real(realk),intent(in)     :: CalphaC(nBA,nocc,nvirt)
-   real(realk),intent(in)     :: CalphaD(nBA,nocc,nvirt)
-   type(tensor),intent(inout) :: RHS
-   real(realk) :: tmpJ, tmpK
-   ! local variables
-   integer :: a,b,i,j,alpha
-   real(realk),pointer :: h(:), t2p(:,:,:,:)
-   type(tensor)::CalphaC_tensor
-   type(tensor)::CalphaD_tensor
-   integer :: split(3)
-   real(realk) :: local_normC, local_normD 
-
-   if(tensor_is_Dense(RHS)) then
-      h => tensor_get_data_ptr(RHS)
-      t2p(1:nvirt,1:nocc,1:nvirt,1:nocc) => h
-
-      DO a=1,nvirt
-         DO i=1,nocc
-            DO b=1,nvirt
-               DO j=1,nocc
-                  tmpJ = 0.0E0_realk
-                  tmpK = 0.0E0_realk
-                  DO alpha = 1,nBA
-                     tmpJ = tmpJ + CalphaC(alpha,i,a)*CalphaD(alpha,j,b) + CalphaC(alpha,j,b)*CalphaD(alpha,i,a) 
-                     tmpK = tmpK + CalphaC(alpha,j,a)*CalphaD(alpha,i,b) + CalphaC(alpha,i,b)*CalphaD(alpha,j,a)  
-                  ENDDO
-                  t2p(a,i,b,j) = t2p(a,i,b,j) + 1.25E0_realk*tmpJ - 0.25E0_realk*tmpK
-               ENDDO                                                                                                   
-            ENDDO                                                                                                      
-         ENDDO                                                                                                            
-      ENDDO
-
-   else
-      !Parallel Dist Code
+  implicit none
+  integer,intent(in)         :: nAux,nBA,nocc,nvirt
+  real(realk),intent(in)     :: CalphaC(nBA,nocc,nvirt)
+  real(realk),intent(in)     :: CalphaD(nBA,nocc,nvirt)
+  type(tensor),intent(inout) :: RHS
+  real(realk) :: tmpJ, tmpK
+  ! local variables
+  integer :: a,b,i,j,alpha
+  real(realk),pointer :: h(:), t2p(:,:,:,:)
+  type(tensor)::CalphaC_tensor
+  type(tensor)::CalphaD_tensor
+  integer :: split(3)
+  real(realk) :: local_normC, local_normD 
+  
+  ! Needed to do the splitting using tensors... Investigate...   
 #ifdef VAR_MPI
-     ! Needed to do the splitting using tensors... Investigate...
-     split(1) = nAux/infpar%lg_nodtot
-     split(2) = tensor_get_tdim_idx(RHS,2)
-     split(3) = tensor_get_tdim_idx(RHS,1)
-
-      call tensor_ainit(CalphaC_tensor,[nAux,nocc,nvirt],tdim=split,Ttype=TT_TiledDistributedTensor)
-      call tensor_ainit(CalphaD_tensor,[nAux,nocc,nvirt],tdim=split,Ttype=TT_TiledDistributedTensor)
-
-      call lsmpi_allreduce(local_normC,infpar%lg_comm)
-      call lsmpi_allreduce(local_normD,infpar%lg_comm)
-
-      call redist_ri_to_tensor(CalphaC,CalphaC_tensor)
-      call redist_ri_to_tensor(CalphaD,CalphaD_tensor)
-
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,i,a)*D(naux,j,b)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=1.25E0_realk,force_sync=.FALSE.)
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,j,b)*D(naux,i,a)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=1.25E0_realk,force_sync=.FALSE.)
-       
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,j,a)*D(naux,i,b)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=-0.25E0_realk,force_sync=.FALSE.)
-      call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,i,b)*D(naux,j,a)",& 
-                  & CalphaC_tensor,CalphaD_tensor,alpha=-0.25E0_realk,force_sync=.TRUE.)
+  split(1) = nAux/infpar%lg_nodtot
+#else
+  split(1) = nAux
 #endif
-
-   endif
-
+  split(2) = tensor_get_tdim_idx(RHS,2)
+  split(3) = tensor_get_tdim_idx(RHS,1)
+  
+  call tensor_ainit(CalphaC_tensor,[nAux,nocc,nvirt],tdim=split,Ttype=TT_TiledDistributedTensor)
+  call tensor_ainit(CalphaD_tensor,[nAux,nocc,nvirt],tdim=split,Ttype=TT_TiledDistributedTensor)
+  
+#ifdef VAR_MPI
+  call lsmpi_allreduce(local_normC,infpar%lg_comm)
+  call lsmpi_allreduce(local_normD,infpar%lg_comm)  
+  call redist_ri_to_tensor(CalphaC,CalphaC_tensor)
+  call redist_ri_to_tensor(CalphaD,CalphaD_tensor)
+#endif
+  
+  call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,i,a)*D(naux,j,b)",& 
+       & CalphaC_tensor,CalphaD_tensor,alpha=1.25E0_realk,force_sync=.FALSE.)
+  call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,j,b)*D(naux,i,a)",& 
+       & CalphaC_tensor,CalphaD_tensor,alpha=1.25E0_realk,force_sync=.FALSE.)
+  
+  call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,j,a)*D(naux,i,b)",& 
+       & CalphaC_tensor,CalphaD_tensor,alpha=-0.25E0_realk,force_sync=.FALSE.)
+  call tensor_contract(RHS,"RHS(a,i,b,j) += alpha*C(naux,i,b)*D(naux,j,a)",& 
+       & CalphaC_tensor,CalphaD_tensor,alpha=-0.25E0_realk,force_sync=.TRUE.)
+  
+  call lsquit('TEST ME',-1)
+  
 end subroutine get_Cijab_doubles
 !
 !

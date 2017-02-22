@@ -3492,7 +3492,7 @@ contains
        call Build_CalphaMO2(mylsitem,master,nb,nb,naux,DECinfo%output,&
             & FORCEPRINT,SlavesAwake,t1p2,n1,t2p2,n2,&
             & mynum,numnodes,Calpha12,NBA,ABdecomp,ABdecompCreate,RIintspec,use_bg_buf,&
-            & TensorTiling3C)
+            & TensorTiling3C,noMOtransVirt)
        
        
        BLOCKSIZE=naux/nnod       
@@ -3552,7 +3552,7 @@ contains
           call Build_CalphaMO2(mylsitem,master,nb,nb,naux,DECinfo%output,&
                & FORCEPRINT,SlavesAwake,t3p2,n3,t4p2,n4,&
                & mynum,numnodes,Calpha34,NBA,ABdecomp,ABdecompCreate,RIintspec,use_bg_buf,&
-               & TensorTiling3C)
+               & TensorTiling3C,noMOtransVirt)
           BLOCKSIZE=naux/nnod
           call tensor_ainit(TensorCalpha34,[naux,n3,n4],local=local,Ttype=TT_TiledDistributedTensor,&
                & tdim=[BLOCKSIZE,n3,n4] )
