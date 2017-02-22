@@ -515,6 +515,7 @@ DO
                config%skipscfloop =  .TRUE.
             CASE('.RESTART');    
                config%diag%CFG_restart =  .TRUE.
+               config%decomp%restart =  .TRUE.
             CASE('.CRASHCALC');    config%opt%crashcalc =  .TRUE.
             CASE('.TESTABSVAL');    config%decomp%debugAbsOverlap=.true.
             CASE('.PURIFYRESTARTDENSITY'); config%diag%CFG_purifyrestart =  .TRUE.
