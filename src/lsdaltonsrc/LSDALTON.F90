@@ -100,8 +100,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
        & II_get_Fock_mat
   use II_XC_interfaceModule, only: II_get_AbsoluteValue_overlap, &
        & II_get_AbsoluteValue_overlapSame
-  use integralinterfaceIchorMod, only: II_Unittest_Ichor,II_Ichor_link_test,&
-       & ii_unittest_ichor2center
   use infpar_module
 #ifdef VAR_DEC
   use dec_main_mod
@@ -173,17 +171,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 #endif
   ! Timing of individual steps
   CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
-  IF(config%integral%debugIchor)THEN
-     IF(config%integral%debugIchorOption.LT.13)THEN
-        call II_unittest_Ichor(LUPRI,LUERR,LS%SETTING,&
-             & config%integral%debugIchorOption,config%integral%debugIchorLink)
-     ELSE
-        call II_unittest_Ichor2Center(LUPRI,LUERR,LS%SETTING)
-     ENDIF
-     !the return statement leads to memory leaks but I do not care about this
-     !for now atleast
-     RETURN
-  ENDIF
   IF(config%papitest)THEN
 #ifdef VAR_PAPI
      call papi_example(LUPRI)
@@ -369,10 +356,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         !debug integral routines
         call di_debug_general(lupri,luerr,ls,nbast,S,D(1),config%integral%debugProp)
-
-        IF(config%integral%debugIchorLinkFull)THEN
-           call II_ichor_LinK_test(lupri,luerr,ls%setting,D)
-        ENDIF
 
         if (config%mat_mem_monitor) then
            write(lupri,*)
@@ -910,9 +893,9 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   use papi_module, only: mypapi_init, eventset
 #endif
   use gpu_device_handling
-#ifdef VAR_ICHOR
-  use IchorSaveGabMod
-#endif
+!#ifdef VAR_DEC
+!  use ccintegrals,only: init_riccsdintegrals
+!#endif
   use infpar_module
   use lsmpi_typeParam,only: NullifyMPIbuffers
   implicit none
@@ -946,10 +929,8 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   call lstmem_init
   call setPrintDFTmem(.FALSE.)
   call init_IIDF_matrix
-#ifdef VAR_ICHOR
-  call InitIchorSaveGabModule()
-#endif
   call init_AO2GCAO_GCAO2AO()
+!  call init_riccsdintegrals()
   ! MPI initialization
   call lsmpi_init(OnMaster)
 
@@ -1004,9 +985,6 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   use lsmpi_param
 #endif
   use gpu_device_handling, only: shutdown_GPU_devices
-#ifdef VAR_ICHOR
-  use IchorSaveGabMod
-#endif
 #ifdef VAR_SCALAPACK
   use matrix_operations_scalapack
 #endif
@@ -1025,9 +1003,6 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
      call free_AO2GCAO_GCAO2AO()
   ENDIF
   call lstmem_free
-#ifdef VAR_ICHOR
-  if(OnMaster)call FreeIchorSaveGabModule()
-#endif
 
 
   !IF MASTER ARRIVED, CALL THE SLAVES TO QUIT AS WELL

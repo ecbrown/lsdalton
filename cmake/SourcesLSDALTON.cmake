@@ -213,8 +213,6 @@ set(LSDALTONMAIN_FORTRAN_SOURCES
     src/lsdaltonsrc/LSlib.F90
     src/lsdaltonsrc/LSlibState.F90
     src/lsdaltonsrc/Profile.F90
-    src/lsdaltonsrc/IchorTesting.F90
-    src/lsdaltonsrc/IchorProfile.F90
     src/lsdaltonsrc/InteractionEnergy.F90
     src/lsdaltonsrc/ADMMbasisOpt.F90
     )
@@ -432,7 +430,6 @@ set(FMM_SOURCES
     src/mm/cbifmm.F90
     )
 set(LSINT_SOURCES
-    src/LSint/IchorInterface.F90
     src/LSint/dft_gridLL.F90
     src/LSint/BuildBasis.F90
     src/LSint/BuildMolFile.F90
@@ -524,7 +521,6 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
     ${PBC_FORTRAN_SOURCES}
     ${FMM_SOURCES}
     ${LSINT_SOURCES}
-    ${ICHORINT_SOURCES}
     ${LSUTIL_PRECISION_SOURCES}
     ${LSUTIL_MATRIXM_SOURCES}
     ${LSUTIL_TYPE_SOURCES}
@@ -541,6 +537,5 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
     ${LSUTIL_TYPE_SOURCES}
     ${LSUTILLIB_SOURCES}
     ${LSLIB_SOURCES}
-    ${ICHORLIB_SOURCES}
     ${LS_QCMATRIX_SOURCES}
  )

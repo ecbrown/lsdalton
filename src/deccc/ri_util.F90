@@ -28,7 +28,6 @@ module ri_util_module
   use IntegralInterfaceDEC!, only: II_precalc_DECScreenMat,&
 !       & II_getBatchOrbitalScreen, II_GET_DECPACKED4CENTER_J_ERI
   use IntegralInterfaceModuleDF
-  use IchorErimoduleHost
   use iso_c_binding
   use background_buffer_module
   use molecule_typetype

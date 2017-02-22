@@ -2260,7 +2260,7 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
 
    type(tensor) :: Co, Cv, fock, t1fock, yo, xv
    logical :: bg
-   character             :: intspec(5)
+   character             :: intspec(5),mospec(4)
    integer(kind=ls_mpik) :: nnod
    type(tensor), pointer :: RHS(:)
 
@@ -2429,7 +2429,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
    integer(kind=ls_mpik) :: nnod
    type(tensor) :: tmp
    logical      :: bg
-   character    :: intspec(5)
+   character    :: intspec(5),mospec(4)
 
    nb = tensor_get_dims_idx(Co,1)
    no = tensor_get_dims_idx(Co,2)
@@ -2471,7 +2471,12 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_minit(RHS(1), [nv,no,nv,no], local=local, Ttype=TT_TiledDistributedTensor, &
             &tdim=[vs,os,vs,os], bg=bg, label='RHSmp2Doubles')
          call tensor_zero(RHS(1))
-         call get_mo_integral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            MOSPEC(1) = 'V';  MOSPEC(2) = 'O';  MOSPEC(3) = 'V';  MOSPEC(4) = 'O'  
+            call get_mo_riintegral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local, MOSPEC )
+         ELSE
+            call get_mo_integral_par(RHS(1), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ENDIF
          call tensor_scale(RHS(1),-1.0E0_realk)
 
       case(MODEL_CCSD,MODEL_CC2) ! SINGLES AND DOUBLES RESIDUAL
@@ -2494,7 +2499,12 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_minit(RHS(2), [nv,no,nv,no], local=local, Ttype=TT_TiledDistributedTensor, &
             &tdim=[vs,os,vs,os], label='RHSccsdDoubles')
          call tensor_zero(RHS(2))
-         call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            MOSPEC(1) = 'V';  MOSPEC(2) = 'O';  MOSPEC(3) = 'V';  MOSPEC(4) = 'O'  
+            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local , MOSPEC)
+         ELSE
+            call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ENDIF
          call tensor_scale(RHS(2),-1.0E0_realk)
 
          ! YANG MODIFY RHS FOR F12 HERE !
@@ -2537,7 +2547,12 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_minit(RHS(2), [nv,no,nv,no], local=local, Ttype=TT_TiledDistributedTensor, &
             &tdim=[vs,os,vs,os], label='RHSccsdDMult')
          call tensor_zero(RHS(2))
-         call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            MOSPEC(1) = 'V';  MOSPEC(2) = 'O';  MOSPEC(3) = 'V';  MOSPEC(4) = 'O'  
+            call get_mo_riintegral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local , MOSPEC)
+         ELSE
+            call get_mo_integral_par(RHS(2), Cv, Co, Cv, Co, mylsitem, intspec, local )
+         ENDIF
          call tensor_init(tmp,RHS(2),order=[1,4,3,2],bg=bg,label='RHSMultCCSDtmpD')
          ! scaling is taken care of by the prefactors RHS is -2Lovov  for zero order multipliers
          call tensor_add(RHS(2),2.0E0_realk,tmp,a=-4.0E0_tensor_dp,force_sync=.true.)
@@ -2715,7 +2730,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: trafo_p8_in, trafo_p8_out
    logical                :: prec, prec_not1, prec_in_b, decricc2
    integer(4)             :: atype,m2_orig_atype,atypeTMP
-   character              :: intspec(5)
+   character              :: intspec(5),mospec(4)
    integer :: RHSdoubles_idx, RHSsingles_idx,ierr
    integer, pointer :: order(:)
 
@@ -3114,8 +3129,12 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       if(.not.vovo_avail)then
 
          call tensor_zero(iajb)
-         call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
-
+         IF(DECinfo%RICCSDINTEGRALS)THEN
+            MOSPEC(1) = 'O';  MOSPEC(2) = 'V';  MOSPEC(3) = 'O';  MOSPEC(4) = 'V'  
+            call get_mo_riintegral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local ,MOSPEC)
+         ELSE
+            call get_mo_integral_par( iajb, Co, Cv, Co, Cv, mylsitem, intspec, local )
+         ENDIF
       else
          ! Check external VOVO (no T1 trafo present!!)
          if( nv/=tensor_get_dims_idx(VOVO,1).or.no/=tensor_get_dims_idx(VOVO,2) )then

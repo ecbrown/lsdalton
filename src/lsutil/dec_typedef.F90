@@ -281,9 +281,6 @@ module dec_typedef_module
      !> ************
      !> Screening threshold for Integral evaluation
      real(realk) :: IntegralThreshold
-     !> Use Ichor Integral Code
-     logical :: UseIchor
-
 
      !> Memory stuff
      !> ************
@@ -332,6 +329,8 @@ module dec_typedef_module
 
      !> CCSD residual/solver settings
      !> *****************************
+     !> Use RI integrals in CC solver
+     logical :: RICCSDINTEGRALS
      !> save next guess amplitudes of CCSD in each iteration on disk
      logical :: CCSDnosaferun
      !> Use parallel CCSD solver
@@ -1888,6 +1887,7 @@ CONTAINS
     DECinfo%ccintforce              = .false.
     DECinfo%ccintscheme             = -1
     DECinfo%CCSDno_restart          = .false.
+    DECinfo%RICCSDINTEGRALS         = .false.
     DECinfo%CCSDnosaferun           = .false.
     DECinfo%solver_par              = .false.
     DECinfo%CCSDpreventcanonical    = .false.
@@ -1926,7 +1926,6 @@ CONTAINS
 
     !Integral
     DECinfo%IntegralThreshold            = 1.0E-10_realk
-    DECinfo%UseIchor = .false.  !Use Ichor Integral Code
 
     ! -- Fragment
     DECinfo%MaxIter                = 20

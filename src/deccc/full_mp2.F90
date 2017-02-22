@@ -29,7 +29,6 @@ use files
   use reorder_frontend_module
   use screen_mod
   use BUILDAOBATCH
-  use IchorErimoduleHost
   use IntegralInterfaceDEC
   use LSTIMING
   use tensor_interface_module
@@ -224,40 +223,20 @@ contains
          & mylsitem%setting%scheme%ps_screen
 
     !determine MinAObatch: the minimum allowed AObatch size + number of AO batches
-    IF(DECinfo%useIchor)THEN
-       !Determine the minimum allowed AObatch size MinAObatch
-       !In case of pure Helium atoms in cc-pVDZ ((4s,1p) -> [2s,1p]) MinAObatch = 3 (Px,Py,Pz)
-       !In case of pure Carbon atoms in cc-pVDZ ((9s,4p,1d) -> [3s,2p,1d]) MinAObatch=6 (the 2*(Px,Py,Pz))
-       !In case of pure Carbon atoms in 6-31G   ((10s,4p) -> [3s,2p]) MinAObatch = 3 (Px,Py,Pz) 
-       !'R'  !Specifies that it is the Regular AO basis that should be batched
-       iAO = 4 !the center that the batching should occur on (they are all the same in this case)  
-       call determine_MinimumAllowedAObatchSize(MyLsItem%setting,iAO,'R',MinAObatch)
-       iprint = 0           !print level for Ichor Integral code
-       MoTrans = .FALSE.    !Do not transform to MO basis! 
-       NoSymmetry = .FALSE. !Use Permutational Symmetry! 
-       SameMol = .TRUE.     !Same molecule on all centers of the 4 center 2 electron integral
-       !Determine the full number of AO batches - not to be confused with the batches of AOs
-       !Required by the MAIN_ICHORERI_DRIVER unless all four dimensions are batched 
-       iAO = 1
-       call determine_Ichor_nAObatches(mylsitem%setting,iAO,'R',nAObatches,DECinfo%output)
-       nullify(Gammabatchinfo)
-       nullify(Alphabatchinfo)    
-    ELSE
-       ! The smallest possible AO batch depends on the basis set
-       ! (More precisely, if all batches are made as small as possible, then the
-       !  call below determines the largest of these small batches).
-       call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%setting,MinAObatch,'R')
-       nullify(orb2batchAlpha)
-       nullify(batchdimAlpha)
-       nullify(batchsizeAlpha)
-       nullify(batch2orbAlpha)
-       nullify(batchindexAlpha)
-       nullify(orb2batchGamma)
-       nullify(batchdimGamma)
-       nullify(batchsizeGamma)
-       nullify(batch2orbGamma)
-       nullify(batchindexGamma)
-    ENDIF
+    ! The smallest possible AO batch depends on the basis set
+    ! (More precisely, if all batches are made as small as possible, then the
+    !  call below determines the largest of these small batches).
+    call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%setting,MinAObatch,'R')
+    nullify(orb2batchAlpha)
+    nullify(batchdimAlpha)
+    nullify(batchsizeAlpha)
+    nullify(batch2orbAlpha)
+    nullify(batchindexAlpha)
+    nullify(orb2batchGamma)
+    nullify(batchdimGamma)
+    nullify(batchsizeGamma)
+    nullify(batch2orbGamma)
+    nullify(batchindexGamma)
 
 
     ! ***************************************************************************************
@@ -360,78 +339,46 @@ contains
     ! * Determine batch information for Alpha batch  *
     ! ************************************************
 
-    IF(DECinfo%useIchor)THEN
-       iAO = 2 !Gamma is the 2. Center of the 4 center two electron coulomb integral
-       !Determine how many batches of AOS based on the bat%MaxAllowedDimGamma, the requested
-       !size of the AO batches. iAO is the center that the batching should occur on. 
-       !'R'  !Specifies that it is the Regular AO basis that should be batched 
-       call determine_Ichor_nbatchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimGamma,&
-            & nbatchesGamma,DECinfo%output)
-       call mem_alloc(Gammabatchinfo,nbatchesGamma)
-       !Construct the batches of AOS based on the bat%MaxAllowedDimGamma, the requested
-       !size of the AO batches - bat%MaxAllowedDimGamma must be unchanged since the call 
-       !to determine_Ichor_nbatchesofAOS
-       !MaxActualDimGamma is an output parameter indicating How big the biggest batch was, 
-       !So MaxActualDimGamma must be less og equal to bat%MaxAllowedDimGamma
-       call determine_Ichor_batchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimGamma,&
-            & nbatchesGamma,Gammabatchinfo,MaxActualDimGamma,DECinfo%output)
-
-       iAO = 1 !Alpha is the 1. Center of the 4 center two electron coulomb integral
-       !Determine how many batches of AOS based on the bat%MaxAllowedDimAlpha, the requested
-       !size of the AO batches. iAO is the center that the batching should occur on. 
-       !'R'  !Specifies that it is the Regular AO basis that should be batched 
-       call determine_Ichor_nbatchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimAlpha,&
-            & nbatchesAlpha,DECinfo%output)
-       call mem_alloc(Alphabatchinfo,nbatchesAlpha)
-       !Construct the batches of AOS based on the bat%MaxAllowedDimAlpha, the requested
-       !size of the AO batches - bat%MaxAllowedDimAlpha must be unchanged since the call 
-       !to determine_Ichor_nbatchesofAOS
-       !MaxActualDimAlpha is an output parameter indicating How big the biggest batch was, 
-       !So MaxActualDimAlpha must be less og equal to bat%MaxAllowedDimAlpha
-       call determine_Ichor_batchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimAlpha,&
-            & nbatchesAlpha,Alphabatchinfo,MaxActualDimAlpha,DECinfo%output)
-    ELSE
-       ! Orbital to batch information
-       ! ----------------------------
-       call mem_alloc(orb2batchGamma,nbasis)
-       call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimGamma,&
-            & nbasis,MaxActualDimGamma,batchsizeGamma,batchdimGamma,batchindexGamma,nbatchesGamma,&
-            & orb2BatchGamma,'R')
-       ! Translate batchindex to orbital index
-       ! -------------------------------------
-       call mem_alloc(batch2orbGamma,nbatchesGamma)
-       do idxx=1,nbatchesGamma
-          call mem_alloc(batch2orbGamma(idxx)%orbindex,batchdimGamma(idxx) )
-          batch2orbGamma(idxx)%orbindex = 0
-          batch2orbGamma(idxx)%norbindex = 0
-       end do
-       do iorb=1,nbasis
-          idxx = orb2batchGamma(iorb)
-          batch2orbGamma(idxx)%norbindex = batch2orbGamma(idxx)%norbindex+1
-          K = batch2orbGamma(idxx)%norbindex
-          batch2orbGamma(idxx)%orbindex(K) = iorb
-       end do
-       ! Orbital to batch information
-       ! ----------------------------
-       call mem_alloc(orb2batchAlpha,nbasis)
-       call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimAlpha,&
-            & nbasis,MaxActualDimAlpha,batchsizeAlpha,batchdimAlpha,batchindexAlpha,nbatchesAlpha,&
-            & orb2BatchAlpha,'R')
-       ! Translate batchindex to orbital index
-       ! -------------------------------------
-       call mem_alloc(batch2orbAlpha,nbatchesAlpha)
-       do idxx=1,nbatchesAlpha
-          call mem_alloc(batch2orbAlpha(idxx)%orbindex,batchdimAlpha(idxx) )
-          batch2orbAlpha(idxx)%orbindex = 0
-          batch2orbAlpha(idxx)%norbindex = 0
-       end do
-       do iorb=1,nbasis
-          idxx = orb2batchAlpha(iorb)
-          batch2orbAlpha(idxx)%norbindex = batch2orbAlpha(idxx)%norbindex+1
-          K = batch2orbAlpha(idxx)%norbindex
-          batch2orbAlpha(idxx)%orbindex(K) = iorb
-       end do
-    ENDIF
+    ! Orbital to batch information
+    ! ----------------------------
+    call mem_alloc(orb2batchGamma,nbasis)
+    call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimGamma,&
+         & nbasis,MaxActualDimGamma,batchsizeGamma,batchdimGamma,batchindexGamma,nbatchesGamma,&
+         & orb2BatchGamma,'R')
+    ! Translate batchindex to orbital index
+    ! -------------------------------------
+    call mem_alloc(batch2orbGamma,nbatchesGamma)
+    do idxx=1,nbatchesGamma
+       call mem_alloc(batch2orbGamma(idxx)%orbindex,batchdimGamma(idxx) )
+       batch2orbGamma(idxx)%orbindex = 0
+       batch2orbGamma(idxx)%norbindex = 0
+    end do
+    do iorb=1,nbasis
+       idxx = orb2batchGamma(iorb)
+       batch2orbGamma(idxx)%norbindex = batch2orbGamma(idxx)%norbindex+1
+       K = batch2orbGamma(idxx)%norbindex
+       batch2orbGamma(idxx)%orbindex(K) = iorb
+    end do
+    ! Orbital to batch information
+    ! ----------------------------
+    call mem_alloc(orb2batchAlpha,nbasis)
+    call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimAlpha,&
+         & nbasis,MaxActualDimAlpha,batchsizeAlpha,batchdimAlpha,batchindexAlpha,nbatchesAlpha,&
+         & orb2BatchAlpha,'R')
+    ! Translate batchindex to orbital index
+    ! -------------------------------------
+    call mem_alloc(batch2orbAlpha,nbatchesAlpha)
+    do idxx=1,nbatchesAlpha
+       call mem_alloc(batch2orbAlpha(idxx)%orbindex,batchdimAlpha(idxx) )
+       batch2orbAlpha(idxx)%orbindex = 0
+       batch2orbAlpha(idxx)%norbindex = 0
+    end do
+    do iorb=1,nbasis
+       idxx = orb2batchAlpha(iorb)
+       batch2orbAlpha(idxx)%norbindex = batch2orbAlpha(idxx)%norbindex+1
+       K = batch2orbAlpha(idxx)%norbindex
+       batch2orbAlpha(idxx)%orbindex(K) = iorb
+    end do
 
     IF(master)THEN
        write(DECinfo%output,*)'MaxActualDimAlpha    ',MaxActualDimAlpha
@@ -442,20 +389,14 @@ contains
     ! * Screening                                    *
     ! ************************************************
     CALL LS_GETTIM(CPU3,WALL3)
-    IF(DECinfo%useIchor)THEN
-       !Calculate Screening integrals 
-       SameMOL = .TRUE. !Specifies same molecule on all centers 
-       call SCREEN_ICHORERI_DRIVER(DECinfo%output,iprint,mylsitem%setting,INTSPEC,SameMOL)
-    ELSE
-       ! This subroutine builds the full screening matrix.
-       call II_precalc_DECScreenMat(DECscreen,DECinfo%output,6,mylsitem%setting,&
-            & nbatchesAlpha,nbatchesGamma,INTSPEC,DECinfo%IntegralThreshold)
-       IF(doscreen)THEN
-          call II_getBatchOrbitalScreen(DecScreen,mylsitem%setting,&
-               & nb,nbatchesAlpha,nbatchesGamma,batchsizeAlpha,batchsizeGamma,&
-               & batchindexAlpha,batchindexGamma,&
-               & batchdimAlpha,batchdimGamma,INTSPEC,DECinfo%output,DECinfo%output)
-       ENDIF
+    ! This subroutine builds the full screening matrix.
+    call II_precalc_DECScreenMat(DECscreen,DECinfo%output,6,mylsitem%setting,&
+         & nbatchesAlpha,nbatchesGamma,INTSPEC,DECinfo%IntegralThreshold)
+    IF(doscreen)THEN
+       call II_getBatchOrbitalScreen(DecScreen,mylsitem%setting,&
+            & nb,nbatchesAlpha,nbatchesGamma,batchsizeAlpha,batchsizeGamma,&
+            & batchindexAlpha,batchindexGamma,&
+            & batchdimAlpha,batchdimGamma,INTSPEC,DECinfo%output,DECinfo%output)
     ENDIF
     CALL LS_GETTIM(CPU4,WALL4)
     CPU_AOINT = CPU_AOINT + (CPU4-CPU3)
@@ -466,11 +407,7 @@ contains
     call mem_alloc(GammaIndexArray,nbatchesGamma)
     !determine which node have which gammaB batch 
     do gammaB = 1,nbatchesGamma  ! AO batches
-       IF(DECinfo%useIchor)THEN
-          dimGamma = Gammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
-       ELSE
-          dimGamma = batchdimGamma(gammaB)           ! Dimension of gamma batch
-       ENDIF
+       dimGamma = batchdimGamma(gammaB)           ! Dimension of gamma batch
        dimGammaArray(gammaB) = dimGamma
        GammaIndexArray(gammaB) = gammaB
     enddo
@@ -513,15 +450,9 @@ contains
           IF(JobGamma(gammaB).EQ.jnode)THEN 
              nBlocks = nBlocks + 1
              offsetGamma(nBlocks,jnode) = dimAOoffsetG
-             IF(DECinfo%useIchor)THEN
-                dimGamma = Gammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
-                GammaStart = Gammabatchinfo(gammaB)%orbstart  ! First orbital index in gamma batch
-                GammaEnd = Gammabatchinfo(gammaB)%orbEnd      ! Last orbital index in gamma batch
-             ELSE
-                dimGamma = batchdimGamma(gammaB)                     ! Dimension of gamma batch
-                GammaStart = batch2orbGamma(gammaB)%orbindex(1)      ! First index in gamma batch
-                GammaEnd = batch2orbGamma(gammaB)%orbindex(dimGamma) ! Last index in gamma batch
-             ENDIF
+             dimGamma = batchdimGamma(gammaB)                     ! Dimension of gamma batch
+             GammaStart = batch2orbGamma(gammaB)%orbindex(1)      ! First index in gamma batch
+             GammaEnd = batch2orbGamma(gammaB)%orbindex(dimGamma) ! Last index in gamma batch
              IF(dimAOoffsetG + dimGamma.GT.MaxAllowedDimGammaMPI)THEN
 !                call lsquit('dimAOoffsetG + dimGamma.GT.MaxAllowedDimGammaMPI',-1)
                 print*,'Warning dimAOoffsetG + dimGamma.GT.MaxAllowedDimGammaMPI'
@@ -546,11 +477,7 @@ contains
     !ALPHA SET (nrownodes)
     !determine which node have which alphaB batch 
     do alphaB = 1,nbatchesAlpha  ! AO batches
-       IF(DECinfo%useIchor)THEN
-          dimAlpha = Alphabatchinfo(alphaB)%dim         ! Dimension of alpha batch
-       ELSE
-          dimAlpha = batchdimAlpha(alphaB)           ! Dimension of alpha batch
-       ENDIF
+       dimAlpha = batchdimAlpha(alphaB)           ! Dimension of alpha batch
        dimAlphaArray(alphaB) = dimAlpha
        AlphaIndexArray(alphaB) = alphaB
     enddo
@@ -600,15 +527,9 @@ contains
           IF(JobAlpha(alphaB).EQ.inode)THEN 
              nBlocks = nBlocks + 1
              offsetAlpha(nBlocks,inode) = dimAOoffsetA
-             IF(DECinfo%useIchor)THEN
-                dimAlpha = Alphabatchinfo(alphaB)%dim         ! Dimension of alpha batch
-                AlphaStart = Alphabatchinfo(alphaB)%orbstart  ! First orbital index in alpha batch
-                AlphaEnd = Alphabatchinfo(alphaB)%orbEnd      ! Last orbital index in alpha batch
-             ELSE
-                dimAlpha = batchdimAlpha(alphaB)                ! Dimension of alpha batch
-                AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)            ! First index in alpha batch
-                AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)       ! Last index in alpha batch
-             ENDIF
+             dimAlpha = batchdimAlpha(alphaB)                ! Dimension of alpha batch
+             AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)            ! First index in alpha batch
+             AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)       ! Last index in alpha batch
              IF(dimAOoffsetA + dimAlpha.GT.MaxAllowedDimAlphaMPI)THEN
 !                call lsquit('dimAOoffsetA + dimAlpha.GT.MaxAllowedDimAlphaMPI',-1)
                 print*,'Warning: dimAOoffsetA + dimAlpha.GT.MaxAllowedDimAlphaMPI'
@@ -766,25 +687,12 @@ contains
 
                 offsetA = offsetAlpha(nBlocksA,inode)
                 offsetG = offsetGamma(nBlocksG,jnode)
-                IF(DECinfo%useIchor)THEN
-                   dimGamma = Gammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
-                   GammaStart = Gammabatchinfo(gammaB)%orbstart  ! First orbital index in gamma batch
-                   GammaEnd = Gammabatchinfo(gammaB)%orbEnd      ! Last orbital index in gamma batch
-                   AOGammaStart = Gammabatchinfo(gammaB)%AOstart ! First AO batch index in gamma batch
-                   AOGammaEnd = Gammabatchinfo(gammaB)%AOEnd     ! Last AO batch index in gamma batch
-                   dimAlpha = Alphabatchinfo(alphaB)%dim         ! Dimension of alpha batch
-                   AlphaStart = Alphabatchinfo(alphaB)%orbstart  ! First orbital index in alpha batch
-                   AlphaEnd = Alphabatchinfo(alphaB)%orbEnd      ! Last orbital index in alpha batch
-                   AOAlphaStart = Alphabatchinfo(alphaB)%AOstart ! First AO batch index in alpha batch
-                   AOAlphaEnd = Alphabatchinfo(alphaB)%AOEnd     ! Last AO batch index in alpha batch
-                ELSE
-                   dimGamma = batchdimGamma(gammaB)                      ! Dimension of gamma batch
-                   GammaStart = batch2orbGamma(gammaB)%orbindex(1)       ! First index in gamma batch
-                   GammaEnd = batch2orbGamma(gammaB)%orbindex(dimGamma)  ! Last index in gamma batch
-                   dimAlpha = batchdimAlpha(alphaB)                      ! Dimension of alpha batch
-                   AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)       ! First index in alpha batch
-                   AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)  ! Last index in alpha batch
-                ENDIF
+                dimGamma = batchdimGamma(gammaB)                      ! Dimension of gamma batch
+                GammaStart = batch2orbGamma(gammaB)%orbindex(1)       ! First index in gamma batch
+                GammaEnd = batch2orbGamma(gammaB)%orbindex(dimGamma)  ! Last index in gamma batch
+                dimAlpha = batchdimAlpha(alphaB)                      ! Dimension of alpha batch
+                AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)       ! First index in alpha batch
+                AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)  ! Last index in alpha batch
 
                 CALL LS_GETTIM(CPU4,WALL4)
 !                IF(dimAlpha*dimGamma*nb*nb.GT.size(tmp1))CALL LSQUIT('TEST1 tmp1',-1)
@@ -792,22 +700,12 @@ contains
 !                call mem_alloc(tmp1,dimAlpha*dimGamma,nb*nb)
                 !MemoryBookkeeping: tmp2,tmp4,tmp1 = dimAlphaMPI*dimGammaMPI*nb*nOccBatchDimI
                 !+nb*nOccBatchDimI+MaxdimAlpha*MaxdimGamma*nb*nb
-                IF(DECinfo%useIchor)THEN
-                   !(dimAlpha,dimGamma,nb,nb)
-                   call MAIN_ICHORERI_DRIVER(DECinfo%output,iprint,Mylsitem%setting,dimAlpha,dimGamma,nb,nb,&
-                        & tmp1,INTSPEC,FULLRHS,AOAlphaStart,AOAlphaEnd,AOGammaStart,AOGammaEnd,&
-                        & 1,nAObatches,1,nAObatches,MoTrans,dimAlpha,dimGamma,nb,nb,NoSymmetry,DECinfo%IntegralThreshold)
-                   CALL LS_GETTIM(CPU3,WALL3)
-                   CPU_AOINT = CPU_AOINT + (CPU3-CPU4)
-                   WALL_AOINT = WALL_AOINT + (WALL3-WALL4)
-                ELSE
-                   IF(doscreen) mylsitem%setting%LST_GAB_RHS => DECSCREEN%masterGabRHS
-                   IF(doscreen) mylsitem%setting%LST_GAB_LHS => DECSCREEN%batchGab(alphaB,gammaB)%p
-                   call II_GET_DECPACKED4CENTER_J_ERI2(DECinfo%output,DECinfo%output, &
-                        & mylsitem%setting,tmp1,batchindexAlpha(alphaB),batchindexGamma(gammaB),&
-                        & batchsizeAlpha(alphaB),batchsizeGamma(gammaB),dimAlpha,&
-                        & dimGamma,nbasis,nbasis,FullRHS,INTSPEC,DECinfo%IntegralThreshold)
-                ENDIF
+                IF(doscreen) mylsitem%setting%LST_GAB_RHS => DECSCREEN%masterGabRHS
+                IF(doscreen) mylsitem%setting%LST_GAB_LHS => DECSCREEN%batchGab(alphaB,gammaB)%p
+                call II_GET_DECPACKED4CENTER_J_ERI2(DECinfo%output,DECinfo%output, &
+                     & mylsitem%setting,tmp1,batchindexAlpha(alphaB),batchindexGamma(gammaB),&
+                     & batchsizeAlpha(alphaB),batchsizeGamma(gammaB),dimAlpha,&
+                     & dimGamma,nbasis,nbasis,FullRHS,INTSPEC,DECinfo%IntegralThreshold)
                 CALL LS_GETTIM(CPU3,WALL3)
                 CPU_AOINT = CPU_AOINT + (CPU3-CPU4)
                 WALL_AOINT = WALL_AOINT + (WALL3-WALL4)
@@ -1114,45 +1012,39 @@ contains
     call mem_dealloc(AOdimAlpha)
     call mem_dealloc(AOdimAlphaMPI)
 
-    IF(DECinfo%useIchor)THEN
-       call FREE_SCREEN_ICHORERI()
-       call mem_dealloc(Alphabatchinfo)
-       call mem_dealloc(Gammabatchinfo)
-    ELSE
-       nullify(mylsitem%setting%LST_GAB_LHS)
-       nullify(mylsitem%setting%LST_GAB_RHS)
-       call free_decscreen(DECSCREEN)
-       ! Free gamma batch stuff
-       call mem_dealloc(orb2batchAlpha)
-       call mem_dealloc(batchdimAlpha)
-       call mem_dealloc(batchsizeAlpha)
-       call mem_dealloc(batchindexAlpha)
-       orb2batchAlpha => null()
-       batchdimAlpha => null()
-       batchsizeAlpha => null()
-       batchindexAlpha => null()
-       do idxx=1,nbatchesAlpha
-          call mem_dealloc(batch2orbAlpha(idxx)%orbindex)
-          batch2orbAlpha(idxx)%orbindex => null()
-       end do
-       call mem_dealloc(batch2orbAlpha)
-       batch2orbAlpha => null()
-
-       call mem_dealloc(orb2batchGamma)
-       call mem_dealloc(batchdimGamma)
-       call mem_dealloc(batchsizeGamma)
-       call mem_dealloc(batchindexGamma)
-       orb2batchGamma => null()
-       batchdimGamma => null()
-       batchsizeGamma => null()
-       batchindexGamma => null()
-       do idxx=1,nbatchesGamma
-          call mem_dealloc(batch2orbGamma(idxx)%orbindex)
-          batch2orbGamma(idxx)%orbindex => null()
-       end do
-       call mem_dealloc(batch2orbGamma)
-       batch2orbGamma => null()
-    ENDIF
+    nullify(mylsitem%setting%LST_GAB_LHS)
+    nullify(mylsitem%setting%LST_GAB_RHS)
+    call free_decscreen(DECSCREEN)
+    ! Free gamma batch stuff
+    call mem_dealloc(orb2batchAlpha)
+    call mem_dealloc(batchdimAlpha)
+    call mem_dealloc(batchsizeAlpha)
+    call mem_dealloc(batchindexAlpha)
+    orb2batchAlpha => null()
+    batchdimAlpha => null()
+    batchsizeAlpha => null()
+    batchindexAlpha => null()
+    do idxx=1,nbatchesAlpha
+       call mem_dealloc(batch2orbAlpha(idxx)%orbindex)
+       batch2orbAlpha(idxx)%orbindex => null()
+    end do
+    call mem_dealloc(batch2orbAlpha)
+    batch2orbAlpha => null()
+    
+    call mem_dealloc(orb2batchGamma)
+    call mem_dealloc(batchdimGamma)
+    call mem_dealloc(batchsizeGamma)
+    call mem_dealloc(batchindexGamma)
+    orb2batchGamma => null()
+    batchdimGamma => null()
+    batchsizeGamma => null()
+    batchindexGamma => null()
+    do idxx=1,nbatchesGamma
+       call mem_dealloc(batch2orbGamma(idxx)%orbindex)
+       batch2orbGamma(idxx)%orbindex => null()
+    end do
+    call mem_dealloc(batch2orbGamma)
+    batch2orbGamma => null()
     call mem_dealloc(EpsOcc)
     call mem_dealloc(EpsVirt)
     !  call mem_dealloc(JobsCompleted)
@@ -1752,40 +1644,20 @@ contains
     INTSPEC = ['R','R','R','R','C']
 
     !determine MinAObatch: the minimum allowed AObatch size + number of AO batches
-    IF(DECinfo%useIchor)THEN
-       !Determine the minimum allowed AObatch size MinAObatch
-       !In case of pure Helium atoms in cc-pVDZ ((4s,1p) -> [2s,1p]) MinAObatch = 3 (Px,Py,Pz)
-       !In case of pure Carbon atoms in cc-pVDZ ((9s,4p,1d) -> [3s,2p,1d]) MinAObatch=6 (the 2*(Px,Py,Pz))
-       !In case of pure Carbon atoms in 6-31G   ((10s,4p) -> [3s,2p]) MinAObatch = 3 (Px,Py,Pz) 
-       !'R'  !Specifies that it is the Regular AO basis that should be batched
-       iAO = 4 !the center that the batching should occur on (they are all the same in this case)  
-       call determine_MinimumAllowedAObatchSize(MyLsItem%setting,iAO,'R',MinAObatch)
-       iprint = 0           !print level for Ichor Integral code
-       MoTrans = .FALSE.    !Do not transform to MO basis! 
-       NoSymmetry = .FALSE. !Use Permutational Symmetry! 
-       SameMol = .TRUE.     !Same molecule on all centers of the 4 center 2 electron integral
-       !Determine the full number of AO batches - not to be confused with the batches of AOs
-       !Required by the MAIN_ICHORERI_DRIVER unless all four dimensions are batched 
-       iAO = 1
-       call determine_Ichor_nAObatches(mylsitem%setting,iAO,'R',nAObatches,DECinfo%output)
-       nullify(AOGammabatchinfo)
-       nullify(AOalphabatchinfo)    
-    ELSE
-       ! The smallest possible AO batch depends on the basis set
-       ! (More precisely, if all batches are made as small as possible, then the
-       !  call below determines the largest of these small batches).
-       call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%setting,MinAObatch,'R')
-       nullify(orb2batchAlpha)
-       nullify(batchdimAlpha)
-       nullify(batchsizeAlpha)
-       nullify(batch2orbAlpha)
-       nullify(batchindexAlpha)
-       nullify(orb2batchGamma)
-       nullify(batchdimGamma)
-       nullify(batchsizeGamma)
-       nullify(batch2orbGamma)
-       nullify(batchindexGamma)
-    ENDIF
+    ! The smallest possible AO batch depends on the basis set
+    ! (More precisely, if all batches are made as small as possible, then the
+    !  call below determines the largest of these small batches).
+    call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%setting,MinAObatch,'R')
+    nullify(orb2batchAlpha)
+    nullify(batchdimAlpha)
+    nullify(batchsizeAlpha)
+    nullify(batch2orbAlpha)
+    nullify(batchindexAlpha)
+    nullify(orb2batchGamma)
+    nullify(batchdimGamma)
+    nullify(batchsizeGamma)
+    nullify(batch2orbGamma)
+    nullify(batchindexGamma)
 
     doscreen = mylsitem%setting%scheme%cs_screen.OR.&
          & mylsitem%setting%scheme%ps_screen
@@ -1955,98 +1827,60 @@ contains
        ! * Determine batch information for Alpha batch  *
        ! ************************************************
 
-       IF(DECinfo%useIchor)THEN
-          iAO = 2 !Gamma is the 2. Center of the 4 center two electron coulomb integral
-          !Determine how many batches of AOS based on the bat%MaxAllowedDimGamma, the requested
-          !size of the AO batches. iAO is the center that the batching should occur on. 
-          !'R'  !Specifies that it is the Regular AO basis that should be batched 
-          call determine_Ichor_nbatchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimGamma,&
-               & nbatchesGamma,DECinfo%output)
-          call mem_alloc(AOGammabatchinfo,nbatchesGamma)
-          !Construct the batches of AOS based on the bat%MaxAllowedDimGamma, the requested
-          !size of the AO batches - bat%MaxAllowedDimGamma must be unchanged since the call 
-          !to determine_Ichor_nbatchesofAOS
-          !MaxActualDimGamma is an output parameter indicating How big the biggest batch was, 
-          !So MaxActualDimGamma must be less og equal to bat%MaxAllowedDimGamma
-          call determine_Ichor_batchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimGamma,&
-               & nbatchesGamma,AOGammabatchinfo,MaxActualDimGamma,DECinfo%output)
-
-          iAO = 1 !Alpha is the 1. Center of the 4 center two electron coulomb integral
-          !Determine how many batches of AOS based on the bat%MaxAllowedDimAlpha, the requested
-          !size of the AO batches. iAO is the center that the batching should occur on. 
-          !'R'  !Specifies that it is the Regular AO basis that should be batched 
-          call determine_Ichor_nbatchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimAlpha,&
-               & nbatchesAlpha,DECinfo%output)
-          call mem_alloc(AOAlphabatchinfo,nbatchesAlpha)
-          !Construct the batches of AOS based on the bat%MaxAllowedDimAlpha, the requested
-          !size of the AO batches - bat%MaxAllowedDimAlpha must be unchanged since the call 
-          !to determine_Ichor_nbatchesofAOS
-          !MaxActualDimAlpha is an output parameter indicating How big the biggest batch was, 
-          !So MaxActualDimAlpha must be less og equal to bat%MaxAllowedDimAlpha
-          call determine_Ichor_batchesofAOS(mylsitem%setting,iAO,'R',MaxAllowedDimAlpha,&
-               & nbatchesAlpha,AOAlphabatchinfo,MaxActualDimAlpha,DECinfo%output)
-       ELSE
-          ! Orbital to batch information
-          ! ----------------------------
-          call mem_alloc(orb2batchGamma,nbasis)
-          call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimGamma,&
-               & nbasis,MaxActualDimGamma,batchsizeGamma,batchdimGamma,batchindexGamma,nbatchesGamma,&
-               & orb2BatchGamma,'R')
-          ! Translate batchindex to orbital index
-          ! -------------------------------------
-          call mem_alloc(batch2orbGamma,nbatchesGamma)
-          do idx=1,nbatchesGamma
-             call mem_alloc(batch2orbGamma(idx)%orbindex,batchdimGamma(idx) )
-             batch2orbGamma(idx)%orbindex = 0
-             batch2orbGamma(idx)%norbindex = 0
-          end do
-          do iorb=1,nbasis
-             idx = orb2batchGamma(iorb)
-             batch2orbGamma(idx)%norbindex = batch2orbGamma(idx)%norbindex+1
-             K = batch2orbGamma(idx)%norbindex
-             batch2orbGamma(idx)%orbindex(K) = iorb
-          end do
-          ! Orbital to batch information
-          ! ----------------------------
-          call mem_alloc(orb2batchAlpha,nbasis)
-          call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimAlpha,&
-               & nbasis,MaxActualDimAlpha,batchsizeAlpha,batchdimAlpha,batchindexAlpha,nbatchesAlpha,&
-               & orb2BatchAlpha,'R')
-          ! Translate batchindex to orbital index
-          ! -------------------------------------
-          call mem_alloc(batch2orbAlpha,nbatchesAlpha)
-          do idx=1,nbatchesAlpha
-             call mem_alloc(batch2orbAlpha(idx)%orbindex,batchdimAlpha(idx) )
-             batch2orbAlpha(idx)%orbindex = 0
-             batch2orbAlpha(idx)%norbindex = 0
-          end do
-          do iorb=1,nbasis
-             idx = orb2batchAlpha(iorb)
-             batch2orbAlpha(idx)%norbindex = batch2orbAlpha(idx)%norbindex+1
-             K = batch2orbAlpha(idx)%norbindex
-             batch2orbAlpha(idx)%orbindex(K) = iorb
-          end do
-       ENDIF
+       ! Orbital to batch information
+       ! ----------------------------
+       call mem_alloc(orb2batchGamma,nbasis)
+       call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimGamma,&
+            & nbasis,MaxActualDimGamma,batchsizeGamma,batchdimGamma,batchindexGamma,nbatchesGamma,&
+            & orb2BatchGamma,'R')
+       ! Translate batchindex to orbital index
+       ! -------------------------------------
+       call mem_alloc(batch2orbGamma,nbatchesGamma)
+       do idx=1,nbatchesGamma
+          call mem_alloc(batch2orbGamma(idx)%orbindex,batchdimGamma(idx) )
+          batch2orbGamma(idx)%orbindex = 0
+          batch2orbGamma(idx)%norbindex = 0
+       end do
+       do iorb=1,nbasis
+          idx = orb2batchGamma(iorb)
+          batch2orbGamma(idx)%norbindex = batch2orbGamma(idx)%norbindex+1
+          K = batch2orbGamma(idx)%norbindex
+          batch2orbGamma(idx)%orbindex(K) = iorb
+       end do
+       ! Orbital to batch information
+       ! ----------------------------
+       call mem_alloc(orb2batchAlpha,nbasis)
+       call build_batchesofAOS(DECinfo%output,mylsitem%setting,MaxAllowedDimAlpha,&
+            & nbasis,MaxActualDimAlpha,batchsizeAlpha,batchdimAlpha,batchindexAlpha,nbatchesAlpha,&
+            & orb2BatchAlpha,'R')
+       ! Translate batchindex to orbital index
+       ! -------------------------------------
+       call mem_alloc(batch2orbAlpha,nbatchesAlpha)
+       do idx=1,nbatchesAlpha
+          call mem_alloc(batch2orbAlpha(idx)%orbindex,batchdimAlpha(idx) )
+          batch2orbAlpha(idx)%orbindex = 0
+          batch2orbAlpha(idx)%norbindex = 0
+       end do
+       do iorb=1,nbasis
+          idx = orb2batchAlpha(iorb)
+          batch2orbAlpha(idx)%norbindex = batch2orbAlpha(idx)%norbindex+1
+          K = batch2orbAlpha(idx)%norbindex
+          batch2orbAlpha(idx)%orbindex(K) = iorb
+       end do
 
        CALL LS_GETTIM(CPU4,WALL4)
 
        ! ************************************************
        ! * Screening                                    *
        ! ************************************************
-       IF(DECinfo%useIchor)THEN
-          !Calculate Screening integrals 
-          SameMOL = .TRUE. !Specifies same molecule on all centers 
-          call SCREEN_ICHORERI_DRIVER(DECinfo%output,iprint,mylsitem%setting,INTSPEC,SameMOL)
-       ELSE
-          ! This subroutine builds the full screening matrix.
-          call II_precalc_DECScreenMat(DECscreen,DECinfo%output,6,mylsitem%setting,&
-               & nbatchesAlpha,nbatchesGamma,INTSPEC,DECinfo%IntegralThreshold)
-          IF(doscreen)THEN
-             call II_getBatchOrbitalScreen(DecScreen,mylsitem%setting,&
-                  & nb,nbatchesAlpha,nbatchesGamma,batchsizeAlpha,batchsizeGamma,&
-                  & batchindexAlpha,batchindexGamma,&
-                  & batchdimAlpha,batchdimGamma,INTSPEC,DECinfo%output,DECinfo%output)
-          ENDIF
+       ! This subroutine builds the full screening matrix.
+       call II_precalc_DECScreenMat(DECscreen,DECinfo%output,6,mylsitem%setting,&
+            & nbatchesAlpha,nbatchesGamma,INTSPEC,DECinfo%IntegralThreshold)
+       IF(doscreen)THEN
+          call II_getBatchOrbitalScreen(DecScreen,mylsitem%setting,&
+               & nb,nbatchesAlpha,nbatchesGamma,batchsizeAlpha,batchsizeGamma,&
+               & batchindexAlpha,batchindexGamma,&
+               & batchdimAlpha,batchdimGamma,INTSPEC,DECinfo%output,DECinfo%output)
        ENDIF
 
        CALL LS_GETTIM(CPU3,WALL3)
@@ -2118,56 +1952,28 @@ contains
                 call mem_alloc(VOVO,nvirt*nOccBatchDimJ,nvirt*nOccBatchDimI)
              ENDIF
              BatchGamma: do gammaB = 1,nbatchesGamma  ! AO batches
-                IF(DECinfo%useIchor)THEN
-                   dimGamma = AOGammabatchinfo(gammaB)%dim         ! Dimension of gamma batch
-                   GammaStart = AOGammabatchinfo(gammaB)%orbstart  ! First orbital index in gamma batch
-                   GammaEnd = AOGammabatchinfo(gammaB)%orbEnd      ! Last orbital index in gamma batch
-                   AOGammaStart = AOGammabatchinfo(gammaB)%AOstart ! First AO batch index in gamma batch
-                   AOGammaEnd = AOGammabatchinfo(gammaB)%AOEnd     ! Last AO batch index in gamma batch
-                ELSE
-                   dimGamma = batchdimGamma(gammaB)                           ! Dimension of gamma batch
-                   GammaStart = batch2orbGamma(gammaB)%orbindex(1)            ! First index in gamma batch
-                   GammaEnd = batch2orbGamma(gammaB)%orbindex(dimGamma)       ! Last index in gamma batch
-                ENDIF
+                dimGamma = batchdimGamma(gammaB)                           ! Dimension of gamma batch
+                GammaStart = batch2orbGamma(gammaB)%orbindex(1)            ! First index in gamma batch
+                GammaEnd = batch2orbGamma(gammaB)%orbindex(dimGamma)       ! Last index in gamma batch
                 IF(nbatchesAlpha.GT.1)THEN
                    call mem_alloc(VGVO,nvirt*dimGamma,nvirt*nOccBatchDimJ)
                 ENDIF
                 BatchAlpha: do alphaB = 1,nbatchesAlpha  ! AO batches
-                   IF(DECinfo%useIchor)THEN
-                      dimAlpha = AOAlphabatchinfo(alphaB)%dim         ! Dimension of alpha batch
-                      AlphaStart = AOAlphabatchinfo(alphaB)%orbstart  ! First orbital index in alpha batch
-                      AlphaEnd = AOAlphabatchinfo(alphaB)%orbEnd      ! Last orbital index in alpha batch
-                      AOAlphaStart = AOAlphabatchinfo(alphaB)%AOstart ! First AO batch index in alpha batch
-                      AOAlphaEnd = AOAlphabatchinfo(alphaB)%AOEnd     ! Last AO batch index in alpha batch
-                   ELSE
-                      dimAlpha = batchdimAlpha(alphaB)                                ! Dimension of alpha batch
-                      AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)                 ! First index in alpha batch
-                      AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)            ! Last index in alpha batch
-                   ENDIF
-
+                   dimAlpha = batchdimAlpha(alphaB)                                ! Dimension of alpha batch
+                   AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)                 ! First index in alpha batch
+                   AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)            ! Last index in alpha batch
 
                    CALL LS_GETTIM(CPU4,WALL4)
-                   IF(DECinfo%useIchor)THEN
-                      call mem_alloc(tmp1,dimAlpha*dimGamma,nb*nb)                    
-                      !(dimAlpha,dimGamma,nb,nb)
-                      call MAIN_ICHORERI_DRIVER(DECinfo%output,iprint,Mylsitem%setting,dimAlpha,dimGamma,nb,nb,&
-                           & tmp1,INTSPEC,FULLRHS,AOAlphaStart,AOAlphaEnd,AOGammaStart,AOGammaEnd,&
-                           & 1,nAObatches,1,nAObatches,MoTrans,dimAlpha,dimGamma,nb,nb,NoSymmetry,DECinfo%IntegralThreshold)
-                      CALL LS_GETTIM(CPU3,WALL3)
-                      CPU_AOINT = CPU_AOINT + (CPU3-CPU4)
-                      WALL_AOINT = WALL_AOINT + (WALL3-WALL4)
-                   ELSE
-                      call mem_alloc(tmp1,dimAlpha*dimGamma,nb*nb)
-                      IF(doscreen) mylsitem%setting%LST_GAB_RHS => DECSCREEN%masterGabRHS
-                      IF(doscreen) mylsitem%setting%LST_GAB_LHS => DECSCREEN%batchGab(alphaB,gammaB)%p
-                      call II_GET_DECPACKED4CENTER_J_ERI2(DECinfo%output,DECinfo%output, &
-                           & mylsitem%setting,tmp1,batchindexAlpha(alphaB),batchindexGamma(gammaB),&
-                           & batchsizeAlpha(alphaB),batchsizeGamma(gammaB),dimAlpha,&
-                           & dimGamma,nbasis,nbasis,FullRHS,INTSPEC,DECinfo%IntegralThreshold)
-                      CALL LS_GETTIM(CPU3,WALL3)
-                      CPU_AOINT = CPU_AOINT + (CPU3-CPU4)
-                      WALL_AOINT = WALL_AOINT + (WALL3-WALL4)
-                   ENDIF
+                   call mem_alloc(tmp1,dimAlpha*dimGamma,nb*nb)
+                   IF(doscreen) mylsitem%setting%LST_GAB_RHS => DECSCREEN%masterGabRHS
+                   IF(doscreen) mylsitem%setting%LST_GAB_LHS => DECSCREEN%batchGab(alphaB,gammaB)%p
+                   call II_GET_DECPACKED4CENTER_J_ERI2(DECinfo%output,DECinfo%output, &
+                        & mylsitem%setting,tmp1,batchindexAlpha(alphaB),batchindexGamma(gammaB),&
+                        & batchsizeAlpha(alphaB),batchsizeGamma(gammaB),dimAlpha,&
+                        & dimGamma,nbasis,nbasis,FullRHS,INTSPEC,DECinfo%IntegralThreshold)
+                   CALL LS_GETTIM(CPU3,WALL3)
+                   CPU_AOINT = CPU_AOINT + (CPU3-CPU4)
+                   WALL_AOINT = WALL_AOINT + (WALL3-WALL4)                   
 
                    !tmp2(dimAlpha,dimGamma,nb,nOccBatchDimJ) = tmp1(dimAlpha,dimGamma,nb,nb)*CoJ(nb,nOccBatchDimJ)
                    call mem_alloc(tmp2,dimAlpha*dimGamma,nb*nOccBatchDimJ)
@@ -2442,47 +2248,42 @@ contains
        ENDIF
 #endif
 
-       IF(DECinfo%useIchor)THEN
-          call FREE_SCREEN_ICHORERI()
-          call mem_dealloc(AOGammabatchinfo)
-          call mem_dealloc(AOAlphabatchinfo)
-       ELSE
-          nullify(mylsitem%setting%LST_GAB_LHS)
-          nullify(mylsitem%setting%LST_GAB_RHS)
-          call free_decscreen(DECSCREEN)
-          ! Free gamma batch stuff
-          call mem_dealloc(orb2batchGamma)
-          call mem_dealloc(batchdimGamma)
-          call mem_dealloc(batchsizeGamma)
-          call mem_dealloc(batchindexGamma)
-          orb2batchGamma => null()
-          batchdimGamma => null()
-          batchsizeGamma => null()
-          batchindexGamma => null()
-          do idx=1,nbatchesGamma
-             call mem_dealloc(batch2orbGamma(idx)%orbindex)
-             batch2orbGamma(idx)%orbindex => null()
-          end do
-
-          call mem_dealloc(batch2orbGamma)
-          batch2orbGamma => null()
-
-          ! Free alpha batch stuff
-          call mem_dealloc(orb2batchAlpha)
-          call mem_dealloc(batchdimAlpha)
-          call mem_dealloc(batchsizeAlpha)
-          call mem_dealloc(batchindexAlpha)
-          orb2batchAlpha => null()
-          batchdimAlpha => null()
-          batchsizeAlpha => null()
-          batchindexAlpha => null()
-          do idx=1,nbatchesAlpha
-             call mem_dealloc(batch2orbAlpha(idx)%orbindex)
-             batch2orbAlpha(idx)%orbindex => null()
-          end do
-          call mem_dealloc(batch2orbAlpha)
-          batch2orbAlpha => null()
-       ENDIF
+       nullify(mylsitem%setting%LST_GAB_LHS)
+       nullify(mylsitem%setting%LST_GAB_RHS)
+       call free_decscreen(DECSCREEN)
+       ! Free gamma batch stuff
+       call mem_dealloc(orb2batchGamma)
+       call mem_dealloc(batchdimGamma)
+       call mem_dealloc(batchsizeGamma)
+       call mem_dealloc(batchindexGamma)
+       orb2batchGamma => null()
+       batchdimGamma => null()
+       batchsizeGamma => null()
+       batchindexGamma => null()
+       do idx=1,nbatchesGamma
+          call mem_dealloc(batch2orbGamma(idx)%orbindex)
+          batch2orbGamma(idx)%orbindex => null()
+       end do
+       
+       call mem_dealloc(batch2orbGamma)
+       batch2orbGamma => null()
+       
+       ! Free alpha batch stuff
+       call mem_dealloc(orb2batchAlpha)
+       call mem_dealloc(batchdimAlpha)
+       call mem_dealloc(batchsizeAlpha)
+       call mem_dealloc(batchindexAlpha)
+       orb2batchAlpha => null()
+       batchdimAlpha => null()
+       batchsizeAlpha => null()
+       batchindexAlpha => null()
+       do idx=1,nbatchesAlpha
+          call mem_dealloc(batch2orbAlpha(idx)%orbindex)
+          batch2orbAlpha(idx)%orbindex => null()
+       end do
+       call mem_dealloc(batch2orbAlpha)
+       batch2orbAlpha => null()
+       
        call mem_dealloc(EpsOcc)
        call mem_dealloc(EpsVirt)
     ENDIF
