@@ -140,8 +140,6 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
-     !> print optimized eigenvectors 
-     logical :: save_vectors
      !> Use DIIS or CROP for (RICC2) excitation energies
      logical :: use_diis
      !> get CCS results by setting doubles to zero in the RICC2 code
@@ -1845,7 +1843,6 @@ CONTAINS
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
-    DECinfo%ccresp%save_vectors = .true.
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
 

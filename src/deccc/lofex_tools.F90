@@ -41,7 +41,6 @@ module lofex_tools
    public :: write_lofex_data
    public :: read_lofex_data
    public :: lofex_update_wall_time
-   public :: cc_response_get_tdscf_start_guess
    public :: lofex_get_starting_guess
    public :: lofex_transform_previous_roots
    public :: lofex_generate_mixed_orbital_space
@@ -333,95 +332,6 @@ subroutine lofex_setup_ccs_full_strength(lofex_data)
    end if
 
 end subroutine lofex_setup_ccs_full_strength
-
-!> \brief:  Read TDSCF excitation vectors from disk in AO basis,
-!           transform to MO basis and put on disk for starting guess.
-!
-!> \author: Pablo Baudin
-!> \date:   Apr. 2016
-subroutine cc_response_get_tdscf_start_guess(mol,lsit)
-
-   implicit none
-
-   !> full molecule info
-   type(fullmolecule), intent(inout) :: mol
-   !> LS item info
-   type(lsitem), intent(inout) :: lsit
-
-   ! local variables
-   real(realk), pointer :: S(:,:), C(:,:), vector(:,:)
-   real(realk) :: energy
-   integer :: nb, nm, no, nv, nexc, funit, ix, job, i, j
-   logical :: file_exists
-   character(40) :: filename
-
-   ! check that scf_rsp_eigenvecs_ao.restart file is on disk
-   ! -------------------------------------------------------
-   inquire(file="scf_rsp_eigenvecs_ao.restart",exist=file_exists)
-   if (.not.file_exists) then
-      write(DECinfo%output,*) "CC excit: No starting guess from file"
-      return
-   else
-      write(DECinfo%output,*) "CC excit: Starting guess read from scf_rsp_eigenvecs_ao.restart"
-   end if
-   job = 2
-
-
-   ! get dimensions
-   nb = mol%nbasis
-   nv = mol%nvirt
-
-   ! get AO overlap
-   call mem_alloc(S,nb,nb)
-   call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
-      & S,nb,nb,AORdefault,AORdefault)
-
-   ! get Orbital coefficients
-   if (DECinfo%frozencore) then
-      no = mol%nval
-      nm = no + nv
-      call mem_alloc(C,nb,nm)
-      do j=1,no
-         do i=1,nb
-            C(i,j) = tensor_get_elm(mol%Co,[i,mol%ncore+j])
-         end do
-      end do
-   else
-      no = mol%nocc
-      nm = no + nv
-      call mem_alloc(C,nb,nm)
-      call tensor_convert(mol%Co, C(1:nb,1:no) )
-   end if
-   call tensor_convert(mol%Cv, C(1:nb,no+1:nm) )
-
-   nexc = DECinfo%ccresp%nexcit
-
-   ! write MO vectors to disk
-   ! ------------------------
-   funit = -1
-   filename = "cc_rsp_eigenvecs_mo.restart"
-   call lsopen(funit,filename,'unknown','unformatted')
-   rewind(funit)
-   write(funit) int(nexc,kind=long) ! number of vectors
-   call mem_alloc(vector,nv,no) 
-
-   ! loop over roots
-   do ix=1,nexc
-
-      ! get MO vector from AO vector on disk
-      call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
-      write(funit) int(ix,kind=long) ! State corresponding to vector
-      write(funit) energy ! excitation energy 
-      write(funit) int(nv,kind=long), int(no,kind=long)
-      write(funit) vector
-   end do
-   call lsclose(funit,'KEEP')
-
-   call mem_dealloc(vector)
-   call mem_dealloc(C)
-   call mem_dealloc(S)
-
-end subroutine cc_response_get_tdscf_start_guess
 
 
 !> \brief:  Read TDSCF or CC excitation vectors from disk in AO basis and
@@ -1688,64 +1598,6 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
 
 end subroutine lofex_set_orbital_nto_eigenvalue
 
-
-
-
-!> \brief:  Write optimized singles amplitude from current
-!           iterations to disk after projection on full orbital space.
-!           The amplitudes are written to disk outside the solver.
-!
-!> \author: Pablo Baudin
-!> \date:   Mar. 2016
-subroutine lofex_write_singles_amplitudes(nof,nvf,t1,frag)
-
-   implicit none
-
-   !> Number of occupied/virtual orbitals in  full molecule
-   integer,intent(in) :: nof,nvf
-   !> Singles components of start vectors
-   type(tensor),intent(inout) :: t1
-   !> DEC/LoFEx fragment
-   type(decfrag), intent(in) :: frag
-
-   real(realk), pointer :: vector(:,:)
-   integer :: dim1, dim2, io, fullio, iv, fulliv, funit
-   logical :: file_exists
-   character(25) :: filename
-
-
-   dim1 = tensor_get_dims_idx(t1,1)
-   dim2 = tensor_get_dims_idx(t1,2)
-
-   ! read vector from disk
-   ! ---------------------
-   funit = -1
-   filename = "t1_lofex.restart"
-   call lsopen(funit,filename,'unknown','unformatted')
-   rewind(funit)
-
-   write(funit) int(nvf,kind=long) ! first dimension of vector
-   write(funit) int(nof,kind=long) ! second dimension of vector
-
-   call mem_alloc(vector,nvf,nof) ! allocate vector in full dim
-   vector = 0.0e0_realk
-
-   ! loop over reduced dim
-   do io=1,dim2
-      fullio = frag%occAOSidx(io)
-      do iv=1,dim1
-         fulliv = frag%virtAOSidx(iv)
-         ! Set quantity in full vector
-         vector(fulliv,fullio) = tensor_get_elm(t1,[iv,io])
-      end do
-   end do
-
-   write(funit) vector ! write vector to disk
-
-   call mem_dealloc(vector)
-   call lsclose(funit,'KEEP')
-
-end subroutine lofex_write_singles_amplitudes
 
 
 !> purpose: Transform from the AO contravariant basis to the MO basis

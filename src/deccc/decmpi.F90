@@ -2584,7 +2584,6 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%SinglesEW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%LW1,Master)
     call ls_mpi_buffer(DECitem%ccresp%P_EOM_MBPT2,Master)
-    call ls_mpi_buffer(DECitem%ccresp%save_vectors,Master)
     call ls_mpi_buffer(DECitem%ccresp%use_diis,Master)
     call ls_mpi_buffer(DECitem%ccresp%ccs_hack,Master)
 

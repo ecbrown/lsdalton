@@ -90,11 +90,6 @@ contains
     call mat_free(F)
     call mat_free(C)
 
-    ! try to read starting guess for excitation vector from TDSCF
-    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
-       call cc_response_get_tdscf_start_guess(molecule,mylsitem)
-    end if
-    
     call dec_main_prog(MyLsitem,config,molecule,D,E)
 
     ! Restore input matrices
@@ -142,14 +137,6 @@ contains
     ! Get informations about full molecule by reading from file
     call molecule_init_from_files(molecule,mylsitem,config,D)
  
-    !> F12
-    !call molecule_init_f12(molecule,mylsitem,D)
-
-    ! try to read starting guess for excitation vector from TDSCF
-    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
-       call cc_response_get_tdscf_start_guess(molecule,mylsitem)
-    end if
-       
     ! Main DEC program
     call dec_main_prog(MyLsitem,config,molecule,D,E)
      
@@ -817,7 +804,6 @@ contains
         end if
         DECinfo%ccmultipliers = .false.
         if (.not. DECinfo%lofex%add_ccs_contrib) DECinfo%ccresp%spectrum = .false.
-        DECinfo%ccresp%save_vectors = .false.
         DECinfo%lofex%save_ao_vectors = .true.
 
         ! by setting use canonical we enforce the use of canonical orbitals
@@ -840,14 +826,6 @@ contains
         ! reset data
         DECinfo = DECinfo_copy
 
-        ! delete MO file to avoid restart issues
-        funit = -1
-        filename = "cc_rsp_eigenvecs_mo.restart"
-        inquire(file=filename,exist=exists)
-        if (exists) then
-           call lsopen(funit,filename,'unknown','unformatted')
-           call lsclose(funit,'DELETE')
-        end if
      end if
 
   end subroutine lofex_ccs_starting_guess

@@ -1011,9 +1011,6 @@ contains
         case('.MACRO_MAXIT')
            read(input,*) DECinfo%ccresp%macro_maxit
 
-        case('.NOT_SAVE_VECTORS')
-           DECinfo%ccresp%save_vectors = .false.
-
         case('.USE_DIIS')
            DECinfo%ccresp%use_diis = .true.
            DECinfo%use_crop = .false.
@@ -1995,7 +1992,6 @@ contains
     write(lupri,*) 'CCResp%P_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
     write(lupri,*) 'CCresp%MacroThr ',         DECinfo%ccresp%MacroThr
     write(lupri,*) 'CCresp%Macro_maxit ',      DECinfo%ccresp%Macro_maxit
-    write(lupri,*) 'CCresp%save_vectors ',     DECinfo%ccresp%save_vectors
 
     write(lupri,*) 'do_LoFEx',    DECinfo%do_lofex
     write(lupri,*) 'lofex%thres', DECinfo%lofex%thres

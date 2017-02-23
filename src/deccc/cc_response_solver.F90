@@ -385,7 +385,7 @@ contains
          singleex = read_file
       else
          ! starting guess provided in input under bopt1
-         ! needs copied to starting guess
+         ! needs to be copied to starting guess
          do i=1,nexc
             call tensor_cp_data(bopt1(i),b1(i))
          end do
@@ -407,6 +407,7 @@ contains
 
       ! LOFEX ONLY: read previous optimized excitation vectors
       ! ------------------------------------------------------
+      ! FIXME this should not be needed anymore
       nprev=0
       if (DECinfo%do_lofex) then
          call lofex_read_previous_roots(no,nv,nb,nprev,b1_prev,Uo,Uv,frag)
@@ -438,6 +439,7 @@ contains
          ! and set reference excitation energy (or optimized for next iter)
          lofex_data%excit(lofex_data%iexc) = excit(1)
          call mem_alloc(dummy,nexc)
+         ! FIXME call specific routine to read CCS or TDHF vector
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
             & read_file,job=1,frag=frag,lofex_data=lofex_data)
          call mem_dealloc(dummy)
@@ -483,14 +485,6 @@ contains
          call ccsolver_trafo_basis(Uo,Uv,bopt1(i),.false.)
          if (use_doubles) call ccsolver_trafo_basis(Uo,Uv,bopt2(i),.false.)
       end do
-
-
-      ! write singles eigenvectors to disk for restart
-      ! ----------------------------------------------
-      if (DECinfo%ccresp%save_vectors) then
-         call cc_write_singles_vector(bopt1(1:nexc),nexc,excit,&
-              &frag=frag,mol=mol,lofex_data=lofex_data)
-      end if
 
 
       ! Free info
@@ -597,6 +591,7 @@ contains
       call mem_alloc(converged,nexc)
       converged = .false.
 
+      ! FIXME This should not be needed anymore
       Track: if (DECinfo%lofex%track_roots) then
          call tensor_minit(btrack1,[nv,no],label='btrack1')
          call tensor_cp_data(b1(1),btrack1)
@@ -719,28 +714,6 @@ contains
       if (DECinfo%lofex%track_roots) then
          call tensor_free(btrack1)
       end if
-      !   final_eival(iexc) = eival(iexc)
-      !   call tensor_cp_data(bopt1(iexc),bopt1tmp(iexc))
-      !   
-      !   ! start guess for next iter
-      !   ! -------------------------
-      !   if (.not.read_guess) then
-      !      do i=1,nexc
-      !         call tensor_cp_data(bopt1tmp(i),b1(i))
-      !         eival(i) = final_eival(i)
-      !      end do
-      !   end if
-      !end do
-
-      ! copy back converged eigenvalues and eigenvectors
-      !eival(1:nexc) = final_eival
-      !call mem_dealloc(final_eival)
-      !do iexc=1,nexc
-      !   call tensor_cp_data(bopt1tmp(iexc),bopt1(iexc))
-      !   call tensor_free(bopt1tmp(iexc))
-      !end do
-      !call mem_dealloc(bopt1tmp)
-      !call mem_dealloc(Refx)
 
 
    end subroutine non_linear_davidson_ccsolver
@@ -848,6 +821,7 @@ contains
             end if
          end if
 
+         ! FIXME this should not be needed anymore
          ! get inverse of the overlap matrix between previous vectors
          call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
       end if
@@ -857,6 +831,7 @@ contains
       ! ------------------------------------------
       do i=1,M
 
+         ! FIXME this should not be needed anymore
          if (nprev>0) then
             call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i))
          end if
@@ -1201,6 +1176,7 @@ contains
                singlescomp(p) = (sqrt(tmp1) / sqrt(tmp2) )*100.0_realk
             end if
 
+            ! FIXME we might need to read previous roots from file and project out
             ! project out previous roots from residual
             if (nprev>0) then
                call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1)
@@ -1280,6 +1256,7 @@ contains
                   if (use_doubles) call tensor_add(b2(M),bTzeta,b2(i))
                end do
 
+               !FIXME maybe not needed
                if (nprev>0) then
                   call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M))
                end if
@@ -1673,7 +1650,6 @@ contains
 
    !> \brief:  Read starting guess from previous iterations or lower models
    !           job is optional and lofex specific:
-   !           job = 0 read only from cc file (cc_rsp_eigenvecs_mo.restart)
    !           job = 1 read only from lofex file (lofex_start_guess.restart)
    !                   The lofex file contains optimized vector from CCS or TDHF
    !
@@ -1731,15 +1707,6 @@ contains
          ! --------------------------------------------------
          if (present(job)) then
             select case(job)
-            case(0)
-               filename = "cc_rsp_eigenvecs_mo.restart"
-               inquire(file=filename,exist=file_exists)
-
-               if (.not.file_exists) then
-                  ! No vectors on disk starting guess will be calculated
-                  read_file = .false.
-                  return
-               end if
             case(1)
                filename = "lofex_start_guess.restart"
                inquire(file=filename,exist=file_exists)
@@ -1753,13 +1720,8 @@ contains
                call lsquit("singles_startguess_from_files: LoFEx, wrong job input",DECinfo%output)
             end select
          else
-            filename = "cc_rsp_eigenvecs_mo.restart"
+            filename = "lofex_start_guess.restart"
             inquire(file=filename,exist=file_exists)
-
-            if (.not.file_exists) then
-               filename = "lofex_start_guess.restart"
-               inquire(file=filename,exist=file_exists)
-            end if
 
             if (.not.file_exists) then
                ! No vectors on disk starting guess will be calculated
@@ -1768,16 +1730,9 @@ contains
             end if
          end if
       else
-         ! Just try to read cc_rsp_eigenvecs_mo.restart
-         ! -----------------------------------------
-         filename = "cc_rsp_eigenvecs_mo.restart"
-         inquire(file=filename,exist=file_exists)
-
-         if (.not.file_exists) then
-            ! No vectors on disk starting guess will be calculated
-            read_file = .false.
-            return
-         end if
+         !FIXME try reading AO VECTOR
+         ! No vectors on disk starting guess will be calculated
+         read_file = .false.
       end if
 
 
@@ -1987,100 +1942,6 @@ contains
       end if
 
    end subroutine lofex_read_previous_roots
-
-
-
-   !> \brief:  Write singles excitation vectors to disk
-   !> \author: Pablo Baudin
-   !> \date:   Jan. 2016
-   subroutine cc_write_singles_vector(b1,M,eival,frag,mol,lofex_data)
-
-      implicit none
-
-      !> Number of converged vectors
-      integer,intent(in) :: M
-      !> Singles components of start vectors
-      type(tensor),intent(inout) :: b1(M)
-      !> Eigenvalues for start vectors
-      real(realk),intent(inout) :: eival(M)
-      !> DEC/LoFEx fragment
-      type(decfrag), intent(in), optional :: frag
-      !> Full molecule info
-      type(fullmolecule), intent(in), optional :: mol
-      !> lofex information
-      type(lofex_item), intent(inout), optional :: lofex_data
-
-      real(realk), pointer :: vector(:,:)
-      integer :: funit, ivec, io, iv, nof, nvf, fulliv, fullio, nv, no
-      character(40) :: filename
-
-      funit = -1
-
-      filename = "cc_rsp_eigenvecs_mo.restart"
-      call lsopen(funit,filename,'unknown','unformatted')
-      rewind(funit)
-
-      ! Write information to file
-      if (DECinfo%do_lofex) then
-         if (.not.present(frag)) call lsquit("cc_write_singles_vector: &
-            &inconsistent input with LoFEx 1",DECinfo%output)
-         if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
-            &inconsistent input with LoFEx 2",DECinfo%output)
-         if (.not.present(lofex_data)) call lsquit("cc_write_singles_vector: &
-            &inconsistent input with LoFEx 3",DECinfo%output)
-
-         nvf = mol%nvirt
-         nof = mol%nocc
-         nv = tensor_get_dims_idx(b1(1),1)
-         no = tensor_get_dims_idx(b1(1),2)
-
-         ! write only first vector
-         write(funit) int(1,kind=long) ! number of vectors written
-         write(funit) int(lofex_data%iexc,kind=long) ! state correponding to vector
-         write(funit) eival(1) ! excitation energy corresponding to vector
-         write(funit) int(nvf,kind=long) ! first dimension of vector
-         write(funit) int(nof,kind=long) ! second dimension of vector
-
-         call mem_alloc(vector,nvf,nof) ! allocate vector in full dim
-         vector = 0.0E0_realk
-
-         ! loop over reduced dim
-         do io=1,no
-            fullio = frag%occAOSidx(io)
-            do iv=1,nv
-               fulliv = frag%virtAOSidx(iv)
-               ! Set quantity in full vector
-               vector(fulliv,fullio) = tensor_get_elm(b1(1),[iv,io])
-            end do
-         end do
-
-         write(funit) vector ! write vector to disk
-         call mem_dealloc(vector) 
-
-      else
-         ! write all vectors
-         write(funit) int(M,kind=long) ! number of vectors written
-         nv = tensor_get_dims_idx(b1(1),1)
-         no = tensor_get_dims_idx(b1(1),2)
-         call mem_alloc(vector,nv,no)
-
-         do ivec=1,M
-            write(funit) int(ivec,kind=long) ! state correponding to vector
-            write(funit) eival(ivec) ! excitation energy corresponding to vector
-            write(funit) int(nv,kind=long) ! first dimension of vector
-            write(funit) int(no,kind=long) ! second dimension of vector
-
-            call tensor_convert(b1(ivec),vector)
-            write(funit) vector ! vector itself
-         end do
-
-         call mem_dealloc(vector) 
-
-      end if
-
-      call lsclose(funit,'KEEP')
-
-   end subroutine cc_write_singles_vector
 
 
    !> \brief Calculate start vector and associated eigenvalues for CCSD eigenvalue solver.

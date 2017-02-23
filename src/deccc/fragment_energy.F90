@@ -4897,9 +4897,6 @@ end subroutine AddF12CcouplingCorrection
 
         end if
         call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
-        if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
-           call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
-        end if
          
          
         ! Free stuff
@@ -5111,16 +5108,6 @@ end subroutine AddF12CcouplingCorrection
      ! Last step is now done, save information
      lofex_data%last_step_done(iexc) = .true.
      call write_lofex_data(lofex_data)
-
-     ! delete amplitude and vector file to avoid confusion for next states
-     funit = -1
-     filename = "t1_lofex.restart"
-     call lsopen(funit,filename,'unknown','unformatted')
-     call lsclose(funit,'DELETE')
-     funit = -1
-     filename = "cc_rsp_eigenvecs_mo.restart"
-     call lsopen(funit,filename,'unknown','unformatted')
-     call lsclose(funit,'DELETE')
 
   end subroutine lofex_fragment_driver
 
