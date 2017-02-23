@@ -2124,46 +2124,56 @@ end subroutine lofex_write_cc_vector_ao
    !> \brief:  Project out n vectors B(i) from a given vector V
    !        
    !           V := V - sum_ij B(i) S_ij^-1 B(j)^T V
-   !           S_ij = B(i)^T B(j)  ! denoted div
    !           B(j)^T V            ! denoted coef
    !
    !> \author: Pablo Baudin
    !> \date:   Apr. 2016
    subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V)
 
-      implicit none
+     implicit none
 
-      !> number of vectors in B
-      integer, intent(in) :: n
-      !> which vector to consider
-      logical, intent(in) :: incl(n)
-      !> set of vectors to project out
-      type(tensor), intent(in) :: B(n)
-      !> Invert of overlap matrix of previous roots
-      real(realk), intent(in) :: Sinv(:,:)
-      !> vector to be orthogonalized
-      type(tensor), intent(inout) :: V
+     !> number of vectors in B
+     integer, intent(in) :: n
+     !> which vector to consider
+     logical, intent(in) :: incl(n)
+     !> set of vectors to project out
+     type(tensor), intent(in) :: B(n)
+     !> Invert of overlap matrix of previous roots
+     real(realk), intent(in) :: Sinv(:,:)
+     !> vector to be orthogonalized
+     type(tensor), intent(inout) :: V
 
-      real(realk) :: div, coef, factor
-      integer :: i,j, ii, jj
+     real(realk) :: factor
+     real(realk),pointer :: coef(:)
+     integer :: i,j, ii, jj
 
-      jj = 0
-      do j=1,n
-         if (.not.incl(j)) cycle
-         jj = jj + 1
-         coef = tensor_ddot(B(j),V)
+     if(n==0) return
 
-         ii = 0
-         do i=1,n
-            if (.not.incl(i)) cycle
-            ii = ii + 1
+     ! B(j)^T V
+     call mem_alloc(coef,n)
+     do j=1,n
+        coef(j) = tensor_ddot(B(j),V)
+     end do
 
-            ! the previous vector are not usually orthonormal in the
-            ! current space, so we use the inverse of the overlap matrix 
-            factor = -coef*Sinv(ii,jj)
-            call tensor_add(V, factor, B(i))
-         end do
-      end do
+
+     jj = 0
+     do j=1,n
+        if (.not.incl(j)) cycle
+        jj = jj + 1
+
+        ii = 0
+        do i=1,n
+           if (.not.incl(i)) cycle
+           ii = ii + 1
+
+           ! the previous vectors are not usually orthonormal in the
+           ! current space, so we use the inverse of the overlap matrix 
+           factor = -coef(j)*Sinv(ii,jj)
+           call tensor_add(V, factor, B(i))
+        end do
+     end do
+
+     call mem_dealloc(coef)
 
    end subroutine lofex_project_out_previous_roots
 
