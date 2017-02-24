@@ -1095,14 +1095,17 @@ contains
         case('.NTO_CC2') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_cc2 = .true.
+           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(DP)') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
+           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(D)') 
            ! Note: We use the same strategy and files as for CIS(D').
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
            DECinfo%lofex%nto_CISD = .true.
+           DECinfo%lofex%track_roots = .true.
         case('.NO_PLOT_NTOS') 
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
@@ -1120,9 +1123,13 @@ contains
            DECinfo%lofex%add_ccs_contrib = .true.
            DECinfo%lofex%nto_ccs = .true.
        case('.OVERLAP_THR')
-           read(input,*)DECinfo%lofex%overlap_thr
+           read(input,*) DECinfo%lofex%overlap_thr
        case('.NTO_THR')
-           read(input,*)DECinfo%lofex%nto_thr
+           read(input,*) DECinfo%lofex%nto_thr
+       case('.CCS_NTO_THR')
+           read(input,*) DECinfo%lofex%ccs_nto_thr
+       case('.FD_THR')
+           read(input,*) DECinfo%lofex%Fd_thr
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
         case('.NOT_SAVE_AO_VECTORS')
@@ -1494,11 +1501,11 @@ contains
           DECinfo%lofex%list = 8
        end if
 
-       if (DECinfo%lofex%nto_thr<0.0_realk) then
+       if (DECinfo%lofex%nto_thr<-10.0_realk) then
           !threshold not specify by user get default depending on input
-          if (DECinfo%lofex%nto_ccs) then
+          if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
              ! Threshold used for snoflex
-             DECinfo%lofex%nto_thr = 1.0e-6_realk
+             DECinfo%lofex%nto_thr = 1.0e-4_realk
           else
              ! Threshold used for lofex
              DECinfo%lofex%nto_thr = 1.0e-1_realk
@@ -2010,6 +2017,8 @@ contains
     write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
     write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
     write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
+    write(lupri,*) 'lofex%ccs_nto_thr',  DECinfo%lofex%ccs_nto_thr
+    write(lupri,*) 'lofex%Fd_thr',  DECinfo%lofex%Fd_thr
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
     write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
 
