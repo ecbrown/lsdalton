@@ -4921,10 +4921,10 @@ end subroutine AddF12CcouplingCorrection
            ! some printings now
            write(output,'(/x,a,F10.6)') "CCS_ADD: Target model energy in XOS = ",lofex_data%excit(iexc) 
            write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in XOS    = ",ccs_exc_xos
-           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in full   = ",lofex_data%exc_guess(iexc)
+           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in full   = ",lofex_data%exc_hf(iexc)
            write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected excitation energ = ", &
-              & lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
-           lofex_data%excit(iexc) = lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
+              & lofex_data%exc_hf(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
+           lofex_data%excit(iexc) = lofex_data%exc_hf(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
            if (DECinfo%ccresp%spectrum) then
               write(output,'(/x,a,F10.6)') "CCS_ADD: Target model strength in XOS = ",lofex_data%osc_str(iexc) 
               write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in XOS    = ",ccs_osc_xos

@@ -207,7 +207,7 @@ contains
       type(tensor) :: xv, yo, Co, Cv, Uo, Uv
       type(tensor) :: t1fock, foo, fvv, fov, fvo
 
-      real(realk), pointer :: eocc(:),evir(:),dummy(:)
+      real(realk), pointer :: eocc(:),evir(:), exc_hf(:)
       real(realk) :: overlap
 
       logical, pointer :: conv(:), singleex(:)
@@ -383,7 +383,7 @@ contains
       ! --------------------------------------------
       if (read_guess) then
          call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
-            & read_file,mylsitem,mol=mol,frag=frag,lofex_data=lofex_data)
+            & read_file,ccmodel,mylsitem,mol=mol,frag=frag,lofex_data=lofex_data)
          singleex = read_file
       else
          ! starting guess provided in input under bopt1
@@ -440,13 +440,14 @@ contains
          ! compute overlap of optimized vector with CCS/TDHF vector for lofex
          ! and set reference excitation energy (or optimized for next iter)
          lofex_data%excit(lofex_data%iexc) = excit(1)
-         call mem_alloc(dummy,nexc)
-         call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
-            & read_file,mylsitem,mol=mol,frag=frag,lofex_data=lofex_data)
-         call mem_dealloc(dummy)
+         call mem_alloc(exc_hf,nexc)
+         call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),exc_hf,Uo,Uv,Co,Cv, &
+            & read_file,ccmodel,mylsitem,mol=mol,frag=frag,lofex_data=lofex_data)
 
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
+         lofex_data%exc_hf(lofex_data%iexc) = exc_hf(1)
+         call mem_dealloc(exc_hf)
 
          ! free b1_prev
          do i=1,nprev
@@ -1658,7 +1659,8 @@ contains
    !
    !> \author: Pablo Baudin
    !> \date:   Jan. 2016
-   subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,lsit,mol,frag,lofex_data)
+   subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,ccmodel,&
+         & lsit,mol,frag,lofex_data)
 
       implicit none
 
@@ -1677,6 +1679,8 @@ contains
       type(tensor), intent(inout) :: Co, Cv
       !> Was information correctly read from file?
       logical, intent(inout) :: read_file
+      !> ccmodel
+      integer,intent(in) :: ccmodel
       !> LS item structure
       type(lsitem), intent(inout) :: lsit
 
@@ -1689,7 +1693,7 @@ contains
       type(lofex_item), intent(in), optional :: lofex_data
 
       real(realk), pointer :: vector(:,:), C(:,:), S(:,:)
-      integer :: io, fullio, iv, fulliv, nbf, nmf, nof, nvf, job, iexc
+      integer :: io, fullio, iv, fulliv, nbf, nmf, nof, nvf, job, iexc, funit, dim1, dim2
       logical :: file_exists
       character(40) :: filename
 
@@ -1710,10 +1714,14 @@ contains
 
       else
 
-         ! try reading from previous calculation
-         job = 3
-         filename = "cc_rsp_eigenvecs_ao.restart"
-         inquire(file=filename,exist=file_exists)
+         file_exists = .false.
+         if (DECinfo%DECrestart.and. (ccmodel/=MODEL_CCS)) then
+            ! try reading from previous calculation
+            job = 3
+            filename = "cc_rsp_eigenvecs_ao.restart"
+            inquire(file=filename,exist=file_exists)
+         end if
+
          if (.not.file_exists) then
 
             ! try reading from CCS
@@ -1740,19 +1748,19 @@ contains
             nbf = mol%nbasis
             nof = mol%nocc
             nvf = mol%nvirt
+            nmf = nof + nvf
 
-            ! Calculate AO overlap matrix
+            ! read overlap matrix (else dimension problem)
             call mem_alloc(S,nbf,nbf)
-            call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
-               & S,nbf,nbf,AORdefault,AORdefault)
-         
-            ! Read current transformation matrices
-            call lofex_read_orbitals_from_file(lofex_data%iexc,nbf,nmf,C)
+            funit=-1
+            call lsopen(funit,'overlap.restart','old','unformatted')
+            read(funit) dim1, dim2
+            read(funit) S
+            call lsclose(funit,'KEEP')
 
-            ! sanity check
-            if (nmf /= nof + nvf ) call lsquit("singles_startguess_from_files: &
-               &Dimension do not match",DECinfo%output)
-         
+            ! Read current transformation matrices
+            call lofex_read_orbitals_from_file(mol,lofex_data%iexc,C)
+
             ! Get current CC excitation vector in full space
             call mem_alloc(vector,nvf,nof)
             call lofex_get_MO_excitation_vector(nbf,nmf,nof,nvf,S,C,lofex_data%iexc,job,vector,eival(1))
@@ -1784,7 +1792,7 @@ contains
             nmf = nv + no
             call mem_alloc(C,nb,nmf)
             call tensor_convert(Co,C(:,1:no))
-            call tensor_convert(Cv,C(:,1+no:nv))
+            call tensor_convert(Cv,C(:,1+no:nmf))
 
             ! input dimensions are assumed to be full
             do iexc = 1,M

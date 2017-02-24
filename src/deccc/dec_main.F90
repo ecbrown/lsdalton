@@ -591,6 +591,12 @@ contains
      call mem_alloc(S,nb,nb)
      call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
         & S,nb,nb,AORdefault,AORdefault)
+     funit=-1
+     ! Write overlap matrix elements to file 
+     call lsopen(funit,'overlap.restart','replace','unformatted')
+     write(funit) nb, nb
+     write(funit) S
+     call lsclose(funit,'KEEP')
 
      nc = molecule%ncore
      no = molecule%nocc
@@ -644,12 +650,6 @@ contains
            ! Interatomic distances in atomic units
            call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
            call GetDistances(molecule,lsit,DECinfo%output) 
-
-           call lofex_get_starting_guess(nb,nm,no,nv,S,NTLMO,nto_ccs,imacro,lofex_data)
-           if(imacro==1) then
-              ! store TDHF/CCS excitation energy
-              lofex_data%exc_hf(iexc) = lofex_data%exc_guess(iexc)
-           end if
 
            if (nroots_on_disk>0) then
               ! transform previous opt vectors in AO basis to new mixed NTLMO basis

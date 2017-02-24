@@ -2363,8 +2363,7 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   type(tensor) :: R1
   real(realk),pointer :: S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
   real(realk) :: exc
-  logical :: local,bg
-  logical :: file_exists
+  logical :: local,bg, file_exists, mixed_space
   character(len=40) :: filename
 
   ! CC2-NTOs already generated 
@@ -2373,7 +2372,8 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   ! Check if file already exists for the requested transition
   ! *********************************************************
   funit = -1
-  write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
+  call lofex_get_orbitals_filename(iexc,filename,mixed_space)
+  if (mixed_space) call lsquit("riCISDp_nto_from_file: something is wrong",DECinfo%output)
   inquire(file=filename,exist=file_exists)
   if(file_exists .and. DECinfo%DECrestart) then
      write(DECinfo%output,'(1X,a,i8,a)') 'CIS(D)-NTO', iexc, &
@@ -2894,7 +2894,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)
 
 
-
   ! free everything
   ! ---------------
   call mem_dealloc(eoccCCSr)
@@ -3061,6 +3060,7 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
    real(realk), pointer :: To(:,:), Tv(:,:)
    real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
+   logical :: mixed_space
    character(40) :: filename
    integer :: funit, i
    real(realk) :: scale
@@ -3107,11 +3107,8 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
 
    ! store on disk
    funit = -1
-   if(DECinfo%lofex%nto_CISDp) then
-      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
-   else
-      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
-   end if
+   call lofex_get_orbitals_filename(iexc,filename,mixed_space)
+   if (mixed_space) call lsquit("get_and_store_cc_ntos: something is wrong",DECinfo%output)
    call lsopen(funit,filename,'replace','unformatted')
 
    write(funit) int(no,kind=long)
