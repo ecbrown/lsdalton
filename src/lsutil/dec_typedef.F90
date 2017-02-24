@@ -178,8 +178,6 @@ module dec_typedef_module
      logical :: track_roots
      !> force the trans. strength calc in each lofex iteration
      logical :: force_spectrum
-     !> Save singles excitation vectors in AO basis
-     logical :: save_ao_vectors
      !> Model to use for optimization of local excitation orbital space (XOS)
      integer :: xos_opt_model
      !> Threshold use to find out if a previous root needs to be projected out
@@ -1863,7 +1861,6 @@ CONTAINS
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .false.
     DECinfo%lofex%force_spectrum = .false.
-    DECinfo%lofex%save_ao_vectors = .true.
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-2_realk
     DECinfo%lofex%overlap_thr = 0.5_realk

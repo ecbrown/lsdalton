@@ -2606,7 +2606,6 @@ contains
     call ls_mpi_buffer(DECitem%lofex%nmacroit,Master)
     call ls_mpi_buffer(DECitem%lofex%track_roots,Master)
     call ls_mpi_buffer(DECitem%lofex%force_spectrum,Master)
-    call ls_mpi_buffer(DECitem%lofex%save_ao_vectors,Master)
     call ls_mpi_buffer(DECitem%lofex%overlap_thr,Master)
     call ls_mpi_buffer(DECitem%lofex%nto_thr,Master)
     call ls_mpi_buffer(DECitem%lofex%ccs_nto_thr,Master)

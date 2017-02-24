@@ -804,7 +804,6 @@ contains
         end if
         DECinfo%ccmultipliers = .false.
         if (.not. DECinfo%lofex%add_ccs_contrib) DECinfo%ccresp%spectrum = .false.
-        DECinfo%lofex%save_ao_vectors = .true.
 
         ! by setting use canonical we enforce the use of canonical orbitals
         ! which should ALWAYS corresponds to the one on file (cmo_orbitals.u)

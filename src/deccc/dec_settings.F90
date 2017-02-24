@@ -1129,8 +1129,6 @@ contains
            read(input,*) DECinfo%lofex%Fd_thr
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
-        case('.NOT_SAVE_AO_VECTORS')
-           DECinfo%lofex%save_ao_vectors = .false.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1464,9 +1462,6 @@ contains
        ! Avoid distribution of full molecule quantities
        DECinfo%force_distribution      = .true.
        DECinfo%distribute_fullmolecule = .false.
-
-       ! Need to save vectors to project previous roots
-       DECinfo%lofex%save_ao_vectors = .true.
 
        if (DECinfo%lofex%nmacroit<1) then
           call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)

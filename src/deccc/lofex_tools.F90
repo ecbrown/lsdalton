@@ -61,6 +61,7 @@ module lofex_tools
    public :: lofex_project_out_previous_roots
    public :: project_out_previous_states_full
    public :: contravariant_transfo, generate_ccs_lmo_space_for_cisdp_ntos
+   public :: lofex_read_orbitals_from_file
 
    private
 
@@ -451,6 +452,74 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
    call normalize_matrix_real(nv,no,vector)
 
 end subroutine lofex_get_MO_excitation_vector
+
+
+!> \brief:  Read orbital transformation coefficients in the full space for 
+!           a specific state.
+!
+!> \author: Pablo Baudin
+!> \date:   Feb. 2017
+subroutine lofex_read_orbitals_from_file(iexc,nb,nm,C)
+
+   implicit none
+
+   !> state index:
+   integer, intent(in) :: iexc
+   !> dimension of C
+   integer, intent(out) :: nb, nm
+   !> MO coefficient matrices
+   real(realk), intent(out), pointer :: C(:,:)
+
+   integer :: funit
+   logical :: file_exists
+   character(40) :: filename
+
+   ! Find out which space should be read
+   if (DECinfo%lofex%nto_CISD) then
+      ! Using snoflex with full CIS(D) NTOs
+      write(filename,'(a,i3.3,a)') "CISpD_NTOs_",iexc,".restart"
+
+   else if (DECinfo%lofex%nto_CISDp) then
+      ! Using default snoflex with CIS(D') NTOs
+      write(filename,'(a,i3.3,a)') "CISpDp_NTOs_",iexc,".restart"
+
+   else if (DECinfo%lofex%nto_cc2) then
+      ! Using snoflex with full CC2 NTOs
+      write(filename,'(a,i3.3,a)') "CC2_NTOs_",iexc,".restart"
+
+   else if (DECinfo%lofex%nto_ccs) then
+      ! Using LoFEx with CCS NTOs (mixed space)
+      write(filename,'(a,i3.3,a)') "CCS_mixed_orbitals_",iexc,".restart"
+
+   else
+      ! Using LoFEx with TDHF NTOs (mixed space)
+      write(filename,'(a,i3.3,a)') "SCF_mixed_orbitals_",iexc,".restart"
+
+   end if
+
+   ! Read matrix
+   ! -----------
+   inquire(file=filename,exist=file_exists)
+   if (file_exists) then
+
+      funit = -1
+      call lsopen(funit,filename,'old','unformatted')
+      rewind(funit)
+
+      ! read matrix dimensions
+      call read_64bit_to_int(funit,nb)
+      call read_64bit_to_int(funit,nm)
+
+      ! read matrix
+      call mem_alloc(C,nb,nm)
+      read(funit) C
+      call lsclose(funit,'KEEP') 
+
+   else
+      call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
+   end if
+
+end subroutine lofex_read_orbitals_from_file
 
 
 !> \brief:  Generate lofex_start_guess.restart containing excitation

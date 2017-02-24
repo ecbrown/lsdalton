@@ -12,6 +12,8 @@ module cc_response_solver_module
    use files
    use memory_handling
    use ccsd_module, only: precondition_doubles
+   use lsparameters
+   use IntegralInterfaceMOD
 
 #ifdef VAR_MPI
    use infpar_module
@@ -381,7 +383,7 @@ contains
       ! --------------------------------------------
       if (read_guess) then
          call singles_startguess_from_files(subdim,no,nv,nb,b1(1:subdim),eival,Uo,Uv,Co,Cv, &
-            & read_file,frag=frag,lofex_data=lofex_data)
+            & read_file,mylsitem,mol=mol,frag=frag,lofex_data=lofex_data)
          singleex = read_file
       else
          ! starting guess provided in input under bopt1
@@ -439,9 +441,8 @@ contains
          ! and set reference excitation energy (or optimized for next iter)
          lofex_data%excit(lofex_data%iexc) = excit(1)
          call mem_alloc(dummy,nexc)
-         ! FIXME call specific routine to read CCS or TDHF vector
          call singles_startguess_from_files(nexc,no,nv,nb,b1(1:nexc),dummy,Uo,Uv,Co,Cv, &
-            & read_file,job=1,frag=frag,lofex_data=lofex_data)
+            & read_file,mylsitem,mol=mol,frag=frag,lofex_data=lofex_data)
          call mem_dealloc(dummy)
 
          overlap = dabs(tensor_ddot(bopt1(1),b1(1)))
@@ -469,10 +470,8 @@ contains
       end if
 
 
-      if (DECinfo%lofex%save_ao_vectors) then
-         ! write CC vector in AO basis for LoFEx
-         call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,excit,nb,Co,Cv,frag,mol,lofex_data)
-      end if
+      ! write CC vector in AO basis for LoFEx
+      call lofex_write_cc_vector_ao(bopt1(1:nexc),nexc,ccmodel,excit,nb,Co,Cv,frag,mol,lofex_data)
 
 
       ! Transform amplitudes back to local basis
@@ -1648,14 +1647,18 @@ contains
    end subroutine singles_startguess_orbs
 
 
-   !> \brief:  Read starting guess from previous iterations or lower models
-   !           job is optional and lofex specific:
-   !           job = 1 read only from lofex file (lofex_start_guess.restart)
-   !                   The lofex file contains optimized vector from CCS or TDHF
+   !> \brief:  Read starting guess from file, three different possibilities:
+   !
+   !           1- full calculation:
+   !              - read from previous calculation [model]_rsp_eigenvecs_ao.restart
+   !              - read from lower level ccs_rsp_eigenvecs_ao.restart or scf_rsp_eigenvecs_ao.restart
+   !
+   !           2- lofex or snoflex
+   !              - read from lower level ccs_rsp_eigenvecs_ao.restart or scf_rsp_eigenvecs_ao.restart
    !
    !> \author: Pablo Baudin
    !> \date:   Jan. 2016
-   subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,job,frag,lofex_data)
+   subroutine singles_startguess_from_files(M,no,nv,nb,b1,eival,Uo,Uv,Co,Cv,read_file,lsit,mol,frag,lofex_data)
 
       implicit none
 
@@ -1670,104 +1673,94 @@ contains
       !> transformation matrices from local to canonical basis
       type(tensor), intent(in) :: Uo, Uv
       !> transformation matrices from atomic to canonical basis
-      type(tensor), intent(in) :: Co, Cv
+      ! (inout status required by tensor_convert)
+      type(tensor), intent(inout) :: Co, Cv
       !> Was information correctly read from file?
       logical, intent(inout) :: read_file
-      !> what to read
-      integer, intent(in), optional :: job
+      !> LS item structure
+      type(lsitem), intent(inout) :: lsit
+
+      ! OPTIONAL ARGS FOR LOFEX
+      !> Full molecule info
+      type(fullmolecule), intent(in), optional :: mol
       !> DEC/LoFEx fragment
       type(decfrag), intent(in), optional :: frag
       !> lofex info
       type(lofex_item), intent(in), optional :: lofex_data
 
-      real(realk), pointer :: vector(:,:)
-      integer :: nvector, state, ivec, dim1, dim2, nread
-      integer :: io, fullio, iv, fulliv
-      integer :: funit
+      real(realk), pointer :: vector(:,:), C(:,:), S(:,:)
+      integer :: io, fullio, iv, fulliv, nbf, nmf, nof, nvf, job, iexc
       logical :: file_exists
       character(40) :: filename
 
       read_file = .false.
 
-      ! for lofex, M=1 but we need to read a number of vectors
-      ! corresponding to the target state in the whole space
-      ! which is given by lofex_data%iexc
-      if (DECinfo%do_lofex) then
-         nread = lofex_data%iexc
-      else 
-         nread = M
-      end if
-
-
       ! Check for vectors on disk
       ! -------------------------
       if (DECinfo%do_lofex) then
 
-         ! For lofex to files are possible depending on input
-         ! --------------------------------------------------
-         if (present(job)) then
-            select case(job)
-            case(1)
-               filename = "lofex_start_guess.restart"
-               inquire(file=filename,exist=file_exists)
-
-               if (.not.file_exists) then
-                  ! No vectors on disk starting guess will be calculated
-                  read_file = .false.
-                  return
-               end if
-            case default
-               call lsquit("singles_startguess_from_files: LoFEx, wrong job input",DECinfo%output)
-            end select
+         ! read from CCS or TDHF
+         if (DECinfo%lofex%nto_ccs) then
+            job = 1
+            filename = "ccs_rsp_eigenvecs_ao.restart"
          else
-            filename = "lofex_start_guess.restart"
+            job = 2
+            filename = "scf_rsp_eigenvecs_ao.restart"
+         end if
+
+      else
+
+         ! try reading from previous calculation
+         job = 3
+         filename = "cc_rsp_eigenvecs_ao.restart"
+         inquire(file=filename,exist=file_exists)
+         if (.not.file_exists) then
+
+            ! try reading from CCS
+            job = 1
+            filename = "ccs_rsp_eigenvecs_ao.restart"
             inquire(file=filename,exist=file_exists)
 
             if (.not.file_exists) then
-               ! No vectors on disk starting guess will be calculated
-               read_file = .false.
-               return
+
+               ! last attenpt try reading from TDHF
+               job = 2
+               filename = "scf_rsp_eigenvecs_ao.restart"
             end if
          end if
-      else
-         !FIXME try reading AO VECTOR
-         ! No vectors on disk starting guess will be calculated
-         read_file = .false.
+
       end if
 
+      inquire(file=filename,exist=file_exists)
+      if (file_exists) then
+         ! actual reading
 
-      ! read vector from disk
-      ! ---------------------
-      funit = -1
-      call lsopen(funit,filename,'old','unformatted')
-      rewind(funit)
+         if (DECinfo%do_lofex) then
+            ! we need to use full dimensions from mol structure
+            nbf = mol%nbasis
+            nof = mol%nocc
+            nvf = mol%nvirt
 
-      if (DECinfo%do_lofex) then
-
-         if (.not.present(frag)) then
-            write(DECinfo%output,*) "singles_startguess_from_files: &
-               &Reading starting guess vectors failed, frag not present with lofex"
-            read_file = .false.
-            call lsclose(funit,"KEEP")
-            return
-         end if 
-
-         call read_64bit_to_int(funit,nvector) ! number of vectors written in file
-
-         ! read the first vector information
-         call read_64bit_to_int(funit,state) ! index of the state of the vector written
-         read(funit) eival(1) ! excitation energy corresponding to vector
-         call read_64bit_to_int(funit,dim1) ! first dimension of vector
-         call read_64bit_to_int(funit,dim2) ! second dimension of vector
-
-         ! It is assume that all vector have the same dimensions
-         call mem_alloc(vector,dim1,dim2)
-         read(funit) vector
+            ! Calculate AO overlap matrix
+            call mem_alloc(S,nbf,nbf)
+            call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
+               & S,nbf,nbf,AORdefault,AORdefault)
          
-         ! Is it the right state?
-         if (state==nread) then
+            ! Read current transformation matrices
+            call lofex_read_orbitals_from_file(lofex_data%iexc,nbf,nmf,C)
 
-            ! project vector down to fragment basis
+            ! sanity check
+            if (nmf /= nof + nvf ) call lsquit("singles_startguess_from_files: &
+               &Dimension do not match",DECinfo%output)
+         
+            ! Get current CC excitation vector in full space
+            call mem_alloc(vector,nvf,nof)
+            call lofex_get_MO_excitation_vector(nbf,nmf,nof,nvf,S,C,lofex_data%iexc,job,vector,eival(1))
+            call mem_dealloc(C)
+            call mem_dealloc(S)
+
+            ! vector is the starting guess vector in the full space:
+            ! first we pick out the elements corresponding to the XOS
             do io=1,no
                fullio = frag%occAOSidx(io)
                do iv=1,nv
@@ -1775,79 +1768,42 @@ contains
                   call tensor_set_elm(b1(1),[iv,io], vector(fulliv,fullio))
                end do
             end do
+            ! transform to pseudo canonical basis
             call ccsolver_trafo_basis(Uo,Uv,b1(1),.true.)
             call mem_dealloc(vector)
             read_file = .true.
 
          else
 
-            ! read other vectors
-            loop1: do ivec = 2, nvector
-               call read_64bit_to_int(funit,state) ! index of the state of the vector written
-               read(funit) eival(1) ! excitation energy corresponding to vector
-               call read_64bit_to_int(funit,dim1) ! first dimension of vector
-               call read_64bit_to_int(funit,dim2) ! second dimension of vector
-               read(funit) vector
+            ! Calculate AO overlap matrix
+            call mem_alloc(S,nb,nb)
+            call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%SETTING,&
+               & S,nb,nb,AORdefault,AORdefault)
 
-               ! Is it the right state?
-               if (state/=nread) cycle
+            ! build coefficient matrix
+            nmf = nv + no
+            call mem_alloc(C,nb,nmf)
+            call tensor_convert(Co,C(:,1:no))
+            call tensor_convert(Cv,C(:,1+no:nv))
 
-               ! project vector down to fragment basis
-               do io=1,no
-                  fullio = frag%occAOSidx(io)
-                  do iv=1,nv
-                     fulliv = frag%virtAOSidx(iv)
-                     call tensor_set_elm(b1(1),[iv,io], vector(fulliv,fullio))
-                  end do
-               end do
-               call ccsolver_trafo_basis(Uo,Uv,b1(1),.true.)
-               call mem_dealloc(vector)
-               read_file = .true.
-               exit loop1
-
-            end do loop1
+            ! input dimensions are assumed to be full
+            do iexc = 1,M
+               call lofex_get_MO_excitation_vector(nb,nmf,no,nv,S,C,iexc,job,b1(iexc)%p%p,eival(iexc))
+            end do
+            call mem_dealloc(C)
+            call mem_dealloc(S)
 
          end if
+         read_file =.true.
 
-      else 
+      else
+         if (DECinfo%do_lofex) call lsquit("singles_startguess_from_files: &
+            &LOFEX requires start guess from file",DECinfo%output)
+         read_file=.false.
+      end if
 
-         call read_64bit_to_int(funit,nvector) ! number of vectors written in file
-
-         ! It is assume that all vector have the same dimensions
-         ! and that the vectors are in order and corresponds to states 1,2,3...
-
-         ! read other vectors
-         call mem_alloc(vector,nv,no)
-         do ivec = 1, nvector
-            call read_64bit_to_int(funit,state) ! index of the state of the vector written
-            read(funit) eival(ivec) ! excitation energy corresponding to vector
-            call read_64bit_to_int(funit,dim1) ! first dimension of vector
-            call read_64bit_to_int(funit,dim2) ! second dimension of vector
-
-            ! sanity checks
-            if ( (nvector<nread) .or. (dim1/=nv) .or. (dim2/=no) ) then
-               write(DECinfo%output,*) "singles_startguess_from_files: &
-                  &Reading starting guess vectors failed, dimensions don't match"
-               read_file = .false.
-               call lsclose(funit,'KEEP')
-               call mem_dealloc(vector)
-               return
-            end if 
-
-            read(funit) vector
-            call tensor_convert(vector,b1(ivec))
-            call ccsolver_trafo_basis(Uo,Uv,b1(ivec),.true.)
-
-         end do
-
-         call mem_dealloc(vector)
-         read_file = .true.
-
-      end if 
 
       if (read_file) print *, "JAC: Starting guess from: ",filename
-
-      call lsclose(funit,'KEEP')
 
    end subroutine singles_startguess_from_files
 
