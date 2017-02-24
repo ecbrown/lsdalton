@@ -950,7 +950,7 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    type(lofex_item), intent(inout) :: lofex_data
 
    ! Local variables
-   real(realk) :: norm, dummy, eigval
+   real(realk) :: norm, dummy, eigval, summ
    real(realk), pointer :: sv(:), tmp(:,:)
    type(matrix) :: tmp_mat
    integer :: i, nsv, nolmo, nvlmo, funit, output, nrow, ncol
@@ -995,23 +995,26 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
       & nto_ccs,iter,lsit)
 
 
-   ! Keep only dominant pair of NTOs
-   ! -------------------------------
+   ! Keep only dominant pairs of NTOs
+   ! --------------------------------
    norm = 0.0e0_realk
    do i=1,nsv
       norm = norm + sv(i)*sv(i)
    end do
 
+   summ = 0.0_realk
    do i=1,nsv
       eigval = sv(i)*sv(i)/norm
-      if (eigval>DECinfo%lofex%nto_thr) then
+      summ = summ + eigval
+      if (summ<DECinfo%lofex%nto_thr) then
          write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
             & 100*eigval,"%" 
       else
+         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+            & 100*eigval,"%" 
          exit
       end if
    end do
-   i = i - 1
    lofex_data%nnto = i
    call mem_dealloc(sv)
 
