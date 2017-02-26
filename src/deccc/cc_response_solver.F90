@@ -434,7 +434,10 @@ contains
          ! calculate doubles correction to CIS excitation energies
          do i =1,nexc
             write(DECinfo%output,*)" Calculating doubles correction to CIS excitation energies",i,excit(i)
-            call get_cispd_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
+            call get_cps_d_2order_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
+
+            !FIXME solve equations for second order singles amplitudes
+            call get_cps_d_3order_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,bopt1(i)%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
          end do
       end if
 
