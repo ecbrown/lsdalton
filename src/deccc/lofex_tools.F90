@@ -43,7 +43,6 @@ module lofex_tools
    public :: write_lofex_data
    public :: read_lofex_data
    public :: lofex_update_wall_time
-   public :: lofex_transform_previous_roots
    public :: lofex_generate_mixed_orbital_space
    public :: lofex_final_print
    public :: lofex_append_new_root_to_file
@@ -58,10 +57,9 @@ module lofex_tools
    public :: lofex_get_MO_excitation_vector
    public :: get_CIS_coeff_for_CC_vector
    public :: lofex_write_cc_vector_ao
-   public :: lofex_build_inv_overlap_matrix
-   public :: lofex_project_out_previous_roots
    public :: project_out_previous_states_full
-   public :: contravariant_transfo, generate_ccs_lmo_space_for_cisdp_ntos
+   public :: contravariant_transfo
+   public :: generate_ccs_lmo_space_for_cisdp_ntos
    public :: lofex_read_orbitals_from_file
    public :: lofex_get_orbitals_filename
 
@@ -375,6 +373,7 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
    case default
       call lsquit("lofex_get_MO_excitation_vector: inconsistent input",DECinfo%output)
    end select
+   if (nm /= no+nv) call lsquit("lofex_get_MO_excitation_vector: inconsistent input 2",DECinfo%output)
 
    ! Read excitation vector
    ! ----------------------
@@ -460,33 +459,33 @@ end subroutine lofex_get_MO_excitation_vector
 !
 !> \author: Pablo Baudin
 !> \date:   Feb. 2017
-subroutine lofex_read_orbitals_from_file(mol,iexc,C)
+subroutine lofex_read_orbitals_from_file(mol,nb,nm,iexc,C)
 
    implicit none
 
    !> Full molecule info
    type(fullmolecule), intent(in) :: mol
    !> dimensions
-   integer, intent(in) :: iexc
+   integer, intent(in) :: nb, nm, iexc
    !> MO coefficient matrices
-   real(realk), intent(out), pointer :: C(:,:)
+   real(realk), intent(out) :: C(nb,nm)
 
-   integer :: funit, nb,nm,nc,no,nv, dim1, dim2
+   real(realk), pointer :: Ctmp(:,:)
+   integer :: funit, nc,no,nv,nm_nofc, dim1, dim2
    logical :: file_exists, mixed_space
    character(len=40) :: filename
 
    ! Find out which space should be read
    call lofex_get_orbitals_filename(iexc,filename,mixed_space)
 
-   nb = mol%nbasis
    nc = mol%ncore
    no = mol%nocc
    nv = mol%nvirt
-   nm = no + nv
-   call mem_alloc(C,nb,nm)
+   nm_nofc = no + nv ! no frozen core
+   call mem_alloc(Ctmp,nb,nm_nofc)
 
    if (.not. mixed_space) then
-      call read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,C,filename)
+      call read_lofex_cc_nto(nb,nm_nofc,nc,no,nv,iexc,Ctmp,filename)
       return
    end if
 
@@ -503,18 +502,26 @@ subroutine lofex_read_orbitals_from_file(mol,iexc,C)
       call read_64bit_to_int(funit,dim1)
       call read_64bit_to_int(funit,dim2)
 
-      if (dim1==nb .and. dim2==nm ) then
-         read(funit) C
+      if (dim1==nb .and. dim2==nm_nofc ) then
+         read(funit) Ctmp
       else
          print *, "dim1",dim1,nb
-         print *, "dim2",dim2,nm
-         call lsquit("lofex_read_orbitals_from_file: read C, dimension mismatch",DECinfo%output)
+         print *, "dim2",dim2,nm_nofc
+         call lsquit("lofex_read_orbitals_from_file: read Ctmp, dimension mismatch",DECinfo%output)
       end if
       call lsclose(funit,'KEEP') 
 
    else
       call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
    end if
+
+   ! remove frozen core
+   if (DECinfo%frozencore) then
+      C = Ctmp(:,1+nc:nm_nofc)
+   else
+      C = Ctmp
+   end if
+   call mem_dealloc(Ctmp)
 
 end subroutine lofex_read_orbitals_from_file
 
@@ -767,96 +774,10 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
 end subroutine generate_NTO_plt_files
 
 
-subroutine lofex_transform_previous_roots(nb,nm,no,nv,S,C,nroots_on_disk)
-
-   implicit none
-
-   !> number of orbitals
-   integer, intent(in) :: nb,nm,no,nv
-   !> overlap, and MO coefficient matrices
-   real(realk), intent(in) :: S(nb,nb), C(nb,nm)
-   !> number of roots on disk
-   integer, intent(in) :: nroots_on_disk
-
-   real(realk), pointer :: tempm1(:,:), tempm2(:,:), eivec(:,:)
-   integer :: fu_ao, fu_mo, i, a, k, p, q, nrow, ncol
-   logical :: file_exists
-   character(40) :: fn_ao, fn_mo
-
-
-   ! read previous vectors
-   fn_ao = "lofex_opt_roots_ao.restart"
-   fn_mo = "lofex_opt_roots_mo.restart"
-   inquire(file=fn_ao,exist=file_exists)
-   if (file_exists) then
-
-      ! open files
-      fu_ao = -1
-      fu_mo = -1
-      call lsopen(fu_ao,fn_ao,'old','unformatted')
-      call lsopen(fu_mo,fn_mo,'replace','unformatted')
-      rewind(fu_ao)
-      rewind(fu_mo)
-
-      call mem_alloc(eivec,nb,nb)
-      call mem_alloc(tempm1,nm,nm)
-      call mem_alloc(tempm2,nv,no)
-
-      ! write to MO files the current number of roots
-      write(fu_mo) int(nroots_on_disk,kind=long)
-
-
-      ! loop over roots on disk
-      ! =======================
-      do k=1,nroots_on_disk
-
-         ! read AO root
-
-         call read_64bit_to_int(fu_ao,nrow) 
-         call read_64bit_to_int(fu_ao,ncol) 
-         if (nrow==nb .and. ncol==nb ) then
-            read(fu_ao) eivec
-         else
-            call lsquit("lofex_transform_previous_roots: read vector from disk, dimension mismatch",DECinfo%output)
-         end if
-
-         ! convert root to MO basis
-         ! ========================
-         !
-         ! X_mo = C^T S X_ao S C
-         call contravariant_transfo(nm,nb,S,C,eivec,tempm1)
-
-         ! Get transition density matrix
-         do i=1,no
-            do a=1,nv
-               q = a + no
-               tempm2(a,i) = tempm1(q,i)
-            end do
-         end do
-
-         ! Write vector to MO file
-         write(fu_mo) int(nv,kind=long), int(no,kind=long)
-         write(fu_mo) tempm2
-
-      end do
-
-      call lsclose(fu_ao,'KEEP')
-      call lsclose(fu_mo,'KEEP')
-      call mem_dealloc(eivec)
-      call mem_dealloc(tempm1)
-      call mem_dealloc(tempm2)
-
-   else
-      call lsquit("LOFEX: requires lofex_opt_roots_ao.restart file to be on disk",DECinfo%output)
-   end if
-
-end subroutine lofex_transform_previous_roots
-
-
 ! Read previously determined CC singles excitation vectors in AO basis and return them in MO basis
 ! Kasper Kristensen
 ! Janurary 2017
-subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nroots_on_disk,b1_prev)
+subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
 
   implicit none
 
@@ -865,11 +786,11 @@ subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nroots_on_disk,b1_
   !> overlap, and MO coefficient matrices
   real(realk), intent(in) :: S(nb,nb), C(nb,nm)
   !> number of roots on disk
-  integer, intent(in) :: nroots_on_disk
+  integer, intent(in) :: nprev
   !> Previously determined CC singles excitation vectors in MO basis defined by C input
   ! (assumed to be initialized with dimensions (nv,no) before calling this routine)
-  type(tensor) :: b1_prev(nroots_on_disk)
-  real(realk), pointer :: tempm1(:,:), tempm2(:,:), eivec(:,:)
+  real(realk), intent(inout) :: b1_prev(nv,no,nprev)
+  real(realk), pointer :: tempm1(:,:), eivec(:,:)
   integer :: fu_ao, i, a, k, p, q, nrow, ncol
   logical :: file_exists
   character(40) :: fn_ao
@@ -889,12 +810,11 @@ subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nroots_on_disk,b1_
 
   call mem_alloc(eivec,nb,nb)
   call mem_alloc(tempm1,nm,nm)
-  call mem_alloc(tempm2,nv,no)
 
 
   ! loop over roots on disk
   ! =======================
-  do k=1,nroots_on_disk
+  do k=1,nprev
 
      ! read singles excitation vector in AO basis
      call read_64bit_to_int(fu_ao,nrow) 
@@ -916,19 +836,15 @@ subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nroots_on_disk,b1_
      do i=1,no
         do a=1,nv
            q = a + no
-           tempm2(a,i) = tempm1(q,i)
+           b1_prev(a,i,k) = tempm1(q,i)
         end do
      end do
-
-     ! Convert to output tensor format
-     call tensor_convert(tempm2,b1_prev(k))
 
   end do
 
   call lsclose(fu_ao,'KEEP')
   call mem_dealloc(eivec)
   call mem_dealloc(tempm1)
-  call mem_dealloc(tempm2)
 
 end subroutine lofex_read_previous_roots_ao_to_mo
 
@@ -976,6 +892,8 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    call lofex_get_orbitals_filename(iexc,filename,mixed_space)
 
    if (.not. mixed_space) then
+      if (iter>1) call lsquit("lofex_generate_mixed_orbital_space: this should never happen",output)
+      ! Calculate CIS(D')-NTOs for the given state in first macroiteration
       call read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO,filename)
       return
    end if
@@ -1068,7 +986,6 @@ subroutine read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO,filename)
 
    output = DECinfo%output
    funit = -1
-   write(DECinfo%output,*) 'LOFEX reading file: ', filename
    inquire(file=filename,exist=exists)
    if (exists) then
 
@@ -1130,7 +1047,7 @@ subroutine read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO,filename)
    call mem_dealloc(To)
    call mem_dealloc(Tv)
 
-   write(output,*) "LOFEX: NTOs succesfully read from file:",filename
+   if (DECinfo%PL>0) write(output,*) "LOFEX: NTOs succesfully read from file: ",filename
 
 end subroutine read_lofex_cc_nto
 
@@ -1733,13 +1650,9 @@ end subroutine lofex_driver_mpi
 
 
 ! Calculate expansion coefficients of current optimial CC vector with all CIS vectors
-! and determine new (normalized) vector to track from these coefficients - i.e.,
-! R1track = sum_{CIS states} coefficent * R1CIS
-! where R1CIS lives in the full orbital space.
-! Note: R1track is always expressed in CANONICAL BASIS!
 ! Kasper Kristensen
 ! January 2017
-subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
+subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data)
   implicit none
   !> LSitem for full molecule
   type(lsitem), intent(inout) :: mylsitem
@@ -1747,21 +1660,12 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   type(fullmolecule), intent(in) :: mol
   !> lofex information (calculated coefficients are stored in lofex_data%coeff(:,ix)
   type(lofex_item), intent(inout) :: lofex_data
-  !> New vector to track:
-  !> Current CC vector expanded in the all CIS vectors in the full space
-  !> NOTE 1: THIS TENSOR IS INITIALIZED INSIDE THIS SUBROUTINE AND SHOULD BE FREED OUTSIDE!
-  !> NOTE 2: R1TRACK IS EXPRESSED IN CANONICAL BASIS!
-  type(tensor),intent(inout) :: R1track(1)
-  type(tensor),pointer :: b1_prev(:)
   real(realk),pointer :: R1CIS(:,:),R1CCcurrent(:,:)
   integer :: nexcCIS,nb,nm,iCC,iCIS,no,nv,nprev
-  integer :: job,i,idx,j,M
+  integer :: job,i,j,M
   real(realk),pointer :: S(:,:),C(:,:)
-  real(realk) :: exc,tmp,overlap,excCC(1),check
+  real(realk) :: exc,tmp,overlap,excCC(1)
   logical :: bg,local
-  type(tensor) :: Co,Cv
-  logical, pointer :: incl(:)
-  real(realk), pointer :: Sinv(:,:)
   
   ! Dimensions
   nb = mol%nbasis
@@ -1791,8 +1695,6 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   ! Initialize and zero new tracking vector
   bg = .false. !FIXME: reactivate bg buffer if needed 
   local = set_default_local_argument()
-  call tensor_minit(R1track(1),[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='R1track')
-  call tensor_zero(R1track(1))
 
   ! Get current CC excitation vector 
   call mem_alloc(R1CCcurrent,nv,no)
@@ -1817,15 +1719,6 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
         end do
      end do
      lofex_data%coeff(iCIS,iCC) = tmp
-     ! New tracking vector:
-     ! R1track = sum_{iCIS} R1CIS(iCIS)   ! sum over all CIS states 
-     idx=0
-     do j=1,no
-        do i=1,nv
-           idx=idx+1
-           R1track(1)%p%p(idx) = R1track(1)%p%p(idx) + tmp*R1CIS(i,j)
-        end do
-     end do
   end do
 
 
@@ -1836,37 +1729,10 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
      overlap = overlap + lofex_data%coeff(iCIS,iCC)**2
   end do
   write(DECinfo%output,'(1X,a,F20.10)') 'CIS states overlap ', overlap
-!!$  check = 0.9_realk
-!!$  if(overlap < check) then
-!!$     write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!', overlap
-!!$     write(DECinfo%output,*) 'LOFEX: Please increase the number of CIS states!'
-!!$     call lsquit('LOFEX: Overlap with CIS states is too small!',-1)
-!!$  end if
-
-
-  ! Project out previously determined roots from new tracking vector and normalize
-  call project_out_previous_states_full(iCC,nb,no,nv,S,C,R1track(1))
   call mem_dealloc(S)
   call mem_dealloc(R1CCcurrent)
   call mem_dealloc(R1CIS)
-
-  
-  ! Save R1track to file in the AO basis (cc_rsp_eigenvecs_ao.restart)
-  ! ******************************************************************
-  ! Co and Cv in tensor format
-  call tensor_minit(Co,[nb,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='Co')
-  call tensor_convert(C(:,1:no),Co)
-  call tensor_minit(Cv,[nb,nv],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='Cv')
-  call tensor_convert(C(:,no+1:nb),Cv)
-
-  ! Save to file
-  M=1
-  excCC(1) = lofex_data%excit(iCC)
-  call lofex_write_cc_vector_ao(R1track,M,DECinfo%ccmodel,excCC, nb,Co,Cv,StateIdx=iCC)
   call mem_dealloc(C)
-  call tensor_free(Co)
-  call tensor_free(Cv)
-
 
 end subroutine get_CIS_coeff_for_CC_vector
 
@@ -1999,30 +1865,100 @@ subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol,lofex_d
 end subroutine lofex_write_cc_vector_ao
 
 
-subroutine lofex_build_inv_overlap_matrix(n,incl,B,Sinv)
+! Project out previously determined states from input singles vector AND normalize
+! input singles vector after that. All quantities are in the full basis.
+! If iexc=1, we just normalize since there is no previous roots to project out.
+! Kasper Kristensen
+! January 2017
+subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
+  implicit none
+  !> Index for transition corresponding R1track output vector
+  integer,intent(in) :: iexc
+  !> Number of basis functions, occupied MOs, virtual MOs (no is #valence orbitals for frozen core)
+  integer,intent(in) :: nb,no,nv
+  !> Overlap matrix in AO basis
+  real(realk),intent(in) :: S(nb,nb)
+  !> MO coefficients in MO basis
+  real(realk),intent(in) :: C(nb,no+nv)
+  !> Vector for which we want to project out previous roots
+  real(realk), intent(inout) :: R1track(nv,no)
+  real(realk), pointer :: b1_prev(:,:,:)
+  integer :: nprev,i,nm
+  logical :: bg,local
+  logical, pointer :: incl(:)
+  real(realk), pointer :: Sinv(:,:)
+
+ 
+  ! Initialize stuff
+  bg = .false. !FIXME: reactivate bg buffer if needed 
+  local = set_default_local_argument()
+  nm = no+nv
+
+  ! Project out previously determined roots from new tracking vector
+  ! (this will probably change things very little since the CC vector
+  !  is already orthogonal to the previously determined states within the XOS
+  ! So it should also be orthogonal in the full space - but we do it here to make sure
+  ! that the new tracking vector is exactly orthogonal to the precious roots.
+  if(iexc>1) then
+     ! Number of previously determined roots (current state index minus 1)
+     nprev = iexc - 1
+     call mem_alloc(b1_prev,nv,no,nprev)
+     ! Get previous roots in canonical MO basis by reading from file
+     call lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
+
+     ! Build inverse overlap matrix for previous solutions
+     ! (it is in principle the unit matrix but there can be a little noise
+     !  because we fit the MOs so we do it to be sure the projection is clean)
+     call lofex_build_inv_overlap_matrix(no,nv,nprev,incl,b1_prev,Sinv)
+
+     ! Sanity check - all CC vectors should be included in the full space
+     if(.not. all(incl)) then
+        print *, 'incl ', incl
+        call lsquit('project_out_previous_states_full: Not all CC states are included.',-1)
+     end if
+
+     ! Project out previous vectors from R1track
+     call lofex_project_out_previous_roots(no,nv,nprev,incl,b1_prev,Sinv,R1track)
+
+     call mem_dealloc(b1_prev)
+     call mem_dealloc(Sinv)
+     call mem_dealloc(incl)
+  end if
+
+
+  ! Normalize new tracking vector
+  call normalize_matrix_real(nv,no,R1track)
+
+end subroutine project_out_previous_states_full
+
+
+subroutine lofex_build_inv_overlap_matrix(no,nv,nprev,incl,B,Sinv)
 
    implicit none
 
    !> number of vectors in B
-   integer, intent(in) :: n
+   integer, intent(in) :: no,nv,nprev
    !> which vector to consider
    logical, pointer, intent(inout) :: incl(:)
    !> set of previous vectors
-   type(tensor), intent(in) :: B(:)
+   real(realk), intent(in) :: B(nv,no,nprev)
    !> Invert of overlap matrix of previous roots
    real(realk), pointer, intent(inout) :: Sinv(:,:)
 
    real(realk), pointer :: S(:,:)
+   real(realk) :: norm
    integer :: i,j, ii,jj,Neff
+   real(realk), external :: ddot, dnrm2
 
-   if (n<1) return
+   if (nprev<1) return
 
    ! find vectors with significant contribution in current space
-   call mem_alloc(incl,n)
+   call mem_alloc(incl,nprev)
    incl = .false.
    Neff = 0
-   do i=1,n
-      if (tensor_norm(B(i))>DECinfo%lofex%proj_thres) then 
+   do i=1,nprev
+      norm = dnrm2(nv*no, B(1,1,i), 1) 
+      if (norm > DECinfo%lofex%proj_thres) then 
          incl(i) = .true.
          Neff = Neff + 1
       end if
@@ -2033,16 +1969,16 @@ subroutine lofex_build_inv_overlap_matrix(n,incl,B,Sinv)
 
    ! get overlap matrix
    jj = 0
-   do j=1,n
+   do j=1,nprev
       if (.not.incl(j)) cycle
       jj = jj + 1
 
       ii = 0
-      do i=1,n
+      do i=1,nprev
          if (.not.incl(i)) cycle
          ii = ii + 1
 
-         S(ii,jj) = tensor_ddot(B(i),B(j))
+         S(ii,jj) =  ddot(nv*no, B(1,1,i), 1, B(1,1,j), 1)
 
       end do
    end do
@@ -2063,129 +1999,55 @@ end subroutine lofex_build_inv_overlap_matrix
 !
 !> \author: Pablo Baudin
 !> \date:   Apr. 2016
-subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V)
+subroutine lofex_project_out_previous_roots(no,nv,nprev,incl,B,Sinv,V)
 
   implicit none
 
   !> number of vectors in B
-  integer, intent(in) :: n
+  integer, intent(in) :: nprev, no, nv
   !> which vector to consider
-  logical, intent(in) :: incl(n)
+  logical, intent(in) :: incl(nprev)
   !> set of vectors to project out
-  type(tensor), intent(in) :: B(n)
+  real(realk), intent(in) :: B(nv,no,nprev)
   !> Invert of overlap matrix of previous roots
   real(realk), intent(in) :: Sinv(:,:)
   !> vector to be orthogonalized
-  type(tensor), intent(inout) :: V
+  real(realk), intent(inout) :: V(nv,no)
 
   real(realk) :: factor
   real(realk),pointer :: coef(:)
   integer :: i,j, ii, jj
+  real(realk), external :: ddot
 
-  if(n==0) return
+  if(nprev==0) return
 
   ! B(j)^T V
-  call mem_alloc(coef,n)
-  do j=1,n
-     coef(j) = tensor_ddot(B(j),V)
+  call mem_alloc(coef,nprev)
+  do j=1,nprev
+     coef(j) = ddot(nv*no, B(1,1,j), 1, V, 1)
   end do
 
 
   jj = 0
-  do j=1,n
+  do j=1,nprev
      if (.not.incl(j)) cycle
      jj = jj + 1
 
      ii = 0
-     do i=1,n
+     do i=1,nprev
         if (.not.incl(i)) cycle
         ii = ii + 1
 
         ! the previous vectors are not usually orthonormal in the
         ! current space, so we use the inverse of the overlap matrix 
         factor = -coef(j)*Sinv(ii,jj)
-        call tensor_add(V, factor, B(i))
+        call daxpy(nv*no, factor, B(1,1,i), 1, V, 1)
      end do
   end do
 
   call mem_dealloc(coef)
 
 end subroutine lofex_project_out_previous_roots
-
-
-
-! Project out previously determined states from input singles vector AND normalize
-! input singles vector after that. All quantities are in the full basis.
-! If iexc=1, we just normalize since there is no previous roots to project out.
-! Kasper Kristensen
-! January 2017
-subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
-  implicit none
-  !> Index for transition corresponding R1track output vector
-  integer,intent(in) :: iexc
-  !> Number of basis functions, occupied MOs, virtual MOs (no is #valence orbitals for frozen core)
-  integer,intent(in) :: nb,no,nv
-  !> Overlap matrix in AO basis
-  real(realk),intent(in) :: S(nb,nb)
-  !> MO coefficients in MO basis
-  real(realk),intent(in) :: C(nb,no+nv)
-  !> Vector for which we want to project out previous roots
-  type(tensor),intent(inout) :: R1track
-  type(tensor),pointer :: b1_prev(:)
-  integer :: nprev,i,nm
-  logical :: bg,local
-  logical, pointer :: incl(:)
-  real(realk), pointer :: Sinv(:,:)
-
- 
-  ! Initialize stuff
-  bg = .false. !FIXME: reactivate bg buffer if needed 
-  local = set_default_local_argument()
-  nm = no+nv
-
-  ! Project out previously determined roots from new tracking vector
-  ! (this will probably change things very little since the CC vector
-  !  is already orthogonal to the previously determined states within the XOS
-  ! So it should also be orthogonal in the full space - but we do it here to make sure
-  ! that the new tracking vector is exactly orthogonal to the precious roots.
-  if(iexc>1) then
-     ! Number of previously determined roots (current state index minus 1)
-     nprev = iexc - 1
-     call mem_alloc(b1_prev,nprev)
-     do i=1,nprev
-        call tensor_minit(b1_prev(i),[nv,no],local=local,&
-             & Ttype=TT_DenseReplicatedTensor,bg=bg,label='b1_prev')
-     end do
-     ! Get previous roots in canonical MO basis by reading from file
-     call lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
-
-     ! Build inverse overlap matrix for previous solutions
-     ! (it is in principle the unit matrix but there can be a little noise
-     !  because we fit the MOs so we do it to be sure the projection is clean)
-     call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
-
-     ! Sanity check - all CC vectors should be included in the full space
-     if(.not. all(incl)) then
-        print *, 'incl ', incl
-        call lsquit('project_out_previous_states_full: Not all CC states are included.',-1)
-     end if
-
-     ! Project out previous vectors from R1track
-     call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,R1track)
-
-     do i=1,nprev
-        call tensor_free(b1_prev(i))
-     end do
-     call mem_dealloc(b1_prev)
-     call mem_dealloc(Sinv)
-     call mem_dealloc(incl)
-  end if
-
-
-  ! Normalize new tracking vector
-  call normalize_matrix_real(nv,no,R1track%p%p)
-
-end subroutine project_out_previous_states_full
 
 
 

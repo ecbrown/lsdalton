@@ -538,7 +538,6 @@ contains
      logical :: nto_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
-     type(tensor) :: R1track(1)
 
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
@@ -626,11 +625,9 @@ contains
            write(DECinfo%output,*) "=================================================================="
            lofex_data%imacro = imacro
 
-           if(DECinfo%lofex%nto_CISDp .and. imacro==1) then
-              ! Calculate CIS(D')-NTOs for the given state in first macroiteration
+           if (imacro==1 .and. DECinfo%lofex%nto_cisdp) then
               call riCISDp_nto_from_file(lsit,iexc,config)
            end if
-
 
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
@@ -651,11 +648,6 @@ contains
            call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
            call GetDistances(molecule,lsit,DECinfo%output) 
 
-           if (nroots_on_disk>0) then
-              ! transform previous opt vectors in AO basis to new mixed NTLMO basis
-              call lofex_transform_previous_roots(nb,nm,no,nv,S,NTLMO,nroots_on_disk)
-           end if
-
            !==============================================================================!
            !                         MAIN LOFEX CALL: XOS OPTIMIZATION                    !
            !==============================================================================!
@@ -666,32 +658,6 @@ contains
            !> Increase size of XOS
            !> Repeat until self-consistent excitation energy
            call dec_main_prog(lsit,config,molecule,D,dummy_ener,lofex_data)
-
-           if(DECinfo%lofex%nto_CISDp .and. DECinfo%lofex%nmacroit==1) then
-              ! Enforce convergence
-              if(.not. lofex_data%conv(iexc)) then
-                 write(DECinfo%output,'(1X,a,i7)') 'WARNING - enforcing SNOFLEx convergence for state ', iexc
-              end if
-              lofex_data%conv(iexc)=.true.
-           end if
-
-           NewNTOs: if(DECinfo%lofex%nto_CISDp .and. (.not. lofex_data%conv(iexc)) ) then
-
-              !Recalculate NTOs from new target vector if state was not converged
-              if(DECinfo%ccresp%nexcitCCS==1) then
-                 ! We cannot improve target vector when there is only one state
-                 call lsquit('LOFEX: SNOFLEx gives too small overlap with CIS state, try to increase &
-                      & number of states',-1)
-              end if
-              ! Calculate improved tracking singles vector as linear combination of all CIS vectors
-              ! where the expansion coefficients are determined from the current CC vector
-              call get_CIS_coeff_for_CC_vector(lsit,molecule,lofex_data,R1track(1))
-              ! Generate new CIS(D')-NTOs from new vector
-              call riCISDp_nto_onestate_wrapper(molecule,lsit,config,lofex_data%iexc,&
-                   & R1track(1),lofex_data%excit(lofex_data%iexc))
-              call tensor_free(R1track(1))
-
-           end if NewNTOs
 
            ! Deallocate state specific information
            call molecule_finalize(molecule,.true.,free_lofex=.false.)

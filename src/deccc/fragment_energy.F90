@@ -4960,39 +4960,15 @@ end subroutine AddF12CcouplingCorrection
            old_str = lofex_data%osc_str(iexc)
         else
 
-           WhichScheme: if(DECinfo%lofex%nto_CISDp) then
+           ! LoFEx scheme
+           ! ************
+           ! Always check for convergence by comparing to previously calculated excitation energy
+           if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
+              lofex_data%conv(iexc)= .true.
+           end if
 
-              ! SNOFLEx CIS(D')-NTO scheme
-              ! **************************
-              ! In macroiteration one, we are converged if the overlap with the state that we
-              ! are tracking is above threshold.
-              ! In macroitetation two or higher, we require both a high overlap AND a small
-              ! change in excitation energy compared to the previous macroiteration.
-
-              WhichMacro: if(lofex_data%imacro==1) then
-                 ! Check for convergence based on overlap with CIS for CIS(D') scheme
-                 if (lofex_data%overlap(iexc) .ge. DECinfo%lofex%overlap_thr) then
-                    lofex_data%conv(iexc)= .true.
-                 end if
-
-              else  ! Macroiteration two or higher
-                 ! Check for convergence based on overlap with CIS for CIS(D') scheme
-                 if ( (lofex_data%overlap(iexc) > DECinfo%lofex%overlap_thr) .and. &
-                      & (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) ) then
-                    lofex_data%conv(iexc)= .true.
-                 end if
-              end if WhichMacro
-
-           else
-
-              ! LoFEx scheme
-              ! ************
-              ! Always check for convergence by comparing to previously calculated excitation energy
-              if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
-                 lofex_data%conv(iexc)= .true.
-              end if
-
-           end if WhichScheme
+           ! Always converged after one-shot calculation with SNOFLEx
+           if(DECinfo%lofex%nto_CISDp) lofex_data%conv(iexc)= .true.
 
            ! Enforce convergence for CC2-NTOs (test calculation)
            if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
@@ -5035,25 +5011,19 @@ end subroutine AddF12CcouplingCorrection
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
         if (lofex_data%overlap(iexc) < DECinfo%lofex%overlap_thr) then 
+           ! never executed in a SNOFLEx calculation
+           write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess too small!!"
            lofex_data%conv(iexc)= .false.
-           write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess to small!!"
-           if(DECinfo%lofex%nto_CISDp) then
-              write(output,'(x,a)')    "LOFEX: We try to recalculate NTOs based on current CC vector"
-           else
-              write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"
-              write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
-              write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
-              write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
-              write(output,'(x,a,F10.2)') "       Current value is: ",DECinfo%lofex%overlap_thr
-           end if
+           write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"
+           write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
+           write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
+           write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
+           write(output,'(x,a,F10.2)') "       Current value is: ",DECinfo%lofex%overlap_thr
            ! reset iteration count (not very clear if its good or not...)
            lofex_data%iter(iexc) = 0
            exit xos_opt_loop
         end if
         
-        ! Always exit for SNOFLEx
-        if(DECinfo%lofex%nto_CISDp) exit xos_opt_loop
-
      end do xos_opt_loop
 
      call mem_dealloc(occ_list)

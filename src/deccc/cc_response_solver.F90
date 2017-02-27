@@ -603,10 +603,10 @@ contains
 
             ! get inverse of the overlap matrix between previous vectors
             if(.not. present(b1_prev)) call lsquit('non_linear_davidson_ccsolver: b1_prev not present',-1)
-            call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
+            !call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
             
             ! Project out previous vectors from btrack1
-            call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,btrack1)
+            !call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,btrack1)
             
             ! Normalize btrack1
             bnorm = tensor_norm(btrack1)
@@ -823,7 +823,7 @@ contains
 
          ! FIXME this should not be needed anymore
          ! get inverse of the overlap matrix between previous vectors
-         call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
+         !call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
       end if
 
 
@@ -832,9 +832,9 @@ contains
       do i=1,M
 
          ! FIXME this should not be needed anymore
-         if (nprev>0) then
-            call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i))
-         end if
+         !if (nprev>0) then
+            !call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(i))
+         !end if
 
          ! Normalize b(i)
          if (use_doubles) then
@@ -1178,9 +1178,9 @@ contains
 
             ! FIXME we might need to read previous roots from file and project out
             ! project out previous roots from residual
-            if (nprev>0) then
-               call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1)
-            end if
+            !if (nprev>0) then
+               !call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,q1)
+            !end if
 
             ! Residual norm
             if (use_doubles) then
@@ -1257,9 +1257,9 @@ contains
                end do
 
                !FIXME maybe not needed
-               if (nprev>0) then
-                  call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M))
-               end if
+               !if (nprev>0) then
+                  !call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,b1(M))
+               !end if
 
                ! Normalize b(M)
                if (use_doubles) then
@@ -1693,7 +1693,8 @@ contains
       type(lofex_item), intent(in), optional :: lofex_data
 
       real(realk), pointer :: vector(:,:), C(:,:), S(:,:)
-      integer :: io, fullio, iv, fulliv, nbf, nmf, nof, nvf, job, iexc, funit, dim1, dim2
+      integer :: io, fullio, iv, fulliv, nbf, nmf, nof, nvf
+      integer :: job, iexc, funit, dim1, dim2, nfc
       logical :: file_exists
       character(40) :: filename
 
@@ -1745,9 +1746,11 @@ contains
 
          if (DECinfo%do_lofex) then
             ! we need to use full dimensions from mol structure
+            nfc = 0
+            if (DECInfo%frozencore) nfc = mol%ncore
             nbf = mol%nbasis
-            nof = mol%nocc
             nvf = mol%nvirt
+            nof = mol%nocc - nfc
             nmf = nof + nvf
 
             ! read overlap matrix (else dimension problem)
@@ -1759,20 +1762,25 @@ contains
             call lsclose(funit,'KEEP')
 
             ! Read current transformation matrices
-            call lofex_read_orbitals_from_file(mol,lofex_data%iexc,C)
+            call mem_alloc(C,nbf,nmf)
+            !FIXME: problem with snoflex here!!!
+            call lofex_read_orbitals_from_file(mol,nbf,nmf,lofex_data%iexc,C)
 
             ! Get current CC excitation vector in full space
             call mem_alloc(vector,nvf,nof)
             call lofex_get_MO_excitation_vector(nbf,nmf,nof,nvf,S,C,lofex_data%iexc,job,vector,eival(1))
+
+            ! project out previous roots
+            call project_out_previous_states_full(lofex_data%iexc,nbf,nof,nvf,S,C,vector)
             call mem_dealloc(C)
             call mem_dealloc(S)
 
             ! vector is the starting guess vector in the full space:
             ! first we pick out the elements corresponding to the XOS
             do io=1,no
-               fullio = frag%occAOSidx(io)
+               fullio = frag%occAOSidx(io) - nfc
                do iv=1,nv
-                  fulliv = frag%virtAOSidx(iv)
+                  fulliv = frag%virtAOSidx(iv) 
                   call tensor_set_elm(b1(1),[iv,io], vector(fulliv,fullio))
                end do
             end do
@@ -1800,9 +1808,9 @@ contains
             end do
             call mem_dealloc(C)
             call mem_dealloc(S)
+            read_file =.true.
 
          end if
-         read_file =.true.
 
       else
          if (DECinfo%do_lofex) call lsquit("singles_startguess_from_files: &
@@ -1811,7 +1819,11 @@ contains
       end if
 
 
-      if (read_file) print *, "JAC: Starting guess from: ",filename
+      if (read_file) then
+         write(DECinfo%output,*) "JAC: Starting guess from: ",filename
+      else
+         write(DECinfo%output,*) "JAC: Starting guess from orbital energies"
+      end if
 
    end subroutine singles_startguess_from_files
 
