@@ -2547,15 +2547,15 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   real(realk), pointer :: LoCAN(:,:), LvCAN(:,:),CoCCS(:,:),CvCCS(:,:)
   real(realk), pointer :: LoCCSr(:,:), LvCCSr(:,:)
   real(realk), pointer :: eoccCAN(:), evirCAN(:),eoccCCSr(:), evirCCSr(:),foo_tmp(:,:),fvv_tmp(:,:)
-  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmpMO(:,:),tmpAO(:,:)
+  real(realk), pointer :: r1tmp(:,:),Uo(:,:),Uv(:,:),tmpMO(:,:),tmpAO(:,:)
   real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCSr(:,:),R1can(:,:)
   real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
        & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:),CmCCSr(:,:),S(:,:)
   real(realk),pointer :: w1(:),w2(:)
   integer :: output,aa,ii,nx,nmRED,bd,bdim,nbat,job,bsta
-  integer(kind=long) :: wdim
+  integer(kind=long) :: w1size,w2size
   integer :: pos1, i,j,a,noRED,nvRED,ibat,abat
-  real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale
+  real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale,mem
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
@@ -2565,19 +2565,19 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
   call mem_alloc(R1CAN,nv,no)
+  call mem_alloc(R1tmp,nv,no)
 
 
   ! Excitation energy
   omega = exc
 
   ! CCS singles vector (currently in canonical basis)
-  r1tmp => r1%p%p
-  ! Make copy of R1 
   pos1=0
   do i=1,no
      do a=1,nv
         pos1=pos1+1
-        R1CAN(a,i) = r1tmp(pos1)
+        R1CAN(a,i) = r1%p%p(pos1)
+        R1tmp(a,i) = r1%p%p(pos1)
      end do
   end do
 
@@ -2597,9 +2597,19 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      call mem_dealloc(denso)
      call mem_dealloc(densv)
      call mem_dealloc(R1CAN)
-     nullify(R1tmp)
+     call mem_dealloc(R1tmp)
      return
   end if
+
+  ! Get eigenvalues and eigenvectors of CCS density matrices
+  call mem_alloc(Uo,no,no)
+  call mem_alloc(eivalo,no)
+  call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
+
+  call mem_alloc(Uv,nv,nv)
+  call mem_alloc(eivalv,nv)
+  call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
+
 
   ! Calculate R1-transformed transformation matrices in canonical basis
   ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
@@ -2608,14 +2618,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_alloc(LvCAN,nb,nv,"ricc2 LvCAN")
   call get_b1_transformation_matrices_right(nb,no,nv,R1CAN,CoCAN,CvCAN,LvCAN,LoCAN)
   call mem_dealloc(R1CAN)
-
-  ! Get eigenvalues and eigenvectors of CCS density matrices
-  call mem_alloc(Uo,no,no)
-  call mem_alloc(eivalo,no)
-  call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
-  call mem_alloc(Uv,nv,nv)
-  call mem_alloc(eivalv,nv)
-  call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
 
 
   ! Scale density matrix eigenvalues so they add up to one 
@@ -2690,7 +2692,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! Transform R1 vector from canonical to CCS/LMO basis
   call mem_alloc(tmpAO,nb,nb)
   call dec_diff_basis_transform2(nb,nv,no,CvCAN,CoCAN,R1tmp,tmpAO)
-  nullify(R1tmp)
+  call mem_dealloc(R1tmp)
 
   ! Collect MOs in one matrix
   nmRED = noRED + nvRED
@@ -2808,8 +2810,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   bsta = 1  ! starting index in full space
   job=8 ! Calculate excitation vector and store in w1
 
-  wdim=int(nvRED,kind=long)*int(nvRED,kind=long)*int(no,kind=long)*int(bdim,kind=long)
-  call mem_alloc(w1,wdim)
+  call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,6)
+  call mem_alloc(w1,w1size)
   nullify(w2)  ! dummy input
 
 
@@ -2854,10 +2856,11 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   bsta = 1  ! starting index in full space
   job=8 ! Calculate excitation vector and store in w1
 
-  ! Dimension of working array
-  wdim=int(noRED,kind=long)*int(noRED,kind=long)*int(nv,kind=long)*int(bdim,kind=long)
-  call mem_alloc(w1,wdim)
-  call mem_alloc(w2,wdim)
+  ! Dimension of working arrays
+  call get_ricc2_mem(nx,noRED,nv,nb,bdim,w1size,w2size,mem,7)
+  call mem_alloc(w1,w1size)
+  call mem_alloc(w2,w2size)
+
 
   a_batch: do abat=1,nbat  ! Batch over virtual index
 
@@ -2877,7 +2880,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      bsta = bsta + bd ! starting batch index for next step
 
   end do a_batch
-
   call mem_dealloc(w1)
   call mem_dealloc(w2)
   call mem_dealloc(LfCr)

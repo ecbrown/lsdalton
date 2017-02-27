@@ -10,6 +10,7 @@ module lofex_tools
    use typedeftype
    use dec_typedef_module
    use configurationType
+   use basis_typetype
 
    use files
    use memory_handling
@@ -35,6 +36,7 @@ module lofex_tools
    use dec_fragment_utils
    use dec_tools_module
    use orbital_operations
+   use full_molecule
 
    public :: setup_lofex_data
    public :: free_lofex_data
@@ -1904,12 +1906,12 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
      overlap = overlap + lofex_data%coeff(iCIS,iCC)**2
   end do
   write(DECinfo%output,'(1X,a,F20.10)') 'CIS states overlap ', overlap
-  check = 0.9_realk
-  if(overlap < check) then
-     write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!', overlap
-     write(DECinfo%output,*) 'LOFEX: Please increase the number of CIS states!'
-     call lsquit('LOFEX: Overlap with CIS states is too small!',-1)
-  end if
+!!$  check = 0.9_realk
+!!$  if(overlap < check) then
+!!$     write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!', overlap
+!!$     write(DECinfo%output,*) 'LOFEX: Please increase the number of CIS states!'
+!!$     call lsquit('LOFEX: Overlap with CIS states is too small!',-1)
+!!$  end if
 
 
   ! Project out previously determined roots from new tracking vector and normalize
@@ -2204,7 +2206,8 @@ subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
   logical :: bg,local
   logical, pointer :: incl(:)
   real(realk), pointer :: Sinv(:,:)
-  
+
+ 
   ! Initialize stuff
   bg = .false. !FIXME: reactivate bg buffer if needed 
   local = set_default_local_argument()
@@ -2295,9 +2298,11 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   integer :: i,j,a, noCCS,nvCCS,idx,nmCCS,nolmo,dummy,nOPAO
   real(realk) :: thres,thesum
   real(realk),pointer:: CmCCS(:,:),Shalf(:,:),Clmo(:,:),f_tmp(:,:),CvSUB(:,:),CPAO(:,:),tmp(:,:)
-  logical,pointer :: CCS_AE(:),orbital_extents(:,:),PAO_list(:)
+  logical,pointer :: CCS_AE(:),orbital_extents(:,:),PAO_list(:),include_atom(:)
   type(matrix) :: tmp_mat
   logical :: include_orb
+  integer,pointer :: atom_size(:),AO_to_atom(:)
+  integer :: natoms,r,itype,icharge,atom_start
 
   if(no >= nv) then
      write(DECinfo%output,*) 'WARNING - more occupied than virtual orbitals'
@@ -2375,7 +2380,11 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   call lofex_orbital_extents(nmCCS,nb,Shalf,CmCCS,orbital_extents)
   call mem_dealloc(CmCCS)
 
-  ! Union of orbital extents --> CCS atomic extent
+
+  ! CCS atomic extent --> union of atoms with AOs in CCS-NTO orbital extent
+  ! -----------------------------------------------------------------------
+
+  ! Find list of AOs in CCS-NTO orbital extent
   call mem_alloc(CCS_AE,nb)
   CCS_AE=.false.
   do i=1,nmCCS
@@ -2386,6 +2395,59 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
      end do
   end do
   call mem_dealloc(orbital_extents)
+
+  ! Number of atoms
+  natoms = get_num_atoms(lsit)
+
+  ! atom_size = number of AOs associated with each atom
+  call mem_alloc(atom_size,natoms)
+  r = lsit%input%basis%binfo(RegBasParam)%labelindex
+  do i=1,natoms
+     if(r == 0) then
+        icharge = int(lsit%input%molecule%atom(i)%charge)
+        itype = lsit%input%basis%binfo(RegBasParam)%chargeindex(icharge)
+     else
+        itype = lsit%input%molecule%atom(i)%idtype(1)
+     end if     
+     atom_size(i) = lsit%input%basis%binfo(RegBasParam)%atomtype(itype)%TotNOrb
+  end do
+
+
+  ! For each AO, what is the corresponding atom
+  call mem_alloc(AO_to_atom,nb)
+  idx=0
+  do i=1,natoms
+     do j=1,atom_size(i)
+        idx = idx+1
+        AO_to_atom(idx) = i
+     end do
+  end do
+
+  ! include_atom --> List of atoms associated with CCS-NTO orbital extent
+  call mem_alloc(include_atom,natoms)
+  include_atom=.false.
+  do j=1,nb
+     if(CCS_AE(j)) then  ! AO "j" included in CCS-NTO orbital extent
+        idx = AO_to_atom(j)  ! atom index corresponding to AO "j"
+        include_atom(idx) = .true.  ! include atom corresponding to AO "j"
+     end if
+  end do
+
+  ! Add all basis functions assigned to atoms in the CCS-NTO orbital extent
+  atom_start=1
+  do i=1,natoms
+     if(include_atom(i)) then
+        do j=atom_start,atom_start+atom_size(i)-1
+           CCS_AE(j)=.true.
+        end do
+     end if
+     atom_start = atom_start + atom_size(i)
+  end do
+
+
+  call mem_dealloc(include_atom)
+  call mem_dealloc(atom_size)
+  call mem_dealloc(AO_to_atom)
   write(DECinfo%output,'(1X,a,2i8)') 'Total number of AOs / CCS atomic extent', nb,count(CCS_AE)
 
 
