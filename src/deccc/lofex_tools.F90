@@ -583,11 +583,10 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
 
    ! Local variables
    real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:), CMO(:,:), vector(:,:), sv(:)
-   type(matrix) :: NTO_mat
-   type(pltinfo) :: myplt
    real(realk) :: dummy, norm, summ, eigval
-   integer :: nval, funit, INFO, lwork, job, nrow, ncol, dim2, nsv, i, output
-   integer, pointer :: iwork(:)
+   integer :: nval, funit, INFO, lwork, job, nrow, ncol
+   integer :: dim2, nsv, i, output, nplt
+   integer, pointer :: iwork(:), full_idx(:)
 
    character(len=40) :: filename
    logical :: file_exists
@@ -699,29 +698,73 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
    ! ---------------------------
    if (DECinfo%lofex%plot_ntos) then
 
-      ! Sorry, I know it's uggly...
-      call mat_init(NTO_mat,nb,nm)
-      call mat_set_from_full(NTO,1.0_realk,NTO_mat)
+      ! make list of indices to plot
+      nplt = 2.0_realk*lofex_data%nnto
+      call mem_alloc(full_idx, nplt)
 
-      call pltinfo_set_default_config(MyPlt)
       do i=1,lofex_data%nnto
-         myplt%frmt = 'ORB'
-         ! create occupied NTO file
-         myplt%iorb = nc + i
-         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
-         call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
-
-         ! create virtual NTO file
-         myplt%iorb = no + i
-         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
-         call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
+         ! plot important valence NTOs
+         full_idx(i) = nc + i
+         ! plot important virtual NTOs
+         full_idx(i + lofex_data%nnto) = no + i
       end do
 
-      call mat_free(NTO_mat)
+      call generate_NTO_plt_files(nb,nm,no,ix,nplt,full_idx,NTO,lsit)
+
+      call mem_dealloc(full_idx)
    end if
 
 
 end subroutine lofex_get_ntos
+
+subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
+
+   implicit none
+   !> dimensions of NTO array
+   integer, intent(in) :: dim1, dim2
+   !> number of occupied orbitals (used to characterize indices as occupied or virtual)
+   ! i.e, we assume that NTO(:,1:no) correspond to occupied NTOs and the rest to virtuals
+   integer, intent(in) :: no
+   !> index of excited states corresponding to NTOs
+   integer, intent(in) :: ix
+   !> number of plt files required
+   integer, intent(in) :: nplt
+   !> list of indices in NTO array for which a plt file should be generated
+   integer, intent(in) :: full_idx(nplt)
+   !> Transformation matrix from AOs to NTOs
+   real(realk), intent(in) :: NTO(dim1,dim2)
+   !> Integral settings
+   type(lsitem), intent(inout) :: lsit
+
+   type(matrix) :: NTO_mat
+   type(pltinfo) :: myplt
+   integer :: i
+
+   ! Sorry, I know it's uggly...
+   call mat_init(NTO_mat,dim1,dim2)
+   call mat_set_from_full(NTO,1.0_realk,NTO_mat)
+
+   call pltinfo_set_default_config(MyPlt)
+   myplt%frmt = 'ORB'
+
+   ! loop over orbital indices in full
+   do i=1,nplt
+
+      myplt%iorb = full_idx(i)
+      if (myplt%iorb <= no) then
+         ! its an occupied orbital
+         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
+      else
+         ! its a virtual orbital
+         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
+      end if
+      call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
+
+   end do
+
+   call mat_free(NTO_mat)
+
+end subroutine generate_NTO_plt_files
 
 
 subroutine lofex_transform_previous_roots(nb,nm,no,nv,S,C,nroots_on_disk)
