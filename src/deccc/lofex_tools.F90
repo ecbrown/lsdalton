@@ -1006,7 +1006,7 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    do i=1,nsv
       eigval = sv(i)*sv(i)/norm
       summ = summ + eigval
-      if (summ<DECinfo%lofex%nto_thr) then
+      if (summ < (1.0_realk-DECinfo%lofex%nto_thr) ) then
          write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
             & 100*eigval,"%" 
       else
