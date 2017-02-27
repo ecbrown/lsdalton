@@ -561,16 +561,12 @@ end subroutine lofex_get_orbitals_filename
 !> \brief:  Genereate NTOs by SVD of transition density matrix from file
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
-subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,S,NTO,ix,nto_ccs,iter,lsit)
+subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
 
    implicit none
 
    !> dimensions
    integer, intent(in) :: nb,nm,nc,no,nv
-   !> number of singular values
-   integer, intent(inout) :: nsv
-   !> singular values on output
-   real(realk), pointer, intent(inout) :: sv(:)
    !> overlap matrix
    real(realk), intent(in) :: S(nb,nb)
    !> Matrix containing NTOs on output
@@ -583,18 +579,20 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,S,NTO,ix,nto_ccs,iter,lsit)
    integer, intent(in) :: iter
    !> Integral settings
    type(lsitem), intent(inout) :: lsit
+   type(lofex_item), intent(inout) :: lofex_data
 
    ! Local variables
-   real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:), CMO(:,:), vector(:,:)
+   real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:), CMO(:,:), vector(:,:), sv(:)
    type(matrix) :: NTO_mat
    type(pltinfo) :: myplt
-   real(realk) :: dummy
-   integer :: nval, funit, INFO, lwork, job, nrow, ncol, dim2
+   real(realk) :: dummy, norm, summ, eigval
+   integer :: nval, funit, INFO, lwork, job, nrow, ncol, dim2, nsv, i, output
    integer, pointer :: iwork(:)
 
    character(len=40) :: filename
    logical :: file_exists
 
+   output = DECinfo%output
 
    ! define which vector should be read
    ! ----------------------------------
@@ -624,7 +622,7 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,S,NTO,ix,nto_ccs,iter,lsit)
    if (nrow==nb .and. ncol==nm ) then
       read(funit) CMO
    else
-      call lsquit("lofex_get_ntos: read CMOs from disk, dimension mismatch",DECinfo%output)
+      call lsquit("lofex_get_ntos: read CMOs from disk, dimension mismatch",output)
    end if
    call lsclose(funit,'KEEP')
    dim2 = nm - nc  ! effective second dimension of CMO
@@ -673,8 +671,32 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,S,NTO,ix,nto_ccs,iter,lsit)
    call mem_dealloc(CMO)
 
 
-   ! Plot dominant pair of NTOs
-   ! --------------------------
+   ! Keep only dominant pairs of NTOs (for LoFEx and plt files):
+   ! -----------------------------------------------------------
+   norm = 0.0e0_realk
+   do i=1,nsv
+      norm = norm + sv(i)*sv(i)
+   end do
+
+   summ = 0.0_realk
+   do i=1,nsv
+      eigval = sv(i)*sv(i)/norm
+      summ = summ + eigval
+      if (summ < (1.0_realk-DECinfo%lofex%nto_thr) ) then
+         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+            & 100*eigval,"%" 
+      else
+         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+            & 100*eigval,"%" 
+         exit
+      end if
+   end do
+   lofex_data%nnto = i
+   call mem_dealloc(sv)
+
+
+   ! Plot dominant pairs of NTOs
+   ! ---------------------------
    if (DECinfo%lofex%plot_ntos) then
 
       ! Sorry, I know it's uggly...
@@ -682,16 +704,18 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,S,NTO,ix,nto_ccs,iter,lsit)
       call mat_set_from_full(NTO,1.0_realk,NTO_mat)
 
       call pltinfo_set_default_config(MyPlt)
-      myplt%frmt = 'ORB'
-      ! create occupied NTO file
-      myplt%iorb = nc + 1
-      write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
-      call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
+      do i=1,lofex_data%nnto
+         myplt%frmt = 'ORB'
+         ! create occupied NTO file
+         myplt%iorb = nc + i
+         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
+         call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
 
-      ! create virtual NTO file
-      myplt%iorb = no + 1
-      write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
-      call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
+         ! create virtual NTO file
+         myplt%iorb = no + i
+         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
+         call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
+      end do
 
       call mat_free(NTO_mat)
    end if
@@ -901,7 +925,7 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    real(realk) :: norm, dummy, eigval, summ
    real(realk), pointer :: sv(:), tmp(:,:)
    type(matrix) :: tmp_mat
-   integer :: i, nsv, nolmo, nvlmo, funit, output, nrow, ncol
+   integer :: nnto, nolmo, nvlmo, funit, output, nrow, ncol
    logical :: exists, mixed_space
    character(len=40) :: filename
 
@@ -939,45 +963,22 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    !
    ! Generate NTOs from CC/CCS/TDSCF response vector
    ! -----------------------------------------------
-   call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,S,NTLMO,iexc,nto_ccs,iter,lsit)
-
-
-   ! Keep only dominant pairs of NTOs
-   ! --------------------------------
-   norm = 0.0e0_realk
-   do i=1,nsv
-      norm = norm + sv(i)*sv(i)
-   end do
-
-   summ = 0.0_realk
-   do i=1,nsv
-      eigval = sv(i)*sv(i)/norm
-      summ = summ + eigval
-      if (summ < (1.0_realk-DECinfo%lofex%nto_thr) ) then
-         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
-            & 100*eigval,"%" 
-      else
-         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
-            & 100*eigval,"%" 
-         exit
-      end if
-   end do
-   lofex_data%nnto = i
-   call mem_dealloc(sv)
+   call lofex_get_ntos(nb,nm,nc,no,nv,S,NTLMO,iexc,nto_ccs,iter,lofex_data,lsit)
 
 
    ! Localize all but dominant pair of  NTOs.
    ! ----------------------------------------
-   nolmo = no - i
-   nvlmo = nv - i 
+   nnto = lofex_data%nnto
+   nolmo = no - nnto
+   nvlmo = nv - nnto
 
    call mem_alloc(tmp,nb,nolmo+nvlmo)
    ! copy frozen core orbital (nothing to do with frozen core approx)
    tmp(:,1:nc) = NTLMO(:,1:nc)
    ! copy valence orbitals minus occupied NTOs
-   tmp(:,1+nc:nolmo) = NTLMO(:,1+nc+i:no)
+   tmp(:,1+nc:nolmo) = NTLMO(:,1+nc+nnto:no)
    ! copy virtual orbitals minus virtual NTOs
-   tmp(:,1+nolmo:nolmo+nvlmo) = NTLMO(:,1+no+i:nm)
+   tmp(:,1+nolmo:nolmo+nvlmo) = NTLMO(:,1+no+nnto:nm)
 
    if (DECinfo%lofex%list/=6) then
       ! Sorry, I know it's uggly...
@@ -992,8 +993,8 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
    ! copy back localized part to NTLMO matrix which now is a mixed NTO/localized space
    NTLMO(:,1:nc) = tmp(:,1:nc)
-   NTLMO(:,1+nc+i:no) = tmp(:,1+nc:nolmo)
-   NTLMO(:,1+no+i:nm) = tmp(:,1+nolmo:nolmo+nvlmo)
+   NTLMO(:,1+nc+nnto:no) = tmp(:,1+nc:nolmo)
+   NTLMO(:,1+no+nnto:nm) = tmp(:,1+nolmo:nolmo+nvlmo)
    call mem_dealloc(tmp)
 
 
