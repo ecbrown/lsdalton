@@ -484,35 +484,36 @@ subroutine lofex_read_orbitals_from_file(mol,nb,nm,iexc,C)
    nm_nofc = no + nv ! no frozen core
    call mem_alloc(Ctmp,nb,nm_nofc)
 
-   if (.not. mixed_space) then
-      call read_lofex_cc_nto(nb,nm_nofc,nc,no,nv,iexc,Ctmp,filename)
-      return
-   end if
+   if (mixed_space) then
 
-   ! Read matrix
-   ! -----------
-   inquire(file=filename,exist=file_exists)
-   if (file_exists) then
+      ! Read matrix
+      ! -----------
+      inquire(file=filename,exist=file_exists)
+      if (file_exists) then
 
-      funit = -1
-      call lsopen(funit,filename,'old','unformatted')
-      rewind(funit)
+         funit = -1
+         call lsopen(funit,filename,'old','unformatted')
+         rewind(funit)
 
-      ! read matrix dimensions
-      call read_64bit_to_int(funit,dim1)
-      call read_64bit_to_int(funit,dim2)
+         ! read matrix dimensions
+         call read_64bit_to_int(funit,dim1)
+         call read_64bit_to_int(funit,dim2)
 
-      if (dim1==nb .and. dim2==nm_nofc ) then
-         read(funit) Ctmp
+         if (dim1==nb .and. dim2==nm_nofc ) then
+            read(funit) Ctmp
+         else
+            print *, "dim1",dim1,nb
+            print *, "dim2",dim2,nm_nofc
+            call lsquit("lofex_read_orbitals_from_file: read Ctmp, dimension mismatch",DECinfo%output)
+         end if
+         call lsclose(funit,'KEEP') 
+
       else
-         print *, "dim1",dim1,nb
-         print *, "dim2",dim2,nm_nofc
-         call lsquit("lofex_read_orbitals_from_file: read Ctmp, dimension mismatch",DECinfo%output)
+         call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
       end if
-      call lsclose(funit,'KEEP') 
-
    else
-      call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
+
+      call read_lofex_cc_nto(nb,nm_nofc,nc,no,nv,iexc,Ctmp,filename)
    end if
 
    ! remove frozen core

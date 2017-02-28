@@ -1763,7 +1763,6 @@ contains
 
             ! Read current transformation matrices
             call mem_alloc(C,nbf,nmf)
-            !FIXME: problem with snoflex here!!!
             call lofex_read_orbitals_from_file(mol,nbf,nmf,lofex_data%iexc,C)
 
             ! Get current CC excitation vector in full space
