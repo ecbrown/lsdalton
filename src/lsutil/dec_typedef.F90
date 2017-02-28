@@ -2179,18 +2179,18 @@ CONTAINS
     !> The DEC item
     type(decsettings),intent(inout) :: DECitem
     ! MODIFY FOR NEW MODEL
-    DECitem%cc_models(MODEL_MP2)        = 'MP2     '
-    DECitem%cc_models(MODEL_CC2)        = 'CC2     '
-    DECitem%cc_models(MODEL_CCS)        = 'CCS   '
-    DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
-    DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
-    DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '
-    DECitem%cc_models(MODEL_RPA)        = 'RPA     '
-    DECitem%cc_models(MODEL_SOSEX)      = 'SOSEX   '
-    DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2   '
+    DECitem%cc_models(MODEL_MP2)        = 'MP2'
+    DECitem%cc_models(MODEL_CC2)        = 'CC2'
+    DECitem%cc_models(MODEL_CCS)        = 'CCS'
+    DECitem%cc_models(MODEL_RICC2)      = 'RICC2'
+    DECitem%cc_models(MODEL_CCSD)       = 'CCSD'
+    DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T)'
+    DECitem%cc_models(MODEL_RPA)        = 'RPA'
+    DECitem%cc_models(MODEL_SOSEX)      = 'SOSEX'
+    DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2'
     DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
     DECitem%cc_models(MODEL_MP3)        = 'MP3'
-    DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2  '
+    DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2'
     DECitem%cc_models(MODEL_SOSRIMP2)   = 'SOSRIMP2'
   end subroutine dec_set_model_names
 

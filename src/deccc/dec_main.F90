@@ -534,7 +534,7 @@ contains
      type(fullmolecule) :: molecule
      real(realk), pointer :: NTLMO(:,:), S(:,:)
      real(realk) :: dummy_ener, global_thres, ttot
-     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
+     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro
      logical :: nto_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
@@ -551,7 +551,6 @@ contains
      read_hf_files = DECinfo%HFrestart .or. DECinfo%DECrestart
      ! Should we try to read everything?
      restart = DECinfo%DECrestart
-     nroots_on_disk = 0
 
      ! read or set default values to main lofex information
      call setup_lofex_data(lofex_data)
@@ -667,12 +666,6 @@ contains
 
         end do lofex_macro
 
-        if (lofex_data%conv(iexc)) then
-           ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
-           ! and increase  nroots_on_disk
-           call lofex_append_new_root_to_file(iexc==1,nb,nroots_on_disk)
-        end if
-
         if (.not. lofex_data%conv(iexc)) then
            write(DECinfo%output,'(x,a)') "LOFEX: Max number of Macro-iteration reached."
            write(DECinfo%output,'(x,a)') "LOFEX: WARNING!! current state did NOT converge!!"
@@ -736,7 +729,7 @@ contains
      !> General configuration settings
      type(configItem), intent(inout) :: config
 
-     integer :: funit
+     integer :: funit, iexc
      character(40) :: filename
      real(realk) :: dummy
      logical :: do_ccs, exists
@@ -749,10 +742,13 @@ contains
      ! ------------------------------------------
      if (restart) then
         do_ccs = .false.
-        ! Having this file is enough not to redo the ccs calculation
-        write(filename,'(a,i3.3,a)') 'ccs_rsp_eigenvecs_ao.restart'
-        inquire(file=filename,exist=exists)
-        if (.not.exists) do_ccs = .true.
+        ! CCS vectors need to be on disk
+        do iexc=1,DECinfo%ccresp%nexcitCCS
+           filename = get_cc_excit_vector_filename(iexc,MODEL_CCS)
+           inquire(file=filename,exist=exists)
+           if (.not.exists) do_ccs = .true.
+           exit
+        end do
      end if
 
      if (do_ccs) then

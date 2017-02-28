@@ -2359,7 +2359,7 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   !> General configuration settings 
   type(configItem), intent(inout) :: config
 
-  integer :: no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,i
+  integer :: no,nv,nel,nm,nb,nc,notot,funit,nrow,ncol,i
   real(realk),pointer :: S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:), r1(:,:)
   real(realk) :: exc
   logical :: local,bg, file_exists, mixed_space
@@ -2438,10 +2438,8 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
 
   ! Read CCS excitation vector and exc. energy for transition of interest
   ! *********************************************************************
-  ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart
-  job = 1
   call mem_alloc(r1,nv,no)
-  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iexc,job,R1,exc)
+  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iexc,MODEL_CCS,R1,exc)
   ! Project out previously determined CC singles vector from CCS vector
   call project_out_previous_states_full(iexc,nb,no,nv,S,C,R1)
   call mem_dealloc(S)
