@@ -53,6 +53,7 @@ module ricc2_module
 
    !temp!!!!
   use files
+   use ricc2_noddy_module
    !temp!!!!
 
    private
@@ -68,8 +69,10 @@ module ricc2_module
    public :: get_ccs_transition_moments
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
-   public :: ricc2_nto, riCISDp_nto_from_file,riCISDp_nto_onestate_wrapper
+   public :: ricc2_nto, riCISDp_nto_from_file
+   public :: riCISDp_nto_onestate_wrapper
    public :: get_ricc2_nafs
+   public :: get_RHS_cpsd3_singles_amplitudes
 
    public :: hack_calc_diplen, hack_calc_dens
 
@@ -733,6 +736,87 @@ subroutine get_ricc2_left_transfo(nb,no,nv,eocc,evir,sigma1,t1,b1,co,cv,xv,yo, &
    end if
 
 end subroutine get_ricc2_left_transfo
+
+
+!> \brief:  Get right hand side for CPSD3 ground state second order singles amplitudes 
+!
+! RHS = \sum_bck t2[b,i,c,k] (kc|ab) - \sum_jck t2[a,j,c,k] (kc|ji)
+! 
+! where t2 is a symmetrized (2C - E) MP2 amplitude
+!
+!> \author: Pablo Baudin
+!> \date:   Mar. 2017
+subroutine get_RHS_cpsd3_singles_amplitudes(no,nv,nb,fock,RHS,Co_l,Cv_l,lsit)
+   
+   implicit none
+
+   integer, intent(in) :: no, nv, nb
+   type(tensor), intent(in)    :: fock
+   type(tensor), intent(inout) :: RHS
+   type(tensor), intent(in) :: Co_l, Cv_l
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   !  ---------------
+   type(tensor) :: Uo, Uv, Co, Cv
+   type(tensor) :: foo, fov, fvo, fvv
+   !real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
+   real(realk), pointer :: eocc(:), evir(:)
+   !real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
+   integer :: ii,aa, nx, nx_naf
+   integer(tensor_standard_int) :: type1
+   logical :: bg, local
+
+
+   ! Background buffering and local argument
+   bg = mem_is_background_buf_init()
+   local = set_default_local_argument()
+   nx = lsit%input%molecule%nbastAUX
+
+   ! Move to pseudo-canonical basis and get orbital energies
+   ! -------------------------------------------------------
+   type1=tensor_get_type(RHS)
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='cpsd3_rhs_Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='cpsd3_rhs_Uv' )
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_Cv' )
+   ! get the fock matrix blocks
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='cpsd3_rhs_fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='cpsd3_rhs_fov' )
+
+   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+
+   ! get orbital energies
+   call mem_alloc(eocc,no,'CPSD3 RHS eocc')
+   call mem_alloc(evir,nv,'CPSD3 RHS evir')
+   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
+   call tensor_free(foo)
+   call tensor_free(fvv)
+   call tensor_free(fov)
+   call tensor_free(fvo)
+
+   ! call debug routine for now
+   call get_rhs_2nd_order_singles_amp(nb,no,nv,co%p%p,cv%p%p,eocc,evir,lsit,RHS%p%p)
+
+
+   ! convert RHS back to original basis
+   ! ----------------------------------
+   call ccsolver_trafo_basis(Uo,Uv,RHS,.false.)
+
+   ! free everything
+   ! ---------------
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call tensor_free(Co)
+   call tensor_free(Cv)
+   call tensor_free(Uo)
+   call tensor_free(Uv)
+
+end subroutine get_RHS_cpsd3_singles_amplitudes
 
 
 !> \brief:  Get right hand side for ricc2 ground state multipliers

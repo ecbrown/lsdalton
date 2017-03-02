@@ -299,6 +299,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    select case(solver_ccmodel)
    case(MODEL_CCS)
       ! ground state amplitudes are zero
+      if (DECinfo%ccresp%CPSD3) then
+         ! CPSD3 model requires second order singles amplitudes
+         call ccsolver_fort_interface(solver_ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,ecorr,&
+            & vovo,lrt1,loc,SOLVE_AMPLITUDES,p2=t1f,frag=frag)
+      end if
 
    case default
       fj = present(frag)
@@ -367,8 +372,14 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call mem_dealloc(exc)
 
       case(MODEL_CCS)
-         call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
-            & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
+         if (DECinfo%ccresp%CPSD3) then
+            call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
+               & bopt1=x1f,t1=t1f,frag=frag,mol=mol,lofex_data=lofex_data)
+            call tensor_free(t1f)
+         else
+            call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
+               & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
+         end if
 
          ! for trans. moments calculation we need to keep the optimized vectors
          if (.not.DECinfo%ccresp%spectrum) then
@@ -2392,6 +2403,19 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
       !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
       select case(ccmodel)
 
+      case(MODEL_CCS) ! singles RHS for second order singles in CPSD3 model
+
+         if (DECinfo%ccresp%CPSD3) then
+
+            call mem_alloc(RHS,1)
+            call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_CPSD3')
+            ! Get RHS for second order singles in CPSD3 model
+            call get_RHS_cpsd3_singles_amplitudes(no,nv,nb,fock,RHS(1),Co,Cv,mylsitem)
+
+         else
+            call lsquit("get_RHS_for_model_and_job: inconsistent input for CCS model",DECInfo%output)
+         end if
+
       case(MODEL_RICC2) ! ONLY SINGLES RESIDUAL
 
          call mem_alloc(RHS,1)
@@ -2433,6 +2457,10 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_scale(RHS(2),-1.0E0_realk)
 
          ! YANG MODIFY RHS FOR F12 HERE !
+
+      case default
+         call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&
+         & the ccsolver.",DECInfo%output)
 
       end select
 
@@ -2811,9 +2839,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       trafo_p2_out = .true.
       RHSsingles_idx = 1
       not_ccs = .false.
-      if (JOB/=SOLVE_EX_MULTIPLIERS) then
-         call lsquit("ERROR(ccsolver_par): Inconsistent input for CCS model",-1)
-      end if
 
    case(MODEL_RPA,MODEL_SOSEX)
 
@@ -3314,9 +3339,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
                ccenergy = get_mp2_energy(t2(iter_idx),iajb)
 
-            case( MODEL_RICC2)
+            case( MODEL_RICC2, MODEL_CCS)
 
-               ! Do nothing, the energy is calculated in the residual routine
+               ! Do nothing, for ricc2 the energy is calculated in the residual routine
+               ! for CCS this means we are calculating second-order singles in the CPSD3 correction
+               ! and no ground state energy is calculated
 
             case( MODEL_CC2, MODEL_CCSD )
 
@@ -3974,7 +4001,13 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
 
       select case(JOB)
       case(SOLVE_AMPLITUDES)
-         call lsquit("CCS ground states amplitudes are zero, don't call this",DECinfo%output)
+         if (DECinfo%ccresp%CPSD3) then
+            ! linear transformation Jacobian * singles
+            call get_ccs_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p,co%p%p,cv%p%p,mylsitem)
+            ec = 0.0_realk ! zero correlation energy
+         else
+            call lsquit("CCS ground states amplitudes are zero, don't call this",DECinfo%output)
+         end if
 
       case(SOLVE_GS_MULTIPLIERS)
          call lsquit("CCS ground states multipliers are zero, don't call this",DECinfo%output)

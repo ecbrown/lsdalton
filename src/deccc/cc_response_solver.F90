@@ -72,7 +72,7 @@ contains
       type(lofex_item), intent(inout), optional :: lofex_data
 
       type(tensor) :: iajb, fock, Co_l, Cv_l
-      logical :: use_t1, use_doubles, local, bg
+      logical :: use_doubles, local, bg
       integer :: os, vs
       integer(tensor_standard_int) :: type1,type2,aibj_type
 
@@ -84,21 +84,17 @@ contains
       select case (ccmodel)
       case(MODEL_MP2)
          use_doubles = .true.
-         use_t1 = .false.
          if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 2",DECinfo%output)
       case(MODEL_CCS)
          use_doubles = .false.
-         use_t1 = .false.
          if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 3",DECinfo%output)
       case(MODEL_RICC2)
          use_doubles = .false.
-         use_t1 = .true.
          if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 4",DECinfo%output)
          if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 5",DECinfo%output)
       case(MODEL_CCSD,MODEL_CC2)
          use_doubles = .true.
-         use_t1 = .true.
          if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 6",DECinfo%output)
          if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 7",DECinfo%output)
          if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 8",DECinfo%output)
@@ -237,6 +233,7 @@ contains
          non_linear = .false.
          use_doubles = .false.
          use_t1 = .false.
+         if (DECinfo%ccresp%CPSD3) use_t1 = .true.
       case(MODEL_RICC2)
          non_linear = .true.
          use_doubles = .false.
@@ -430,14 +427,18 @@ contains
       end if
       excit = eival(1:nexc)
 
-      if ( (ccmodel == MODEL_CCS) .and. DECinfo%ccresp%CISpD ) then
-         ! calculate doubles correction to CIS excitation energies
+      if ( DECinfo%ccresp%CISpD ) then
+         ! calculate second order doubles correction to CIS excitation energies
          do i =1,nexc
-            write(DECinfo%output,*)" Calculating doubles correction to CIS excitation energies",i,excit(i)
+            write(DECinfo%output,*)" Calculating second-order doubles correction to CIS excitation energies",i,excit(i)
             call get_cps_d_2order_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
-
-            !FIXME solve equations for second order singles amplitudes
-            call get_cps_d_3order_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,bopt1(i)%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
+         end do
+      end if
+      if ( DECinfo%ccresp%CPSD3 ) then
+         ! calculate third order doubles correction to CIS excitation energies
+         do i =1,nexc
+            write(DECinfo%output,*)" Calculating third-order doubles correction to CIS excitation energies",i,excit(i)
+            call get_cps_d_3order_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,t1%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
          end do
       end if
 

@@ -52,6 +52,7 @@ module ricc2_noddy_module
    public :: get_ccs_mult_RHS
    public :: get_cps_d_2order_exc_energy
    public :: get_cps_d_3order_exc_energy
+   public :: get_rhs_2nd_order_singles_amp
 
 contains
 
@@ -484,8 +485,8 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
       do b=1,nv
          do i=1,no
             do a=1,nv
-               r2_2(a,i,b,j) = 2.0_realk*(t1_2(a,i)*rccs(b,j) + r2_2(a,i,b,j))  &
-                  & - t1_2(a,j)*rccs(b,i) - r2_2(a,j,b,i) 
+               r2_2(a,i,b,j) = 2.0_realk*t1_2(a,i)*rccs(b,j) - t1_2(a,j)*rccs(b,i) &
+                 & + 2.0_realk*r2_2(a,i,b,j) - r2_2(a,j,b,i) 
             end do
          end do
       end do
@@ -594,18 +595,20 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
 
 end subroutine get_cps_d_3order_exc_energy
 
-subroutine get_rhs_2nd_order_singles_amp(nb,no,nv,t2_1,co,cv,lsit,RHS)
+subroutine get_rhs_2nd_order_singles_amp(nb,no,nv,co,cv,eocc,evir,lsit,RHS)
 
    implicit none
 
    integer, intent(in) :: nb, no, nv
-   real(realk), intent(in) :: t2_1(nv,no,nv,no)
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: eocc(no), evir(nv)
    type(lsitem), intent(inout) :: lsit 
    real(realk), intent(out) :: RHS(nv,no)
 
    type(array2) :: aco, acv
-   type(array4) :: gao, govvv, govoo
+   type(array4) :: gao, govvv, govoo, gvovo
+   real(realk), pointer :: t2_1(:,:,:,:)
+   real(realk) :: div
    integer :: i,a,j,b,c,k,l,d,p,q
 
 
@@ -615,8 +618,23 @@ subroutine get_rhs_2nd_order_singles_amp(nb,no,nv,t2_1,co,cv,lsit,RHS)
    aco = array2_init([nb,no],Co)
    acv = array2_init([nb,nv],Cv)
    call get_full_eri(lsit,nb,gao)
+   gvovo = get_gmo_simple(gao,acv,aco,acv,aco)
    govvv = get_gmo_simple(gao,aco,acv,acv,acv)
    govoo = get_gmo_simple(gao,aco,acv,aco,aco)
+
+   ! ground state (mp2) (2C - E)
+   call mem_alloc(t2_1,nv,no,nv,no)
+   t2_1 = 0.0_realk
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               t2_1(a,i,b,j) = (2.0_realk*gvovo%val(a,i,b,j) - gvovo%val(a,j,b,i))/div
+            end do
+         end do
+      end do
+   end do
 
    RHS = 0.0_realk
    do i=1,no
@@ -624,7 +642,7 @@ subroutine get_rhs_2nd_order_singles_amp(nb,no,nv,t2_1,co,cv,lsit,RHS)
          do b=1,nv
             do c=1,nv
                do k=1,no
-                  RHS(a,i) = RHS(a,i) + (2.0_realk*t2_1(b,i,c,k) - t2_1(b,k,c,i))*govvv%val(k,c,a,b)
+                  RHS(a,i) = RHS(a,i) + t2_1(b,i,c,k)*govvv%val(k,c,a,b)
                end do
             end do
          end do
@@ -635,15 +653,17 @@ subroutine get_rhs_2nd_order_singles_amp(nb,no,nv,t2_1,co,cv,lsit,RHS)
          do j=1,no
             do c=1,nv
                do k=1,no
-                  RHS(a,i) = RHS(a,i) - (2.0_realk*t2_1(a,j,c,k) - t2_1(a,k,c,j))*govoo%val(k,c,i,j)
+                  RHS(a,i) = RHS(a,i) - t2_1(a,j,c,k)*govoo%val(k,c,i,j)
                end do
             end do
          end do
       end do
    end do
+   call mem_dealloc(t2_1)
    call array2_free(aco) 
    call array2_free(acv) 
    call array4_free(gao) 
+   call array4_free(gvovo) 
    call array4_free(govoo) 
    call array4_free(govvv) 
 
@@ -862,7 +882,7 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
                        &+ t2_1(a,k,c,j)*( go_baro_vv%val(k,i,b,c) - goo_barv_v%val(k,i,b,c) )/div&
                        &- t2_1(b,k,c,j)*gbarv_oov%val(a,i,k,c)/div &
                        &+ t2_1(a,k,c,i)*govv_baro%val(k,c,b,j)/div &
-                       &+ (2.0_realk*t2_1(a,i,c,k) - t2_1(a,k,c,i))*gbar_ovvo%val(k,c,b,j)
+                       &+ (2.0_realk*t2_1(a,i,c,k) - t2_1(a,k,c,i))*gbar_ovvo%val(k,c,b,j)/div
                   end do
                end do
             end do
@@ -910,7 +930,7 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
             do a=1,nv
                do c=1,nv
                   div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
-                  r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,j)*Fbvir(b,c)
+                  r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,j)*Fbvir(b,c)/div
                end do
             end do
          end do
@@ -923,7 +943,7 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
             do a=1,nv
                do k=1,no
                   div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
-                  r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,i,b,k)*Fbocc(k,j)
+                  r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,i,b,k)*Fbocc(k,j)/div
                end do
             end do
          end do

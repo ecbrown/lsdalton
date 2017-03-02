@@ -1028,6 +1028,13 @@ contains
         case('.CIS(D)')
            DECinfo%ccresp%CISpD = .true. 
 
+        case('.CPSD2')
+           DECinfo%ccresp%CISpD = .true. 
+
+        case('.CPSD3')
+           DECinfo%ccresp%CISpD = .true. 
+           DECinfo%ccresp%CPSD3 = .true. 
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -1429,6 +1436,9 @@ contains
 
       if (DECinfo%ccresp%CISpD .and. (DECinfo%ccmodel/=MODEL_CCS)) then
           write(DECinfo%output,'(4X,A,i8)') 'WARNING: CIS(D) correction requires the CCS model under **CC or **DEC'
+      end if
+      if (DECinfo%ccresp%CPSD3 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
+          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CPSD3 correction requires the CCS model under **CC or **DEC'
       end if
 
     end if CCresponse

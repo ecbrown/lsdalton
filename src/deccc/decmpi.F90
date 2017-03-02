@@ -2588,6 +2588,7 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%use_diis,Master)
     call ls_mpi_buffer(DECitem%ccresp%ccs_hack,Master)
     call ls_mpi_buffer(DECitem%ccresp%CISpD,Master)
+    call ls_mpi_buffer(DECitem%ccresp%CPSD3,Master)
 
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)
