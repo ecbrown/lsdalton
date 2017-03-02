@@ -90,11 +90,6 @@ contains
     call mat_free(F)
     call mat_free(C)
 
-    ! try to read starting guess for excitation vector from TDSCF
-    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
-       call cc_response_get_tdscf_start_guess(molecule,mylsitem)
-    end if
-    
     call dec_main_prog(MyLsitem,config,molecule,D,E)
 
     ! Restore input matrices
@@ -142,14 +137,6 @@ contains
     ! Get informations about full molecule by reading from file
     call molecule_init_from_files(molecule,mylsitem,config,D)
  
-    !> F12
-    !call molecule_init_f12(molecule,mylsitem,D)
-
-    ! try to read starting guess for excitation vector from TDSCF
-    if (DECinfo%full_molecular_cc.and.DECinfo%CCexci) then
-       call cc_response_get_tdscf_start_guess(molecule,mylsitem)
-    end if
-       
     ! Main DEC program
     call dec_main_prog(MyLsitem,config,molecule,D,E)
      
@@ -547,11 +534,10 @@ contains
      type(fullmolecule) :: molecule
      real(realk), pointer :: NTLMO(:,:), S(:,:)
      real(realk) :: dummy_ener, global_thres, ttot
-     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro, nroots_on_disk
+     integer :: iexc, ista, nc, no, nv, nm, nb, funit, imacro
      logical :: nto_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
-     type(tensor) :: R1track(1)
 
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
@@ -565,7 +551,6 @@ contains
      read_hf_files = DECinfo%HFrestart .or. DECinfo%DECrestart
      ! Should we try to read everything?
      restart = DECinfo%DECrestart
-     nroots_on_disk = 0
 
      ! read or set default values to main lofex information
      call setup_lofex_data(lofex_data)
@@ -604,6 +589,12 @@ contains
      call mem_alloc(S,nb,nb)
      call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
         & S,nb,nb,AORdefault,AORdefault)
+     funit=-1
+     ! Write overlap matrix elements to file 
+     call lsopen(funit,'overlap.restart','replace','unformatted')
+     write(funit) nb, nb
+     write(funit) S
+     call lsclose(funit,'KEEP')
 
      nc = molecule%ncore
      no = molecule%nocc
@@ -633,11 +624,9 @@ contains
            write(DECinfo%output,*) "=================================================================="
            lofex_data%imacro = imacro
 
-           if(DECinfo%lofex%nto_CISDp .and. imacro==1) then
-              ! Calculate CIS(D')-NTOs for the given state in first macroiteration
+           if (imacro==1 .and. DECinfo%lofex%nto_cisdp) then
               call riCISDp_nto_from_file(lsit,iexc,config)
            end if
-
 
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
@@ -658,17 +647,6 @@ contains
            call mem_alloc(molecule%DistanceTable,molecule%nfrags,molecule%nfrags)
            call GetDistances(molecule,lsit,DECinfo%output) 
 
-           call lofex_get_starting_guess(nb,nm,no,nv,S,NTLMO,nto_ccs,imacro,lofex_data)
-           if(imacro==1) then
-              ! store TDHF/CCS excitation energy
-              lofex_data%exc_hf(iexc) = lofex_data%exc_guess(iexc)
-           end if
-
-           if (nroots_on_disk>0) then
-              ! transform previous opt vectors in AO basis to new mixed NTLMO basis
-              call lofex_transform_previous_roots(nb,nm,no,nv,S,NTLMO,nroots_on_disk)
-           end if
-
            !==============================================================================!
            !                         MAIN LOFEX CALL: XOS OPTIMIZATION                    !
            !==============================================================================!
@@ -680,32 +658,6 @@ contains
            !> Repeat until self-consistent excitation energy
            call dec_main_prog(lsit,config,molecule,D,dummy_ener,lofex_data)
 
-           if(DECinfo%lofex%nto_CISDp .and. DECinfo%lofex%nmacroit==1) then
-              ! Enforce convergence
-              if(.not. lofex_data%conv(iexc)) then
-                 write(DECinfo%output,'(1X,a,i7)') 'WARNING - enforcing SNOFLEx convergence for state ', iexc
-              end if
-              lofex_data%conv(iexc)=.true.
-           end if
-
-           NewNTOs: if(DECinfo%lofex%nto_CISDp .and. (.not. lofex_data%conv(iexc)) ) then
-
-              !Recalculate NTOs from new target vector if state was not converged
-              if(DECinfo%ccresp%nexcitCCS==1) then
-                 ! We cannot improve target vector when there is only one state
-                 call lsquit('LOFEX: SNOFLEx gives too small overlap with CIS state, try to increase &
-                      & number of states',-1)
-              end if
-              ! Calculate improved tracking singles vector as linear combination of all CIS vectors
-              ! where the expansion coefficients are determined from the current CC vector
-              call get_CIS_coeff_for_CC_vector(lsit,molecule,lofex_data,R1track(1))
-              ! Generate new CIS(D')-NTOs from new vector
-              call riCISDp_nto_onestate_wrapper(molecule,lsit,config,lofex_data%iexc,&
-                   & R1track(1),lofex_data%excit(lofex_data%iexc))
-              call tensor_free(R1track(1))
-
-           end if NewNTOs
-
            ! Deallocate state specific information
            call molecule_finalize(molecule,.true.,free_lofex=.false.)
 
@@ -713,12 +665,6 @@ contains
            if (lofex_data%conv(iexc)) exit lofex_macro
 
         end do lofex_macro
-
-        if (lofex_data%conv(iexc)) then
-           ! Append cc_rsp_eigenvecs_ao.restart to lofex_opt_roots_ao.restart
-           ! and increase  nroots_on_disk
-           call lofex_append_new_root_to_file(iexc==1,nb,nroots_on_disk)
-        end if
 
         if (.not. lofex_data%conv(iexc)) then
            write(DECinfo%output,'(x,a)') "LOFEX: Max number of Macro-iteration reached."
@@ -783,7 +729,7 @@ contains
      !> General configuration settings
      type(configItem), intent(inout) :: config
 
-     integer :: funit
+     integer :: funit, iexc
      character(40) :: filename
      real(realk) :: dummy
      logical :: do_ccs, exists
@@ -796,10 +742,13 @@ contains
      ! ------------------------------------------
      if (restart) then
         do_ccs = .false.
-        ! Having this file is enough not to redo the ccs calculation
-        write(filename,'(a,i3.3,a)') 'ccs_rsp_eigenvecs_ao.restart'
-        inquire(file=filename,exist=exists)
-        if (.not.exists) do_ccs = .true.
+        ! CCS vectors need to be on disk
+        do iexc=1,DECinfo%ccresp%nexcitCCS
+           filename = get_cc_excit_vector_filename(iexc,MODEL_CCS)
+           inquire(file=filename,exist=exists)
+           if (.not.exists) do_ccs = .true.
+           exit
+        end do
      end if
 
      if (do_ccs) then
@@ -817,8 +766,6 @@ contains
         end if
         DECinfo%ccmultipliers = .false.
         if (.not. DECinfo%lofex%add_ccs_contrib) DECinfo%ccresp%spectrum = .false.
-        DECinfo%ccresp%save_vectors = .false.
-        DECinfo%lofex%save_ao_vectors = .true.
 
         ! by setting use canonical we enforce the use of canonical orbitals
         ! which should ALWAYS corresponds to the one on file (cmo_orbitals.u)
@@ -840,14 +787,6 @@ contains
         ! reset data
         DECinfo = DECinfo_copy
 
-        ! delete MO file to avoid restart issues
-        funit = -1
-        filename = "cc_rsp_eigenvecs_mo.restart"
-        inquire(file=filename,exist=exists)
-        if (exists) then
-           call lsopen(funit,filename,'unknown','unformatted')
-           call lsclose(funit,'DELETE')
-        end if
      end if
 
   end subroutine lofex_ccs_starting_guess

@@ -1011,9 +1011,6 @@ contains
         case('.MACRO_MAXIT')
            read(input,*) DECinfo%ccresp%macro_maxit
 
-        case('.NOT_SAVE_VECTORS')
-           DECinfo%ccresp%save_vectors = .false.
-
         case('.USE_DIIS')
            DECinfo%ccresp%use_diis = .true.
            DECinfo%use_crop = .false.
@@ -1142,8 +1139,6 @@ contains
            read(input,*) DECinfo%lofex%Fd_thr
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
-        case('.NOT_SAVE_AO_VECTORS')
-           DECinfo%lofex%save_ao_vectors = .false.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1484,9 +1479,6 @@ contains
        ! Avoid distribution of full molecule quantities
        DECinfo%force_distribution      = .true.
        DECinfo%distribute_fullmolecule = .false.
-
-       ! Need to save vectors to project previous roots
-       DECinfo%lofex%save_ao_vectors = .true.
 
        if (DECinfo%lofex%nmacroit<1) then
           call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)
@@ -2012,7 +2004,6 @@ contains
     write(lupri,*) 'CCResp%P_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
     write(lupri,*) 'CCresp%MacroThr ',         DECinfo%ccresp%MacroThr
     write(lupri,*) 'CCresp%Macro_maxit ',      DECinfo%ccresp%Macro_maxit
-    write(lupri,*) 'CCresp%save_vectors ',     DECinfo%ccresp%save_vectors
 
     write(lupri,*) 'do_LoFEx',    DECinfo%do_lofex
     write(lupri,*) 'lofex%thres', DECinfo%lofex%thres

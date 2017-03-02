@@ -140,8 +140,6 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
-     !> print optimized eigenvectors 
-     logical :: save_vectors
      !> Use DIIS or CROP for (RICC2) excitation energies
      logical :: use_diis
      !> get CCS results by setting doubles to zero in the RICC2 code
@@ -184,8 +182,6 @@ module dec_typedef_module
      logical :: track_roots
      !> force the trans. strength calc in each lofex iteration
      logical :: force_spectrum
-     !> Save singles excitation vectors in AO basis
-     logical :: save_ao_vectors
      !> Model to use for optimization of local excitation orbital space (XOS)
      integer :: xos_opt_model
      !> Threshold use to find out if a previous root needs to be projected out
@@ -1849,7 +1845,6 @@ CONTAINS
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
-    DECinfo%ccresp%save_vectors = .true.
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
     DECinfo%ccresp%CISpD = .false.
@@ -1872,7 +1867,6 @@ CONTAINS
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .false.
     DECinfo%lofex%force_spectrum = .false.
-    DECinfo%lofex%save_ao_vectors = .true.
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-2_realk
     DECinfo%lofex%overlap_thr = 0.5_realk
@@ -2191,18 +2185,18 @@ CONTAINS
     !> The DEC item
     type(decsettings),intent(inout) :: DECitem
     ! MODIFY FOR NEW MODEL
-    DECitem%cc_models(MODEL_MP2)        = 'MP2     '
-    DECitem%cc_models(MODEL_CC2)        = 'CC2     '
-    DECitem%cc_models(MODEL_CCS)        = 'CCS   '
-    DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
-    DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
-    DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '
-    DECitem%cc_models(MODEL_RPA)        = 'RPA     '
-    DECitem%cc_models(MODEL_SOSEX)      = 'SOSEX   '
-    DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2   '
+    DECitem%cc_models(MODEL_MP2)        = 'MP2'
+    DECitem%cc_models(MODEL_CC2)        = 'CC2'
+    DECitem%cc_models(MODEL_CCS)        = 'CCS'
+    DECitem%cc_models(MODEL_RICC2)      = 'RICC2'
+    DECitem%cc_models(MODEL_CCSD)       = 'CCSD'
+    DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T)'
+    DECitem%cc_models(MODEL_RPA)        = 'RPA'
+    DECitem%cc_models(MODEL_SOSEX)      = 'SOSEX'
+    DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2'
     DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
     DECitem%cc_models(MODEL_MP3)        = 'MP3'
-    DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2  '
+    DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2'
     DECitem%cc_models(MODEL_SOSRIMP2)   = 'SOSRIMP2'
   end subroutine dec_set_model_names
 

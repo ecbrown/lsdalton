@@ -3115,13 +3115,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    old_iter = 0
    if(use_singles)then
 
-      if (DECinfo%do_lofex.and.DECinfo%ccresp%save_vectors) then
-         ! project amplitudes from previous iteration in current space
-         call lofex_read_singles_amplitudes(no,nv,s_norm,t1(1),Uo,Uv,frag)
-      else
-         call get_guess_vectors_singles(ccmodel,JOB,prec,Uo,Uv,oof,vvf, &
-            & RHS(RHSsingles_idx),t1(1),s_norm,ccenergy,restart,old_iter,mylsitem)
-      end if
+      call get_guess_vectors_singles(ccmodel,JOB,prec,Uo,Uv,oof,vvf, &
+         & RHS(RHSsingles_idx),t1(1),s_norm,ccenergy,restart,old_iter,mylsitem)
       if (job==SOLVE_EX_AMPLITUDES) call tensor_cp_data(p2,t1(1))
 
    else
@@ -4558,77 +4553,6 @@ subroutine get_guess_vectors_doubles(ccmodel,JOB,prec,Uo,Uv,oof,vvf,RHS,t2, &
    endif
 
 end subroutine get_guess_vectors_doubles
-
-
-!> \brief:  Read optimized singles amplitude from previous 
-!           iterations and project in new orbital space.
-!           The amplitudes are written to disk outside the solver.
-!
-!> \author: Pablo Baudin
-!> \date:   Mar. 2016
-subroutine lofex_read_singles_amplitudes(no,nv,norm,t1,Uo,Uv,frag)
-
-   implicit none
-
-   !> Number of occupied/virtual orbitals in fragment
-   integer,intent(in) :: no,nv
-   !> norm of singles amplitudes
-   real(realk), intent(inout) :: norm
-   !> Singles components of start vectors
-   type(tensor),intent(inout) :: t1
-   !> transformation matrices from local to canonical basis
-   type(tensor), intent(in) :: Uo, Uv
-   !> DEC/LoFEx fragment
-   type(decfrag), intent(in) :: frag
-
-   real(realk), pointer :: vector(:,:)
-   integer :: dim1, dim2, io, fullio, iv, fulliv, funit
-   logical :: file_exists
-   character(25) :: filename
-
-
-   ! Check for vector on disk
-   ! ------------------------
-   filename = "t1_lofex.restart"
-   inquire(file=filename,exist=file_exists)
-
-   if (.not.file_exists) then
-      call tensor_zero(t1)
-      norm = 0.0E0_realk
-      return
-   end if
-
-
-   ! read vector from disk
-   ! ---------------------
-   funit = -1
-   call lsopen(funit,filename,'unknown','unformatted')
-   rewind(funit)
-
-   call read_64bit_to_int(funit,dim1) ! first dimension of vector
-   call read_64bit_to_int(funit,dim2) ! second dimension of vector
-
-   ! It is assume that all vector have the same dimensions
-   call mem_alloc(vector,dim1,dim2)
-   read(funit) vector
-
-   ! project vector down to fragment basis
-   do io=1,no
-      fullio = frag%occAOSidx(io)
-      do iv=1,nv
-         fulliv = frag%virtAOSidx(iv)
-         call tensor_set_elm(t1,[iv,io], vector(fulliv,fullio))
-      end do
-   end do
-   
-   ! transform to pseudo canonical basis
-   call ccsolver_trafo_basis2(Uo,Uv,t1,.true.)
-   call mem_dealloc(vector)
-   call lsclose(funit,'KEEP')
-
-   norm = tensor_norm(t1)
-
-end subroutine lofex_read_singles_amplitudes
 
 
 !> \brief Subroutine to save cc restart information for general amplitudes, it

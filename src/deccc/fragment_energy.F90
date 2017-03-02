@@ -4897,9 +4897,6 @@ end subroutine AddF12CcouplingCorrection
 
         end if
         call fragment_ccsolver(fragment,t1,t2,VOVO,tb1,tb2,mol,lofex_data)
-        if (DECinfo%ccresp%save_vectors .and. DECinfo%ccmodel/=MODEL_CCS) then
-           call lofex_write_singles_amplitudes(nocc,nvir,t1,fragment)
-        end if
          
          
         ! Free stuff
@@ -4924,10 +4921,10 @@ end subroutine AddF12CcouplingCorrection
            ! some printings now
            write(output,'(/x,a,F10.6)') "CCS_ADD: Target model energy in XOS = ",lofex_data%excit(iexc) 
            write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in XOS    = ",ccs_exc_xos
-           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in full   = ",lofex_data%exc_guess(iexc)
+           write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model energy in full   = ",lofex_data%exc_hf(iexc)
            write(output,'(x,a,F10.6)')  "CCS_ADD: Corrected excitation energ = ", &
-              & lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
-           lofex_data%excit(iexc) = lofex_data%exc_guess(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
+              & lofex_data%exc_hf(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
+           lofex_data%excit(iexc) = lofex_data%exc_hf(iexc) + (lofex_data%excit(iexc) - ccs_exc_xos)
            if (DECinfo%ccresp%spectrum) then
               write(output,'(/x,a,F10.6)') "CCS_ADD: Target model strength in XOS = ",lofex_data%osc_str(iexc) 
               write(output,'(x,a,F10.6)')  "CCS_ADD: CCS model strength in XOS    = ",ccs_osc_xos
@@ -4963,39 +4960,15 @@ end subroutine AddF12CcouplingCorrection
            old_str = lofex_data%osc_str(iexc)
         else
 
-           WhichScheme: if(DECinfo%lofex%nto_CISDp) then
+           ! LoFEx scheme
+           ! ************
+           ! Always check for convergence by comparing to previously calculated excitation energy
+           if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
+              lofex_data%conv(iexc)= .true.
+           end if
 
-              ! SNOFLEx CIS(D')-NTO scheme
-              ! **************************
-              ! In macroiteration one, we are converged if the overlap with the state that we
-              ! are tracking is above threshold.
-              ! In macroitetation two or higher, we require both a high overlap AND a small
-              ! change in excitation energy compared to the previous macroiteration.
-
-              WhichMacro: if(lofex_data%imacro==1) then
-                 ! Check for convergence based on overlap with CIS for CIS(D') scheme
-                 if (lofex_data%overlap(iexc) .ge. DECinfo%lofex%overlap_thr) then
-                    lofex_data%conv(iexc)= .true.
-                 end if
-
-              else  ! Macroiteration two or higher
-                 ! Check for convergence based on overlap with CIS for CIS(D') scheme
-                 if ( (lofex_data%overlap(iexc) > DECinfo%lofex%overlap_thr) .and. &
-                      & (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) ) then
-                    lofex_data%conv(iexc)= .true.
-                 end if
-              end if WhichMacro
-
-           else
-
-              ! LoFEx scheme
-              ! ************
-              ! Always check for convergence by comparing to previously calculated excitation energy
-              if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
-                 lofex_data%conv(iexc)= .true.
-              end if
-
-           end if WhichScheme
+           ! Always converged after one-shot calculation with SNOFLEx
+           if(DECinfo%lofex%nto_CISDp) lofex_data%conv(iexc)= .true.
 
            ! Enforce convergence for CC2-NTOs (test calculation)
            if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
@@ -5038,25 +5011,19 @@ end subroutine AddF12CcouplingCorrection
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
         if (lofex_data%overlap(iexc) < DECinfo%lofex%overlap_thr) then 
+           ! never executed in a SNOFLEx calculation
+           write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess too small!!"
            lofex_data%conv(iexc)= .false.
-           write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess to small!!"
-           if(DECinfo%lofex%nto_CISDp) then
-              write(output,'(x,a)')    "LOFEX: We try to recalculate NTOs based on current CC vector"
-           else
-              write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"
-              write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
-              write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
-              write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
-              write(output,'(x,a,F10.2)') "       Current value is: ",DECinfo%lofex%overlap_thr
-           end if
+           write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"
+           write(output,'(x,a)')    "       by increasing .NMACROIT under *LOFEX."
+           write(output,'(x,a,i5)') "       Current value is: ",DECinfo%lofex%nmacroit
+           write(output,'(x,a)')    "       You can also change the overlap threshold .OVERLAP_THR"
+           write(output,'(x,a,F10.2)') "       Current value is: ",DECinfo%lofex%overlap_thr
            ! reset iteration count (not very clear if its good or not...)
            lofex_data%iter(iexc) = 0
            exit xos_opt_loop
         end if
         
-        ! Always exit for SNOFLEx
-        if(DECinfo%lofex%nto_CISDp) exit xos_opt_loop
-
      end do xos_opt_loop
 
      call mem_dealloc(occ_list)
@@ -5111,16 +5078,6 @@ end subroutine AddF12CcouplingCorrection
      ! Last step is now done, save information
      lofex_data%last_step_done(iexc) = .true.
      call write_lofex_data(lofex_data)
-
-     ! delete amplitude and vector file to avoid confusion for next states
-     funit = -1
-     filename = "t1_lofex.restart"
-     call lsopen(funit,filename,'unknown','unformatted')
-     call lsclose(funit,'DELETE')
-     funit = -1
-     filename = "cc_rsp_eigenvecs_mo.restart"
-     call lsopen(funit,filename,'unknown','unformatted')
-     call lsclose(funit,'DELETE')
 
   end subroutine lofex_fragment_driver
 

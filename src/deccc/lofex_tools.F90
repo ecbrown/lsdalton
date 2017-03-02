@@ -10,6 +10,7 @@ module lofex_tools
    use typedeftype
    use dec_typedef_module
    use configurationType
+   use basis_typetype
 
    use files
    use memory_handling
@@ -35,33 +36,30 @@ module lofex_tools
    use dec_fragment_utils
    use dec_tools_module
    use orbital_operations
+   use full_molecule
 
    public :: setup_lofex_data
    public :: free_lofex_data
    public :: write_lofex_data
    public :: read_lofex_data
    public :: lofex_update_wall_time
-   public :: cc_response_get_tdscf_start_guess
-   public :: lofex_get_starting_guess
-   public :: lofex_transform_previous_roots
+   public :: lofex_setup_ccs_full_strength
    public :: lofex_generate_mixed_orbital_space
+   public :: lofex_get_MO_excitation_vector
+   public :: project_out_previous_states_full
+   public :: lofex_read_orbitals_from_file
+   public :: lofex_get_orbitals_filename
+   public :: get_cc_excit_vector_filename
    public :: lofex_final_print
-   public :: lofex_append_new_root_to_file
    public :: lofex_init_orbital_space
    public :: lofex_set_orbital_space1
    public :: lofex_set_orbital_space2
-   public :: lofex_write_singles_amplitudes
-   public :: lofex_driver_mpi
-   public :: lofex_setup_ccs_full_strength
    public :: get_lofex_cc_nto_list
-   public :: lofex_set_orbital_nto_eigenvalue,lofex_get_ntos
-   public :: lofex_get_MO_excitation_vector
+   public :: lofex_set_orbital_nto_eigenvalue
    public :: get_CIS_coeff_for_CC_vector
-   public :: lofex_write_cc_vector_ao
-   public :: lofex_build_inv_overlap_matrix
-   public :: lofex_project_out_previous_roots
-   public :: project_out_previous_states_full
-   public :: contravariant_transfo, generate_ccs_lmo_space_for_cisdp_ntos
+   public :: generate_ccs_lmo_space_for_cisdp_ntos
+   public :: contravariant_transfo
+   public :: lofex_driver_mpi
 
    private
 
@@ -96,7 +94,6 @@ subroutine setup_lofex_data(lofex_data)
    lofex_data%oldx = 0.0_realk ! old excitation energy used for convergence checks
    call mem_alloc(lofex_data%conv,n) ! convergence status of all states
    call mem_alloc(lofex_data%excit,n) ! excitation energy for all states at target level
-   call mem_alloc(lofex_data%exc_guess,n) ! excitation energy for all states at start guess level
    call mem_alloc(lofex_data%exc_hf,n) ! excitation energy for all states at TDHF/CCS level
    call mem_alloc(lofex_data%osc_guess,n) ! oscillator strength for all states at start guess level
    call mem_alloc(lofex_data%osc_str,n) ! oscillator strength for all states
@@ -119,7 +116,6 @@ subroutine setup_lofex_data(lofex_data)
       lofex_data%conv(i) = .false.
       lofex_data%last_step_done(i) = .false.
       lofex_data%excit(i) = 0.0_realk
-      lofex_data%exc_guess(i) = 0.0_realk
       lofex_data%exc_hf(i) = 0.0_realk
       lofex_data%osc_guess(i) = 0.0_realk
       lofex_data%osc_str(i) = 0.0_realk
@@ -153,7 +149,6 @@ subroutine free_lofex_data(lofex_data)
    call mem_dealloc(lofex_data%conv) 
    call mem_dealloc(lofex_data%last_step_done) 
    call mem_dealloc(lofex_data%excit) 
-   call mem_dealloc(lofex_data%exc_guess) 
    call mem_dealloc(lofex_data%exc_hf) 
    call mem_dealloc(lofex_data%osc_guess) 
    call mem_dealloc(lofex_data%osc_str) 
@@ -181,7 +176,7 @@ subroutine write_lofex_data(lofex_data)
 
    funit = -1
    filename = "lofex_data.restart"
-   call lsopen(funit,filename,'unknown','unformatted')
+   call lsopen(funit,filename,'replace','unformatted')
 
    rewind(funit)
    write(funit) int(lofex_data%nnto, kind=long)
@@ -196,7 +191,6 @@ subroutine write_lofex_data(lofex_data)
       write(funit) lofex_data%conv(i)
       write(funit) lofex_data%last_step_done(i)
       write(funit) lofex_data%excit(i)
-      write(funit) lofex_data%exc_guess(i)
       write(funit) lofex_data%exc_hf(i)
       write(funit) lofex_data%osc_guess(i)
       write(funit) lofex_data%osc_str(i)
@@ -230,7 +224,7 @@ subroutine read_lofex_data(lofex_data)
 
    if (file_exists) then
 
-      call lsopen(funit,filename,'unknown','unformatted')
+      call lsopen(funit,filename,'old','unformatted')
 
       rewind(funit)
       call read_64bit_to_int(funit,lofex_data%nnto)
@@ -251,7 +245,6 @@ subroutine read_lofex_data(lofex_data)
          read(funit) lofex_data%conv(i)
          read(funit) lofex_data%last_step_done(i)
          read(funit) lofex_data%excit(i)
-         read(funit) lofex_data%exc_guess(i)
          read(funit) lofex_data%exc_hf(i)
          read(funit) lofex_data%osc_guess(i)
          read(funit) lofex_data%osc_str(i)
@@ -305,6 +298,10 @@ subroutine lofex_update_wall_time(lofex_data)
 end subroutine lofex_update_wall_time
 
 
+!> \brief:  use oscillator_strengths.ccs file written in the full CCS calculation
+!           to save the CCS oscillator strengths in the lofex_data structure
+!> \author: Pablo Baudin
+!> \date:   Sep. 2016
 subroutine lofex_setup_ccs_full_strength(lofex_data)
    implicit none
    type(lofex_item), intent(inout) :: lofex_data
@@ -317,7 +314,7 @@ subroutine lofex_setup_ccs_full_strength(lofex_data)
    inquire(file=filename,exist=file_exists)
 
    if (file_exists) then
-      call lsopen(funit,filename,'unknown','unformatted')
+      call lsopen(funit,filename,'old','unformatted')
 
       rewind(funit)
       call read_64bit_to_int(funit,nexc)
@@ -333,589 +330,6 @@ subroutine lofex_setup_ccs_full_strength(lofex_data)
    end if
 
 end subroutine lofex_setup_ccs_full_strength
-
-!> \brief:  Read TDSCF excitation vectors from disk in AO basis,
-!           transform to MO basis and put on disk for starting guess.
-!
-!> \author: Pablo Baudin
-!> \date:   Apr. 2016
-subroutine cc_response_get_tdscf_start_guess(mol,lsit)
-
-   implicit none
-
-   !> full molecule info
-   type(fullmolecule), intent(inout) :: mol
-   !> LS item info
-   type(lsitem), intent(inout) :: lsit
-
-   ! local variables
-   real(realk), pointer :: S(:,:), C(:,:), vector(:,:)
-   real(realk) :: energy
-   integer :: nb, nm, no, nv, nexc, funit, ix, job, i, j
-   logical :: file_exists
-   character(40) :: filename
-
-   ! check that scf_rsp_eigenvecs_ao.restart file is on disk
-   ! -------------------------------------------------------
-   inquire(file="scf_rsp_eigenvecs_ao.restart",exist=file_exists)
-   if (.not.file_exists) then
-      write(DECinfo%output,*) "CC excit: No starting guess from file"
-      return
-   else
-      write(DECinfo%output,*) "CC excit: Starting guess read from scf_rsp_eigenvecs_ao.restart"
-   end if
-   job = 2
-
-
-   ! get dimensions
-   nb = mol%nbasis
-   nv = mol%nvirt
-
-   ! get AO overlap
-   call mem_alloc(S,nb,nb)
-   call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
-      & S,nb,nb,AORdefault,AORdefault)
-
-   ! get Orbital coefficients
-   if (DECinfo%frozencore) then
-      no = mol%nval
-      nm = no + nv
-      call mem_alloc(C,nb,nm)
-      do j=1,no
-         do i=1,nb
-            C(i,j) = tensor_get_elm(mol%Co,[i,mol%ncore+j])
-         end do
-      end do
-   else
-      no = mol%nocc
-      nm = no + nv
-      call mem_alloc(C,nb,nm)
-      call tensor_convert(mol%Co, C(1:nb,1:no) )
-   end if
-   call tensor_convert(mol%Cv, C(1:nb,no+1:nm) )
-
-   nexc = DECinfo%ccresp%nexcit
-
-   ! write MO vectors to disk
-   ! ------------------------
-   funit = -1
-   filename = "cc_rsp_eigenvecs_mo.restart"
-   call lsopen(funit,filename,'unknown','unformatted')
-   rewind(funit)
-   write(funit) int(nexc,kind=long) ! number of vectors
-   call mem_alloc(vector,nv,no) 
-
-   ! loop over roots
-   do ix=1,nexc
-
-      ! get MO vector from AO vector on disk
-      call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
-      write(funit) int(ix,kind=long) ! State corresponding to vector
-      write(funit) energy ! excitation energy 
-      write(funit) int(nv,kind=long), int(no,kind=long)
-      write(funit) vector
-   end do
-   call lsclose(funit,'KEEP')
-
-   call mem_dealloc(vector)
-   call mem_dealloc(C)
-   call mem_dealloc(S)
-
-end subroutine cc_response_get_tdscf_start_guess
-
-
-!> \brief:  Read TDSCF or CC excitation vectors from disk in AO basis and
-!           transform to MO basis. Only the vector corresponding to transition 
-!           "ix" is read and transformed.
-!
-!> \author: Pablo Baudin
-!> \date:   Apr. 2016
-subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,energy)
-
-   implicit none
-
-   !> number of orbitals
-   integer, intent(in) :: nb,nm,no,nv
-   !> overlap, and MO coefficient matrices
-   real(realk), intent(in) :: S(nb,nb), C(nb,nm)
-   !> transition of interest
-   integer, intent(in) :: ix
-   !> which file should be read
-   integer, intent(in) :: job
-   !> output matrix containing excitation vector in MO basis
-   real(realk), intent(inout) :: vector(nv,no)
-   !> excitation energy
-   real(realk), intent(inout) :: energy
-
-   real(realk), pointer :: tmp1(:,:), tmp2(:,:)
-   real(realk) :: val, xvec, yvec
-   integer :: i, a, k, p, q, funit, nrow, ncol
-   logical :: file_exists
-   character(40) :: filename
-
-   select case(job)
-   case(1)
-      filename = "ccs_rsp_eigenvecs_ao.restart"
-   case(2)
-      filename = "scf_rsp_eigenvecs_ao.restart"
-   case(3)
-      filename = "cc_rsp_eigenvecs_ao.restart"
-   case default
-      call lsquit("lofex_get_MO_excitation_vector: inconsistent input",DECinfo%output)
-   end select
-
-   ! Read excitation vector
-   ! ----------------------
-   call mem_alloc(tmp1,nb,nb)
-   inquire(file=filename,exist=file_exists)
-   if (file_exists) then
-
-      ! Read AO eigenvectors from disk
-      funit = -1
-      call lsopen(funit,filename,'old','unformatted')
-      rewind(funit)
-
-      ! read total number of vectors on file
-      call read_64bit_to_int(funit,k)
-      if (k<ix.and.(job<3)) call lsquit("lofex_get_MO_excitation_vector: & 
-         & file dimension don't match",DECinfo%output)
-
-      ! loop until the vector corresponding to ix is read 
-      ! (in the correlated file there is only one vector)
-      do i=1,min(k,ix)
-         call read_64bit_to_int(funit,q) ! dummy
-         read(funit) energy ! excitation energy corresponding to vector
-         call read_64bit_to_int(funit,nrow) 
-         call read_64bit_to_int(funit,ncol) 
-         if (nrow==nb .and. ncol==nb ) then
-            read(funit) tmp1
-         else
-            call lsquit("lofex_get_MO_excitation_vector: read vector from disk, dimension mismatch",DECinfo%output)
-         end if
-      end do
-      call lsclose(funit,'KEEP') 
-
-   else
-      call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
-   end if
-
-
-   ! X_mo = C^T S X_ao S C
-   ! ---------------------
-   call mem_alloc(tmp2,nm,nm)
-   call contravariant_transfo(nm,nb,S,C,tmp1,tmp2)
-   call mem_dealloc(tmp1)
-
-
-   ! Get transition density matrix in MO basis
-   ! -----------------------------------------
-   if (job==2) then
-
-      ! for SCF we need to take into account the dexcitation part of the vector
-      do i=1,no  ! no might be occupied or valence orbitals
-         do a=1,nv
-            p = a + no 
-            xvec = tmp2(p,i)
-            yvec = tmp2(i,p)
-            vector(a,i) = (xvec + yvec)/dabs(xvec + yvec) * &
-                 & dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
-         end do
-      end do
-
-   else
-      ! Just copy data (no deexcitation part)
-
-      do i=1,no  ! no might be occupied or valence orbitals
-         do a=1,nv
-            p = a + no 
-            vector(a,i) = tmp2(p,i)
-         end do
-      end do
-
-   end if
-
-
-   call mem_dealloc(tmp2)
-
-   ! Normalize vector before writing to file
-   call normalize_matrix_real(nv,no,vector)
-
-end subroutine lofex_get_MO_excitation_vector
-
-
-!> \brief:  Generate lofex_start_guess.restart containing excitation
-!           vector in MO (mixed space) basis for starting guess.
-!
-!> \author: Pablo Baudin
-!> \date:   Apr. 2016
-subroutine lofex_get_starting_guess(nb,nm,no,nv,S,C,nto_ccs,iter,lofex_data)
-
-   implicit none
-
-   !> number of orbitals
-   integer, intent(in) :: nb,nm,no,nv
-   !> overlap, and MO coefficient matrices
-   real(realk), intent(in) :: S(nb,nb), C(nb,nm)
-   !> using CCS or TDSCF info
-   logical, intent(in) :: nto_ccs 
-   !> counter for lofex macro iterations
-   integer, intent(in) :: iter
-   !> lofex info
-   type(lofex_item), intent(inout) :: lofex_data
-
-   real(realk), pointer :: vector(:,:)
-   integer :: job, funit, ix
-   character(40) :: filename
-
-   ix = lofex_data%iexc
-   ! define which vector should be read
-   ! ----------------------------------
-   if (iter==1) then
-      if (nto_ccs) then
-         job=1 ! read ccs vector
-         filename = "ccs_rsp_eigenvecs_ao.restart"
-      else
-         job=2 ! read tdscf vector
-         filename = "scf_rsp_eigenvecs_ao.restart"
-      end if
-   else
-      job=3 ! read cc correlated vector
-      filename = "cc_rsp_eigenvecs_ao.restart"
-   end if
-
-   call mem_alloc(vector,nv,no) 
-   call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,job,vector,lofex_data%exc_guess(ix))
-
-   ! write MO vector to disk
-   ! -----------------------
-   funit = -1
-   filename = "lofex_start_guess.restart"
-   call lsopen(funit,filename,'unknown','unformatted')
-   rewind(funit)
-   write(funit) int(1,kind=long) ! only write one vector
-   write(funit) int(ix,kind=long) ! State corresponding to vector
-   write(funit) lofex_data%exc_guess(ix) ! excitation energy 
-   write(funit) int(nv,kind=long), int(no,kind=long)
-   write(funit) vector
-   call lsclose(funit,'KEEP')
-
-   call mem_dealloc(vector)
-
-end subroutine lofex_get_starting_guess
-
-
-!> \brief:  Genereate NTOs by SVD of transition density matrix from file
-!> \author: Pablo Baudin
-!> \date:   Mar. 2016
-subroutine lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,energy,S,NTO,ix,nto_ccs,iter,lsit)
-
-   implicit none
-
-   !> dimensions
-   integer, intent(in) :: nb,nm,nc,no,nv
-   !> number of singular values
-   integer, intent(inout) :: nsv
-   !> singular values on output
-   real(realk), pointer, intent(inout) :: sv(:)
-   !> excitation energy on ouput
-   real(realk), intent(inout) :: energy
-   !> overlap matrix
-   real(realk), intent(in) :: S(nb,nb)
-   !> Matrix containing NTOs on output
-   real(realk), intent(inout) :: NTO(nb,nm)
-   !> target excitation energy
-   integer, intent(in) :: ix
-   !> using CCS or TDSCF info
-   logical, intent(in) :: nto_ccs
-   !> lofex macro iteration counter
-   integer, intent(in) :: iter
-   !> Integral settings
-   type(lsitem), intent(inout) :: lsit
-
-   ! Local variables
-   real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:), CMO(:,:), vector(:,:)
-   type(matrix) :: NTO_mat
-   type(pltinfo) :: myplt
-
-   integer :: nval, funit, INFO, lwork, job, nrow, ncol, dim2
-   integer, pointer :: iwork(:)
-
-   character(len=40) :: filename
-   logical :: file_exists
-
-
-
-   ! define which vector should be read
-   ! ----------------------------------
-   if (iter==1) then
-      if (nto_ccs) then
-         job=1 ! read ccs vector
-         filename = "ccs_rsp_eigenvecs_ao.restart"
-      else
-         job=2 ! read tdscf vector
-         filename = "scf_rsp_eigenvecs_ao.restart"
-      end if
-   else
-      job=3 ! read cc correlated vector
-      filename = "cc_rsp_eigenvecs_ao.restart"
-   end if
-
-
-   ! get MO excitation vector from disk
-   ! ----------------------------------
-   nval = no-nc
-   call mem_alloc(vector,nv,nval) 
-   call mem_alloc(CMO,nb,nm)
-   funit = -1
-   call lsopen(funit,'cmo_orbitals.u','old','unformatted')
-   call read_64bit_to_int(funit,nrow) 
-   call read_64bit_to_int(funit,ncol) 
-   if (nrow==nb .and. ncol==nm ) then
-      read(funit) CMO
-   else
-      call lsquit("lofex_get_ntos: read CMOs from disk, dimension mismatch",DECinfo%output)
-   end if
-   call lsclose(funit,'KEEP')
-   dim2 = nm - nc  ! effective second dimension of CMO
-   call lofex_get_MO_excitation_vector(nb,dim2,nval,nv,S,CMO(:,nc+1:nm),ix,job,vector,energy)
-
-
-   ! Get NTOs by SVD of response vector
-   ! ----------------------------------
-   call mem_alloc(optwrk,1)
-   call mem_alloc(Uocc,nval,nval)
-   call mem_alloc(Uvir,nv,nv)
-   nsv= min(nval,nv)
-   call mem_alloc(sv,nsv)
-   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,-1,INFO)
-   lwork = optwrk(1)
-   call mem_dealloc(optwrk)
-   call mem_alloc(optwrk,lwork)
-   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,lwork,INFO)
-   call mem_dealloc(optwrk)
-   call mem_dealloc(vector)
-
-
-   if (INFO<0) then
-      print *, "SVD Illegal value for argument ",-INFO," for excitation",ix
-      call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
-   else if (INFO>0) then
-      print *, "SVD did not converge for excitation",ix
-      call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",-1)
-   end if
-
-
-   ! Get transformation matrices from basis to NTOs
-   ! ----------------------------------------------
-   ! The core part is canonical
-   NTO(:,1:nc) = CMO(:,1:nc)
-
-   ! Uocc is in fact Uocc^T !!!
-   ! The valence part: sum_i CMO_[alpha,i] Uocc_[j,i]
-   call dec_simple_dgemm(nb,nval,nval,CMO(:,nc+1:no),Uocc,NTO(:,nc+1:no),'n','t')
-
-   ! The virtual part: sum_a CMO_[alpha,a] Uvir_[a,b]
-   call dec_simple_dgemm(nb,nv,nv,CMO(:,no+1:nm),Uvir,NTO(:,no+1:nm),'n','n')
-
-   call mem_dealloc(Uocc)
-   call mem_dealloc(Uvir)
-   call mem_dealloc(CMO)
-
-
-   ! Plot dominant pair of NTOs
-   ! --------------------------
-   if (DECinfo%lofex%plot_ntos) then
-
-      ! Sorry, I know it's uggly...
-      call mat_init(NTO_mat,nb,nm)
-      call mat_set_from_full(NTO,1.0_realk,NTO_mat)
-
-      call pltinfo_set_default_config(MyPlt)
-      myplt%frmt = 'ORB'
-      ! create occupied NTO file
-      myplt%iorb = nc + 1
-      write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
-      call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
-
-      ! create virtual NTO file
-      myplt%iorb = no + 1
-      write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
-      call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
-
-      call mat_free(NTO_mat)
-   end if
-
-
-end subroutine lofex_get_ntos
-
-
-subroutine lofex_transform_previous_roots(nb,nm,no,nv,S,C,nroots_on_disk)
-
-   implicit none
-
-   !> number of orbitals
-   integer, intent(in) :: nb,nm,no,nv
-   !> overlap, and MO coefficient matrices
-   real(realk), intent(in) :: S(nb,nb), C(nb,nm)
-   !> number of roots on disk
-   integer, intent(in) :: nroots_on_disk
-
-   real(realk), pointer :: tempm1(:,:), tempm2(:,:), eivec(:,:)
-   integer :: fu_ao, fu_mo, i, a, k, p, q, nrow, ncol
-   logical :: file_exists
-   character(40) :: fn_ao, fn_mo
-
-
-   ! read previous vectors
-   fn_ao = "lofex_opt_roots_ao.restart"
-   fn_mo = "lofex_opt_roots_mo.restart"
-   inquire(file=fn_ao,exist=file_exists)
-   if (file_exists) then
-
-      ! open files
-      fu_ao = -1
-      fu_mo = -1
-      call lsopen(fu_ao,fn_ao,'old','unformatted')
-      call lsopen(fu_mo,fn_mo,'unknown','unformatted')
-      rewind(fu_ao)
-      rewind(fu_mo)
-
-      call mem_alloc(eivec,nb,nb)
-      call mem_alloc(tempm1,nm,nm)
-      call mem_alloc(tempm2,nv,no)
-
-      ! write to MO files the current number of roots
-      write(fu_mo) int(nroots_on_disk,kind=long)
-
-
-      ! loop over roots on disk
-      ! =======================
-      do k=1,nroots_on_disk
-
-         ! read AO root
-
-         call read_64bit_to_int(fu_ao,nrow) 
-         call read_64bit_to_int(fu_ao,ncol) 
-         if (nrow==nb .and. ncol==nb ) then
-            read(fu_ao) eivec
-         else
-            call lsquit("lofex_transform_previous_roots: read vector from disk, dimension mismatch",DECinfo%output)
-         end if
-
-         ! convert root to MO basis
-         ! ========================
-         !
-         ! X_mo = C^T S X_ao S C
-         call contravariant_transfo(nm,nb,S,C,eivec,tempm1)
-
-         ! Get transition density matrix
-         do i=1,no
-            do a=1,nv
-               q = a + no
-               tempm2(a,i) = tempm1(q,i)
-            end do
-         end do
-
-         ! Write vector to MO file
-         write(fu_mo) int(nv,kind=long), int(no,kind=long)
-         write(fu_mo) tempm2
-
-      end do
-
-      call lsclose(fu_ao,'KEEP')
-      call lsclose(fu_mo,'KEEP')
-      call mem_dealloc(eivec)
-      call mem_dealloc(tempm1)
-      call mem_dealloc(tempm2)
-
-   else
-      call lsquit("LOFEX: requires lofex_opt_roots_ao.restart file to be on disk",DECinfo%output)
-   end if
-
-end subroutine lofex_transform_previous_roots
-
-
-! Read previously determined CC singles excitation vectors in AO basis and return them in MO basis
-! Kasper Kristensen
-! Janurary 2017
-subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nroots_on_disk,b1_prev)
-
-  implicit none
-
-  !> number of orbitals
-  integer, intent(in) :: nb,nm,no,nv
-  !> overlap, and MO coefficient matrices
-  real(realk), intent(in) :: S(nb,nb), C(nb,nm)
-  !> number of roots on disk
-  integer, intent(in) :: nroots_on_disk
-  !> Previously determined CC singles excitation vectors in MO basis defined by C input
-  ! (assumed to be initialized with dimensions (nv,no) before calling this routine)
-  type(tensor) :: b1_prev(nroots_on_disk)
-  real(realk), pointer :: tempm1(:,:), tempm2(:,:), eivec(:,:)
-  integer :: fu_ao, i, a, k, p, q, nrow, ncol
-  logical :: file_exists
-  character(40) :: fn_ao
-
-
-  ! read previous vectors
-  fn_ao = "lofex_opt_roots_ao.restart"
-  inquire(file=fn_ao,exist=file_exists)
-  if(.not. file_exists) then
-     call lsquit("lofex_read_previous_roots_ao_to_mo: lofex_opt_roots_ao.restart does not exist!",-1)
-  end if
-
-  ! open file
-  fu_ao = -1
-  call lsopen(fu_ao,fn_ao,'old','unformatted')
-  rewind(fu_ao)
-
-  call mem_alloc(eivec,nb,nb)
-  call mem_alloc(tempm1,nm,nm)
-  call mem_alloc(tempm2,nv,no)
-
-
-  ! loop over roots on disk
-  ! =======================
-  do k=1,nroots_on_disk
-
-     ! read singles excitation vector in AO basis
-     call read_64bit_to_int(fu_ao,nrow) 
-     call read_64bit_to_int(fu_ao,ncol) 
-     if (nrow==nb .and. ncol==nb ) then
-        read(fu_ao) eivec
-     else
-        call lsquit("lofex_read_previous_roots_ao_to_mo: read vector from disk, dimension mismatch",-1)
-     end if
-
-
-     ! convert root to MO basis
-     ! ========================
-     !
-     ! X_mo = C^T S X_ao S C
-     call contravariant_transfo(nm,nb,S,C,eivec,tempm1)
-
-     ! Get transition density matrix for the relevant nonzero (virt,occ) block
-     do i=1,no
-        do a=1,nv
-           q = a + no
-           tempm2(a,i) = tempm1(q,i)
-        end do
-     end do
-
-     ! Convert to output tensor format
-     call tensor_convert(tempm2,b1_prev(k))
-
-  end do
-
-  call lsclose(fu_ao,'KEEP')
-  call mem_dealloc(eivec)
-  call mem_dealloc(tempm1)
-  call mem_dealloc(tempm2)
-
-end subroutine lofex_read_previous_roots_ao_to_mo
-
-
-
 
 
 !> \brief:  Genereate mixed orbital space (NTO/LMO).
@@ -950,17 +364,20 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    type(lofex_item), intent(inout) :: lofex_data
 
    ! Local variables
-   real(realk) :: norm, dummy, eigval
+   real(realk) :: norm, dummy, eigval, summ
    real(realk), pointer :: sv(:), tmp(:,:)
    type(matrix) :: tmp_mat
-   integer :: i, nsv, nolmo, nvlmo, funit, output, nrow, ncol
-   logical :: exists
-   character(len=30) :: filename
+   integer :: nnto, nolmo, nvlmo, funit, output, nrow, ncol
+   logical :: exists, mixed_space
+   character(len=40) :: filename
 
    output = DECinfo%output
+   call lofex_get_orbitals_filename(iexc,filename,mixed_space)
 
-   if (DECinfo%lofex%nto_cc2 .or. DECinfo%lofex%nto_CISD .or. DECinfo%lofex%nto_CISDp) then
-      call read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO)
+   if (.not. mixed_space) then
+      if (iter>1) call lsquit("lofex_generate_mixed_orbital_space: this should never happen",output)
+      ! Calculate CIS(D')-NTOs for the given state in first macroiteration
+      call read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO,filename)
       return
    end if
 
@@ -969,7 +386,6 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    ! ---------------------------
    if (restart.and.(iter==1)) then
       funit = -1
-      write(filename,'(a,i3.3,a)') 'lofex',iexc,'_orbitals.restart'
       inquire(file=filename,exist=exists)
       if (exists) then
          call lsopen(funit,filename,'old','unformatted')
@@ -991,43 +407,22 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    !
    ! Generate NTOs from CC/CCS/TDSCF response vector
    ! -----------------------------------------------
-   call lofex_get_ntos(nb,nm,nc,no,nv,nsv,sv,lofex_data%exc_guess(iexc),S,NTLMO,iexc, &
-      & nto_ccs,iter,lsit)
-
-
-   ! Keep only dominant pair of NTOs
-   ! -------------------------------
-   norm = 0.0e0_realk
-   do i=1,nsv
-      norm = norm + sv(i)*sv(i)
-   end do
-
-   do i=1,nsv
-      eigval = sv(i)*sv(i)/norm
-      if (eigval>DECinfo%lofex%nto_thr) then
-         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
-            & 100*eigval,"%" 
-      else
-         exit
-      end if
-   end do
-   i = i - 1
-   lofex_data%nnto = i
-   call mem_dealloc(sv)
+   call lofex_get_ntos(nb,nm,nc,no,nv,S,NTLMO,iexc,nto_ccs,iter,lofex_data,lsit)
 
 
    ! Localize all but dominant pair of  NTOs.
    ! ----------------------------------------
-   nolmo = no - i
-   nvlmo = nv - i 
+   nnto = lofex_data%nnto
+   nolmo = no - nnto
+   nvlmo = nv - nnto
 
    call mem_alloc(tmp,nb,nolmo+nvlmo)
    ! copy frozen core orbital (nothing to do with frozen core approx)
    tmp(:,1:nc) = NTLMO(:,1:nc)
    ! copy valence orbitals minus occupied NTOs
-   tmp(:,1+nc:nolmo) = NTLMO(:,1+nc+i:no)
+   tmp(:,1+nc:nolmo) = NTLMO(:,1+nc+nnto:no)
    ! copy virtual orbitals minus virtual NTOs
-   tmp(:,1+nolmo:nolmo+nvlmo) = NTLMO(:,1+no+i:nm)
+   tmp(:,1+nolmo:nolmo+nvlmo) = NTLMO(:,1+no+nnto:nm)
 
    if (DECinfo%lofex%list/=6) then
       ! Sorry, I know it's uggly...
@@ -1042,16 +437,15 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
    ! copy back localized part to NTLMO matrix which now is a mixed NTO/localized space
    NTLMO(:,1:nc) = tmp(:,1:nc)
-   NTLMO(:,1+nc+i:no) = tmp(:,1+nc:nolmo)
-   NTLMO(:,1+no+i:nm) = tmp(:,1+nolmo:nolmo+nvlmo)
+   NTLMO(:,1+nc+nnto:no) = tmp(:,1+nc:nolmo)
+   NTLMO(:,1+no+nnto:nm) = tmp(:,1+nolmo:nolmo+nvlmo)
    call mem_dealloc(tmp)
 
 
    ! write hybrid NTO/LMO coef to file
    ! ---------------------------------
    funit = -1
-   write(filename,'(a,i3.3,a)') 'lofex',iexc,'_orbitals.restart'
-   call lsopen(funit,filename,'unknown','unformatted')
+   call lsopen(funit,filename,'replace','unformatted')
    write(funit) int(nb,kind=long), int(nm,kind=long)
    write(funit) NTLMO
    call lsclose(funit,'KEEP')
@@ -1059,171 +453,457 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
 
 end subroutine lofex_generate_mixed_orbital_space
 
-subroutine read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO)
+
+!> \brief:  Read TDSCF or CC excitation vectors from disk in AO basis and
+!           transform to MO basis. Only the vector corresponding to transition 
+!           "ix" is read and transformed.
+!           USE CCMODEL = -1 TO READ SCF FILE
+!
+!> \author: Pablo Baudin
+!> \date:   Apr. 2016
+subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,ccmodel,vector,energy)
+
    implicit none
-   integer, intent(in) :: nb,nm,nc,no,nv,iexc
-   real(realk), intent(inout) :: NTLMO(nb,nm)
 
-   integer :: funit, dimo, dimv, dimb, nval, output, nfc
-   real(realk), pointer :: oval(:), vval(:), To(:,:), Tv(:,:), CMO(:,:)
-   character(len=40) :: filename
-   logical :: exists
+   !> number of orbitals
+   integer, intent(in) :: nb,nm,no,nv
+   !> overlap, and MO coefficient matrices
+   real(realk), intent(in) :: S(nb,nb), C(nb,nm)
+   !> transition of interest
+   integer, intent(in) :: ix
+   !> which file should be read based on ccmodel
+   integer, intent(in) :: ccmodel
+   !> output matrix containing excitation vector in MO basis
+   real(realk), intent(inout) :: vector(nv,no)
+   !> excitation energy
+   real(realk), intent(inout) :: energy
 
-   output = DECinfo%output
-   funit = -1
-   if(DECinfo%lofex%nto_CISDp) then 
-      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
-   else
-      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
-   end if
-   write(DECinfo%output,*) 'LOFEX read file: ', filename
-   inquire(file=filename,exist=exists)
-   if (exists) then
+   real(realk), pointer :: tmp1(:,:), tmp2(:,:)
+   real(realk) :: val, xvec, yvec
+   integer :: i, a, k, p, q, funit, nrow, ncol
+   logical :: file_exists
+   character(40) :: filename
 
-      call lsopen(funit,filename,'old','unformatted')
-      call read_64bit_to_int(funit,dimo) 
-      call read_64bit_to_int(funit,dimv) 
-      call read_64bit_to_int(funit,dimb) 
-      call mem_alloc(oval,dimo)
-      call mem_alloc(vval,dimv)
+   filename = get_cc_excit_vector_filename(ix,ccmodel)
+   if (nm /= no+nv) call lsquit("lofex_get_MO_excitation_vector: inconsistent input 2",DECinfo%output)
 
-      read(funit) oval, vval
-      call mem_dealloc(oval)
-      call mem_dealloc(vval)
-      call mem_alloc(To,dimb,dimo)
-      call mem_alloc(Tv,dimb,dimv)
-      read(funit) To
-      read(funit) Tv
+   ! Read excitation vector
+   ! ----------------------
+   call mem_alloc(tmp1,nb,nb)
+   inquire(file=filename,exist=file_exists)
+   if (file_exists) then
 
-      call lsclose(funit,'KEEP')
-   else
-      call lsquit("read_lofex_cc_nto file missing "//filename,output)
-   end if
-
-   nval = no - nc
-   if (dimb /= nb) then
-      call lsquit("read_lofex_cc_nto dim mismatch 1",output)
-   end if
-   if (dimv /= nv) then
-      call lsquit("read_lofex_cc_nto dim mismatch 2",output)
-   end if
-   if ((dimo /= no) .and. (dimo /= nval))  then
-      call lsquit("read_lofex_cc_nto dim mismatch 3",output)
-   end if
-
-   nfc = 0
-   if (DECInfo%frozencore) then
-      nfc = nc
-      !get core part from CMOs
-      call mem_alloc(CMO,nb,nm)
+      ! Read AO eigenvectors from disk
       funit = -1
-      call lsopen(funit,'cmo_orbitals.u','old','unformatted')
-      call read_64bit_to_int(funit,dimo) 
-      call read_64bit_to_int(funit,dimv) 
-      if (dimo==nb .and. dimv==nm ) then
-         read(funit) CMO
+      call lsopen(funit,filename,'old','unformatted')
+      rewind(funit)
+
+      if (ccmodel == -1) then
+         ! we have to find the correct state in the file
+
+         ! read total number of vectors on file
+         call read_64bit_to_int(funit,k)
+         if (k<ix) call lsquit("lofex_get_MO_excitation_vector: & 
+            & file dimension don't match",DECinfo%output)
+
+         ! loop until the vector corresponding to ix is read 
+         ! (in the correlated file there is only one vector)
+         do i=1,min(k,ix)
+            call read_64bit_to_int(funit,q) ! dummy
+            read(funit) energy ! excitation energy corresponding to vector
+            call read_64bit_to_int(funit,nrow) 
+            call read_64bit_to_int(funit,ncol) 
+            if (nrow==nb .and. ncol==nb ) then
+               read(funit) tmp1
+            else
+               call lsquit("lofex_get_MO_excitation_vector: &
+                  &read vector from disk, dimension mismatch 1",DECinfo%output)
+            end if
+         end do
       else
-         call lsquit("read_lofex_cc_nto: read CMOs, dimension mismatch",DECinfo%output)
+         ! we just have to read the only vector on file
+         read(funit) energy ! excitation energy corresponding to vector
+         call read_64bit_to_int(funit,nrow) 
+         call read_64bit_to_int(funit,ncol) 
+         if (nrow==nb .and. ncol==nb ) then
+            read(funit) tmp1
+         else
+            call lsquit("lofex_get_MO_excitation_vector: &
+               &read vector from disk, dimension mismatch 2",DECinfo%output)
+         end if
       end if
-      call lsclose(funit,'KEEP')
-      NTLMO(:,1:nfc) = CMO(:,1:nfc)
-      call mem_dealloc(CMO)
-   end if
+      call lsclose(funit,'KEEP') 
 
-   NTLMO(:,nfc+1:no) = To
-   NTLMO(:,no+1:nm) = Tv
-
-   call mem_dealloc(To)
-   call mem_dealloc(Tv)
-
-   if(DECinfo%lofex%nto_CISDp) then
-      write(output,*) "LOFEX: CIS(Dp) NTOs succesfully read from file"
    else
-      write(output,*) "LOFEX: CC2 NTOs succesfully read from file"
+      call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
    end if
 
-end subroutine read_lofex_cc_nto
-subroutine get_lofex_cc_nto_list(iexc,nm,nc,no,nv,track,list)
-   implicit none
-   integer, intent(in) :: iexc, nm, nc, no, nv
-   integer, intent(inout) :: track(nm)
-   real(realk), intent(inout) :: list(nm)
 
-   integer :: funit, dimo, dimv, dimb, i, nval
-   real(realk), pointer :: oval(:), vval(:)
-   logical :: exists
+   ! X_mo = C^T S X_ao S C
+   ! ---------------------
+   call mem_alloc(tmp2,nm,nm)
+   call contravariant_transfo(nm,nb,S,C,tmp1,tmp2)
+   call mem_dealloc(tmp1)
+
+
+   ! Get transition density matrix in MO basis
+   ! -----------------------------------------
+   if (ccmodel == -1) then
+
+      ! for SCF we need to take into account the dexcitation part of the vector
+      do i=1,no  ! no might be occupied or valence orbitals
+         do a=1,nv
+            p = a + no 
+            xvec = tmp2(p,i)
+            yvec = tmp2(i,p)
+            vector(a,i) = (xvec + yvec)/dabs(xvec + yvec) * &
+                 & dsqrt(2.0E0_realk*(xvec*xvec + yvec*yvec))
+         end do
+      end do
+
+   else
+      ! Just copy data (no deexcitation part)
+
+      do i=1,no  ! no might be occupied or valence orbitals
+         do a=1,nv
+            p = a + no 
+            vector(a,i) = tmp2(p,i)
+         end do
+      end do
+
+   end if
+
+
+   call mem_dealloc(tmp2)
+
+   ! Normalize vector before writing to file
+   call normalize_matrix_real(nv,no,vector)
+
+end subroutine lofex_get_MO_excitation_vector
+
+
+! Project out previously determined states from input singles vector AND normalize
+! input singles vector after that. All quantities are in the full basis.
+! If iexc=1, we just normalize since there is no previous roots to project out.
+! Kasper Kristensen
+! January 2017
+subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
+  implicit none
+  !> Index for transition corresponding R1track output vector
+  integer,intent(in) :: iexc
+  !> Number of basis functions, occupied MOs, virtual MOs (no is #valence orbitals for frozen core)
+  integer,intent(in) :: nb,no,nv
+  !> Overlap matrix in AO basis
+  real(realk),intent(in) :: S(nb,nb)
+  !> MO coefficients in MO basis
+  real(realk),intent(in) :: C(nb,no+nv)
+  !> Vector for which we want to project out previous roots
+  real(realk), intent(inout) :: R1track(nv,no)
+  real(realk), pointer :: b1_prev(:,:,:)
+  integer :: nprev,i,nm
+  logical :: bg,local
+  logical, pointer :: incl(:)
+  real(realk), pointer :: Sinv(:,:)
+
+ 
+  ! Initialize stuff
+  bg = .false. !FIXME: reactivate bg buffer if needed 
+  local = set_default_local_argument()
+  nm = no+nv
+
+  ! Project out previously determined roots from new tracking vector
+  ! (this will probably change things very little since the CC vector
+  !  is already orthogonal to the previously determined states within the XOS
+  ! So it should also be orthogonal in the full space - but we do it here to make sure
+  ! that the new tracking vector is exactly orthogonal to the precious roots.
+  if(iexc>1) then
+     ! Number of previously determined roots (current state index minus 1)
+     nprev = iexc - 1
+     call mem_alloc(b1_prev,nv,no,nprev)
+     ! Get previous roots in canonical MO basis by reading from file
+     call lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
+
+     ! Build inverse overlap matrix for previous solutions
+     ! (it is in principle the unit matrix but there can be a little noise
+     !  because we fit the MOs so we do it to be sure the projection is clean)
+     call lofex_build_inv_overlap_matrix(no,nv,nprev,incl,b1_prev,Sinv)
+
+     ! Sanity check - all CC vectors should be included in the full space
+     if(.not. all(incl)) then
+        print *, 'incl ', incl
+        call lsquit('project_out_previous_states_full: Not all CC states are included.',-1)
+     end if
+
+     ! Project out previous vectors from R1track
+     call lofex_project_out_previous_roots(no,nv,nprev,incl,b1_prev,Sinv,R1track)
+
+     call mem_dealloc(b1_prev)
+     call mem_dealloc(Sinv)
+     call mem_dealloc(incl)
+  end if
+
+
+  ! Normalize new tracking vector
+  call normalize_matrix_real(nv,no,R1track)
+
+end subroutine project_out_previous_states_full
+
+
+!> \brief:  Calculate overlap matrix between vectors in B and inverse it
+!> \author: Pablo Baudin
+!> \date:   ??? 2016
+subroutine lofex_build_inv_overlap_matrix(no,nv,nprev,incl,B,Sinv)
+
+   implicit none
+
+   !> number of vectors in B
+   integer, intent(in) :: no,nv,nprev
+   !> which vector to consider
+   logical, pointer, intent(inout) :: incl(:)
+   !> set of previous vectors
+   real(realk), intent(in) :: B(nv,no,nprev)
+   !> Invert of overlap matrix of previous roots
+   real(realk), pointer, intent(inout) :: Sinv(:,:)
+
+   real(realk), pointer :: S(:,:)
+   real(realk) :: norm
+   integer :: i,j, ii,jj,Neff
+   real(realk), external :: ddot, dnrm2
+
+   if (nprev<1) return
+
+   ! find vectors with significant contribution in current space
+   call mem_alloc(incl,nprev)
+   incl = .false.
+   Neff = 0
+   do i=1,nprev
+      norm = dnrm2(nv*no, B(1,1,i), 1) 
+      if (norm > DECinfo%lofex%proj_thres) then 
+         incl(i) = .true.
+         Neff = Neff + 1
+      end if
+   end do
+
+   call  mem_alloc(S,Neff,Neff)
+   S = 0.0e0_realk
+
+   ! get overlap matrix
+   jj = 0
+   do j=1,nprev
+      if (.not.incl(j)) cycle
+      jj = jj + 1
+
+      ii = 0
+      do i=1,nprev
+         if (.not.incl(i)) cycle
+         ii = ii + 1
+
+         S(ii,jj) =  ddot(nv*no, B(1,1,i), 1, B(1,1,j), 1)
+
+      end do
+   end do
+
+   ! invert matrix
+   call  mem_alloc(Sinv,Neff,Neff)
+   Sinv = 0.0_realk
+   if (Neff>0) call invert_matrix(S,Sinv,Neff)
+   call mem_dealloc(S)
+
+end subroutine lofex_build_inv_overlap_matrix
+
+
+!> \brief:  Project out n vectors B(i) from a given vector V
+!        
+!           V := V - sum_ij B(i) S_ij^-1 B(j)^T V
+!           B(j)^T V            ! denoted coef
+!
+!> \author: Pablo Baudin
+!> \date:   Apr. 2016
+subroutine lofex_project_out_previous_roots(no,nv,nprev,incl,B,Sinv,V)
+
+  implicit none
+
+  !> number of vectors in B
+  integer, intent(in) :: nprev, no, nv
+  !> which vector to consider
+  logical, intent(in) :: incl(nprev)
+  !> set of vectors to project out
+  real(realk), intent(in) :: B(nv,no,nprev)
+  !> Invert of overlap matrix of previous roots
+  real(realk), intent(in) :: Sinv(:,:)
+  !> vector to be orthogonalized
+  real(realk), intent(inout) :: V(nv,no)
+
+  real(realk) :: factor
+  real(realk),pointer :: coef(:)
+  integer :: i,j, ii, jj
+  real(realk), external :: ddot
+
+  if(nprev==0) return
+
+  ! B(j)^T V
+  call mem_alloc(coef,nprev)
+  do j=1,nprev
+     coef(j) = ddot(nv*no, B(1,1,j), 1, V, 1)
+  end do
+
+
+  jj = 0
+  do j=1,nprev
+     if (.not.incl(j)) cycle
+     jj = jj + 1
+
+     ii = 0
+     do i=1,nprev
+        if (.not.incl(i)) cycle
+        ii = ii + 1
+
+        ! the previous vectors are not usually orthonormal in the
+        ! current space, so we use the inverse of the overlap matrix 
+        factor = -coef(j)*Sinv(ii,jj)
+        call daxpy(nv*no, factor, B(1,1,i), 1, V, 1)
+     end do
+  end do
+
+  call mem_dealloc(coef)
+
+end subroutine lofex_project_out_previous_roots
+
+
+!> \brief:  Read orbital transformation coefficients in the full space for 
+!           a specific state.
+!
+!> \author: Pablo Baudin
+!> \date:   Feb. 2017
+subroutine lofex_read_orbitals_from_file(mol,nb,nm,iexc,C)
+
+   implicit none
+
+   !> Full molecule info
+   type(fullmolecule), intent(in) :: mol
+   !> dimensions
+   integer, intent(in) :: nb, nm, iexc
+   !> MO coefficient matrices
+   real(realk), intent(out) :: C(nb,nm)
+
+   real(realk), pointer :: Ctmp(:,:)
+   integer :: funit, nc,no,nv,nm_nofc, dim1, dim2
+   logical :: file_exists, mixed_space
    character(len=40) :: filename
 
-   funit = -1
-   if(DECinfo%lofex%nto_CISDp) then 
-      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
-   else
-      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
-   end if
-   inquire(file=filename,exist=exists)
-   if (exists) then
+   ! Find out which space should be read
+   call lofex_get_orbitals_filename(iexc,filename,mixed_space)
 
-      call lsopen(funit,filename,'old','unformatted')
-      call read_64bit_to_int(funit,dimo) 
-      call read_64bit_to_int(funit,dimv) 
-      call read_64bit_to_int(funit,dimb) 
-      call mem_alloc(oval,dimo)
-      call mem_alloc(vval,dimv)
+   nc = mol%ncore
+   no = mol%nocc
+   nv = mol%nvirt
+   nm_nofc = no + nv ! no frozen core
+   call mem_alloc(Ctmp,nb,nm_nofc)
 
-      read(funit) oval, vval
-      call lsclose(funit,'KEEP')
-   else
-      if (DECinfo%lofex%nto_CISDp) then
-         call lsquit("get_lofex_cc_nto_list: file missing "//filename,DECInfo%output)
+   if (mixed_space) then
+
+      ! Read matrix
+      ! -----------
+      inquire(file=filename,exist=file_exists)
+      if (file_exists) then
+
+         funit = -1
+         call lsopen(funit,filename,'old','unformatted')
+         rewind(funit)
+
+         ! read matrix dimensions
+         call read_64bit_to_int(funit,dim1)
+         call read_64bit_to_int(funit,dim2)
+
+         if (dim1==nb .and. dim2==nm_nofc ) then
+            read(funit) Ctmp
+         else
+            print *, "dim1",dim1,nb
+            print *, "dim2",dim2,nm_nofc
+            call lsquit("lofex_read_orbitals_from_file: read Ctmp, dimension mismatch",DECinfo%output)
+         end if
+         call lsclose(funit,'KEEP') 
+
       else
-         call lsquit("get_lofex_cc_nto_list: file missing "//filename,DECInfo%output)
+         call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
+      end if
+   else
+
+      call read_lofex_cc_nto(nb,nm_nofc,nc,no,nv,iexc,Ctmp,filename)
+   end if
+
+   ! remove frozen core
+   if (DECinfo%frozencore) then
+      C = Ctmp(:,1+nc:nm_nofc)
+   else
+      C = Ctmp
+   end if
+   call mem_dealloc(Ctmp)
+
+end subroutine lofex_read_orbitals_from_file
+
+
+!> purpose: return filename for file with transformation matrices specific to state iexc
+!> author: Pablo Baudin
+!> date: Feb. 2017
+subroutine lofex_get_orbitals_filename(iexc,filename,mixed_space) 
+   implicit none
+   integer, intent(in):: iexc
+   character(len=40), intent(out) :: filename
+   logical, intent(out) :: mixed_space
+ 
+   if (DECinfo%lofex%nto_CISD) then
+      ! Using snoflex with full CIS(D) NTOs
+      write(filename,'(a,i3.3,a)') "CISpD_NTOs_",iexc,".restart"
+      mixed_space = .false.
+
+   else if (DECinfo%lofex%nto_CISDp) then
+      ! Using default snoflex with CIS(D') NTOs
+      write(filename,'(a,i3.3,a)') "CISpDp_NTOs_",iexc,".restart"
+      mixed_space = .false.
+
+   else if (DECinfo%lofex%nto_cc2) then
+      ! Using snoflex with full CC2 NTOs
+      write(filename,'(a,i3.3,a)') "CC2_NTOs_",iexc,".restart"
+      mixed_space = .false.
+
+   else if (DECinfo%lofex%nto_ccs) then
+      ! Using LoFEx with CCS NTOs (mixed space)
+      write(filename,'(a,i3.3,a)') "CCS_mixed_orbitals_",iexc,".restart"
+      mixed_space = .true.
+
+   else
+      ! Using LoFEx with TDHF NTOs (mixed space)
+      write(filename,'(a,i3.3,a)') "SCF_mixed_orbitals_",iexc,".restart"
+      mixed_space = .true.
+
+   end if
+
+end subroutine lofex_get_orbitals_filename
+
+
+!> \brief:  get filename for cc singels excitation vectors
+!> \author: Pablo Baudin
+!> \date:   Feb. 2017
+function get_cc_excit_vector_filename(iexc,ccmodel) result(filename)
+   implicit none
+   integer, intent(in) :: iexc, ccmodel
+   character(40) :: filename
+
+   if (ccmodel == -1) then 
+      filename = "scf_rsp_eigenvecs_ao.restart"
+   else
+      if (DECinfo%ccresp%LHTR) then
+         ! left vector
+         write(filename,'(2a,i3.3,a)') trim(DECinfo%cc_models(ccmodel)),"_L1_",iexc,".restart"
+      else
+         ! right vector
+         write(filename,'(2a,i3.3,a)') trim(DECinfo%cc_models(ccmodel)),"_R1_",iexc,".restart"
       end if
    end if
 
-   if (dimv /= nv) then
-      call lsquit("get_lofex_cc_nto_list: dim mismatch 1",DECInfo%output)
-   end if
+end function
 
-   ! set up list
-   nval = no - nc
-   if (dimo == no)  then
-      ! assuming no frozencore
-      do i=1,no
-         track(i) = i
-         list(i) = oval(i)
-      end do
-   else if(dimo == nval) then
-      ! assuming frozen core
-      do i=1,nc
-         track(i) = i
-         list(i) = 0.0_realk
-      end do
-      do i=1,nval
-         track(nc+i) = nc + i
-         list(nc+i) = oval(i)
-      end do
-   else
-      call lsquit("get_lofex_cc_nto_list: dim mismatch 2",DECInfo%output)
-   end if
-
-   do i=1,nv
-      track(no+i) = no + i
-      list(no+i) = vval(i)
-   end do
-
-   call mem_dealloc(oval)
-   call mem_dealloc(vval)
-
-   ! sort list, largest elmts first
-   call real_inv_sort_with_tracking(list, track, nm)
-
-   write(DECinfo%output,*) 
-   write(DECinfo%output,'(1X,a,i8)') "LOFEX: Using following ordered list for state:",iexc
-   do i=1,nm
-      write(DECinfo%output,'(1X,a,i10,g15.5,i10)') 'THELIST', iexc,list(i),i
-   end do
-
- end subroutine get_lofex_cc_nto_list
 
 !> \brief: final print of lofex information
 !> \author: Pablo Baudin
@@ -1297,82 +977,458 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
 end subroutine lofex_final_print
 
 
-subroutine lofex_append_new_root_to_file(first_state,nb,nroots_on_disk)
+!> \brief:  Genereate NTOs by SVD of transition density matrix from file
+!> \author: Pablo Baudin
+!> \date:   Mar. 2016
+subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
 
    implicit none
 
-   logical, intent(in) :: first_state
-   integer, intent(in) :: nb
-   integer, intent(inout) :: nroots_on_disk
+   !> dimensions
+   integer, intent(in) :: nb,nm,nc,no,nv
+   !> overlap matrix
+   real(realk), intent(in) :: S(nb,nb)
+   !> Matrix containing NTOs on output
+   real(realk), intent(inout) :: NTO(nb,nm)
+   !> target excitation energy
+   integer, intent(in) :: ix
+   !> using CCS or TDSCF info
+   logical, intent(in) :: nto_ccs
+   !> lofex macro iteration counter
+   integer, intent(in) :: iter
+   !> Integral settings
+   type(lsitem), intent(inout) :: lsit
+   type(lofex_item), intent(inout) :: lofex_data
 
-   real(realk), pointer :: eivec(:,:)
-   real(realk) :: eival
-   integer :: funit, i, a, k, p, q, nrow, ncol, output
+   ! Local variables
+   real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:), CMO(:,:), vector(:,:), sv(:)
+   real(realk) :: dummy, norm, summ, eigval
+   integer :: nval, funit, INFO, lwork, ccmodel, nrow, ncol
+   integer :: dim2, nsv, i, output, nplt
+   integer, pointer :: iwork(:), full_idx(:)
+
    logical :: file_exists
-   character(40) :: filename
 
    output = DECinfo%output
 
-   ! read last cc vector containing only the last root
-   filename = "cc_rsp_eigenvecs_ao.restart"
-   inquire(file=filename,exist=file_exists)
-   if (file_exists) then
-
-      ! Read AO eigenvectors from disk
-      funit = -1
-      call lsopen(funit,filename,'old','unformatted')
-      rewind(funit)
-      call mem_alloc(eivec,nb,nb)
-
-      call read_64bit_to_int(funit,k)
-      if (k>1) call lsquit("lofex_append_new_root_to_file: file dimension&
-         & don't match",output)
-
-      call read_64bit_to_int(funit,k)
-      read(funit) eival ! excitation energy corresponding to vector
-      call read_64bit_to_int(funit,nrow)
-      call read_64bit_to_int(funit,ncol)
-      if (nrow==nb .and. ncol==nb) then
-         read(funit) eivec
+   if (iter==1) then
+      ! in the first LOFEX/SNOFLEX macroiteration the NTOs are provided
+      ! by the TDHF or CCS models depending on the user input
+      if (nto_ccs) then
+         ccmodel = MODEL_CCS
       else
-         call lsquit("lofex_append_new_root_to_file: read from disk:&
-            & dimension mismatch",output)
+         ! -1 is used to read the TDHF vectors
+         ccmodel = -1
       end if
-      call lsclose(funit,'KEEP') 
-
-      ! append optimized vector to file
-      filename = "lofex_opt_roots_ao.restart"
-      funit = -1
-      inquire(file=filename,exist=file_exists)
-      if(first_state) then
-         nroots_on_disk = 0
-         call lsopen(funit,filename,'REPLACE','UNFORMATTED')
-         rewind(funit)
-      else if (file_exists) then
-         call lsopen(funit,filename,'OLD','UNFORMATTED',POSIN='APPEND')
-      else
-         call lsquit("lofex_append_new_root_to_file: inconsistency 1",output)
-      end if
-
-      write(funit) int(nb,kind=long), int(nb,kind=long)
-      write(funit) eivec
-      call lsclose(funit,'KEEP') 
-      call mem_dealloc(eivec)
-
-      ! update counter of roots on disk
-      nroots_on_disk = nroots_on_disk + 1
-
    else
-      call lsquit("lofex_append_new_root_to_file: inconsistency 2",output)
+      ! read cc correlated vector
+      ccmodel = DECinfo%ccmodel
    end if
 
-   ! delete MO file to avoid restart issues
-   funit = -1
-   filename = "lofex_opt_roots_mo.restart"
-   call lsopen(funit,filename,'unknown','unformatted')
-   call lsclose(funit,'DELETE')
 
-end subroutine lofex_append_new_root_to_file
+   ! get MO excitation vector from disk
+   ! ----------------------------------
+   nval = no-nc
+   call mem_alloc(vector,nv,nval) 
+   call mem_alloc(CMO,nb,nm)
+   funit = -1
+   call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+   call read_64bit_to_int(funit,nrow) 
+   call read_64bit_to_int(funit,ncol) 
+   if (nrow==nb .and. ncol==nm ) then
+      read(funit) CMO
+   else
+      call lsquit("lofex_get_ntos: read CMOs from disk, dimension mismatch",output)
+   end if
+   call lsclose(funit,'KEEP')
+   dim2 = nm - nc  ! effective second dimension of CMO
+   call lofex_get_MO_excitation_vector(nb,dim2,nval,nv,S,CMO(:,nc+1:nm),ix,ccmodel,vector,dummy)
+
+
+   ! Get NTOs by SVD of response vector
+   ! ----------------------------------
+   call mem_alloc(optwrk,1)
+   call mem_alloc(Uocc,nval,nval)
+   call mem_alloc(Uvir,nv,nv)
+   nsv= min(nval,nv)
+   call mem_alloc(sv,nsv)
+   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,-1,INFO)
+   lwork = optwrk(1)
+   call mem_dealloc(optwrk)
+   call mem_alloc(optwrk,lwork)
+   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,lwork,INFO)
+   call mem_dealloc(optwrk)
+   call mem_dealloc(vector)
+
+
+   if (INFO<0) then
+      print *, "SVD Illegal value for argument ",-INFO," for excitation",ix
+      call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
+   else if (INFO>0) then
+      print *, "SVD did not converge for excitation",ix
+      call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",-1)
+   end if
+
+
+   ! Get transformation matrices from basis to NTOs
+   ! ----------------------------------------------
+   ! The core part is canonical
+   NTO(:,1:nc) = CMO(:,1:nc)
+
+   ! Uocc is in fact Uocc^T !!!
+   ! The valence part: sum_i CMO_[alpha,i] Uocc_[j,i]
+   call dec_simple_dgemm(nb,nval,nval,CMO(:,nc+1:no),Uocc,NTO(:,nc+1:no),'n','t')
+
+   ! The virtual part: sum_a CMO_[alpha,a] Uvir_[a,b]
+   call dec_simple_dgemm(nb,nv,nv,CMO(:,no+1:nm),Uvir,NTO(:,no+1:nm),'n','n')
+
+   call mem_dealloc(Uocc)
+   call mem_dealloc(Uvir)
+   call mem_dealloc(CMO)
+
+
+   ! Keep only dominant pairs of NTOs (for LoFEx and plt files):
+   ! -----------------------------------------------------------
+   norm = 0.0e0_realk
+   do i=1,nsv
+      norm = norm + sv(i)*sv(i)
+   end do
+
+   summ = 0.0_realk
+   do i=1,nsv
+      eigval = sv(i)*sv(i)/norm
+      summ = summ + eigval
+      if (summ < (1.0_realk-DECinfo%lofex%nto_thr) ) then
+         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+            & 100*eigval,"%" 
+      else
+         write(output,'(/,x,a,f10.6,a/)') "LOFEX: Relative importance of dominant pair of NTOs: sv^2 =",&
+            & 100*eigval,"%" 
+         exit
+      end if
+   end do
+   lofex_data%nnto = i
+   call mem_dealloc(sv)
+
+
+   ! Plot dominant pairs of NTOs
+   ! ---------------------------
+   if (DECinfo%lofex%plot_ntos) then
+
+      ! make list of indices to plot
+      nplt = 2.0_realk*lofex_data%nnto
+      call mem_alloc(full_idx, nplt)
+
+      do i=1,lofex_data%nnto
+         ! plot important valence NTOs
+         full_idx(i) = nc + i
+         ! plot important virtual NTOs
+         full_idx(i + lofex_data%nnto) = no + i
+      end do
+
+      call generate_NTO_plt_files(nb,nm,no,ix,nplt,full_idx,NTO,lsit)
+
+      call mem_dealloc(full_idx)
+   end if
+
+
+end subroutine lofex_get_ntos
+
+
+!> purpose: generate plt files for a list of NTOs
+!> author: Pablo Baudin
+!> date: Feb. 2017
+subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
+
+   implicit none
+   !> dimensions of NTO array
+   integer, intent(in) :: dim1, dim2
+   !> number of occupied orbitals (used to characterize indices as occupied or virtual)
+   ! i.e, we assume that NTO(:,1:no) correspond to occupied NTOs and the rest to virtuals
+   integer, intent(in) :: no
+   !> index of excited states corresponding to NTOs
+   integer, intent(in) :: ix
+   !> number of plt files required
+   integer, intent(in) :: nplt
+   !> list of indices in NTO array for which a plt file should be generated
+   integer, intent(in) :: full_idx(nplt)
+   !> Transformation matrix from AOs to NTOs
+   real(realk), intent(in) :: NTO(dim1,dim2)
+   !> Integral settings
+   type(lsitem), intent(inout) :: lsit
+
+   type(matrix) :: NTO_mat
+   type(pltinfo) :: myplt
+   integer :: i
+
+   ! Sorry, I know it's uggly...
+   call mat_init(NTO_mat,dim1,dim2)
+   call mat_set_from_full(NTO,1.0_realk,NTO_mat)
+
+   call pltinfo_set_default_config(MyPlt)
+   myplt%frmt = 'ORB'
+
+   ! loop over orbital indices in full
+   do i=1,nplt
+
+      myplt%iorb = full_idx(i)
+      if (myplt%iorb <= no) then
+         ! its an occupied orbital
+         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
+      else
+         ! its a virtual orbital
+         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
+      end if
+      call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
+
+   end do
+
+   call mat_free(NTO_mat)
+
+end subroutine generate_NTO_plt_files
+
+
+! Read previously determined CC singles excitation vectors in AO basis and return them in MO basis
+! Kasper Kristensen
+! Janurary 2017
+subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
+
+  implicit none
+
+  !> number of orbitals
+  integer, intent(in) :: nb,nm,no,nv
+  !> overlap, and MO coefficient matrices
+  real(realk), intent(in) :: S(nb,nb), C(nb,nm)
+  !> number of roots on disk
+  integer, intent(in) :: nprev
+  !> Previously determined CC singles excitation vectors in MO basis defined by C input
+  ! (assumed to be initialized with dimensions (nv,no) before calling this routine)
+  real(realk), intent(inout) :: b1_prev(nv,no,nprev)
+
+  real(realk), pointer :: tempm1(:,:), eivec(:,:)
+  real(realk) :: dummy
+  integer :: fu_ao, i, a, k, p, q, nrow, ncol
+  logical :: file_exists
+  character(40) :: fn_ao
+
+
+  ! read previous vectors
+  call mem_alloc(eivec,nb,nb)
+  call mem_alloc(tempm1,nm,nm)
+
+  ! loop over roots on disk
+  ! =======================
+  do k=1,nprev
+
+     ! open file
+     fn_ao = get_cc_excit_vector_filename(k,DECinfo%ccmodel)
+     inquire(file=fn_ao,exist=file_exists)
+     if(file_exists) then
+        fu_ao = -1
+        call lsopen(fu_ao,fn_ao,'old','unformatted')
+        rewind(fu_ao)
+        ! read singles excitation vector in AO basis
+        read(fu_ao) dummy ! read corresponding excitation energy
+        call read_64bit_to_int(fu_ao,nrow) 
+        call read_64bit_to_int(fu_ao,ncol) 
+        if (nrow==nb .and. ncol==nb ) then
+           read(fu_ao) eivec
+        else
+           print *, "nrow, ncol",nrow, ncol
+           print *, "nb ",nb
+           call lsquit("lofex_read_previous_roots_ao_to_mo: &
+              &read vector from disk, dimension mismatch",-1)
+        end if
+        call lsclose(fu_ao,'KEEP')
+     else
+        call lsquit("lofex_read_previous_roots_ao_to_mo: "//fn_ao//" does not exist!",-1)
+     end if
+
+
+     ! convert root to MO basis
+     ! ========================
+     !
+     ! X_mo = C^T S X_ao S C
+     call contravariant_transfo(nm,nb,S,C,eivec,tempm1)
+
+     ! Get transition density matrix for the relevant nonzero (virt,occ) block
+     do i=1,no
+        do a=1,nv
+           q = a + no
+           b1_prev(a,i,k) = tempm1(q,i)
+        end do
+     end do
+
+  end do
+
+  call mem_dealloc(eivec)
+  call mem_dealloc(tempm1)
+
+end subroutine lofex_read_previous_roots_ao_to_mo
+
+
+!> \brief:  read NTOs from file to be used as orbital space in SNOFLEx
+!> \author: Kasper Kristensen
+!> \date:   ?? 2017
+subroutine read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO,filename)
+   implicit none
+   integer, intent(in) :: nb,nm,nc,no,nv,iexc
+   real(realk), intent(inout) :: NTLMO(nb,nm)
+   character(len=40), intent(in) :: filename
+
+   integer :: funit, dimo, dimv, dimb, nval, output, nfc
+   real(realk), pointer :: oval(:), vval(:), To(:,:), Tv(:,:), CMO(:,:)
+   logical :: exists
+
+   output = DECinfo%output
+   funit = -1
+   inquire(file=filename,exist=exists)
+   if (exists) then
+
+      call lsopen(funit,filename,'old','unformatted')
+      call read_64bit_to_int(funit,dimo) 
+      call read_64bit_to_int(funit,dimv) 
+      call read_64bit_to_int(funit,dimb) 
+      call mem_alloc(oval,dimo)
+      call mem_alloc(vval,dimv)
+
+      read(funit) oval, vval
+      call mem_dealloc(oval)
+      call mem_dealloc(vval)
+      call mem_alloc(To,dimb,dimo)
+      call mem_alloc(Tv,dimb,dimv)
+      read(funit) To
+      read(funit) Tv
+
+      call lsclose(funit,'KEEP')
+   else
+      call lsquit("read_lofex_cc_nto file missing "//filename,output)
+   end if
+
+   nval = no - nc
+   if (dimb /= nb) then
+      call lsquit("read_lofex_cc_nto dim mismatch 1",output)
+   end if
+   if (dimv /= nv) then
+      call lsquit("read_lofex_cc_nto dim mismatch 2",output)
+   end if
+   if ((dimo /= no) .and. (dimo /= nval))  then
+      call lsquit("read_lofex_cc_nto dim mismatch 3",output)
+   end if
+
+   nfc = 0
+   if (DECInfo%frozencore) then
+      nfc = nc
+      !get core part from CMOs
+      call mem_alloc(CMO,nb,nm)
+      funit = -1
+      call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+      call read_64bit_to_int(funit,dimo) 
+      call read_64bit_to_int(funit,dimv) 
+      if (dimo==nb .and. dimv==nm ) then
+         read(funit) CMO
+      else
+         print *, "nb =",dimo,nb
+         print *, "nm =",dimv,nm
+         call lsquit("read_lofex_cc_nto: read CMOs, dimension mismatch",DECinfo%output)
+      end if
+      call lsclose(funit,'KEEP')
+      NTLMO(:,1:nfc) = CMO(:,1:nfc)
+      call mem_dealloc(CMO)
+   end if
+
+   NTLMO(:,nfc+1:no) = To
+   NTLMO(:,no+1:nm) = Tv
+
+   call mem_dealloc(To)
+   call mem_dealloc(Tv)
+
+   if (DECinfo%PL>0) write(output,*) "LOFEX: NTOs succesfully read from file: ",filename
+
+end subroutine read_lofex_cc_nto
+
+
+!> \brief:  read NTOs from file and set up priority list for generation of XOS
+!> \author: Kasper Kristensen
+!> \date:   ?? 2017
+subroutine get_lofex_cc_nto_list(iexc,nm,nc,no,nv,track,list)
+   implicit none
+   integer, intent(in) :: iexc, nm, nc, no, nv
+   integer, intent(inout) :: track(nm)
+   real(realk), intent(inout) :: list(nm)
+
+   integer :: funit, dimo, dimv, dimb, i, nval
+   real(realk), pointer :: oval(:), vval(:)
+   logical :: exists, mixed_space
+   character(len=40) :: filename
+
+   funit = -1
+   call lofex_get_orbitals_filename(iexc,filename,mixed_space)
+   if (mixed_space) call lsquit("get_lofex_cc_nto_list: something is wrong "//filename,DECInfo%output)
+   inquire(file=filename,exist=exists)
+   if (exists) then
+
+      call lsopen(funit,filename,'old','unformatted')
+      call read_64bit_to_int(funit,dimo) 
+      call read_64bit_to_int(funit,dimv) 
+      call read_64bit_to_int(funit,dimb) 
+      call mem_alloc(oval,dimo)
+      call mem_alloc(vval,dimv)
+
+      read(funit) oval, vval
+      call lsclose(funit,'KEEP')
+   else
+      if (DECinfo%lofex%nto_CISDp) then
+         call lsquit("get_lofex_cc_nto_list: file missing "//filename,DECInfo%output)
+      else
+         call lsquit("get_lofex_cc_nto_list: file missing "//filename,DECInfo%output)
+      end if
+   end if
+
+   if (dimv /= nv) then
+      call lsquit("get_lofex_cc_nto_list: dim mismatch 1",DECInfo%output)
+   end if
+
+   ! set up list
+   nval = no - nc
+   if (dimo == no)  then
+      ! assuming no frozencore
+      do i=1,no
+         track(i) = i
+         list(i) = oval(i)
+      end do
+   else if(dimo == nval) then
+      ! assuming frozen core
+      do i=1,nc
+         track(i) = i
+         list(i) = 0.0_realk
+      end do
+      do i=1,nval
+         track(nc+i) = nc + i
+         list(nc+i) = oval(i)
+      end do
+   else
+      call lsquit("get_lofex_cc_nto_list: dim mismatch 2",DECInfo%output)
+   end if
+
+   do i=1,nv
+      track(no+i) = no + i
+      list(no+i) = vval(i)
+   end do
+
+   call mem_dealloc(oval)
+   call mem_dealloc(vval)
+
+   ! sort list, largest elmts first
+   call real_inv_sort_with_tracking(list, track, nm)
+
+   write(DECinfo%output,*) 
+   write(DECinfo%output,'(1X,a,i8)') "LOFEX: Using following ordered list for state:",iexc
+   do i=1,nm
+      write(DECinfo%output,'(1X,a,i10,g15.5,i10)') 'THELIST', iexc,list(i),i
+   end do
+
+end subroutine get_lofex_cc_nto_list
 
 
 !> \brief:  Initialize XOS via the occ_list and vir_list logicals
@@ -1689,122 +1745,10 @@ subroutine lofex_set_orbital_nto_eigenvalue(nato,nfco,nocc,nvir,norb,thisiter,tr
 end subroutine lofex_set_orbital_nto_eigenvalue
 
 
-
-
-!> \brief:  Write optimized singles amplitude from current
-!           iterations to disk after projection on full orbital space.
-!           The amplitudes are written to disk outside the solver.
-!
-!> \author: Pablo Baudin
-!> \date:   Mar. 2016
-subroutine lofex_write_singles_amplitudes(nof,nvf,t1,frag)
-
-   implicit none
-
-   !> Number of occupied/virtual orbitals in  full molecule
-   integer,intent(in) :: nof,nvf
-   !> Singles components of start vectors
-   type(tensor),intent(inout) :: t1
-   !> DEC/LoFEx fragment
-   type(decfrag), intent(in) :: frag
-
-   real(realk), pointer :: vector(:,:)
-   integer :: dim1, dim2, io, fullio, iv, fulliv, funit
-   logical :: file_exists
-   character(25) :: filename
-
-
-   dim1 = tensor_get_dims_idx(t1,1)
-   dim2 = tensor_get_dims_idx(t1,2)
-
-   ! read vector from disk
-   ! ---------------------
-   funit = -1
-   filename = "t1_lofex.restart"
-   call lsopen(funit,filename,'unknown','unformatted')
-   rewind(funit)
-
-   write(funit) int(nvf,kind=long) ! first dimension of vector
-   write(funit) int(nof,kind=long) ! second dimension of vector
-
-   call mem_alloc(vector,nvf,nof) ! allocate vector in full dim
-   vector = 0.0e0_realk
-
-   ! loop over reduced dim
-   do io=1,dim2
-      fullio = frag%occAOSidx(io)
-      do iv=1,dim1
-         fulliv = frag%virtAOSidx(iv)
-         ! Set quantity in full vector
-         vector(fulliv,fullio) = tensor_get_elm(t1,[iv,io])
-      end do
-   end do
-
-   write(funit) vector ! write vector to disk
-
-   call mem_dealloc(vector)
-   call lsclose(funit,'KEEP')
-
-end subroutine lofex_write_singles_amplitudes
-
-
-!> purpose: Transform from the AO contravariant basis to the MO basis
-!           X_mo = C^T S X_ao S C
-!> author:  Pablo Baudin
-!> date:    Jul. 2016
-subroutine contravariant_transfo(nm,nb,S,C,X_ao,X_mo)
-   implicit none
-   integer, intent(in) :: nm, nb
-   real(realk), intent(in) :: S(nb,nb), X_ao(nb,nb), C(nb,nm)
-   real(realk), intent(inout) :: X_mo(nm,nm)  !output
-   real(realk), pointer :: X(:,:), SC(:,:)
-
-   call mem_alloc(X,nb,nm)
-   call mem_alloc(SC,nb,nm)
-
-   call dec_simple_dgemm(nb,nb,nm,S,C,SC,'n','n')
-   call dec_simple_dgemm(nb,nb,nm,X_ao,SC,X,'n','n')
-   call dec_simple_dgemm(nm,nb,nm,SC,X,X_mo,'t','n')
-
-   call mem_dealloc(X)
-   call mem_dealloc(SC)
-
-end subroutine contravariant_transfo
-
-
-!> \brief Send relevant information to slaves for LoFEx calculations
-!> \author Kasper Kristensen
-!> \date May 2016
-subroutine lofex_driver_mpi()
-   implicit none
-   integer(kind=ls_mpik)  :: master
-   master = 0
-#ifdef VAR_MPI
-
-   if(infpar%mynum==master) then ! wake up slaves
-      call ls_mpibcast(LOFEXDRIVER,master,MPI_COMM_LSDALTON)
-   end if
-
-   ! Send DEC input information to slaves
-   ! ------------------------------------
-   ! Just in case, initialize to default values first
-   if(infpar%mynum/=master) then 
-      call dec_set_default_config(0)
-   end if
-   call mpibcast_dec_settings(DECinfo,MPI_COMM_LSDALTON)
-
-#endif
-end subroutine lofex_driver_mpi
-
-
 ! Calculate expansion coefficients of current optimial CC vector with all CIS vectors
-! and determine new (normalized) vector to track from these coefficients - i.e.,
-! R1track = sum_{CIS states} coefficent * R1CIS
-! where R1CIS lives in the full orbital space.
-! Note: R1track is always expressed in CANONICAL BASIS!
 ! Kasper Kristensen
 ! January 2017
-subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
+subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data)
   implicit none
   !> LSitem for full molecule
   type(lsitem), intent(inout) :: mylsitem
@@ -1812,21 +1756,12 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   type(fullmolecule), intent(in) :: mol
   !> lofex information (calculated coefficients are stored in lofex_data%coeff(:,ix)
   type(lofex_item), intent(inout) :: lofex_data
-  !> New vector to track:
-  !> Current CC vector expanded in the all CIS vectors in the full space
-  !> NOTE 1: THIS TENSOR IS INITIALIZED INSIDE THIS SUBROUTINE AND SHOULD BE FREED OUTSIDE!
-  !> NOTE 2: R1TRACK IS EXPRESSED IN CANONICAL BASIS!
-  type(tensor),intent(inout) :: R1track(1)
-  type(tensor),pointer :: b1_prev(:)
   real(realk),pointer :: R1CIS(:,:),R1CCcurrent(:,:)
   integer :: nexcCIS,nb,nm,iCC,iCIS,no,nv,nprev
-  integer :: job,i,idx,j,M
+  integer :: i,j,M
   real(realk),pointer :: S(:,:),C(:,:)
-  real(realk) :: exc,tmp,overlap,excCC(1),check
+  real(realk) :: exc,tmp,overlap,excCC(1)
   logical :: bg,local
-  type(tensor) :: Co,Cv
-  logical, pointer :: incl(:)
-  real(realk), pointer :: Sinv(:,:)
   
   ! Dimensions
   nb = mol%nbasis
@@ -1856,14 +1791,10 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
   ! Initialize and zero new tracking vector
   bg = .false. !FIXME: reactivate bg buffer if needed 
   local = set_default_local_argument()
-  call tensor_minit(R1track(1),[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='R1track')
-  call tensor_zero(R1track(1))
 
   ! Get current CC excitation vector 
   call mem_alloc(R1CCcurrent,nv,no)
-  ! Job=3 --> read cc_rsp_eigenvecs_ao.restart (current CC vector)
-  job=3
-  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCC,job,R1CCcurrent,exc)
+  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCC,DECinfo%ccmodel,R1CCcurrent,exc)
 
 
   ! Get CIS coefficients and new tracking vector
@@ -1872,9 +1803,8 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
 
   call mem_alloc(R1CIS,nv,no)
   do iCIS=1,nexcCIS ! Loop over CIS states
-     ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart (CIS vector for state "iCIS")
-     job = 1
-     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCIS,job,R1CIS,exc)
+     ! read CIS vector for state "iCIS"
+     call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iCIS,MODEL_CCS,R1CIS,exc)
      tmp = 0.0_realk
      do j=1,no
         do i=1,nv
@@ -1882,15 +1812,6 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
         end do
      end do
      lofex_data%coeff(iCIS,iCC) = tmp
-     ! New tracking vector:
-     ! R1track = sum_{iCIS} R1CIS(iCIS)   ! sum over all CIS states 
-     idx=0
-     do j=1,no
-        do i=1,nv
-           idx=idx+1
-           R1track(1)%p%p(idx) = R1track(1)%p%p(idx) + tmp*R1CIS(i,j)
-        end do
-     end do
   end do
 
 
@@ -1901,345 +1822,12 @@ subroutine get_CIS_coeff_for_CC_vector(mylsitem,mol,lofex_data,R1track)
      overlap = overlap + lofex_data%coeff(iCIS,iCC)**2
   end do
   write(DECinfo%output,'(1X,a,F20.10)') 'CIS states overlap ', overlap
-  check = 0.9_realk
-  if(overlap < check) then
-     write(DECinfo%output,*) 'LOFEX: Overlap with CIS states is too small!', overlap
-     write(DECinfo%output,*) 'LOFEX: Please increase the number of CIS states!'
-     call lsquit('LOFEX: Overlap with CIS states is too small!',-1)
-  end if
-
-
-  ! Project out previously determined roots from new tracking vector and normalize
-  call project_out_previous_states_full(iCC,nb,no,nv,S,C,R1track(1))
   call mem_dealloc(S)
   call mem_dealloc(R1CCcurrent)
   call mem_dealloc(R1CIS)
-
-  
-  ! Save R1track to file in the AO basis (cc_rsp_eigenvecs_ao.restart)
-  ! ******************************************************************
-  ! Co and Cv in tensor format
-  call tensor_minit(Co,[nb,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='Co')
-  call tensor_convert(C(:,1:no),Co)
-  call tensor_minit(Cv,[nb,nv],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='Cv')
-  call tensor_convert(C(:,no+1:nb),Cv)
-
-  ! Save to file
-  M=1
-  excCC(1) = lofex_data%excit(iCC)
-  call lofex_write_cc_vector_ao(R1track,M,DECinfo%ccmodel,excCC, nb,Co,Cv,StateIdx=iCC)
   call mem_dealloc(C)
-  call tensor_free(Co)
-  call tensor_free(Cv)
-
 
 end subroutine get_CIS_coeff_for_CC_vector
-
-
-   !> \brief:  Write singles excitation vectors to disk
-   !> \author: Pablo Baudin
-   !> \date:   Mar. 2016
-subroutine lofex_write_cc_vector_ao(b1,M,ccmodel,eival,nb,Co,Cv,frag,mol,lofex_data,StateIdx)
-
-  implicit none
-
-  !> Number of converged vector and ccmodel
-  integer,intent(in) :: M, ccmodel
-  !> Singles components of start vectors
-  type(tensor),intent(inout) :: b1(M)
-  !> Eigenvalues for start vectors
-  real(realk),intent(inout) :: eival(M)
-  !> Number of basis function
-  integer,intent(in) :: nb
-  !> transformation matrices from pseudo-canonical space to AO
-  type(tensor),intent(in) :: Co, Cv
-  !> DEC/LoFEx fragment
-  type(decfrag), intent(in), optional :: frag
-  !> Full molecule info
-  type(fullmolecule), intent(in), optional :: mol
-  !> lofex info
-  type(lofex_item), intent(in), optional :: lofex_data
-  !> b1 only contains one state with full dimensions corresponding to this state index
-  integer, intent(in),optional :: StateIdx
-
-  real(realk), pointer :: vector(:,:), tmp(:,:)
-  integer :: funit, ivec, nv, no, nbf, i1, i2, fulli1, fulli2
-  character(40) :: filename
-
-
-  funit = -1
-  ! The CCS file needs to have a different name not to be overwritten
-  ! in the first lofex iteration as it is needed to generate the 
-  ! orbital space (NTLMO) and starting vector for each new state.
-  if ((ccmodel==MODEL_CCS).and.(DECinfo%full_molecular_cc)) then
-     filename = "ccs_rsp_eigenvecs_ao.restart"
-  else if ((DECinfo%lofex%nto_cc2) .and. (DECinfo%full_molecular_cc)) then
-     filename = "ccs_rsp_eigenvecs_ao.restart"
-  else
-     filename = "cc_rsp_eigenvecs_ao.restart"
-  end if
-  call lsopen(funit,filename,'unknown','unformatted')
-  rewind(funit)
-
-  nv = tensor_get_dims_idx(b1(1),1)
-  no = tensor_get_dims_idx(b1(1),2)
-
-  ! Write information to file
-  OneState: if(present(StateIdx)) then
-     ! Write one state with index "StateIdx" to file
-     write(funit) int(1,kind=long) ! number of vectors written
-     write(funit) int(StateIdx,kind=long) ! state correponding to vector
-     write(funit) eival(1) ! excitation energy corresponding to vector
-     write(funit) int(nb,kind=long) ! first dimension of vector
-     write(funit) int(nb,kind=long) ! second dimension of vector
-     call mem_alloc(vector,nb,nb)
-     call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(1)%p%p,vector)
-     write(funit) vector ! vector itself
-     call mem_dealloc(vector) 
-
-  else
-     ! StateIdx not present, distiguish between LoFEx and full
-
-     if (DECinfo%do_lofex) then
-        if (.not.present(frag)) call lsquit("cc_write_singles_vector: &
-             &inconsistent input with LoFEx 1",DECinfo%output)
-        if (.not.present(mol)) call lsquit("cc_write_singles_vector: &
-             &inconsistent input with LoFEx 2",DECinfo%output)
-        if (.not.present(lofex_data)) call lsquit("cc_write_singles_vector: &
-             &inconsistent input with LoFEx 3",DECinfo%output)
-
-        nbf = mol%nbasis
-
-        ! write only first vector
-        write(funit) int(1,kind=long) ! number of vectors written
-        write(funit) int(lofex_data%iexc,kind=long) ! state correponsding to vector
-        write(funit) eival(1) ! excitation energy corresponding to vector
-        write(funit) int(nbf,kind=long) ! first dimension of vector
-        write(funit) int(nbf,kind=long) ! second dimension of vector
-
-        ! allocate vector in frag dim and transform to AO basis
-        call mem_alloc(vector,nb,nb) 
-        call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(1)%p%p,vector)
-        ! vector written to disk needs to have full dimenssions
-        call mem_alloc(tmp,nbf,nbf) 
-        tmp = 0.0_realk
-
-        ! loop over reduced dim
-        do i2=1,nb
-           fulli2 = frag%basis_idx(i2)
-           do i1=1,nb
-              fulli1 = frag%basis_idx(i1)
-              ! Set quantity in full vector
-              tmp(fulli1,fulli2) = vector(i1,i2)
-           end do
-        end do
-
-        write(funit) tmp ! write vector to disk
-        call mem_dealloc(tmp) 
-        call mem_dealloc(vector) 
-
-     else
-        call mem_alloc(vector,nb,nb)
-
-        ! write all vectors
-        write(funit) int(M,kind=long) ! number of vectors written
-
-        do ivec=1,M
-           write(funit) int(ivec,kind=long) ! state correponding to vector
-           write(funit) eival(ivec) ! excitation energy corresponding to vector
-           write(funit) int(nb,kind=long) ! first dimension of vector
-           write(funit) int(nb,kind=long) ! second dimension of vector
-
-           call dec_diff_basis_transform2(nb,nv,no,Cv%p%p,Co%p%p,b1(ivec)%p%p,vector)
-           write(funit) vector ! vector itself
-        end do
-        call mem_dealloc(vector) 
-
-     end if
-
-  end if OneState
-
-  call lsclose(funit,'KEEP')
-
-end subroutine lofex_write_cc_vector_ao
-
-
-   subroutine lofex_build_inv_overlap_matrix(n,incl,B,Sinv)
-
-      implicit none
-
-      !> number of vectors in B
-      integer, intent(in) :: n
-      !> which vector to consider
-      logical, pointer, intent(inout) :: incl(:)
-      !> set of previous vectors
-      type(tensor), intent(in) :: B(:)
-      !> Invert of overlap matrix of previous roots
-      real(realk), pointer, intent(inout) :: Sinv(:,:)
-
-      real(realk), pointer :: S(:,:)
-      integer :: i,j, ii,jj,Neff
-
-      if (n<1) return
-
-      ! find vectors with significant contribution in current space
-      call mem_alloc(incl,n)
-      incl = .false.
-      Neff = 0
-      do i=1,n
-         if (tensor_norm(B(i))>DECinfo%lofex%proj_thres) then 
-            incl(i) = .true.
-            Neff = Neff + 1
-         end if
-      end do
-
-      call  mem_alloc(S,Neff,Neff)
-      S = 0.0e0_realk
-
-      ! get overlap matrix
-      jj = 0
-      do j=1,n
-         if (.not.incl(j)) cycle
-         jj = jj + 1
-
-         ii = 0
-         do i=1,n
-            if (.not.incl(i)) cycle
-            ii = ii + 1
-
-            S(ii,jj) = tensor_ddot(B(i),B(j))
-
-         end do
-      end do
-
-      ! invert matrix
-      call  mem_alloc(Sinv,Neff,Neff)
-      Sinv = 0.0_realk
-      if (Neff>0) call invert_matrix(S,Sinv,Neff)
-      call mem_dealloc(S)
-
-   end subroutine lofex_build_inv_overlap_matrix
-
-
-   !> \brief:  Project out n vectors B(i) from a given vector V
-   !        
-   !           V := V - sum_ij B(i) S_ij^-1 B(j)^T V
-   !           S_ij = B(i)^T B(j)  ! denoted div
-   !           B(j)^T V            ! denoted coef
-   !
-   !> \author: Pablo Baudin
-   !> \date:   Apr. 2016
-   subroutine lofex_project_out_previous_roots(n,incl,B,Sinv,V)
-
-      implicit none
-
-      !> number of vectors in B
-      integer, intent(in) :: n
-      !> which vector to consider
-      logical, intent(in) :: incl(n)
-      !> set of vectors to project out
-      type(tensor), intent(in) :: B(n)
-      !> Invert of overlap matrix of previous roots
-      real(realk), intent(in) :: Sinv(:,:)
-      !> vector to be orthogonalized
-      type(tensor), intent(inout) :: V
-
-      real(realk) :: div, coef, factor
-      integer :: i,j, ii, jj
-
-      jj = 0
-      do j=1,n
-         if (.not.incl(j)) cycle
-         jj = jj + 1
-         coef = tensor_ddot(B(j),V)
-
-         ii = 0
-         do i=1,n
-            if (.not.incl(i)) cycle
-            ii = ii + 1
-
-            ! the previous vector are not usually orthonormal in the
-            ! current space, so we use the inverse of the overlap matrix 
-            factor = -coef*Sinv(ii,jj)
-            call tensor_add(V, factor, B(i))
-         end do
-      end do
-
-   end subroutine lofex_project_out_previous_roots
-
-
-
-! Project out previously determined states from input singles vector AND normalize
-! input singles vector after that. All quantities are in the full basis.
-! If iexc=1, we just normalize since there is no previous roots to project out.
-! Kasper Kristensen
-! January 2017
-subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
-  implicit none
-  !> Index for transition corresponding R1track output vector
-  integer,intent(in) :: iexc
-  !> Number of basis functions, occupied MOs, virtual MOs (no is #valence orbitals for frozen core)
-  integer,intent(in) :: nb,no,nv
-  !> Overlap matrix in AO basis
-  real(realk),intent(in) :: S(nb,nb)
-  !> MO coefficients in MO basis
-  real(realk),intent(in) :: C(nb,no+nv)
-  !> Vector for which we want to project out previous roots
-  type(tensor),intent(inout) :: R1track
-  type(tensor),pointer :: b1_prev(:)
-  integer :: nprev,i,nm
-  logical :: bg,local
-  logical, pointer :: incl(:)
-  real(realk), pointer :: Sinv(:,:)
-  
-  ! Initialize stuff
-  bg = .false. !FIXME: reactivate bg buffer if needed 
-  local = set_default_local_argument()
-  nm = no+nv
-
-  ! Project out previously determined roots from new tracking vector
-  ! (this will probably change things very little since the CC vector
-  !  is already orthogonal to the previously determined states within the XOS
-  ! So it should also be orthogonal in the full space - but we do it here to make sure
-  ! that the new tracking vector is exactly orthogonal to the precious roots.
-  if(iexc>1) then
-     ! Number of previously determined roots (current state index minus 1)
-     nprev = iexc - 1
-     call mem_alloc(b1_prev,nprev)
-     do i=1,nprev
-        call tensor_minit(b1_prev(i),[nv,no],local=local,&
-             & Ttype=TT_DenseReplicatedTensor,bg=bg,label='b1_prev')
-     end do
-     ! Get previous roots in canonical MO basis by reading from file
-     call lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
-
-     ! Build inverse overlap matrix for previous solutions
-     ! (it is in principle the unit matrix but there can be a little noise
-     !  because we fit the MOs so we do it to be sure the projection is clean)
-     call lofex_build_inv_overlap_matrix(nprev,incl,b1_prev,Sinv)
-
-     ! Sanity check - all CC vectors should be included in the full space
-     if(.not. all(incl)) then
-        print *, 'incl ', incl
-        call lsquit('project_out_previous_states_full: Not all CC states are included.',-1)
-     end if
-
-     ! Project out previous vectors from R1track
-     call lofex_project_out_previous_roots(nprev,incl,b1_prev,Sinv,R1track)
-
-     do i=1,nprev
-        call tensor_free(b1_prev(i))
-     end do
-     call mem_dealloc(b1_prev)
-     call mem_dealloc(Sinv)
-     call mem_dealloc(incl)
-  end if
-
-
-  ! Normalize new tracking vector
-  call normalize_matrix_real(nv,no,R1track%p%p)
-
-end subroutine project_out_previous_states_full
 
 
 
@@ -2282,9 +1870,11 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   integer :: i,j,a, noCCS,nvCCS,idx,nmCCS,nolmo,dummy,nOPAO
   real(realk) :: thres,thesum
   real(realk),pointer:: CmCCS(:,:),Shalf(:,:),Clmo(:,:),f_tmp(:,:),CvSUB(:,:),CPAO(:,:),tmp(:,:)
-  logical,pointer :: CCS_AE(:),orbital_extents(:,:),PAO_list(:)
+  logical,pointer :: CCS_AE(:),orbital_extents(:,:),PAO_list(:),include_atom(:)
   type(matrix) :: tmp_mat
   logical :: include_orb
+  integer,pointer :: atom_size(:),AO_to_atom(:)
+  integer :: natoms,r,itype,icharge,atom_start
 
   if(no >= nv) then
      write(DECinfo%output,*) 'WARNING - more occupied than virtual orbitals'
@@ -2362,7 +1952,11 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
   call lofex_orbital_extents(nmCCS,nb,Shalf,CmCCS,orbital_extents)
   call mem_dealloc(CmCCS)
 
-  ! Union of orbital extents --> CCS atomic extent
+
+  ! CCS atomic extent --> union of atoms with AOs in CCS-NTO orbital extent
+  ! -----------------------------------------------------------------------
+
+  ! Find list of AOs in CCS-NTO orbital extent
   call mem_alloc(CCS_AE,nb)
   CCS_AE=.false.
   do i=1,nmCCS
@@ -2373,6 +1967,59 @@ subroutine generate_ccs_lmo_space_for_cisdp_ntos(no,nv,nb,eivalo,eivalv,S,fock,&
      end do
   end do
   call mem_dealloc(orbital_extents)
+
+  ! Number of atoms
+  natoms = get_num_atoms(lsit)
+
+  ! atom_size = number of AOs associated with each atom
+  call mem_alloc(atom_size,natoms)
+  r = lsit%input%basis%binfo(RegBasParam)%labelindex
+  do i=1,natoms
+     if(r == 0) then
+        icharge = int(lsit%input%molecule%atom(i)%charge)
+        itype = lsit%input%basis%binfo(RegBasParam)%chargeindex(icharge)
+     else
+        itype = lsit%input%molecule%atom(i)%idtype(1)
+     end if     
+     atom_size(i) = lsit%input%basis%binfo(RegBasParam)%atomtype(itype)%TotNOrb
+  end do
+
+
+  ! For each AO, what is the corresponding atom
+  call mem_alloc(AO_to_atom,nb)
+  idx=0
+  do i=1,natoms
+     do j=1,atom_size(i)
+        idx = idx+1
+        AO_to_atom(idx) = i
+     end do
+  end do
+
+  ! include_atom --> List of atoms associated with CCS-NTO orbital extent
+  call mem_alloc(include_atom,natoms)
+  include_atom=.false.
+  do j=1,nb
+     if(CCS_AE(j)) then  ! AO "j" included in CCS-NTO orbital extent
+        idx = AO_to_atom(j)  ! atom index corresponding to AO "j"
+        include_atom(idx) = .true.  ! include atom corresponding to AO "j"
+     end if
+  end do
+
+  ! Add all basis functions assigned to atoms in the CCS-NTO orbital extent
+  atom_start=1
+  do i=1,natoms
+     if(include_atom(i)) then
+        do j=atom_start,atom_start+atom_size(i)-1
+           CCS_AE(j)=.true.
+        end do
+     end if
+     atom_start = atom_start + atom_size(i)
+  end do
+
+
+  call mem_dealloc(include_atom)
+  call mem_dealloc(atom_size)
+  call mem_dealloc(AO_to_atom)
   write(DECinfo%output,'(1X,a,2i8)') 'Total number of AOs / CCS atomic extent', nb,count(CCS_AE)
 
 
@@ -2597,9 +2244,6 @@ end if IncludeOPAOs
 end subroutine generate_ccs_lmo_space_for_cisdp_ntos
 
 
-
-
-
 ! Define orbital extents for general set of MOs using the standard DEC style 
 ! (see appendix in The Journal of Chemical Physics 144, 164116 (2016))
 ! Kasper Kristensen
@@ -2653,7 +2297,6 @@ subroutine lofex_orbital_extents(nm,nb,Shalf,Cm,orbital_extents)
   call mem_dealloc(Lowdin)
 
 end subroutine lofex_orbital_extents
-
 
 
 ! Generate virtual orbitals spanning the part of the virtual space with
@@ -2758,8 +2401,6 @@ subroutine generate_CCS_PAOs(no,nv,nb,nvCCS,S,CvCCS,CPAO)
 end subroutine generate_CCS_PAOs
 
 
-
-
 ! For subset of PAOs, remove redundancies and make them orthonormal
 ! Kasper Kristensen
 ! February 2017
@@ -2855,6 +2496,53 @@ subroutine PAO_subset_nonredudant_orthonormal(nb,S,PAO_list,nOPAO,CPAO)
 end subroutine PAO_subset_nonredudant_orthonormal
 
 
+!> purpose: Transform from the AO contravariant basis to the MO basis
+!           X_mo = C^T S X_ao S C
+!> author:  Pablo Baudin
+!> date:    Jul. 2016
+subroutine contravariant_transfo(nm,nb,S,C,X_ao,X_mo)
+   implicit none
+   integer, intent(in) :: nm, nb
+   real(realk), intent(in) :: S(nb,nb), X_ao(nb,nb), C(nb,nm)
+   real(realk), intent(inout) :: X_mo(nm,nm)  !output
+   real(realk), pointer :: X(:,:), SC(:,:)
+
+   call mem_alloc(X,nb,nm)
+   call mem_alloc(SC,nb,nm)
+
+   call dec_simple_dgemm(nb,nb,nm,S,C,SC,'n','n')
+   call dec_simple_dgemm(nb,nb,nm,X_ao,SC,X,'n','n')
+   call dec_simple_dgemm(nm,nb,nm,SC,X,X_mo,'t','n')
+
+   call mem_dealloc(X)
+   call mem_dealloc(SC)
+
+end subroutine contravariant_transfo
+
+
+!> \brief Send relevant information to slaves for LoFEx calculations
+!> \author Kasper Kristensen
+!> \date May 2016
+subroutine lofex_driver_mpi()
+   implicit none
+   integer(kind=ls_mpik)  :: master
+   master = 0
+#ifdef VAR_MPI
+
+   if(infpar%mynum==master) then ! wake up slaves
+      call ls_mpibcast(LOFEXDRIVER,master,MPI_COMM_LSDALTON)
+   end if
+
+   ! Send DEC input information to slaves
+   ! ------------------------------------
+   ! Just in case, initialize to default values first
+   if(infpar%mynum/=master) then 
+      call dec_set_default_config(0)
+   end if
+   call mpibcast_dec_settings(DECinfo,MPI_COMM_LSDALTON)
+
+#endif
+end subroutine lofex_driver_mpi
 
 
 end module lofex_tools

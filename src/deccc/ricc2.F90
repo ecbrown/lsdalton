@@ -70,7 +70,6 @@ module ricc2_module
    public :: dec_get_ricc2_doubles
    public :: ricc2_normalize_excitation_vectors
    public :: ricc2_nto, riCISDp_nto_from_file
-   public :: riCISDp_nto_onestate_wrapper
    public :: get_ricc2_nafs
    public :: get_RHS_cpsd3_singles_amplitudes
 
@@ -2443,12 +2442,10 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   !> General configuration settings 
   type(configItem), intent(inout) :: config
 
-  integer :: no,nv,nel,nm,nb,nc,notot,job,funit,nrow,ncol,i
-  type(tensor) :: R1
-  real(realk),pointer :: S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:)
+  integer :: no,nv,nel,nm,nb,nc,notot,funit,nrow,ncol,i
+  real(realk),pointer :: S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:), r1(:,:)
   real(realk) :: exc
-  logical :: local,bg
-  logical :: file_exists
+  logical :: local,bg, file_exists, mixed_space
   character(len=40) :: filename
 
   ! CC2-NTOs already generated 
@@ -2457,7 +2454,8 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   ! Check if file already exists for the requested transition
   ! *********************************************************
   funit = -1
-  write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
+  call lofex_get_orbitals_filename(iexc,filename,mixed_space)
+  if (mixed_space) call lsquit("riCISDp_nto_from_file: something is wrong",DECinfo%output)
   inquire(file=filename,exist=file_exists)
   if(file_exists .and. DECinfo%DECrestart) then
      write(DECinfo%output,'(1X,a,i8,a)') 'CIS(D)-NTO', iexc, &
@@ -2523,10 +2521,8 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
 
   ! Read CCS excitation vector and exc. energy for transition of interest
   ! *********************************************************************
-  ! Job=1 --> read ccs_rsp_eigenvecs_ao.restart
-  job = 1
-  call tensor_minit(R1,[nv,no],local=local,Ttype=TT_DenseReplicatedTensor,bg=bg,label='r1_iexc')
-  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iexc,job,R1%p%p,exc)
+  call mem_alloc(r1,nv,no)
+  call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iexc,MODEL_CCS,R1,exc)
   ! Project out previously determined CC singles vector from CCS vector
   call project_out_previous_states_full(iexc,nb,no,nv,S,C,R1)
   call mem_dealloc(S)
@@ -2535,7 +2531,7 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   ! Calculate NTO for transition of interest and save to file
   call riCISDp_nto_onestate(nb,no,nv,iexc,R1,exc,fock,Co,Cv,mylsitem,config)
 
-  call tensor_free(R1)
+  call mem_dealloc(R1)
   call mem_dealloc(fock)
   call mem_dealloc(Co)
   call mem_dealloc(Cv)
@@ -2543,70 +2539,12 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
 end subroutine riCISDp_nto_from_file
 
 
-!> Wrapper for riCISDp_nto_onestate.
-!> January 2017
-!> Kasper Kristensen
-subroutine riCISDp_nto_onestate_wrapper(mol,mylsitem,config,ix,R1,exc)
-  implicit none
-  !> Full molecule info
-  type(fullmolecule), intent(inout) :: mol
-  !> LSitem
-  type(lsitem), intent(inout) :: mylsitem
-  !> General configuration settings 
-  type(configItem), intent(inout) :: config
-  !> Index of state of interest
-  integer,intent(in) :: ix
-  !> right singles excitation vector for state of interest
-  type(tensor), intent(inout) :: R1
-  !> right excitation energy for state of interest
-  real(realk), intent(in) :: exc
-  integer :: nb,nv,nc,no,nm,i
-  real(realk),pointer :: Co(:,:),Cv(:,:),C(:,:)
-
-  ! Init dimenions
-  nb = mol%nbasis
-  nv = mol%nvirt
-  nc = mol%ncore
-  if(DECinfo%frozencore) then    
-     ! Occupied --> only valence
-     no = mol%nval
-  else
-     ! All occupied
-     no = mol%nocc
-  end if
-  nm = no + nv  ! molecular orbitals
-
-  ! Read canonical MO coefficients
-  call mem_alloc(C,nb,nm)
-  call get_canonical_orbitals_from_file_real(nc,no,nv,nb,C)
-
-  ! Canonical MOs partioned into occupied (only valence for frozen core) and virtual orbitals
-  call mem_alloc(Co,nb,no)
-  call mem_alloc(Cv,nb,nv)
-  do i=1,no
-     Co(:,i) = C(:,i)
-  end do
-  do i=1,nv
-     Cv(:,i) = C(:,no+i)
-  end do
-  call mem_dealloc(C)
-
-  ! Calculate new NTOs and store them to file 
-  call riCISDp_nto_onestate(nb,no,nv,ix,R1,exc,mol%fock%p%p,Co,Cv,mylsitem,config)
-
-  call mem_dealloc(Co)
-  call mem_dealloc(Cv)
-
-end subroutine riCISDp_nto_onestate_wrapper
-
-
-
 !> Calculate CIS(D') natural transition orbitals for CIS state "ix". 
 !> This procedure uses density matrices with
 !> CIS information, but also some CC2-like terms.
 !> November 2016
 !> Kasper Kristensen
-subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
+subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,config)
 
   implicit none
 
@@ -2614,8 +2552,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   integer, intent(in) :: nb, no, nv
   !> Index of state of interest
   integer,intent(in) :: ix
-  !> right singles excitation vector for state of interest
-  type(tensor), intent(inout) :: r1
+  !> right singles excitation vector for state of interest (in canonical basis)
+  real(realk), intent(inout) :: r1can(nv,no)
   !> right excitation energy for state of interest
   real(realk), intent(in) :: exc
   !> ao fock matrix
@@ -2631,15 +2569,15 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   real(realk), pointer :: LoCAN(:,:), LvCAN(:,:),CoCCS(:,:),CvCCS(:,:)
   real(realk), pointer :: LoCCSr(:,:), LvCCSr(:,:)
   real(realk), pointer :: eoccCAN(:), evirCAN(:),eoccCCSr(:), evirCCSr(:),foo_tmp(:,:),fvv_tmp(:,:)
-  real(realk), pointer :: r1tmp(:),Uo(:,:),Uv(:,:),tmpMO(:,:),tmpAO(:,:)
-  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCSr(:,:),R1can(:,:)
+  real(realk), pointer :: Uo(:,:),Uv(:,:),tmpMO(:,:),tmpAO(:,:)
+  real(realk), pointer :: denso(:,:), densv(:,:),eivalo(:),eivalv(:), R1CCSr(:,:)
   real(realk), pointer :: LfCr(:,:,:), CfLr(:,:,:), CfCr(:,:,:), &
        & LrCf(:,:,:), CrLf(:,:,:), CrCf(:,:,:),CmCCSr(:,:),S(:,:)
   real(realk),pointer :: w1(:),w2(:)
   integer :: output,aa,ii,nx,nmRED,bd,bdim,nbat,job,bsta
-  integer(kind=long) :: wdim
-  integer :: pos1, i,j,a,noRED,nvRED,ibat,abat
-  real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale
+  integer(kind=long) :: w1size,w2size
+  integer :: i,j,a,noRED,nvRED,ibat,abat
+  real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale,mem
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
@@ -2648,31 +2586,18 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   output = DECinfo%output
   call mem_alloc(denso,no,no)
   call mem_alloc(densv,nv,nv)
-  call mem_alloc(R1CAN,nv,no)
-
 
   ! Excitation energy
   omega = exc
-
-  ! CCS singles vector (currently in canonical basis)
-  r1tmp => r1%p%p
-  ! Make copy of R1 
-  pos1=0
-  do i=1,no
-     do a=1,nv
-        pos1=pos1+1
-        R1CAN(a,i) = r1tmp(pos1)
-     end do
-  end do
 
 
   ! Get CCS density matrices in canonical basis
   ! -------------------------------------------
 
   ! CCS virtual density matrix in canonical basis
-  call dec_simple_dgemm(nv,no,nv,R1tmp,R1CAN,densv,'n','t')
+  call dec_simple_dgemm(nv,no,nv,R1can,R1CAN,densv,'n','t')
   ! CCS occupied density matrix in canonical basis
-  call dec_simple_dgemm(no,nv,no,R1tmp,R1CAN,denso,'t','n')
+  call dec_simple_dgemm(no,nv,no,R1can,R1CAN,denso,'t','n')
 
   if(DECinfo%InclFullMolecule) then
      ! Just store CIS-NTOs to file - we are using all orbitals anyways 
@@ -2680,10 +2605,18 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)     
      call mem_dealloc(denso)
      call mem_dealloc(densv)
-     call mem_dealloc(R1CAN)
-     nullify(R1tmp)
      return
   end if
+
+  ! Get eigenvalues and eigenvectors of CCS density matrices
+  call mem_alloc(Uo,no,no)
+  call mem_alloc(eivalo,no)
+  call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
+
+  call mem_alloc(Uv,nv,nv)
+  call mem_alloc(eivalv,nv)
+  call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
+
 
   ! Calculate R1-transformed transformation matrices in canonical basis
   ! Lv[alpha;a] <= - Co[alpha;i] R1[a;i]^T 
@@ -2691,15 +2624,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   call mem_alloc(LoCAN,nb,no,"ricc2 LoCAN")
   call mem_alloc(LvCAN,nb,nv,"ricc2 LvCAN")
   call get_b1_transformation_matrices_right(nb,no,nv,R1CAN,CoCAN,CvCAN,LvCAN,LoCAN)
-  call mem_dealloc(R1CAN)
-
-  ! Get eigenvalues and eigenvectors of CCS density matrices
-  call mem_alloc(Uo,no,no)
-  call mem_alloc(eivalo,no)
-  call solve_eigenvalue_problem_unitoverlap(no,denso,eivalo,Uo)
-  call mem_alloc(Uv,nv,nv)
-  call mem_alloc(eivalv,nv)
-  call solve_eigenvalue_problem_unitoverlap(nv,densv,eivalv,Uv)
 
 
   ! Scale density matrix eigenvalues so they add up to one 
@@ -2771,10 +2695,9 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! Transforming to CCS/LMO basis
   ! -----------------------------
 
-  ! Transform R1 vector from canonical to CCS/LMO basis
+  ! Transform R1 vector from canonical to AO basis
   call mem_alloc(tmpAO,nb,nb)
-  call dec_diff_basis_transform2(nb,nv,no,CvCAN,CoCAN,R1tmp,tmpAO)
-  nullify(R1tmp)
+  call dec_diff_basis_transform2(nb,nv,no,CvCAN,CoCAN,R1can,tmpAO)
 
   ! Collect MOs in one matrix
   nmRED = noRED + nvRED
@@ -2892,8 +2815,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   bsta = 1  ! starting index in full space
   job=8 ! Calculate excitation vector and store in w1
 
-  wdim=int(nvRED,kind=long)*int(nvRED,kind=long)*int(no,kind=long)*int(bdim,kind=long)
-  call mem_alloc(w1,wdim)
+  call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,6)
+  call mem_alloc(w1,w1size)
   nullify(w2)  ! dummy input
 
 
@@ -2938,10 +2861,11 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   bsta = 1  ! starting index in full space
   job=8 ! Calculate excitation vector and store in w1
 
-  ! Dimension of working array
-  wdim=int(noRED,kind=long)*int(noRED,kind=long)*int(nv,kind=long)*int(bdim,kind=long)
-  call mem_alloc(w1,wdim)
-  call mem_alloc(w2,wdim)
+  ! Dimension of working arrays
+  call get_ricc2_mem(nx,noRED,nv,nb,bdim,w1size,w2size,mem,7)
+  call mem_alloc(w1,w1size)
+  call mem_alloc(w2,w2size)
+
 
   a_batch: do abat=1,nbat  ! Batch over virtual index
 
@@ -2961,7 +2885,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
      bsta = bsta + bd ! starting batch index for next step
 
   end do a_batch
-
   call mem_dealloc(w1)
   call mem_dealloc(w2)
   call mem_dealloc(LfCr)
@@ -2976,7 +2899,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1,exc,fock,CoCAN,CvCAN,lsit,config)
   ! get and store NTOs to disk
   ! --------------------------
   call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)
-
 
 
   ! free everything
@@ -3145,6 +3067,7 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
    real(realk), pointer :: To(:,:), Tv(:,:)
    real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
+   logical :: mixed_space
    character(40) :: filename
    integer :: funit, i
    real(realk) :: scale
@@ -3191,11 +3114,8 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
 
    ! store on disk
    funit = -1
-   if(DECinfo%lofex%nto_CISDp) then
-      write(filename,'(a,i3.3)') "lofex_cisd_nto.",iexc
-   else
-      write(filename,'(a,i3.3)') "lofex_cc2_nto.",iexc
-   end if
+   call lofex_get_orbitals_filename(iexc,filename,mixed_space)
+   if (mixed_space) call lsquit("get_and_store_cc_ntos: something is wrong",DECinfo%output)
    call lsopen(funit,filename,'replace','unformatted')
 
    write(funit) int(no,kind=long)
