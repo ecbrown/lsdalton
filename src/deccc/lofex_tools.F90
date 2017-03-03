@@ -941,7 +941,10 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    write(funit,*)
    write(funit,*)
    write(funit,'(6x,a)')   '******************************************************************************'
-   if (nto_ccs) then
+
+   if (DECinfo%lofex%nto_cc2) then
+      write(funit,'(6x,a)')   '*                    RICC2 full excitation energies                          *'
+   elseif (nto_ccs) then
       write(funit,'(6x,a)')   '*                           CCS excitation energies                          *'
    else
       write(funit,'(6x,a)')   '*                           TDHF excitation energies                         *'

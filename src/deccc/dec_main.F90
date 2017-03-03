@@ -744,7 +744,11 @@ contains
         do_ccs = .false.
         ! CCS vectors need to be on disk
         do iexc=1,DECinfo%ccresp%nexcitCCS
-           filename = get_cc_excit_vector_filename(iexc,MODEL_CCS)
+           if (DECinfo%lofex%nto_cc2) then
+              filename = get_cc_excit_vector_filename(iexc,MODEL_RICC2)
+           else
+              filename = get_cc_excit_vector_filename(iexc,MODEL_CCS)
+           end if
            inquire(file=filename,exist=exists)
            if (.not.exists) do_ccs = .true.
            exit
