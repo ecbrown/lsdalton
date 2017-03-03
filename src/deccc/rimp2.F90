@@ -47,7 +47,7 @@ use dec_fragment_utils
 use array2_simple_operations
 use array4_simple_operations
 use ri_util_module
-use iso_c_binding, only: c_ptr
+use iso_c_binding, only: c_ptr, c_size_t
 #ifdef VAR_OPENACC
 use openacc
 #endif
@@ -1540,7 +1540,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       useGPU1 = useGPU
 #ifdef VAR_OPENACC
       !GPU memory requirements in bytes (Calpha2,Calpha3,Calpha)
-      MemGPUreq = (2*nsize+NBA*nvirt*nocc)*8.0E0_realk
+      MemGPUreq = (2*nsize+NBA*nvirt*nocc+noccOut*noccOut*nvirt*nvirt)*8.0E0_realk
       IF(MemGPUreq.GT.total_gpu)THEN
          UseGPU1 = .FALSE.
          WRITE(DECInfo%output,*)'Deactivate GPU for goccEOS'
@@ -1655,7 +1655,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                 nsize4 = nba*nvirtOut*nocctot
                 MemGPUreq = (nsize+nsize2+nsize4+NBA*nvirt*nocc)*8.0E0_realk
              ELSE
-                MemGPUreq = (nsize+nsize2+NBA*nvirt*nocc)*8.0E0_realk
+                MemGPUreq = (nsize+nsize2+NBA*nvirt*nocc+nvirtOut*nocctot*nvirtOut*nocctot)*8.0E0_realk
              ENDIF
              IF(MemGPUreq.GT.total_gpu)THEN
                 UseGPU1 = .FALSE.
@@ -2182,15 +2182,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    ! Number of MPI tasks (Could change to nAuxBasis)
    MyFragment%ntasks = nAtomsAux
 #endif
-
-   IF(DECinfo%MemDebugPrint.OR.DECinfo%PL>2)then
-      WRITE(DECinfo%output,'(1X,A)')'MP2MEM: RIMP2_integrals_and_amplitudes_workhorse:'
-      WRITE(DECinfo%output,'(1X,A)')'MP2MEM: Memory Statistics at the end of the subroutine'
-      call stats_globalmem(DECinfo%output)
-#ifdef COMPILER_UNDERSTANDS_FORTRAN_2003
-      FLUSH(DECinfo%output)
-#endif
-   endif
 
    IF(ChangedDefault)THEN
       call set_default_AOs(oldAORegular,oldAOdfAux) !revert Changes
