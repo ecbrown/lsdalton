@@ -55,6 +55,7 @@ module decmpi_module
        & rpa_fock_communicate_data, &
        & mpi_dec_fullinfo_master_to_slaves_precursor,&
        & wake_slaves_for_simple_mo,&
+       & wake_slaves_for_simple_rimo,&
        & get_slaves_to_simple_par_mp2_res,&
        & get_slaves_ccsd_multipliers_parallel,&
        & check_job, &
@@ -2690,6 +2691,7 @@ contains
     call ls_mpi_buffer(DECitem%ccsolverskip,Master)
     call ls_mpi_buffer(DECitem%use_preconditioner_in_b,Master)
     call ls_mpi_buffer(DECitem%use_crop,Master)
+    call ls_mpi_buffer(DECitem%RICCSDINTEGRALS,Master)
 
     call ls_mpi_buffer(DECitem%F12,Master)
     call ls_mpi_buffer(DECitem%F12fragopt,Master)
@@ -2837,7 +2839,6 @@ contains
        call ls_mpi_buffer(DECitem%frag_job_nr,DECitem%only_n_frag_jobs,Master)
     endif
     call ls_mpi_buffer(DECitem%SELECTNPAIRFRAGMENTS,Master)
-    call ls_mpi_buffer(DECitem%UseIchor,Master)
     call ls_mpi_buffer(DECitem%IntegralThreshold,Master)
     call ls_mpi_buffer(DECitem%noaofock,Master)
     call ls_mpi_buffer(DECitem%THCNOPRUN,Master)
@@ -2990,11 +2991,12 @@ contains
 
   end subroutine mpi_dec_fullinfo_master_to_slaves_precursor
 
-  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,RI)
      implicit none
      type(tensor),intent(inout)   :: integral
      type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
      type(lsitem), intent(inout) :: mylsitem
+     logical,intent(in) :: RI
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
      integer :: addr3(infpar%lg_nodtot)
@@ -3005,7 +3007,11 @@ contains
 
      master = (infpar%lg_mynum == infpar%master)
 
-     if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     IF(RI)THEN
+        if(master) call ls_mpibcast(MO_RIINTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     ELSE
+        if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     ENDIF
 
      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
@@ -3048,6 +3054,65 @@ contains
 
   end subroutine wake_slaves_for_simple_mo
 
+  subroutine wake_slaves_for_simple_rimo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,MOSPEC)
+     implicit none
+     type(tensor),intent(inout)   :: integral
+     type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
+     type(lsitem), intent(inout) :: mylsitem
+     character, intent(inout)    :: MOSPEC(4)
+     integer :: addr1(infpar%lg_nodtot)
+     integer :: addr2(infpar%lg_nodtot)
+     integer :: addr3(infpar%lg_nodtot)
+     integer :: addr4(infpar%lg_nodtot)
+     integer :: addr5(infpar%lg_nodtot)
+     logical :: master
+     logical :: trafo1is(3), trafo2is(2), trafo3is 
+
+     master = (infpar%lg_mynum == infpar%master)
+
+     if(master) call ls_mpibcast(MO_RIINTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+
+     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+     call ls_mpi_buffer(MOSPEC,4,infpar%master)
+     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+
+     ! Identify whether there are identical trafo matrices
+     if(master)then
+        ! Check the identity of trafo 1 with all the others
+        trafo1is(1) = (tensor_identical(trafo1,trafo2))
+        trafo1is(2) = (tensor_identical(trafo1,trafo3))
+        trafo1is(3) = (tensor_identical(trafo1,trafo4))
+        ! Check the identity of trafo 2 with the remaining
+        trafo2is(1) = (tensor_identical(trafo2,trafo3))
+        trafo2is(2) = (tensor_identical(trafo2,trafo4))
+        ! Check the identity of trafo 3 with the remaining
+        trafo3is    = (tensor_identical(trafo3,trafo4))
+     endif
+
+     call tensor_buffer(trafo1is,3,root=infpar%master,comm=infpar%lg_comm)
+     call tensor_buffer(trafo2is,2)
+     call tensor_buffer(trafo3is)
+     call tensor_switch_access(trafo1)
+     if(.not. trafo1is(1))then
+        call tensor_switch_access(trafo2)
+     else
+        call tensor_identify(trafo2)
+     endif
+     if(.not. (trafo1is(2) .or. trafo2is(1)))then
+        call tensor_switch_access(trafo3)
+     else
+        call tensor_identify(trafo3)
+     endif
+     if(.not. (trafo1is(3) .or. trafo2is(2) .or. trafo3is) )then
+        call tensor_switch_access(trafo4)
+     else
+        call tensor_identify(trafo4)
+     endif
+     call tensor_switch_access(integral)
+     call tensor_buffer_finalize()
+
+  end subroutine wake_slaves_for_simple_rimo
 
   subroutine get_slaves_to_simple_par_mp2_res(omega2,t2,oof,vvf,iter)
      implicit none

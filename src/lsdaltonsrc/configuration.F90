@@ -515,6 +515,7 @@ DO
                config%skipscfloop =  .TRUE.
             CASE('.RESTART');    
                config%diag%CFG_restart =  .TRUE.
+               config%decomp%restart =  .TRUE.
             CASE('.CRASHCALC');    config%opt%crashcalc =  .TRUE.
             CASE('.TESTABSVAL');    config%decomp%debugAbsOverlap=.true.
             CASE('.PURIFYRESTARTDENSITY'); config%diag%CFG_purifyrestart =  .TRUE.
@@ -647,7 +648,7 @@ DO
       call config_rsp_input(config,lucmd,readword,WORD)
    END IF ResponseInput
 
-   ! Input for DEC calculation
+   ! Input for DEC (Divide-Expand-Consolidate) calculation
    DECInput: IF (WORD(1:5) == '**DEC') THEN
 #ifdef VAR_DEC
       READWORD=.TRUE.
@@ -1245,17 +1246,6 @@ subroutine PROFILE_INPUT(profinput,readword,word,lucmd,lupri)
         CASE ('.XC ENERGY'); PROFINPUT%XCENERGY = .TRUE.
         CASE ('.FOCK');  PROFINPUT%FOCK = .TRUE.
         CASE ('.NEGRAD'); PROFINPUT%NEGRAD = .TRUE.
-        CASE ('.ICHORDEC'); PROFINPUT%IchorDEC = .TRUE.
-        CASE ('.ICHOR'); PROFINPUT%Ichor = .TRUE.
-           PROFINPUT%IchorProfDoIchor = .TRUE.
-        CASE ('.ICHOR PURE THERMITE'); PROFINPUT%IchorProfDoIchor = .FALSE.;
-           PROFINPUT%IchorProfDoThermite = .TRUE.;
-        CASE ('.ICHOR ADD THERMITE'); PROFINPUT%IchorProfDoThermite = .TRUE.;
-        CASE ('.ICHOR BASIS'); PROFINPUT%IchorProfInputBasis = .TRUE.
-           DO I=1,4
-              READ(LUCMD, '(A40)')WORD
-              profinput%IchorProfInputBasisString(I) = WORD(1:20)
-           ENDDO
         CASE DEFAULT
            WRITE (LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
                 & '" not recognized in **PROFILE readin.'
@@ -1487,13 +1477,6 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.AOPRINT');  READ(LUCMD,*) INTEGRAL%AOPRINT
         CASE ('.BASPRINT');  READ(LUCMD,*) INTEGRAL%BASPRINT
         CASE ('.ForceRIMP2memReduced'); INTEGRAL%ForceRIMP2memReduced = .TRUE.
-        CASE ('.DEBUGICHOR')
-           INTEGRAL%DEBUGICHOR = .TRUE.
-           READ(LUCMD,*) INTEGRAL%DEBUGICHORoption
-        CASE ('.DEBUGICHORLINK')
-           INTEGRAL%DEBUGICHORLINK = .TRUE.
-        CASE ('.DEBUGICHORLINKFULL')
-           INTEGRAL%DEBUGICHORLINKFULL = .TRUE.
         CASE ('.DEBUGPROP');  INTEGRAL%DEBUGPROP = .TRUE.
         CASE ('.DEBUGGEN1INT')
 #ifdef BUILD_GEN1INT_LSDALTON
@@ -1585,8 +1568,6 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.DO NOT SAVE GAB');  
            INTEGRAL%saveGABtoMem = .FALSE. 
         CASE ('.NO OMP');  INTEGRAL%noOMP = .TRUE. 
-        CASE ('.ICHORGPU');  INTEGRAL%IchorForceGPU = .TRUE. 
-        CASE ('.ICHORCPU');  INTEGRAL%IchorForceCPU = .TRUE. 
         CASE ('.NO PASS');  INTEGRAL%DOPASS = .FALSE. 
         CASE ('.NO CS');  INTEGRAL%CS_SCREEN = .FALSE. 
         CASE ('.NO PS');  INTEGRAL%PS_SCREEN = .FALSE. 
