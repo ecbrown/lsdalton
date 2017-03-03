@@ -2307,7 +2307,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      ! get and store NTOs to disk
      ! --------------------------
-     call get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p)
+     call get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p,lsit)
 
      ! deallocate transformed integrals
      ! --------------------------------
@@ -2519,7 +2519,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
   if(DECinfo%InclFullMolecule) then
      ! Just store CIS-NTOs to file - we are using all orbitals anyways 
      ! so there is not reason to generate CIS(D')-NTOs
-     call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)     
+     call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN,lsit)     
      call mem_dealloc(denso)
      call mem_dealloc(densv)
      return
@@ -2815,7 +2815,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
 
   ! get and store NTOs to disk
   ! --------------------------
-  call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN)
+  call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN,lsit)
 
 
   ! free everything
@@ -2974,20 +2974,26 @@ end subroutine get_ricc2_nafs
 ! 
 !> Author:  Pablo Baudin
 !> Date:    November 2016
-subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
+subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,lsit)
 
    implicit none
    integer, intent(in) :: iexc, no, nv, nb
    real(realk), intent(in) :: denso(no,no), densv(nv,nv)
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+  !> LS item with information needed for PLT files
+  type(lsitem), intent(inout) :: lsit
+
 
    real(realk), pointer :: Uo(:,:), Uv(:,:), UoTMP(:,:), UvTMP(:,:)
    real(realk), pointer :: To(:,:), Tv(:,:)
    real(realk), pointer :: oval(:), vval(:), ovalTMP(:), vvalTMP(:)
    logical :: mixed_space
    character(40) :: filename
-   integer :: funit, i
-   real(realk) :: scale
+   integer :: funit, i, nplt,j,dummy
+   real(realk) :: scale,thr
+   integer,pointer :: full_idx(:)
+   logical,pointer :: include_orb(:)
+
 
    ! solve eigenvalue problems
    ! *************************
@@ -3043,15 +3049,74 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv)
    write(funit) To
    write(funit) Tv
 
-   ! KKHACK remove this after proper testing!
+   write(DECinfo%output,*) 
+   write(DECinfo%output,'(1X,a,i7)') 'Occupied NTO eigenvalues for state',iexc
+   write(DECinfo%output,*) '******************************************************'
    do i=1,no
-      write(DECinfo%output,*) 'oval',i,oval(i)
+      write(DECinfo%output,'(1X,a,i8,g20.10)') 'OccNTO',i,oval(i)
    end do
-   write(DECinfo%output,*) 'SUM oval',sum(oval)
+
+   write(DECinfo%output,*) 
+   write(DECinfo%output,'(1X,a,i7)') 'Virtual NTO eigenvalues for state',iexc
+   write(DECinfo%output,*) '******************************************************'
    do i=1,nv
-      write(DECinfo%output,*) 'vval',i,vval(i)
+      write(DECinfo%output,'(1X,a,i8,g20.10)') 'VirNTO',i,vval(i)
    end do
-   write(DECinfo%output,*) 'SUM vval',sum(vval)
+   write(DECinfo%output,*) 
+
+
+   ! Generate PLT files for NTOs with eigenvalues above 0.1
+   ! ******************************************************
+   thr=0.1_realk
+
+
+   ! Occupied
+   call mem_alloc(include_orb,no)
+   include_orb=.false.
+   do i=1,no
+      if(oval(i)>thr) include_orb(i) = .true.
+   end do
+   nplt=count(include_orb)
+   if(nplt>0) then
+      write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' occupied NTOs with eigenvalues above ', thr
+      call mem_alloc(full_idx,nplt)
+      j=0
+      do i=1,no
+         if(include_orb(i)) then
+            j=j+1
+            full_idx(j) = i
+         end if 
+      end do
+      call generate_NTO_plt_files(nb,no,no,iexc,nplt,full_idx,To,lsit)
+      call mem_dealloc(full_idx)
+   end if
+   call mem_dealloc(include_orb)
+
+
+   ! Virtual
+   call mem_alloc(include_orb,nv)
+   include_orb=.false.
+   do i=1,nv
+      if(vval(i)>thr) include_orb(i) = .true.
+   end do
+   nplt=count(include_orb)
+   if(nplt>0) then
+      write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' virtual NTOs with eigenvalues above ', thr
+      call mem_alloc(full_idx,nplt)
+      j=0
+      do i=1,nv
+         if(include_orb(i)) then
+            j=j+1
+            full_idx(j) = i
+         end if 
+      end do
+      dummy = 0   ! ensure that generate_NTO_plt_files interprets all orbitals as virtual
+      call generate_NTO_plt_files(nb,nv,dummy,iexc,nplt,full_idx,Tv,lsit)
+      call mem_dealloc(full_idx)
+   end if
+   call mem_dealloc(include_orb)
+
+
 
    call lsclose(funit,'KEEP')
 

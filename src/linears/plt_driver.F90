@@ -350,7 +350,6 @@ contains
     type(lsitem),intent(inout)     :: ls
     integer                        :: I, J, nATOMS,nrow,ncol
     real(4), allocatable       :: ATOMXYZ(:,:)
-    type(matrix) :: S,tmpMat,tmpMat2
 
     nrow = InputMat%nrow
     ncol=InputMat%ncol
@@ -376,13 +375,11 @@ contains
        else
           ! Molecule-specific gridbox
           ! deltax,deltay,deltaz, and buffer defined by input.
-          write(ls%lupri,*) 'Using molecule-specific PLT gridbox defined by input'
           call DETERMINE_GRIDBOX(natoms,ATOMXYZ,MyPlt)
        end if
 
     else ! gridbox not defined by input, use default molecule-specific gridbox
 
-       write(ls%lupri,*) 'Using molecule-specific PLT gridbox with default parameters'
        ! Distance of 0.3 a.u. between grid points
        MyPlt%deltax = 0.3_4
        MyPlt%deltay = MyPlt%deltax
@@ -391,11 +388,6 @@ contains
        MyPlt%buffer = 6.0_4
        call DETERMINE_GRIDBOX(natoms,ATOMXYZ,MyPlt)
     end if
-    write(ls%lupri,*) 'Gridbox parameters are:'
-    write(ls%lupri,'(a,3g20.10)') 'X1,Y1,Z1: ', MyPlt%X1, MyPlt%Y1, MyPlt%Z1
-    write(ls%lupri,'(a,3g20.10)') 'deltax,deltay,deltaz: ', MyPlt%deltax, MyPlt%deltay, MyPlt%deltaz
-    write(ls%lupri,'(a,3i16)') 'nX,nY,nZ: ', MyPlt%nX, MyPlt%nY, MyPlt%nZ 
-    write(ls%lupri,'(a,i16)') 'Number of gridpoints: ', MyPlt%nGRIDPOINTS
 
 
     ! Sanity check
@@ -420,32 +412,6 @@ contains
 
        ! Orbital 
     case('ORB')
-
-       ! Check whether orbitals are orthogonal
-       call mat_init(S,nrow,ncol)
-       CALL II_get_overlap(ls%lupri,ls%luerr,ls%setting,S)
-       call mat_init(tmpMat,nrow,ncol)
-       call mat_init(tmpMat2,nrow,ncol)
-       call mat_mul(InputMat,S,'t','n',1E0_realk,0E0_realk,tmpMat)
-       call mat_mul(tmpMat,InputMat,'n','n',1E0_realk,0E0_realk,S)
-       !S should now be the identity
-       call mat_identity(tmpMat)
-       call mat_add(1E0_realk,S,-1E0_realk,tmpMat,tmpMat2)
-       print*,'mat_sqnorm(C^T*S*C - I) =',mat_sqnorm2(tmpMat2)/tmpMat2%nrow
-
-       ! KK: I think we should just print a warning and not exit here.
-       ! Otherwise it is not possible to plot nonorthogonal orbitals...
-       IF(ABS(mat_sqnorm2(tmpMat2)/tmpMat2%nrow).GT.1.0E-10_realk)THEN
-          write(ls%lupri,*) 'WARNING WARNING WARNING'
-          write(ls%lupri,*) 'The input orbitals are not orthogonal!'
-          write(ls%lupri,*) 'WARNING WARNING WARNING'
-          write(*,*) 'WARNING WARNING WARNING'
-          write(*,*) 'The input orbitals are not orthogonal!'
-          write(*,*) 'WARNING WARNING WARNING'
-       ENDIF
-       call mat_free(S)
-       call mat_free(tmpMat)
-       call mat_free(tmpMat2)
 
        write(6,*) 'Writing orbital plt file...'
        call calculate_pplt(trim(MyPlt%outputfile),MyPlt%iorb,InputMat,ls,natoms,ATOMXYZ,myplt)

@@ -60,6 +60,7 @@ module lofex_tools
    public :: generate_ccs_lmo_space_for_cisdp_ntos
    public :: contravariant_transfo
    public :: lofex_driver_mpi
+   public :: generate_NTO_plt_files
 
    private
 
@@ -1146,7 +1147,7 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
    !> number of occupied orbitals (used to characterize indices as occupied or virtual)
    ! i.e, we assume that NTO(:,1:no) correspond to occupied NTOs and the rest to virtuals
    integer, intent(in) :: no
-   !> index of excited states corresponding to NTOs
+   !> index of excited state corresponding to NTOs
    integer, intent(in) :: ix
    !> number of plt files required
    integer, intent(in) :: nplt
@@ -1161,7 +1162,7 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
    type(pltinfo) :: myplt
    integer :: i
 
-   ! Sorry, I know it's uggly...
+   ! Sorry, I know it's ugly...
    call mat_init(NTO_mat,dim1,dim2)
    call mat_set_from_full(NTO,1.0_realk,NTO_mat)
 
@@ -1174,13 +1175,12 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
       myplt%iorb = full_idx(i)
       if (myplt%iorb <= no) then
          ! its an occupied orbital
-         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
+         write(myplt%outputfile,'(a,i7.7,a,i7.7,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
       else
          ! its a virtual orbital
-         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
+         write(myplt%outputfile,'(a,i7.7,a,i7.7,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
       end if
       call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
-
    end do
 
    call mat_free(NTO_mat)
@@ -1421,12 +1421,6 @@ subroutine get_lofex_cc_nto_list(iexc,nm,nc,no,nv,track,list)
 
    ! sort list, largest elmts first
    call real_inv_sort_with_tracking(list, track, nm)
-
-   write(DECinfo%output,*) 
-   write(DECinfo%output,'(1X,a,i8)') "LOFEX: Using following ordered list for state:",iexc
-   do i=1,nm
-      write(DECinfo%output,'(1X,a,i10,g15.5,i10)') 'THELIST', iexc,list(i),i
-   end do
 
 end subroutine get_lofex_cc_nto_list
 

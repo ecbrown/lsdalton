@@ -1623,6 +1623,10 @@ contains
             ! -1 is used to read the TDHF vectors
             startguess_model = -1
          end if
+         if(DECinfo%lofex%nto_cc2) then
+            startguess_model = ccmodel
+         end if
+
          filename = get_cc_excit_vector_filename(lofex_data%iexc,startguess_model)
          inquire(file=filename,exist=file_exists)
 
