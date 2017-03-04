@@ -1044,7 +1044,9 @@ SUBROUTINE lsfree_all(OnMaster,lupri,luerr,t1,t2,meminfo)
   call free_decinfo()
 #endif
 
+#ifndef VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
   if(OnMaster) call stats_mem(lupri)
+#endif
 
 #ifdef VAR_MPI
 
