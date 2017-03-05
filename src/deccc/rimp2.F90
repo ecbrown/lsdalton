@@ -1,6 +1,6 @@
 !> @file
 !> Two-electron integrals and amplitudes for RI-MP2.
-!> \ author Thomas Kjaergaard
+!> \author Thomas Kjaergaard
 
 module rimp2_module
 #ifdef VAR_MPI

@@ -1,5 +1,6 @@
 !> @file
-!> 
+!> Perform several energy contractions of F12 fitting coefficients
+!> \author Thomas Kjaergaard
 
 module f12ri_energycontraction_module
   use precision
@@ -52,6 +53,9 @@ contains
   ! which arise from the betas it has assigned. 
   ! This means each node have to build the full alpha summation 
   ! So we Bcast Calpha1 in this case
+!> \brief Perform F12 energy contraction (Calpha1*Calpha1)*(Calpha1*Calpha2) 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
   subroutine F12RIUTILCoef1112(NBA,&
        & Calpha1,ndim12,ndim13,Calpha2,ndim22,ndim23,&
        & Energy,offset1,offset2,SlavesAwake,use_bg_buf,&
@@ -117,6 +121,9 @@ contains
 
   ! (Calpha1*Calpha2)*(Calpha2*Calpha3)
   ! Bcast Calpha1,Calpha2
+  !> \brief Perform F12 energy contraction (Calpha1*Calpha2)*(Calpha2*Calpha3) 
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine F12RIUTILCoef1232(nBA,&
        & Calpha1,ndim12,ndim13,Calpha2,ndim22,ndim23,&
        & Calpha3,ndim32,ndim33,Energy,offset1,offset2,SlavesAwake,use_bg_buf,&
@@ -188,6 +195,9 @@ contains
     ENDIF
  end subroutine F12RIUTILCoef1232
 
+  !> \brief Perform F12 energy contraction (Calpha1*Calpha2)*(Calpha3*Calpha4) 
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine F12RIUTILCoef1234(nBA,&
        & Calpha1,ndim12,ndim13,Calpha2,ndim22,ndim23,&
        & Calpha3,ndim32,ndim33,Calpha4,ndim42,ndim43,&
@@ -272,6 +282,9 @@ contains
     ENDIF
   end subroutine F12RIUTILCoef1234
 
+  !> \brief Perform F12 energy contraction Calpha1*Calpha1
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine F12RIUTILSingle(NBA,n2,n3,Calpha,Kval,noccpair,EJ,EK)
     implicit none
     integer,intent(in)        :: nBA,n2,n3,noccpair
@@ -295,6 +308,9 @@ contains
     !$OMP END PARALLEL DO
   end subroutine F12RIUTILSingle
 
+  !> \brief Perform F12 energy contraction Calpha1*Calpha2
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine F12RIUTILSingle2(NBA,n2,n3,Calpha1,Calpha2,Kval,noccpair,EJ,EK)
     implicit none
     integer,intent(in)        :: nBA,n2,n3,noccpair
@@ -321,11 +337,14 @@ contains
     !$OMP END PARALLEL DO
   end subroutine F12RIUTILSingle2
 
-  !non diagonal
-  !CalphaG(alpha,j,j)*CalphaR(alpha,i,c)*hJir(i,c) = CalphaG(alpha,j,j)*Tmp(alpha)
-  !CalphaR(alpha,j,c)*CalphaG(alpha,i,j)*hJir(i,c) = CalphaT(alpha,j,i)*CalphaG(alpha,i,j)
-  !CalphaR(alpha,j,c)*CalphaG(alpha,i,i)*hJir(j,c) = Tmp(alpha)*CalphaG(alpha,i,i) 
-  !CalphaR(alpha,i,c)*CalphaG(alpha,i,j)*hJir(j,c) = CalphaT(alpha,i,j)*CalphaG(alpha,i,j)
+  !> \brief Perform F12 energy contraction 
+  ! non diagonal
+  ! CalphaG(alpha,j,j)*CalphaR(alpha,i,c)*hJir(i,c) = CalphaG(alpha,j,j)*Tmp(alpha)
+  ! CalphaR(alpha,j,c)*CalphaG(alpha,i,j)*hJir(i,c) = CalphaT(alpha,j,i)*CalphaG(alpha,i,j)
+  ! CalphaR(alpha,j,c)*CalphaG(alpha,i,i)*hJir(j,c) = Tmp(alpha)*CalphaG(alpha,i,i) 
+  ! CalphaR(alpha,i,c)*CalphaG(alpha,i,j)*hJir(j,c) = CalphaT(alpha,i,j)*CalphaG(alpha,i,j)
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine F12UTIL_B2B3(nBA,CalphaR,nR2,nocc,CalphaG,nG2,nG3,HJir,Kval,noccpair,EB2,EB3)
     implicit none
     integer,intent(in)        :: nBA,nR2,nocc,nG2,nG3,noccpair
@@ -386,11 +405,14 @@ contains
 
   end subroutine F12UTIL_B2B3
 
+  !> \brief Perform F12 energy contraction 
   !( Calpha1(beta,i,r)*Calpha1(beta,j,q) ) * ( Calpha1(beta,j,r)*Calpha2(beta,i,q))
   ![(ri|alpha)(alpha|qj)]*[(ri|beta)(beta|qj)]
   ![(ri|alpha)(alpha|qj)]*[(rj|beta)(beta|qi)]
   ![(rj|alpha)(alpha|qi)]*[(rj|beta)(beta|qi)]
   ![(rj|alpha)(alpha|qi)]*[(ri|beta)(beta|qj)]
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine ContractCoeff1112(nBA,Calpha1,n1,nocc,Calpha2,nD1,nD2,EJK,offset1,offset2,Kval,noccpair,&
        & do1122,doX2)
     implicit none
@@ -629,6 +651,9 @@ contains
     ENDIF
   end subroutine CONTRACTCOEFF1112
 
+  !> \brief special DDOT routine (with offset)
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   real(realk) function SPECIALDDOT(n1,n2,Rmat,G1mat,offset1,offset2)
     implicit none
     integer,intent(in) :: n1,n2,offset1,offset2
@@ -649,6 +674,9 @@ contains
     SPECIALDDOT = TMP
   end function SPECIALDDOT
 
+  !> \brief special trans ddot routine (with offset)
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   real(realk) function SPECIALTRANS(n1,n2,Rmat,G1mat)
     implicit none
     integer,intent(in) :: n1,n2
@@ -668,7 +696,10 @@ contains
     SPECIALTRANS = TMP
   end function SPECIALTRANS
 
-  !Calpha1(alpha1,q,i)*Calpha2(alpha1,m,j) * Calpha3(alpha2,q,i)*Calpha2(alpha2,m,j)
+  !> \brief Perform F12 energy contraction 
+  ! Calpha1(alpha1,q,i)*Calpha2(alpha1,m,j) * Calpha3(alpha2,q,i)*Calpha2(alpha2,m,j)
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine ContractCoeff1232(nBA,Calpha1,n1,nocc,Calpha2,ndim22,ndim23,&
        & Calpha3,ndim32,ndim33,EJK,offset1,offset2,Kval,noccpair)
     implicit none
@@ -753,7 +784,10 @@ contains
     EJK = -1.0E0_realk*(ED + 7.0E0_realk/16.0E0_realk*EJ + 1.0E0_realk/16.0E0_realk*EK) 
   end subroutine CONTRACTCOEFF1232
 
+  !> \brief Perform F12 energy contraction 
   !Calpha1(alpha1,p,i)*Calpha2(alpha1,q,j) * Calpha3(alpha2,p,i)*Calpha4(alpha2,q,j)
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine ContractCoeff1234(nBA,Calpha1,n1,nocc,Calpha2,ndim22,ndim23,&
        & nBA4,Calpha3,ndim32,ndim33,Calpha4,ndim42,ndim43,&
        & EJK3,EJK4,offset1,offset2,Kval,noccpair,doX3X4)
@@ -889,7 +923,10 @@ contains
 
   end subroutine CONTRACTCOEFF1234
 
+  !> \brief Perform F12 energy contraction MPI spec
   !Calpha1(alpha1,p,i)*Calpha2(alpha1,q,j) * Calpha3(alpha2,p,i)*Calpha4(alpha2,q,j)
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine ContractCoeff1234X3X4MPI(nBA,Calpha1,n1,nocc,Calpha2,ndim22,ndim23,&
        & nBA4,Calpha3,ndim32,ndim33,Calpha4,ndim42,ndim43,&
        & EJK3,EJK4,offset1,offset2,Kval,noccpair,doX3X4,&
@@ -1010,11 +1047,14 @@ contains
   end subroutine CONTRACTCOEFF1234X3X4MPI
 
 
+  !> \brief Perform F12 energy contraction MPI spec
   !( Calpha1(beta,i,r)*Calpha1(beta,j,q) ) * ( Calpha1(beta,j,r)*Calpha2(beta,i,q))
   ![(ri|alpha)(alpha|qj)]*[(ri|beta)(beta|qj)]
   ![(ri|alpha)(alpha|qj)]*[(rj|beta)(beta|qi)]
   ![(rj|alpha)(alpha|qi)]*[(rj|beta)(beta|qi)]
   ![(rj|alpha)(alpha|qi)]*[(ri|beta)(beta|qj)]
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine ContractCoeff1112MPI(nBA,Calpha1,n1,nocc,Calpha2,nD1,nD2,EJK,offset1,offset2,Kval,noccpair,&
        & do1122,doX2,NBA2,Calpha1MPI)
     implicit none
@@ -1161,7 +1201,10 @@ contains
     ENDIF
   end subroutine CONTRACTCOEFF1112MPI
 
+  !> \brief Perform F12 energy contraction MPI spec
   !Calpha1(alpha1,q,i)*Calpha2(alpha1,m,j) * Calpha3(alpha2,q,i)*Calpha2(alpha2,m,j)
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
   subroutine ContractCoeff1232MPI(nBA,Calpha1,n1,nocc,Calpha2,ndim22,ndim23,&
        & Calpha3,ndim32,ndim33,EJK,offset1,offset2,Kval,noccpair,NBA2,Calpha1MPI,Calpha2MPI)
     implicit none
@@ -1472,6 +1515,9 @@ subroutine F12RIUTIL_CCSDF12_V1a(nBA,nocc,nvirt,nocv,noccfull,Calpha,Taibj,EJK,K
    endif   
 end subroutine F12RIUTIL_CCSDF12_V1b
 
+!> \brief Perform F12 CCSD energy contraction V2A 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine F12RIUTIL_CCSDF12_V2a(nBA,nocc,nvirt,nocv,noccfull, &
      & CalphaR,CalphaG,Taibj,Energy,SlavesAwake,use_bg_buf,numnodes,&
      & nAuxMPI,mynum,Kval,noccpair)
@@ -2338,6 +2384,9 @@ subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK    
  end subroutine F12RIUTIL_MP2F12_C1C2Serial
 
+ !> \brief Perform F12 CCSD energy contraction C1C2  
+ !> \author Thomas Kjaergaard
+ !> \date Marts 2017
  subroutine F12RIUTIL_subC1C2(nvirt,EpsOccij,EpsVirt,Lij,Lji,Rij,KVAL,EJ1,EK1)
    implicit none
    integer,intent(in) :: nvirt,KVAL
@@ -2362,6 +2411,9 @@ subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    EK1 = EK1 + KVAL*TmpK
  end subroutine F12RIUTIL_subC1C2
 
+ !> \brief Perform F12 CCSD energy contraction C3
+ !> \author Thomas Kjaergaard
+ !> \date Marts 2017
  subroutine F12RIUTIL_MP2F12_C3(NBA,nocc,nvirt,Galpha,&
       & Galpha2,Energy,EpsOcc,EpsVirt,SlavesAwake,use_bg_buf,numnodes,&
       & nAuxMPI,mynum,Kval,noccpair)
@@ -2432,6 +2484,9 @@ subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    ENDIF   
  end subroutine F12RIUTIL_MP2F12_C3
 
+ !> \brief Perform F12 CCSD energy contraction C3 MPI spec
+ !> \author Thomas Kjaergaard
+ !> \date Marts 2017
  subroutine F12RIUTIL_MP2F12_C3MPI(NBA,nocc,nvirt,GalphaMPI,&
       & Galpha2MPI,NBA2,Galpha,Galpha2,E,EpsOcc,EpsVirt,Kval,noccpair)
    implicit none
@@ -2500,6 +2555,9 @@ subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    E = TMP/32.0E0_realk   
  end subroutine F12RIUTIL_MP2F12_C3MPI
 
+ !> \brief Perform F12 CCSD energy contraction C3 serial
+ !> \author Thomas Kjaergaard
+ !> \date Marts 2017
  subroutine F12RIUTIL_MP2F12_C3Serial(NBA,nocc,nvirt,Galpha,&
       & Galpha2,E,EpsOcc,EpsVirt,Kval,noccpair)
    implicit none
@@ -2553,7 +2611,9 @@ subroutine F12RIUTIL_MP2F12_C1C2Serial(offset,nBA,nocc,nvirt,CalphaG,CalphaT,&
    E = TMP/32.0E0_realk   
  end subroutine F12RIUTIL_MP2F12_C3Serial
 
-  !Build the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
+ !> \brief Build the R tilde coefficient of Eq. 89 of J Comput Chem 32: 2492–2513, 2011
+ !> \author Thomas Kjaergaard
+ !> \date Marts 2017
   subroutine BuildF12RtildeCoef(Umat,nAux,CalphaTmp,NBA,ndim2,CalphaD,wakeslaves,&
        & TensorTiling3C,numnodesstd,mynum,numnodes,nAuxMPI,use_bg_buf)
     implicit none

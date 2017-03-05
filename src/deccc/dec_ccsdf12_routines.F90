@@ -53,6 +53,9 @@ contains
 !==========================================================
 !===          Subroutines for DEC-CCSD[F12]             ===
 !==========================================================
+  !> \brief DEC-CCSD[F12] dec energy routine 
+  !> \author Thomas Kjaergaard
+  !> \date Marts 2017
 subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragment2)
     implicit none                                                                  
     
@@ -809,7 +812,9 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
 end subroutine get_f12A_fragment_energy
 !
 
-! 
+!> \brief DEC-CCSD[F12] dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_f12_singles_and_doubles(t1,t2,MyFragment) 
    implicit none
    
@@ -1364,6 +1369,9 @@ subroutine get_f12_singles_and_doubles(t1,t2,MyFragment)
 
 end subroutine get_f12_singles_and_doubles
 
+!> \brief DEC-CCSD[F12] Uia singles dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_uia_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,& 
 & CalphaGia,CalphaGic,CalphaCii,CalphaCic,CalphaGkc,CalphaCkc,CalphaCki,tai,EJK,dopair_occ_in)
    implicit none
@@ -1436,6 +1444,9 @@ subroutine get_uia_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
 end subroutine get_uia_singles_energy
 
 
+!> \brief DEC-CCSD[F12] Cia singles dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt
@@ -1483,7 +1494,9 @@ subroutine get_cia_singles(nBA,nocc,nvirt,CalphaGia,CalphaDii,Tai)
 #endif
 end subroutine get_cia_singles
 
-
+!> \brief DEC-CCSD[F12] Cia singles dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_cia_singles2(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,Fci,Tai)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,ncabs
@@ -1522,6 +1535,9 @@ subroutine get_cia_singles2(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,Fci,Tai)
 end subroutine get_cia_singles2
 
 
+!> \brief DEC-CCSD[F12] Uia singles dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,CalphaCic,tai)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,ncabs
@@ -1567,6 +1583,9 @@ subroutine get_uia_singles(nBA,nocc,nvirt,ncabs,CalphaGia,CalphaGic,CalphaCii,Ca
    call daxpy(nocc*nvirt,1.0E0_realk,tmp,1,tai,1)
 end subroutine get_uia_singles
 
+!> \brief DEC-CCSD[F12] Vijab 1A dobules dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt
@@ -1610,6 +1629,9 @@ subroutine get_vijab_1a_doubles(nba,nocc,nvirt,CalphaFia,taibj,dopair_occ_in)
 end subroutine get_vijab_1a_doubles
 !
 !
+!> \brief DEC-CCSD[F12] Vijab 1A dobules dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt
@@ -1666,6 +1688,9 @@ subroutine get_vijab_1a_doubles_energy(nba,nocc,nvirt,CalphaFia,taibj,EJK,dopair
 end subroutine get_vijab_1a_doubles_energy
 !
 !
+!> \brief DEC-CCSD[F12] Vijab 2A dobules dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_vijab_2a_doubles(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt,nocv
@@ -1718,6 +1743,9 @@ subroutine get_vijab_2a_doubles(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,do
 end subroutine get_vijab_2a_doubles
 !
 !
+!> \brief DEC-CCSD[F12] Vijab 2A dobules dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,taibj,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt,nocv
@@ -1784,6 +1812,9 @@ subroutine get_vijab_2a_doubles_energy(nba,nocc,nvirt,nocv,CalphaCap,CalphaGip,t
 end subroutine get_vijab_2a_doubles_energy
 !
 !
+!> \brief DEC-CCSD[F12] Vijab 3A4A dobules dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,& 
 & CalphaCai,CalphaCac,CalphaGii,CalphaGic,taibj,EJK,dopair_occ_in)
    implicit none
@@ -1858,6 +1889,9 @@ subroutine get_vijab_3a4a_doubles_energy(nba,nocc,nvirt,ncabs,noccfull,&
 end subroutine get_vijab_3a4a_doubles_energy
 !
 !
+!> \brief DEC-CCSD[F12] Vijab 3A4A dobules dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,CalphaCac,CalphaGii,CalphaGic,taibj,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt,ncabs,noccfull
@@ -1918,6 +1952,9 @@ subroutine get_vijab_3a4a_doubles(nba,nocc,nvirt,ncabs,noccfull,CalphaCai,Calpha
 end subroutine get_vijab_3a4a_doubles
 !
 !
+!> \brief DEC-CCSD[F12] Via1c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Via1c_singles(nba,nocc,nvirt,calphaFia,calphaFii,tai)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt
@@ -1953,7 +1990,9 @@ subroutine get_Via1c_singles(nba,nocc,nvirt,calphaFia,calphaFii,tai)
    call daxpy(nocc*nvirt,1.0e0_realk,tmp,1,tai,1)
 end subroutine get_Via1c_singles
 !
-!
+!> \brief DEC-CCSD[F12] Via1c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_via1c_singles_energy(nba,nocc,nvirt,calphaFia,calphaFii,tai,EJK,test,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nba,nocc,nvirt
@@ -2013,6 +2052,9 @@ subroutine get_via1c_singles_energy(nba,nocc,nvirt,calphaFia,calphaFii,tai,EJK,t
 end subroutine get_via1c_singles_energy
 !
 !
+!> \brief DEC-CCSD[F12] Via2c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Via2c_singles(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,tai)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,nocv
@@ -2066,6 +2108,9 @@ subroutine get_Via2c_singles(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,t
 end subroutine get_Via2c_singles
 !
 !
+!> \brief DEC-CCSD[F12] Via2c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,CalphaGip,Tai,EJK,test,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,nocv
@@ -2131,6 +2176,9 @@ subroutine get_Via2c_singles_energy(nBA,nocc,nvirt,nocv,CalphaCap,CalphaCip,Calp
 end subroutine get_Via2c_singles_energy
 !
 !
+!> \brief DEC-CCSD[F12] Via3c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Via3c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCai, &
  & CalphaCic,CalphaGii,CalphaGic,CalphaCam,CalphaCac,CalphaCii,Tai)
    implicit none
@@ -2196,6 +2244,9 @@ subroutine get_Via3c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCai, &
 end subroutine get_Via3c_singles
 !
 !
+!> \brief DEC-CCSD[F12] Via3c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Via3c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,& 
                       & CalphaCai,CalphaCic,CalphaGii,CalphaGic,Tai,EJK,test,dopair_occ_in)
    implicit none
@@ -2268,6 +2319,9 @@ subroutine get_Via3c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
 end subroutine get_Via3c_singles_energy
 !
 !
+!> \brief DEC-CCSD[F12] Via4c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Via4c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,CalphaGii,CalphaGic,CalphaCic,CalphaCam,Tai)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt,ncabs,noccfull
@@ -2331,6 +2385,9 @@ subroutine get_Via4c_singles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
 end subroutine get_Via4c_singles
 !
 !
+!> \brief DEC-CCSD[F12] Via4c single dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Via4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,& 
                    & CalphaCii,CalphaCac,CalphaGii,CalphaGic,Tai,EJK,test,dopair_occ_in)
    implicit none
@@ -2395,6 +2452,9 @@ subroutine get_Via4c_singles_energy(nBA,nocc,nvirt,ncabs,noccfull,&
 end subroutine get_Via4c_singles_energy
 !
 !
+!> \brief DEC-CCSD[F12] Cijab double3 dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Cijab_doubles3(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt
@@ -2440,6 +2500,9 @@ subroutine get_Cijab_doubles3(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,dopair_oc
 end subroutine get_Cijab_doubles3
 !
 !
+!> \brief DEC-CCSD[F12] Cijab double3 dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Cijab_doubles3_energy(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,EJK,dopair_occ_in)
    implicit none
    integer,intent(in)        :: nBA,nocc,nvirt
@@ -2500,6 +2563,9 @@ subroutine get_Cijab_doubles3_energy(nBA,nocc,nvirt,CalphaGia,CalphaDia,taibj,EJ
 end subroutine get_Cijab_doubles3_energy
 !
 !
+!> \brief DEC-CCSD[F12] Cijab double3 dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Cijab_doubles(nBA,nAux,nocc,nvirt,CalphaC,CalphaD,RHS)
   implicit none
   integer,intent(in)         :: nAux,nBA,nocc,nvirt
@@ -2549,6 +2615,9 @@ subroutine get_Cijab_doubles(nBA,nAux,nocc,nvirt,CalphaC,CalphaD,RHS)
 end subroutine get_Cijab_doubles
 !
 !
+!> \brief DEC-CCSD[F12] Uijab double3 dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,CalphaGic,CalphaGia,& 
 & CalphaCai,CalphaCic,taibj,dopair_occ_in)
    implicit none
@@ -2708,6 +2777,9 @@ subroutine get_Uijab_doubles(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,C
 end subroutine get_Uijab_doubles
 !
 !
+!> \brief DEC-CCSD[F12] Uijab double3 dec energy routine 
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,CalphaCac,CalphaGic,CalphaGia,&
 & CalphaCai,CalphaCic,CalphaGka,CalphaGkc,CalphaCki,CalphaCkc,taibj,EJK,dopair_occ_in)
    implicit none
@@ -2894,6 +2966,9 @@ subroutine get_Uijab_doubles_energy(nBA,nocc,nvirt,ncabs,noccfull,CalphaCii,Calp
 end subroutine get_Uijab_doubles_energy
 !
 !
+!> \brief redistribute ri distributed tensor to tensor distributed tensor
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine redist_ri_to_tensor(RI,T)
 implicit none
 real(realk),intent(in)     :: RI(:,:,:) 
@@ -3006,6 +3081,9 @@ end subroutine redist_RI_to_tensor
 end module dec_ccsdf12_routines_module
 
 
+!> \brief mpi_communicate_get_f12_singles_and_doubles_slave
+!> \author Thomas Kjaergaard
+!> \date Marts 2017
 subroutine mpi_communicate_get_f12_singles_and_doubles_slave()
 #ifdef VAR_MPI   
    use infpar_module

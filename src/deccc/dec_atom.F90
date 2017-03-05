@@ -804,6 +804,9 @@ contains
 
   end subroutine atomic_fragment_init_f12
 
+  !> \brief extract full matrix 
+  !> \author Thomas Kjaergaard
+  !> \date November 2016  
   subroutine extractFullMat(TmpMat,Fnbasis,ncabsAO,MolhJccAO,MolncabsAO,Molnbasis,&
        & basis_idx,cabsbasis_idx,FnCabsAOOnly)
     implicit none
