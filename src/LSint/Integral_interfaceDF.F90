@@ -2015,7 +2015,7 @@ do Idmat=1,ndmat
       
       !  Either calculate the (alpha|beta) matrix and its cholesky-factorization and write
       !  OR read cholesky-factorization from file
-      IF (io_file_exist(Filename,SETTING%IO)) THEN
+      IF (io_file_exist(Filename,SETTING%IO)) THEN         
          call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
       ELSE
          !build Matrix 
@@ -2164,6 +2164,36 @@ SUBROUTINE II_get_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
   nsize = 3*nBast*nBast
   nsize = nsize*nBastAux
   nsize = nsize*8
+
+  !(alpha|beta)
+  !ALBEK is actually the same as the ALBE from coulomb but the coulomb
+  !version is written with a matrix type so cannot be read by this 
+  call io_get_filename(Filename,'ALBEK',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
+       &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
+  IF (io_file_exist(Filename,SETTING%IO)) THEN
+     call mem_alloc(alphabeta,nbastaux,nbastaux)
+     call io_read(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
+  ELSE
+     !build Matrix
+     call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
+     call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
+          &                  ContractedInttype,SETTING,LUPRI,LUERR)
+     call mem_alloc(alphabeta,nbastaux,nbastaux)
+     call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
+     
+     !  Make Choleksy-factorization
+     call Test_if_64bit_integer_required(nbastaux,nbastaux)
+     call DPOTRF('U',nbastaux,alphabeta,nbastaux,INFO)
+     IF (info.ne. 0) THEN
+        WRITE(LUPRI,'(1X,A,I5)') 'DPOTRF error in II_get_df_exchange_mat. Info =',info
+        call LSQUIT('DPOTRF error in II_get_df_exchange_mat',lupri)
+     ENDIF
+     !  Save Cholesky-factors to file
+     call io_add_filename(SETTING%IO,Filename,LUPRI)
+     call io_write(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
+  ENDIF
+  call LSTIMER('ALBE-K',TSTART,TEND,LUPRI)
+  
   IF(nsize.LT.maxsize)THEN !.OR.DEBUGDFKATOMLOOP
      !(alpha|cd)
      !call typedef_setMolecules(setting,molecule,1,2,3,4)
@@ -2174,31 +2204,6 @@ SUBROUTINE II_get_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
      CALL retrieve_Output(lupri,setting,Galpha,.FALSE.)
      call LSTIMER('DF-K-INT',TSTART,TEND,LUPRI)
 
-     !(alpha|beta)
-     call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
-          &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
-     IF (io_file_exist(Filename,SETTING%IO)) THEN
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call io_read(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ELSE
-        call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
-        call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-             &                  ContractedInttype,SETTING,LUPRI,LUERR)
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
-
-        !  Make Choleksy-factorization
-        call Test_if_64bit_integer_required(nbastaux,nbastaux)
-        call DPOTRF('U',nbastaux,alphabeta,nbastaux,INFO)
-        IF (info.ne. 0) THEN
-           WRITE(LUPRI,'(1X,A,I5)') 'DPOTRF error in II_get_df_exchange_mat. Info =',info
-           call LSQUIT('DPOTRF error in II_get_df_exchange_mat',lupri)
-        ENDIF
-        !  Save Cholesky-factors to file
-        call io_add_filename(SETTING%IO,Filename,LUPRI)
-        call io_write(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ENDIF
-     call LSTIMER('ALBE-K',TSTART,TEND,LUPRI)
 
      !c_alpha = (alpha|beta)^-1 (beta|cd)
      call mem_alloc(Calpha,nBastaux,nBast,nBast)
@@ -2251,30 +2256,6 @@ SUBROUTINE II_get_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
 !     WRITE(lupri,*)'AtomicGab'
 !     call shortint_output(AtomicGab,nAtoms,nAtoms,lupri)
 !     call mem_dealloc(AtomicGab)
-
-     !(alpha|beta)
-     call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
-          &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
-     IF (io_file_exist(Filename,SETTING%IO)) THEN
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call io_read(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ELSE
-        call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,1)
-        call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,RegularSpec,&
-             &                  ContractedInttype,SETTING,LUPRI,LUERR)
-        call mem_alloc(alphabeta,nbastaux,nbastaux)
-        call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
-        !  Make Choleksy-factorization
-        call DPOTRF('U',nbastaux,alphabeta,nbastaux,INFO)
-        IF (info.ne. 0) THEN
-           WRITE(LUPRI,'(1X,A,I5)') 'DPOTRF error in II_get_df_exchange_mat. Info =',info
-           call LSQUIT('DPOTRF error in II_get_df_exchange_mat',lupri)
-        ENDIF
-        !  Save Cholesky-factors to file
-        call io_add_filename(SETTING%IO,Filename,LUPRI)
-        call io_write(alphabeta,nbastaux,nbastaux,1,1,1,Filename,SETTING%IO,LUPRI,LUERR)
-     ENDIF
-     call LSTIMER('ALBE-K',TSTART,TEND,LUPRI)
 
      allocate(ATOMS(nAtoms))
      CALL pari_set_atomic_fragments(molecule,ATOMS,nAtoms,lupri)
@@ -3177,17 +3158,17 @@ END SUBROUTINE II_get_RI_AlphaCD_3CenterInt2
 !> \date 2015
 SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      & SETTING,nAux,n1,n2,intspec,MaxnAux,nMO1,nMO2,AOtoMO,C1,C2,nthreads,dim1,&
-     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,IntegralThreshold,use_bg_bufInput)
+     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,noMOtransVirt,IntegralThreshold,use_bg_bufInput)
   IMPLICIT NONE
   Integer,intent(in)     :: LUPRI,LUERR,n1,n2,nAux,MaxnAux,nthreads
   integer,intent(in)     :: nMO1,nMO2,dim1,DECPRINTLEVEL
   REAL(REALK),pointer    :: FullAlphaCD(:) !dim1,nMO1,nMO2
   TYPE(LSSETTING),intent(inout) :: SETTING
   character,intent(in)  :: intspec(4)
-  logical,intent(in) :: AOtoMO,MemDebugPrint
+  logical,intent(in) :: AOtoMO,MemDebugPrint,noMOtransVirt
   real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2),IntegralThreshold  
   integer,intent(in) :: GindexToLocal(nAux)
-  logical,optional :: use_bg_bufInput
+  logical,intent(in) :: use_bg_bufInput
   !
   real(realk) :: TSTART,TEND,saveintTHRESHOLD
   real(realk),pointer :: TmpAlphaCD(:),w0(:)
@@ -3196,8 +3177,9 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   integer :: ao(3),dims(3),GlobalToLocal(nAux)
   integer(kind=8) :: n8,w0size,w1size
   type(C_PTR) :: cpointer
-  use_bg_buf = .FALSE.
-  IF(present(use_bg_bufInput)) use_bg_buf = use_bg_bufInput
+!  use_bg_buf = .FALSE.
+!  IF(present(use_bg_bufInput)) use_bg_buf = use_bg_bufInput 
+  use_bg_buf = use_bg_bufInput
   call nullThermiteIntTransform()
   call InitThermiteIntTransform1(GindexToLocal,nAux) 
 
@@ -3240,7 +3222,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         call mem_alloc(FullAlphaCD,w1size,'IIDF3C:FullAlphaCD')
      ENDIF
 
-     call InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,dim1,MaxN,nthreads) !full
+     call InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,dim1,MaxN,nthreads,noMOtransVirt) !full
      call initIntegralOutputDims(setting%Output,MaxN,1,n1,n2,nthreads)
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A,F13.5,A)')&
           & '3 center RI: Allocating 5dim Buffer',MaxN*n1*n2*8E-9_realk,&
@@ -3365,10 +3347,10 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            IF(MemDebugPrint)call stats_globalmem(6)
            call mem_alloc(TmpAlphaCD,n8,'IIDF3C:TmpAlphaCD')
         ENDIF
-        call dgemm('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,0.0E0_realk,TmpAlphaCD,M)
 
-!        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
-!        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
+        call dgemm('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,0.0E0_realk,TmpAlphaCD,M)
+        !        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
+        !        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
         w1size = dim1*(nMO1*i8)*nMO2
         IF(use_bg_buf)THEN
            !do nothing
@@ -3379,9 +3361,11 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            IF(MemDebugPrint)call stats_globalmem(6)
            call mem_alloc(FullAlphaCD,w1size,'IIDF3C:FullAlphaCD4')
         ENDIF
-
-        call DF3centerTrans4(nMO1,nMO2,n1,dim1,C1,TmpAlphaCD,FullAlphaCD(1:w1size))
-
+        IF(noMOtransVirt)THEN
+           call dcopy(nMO1*nMO2*dim1,TmpAlphaCD,1,FullAlphaCD,1)
+        ELSE
+           call DF3centerTrans4(nMO1,nMO2,n1,dim1,C1,TmpAlphaCD,FullAlphaCD(1:w1size))
+        ENDIF
         IF(use_bg_buf)THEN
            IF(MemDebugPrint)print*,'BG: Before dealloc TmpAlphaCD of size=',n8
            IF(MemDebugPrint)call printBGinfo()

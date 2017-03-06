@@ -35,8 +35,17 @@ end type
 !> @var no_redundant Do not assume Hermiticity
 !> @var orthonormalise Orthonormalise Wannier orbitals (initial and each iter)
 !> @var unitary_scf Use unitary orbital rotations in SCF
-!> @var scf_kspace 
+!> @var scf_kspace
 !> @var nbvk_scf_kspace if scf_kspace, define the size of the bvk lattice in layers
+!> @var scf_shuklaAO turns on the AO version of Shukla's algorithm
+!> @var scf_shuklaMO turns on the MO version of Shukla's algorithm
+!> @var scf_original original version of the algorithm with orth. pot. on all orbitals
+!> @var nocc number of occupied orbitals in the reference cell
+!> @var localization turns on the localization
+!> @var nbvk_scf_kspace if scf_kspace, define the size of the bvk lattice in layers
+!> @var compute_bandstructure compute bandstructure for the same number of k -
+!> points as the number of cells in the ao - cutoff TODOk - grid should be arbritrary.
+
 type, public :: wannier_config
    logical :: do_wannier_scf
    logical :: setup_bravais_lattice
@@ -46,7 +55,6 @@ type, public :: wannier_config
    real(realk) :: screening_thr
    integer :: ao_cutoff
    real(realk) :: orthpot_strength
-   logical :: debug
    integer :: debug_level
    integer, dimension(3) :: n_bvk
    real(realk) :: scfthresh
@@ -61,8 +69,13 @@ type, public :: wannier_config
    integer :: nbvk_scf_kspace
    logical :: scf_shuklaAO
    logical :: scf_shuklaMO
+   logical :: scf_original
    integer :: nocc
    logical :: localization
-end type
+   logical :: asymptotic_expansion
+   logical :: compute_bandstructure
+   integer, dimension(3) :: ff_cutoff
+   logical :: crystal_init
+end type wannier_config
 
 end module

@@ -39,7 +39,10 @@ contains
 
     do i=1,3
        call mat_free(orbspread_input%R(i))
+       call mem_dealloc(orbspread_input%diagR(i)%p)
     enddo
+    call mem_dealloc(orbspread_input%tmpR)
+    
     IF(DeAllocTMP)THEN
        call mem_dealloc(orbspread_input%spread2) 
 !       do i=1,4
@@ -89,23 +92,23 @@ contains
        call mat_daxpy(1E0_realk,orbspread_input%propint(10),orbspread_input%propint(5))
        call mat_free(orbspread_input%propint(10))
     ELSE !memory optimized version
+       ! propint(5)   -> SECX+SECY+SECZ
+       do I = 2,4
+          call mat_init(orbspread_input%propint(I),ndim,ndim)
+       enddo
        I = 5
        call mat_init(orbspread_input%propint(I),ndim,ndim)
        call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        I = 8
-       call mat_init(orbspread_input%propint(I),ndim,ndim)
-       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
-       ! propint(5)   -> SECX+SECY+SECZ 
-       call mat_daxpy(1E0_realk,orbspread_input%propint(8),orbspread_input%propint(5))
-       call mat_free(orbspread_input%propint(8))
+       !use orbspread_input%propint(2) as a temporary variable to store prop(8)
+       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(2),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+       call mat_daxpy(1E0_realk,orbspread_input%propint(2),orbspread_input%propint(5))
        I = 10
-       call mat_init(orbspread_input%propint(I),ndim,ndim)
-       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
-       ! propint(5)   -> SECX+SECY+SECZ 
-       call mat_daxpy(1E0_realk,orbspread_input%propint(10),orbspread_input%propint(5))
-       call mat_free(orbspread_input%propint(10))                
+       !use orbspread_input%propint(2) as a temporary variable to store prop(10)
+       call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(2),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
+       call mat_daxpy(1E0_realk,orbspread_input%propint(2),orbspread_input%propint(5))
+       !prop(5) is now SECX+SECY+SECZ
        do I = 2,4
-          call mat_init(orbspread_input%propint(I),ndim,ndim)
           call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        enddo
     ENDIF
@@ -128,7 +131,9 @@ contains
     call mat_init(orbspread_input%Q,norb,norb)
     do i=1,3
        call mat_init(orbspread_input%R(i),norb,norb)
+       call mem_alloc(orbspread_input%diagR(i)%p,norb)
     enddo
+    call mem_alloc(orbspread_input%tmpR,norb)
 
     AllocTMP = .TRUE.
     IF(present(DoNotAllocateTmpM))THEN
@@ -159,9 +164,7 @@ contains
     type(Matrix), intent(in) :: U !unitary transformation
 
     type(Matrix) :: tmp
-    integer :: norb,i
-    real(realk), pointer :: tmpv(:)
-
+    integer :: norb,i,j
     norb=U%ncol
 
     call mat_init(tmp,norb,norb)
@@ -179,18 +182,17 @@ contains
     call mat_free(tmp)
 
     !   spread2
-    call mem_alloc(tmpv,norb)
-
     call mat_extract_diagonal(orbspread_input%spread2,orbspread_input%Q)
 
     do i=1,3
-       call mat_extract_diagonal(tmpv,orbspread_input%R(i))
-       tmpv=tmpv**2
-       call daxpy(norb,-1E0_realk,tmpv,1,orbspread_input%spread2,1)
+       call mat_extract_diagonal(orbspread_input%diagR(i)%p,orbspread_input%R(i))
+       do j=1,norb
+          orbspread_input%tmpR(j)=orbspread_input%diagR(i)%p(j)**2
+       enddo
+       call daxpy(norb,-1E0_realk,orbspread_input%tmpR,1,orbspread_input%spread2,1)
     enddo
 
     !write(6,*) sqrt(orbspread_input%spread2)
-    call mem_dealloc(tmpv)
 
   end subroutine orbspread_update_mo_basis
 
@@ -200,8 +202,7 @@ contains
     type(Matrix), intent(in) :: CMO
 
     type(Matrix) :: tmp
-    integer :: nbas,norb,i
-    real(realk), pointer :: tmpv(:)
+    integer :: nbas,norb,i,j
 
     nbas=CMO%nrow
     norb=CMO%ncol
@@ -221,18 +222,17 @@ contains
     call mat_free(tmp)
 
     !   spread2
-    call mem_alloc(tmpv,norb)
-
     call mat_extract_diagonal(orbspread_input%spread2,orbspread_input%Q)
 
     do i=1,3
-       call mat_extract_diagonal(tmpv,orbspread_input%R(i))
-       tmpv=tmpv**2
-       call daxpy(norb,-1E0_realk,tmpv,1,orbspread_input%spread2,1)
+       call mat_extract_diagonal(orbspread_input%diagR(i)%p,orbspread_input%R(i))
+       do j=1,norb
+          orbspread_input%tmpR(j)=orbspread_input%diagR(i)%p(j)**2
+       enddo
+       call daxpy(norb,-1E0_realk,orbspread_input%tmpR,1,orbspread_input%spread2,1)
     enddo
 
     !write(6,*) sqrt(orbspread_input%spread2)
-    call mem_dealloc(tmpv)
 
   end subroutine orbspread_update
 
@@ -246,7 +246,6 @@ contains
     do i=1,inp%Q%ncol
        oVal = oVal + inp%spread2(i)**inp%m
     enddo
-
 
   end subroutine orbspread_value
 
@@ -295,21 +294,21 @@ contains
     integer                              :: norb
     type(orbspread_data), intent(inout)  :: inp
 
-    real(realk)  :: diagR(norb,3), tmp(norb)
+    real(realk)  :: tmp(norb)
     integer      :: x, m,i
     type(matrix) :: tmpM1
     
     m=inp%m
-    do x=1, 3
-       call mat_extract_diagonal(diagR(:,x),inp%R(x))
-    enddo
+!    do x=1, 3
+!       call mat_extract_diagonal(diagR(:,x),inp%R(x))
+!    enddo
     tmp =  (inp%spread2**(m-1))
     call mat_zero(G)
     call mat_dmul(tmp,inp%Q,'n',-2E0_realk*m,0E0_realk,G)
 
     do x=1,3
        do i=1,norb
-          tmp(i) = diagR(i,x)*(inp%spread2(i)**(m-1))
+          tmp(i) = inp%diagR(x)%p(i)*(inp%spread2(i)**(m-1))
        enddo
        call mat_dmul(tmp,inp%R(x),'n',4E0_realk*m,1E0_realk,G)
     enddo
@@ -332,7 +331,7 @@ contains
     type(orbspread_data), intent(in) :: inp
     type(matrix) :: P
     integer :: m,norb
-    real(realk) :: diagQ(norb),diagR(norb,3)
+    real(realk) :: diagQ(norb)
     real(realk) :: spm1(norb),spm2(norb),tmpV(norb)
     integer :: i,x
     type(matrix) :: tmp,tmp1
@@ -341,9 +340,9 @@ contains
     m=inp%m
 
     call mat_extract_diagonal(diagQ,inp%Q)
-    do x=1,3
-       call mat_extract_diagonal(diagR(:,x),inp%R(x))
-    end do
+!    do x=1,3
+!       call mat_extract_diagonal(diagR(:,x),inp%R(x))
+!    end do
 
     do i=1,norb
        spm1(i) = inp%spread2(i)**(m-1)
@@ -357,9 +356,9 @@ contains
 
     do x=1,3
        do i=1,norb
-          tmpV(i) = spm1(i)*diagR(i,x)
+          tmpV(i) = spm1(i)*inp%diagR(x)%p(i)
        enddo
-       call mat_dger(-dble(4*m),tmpV,diagR(:,x),P)
+       call mat_dger(-dble(4*m),tmpV,inp%diagR(x)%p,P)
     end do
 
     call mat_init(tmp,P%nrow,P%ncol)
@@ -373,14 +372,14 @@ contains
        call mat_dmul(spm1,tmp,'n',-dble(8*m),1d0,P)
        if (m>1) then
           call mat_hmul(1d0,inp%Q,inp%R(x),0d0,tmp)
-          call mat_dmul(spm2*diagR(:,x),tmp,'n',-dble(16*m*(m-1)),1d0,P)
+          call mat_dmul(spm2*inp%diagR(x)%p,tmp,'n',-dble(16*m*(m-1)),1d0,P)
        end if
     end do
 
     call mat_zero(tmp)
     if (m>1) then
        do x=1,3
-          call mat_dmul(diagR(:,x),inp%R(x),'n',1d0,1d0,tmp)
+          call mat_dmul(inp%diagR(x)%p,inp%R(x),'n',1d0,1d0,tmp)
        end do
        call mat_init(tmp1,P%nrow,P%ncol)
        call mat_dmul(spm2,tmp,'n',dble(16*m*(m-1)),0d0,tmp1)
@@ -391,13 +390,13 @@ contains
     call mem_alloc(tmpvec,norb)
     tmpvec=1.0d0
     do i=1,norb
-       tmpV(i) = spm1(i)*diagQ(i)
-    enddo    
+       tmpV(i) = diagQ(i)*spm1(i)
+    enddo
     call mat_dger(-dble(2*m),tmpV,tmpvec,P)
 
     do x=1,3
        do i=1,norb
-          tmpV(i) = spm1(i)*diagR(i,x)*diagR(i,x)
+          tmpV(i) = spm1(i)*inp%diagR(x)%p(i)*inp%diagR(x)%p(i)
        enddo
        call mat_dger(dble(4*m),tmpV,tmpvec,P)
     end do

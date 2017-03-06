@@ -61,14 +61,17 @@ CONTAINS
        call kurtosis_test(ls,cmo,ndim,CMO%ncol)
        return
     elseif (CFG%PRINT_INFO) then
+       if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
+       if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,ndim)
        call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt)
+       if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
+       if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
        return
     end if
 
 
     if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls,ndim)
     if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,ndim)
-
 
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',ncore,' CORE ORBITALS ******'
@@ -90,11 +93,13 @@ CONTAINS
     CFG%offset=nocc+1
     call localization(CMO,m(2),nvirt,ndim,ls,CFG,.false.)
 
-    if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
-    if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
     if (CFG%PM) call mat_free(CFG%PM_input%SU)
 
-    call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt) 
+    call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt)
+
+
+    if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
+    if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
 
     ! SANITY CHECK
     call mat_init(S,ndim,ndim)
@@ -122,7 +127,7 @@ CONTAINS
     implicit none
     
     type(RedSpaceItem)    :: CFG
-    type(Matrix), target  :: CMO
+    type(Matrix), intent(inout)  :: CMO
     integer               :: lupri
     integer, intent(in)   :: m
     integer               :: nMO
@@ -215,14 +220,11 @@ CONTAINS
 
     if (CFG%orbspread) then
        call orbspread_localize_davidson(CFG,CMO,m,ls,norb)
-       return
     elseif (CFG%PFM) then
        call PFM_localize_davidson(CFG,CMO,m,ls,norb)
-       return
     else
        call charge_localize_davidson(CFG,CMO,m,ls,norb)
     end if
-
 
   end subroutine localize_davidson
 
@@ -267,7 +269,9 @@ subroutine orbspread_hesslin_unitest(passed)
   call mat_init(G,norb,norb)
   do i=1,3
      call mat_init(inp%R(i),norb,norb)
+     call mem_alloc(inp%diagR(i)%p,norb)
   enddo
+  call mem_alloc(inp%tmpR,norb)
   do i=1,4
      call mat_init(inp%tmpM(i),norb,norb)
   enddo
@@ -310,7 +314,9 @@ subroutine orbspread_hesslin_unitest(passed)
        &         371.1866122678854E0_realk, -3826.0286713985975E0_realk, 0.0E0_realk                , 74.9947733744852E0_realk,&
        &       -3618.1303606658821E0_realk, -1037.6687781704547E0_realk, -74.9947733744852E0_realk  , 0.0E0_realk/)              
 
-
+  do i=1,3
+     call mat_extract_diagonal(inp%diagR(i)%p,inp%R(i))
+  enddo
   !test
   call orbspread_gradx(G,norb,inp)
 
@@ -331,7 +337,9 @@ subroutine orbspread_hesslin_unitest(passed)
   call mat_free(G)
   do i=1,3
      call mat_free(inp%R(i))
+     call mem_dealloc(inp%diagR(i)%p)
   enddo
+  call mem_dealloc(inp%tmpR)
   do i=1,4
      call mat_free(inp%tmpM(i))
   enddo
@@ -363,7 +371,9 @@ subroutine orbspread_gradx_unitest(passed)
   call mat_init(T,norb,norb)
   do i=1,3
      call mat_init(inp%R(i),norb,norb)
+     call mem_alloc(inp%diagR(i)%p,norb)
   enddo
+  call mem_alloc(inp%tmpR,norb)
   do i=1,4
      call mat_init(inp%tmpM(i),norb,norb)
   enddo
@@ -400,6 +410,9 @@ subroutine orbspread_gradx_unitest(passed)
        &          8.34807E0_realk,   -18.56968E0_realk,     0.00000E0_realk,   97.01746E0_realk,&
        &       -106.23052E0_realk,   -16.51622E0_realk,   -97.01746E0_realk,    0.00000E0_realk/)
 
+  do i=1,3
+     call mat_extract_diagonal(inp%diagR(i)%p,inp%R(i))
+  enddo
 
   !test
 
@@ -417,7 +430,9 @@ subroutine orbspread_gradx_unitest(passed)
   call mat_free(T)
   do i=1,3
      call mat_free(inp%R(i))
+     call mem_dealloc(inp%diagR(i)%p)
   enddo
+  call mem_dealloc(inp%tmpR)
   do i=1,4
      call mat_free(inp%tmpM(i))
   enddo
@@ -444,7 +459,9 @@ subroutine orbspread_precond_unitest(passed)
   call mat_init(Tp,norb,norb)
   do i=1,3
      call mat_init(inp%R(i),norb,norb)
+     call mem_alloc(inp%diagR(i)%p,norb)
   enddo
+  call mem_alloc(inp%tmpR,norb)
   do i=1,4
      call mat_init(inp%tmpM(i),norb,norb)
   enddo
@@ -475,6 +492,9 @@ subroutine orbspread_precond_unitest(passed)
        &    1.49184E0_realk,    0.34397E0_realk,   72.49827E0_realk,   -0.56997E0_realk,&
        &   -0.68992E0_realk,    0.46282E0_realk,   -0.56997E0_realk,   47.20738E0_realk/)
 
+  do i=1,3
+     call mat_extract_diagonal(inp%diagR(i)%p,inp%R(i))
+  enddo
 
 
   !test
@@ -495,6 +515,10 @@ subroutine orbspread_precond_unitest(passed)
   do i=1,3
      call mat_free(inp%R(i))
   enddo
+  do i=1,3
+     call mem_dealloc(inp%diagR(i)%p)
+  enddo
+  call mem_dealloc(inp%tmpR)
   do i=1,4
      call mat_free(inp%tmpM(i))
   enddo
@@ -585,7 +609,9 @@ subroutine orbspread_solver_unitest(passed)
   call mat_init(X,norb,norb)
   do i=1,3
      call mat_init(inp%R(i),norb,norb)
+     call mem_alloc(inp%diagR(i)%p,norb)
   enddo
+  call mem_alloc(inp%tmpR,norb)
   do i=1,4
      call mat_init(inp%tmpM(i),norb,norb)
   enddo
@@ -617,6 +643,9 @@ subroutine orbspread_solver_unitest(passed)
        &        0.588172E0_realk,  0.639629E0_realk,  0.395089E0_realk,  0.084721E0_realk,&
        &        0.244598E0_realk,  0.104311E0_realk,  0.949004E0_realk,  0.040549E0_realk/)
 
+  do i=1,3
+     call mat_extract_diagonal(inp%diagR(i)%p,inp%R(i))
+  enddo
 
   !test
   call orbspread_gradx(G,norb,inp)
@@ -648,6 +677,10 @@ subroutine orbspread_solver_unitest(passed)
   do i=1,3
      call mat_free(inp%R(i))
   enddo
+  do i=1,3
+     call mem_dealloc(inp%diagR(i)%p)
+  enddo
+  call mem_dealloc(inp%tmpR)
   do i=1,4
      call mat_free(inp%tmpM(i))
   enddo
@@ -693,7 +726,9 @@ subroutine orbspread_solver_unitest2(passed)
   call mat_init(X,norb,norb)
   do i=1,3
      call mat_init(inp%R(i),norb,norb)
+     call mem_alloc(inp%diagR(i)%p,norb)
   enddo
+  call mem_alloc(inp%tmpR,norb)
   do i=1,4
      call mat_init(inp%tmpM(i),norb,norb)
   enddo
@@ -725,6 +760,9 @@ subroutine orbspread_solver_unitest2(passed)
        &    1.49184E0_realk,    0.34397E0_realk,   72.49827E0_realk,   -0.56997E0_realk,&
        &   -0.68992E0_realk,    0.46282E0_realk,   -0.56997E0_realk,   47.20738E0_realk/)
 
+  do i=1,3
+     call mat_extract_diagonal(inp%diagR(i)%p,inp%R(i))
+  enddo
 
 
   !test
@@ -759,6 +797,10 @@ subroutine orbspread_solver_unitest2(passed)
   do i=1,3
      call mat_free(inp%R(i))
   enddo
+  do i=1,3
+     call mem_dealloc(inp%diagR(i)%p)
+  enddo
+  call mem_dealloc(inp%tmpR)
   do i=1,4
      call mat_free(inp%tmpM(i))
   enddo
@@ -809,7 +851,9 @@ subroutine orbspread_precond_unitest2(passed)
   call mat_init(T,norb,norb)
   do i=1,3
      call mat_init(inp%R(i),norb,norb)
+     call mem_alloc(inp%diagR(i)%p,norb)
   enddo
+  call mem_alloc(inp%tmpR,norb)
   do i=1,4
      call mat_init(inp%tmpM(i),norb,norb)
   enddo
@@ -840,6 +884,9 @@ subroutine orbspread_precond_unitest2(passed)
        &              0.67501,  0.63225,  0.90917,  0.55272,&
        &              0.47688,  0.75969,  0.55272,  0.16080/)
 
+  do i=1,3
+     call mat_extract_diagonal(inp%diagR(i)%p,inp%R(i))
+  enddo
 
   !test
   call orbspread_gradx(G,norb,inp)
@@ -882,6 +929,10 @@ subroutine orbspread_precond_unitest2(passed)
   do i=1,3
      call mat_free(inp%R(i))
   enddo
+  do i=1,3
+     call mem_dealloc(inp%diagR(i)%p)
+  enddo
+  call mem_dealloc(inp%tmpR)
   do i=1,4
      call mat_free(inp%tmpM(i))
   enddo

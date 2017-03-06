@@ -9,7 +9,6 @@ module cc_response_tools_module
   use tensor_interface_module
   use screen_mod
   use IntegralInterfaceDEC
-  use IchorErimoduleHost
   use BUILDAOBATCH
   use reorder_frontend_module
   use iso_c_binding,only: c_ptr

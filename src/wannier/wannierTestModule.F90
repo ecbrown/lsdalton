@@ -15,9 +15,9 @@ module wannier_test_module
   use matrix_module, only: matrix
   use matrix_operations, only: mat_init, mat_zero, mat_mul, mat_free, mat_daxpy,&
        & mat_print, mat_tr, mat_sqnorm2, mat_trAB, mat_copy, mat_abs_max_elm,&
-       & mat_section, mat_trans
+       & mat_section, mat_trans, mat_assign, mat_identity
   use matrix_util, only: mat_get_isym
-  use wannier_fockMO, only:  w_calc_fock_mo_l
+  use wannier_fockMO, only:  w_calc_mo_l
   use memory_handling, only: mem_alloc, mem_dealloc
   use wannier_complex_utils
 
@@ -30,13 +30,57 @@ module wannier_test_module
        sanity_check_f, wtest_tofrom_full, wtest_tofrom_full_pot, &
        wtest_redundant, wtest_copy_lmatrixp, wtest_connection_between_mos, &
        wtest_fockblockdiag, wtest_orthogonalisation_kspace, &
-       check_unitary_U,check_unitary_G, wtest_projocc, wtest_virtspace
+       check_unitary_U,check_unitary_G, wtest_projocc, wtest_virtspace,&
+       wtest_unitary_mat
 contains
 
+  !> @brief test if a matrix is unitary
+  !> @author Elisa Rebolini
+  !> @date November 2016
+  !> @param[in] mat matrix to be tested
+  !> @param[in] lupri Logical unit for dalton standard output.
+  !> @param[in] lupri Logical print unit for error.
+  subroutine wtest_unitary_mat(mat,lupri,luerr)
+    type(matrix) :: mat
+    integer :: lupri,luerr
+
+    integer :: nrow,ncol
+    type(matrix) :: tmp
+    real(realk) :: rms, maxelm
+    
+    nrow = mat%nrow
+    ncol = mat%ncol
+
+    call mat_init(tmp, ncol, ncol)
+    call mat_identity(tmp)
+    call mat_mul(mat,mat,'T','N',1.0_realk,-1.0_realk,tmp)
+    rms=sqrt(mat_sqnorm2(tmp)/(ncol*ncol))
+    call mat_abs_max_elm(tmp,maxelm)
+    if (rms > 1.e-10_realk .or. maxelm > 1.e-10_realk) then
+       write (luerr,*) 'Deviation: RMS=',rms,' max=',maxelm
+       if (rms > 1.e-8_realk .or. maxelm > 1.e-8_realk) then
+          call mat_print(tmp,1,ncol,1,ncol,luerr)
+       endif
+    else
+       write(luerr,*) 'The matrix is unitary within a threshold of 1.e-10'
+       write(luerr,*) ''
+    endif
+    call mat_free(tmp)
+    
+  end subroutine wtest_unitary_mat
+
+  !> @brief test if a matrix in lattice storage is unitary
+  !> @author Elisa Rebolini
+  !> @date November 2016
+  !> @param[in] matG matrix to be tested in lattice storage
+  !> @param[in] wconf config parameters relevant to wannier scf.
+  !> @param[in] norb number of orbitals in the reference cell
+  !> @param[in] lupri Logical unit for dalton standard output.
+  !> @param[in] lupri Logical print unit for error. 
   subroutine check_unitary_G(matG,wconf,norb,lupri,luerr)
 
     type(lmatrixp), intent(in)          :: matG
-    type(wannier_config), intent(inout) :: wconf
+    type(wannier_config), intent(in)    :: wconf
     integer, intent(in)                 :: norb,lupri,luerr
 
     type(lattice_domains_type)  :: dom
@@ -291,24 +335,32 @@ contains
   end subroutine wannier_test_density
 
   !> @brief test symmetry, trace, and idempotency of the density matrix
-  subroutine wtest_density(dens, smat, cmo, wconf, nocc, lupri, luerr)
+  subroutine wtest_density(dens, smat, cmo, wconf, nocc, lupri, luerr, dontstop)
     
     implicit none
     type(lmatrixp), intent(inout)       :: dens, smat, cmo
     type(wannier_config), intent(inout) :: wconf
-    integer                             :: nocc, lupri, luerr
+    integer, intent(in)                 :: nocc, lupri, luerr
+    logical, intent(in), optional       :: dontstop
 
     type(lattice_domains_type) :: dom, dom_d
     integer                    :: nbast, norb, isym, nerr
     integer                    :: l, indx_l, m, indx_m, n, indx_n, p, indx_p
     type(matrix)               :: D, S, D2, X, Y, C1, C2
-    logical                    :: lstat_D, lstat_S, lstat_D2
+    logical                    :: lstat_D, lstat_S, lstat_D2, do_not_stop
     real(realk)                :: trace, thr_trace, thr_idempotency, thr_sym, frobenius_norm
 
     !Set thresholds
     thr_sym=1.0e-12_realk
     thr_trace=1.0e-8_realk
     thr_idempotency=1.0e-5_realk
+
+    ! set stop flag
+    if (present(dontstop)) then
+       do_not_stop=dontstop
+    else
+       do_not_stop=.false.
+    endif
 
     !Allocation of the lattice matrices
     nbast=dens%nrow
@@ -380,7 +432,12 @@ contains
        write(lupri,*) 'Sanity Check: density matrix is not symmetric. Thr=',thr_sym
        write(luerr,*) 'Sanity Check: density matrix is not symmetric. Thr=',thr_sym
        write(luerr,*) 'Symmetry test failed for ',nerr,' blocks'
-       call lsquit('Density matrix not symmetric',-1)
+       if (do_not_stop) then
+          write(lupri,*) 'WARNING: density matrix not symmetric.'
+          write(luerr,*) 'WARNING: density matrix not symmetric.'
+       else
+          call lsquit('Density matrix not symmetric',-1)
+       endif
     endif
     call ltdom_free(dom_d)
     call ltdom_free(dom)
@@ -401,7 +458,11 @@ contains
     write (luerr,*) 'Sanity Check: trace of the density matrix=',trace,' Target=',nocc,' Thr=',thr_trace
     if (abs(trace - nocc) > thr_trace) then
        write (lupri,*) 'Sanity Check: trace of the density matrix=',trace
-       call lsquit('Density trace does not match the nb of electrons',-1)
+       if (do_not_stop) then
+          write(luerr,*) 'WARNING: density trace not correct.'
+       else
+          call lsquit('Density trace does not match the nb of electrons',-1)
+       endif
     endif
     call ltdom_free(dom_d)
 
@@ -451,8 +512,10 @@ contains
     else
        write(lupri,*) 'Sanity Check: density matrix is not idempotent. Thr=',thr_idempotency
        write(luerr,*) 'Sanity Check: density matrix is not idempotent. Thr=',thr_idempotency
-       write(luerr,*) 'Idempotency test failed for ',nerr,' blocks'
-       call lsquit('Density matrix not idempotent',-1)
+       write(luerr,*) 'WARNING: idempotency test failed for ',nerr,' blocks'
+       if (.not.do_not_stop) then
+          call lsquit('Density matrix not idempotent',-1)
+       endif
     endif
     call ltdom_free(dom_d)
     call ltdom_free(dom)
@@ -635,9 +698,10 @@ contains
   end subroutine wtest_orthonormality_wspace
 
 
-  subroutine wtest_orthogonalisation_kspace(mos_k,smat_k,norb,nbast,lupri,luerr)
+  subroutine wtest_orthogonalisation_kspace(mos_k,smat_k,norb,nbast,wconf,lupri,luerr)
     integer, intent(in)                 :: norb,nbast, lupri, luerr
     complex(complexk), intent(inout)    :: mos_k(nbast,norb),smat_k(nbast,nbast)
+    type(wannier_config)                :: wconf
 
     complex(complexk), pointer, dimension(:,:)  :: tmp, tmp2
     complex(complexk), parameter :: c1 = cmplx(1.0), c0 = cmplx(0.0)
@@ -659,8 +723,13 @@ contains
              sum = sum + abs(tmp2(i,j))
           enddo
        enddo
-       write (luerr,*) 'Deviation from Orthonormalisation in k space ', &
-            real(sum)/norb - 1.0_realk
+       
+       if (wconf%debug_level >= 4) then
+          write (luerr,*) 'Deviation from Orthonormalisation in k space ', &
+               real(sum)/norb - 1.0_realk
+       endif
+       
+       if (real(sum)/norb - 1.0_realk > 1e-12) call lsquit('Orthogonalisation in k-space',-1)
        
        call mem_dealloc(tmp2)
        call mem_dealloc(tmp)
@@ -990,9 +1059,10 @@ contains
   end subroutine wtest_fock
 
   !> @brief Test if the MO Fock matrix satisfies F^L_{ia} = 0 for L in LAO
-  subroutine wtest_fockblockdiag(fockmat,cmo,wconf,nocc,lupri,luerr)
+  subroutine wtest_fockblockdiag(fockmat,cmo,maxODF,wconf,nocc,lupri,luerr)
     type(lmatrixp), intent(in)                 :: fockmat, cmo
     type(wannier_config), intent(inout)        :: wconf
+    real(realk), intent(out)                   :: maxODF
     integer, intent(in)                        :: nocc,lupri, luerr
 
     type(lattice_domains_type) :: dom
@@ -1016,7 +1086,7 @@ contains
        write(lupri,*) 'Root mean square of the occ-virt block of the Fock matrix'
        loopl: do l=1,dom%nelms; indx_l=dom%indcs(l)
           
-          call w_calc_fock_mo_l(FMO_L,indx_l,dom,fockmat,cmo,0,wconf,lupri,luerr)
+          call w_calc_mo_l(FMO_L,indx_l,dom,fockmat,cmo,wconf,lupri,luerr)
           
           call mat_zero(Fia)
           call mat_section(FMO_L,1,nocc,nocc+1,norb,Fia)
@@ -1025,6 +1095,7 @@ contains
           if ((indx_l.ge.0).and.(indx_l.le.4)) then
              write(lupri,'(A20,E16.8,A4,I2)') ' Test F_ia^L=0; RMS=',rms,' L=',indx_l
           endif
+          if (indx_l == 0) maxODF = rms
        enddo loopl
        write(luerr,*) ''
        write(lupri,*) ''
@@ -1446,6 +1517,33 @@ contains
        call mat_free(S)
        call mat_init(S,norb,norb)
     endif
+    write(luerr,*) ' '
+    write(luerr,*) '===== wtest_connection_between_mos:'
+    write(luerr,*) 'U = C1*S*C2 - 1 :'
+    call mat_assign(S,U)
+    do p=1,norb
+       S%elms(norb*(p-1)+p)=S%elms(norb*(p-1)+p)-1.0e0_realk
+    enddo
+    call mat_abs_max_elm(S,maxelm)
+    thr=1.0e-8_realk
+    i=mat_get_isym(S,thr)
+    write(luerr,*) 'max element=',maxelm
+    if (i == 1) then
+       write(luerr,*) 'Within ',thr,' the matrix is symmetric'
+    else if (i == 2) then
+       write(luerr,*) 'Within ',thr,' the matrix is anti-symmetric'
+    else if (i == 3) then
+       write(luerr,*) 'Within ',thr,' the matrix is non-symmetric'
+    else if (i == 4) then
+       write(luerr,*) 'Within ',thr,' the matrix is zero'
+    else
+       write(luerr,*) 'Within ',thr,' the matrix is ?!?!? (unknown return value from mat_get_isym:',i,')'
+    endif
+    call mat_print(S,1,norb,1,norb,luerr)
+
+    write(luerr,*) ' '
+    write(luerr,*) '===== wtest_connection_between_mos:'
+    write(luerr,*) 'U = C1*S*C2;  U^T*U - 1 = 0 ??'
     call mat_mul(U,U,'N','T',1.0e0_realk,0.0e0_realk,S)
     do p=1,norb
        S%elms(norb*(p-1)+p)=S%elms(norb*(p-1)+p)-1.0e0_realk
@@ -1453,9 +1551,6 @@ contains
     call mat_abs_max_elm(S,maxelm)
     thr=1.0e-8_realk
     i=mat_get_isym(S,thr)
-    write(luerr,*) ' '
-    write(luerr,*) '===== wtest_connection_between_mos:'
-    write(luerr,*) 'U = C1*S*C2,  U^T*U - 1 = 0 ??'
     write(luerr,*) 'max element=',maxelm
     if (i == 1) then
        write(luerr,*) 'Within ',thr,' the matrix is symmetric'
@@ -1557,7 +1652,7 @@ contains
     real(realk) :: maxelm,thr
     logical :: test
 
-    thr = 1.0e-8_realk
+    thr = 1.0e-6_realk
     test = .false.
     nbas = occMO%nrow
     nocc = occMO%ncol

@@ -24,7 +24,6 @@ use files
   use matrix_module
   use matrix_operations
   use memory_handling
-  use MemoryLeakToolMod
   use BUILDAOBATCH
   use lstiming
   use tensor_interface_module, only: tensor, tensor_convert
@@ -138,15 +137,15 @@ contains
     logical :: RoundRobin2,RoundRobin3,useCalpha2,useCalpha3,FORCEPRINT
     integer(kind=ls_mpik)  :: request1,request2,request5,request6,request7,request8
     integer,pointer :: nbasisauxMPI(:),startAuxMPI(:,:),AtomsMPI(:,:),nAtomsMPI(:),nAuxMPI(:,:)
-    integer(KIND=long) :: MaxMemAllocated,MemAllocated
     real(realk) :: TS,TE,TS2,TE2,TS3,TE3,CPU1,CPU2,WALL1,WALL2,CPU_MPICOMM,WALL_MPICOMM
     real(realk) :: CPU_MPIWAIT,WALL_MPIWAIT,MemInGBCollected,epsIJ
-    logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate
+    logical :: MemoryReduced,AlphaCDAlloced,AlphaCD_Deallocate,use_bg_buf
     logical(kind=ls_mpik) :: TransferCompleted
-    logical :: NotMatSet,file_exists,PerformCalc,TensorTiling3C
+    logical :: NotMatSet,file_exists,PerformCalc,TensorTiling3C,NOMOTRANSVIRT
     real(realk),pointer :: Amat(:,:),Bmat(:,:),oofock(:,:),vvfock(:,:)
     character :: intspec(5)
     PerformCalc = .TRUE.
+    use_bg_buf = .FALSE.
     if(MyMolecule%mem_distributed)then
        call lsquit("ERROR(full_canonical_rimp2): does not work with distributed&
        & molecular structure",-1)
@@ -165,10 +164,7 @@ contains
     CPU_MPIWAIT = 0.0E0_realk
     WALL_MPIWAIT = 0.0E0_realk
     TensorTiling3C = .FALSE.
-    !use Memory leak tool
-    MaxMemAllocated = 0
-    MemAllocated = 0
-    call set_LeakTool_memvar(MaxMemAllocated,MemAllocated)
+    NOMOTRANSVIRT = .FALSE.
     TAG = 1411
     TAG1 = 1412
     TAG2 = 1413
@@ -294,7 +290,8 @@ contains
             & FORCEPRINT,wakeslaves,MyMolecule%Cv%p%p,nvirt,&
             !& MyMolecule%Co%elm2(:,offset+1:offset+nocc),nocc,mynum,numnodes,&
             & MyMolecule%Co%p%p(1+offset*nbasis:(offset+nocc-1)*nbasis),nocc,mynum,numnodes,&
-            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,.FALSE.,TensorTiling3C)
+            & Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C,&
+            & NOMOTRANSVIRT)
        !    PRINT*,'Build_CalphaMO2  nbasis,nAux,nvirt,nocc,NBA',NBA
        !    WRITE(6,*)'Final Calph2(NBA=',NBA,',nvirt=',nvirt,',nocc=',nocc,')'
        !    WRITE(6,*)'Print Subset Final Calph2(NBA=',NBA,',1:4)  MYNUM',MYNUM
@@ -302,7 +299,6 @@ contains
        call mem_dealloc(ABdecomp)
        
        call mem_alloc(EpsOcc,nocc)
-       call mem_leaktool_alloc(EpsOcc,LT_Eps)
        call mem_alloc(oofock,noccfull,noccfull)
        call tensor_convert(MyMolecule%oofock,oofock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I) &
@@ -313,7 +309,6 @@ contains
        !$OMP END PARALLEL DO
        call mem_dealloc(oofock)
        call mem_alloc(EpsVirt,nvirt)
-       call mem_leaktool_alloc(EpsVirt,LT_Eps)
        call mem_alloc(vvfock,nvirt,nvirt)
        call tensor_convert(MyMolecule%vvfock,vvfock)
        !$OMP PARALLEL DO DEFAULT(none) PRIVATE(A) &
@@ -323,6 +318,7 @@ contains
        enddo
        !$OMP END PARALLEL DO
        call mem_dealloc(vvfock)
+       CALL LSTIMER('RIMP2: Calpha',TS2,TE2,LUPRI,FORCEPRINT)    
        
        IF(Wakeslaves)THEN
 #ifdef VAR_MPI
@@ -439,17 +435,13 @@ contains
           call mem_dealloc(Calpha)              
        ENDIF
        CALL LSTIMER('RIMP2: EnergyCont ',TS2,TE2,LUPRI,FORCEPRINT)
-       call mem_leaktool_dealloc(EpsOcc,LT_Eps)
        call mem_dealloc(EpsOcc)
-       call mem_leaktool_dealloc(EpsVirt,LT_Eps)
        call mem_dealloc(EpsVirt)
     ENDIF
     IF(MASTER)THEN
        write(lupri,*)  'RIMP2 CORRELATION ENERGY = ', rimp2_energy
        print*,'RIMP2 CORRELATION ENERGY = ', rimp2_energy
     ENDIF
-    write(lupri,*)  'LEAK TOOL STATISTICS IN full_canonical_rimp2'
-    call LeakTools_stat_mem(lupri)
     CALL LSTIMER('RIMP2: Finalize ',TS2,TE2,LUPRI,FORCEPRINT)
     FORCEPRINT = .TRUE.
     CALL LSTIMER('FULL RIMP2 ',TS,TE,DECINFO%OUTPUT,FORCEPRINT)

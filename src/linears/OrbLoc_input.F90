@@ -62,6 +62,8 @@ implicit none
            config%davidOrbLoc%PFM = .true.
            READ(input,*) config%decomp%cfg_mlo_m(1), config%decomp%cfg_mlo_m(2)
            config%davidOrbLoc%PFM_input%crossterms=.true.
+       case('.MEMREDUCED')
+           config%davidOrbLoc%MAJORMEMREDUCED=.TRUE.
        case('.PIPEKMEZEY')
            config%davidOrbLoc%PM_input%PipekMezeyLowdin=.true.
            config%davidOrbLoc%PM=.true.

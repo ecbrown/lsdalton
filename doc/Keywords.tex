@@ -35,11 +35,11 @@ NB: Requires linking to the scalapack lib (provided by MKL) and the use of the -
 This keyword will distribute the memory of matrices among the MPI processes. This keyword will also use the SCALAPACK library
 to parallize the matrix operations like matrix multiplication.
 \item[\Key{SCALAPACKBLOCKSIZE}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<ScalapackBlockSize>|\newline
 The blocksize used in SCALAPACK matrices (not required)
 \item[\Key{SCALAPACKNODES}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<ScalapackNodes>|\newline
 The number of MPI processes you wish to use for the SCALAPACK format. This must be a subset of the total number of MPI processes used.
 It may be benficial to chose a subset of the total MPI processes because the matrix operations scale differently with MPI nodes than the
@@ -61,7 +61,7 @@ This input submodule of **GENERAL contains settings specific for setting the beh
 
 \item[\Key{DEBUG}] Set debugging information and safe execution variables. \newline
 \item[\Key{SEGMENT\_LENGTH}] 
-\verb| | \newline
+\leavevmode \newline
 \verb|<SegmentLength>|\newline
   Set the max segment length for tiled distributed tensors in each of the tensor dimensions. \newline
 
@@ -113,11 +113,11 @@ LDAX is also implemented, but is currently not working as expected. Its use is
 therefore discouraged.
 
 \item[\Key{AOPRINT}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<Print level>|\newline
 Print the Atomic Orbital information. The higher the print level, the more information will be printed. Default value is 0.
 \item[\Key{BASPRINT}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<Print level>|\newline
 Print the basis set information. The higher the print level, the more information will be printed.
 Using a print level of 6 will print the input exponents and contraction coefficients read from file as well as the normalized basis used in \lsdalton.
@@ -126,11 +126,11 @@ When using this keyword, an auxiliary basis set has to be
 specified in the \mol\ file. For the Poples basis sets we recommend df-def2 and for
 Dunnings basis sets use the corresponding cc-pV$X$Zdenfit basis sets, with $X=$T$,$Q$,5$.
 %\item[\Key{INTPRINT}]
-%\verb| | \newline
+%\leavevmode \newline
 %\verb|<Print level>|\newline
 %Print information about the actual integral evaluation. The higher the print level, the more information will be printed. Default value is 0.
 \item[\Key{LINSCAPRINT}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<Print level>|\newline
 Print level in the integral code. The higher the print level, the more information will be printed. This keyword corresponds to
 \begin{verbatim}
@@ -145,7 +145,7 @@ Print level in the integral code. The higher the print level, the more informati
 %<Print level>
 See the individual keywords for more details. Default value is 0.
 \item[\Key{MOLPRINT}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<Print level>|\newline
 Print information about the molecule. The higher the print level, the more information will be printed. Default value is 0.
 \item[\Key{NOJENGINE}] Turn off J-engine algorithm (which is default) for the calculation of the Coulomb matrix
@@ -161,7 +161,7 @@ specified in the \mol\ file.\newline
 in case other method developers would like to explore it (see the reference for details).}
 \item[\Key{RUNMM}] Use the (Fast) Multipole Method.
 \item[\Key{THRESH}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<Threshold>|\newline
 An overall screening threshold for integral evaluation. The default value is $10^{-8}$
 
@@ -201,7 +201,7 @@ for debugging or comparisons with other codes.
 Note that this does not deactivate the Primitive Cauchy-Schwarz screening.
 \item[\Key{NO PS}] Deactivate the use of primitive Cauchy-Schwarz screening.
 \item[\Key{THR\_CS}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<CS_Threshold>|\newline
 Cauchy-Schwarz screening threshold. The default value is $10^{-8}$. Note that
 \begin{itemize}
@@ -210,19 +210,19 @@ Cauchy-Schwarz screening threshold. The default value is $10^{-8}$. Note that
   \item The Screening threshold used for One-electron operators is CS\_Threshold $\cdot 10^{-7}$ (Default: $10^{-15}$)
 \end{itemize}
 \item[\Key{THR\_PS}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<PS_Threshold>|\newline
 Primitive Cauchy-Schwarz screening threshold. The default value is $10^{-9}$
 \item[\Key{CART-E}] Use cartesian E-coefficients instead of hermite E-coefficients for the McMurchie-Davidson
 integral-evaluation scheme \cite{McMurchie1978} used in \lsdalton. The use of Cartesian E-coefficients is
 default in most integral programs. We however use hermite E-coefficients according to ref.~\cite{reine:4771}.
 \item[\Key{FTUVMAXPRIM}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<Maxprim>|\newline
 Sets the maximum number of primitives used in the FTUV batches in the J-engine algorithm.
 \item[\Key{LOW RJ000 ACCURACY}] Use a decreased accuracy for the calculation of the Boys function.
 \item[\Key{MAXPASSES}]
-\verb| | \newline
+\leavevmode \newline
 \verb|<maxpass>|\newline
 Change the maximum number of collected overlap distributions (default is 40).
 \item[\Key{NO PASS}] Deactivate the use of Passes, the collection of overlap distributions which is used as default in order to increase efficiency.
@@ -257,13 +257,13 @@ It has however not been tested for speed and efficiency.
 %
 % end of comment
 \begin{description}
-\item[\Key{LMAX}] \verb| |\newline
+\item[\Key{LMAX}] \leavevmode\newline
 \verb|<Lmax>|\newline
 The maximum multipole-moment expansion order of a given orbital product. Default Value is 8.
-\item[\Key{TLMAX}] \verb| |\newline
+\item[\Key{TLMAX}] \leavevmode\newline
 \verb|<TLmax>|\newline
 The maximum order used for translated multipole-moments. Default Value is 20.
-\item[\Key{SCREEN}] \verb| |\newline
+\item[\Key{SCREEN}] \leavevmode\newline
 \verb|<Threshold>|\newline
 The FMM threshold is used to distinguish the Coulomb repulsion into classical and non-classical interactions, based on the non-classical extent of the contineous charge distribution (orbitals or orbital products).
 By default this threshold is set equal to $\cdot 10^{-9}$
@@ -275,7 +275,7 @@ Defines the threshold used to determine if a contribution can be calculated clas
 \section{**WAVE FUNCTION}\label{sec:wavefunc}
 \begin{description}
 \item[\Key{HF}] Hartree-Fock calculation.
-\item[\Key{DFT}] \verb| | \newline
+\item[\Key{DFT}] \leavevmode \newline
 \verb|<FUNCTIONAL>|\newline
 DFT calculation.
 
@@ -435,7 +435,7 @@ functional properties and to reflect the original literature sources.
   As an example, B3LYP may be constructed as:
 \begin{verbatim}
 .DFT
- GGAKey HF=0.2 Slater=0.8 Becke=0.72 LYP=0.81 VWN=0.19
+ GGAKey EXX=0.2 Slater=0.8 Becke=0.72 LYP=0.81 VWN=0.19
 \end{verbatim}
 
 The following GGA and hybrid functional aliases are defined within
@@ -465,18 +465,18 @@ The following GGA and hybrid functional aliases are defined within
   \index{BLYP}
 
 \item[B3LYP] 3-parameter hybrid functional \cite{dft:b3lyp} equivalent to:
-  \funexample{GGAKey HF=0.2 Slater=0.8 Becke=0.72 LYP=0.81 VWN=0.19}
+  \funexample{GGAKey EXX=0.2 Slater=0.8 Becke=0.72 LYP=0.81 VWN=0.19}
   \index{B3LYP}
 
 \item[B3LYP-G] hybrid functional with VWN3 form used for
   correlation---this is the form used by the Gaussian quantum chemistry
   program. Keyword B3LYPGauss is a synonym for B3LYPg.\index{B3LYPG}
   This functional can be explicitly set up by
-  \funexample{GGAKey HF=0.2 Slater=0.8 Becke=0.72 LYP=0.81 VWN3=0.19}
+  \funexample{GGAKey EXX=0.2 Slater=0.8 Becke=0.72 LYP=0.81 VWN3=0.19}
   \index{B3LYP, Gaussian version}
 
 %\item[B1LYP] 1-parameter hybrid functional with 25\% exact exchange \cite{dft:b1lyp}.
-%  Equivalent to: \funexample{GGAKey HF=0.25 Slater=0.75 Becke=0.75 LYP=1}
+%  Equivalent to: \funexample{GGAKey EXX=0.25 Slater=0.75 Becke=0.75 LYP=1}
 %  \index{B3LYP}
 
 \item[BP86] Becke88 exchange functional and Perdew86 correlation
@@ -486,13 +486,13 @@ The following GGA and hybrid functional aliases are defined within
 
 \item[B3P86] variant of \verb|B3LYP| with VWN used for local
   correlation  and P86 for the nonlocal part.
-  \funexample{GGAKey HF=0.2 Slater=0.8 Becke=0.72 P86c=0.81 VWN=1}
+  \funexample{GGAKey EXX=0.2 Slater=0.8 Becke=0.72 P86c=0.81 VWN=1}
   \index{B3P86}
 
 \item[B3P86-G] variant of \verb|B3LYP| with VWN3 used for local
   correlation and P86 for the nonlocal part.
   This is the form used by the Gaussian quantum chemistry program.
-  \funexample{GGAKey HF=0.2 Slater=0.8 Becke=0.72 P86c=0.81 VWN3=1}
+  \funexample{GGAKey EXX=0.2 Slater=0.8 Becke=0.72 P86c=0.81 VWN3=1}
   \index{B3P86}\index{B3P86, Gaussian version}
 
 \item[BPW91] Becke88 exchange functional and PW91 correlation
@@ -503,11 +503,11 @@ The following GGA and hybrid functional aliases are defined within
 %\item[B3PW91] 3-parameter Becke-PW91 functional, with PW91 correlation
 %  functional. Note that PW91c includes PW92c local correlation, thus only
 %  excess PW92c local correlation is required (coefficient of 0.19).
-%  \funexample{GGAKey HF=0.2 Slater=0.8 Becke=0.72 PW91c=0.81 PW92c=0.19}
+%  \funexample{GGAKey EXX=0.2 Slater=0.8 Becke=0.72 PW91c=0.81 PW92c=0.19}
 %  \index{B3PW91}
 
 %\item[B1PW91] 1-parameter hybrid functional \cite{dft:b1lyp} equivalent to:
-%  \funexample{GGAKey HF=0.25 Slater=0.75 Becke=0.75 PW91c=1}
+%  \funexample{GGAKey EXX=0.25 Slater=0.75 Becke=0.75 PW91c=1}
 %  \index{B1PW91}
 
 %\item[B86VWN] is a sum of \exfn{Slater} and \exfn{B86x} exchange functionals and
@@ -531,11 +531,11 @@ The following GGA and hybrid functional aliases are defined within
 %  \index{B86PW91}
 
 %\item[BHandH] is an simple Half-and-half functional.
-%  \funexample{GGAKey HF=0.5 Slater=0.5 LYP=1}
+%  \funexample{GGAKey EXX=0.5 Slater=0.5 LYP=1}
 %  \index{BHandH}
 
 %\item[BHandHLYP] is another simple Half-and-half functional.
-%  \funexample{GGAKey HF=0.5 Slater=0.5 Becke=0.5 LYP=1}
+%  \funexample{GGAKey EXX=0.5 Slater=0.5 Becke=0.5 LYP=1}
 %  \index{BHandH}
 
 %\item[BW] is the sum of the Becke exchange and Wigner correlation
@@ -575,7 +575,7 @@ factor $\mu$. This input can be specified as follows:
 %\item[EDF2] is a linear combination of the Hartree-Fock exchange and the Double-Becke
 %  exchange, Slater exchange, LYP correlation, revised LYPr correlation and VWN
 %  correlation functionals \cite{dft:edf2}\index{EDF2}.
-% \funexample{GGAKey HF=0.1695 Slater=0.2811 Becke=0.6227 mBecke=-0.0551 VWN=0.3029 LYP=0.5998 LYPr=-0.0053}
+% \funexample{GGAKey EXX=0.1695 Slater=0.2811 Becke=0.6227 mBecke=-0.0551 VWN=0.3029 LYP=0.5998 LYPr=-0.0053}
 
 %\item[G96VWN] is the sum of the G96 exchange functional and the VWN
 %  correlation functional \cite{dft:g96}.
@@ -595,12 +595,12 @@ factor $\mu$. This input can be specified as follows:
 
 %\item[G961LYP] is a 1-parameter B1LYP type functional with the exchange gradient
 %  correction provided by the G96x functional \cite{dft:g961lyp}.
-% \funexample{GGAKey HF=0.25 Slater=0.75 G96x=0.75 LYP=1}
+% \funexample{GGAKey EXX=0.25 Slater=0.75 G96x=0.75 LYP=1}
 
 %\item[KMLYP] Kang and Musgrave 2-parameter hybrid functional with a mixture of
 %  Slater and Hartree--Fock exchange and VWN and LYP correlation functionals.
 %  \cite{dft:kmlyp}.
-% \funexample{GGAKey HF=0.557 Slater=0.443 VWN=0.552 LYP=0.448}
+% \funexample{GGAKey EXX=0.557 Slater=0.443 VWN=0.552 LYP=0.448}
 
 \item[KT1] Slater-VWN5 functional with the KT GGA exchange correction
   \cite{dft:kt12,dft:kt12a}.\index{KT1}
@@ -618,7 +618,7 @@ factor $\mu$. This input can be specified as follows:
 
 %\item[LG1LYP] is a 1-parameter B1LYP type functional with the exchange gradient
 %  correction provided by the LG93x functional \cite{dft:g961lyp}.
-% \funexample{GGAKey HF=0.25 Slater=0.75 LG93x=0.75 LYP=1}
+% \funexample{GGAKey EXX=0.25 Slater=0.75 LG93x=0.75 LYP=1}
 
 %\item[mPWVWN] is the combination of mPW exchange and VWN correlation functionals
 %   \cite{dft:mpw,dft:vwn}.\index{mPWVWN}
@@ -638,23 +638,23 @@ factor $\mu$. This input can be specified as follows:
 
 %\item[mPW3PW91] is a 3-parameter combination of mPW exchange and PW91 correlation
 %  functionals, with the PW91 (PW92c) local correlation~\cite{dft:mpw}.\index{mPW3PW91}
-%  \funexample{GGAKey HF=0.2 Slater=0.8 mPW=0.72 PW91c=0.81 PW92c=0.19}.
+%  \funexample{GGAKey EXX=0.2 Slater=0.8 mPW=0.72 PW91c=0.81 PW92c=0.19}.
 
 %\item[mPW1PW91] is a 1-parameter combination mPW exchange and PW91 correlation
 %  functionals with 25\% Hartree--Fock exchange \cite{dft:mpw}.\index{mPW1PW91}
-%  \funexample{GGAKey HF=0.25 Slater=0.75 mPW=0.75 PW91c=1}.
+%  \funexample{GGAKey EXX=0.25 Slater=0.75 mPW=0.75 PW91c=1}.
 
 %\item[mPW1K] optimizes mPW1PW91 for kinetics of H abstractions, with 42.8\% Hartree--Fock
 %  exchange \cite{dft:mpw1k}.\index{mPW1PW91}
-%  \funexample{GGAKey HF=0.428 Slater=0.572 mPW=0.572 PW91c=1}.
+%  \funexample{GGAKey EXX=0.428 Slater=0.572 mPW=0.572 PW91c=1}.
 
 %\item[mPW1N] optimizes mPW1PW91 for kinetics of H abstractions, with 40.6\% Hartree--Fock
 %  exchange \cite{dft:mpw1n}.\index{mPW1N}
-%  \funexample{GGAKey HF=0.406 Slater=0.594 mPW=0.594 PW91c=1}.
+%  \funexample{GGAKey EXX=0.406 Slater=0.594 mPW=0.594 PW91c=1}.
 
 %\item[mPW1S] optimizes mPW1PW91 for kinetics of H abstractions, with 6\% Hartree--Fock
 %  exchange \cite{dft:mpw1s}.\index{mPW1S}
-%  \funexample{GGAKey HF=0.06 Slater=0.94 mPW=0.94 PW91c=1}.
+%  \funexample{GGAKey EXX=0.06 Slater=0.94 mPW=0.94 PW91c=1}.
 
 \item[OLYP] is the sum of the OPTX exchange functional with the
   LYP correlation functional \cite{dft:optx,dft:lyp1,dft:lyp2}.
@@ -675,7 +675,7 @@ factor $\mu$. This input can be specified as follows:
   0.25 weight of exact exchange, 0.75 of \verb|PBEx| exchange functional and
   the \verb|PBEc| correlation functional \cite{dft:pbe0}.
   Alternative aliases are PBE1PBE or PBE0PBE.\index{PBE0}
-  \funexample{GGAKey HF=0.25 PBEx=0.75 PBEc=1}
+  \funexample{GGAKey EXX=0.25 PBEx=0.75 PBEc=1}
 
 \item[PBE] same as above but with exchange estimated exclusively by
   \exfn{PBEx} functional \cite{dft:pbe}.\index{PBE} Alias of PBEPBE.
@@ -721,7 +721,7 @@ factor $\mu$. This input can be specified as follows:
 %\item[X3LYP] is a linear combination of Hartree--Fock, \exfn{Slater}, \exfn{Becke}
 %  and \exfn{PW91x} exchange and \corfn{VWN} and \corfn{LYP} correlation functionals
 %  \cite{dft:xlyp,dft:x3lyp}.\index{X3LYP}
-%  \funexample{GGAKey HF=0.218 Slater=0.782 Becke=0.542 PW91x=0.167 VWN=0.129 LYP=0.871}
+%  \funexample{GGAKey EXX=0.218 Slater=0.782 Becke=0.542 PW91x=0.167 VWN=0.129 LYP=0.871}
 
 \end{description}
 
@@ -871,13 +871,13 @@ with a Zhan-Nichols-Dixon shift \cite{dixon,ZND} ($\mathrm{HFexchange}=0.2$ for 
 \end{eqnarray}
 Where $ZND_{1} = 0.2332$ and $ZND_{2} = 0.0116$. Note that $ZND_{2} = 0.0116 au. = 0.315 eV$.
 The parameters have been optimized with respect to a B3LYP functional so these parameters can be changed using the following keywords. Note that this keyword only works with GGA type functionals. The CS00 keyword only work with a method which calculates the HOMO energy.
-\item[\Key{CS00 ZND1}] \verb| | \newline
+\item[\Key{CS00 ZND1}] \leavevmode \newline
 \verb|<ZND1 in au.>|\newline
 Changes the parameter $ZND_{1}$ (default $ZND_{1} = 0.2332$) see .CS00
-\item[\Key{CS00 ZND1}] \verb| | \newline
+\item[\Key{CS00 ZND1}] \leavevmode \newline
 \verb|<ZND2 in au.>|\newline
 Changes the parameter $ZND_{2}$ (default $ZND_{1} = 0.0116$) see .CS00
-\item[\Key{CS00 SHIFT}] \verb| | \newline
+\item[\Key{CS00 SHIFT}] \leavevmode \newline
 \verb|<Delta in au.>|\newline
 Using the Casida-Salahub correction with a shift of Delta see .CS00
 \end{description}
@@ -905,26 +905,26 @@ augmented with a line search to accelerate convergence for very large molecular
 systems, but is less efficient than \Key{ARH DAVID} for smaller molecular systems.
 \item[\Key{STABILITY}] Check stability of the optimized wave function by calculation
 of the lowest Hessian eigenvalue.
-\item[\Key{STAB MAXIT}] \verb| | \newline
+\item[\Key{STAB MAXIT}] \leavevmode \newline
 \verb|<Max. number of stability iterations>|\newline
 Max. number of iterations in calculation of lowest Hessian eigenvalue (default is 40).
 \item[\Key{CHOLESKY}] Do Cholesky decomposition of overlap matrix (for density optimization
 in orthogonal AO basis) - default is L{\"o}wdin decomposition by diagonalization.
-\item[\Key{CONTFAC}] \verb| | \newline
+\item[\Key{CONTFAC}] \leavevmode \newline
 \verb|<Contraction factor>|\newline
 For update of trust-radius (used in ARH and second order optimization). If trust-radius
 should be contracted,
 contract it by this factor (default is 0.7).
-\item[\Key{CONTRAC}] \verb| | \newline
+\item[\Key{CONTRAC}] \leavevmode \newline
 \verb|<Contraction criterion>|\newline
 For update of trust-radius (used in ARH and second order optimization). Contract trust-radius
 if trust-radius ratio is smaller than this criterion (default is 0.25).
-\item[\Key{CONVDYN}] \verb| | \newline
+\item[\Key{CONVDYN}] \leavevmode \newline
 \verb|<Option>|\newline
 Dynamic SCF convergence threshold. This is suitable for calculations on large molecules, since the standard SCF
 convergence threshold is based on the Frobenius norm of the SCF gradient, which is not size-extensive.
 Options are SLOPPY, STANDARD, TIGHT, VTIGHT corresponding to $10^{-4}$, $10^{-5}$, $10^{-6}$, $10^{-7}$ times the square root of the number of electrons in the system.
-\item[\Key{CONVTHR}] \verb| | \newline
+\item[\Key{CONVTHR}] \leavevmode \newline
 \verb|<Threshold>|\newline
 SCF convergence threshold - Frobenius norm of SCF gradient (default is 1.0d-4).
 Note that this convergence criterion
@@ -946,23 +946,23 @@ when solving linear equations ({\it memory-saving option}). Only referenced usin
 %including extra (more expensive) term.
 %\item[\Key{DUMPMAT}] Dump Fock/KS and density matrices from all iterations to disk for later investigation.
 %\item[\Key{EDIIS}] The energy-DIIS scheme is used to speed up SCF convergence~\cite{ediis}.
-\item[\Key{EXPAND}] \verb| | \newline
+\item[\Key{EXPAND}] \leavevmode \newline
 \verb|<Expansion criterion>|\newline
 For update of trust-radius (used in ARH and second order optimization). Expand trust-radius
 if trust-radius ratio is larger than this criterion (default is 0.75).
-\item[\Key{EXPFAC}] \verb| | \newline
+\item[\Key{EXPFAC}] \leavevmode \newline
 \verb|<Expansion factor>|\newline
 For update of trust-radius (used in ARH and second order optimization). If trust-radius
 should be expanded,
 expand it by this factor (default is 1.2).
-\item[\Key{FIXSHIFT}] \verb| | \newline
+\item[\Key{FIXSHIFT}] \leavevmode \newline
 \verb|<Shift>|\newline
 Use a fixed level shift in all SCF iterations.
 %\item[\Key{HESONLY}] Calculate only one SCF energy (i.e., no optimization)
 %and the lowest Hessian eigenvalue for a density constructed by weighted
 %average of two input densities. Needs files D1 and D2 (densities). Lowest Hessian
 %eigenvalue is iteratively.
-\item[\Key{HESVEC}] \verb| | \newline
+\item[\Key{HESVEC}] \leavevmode \newline
 \verb|<Number of Hessian eigenvalues>|\newline
 Number of lowest Hessian eigenvalues to be calculated with keyword .STABILITY
 (default is 1).
@@ -970,10 +970,10 @@ Number of lowest Hessian eigenvalues to be calculated with keyword .STABILITY
 All subsequent calculations are computed using Least-Change Valence orbitals augmented with atomic virtual orbitals of the Atomic density as basis set.
 Keyword only effective with TRILEVEL starting guess.
 \item[\Key{LCM}]  Compute the Least-Change Molecular orbitals after the Full molecular density calculation.  All subsequent calculations are computed using these orbitals as basis set. .LCV is automatically included. Keyword only meaningful with TRILEVEL starting guess.
-\item[\Key{LEVELSH}] \verb| | \newline
+\item[\Key{LEVELSH}] \leavevmode \newline
 \verb|<N> <shift1> <shift2> ...<shiftN> |\newline
 Use custom level shifts in the first {\it N} SCF iterations.
-%\item[\Key{LINCOMB}] \verb| | \newline
+%\item[\Key{LINCOMB}] \leavevmode \newline
 %\verb|<Weight for linear combination> |\newline
 %Weight to use for D1 when linear combination of densities is used as starting
 %guess (.START $\rightarrow$ LINCOMB)
@@ -986,55 +986,55 @@ iterations until the appropriate gradient threshold have been reached.
 %\item[\Key{LWQITER}] Do L{\"o}wdin decomposition of overlap matrix
 %in quadruple precision (for density optimization
 %in orthogonal AO basis) - iteratively.
-\item[\Key{MAXELM}] \verb| | \newline
+\item[\Key{MAXELM}] \leavevmode \newline
 \verb|<Trust radius (max. element)> |\newline
 Absolute max. element of step allowed (default is 0.35).
 Used in ARH and second order optimization.
-\item[\Key{MAXIT}] \verb| | \newline
+\item[\Key{MAXIT}] \leavevmode \newline
 \verb|<Max. number of iterations> |\newline
 Max. number of SCF iterations (default is 100).
-%\item[\Key{MAXRATIO}] \verb| | \newline
+%\item[\Key{MAXRATIO}] \leavevmode \newline
 %\verb|<Max. ratio for DORTH> |\newline
 %Largest accepted ratio when using level shift .DORTH.
-\item[\Key{MAXSTEP}] \verb| | \newline
+\item[\Key{MAXSTEP}] \leavevmode \newline
 \verb|<Trust radius (Frobenius norm)>|\newline
 Absolute max. Frobenius norm of step allowed (default is 0.6).
 Used in ARH and second order optimization.
-\item[\Key{MICTHRS}] \verb| | \newline
+\item[\Key{MICTHRS}] \leavevmode \newline
 \verb|<Threshold for micro iterations>|\newline
 The micro iterations of the CROP algorithm are converged to gradient norm times this factor (default is 1.0d-2).
 Only referenced if ARH, Direct Density optimization or second order optimization.
-\item[\Key{MICROVECS}] \verb| | \newline
+\item[\Key{MICROVECS}] \leavevmode \newline
 \verb|<Max. number of microvectors>|\newline
 Max. number of microvectors to be kept in the CROP scheme
 (default is 2).
 Only referenced if ARH, Direct Density optimization or second order optimization.
-\item[\Key{MINDAMP}] \verb| | \newline
+\item[\Key{MINDAMP}] \leavevmode \newline
 \verb|<Minimum damping>|\newline
 Never allow level shift to be smaller than this.
 %\item[\Key{MOCHANGE}] Level shifting is done by use of MO overlaps (diagonalization only).
-%\item[\Key{NALPHA}] \verb| | \newline
+%\item[\Key{NALPHA}] \leavevmode \newline
 %\verb|<Number of alpha electrons>|\newline
 %Explicitly specify number of alpha electrons (automatically set if not specified). If both NALPHA and NBETA are set, they must conform with the total number of electrons!
-%\item[\Key{NBETA}] \verb| | \newline
+%\item[\Key{NBETA}] \leavevmode \newline
 %\verb|<Number of beta electrons>|\newline
 %Explicitly specify number of alpha electrons (automatically set if not specified). If both NALPHA and NBETA are set, they must conform with the total number of electrons!
 \item[\Key{NOAV}] Turn off Fock matrix averaging in SCF iterations (this is default since the default optimization scheme is ARH, which contains implicit averaging).
 %\item[\Key{NEWDAMP}] New level shifting which should be better suited for ARH/CROP. CAREFUL! Still under development!
-\item[\Key{NVEC}] \verb| | \newline
+\item[\Key{NVEC}] \leavevmode \newline
 \verb|<Max. no of vectors for averaging>|\newline
 Maximum number of previous Fock and density matrices to be stored and used for ARH and DIIS (default is 10 for HF and 7 for DFT).
-%\item[\Key{NVECDSM}] \verb| | \newline
+%\item[\Key{NVECDSM}] \leavevmode \newline
 %\verb|<Max. no of vectors for DSM>|\newline
-%\item[\Key{NVECDII}] \verb| | \newline
+%\item[\Key{NVECDII}] \leavevmode \newline
 %\verb|<Max. no of vectors for DIIS>|\newline
 %\item[\Key{NOINCREM}] Turn off incremental scheme for Fock/KS matrix build.
 \item[\Key{NOPREC}] Turn off preconditioning of linear equations (ARH, TrFD, and second order optimization).
 \item[\Key{NOSHIFT}] Do no level shifting.
-%\item[\Key{OVERLAP}] \verb| | \newline
+%\item[\Key{OVERLAP}] \leavevmode \newline
 %\verb|<Overlap>|\newline
 %Smallest accepted overlap when doing level shift by use of MO overlaps (.MOCHANGE).
-%\item[\Key{PURIFY}] \verb| | \newline
+%\item[\Key{PURIFY}] \leavevmode \newline
 %\verb|<Purification method>|\newline
 %Use purification scheme for density optimization
 \item[\Key{RESTART}] The code automatically saves the density matrix in each SCF iteration in a file called dens.restart. This option restart the calculation from this density matrix. If the program cannot find the dens.restart file the keyword have no effect.
@@ -1047,11 +1047,11 @@ Maximum number of previous Fock and density matrices to be stored and used for A
 Use second order ensemble optimization. Remember to specify active space and starting occupations. Use only in combination with \Key{NOGCBASIS}.
 Requires \Key{HF} or \Key{DFT} as wave function. After an ensemble optimization, the orbitals are written to file \verb|cmo.out| and the AO
 density matrix is written to \verb|dao.out|, which may be used to plot molecular orbitals and charge density plots.
-\item[\Key{SOEOSPACE}] \verb| | \newline
+\item[\Key{SOEOSPACE}] \leavevmode \newline
 \verb|<core>| \verb|<act>|\newline
 Specification of the orbitals in the active space. \verb|<core>| being the number of core orbitals (occupations not optimized), and \verb|<act>| the number
 of active orbitals, where the orbital occupations are optimized.
-\item[\Key{SOEOOCC}] \verb| | \newline
+\item[\Key{SOEOOCC}] \leavevmode \newline
 \verb|<fully occupied>|\newline
 \verb|<fractionally occupied>|\newline
 \verb|<n1>| \verb|<n2>| $\cdots$ \newline
@@ -1071,17 +1071,17 @@ where the stored orbitals were created. The active space and starting occupation
 \item[\Key{SOEOGC}]
 Grand-canonical ensemble optimization. Removes the restriction on the total number of electrons from the second order ensemble optimization. The sum of the
 starting occupations still must be correct.
-\item[\Key{SOEOMATHR}] \verb| | \newline
+\item[\Key{SOEOMATHR}] \leavevmode \newline
 \verb|<macro threshold>|\newline
 Specifies the convergence threshold for the macro iterations in second order ensemble optimization.
-\item[\Key{SOEOMITHR}] \verb| | \newline
+\item[\Key{SOEOMITHR}] \leavevmode \newline
 \verb|<micro threshold>|\newline
 Specifies the convergence threshold for the micro iterations in second order ensemble optimization.
-\item[\Key{SOEOTRUST}] \verb| | \newline
+\item[\Key{SOEOTRUST}] \leavevmode \newline
 \verb|<trust-radius>|\newline
 Specifies the starting trust-radius in the ensemble optimization. Trust-radius will still be updated throughout the optimization.
 \item[\Key{SOEODIPOLE}] Use the ensemble density matrix to determine electric dipole moment and static electric polarizability.
-\item[\Key{START}] \verb| | \newline
+\item[\Key{START}] \leavevmode \newline
 \verb|<Option>|\newline
 Starting guess for SCF optimization. Options are:
 \begin{itemize}
@@ -1211,7 +1211,7 @@ to maintain a positive definite Hessian.
 Specifies that Cartesian coordinates\index{Cartesian coordinates}\index{coordinate system!Cartesian coordinates}
 should be used in the optimization.
 
-\item[\Key{CONSTR}]\verb| | \newline
+\item[\Key{CONSTR}]\leavevmode \newline
 \verb|<Number of contrained redundant internal coordinates>|\newline
 \verb|<Indices of each contrained redundant internal coordinate, one per line>|\newline
 Specifies a contrained geometry optimization. You will need to give
@@ -1254,7 +1254,7 @@ dihedral angles, unless \Key{INITEV} has been specified. If the
 optimization is run in Cartesian coordinates, the diagonal internal
 Hessian is transformed to Cartesians.
 
-\item[\Key{INITEV}]\verb| | \newline
+\item[\Key{INITEV}]\leavevmode \newline
 \verb|<Read EVLINI, the eigenvalues>|\newline
 The default initial Hessian for first-order
 minimizations is the identity matrix when Cartesian coordinates are used, and a diagonal
@@ -1275,7 +1275,7 @@ at every geometry without doing any updating. The model is thus used
 in much the same manner as an exact Hessian, though it is obviously
 only a relatively crude approximation to the analytical Hessian.
 
-\item[\Key{PRINT}]\verb| | \newline
+\item[\Key{PRINT}]\leavevmode \newline
 \verb|<Print level>|\newline
 Print level for the output. The higher the print level, the more information
 is printed to the output file.
@@ -1331,27 +1331,27 @@ These test cases illustrate the main features of direct dynamics. The test cases
 \end{itemize}
 
 \begin{description}
-\item[\Key{PRINT}]\verb| | \newline
+\item[\Key{PRINT}]\leavevmode \newline
 \verb|<Print level>|\newline
 Print level for the output. The higher the print level, the more information
 is printed to the output file.
-\item[\Key{TIMESTEP}]\verb| | \newline
+\item[\Key{TIMESTEP}]\leavevmode \newline
 Defines integration time step in femtoseconds which should be given in the next line (real). The
 default i 0.5 fs.
-\item[\Key{MAX ITER}]\verb| | \newline
+\item[\Key{MAX ITER}]\leavevmode \newline
 Defines maximum number of time steps. Must be given in the next line (integer). The default is 100.
-\item[\Key{MASSWE}]\verb| | \newline
+\item[\Key{MASSWE}]\leavevmode \newline
 States that the integration is carried out in mass-weighted coordinates. The default is FALSE.
-\item[\Key{MWVEL}]\verb| | \newline
+\item[\Key{MWVEL}]\leavevmode \newline
 States that the input velocities are mass-weighted. The default is FALSE.
-\item[\Key{VELOCI}]\verb| | \newline
+\item[\Key{VELOCI}]\leavevmode \newline
 Begins the input of the velocities. In the next line the number of atoms should be given (integer),
 then the velocities grouped atom-wise: three(x,y,z) in a line (real). The default is for all
 velocities to be zero.
-\item[\Key{FOCKMD}]\verb| | \newline
+\item[\Key{FOCKMD}]\leavevmode \newline
 Fock matrix dynamics. Below number of points for extrapolation $N$ and polynomial order $M$ must
 be specified. Note that $M>N$ (both integer). Works only with .RESTART option under the *DENSOPT subsection
-\item[\Key{TIMREV}]\verb| | \newline
+\item[\Key{TIMREV}]\leavevmode \newline
 Time-reversible density propagation. Below the number of points for extrapolation $N$ (integer)  must be specified.
 The only thoroughly tested option is $N=2$.
 
@@ -1369,56 +1369,56 @@ For the most efficient orbital localization for large molecular systems \cite{ho
 
 \begin{description}
 
-\item[\Key{PSM}]\verb| | \newline
+\item[\Key{PSM}]\leavevmode \newline
 \verb|<m m>|\newline
 Use powers m of the second moment (PSM) localization function \cite{jansik:2011}.  A power 0 specifies that no localization should be carried out (e.g., 0 1  to only localize the virtual space). m=1 is equivalent with the Boys localization function. For improved locality m$\ge$2 is recommended.
 
-\item[\Key{PFM}]\verb| | \newline
+\item[\Key{PFM}]\leavevmode \newline
 \verb|<m m>|\newline
 Use powers m of the fourth moment (PFM) localization function \cite{hoyvik:PFM}.  A power 0 specifies that no localization should be carried out (e.g., 0 1  to only localize the virtual space). Using power 1 yields orbitals with good locality, but a power 2 is recommended if locality of the orbitals is essential. Powers higher than 3 are not recommended.  The PFM localization function should be chosen if basis sets augmented with diffuse functions are used.
 
-\item[\Key{PipekMezey}]\verb| | \newline
+\item[\Key{PipekMezey}]\leavevmode \newline
 Use Pipek-Mezey localization function using an implementation based on L{\"o}wdin population analysis
 rather than the traditional Mulliken population analysis (see Ref. \cite{hoyvik:PM}).  Both occupied and virtual orbitals will be localized. Please note, the Pipek-Mezey localization function suffers from system and basis set dependencies. For systems with complicated bonding structures or when using basis sets augmented with diffuse functions the PSM or PFM options should be used if good locality is essential.
 
-\item[\Key{OccPipekMezey}]\verb| | \newline
+\item[\Key{OccPipekMezey}]\leavevmode \newline
 Pipek-Mezey localization of only the occupied space.
 
 
-\item[\Key{VirtPipekMezey}]\verb| | \newline
+\item[\Key{VirtPipekMezey}]\leavevmode \newline
 Pipek-Mezey localization of only the virtual space.
 
 
-\item[\Key{PipekM(MULL)}]\verb| | \newline
+\item[\Key{PipekM(MULL)}]\leavevmode \newline
 Use Pipek-Mezey localization function using the Mulliken population analysis. A power 0 specifies that no localization should be carried out.  Otherwise the same considerations as for the \Key{PipekMezey} option.
 
 
-\item[\Key{OccPipekM(MULL)}]\verb| | \newline
+\item[\Key{OccPipekM(MULL)}]\leavevmode \newline
 Pipek-Mezey localization (using Mulliken population analysis) of occcupied space.
 
-\item[\Key{VirtPipekM(MULL)}]\verb| | \newline
+\item[\Key{VirtPipekM(MULL)}]\leavevmode \newline
 Pipek-Mezey localization (using Mulliken population analysis) of virtual space.
 
-\item[\Key{No Level2 Localization}]\verb| | \newline
+\item[\Key{No Level2 Localization}]\leavevmode \newline
 Should only be used in combination with the .START/TRILEVEL and  .LCM options for the *DENSOPT section. The keyword is used to skip orbital localization after the second level in the three level procedure. Not recommended for general use, but can be used to save  computational time if only the virtual space is to be localized.
 
-\item[\Key{Only Loc}]\verb| | \newline
+\item[\Key{Only Loc}]\leavevmode \newline
 Provided the file with the molecular orbital coefficients (e.g., \textit{cmo\_orbitals.u} or \textit{lcm\_orbitals.u}) using this keyword the Hartree-Fock calculation will be skipped, and the orbitals will be read in and localized. Important: rename or copy the orbital coefficient file to \textit{orbitals\_in.u}, only this file will be read. After the localization procedure the molecular orbital coefficients corresponding to the localized basis is written to \textit{orbitals\_out.u}. Thus, for this keyword to be used, \textit{orbitals\_in.u} must exist and a localization function must be chosen.
 
 
-\item[\Key{Orbital Locality}]\verb| | \newline
+\item[\Key{Orbital Locality}]\leavevmode \newline
 This keyword will make sure second and fourth moment orbital spreads are printed for all orbitals, not just the least local ones.
 
 
-\item[\Key{MACRO IT}]\verb| | \newline
+\item[\Key{MACRO IT}]\leavevmode \newline
 <option>
 Set maximum number of macro iterations for orbital localization procedure. Default is 200.
 
 
-\item[\Key{LOOSE MICRO THRESH}]\verb| | \newline
+\item[\Key{LOOSE MICRO THRESH}]\leavevmode \newline
 Looser threshold for solving level-shifted Newton equations in davidson solver in orbital localization procedure. Should only be used if a calculation fails and the error message tells you to use this keyword.
 
-\item[\Key{Orbital Plot}]\verb| | \newline
+\item[\Key{Orbital Plot}]\leavevmode \newline
 \verb|<orbital specification>|\newline
 Generates .plt file for either the least local or the most local orbitals. To generate .plt files for the least local orbitals use orbital specification   LEASTL, whereas to generate .plt files for the most local orbitals use specification MOSTL. If both least local and most local are wanted, make two \Key{Orbital Plot} sections with each of the specifications. The .plt files may be plotted using for example the UCSF Chimera program package \cite{chimera}. Note: for plotting other orbitals, use the **PLT option described in section \ref{sec:plt}. Also note that the grid dimensions may be modified as described in Section~\ref{sec:pltgrid}.
 \end{description}
@@ -1462,7 +1462,7 @@ The test case files contains simple examples of input files.
 Below, the list of general response input keywords follows.
 
 \begin{description}
-\item[\Key{NEXCIT}] \verb| | \newline
+\item[\Key{NEXCIT}] \leavevmode \newline
 \verb|<Number of excitation energies>|\newline
 Determines the number of excitation energies to be calculated.
 If this keyword is set, the excitation energies
@@ -1485,36 +1485,36 @@ algorithm with paired trial vectors~\cite{coriani:2007}, whereas damped
 symmetrized trial vectors~\cite{kauczor:2011}.\newline
 This choice can be modified using the \Key{SYM\_SOLVER} and \Key{PAIR\_SOLVER} keywords, see below.
 \begin{description}
-\item[\Key{SYM\_SOLVER}] \verb| | \newline
+\item[\Key{SYM\_SOLVER}] \leavevmode \newline
 The solver with symmetrized trial vectors is used for solving standard
 response equations.\newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_alpha\_astv
-\item[\Key{PAIR\_SOLVER}] \verb| | \newline
+\item[\Key{PAIR\_SOLVER}] \leavevmode \newline
 The solver with paired trial vectors is used for solving damped (complex)
 response equations.\newline
 {\bf Test case}: LSresponse/LSresponse\_DFT\_alpha\_aptv
-\item[\Key{CONVTHR}] \verb| | \newline
+\item[\Key{CONVTHR}] \leavevmode \newline
 \verb|<Convergence threshold>|\newline
 Convergence threshold to which response equations are solved.
 Default value is set to $10^{-4}$.
-\item[\Key{MAXIT}] \verb| | \newline
+\item[\Key{MAXIT}] \leavevmode \newline
 \verb|<Maximum number of iterations>|\newline
 Maximum number of iterations in the iterative procedure.
 Default value is set to 100.
-\item[\Key{MAXRED}] \verb| | \newline
+\item[\Key{MAXRED}] \leavevmode \newline
 \verb|<Maximum size of the reduced space>|\newline
 Maximum size of the reduced space.
 Default value set equal to 200.
-\item[\Key{AOPREC}] \verb| | \newline
+\item[\Key{AOPREC}] \leavevmode \newline
 AO preconditioning is used (MO preconditioning by default).
 AO preconditioning may only be used within the algorithm with paired trial vectors.
-\item[\Key{NOPREC}] \verb| | \newline
+\item[\Key{NOPREC}] \leavevmode \newline
 No preconditioning is used.
-\item[\Key{CONVDYN}] \verb| | \newline
+\item[\Key{CONVDYN}] \leavevmode \newline
 \verb|<Option>|\newline
 Dynamic convergence threshold suitable for large calculations.
 Options are TIGHT, STANDARD, and SLOPPY.
-\item[\Key{RESTEXC}] \verb| | \newline
+\item[\Key{RESTEXC}] \leavevmode \newline
 \verb|<Number Of excitation Vectors on file>|\newline
 This is a restart option, that allows the user to restart the calculation.
 
@@ -1526,7 +1526,7 @@ energies but realize that you need 10. You can provide the file scf\_rsp\_eigenv
 
 option to restart the calculation from the previous.
 This option can also be used to bypass the excitation vector step if the previous calculation failed for some property evaluation which needed the excitation vectors.
-\item[\Key{DTHR}] \verb| | \newline
+\item[\Key{DTHR}] \leavevmode \newline
 \verb|<Threshold>|\newline
 Threshold for when excited states are to be considered degenerate
 \end{description}
@@ -1567,13 +1567,13 @@ i.e. if no frequencies are specified, the static polarizability is calculated.
 \newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_alpha
 \begin{description}
-\item[\Key{BFREQ}] \verb| | \newline
+\item[\Key{BFREQ}] \leavevmode \newline
 \verb|<Number of real frequencies for B operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Real frequencies $\omega_B^R$ in the corresponding linear response function.
 The first line after .BFREQ contains the number of frequencies
 and the second line contains all frequency values (on one single line).
-\item[\Key{IMBFREQ}] \verb| | \newline
+\item[\Key{IMBFREQ}] \leavevmode \newline
 \verb|<Number of imaginary frequencies for B operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Imaginary frequencies $\omega_B^I$ in the corresponding
@@ -1614,22 +1614,22 @@ Unspecified frequencies are set to zero by default,
 i.e. if no frequencies are specified, the static first hyperpolarizability is calculated. \newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_beta
 \begin{description}
-\item[\Key{BFREQ}] \verb| | %\newline
+\item[\Key{BFREQ}] \leavevmode %\newline
 \verb|<Number of real frequencies for B operator>|%\newline
 \verb|<Freq1, freq2, ... , freqN>|%\newline
 Real frequencies $\omega_B^R$ in the corresponding quadratic response function.
 Input as for .BFREQ under *ALPHA.
-\item[\Key{IMBFREQ}] \verb| | \newline
+\item[\Key{IMBFREQ}] \leavevmode \newline
 \verb|<Number of imaginary frequencies for B operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Imaginary frequencies $\omega_B^I$ in the corresponding quadratic response function.
 Input as for .IMBFREQ under *ALPHA.
-\item[\Key{CFREQ}] \verb| | \newline
+\item[\Key{CFREQ}] \leavevmode \newline
 \verb|<Number of real frequencies for C operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Real frequencies $\omega_C^R$ in the corresponding quadratic response function.
 Input as for .BFREQ under *ALPHA.
-\item[\Key{IMCFREQ}] \verb| | \newline
+\item[\Key{IMCFREQ}] \leavevmode \newline
 \verb|<Number of imaginary frequencies for C operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Imaginary frequencies $\omega_C^I$ in the corresponding quadratic response function.
@@ -1642,12 +1642,12 @@ have the same energy (= half the excitation energy).
 \newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_dtpa
 \begin{description}
-\item[\Key{OPFREQ}] \verb| | \newline
+\item[\Key{OPFREQ}] \leavevmode \newline
 \verb|<Number of one-photon frequencies>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 The frequencies in the input are one-photon frequencies (=half the
 excitation energy in case of resonance).
-\item[\Key{GAMMA}] \verb| | \newline
+\item[\Key{GAMMA}] \leavevmode \newline
 \verb|<Damping parameter>|\newline
 The damping parameter $\gamma$ is used in \emph{all} response equations,
 i.e. $i \gamma$ is effectively added to all frequencies occurring in the response equations.
@@ -1678,10 +1678,10 @@ LSresponse/LSresponse\_mcd2, LSresponse/LSresponse\_mcd3  \newline
 Note that only the LSresponse/LSresponse\_mcd\_calc test case is a good example for a general MCD calculation.
 
 \begin{description}
-\item[\Key{MCDEXCIT}] \verb| | \newline
+\item[\Key{MCDEXCIT}] \leavevmode \newline
 \verb|<Number of excited states to consider>|\newline
 The $\mathcal{B}$ terms will be calculated for all states, unless they are zero due to selection rules (dipole forbidden)
-\item[\Key{MCDEXSTATES}] \verb| | \newline
+\item[\Key{MCDEXSTATES}] \leavevmode \newline
 \verb|<Number of specific excited states to consider in MCD calc>|\newline
 \verb|<Specific excited states to consider>|\newline
 This keyword only calculates the $\mathcal{B}$ and possible $\mathcal{A}$ terms for the selected excited states.
@@ -1690,42 +1690,42 @@ and the second line specifies such states (identified by their index in the .MCD
 {\bf Important:} The position of the highest lying excited state
 specified by .MCDEXSTATES must be smaller than or equal to
 the total number of excited states specified by .MCDNEXCIT!
-\item[\Key{DEGENERATE}] \verb| | \newline
+\item[\Key{DEGENERATE}] \leavevmode \newline
 This keyword must be set in input if the molecule has a degenerate state so that $\mathcal{A}$ terms are possible, otherwise all states are assumed non-degenerate and no $\mathcal{A}$ terms will be calculated. When this keyword is set, the $\mathcal{A}$ terms are calculated and a derivative Lorentzian lineshape function is used to simulate the individual $\mathcal{A}$ term contributions to the MCD spectrum (See Ref. \cite{KjaergaardMCD}). The individual $\mathcal{A}$ terms contributions to the MCD spectrum are written to the files AtermAU.dat and Aterm.dat
-\item[\Key{DAMPEDXCOOR}] \verb| | \newline
+\item[\Key{DAMPEDXCOOR}] \leavevmode \newline
 \verb|<Number of frequencies>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 The frequencies for which to calculate the damped MCD spectra (in atomic units).
-\item[\Key{DAMPEDRANGE}] \verb| | \newline
+\item[\Key{DAMPEDRANGE}] \leavevmode \newline
 \verb|<Freq1>|\newline
 \verb|<FreqN>|\newline
 \verb|<Number of frequencies in range between Freq1 and Freq2>|\newline
 The frequencies for which to calculate the damped MCD spectra (in atomic units), here specified as an interval.
-\item[\Key{NO LONDON}] \verb| | \newline
+\item[\Key{NO LONDON}] \leavevmode \newline
 Deactivates the use of LAOs (i.e., only standard, non-LAO, basis is used)
-\item[\Key{NO NONLONDON}] \verb| | \newline
+\item[\Key{NO NONLONDON}] \leavevmode \newline
 Deactivates the use of non-LAOs (i.e., only LAO are used)
-\item[\Key{NO SIMULATE}] \verb| | \newline
+\item[\Key{NO SIMULATE}] \leavevmode \newline
 Deactivates the simulation of the MCD spectrum from the individual MCD terms
-\item[\Key{NO ATERM}] \verb| | \newline
+\item[\Key{NO ATERM}] \leavevmode \newline
 Deactivates the calculation of $\mathcal{A}$ terms
-\item[\Key{NO BTERM}] \verb| | \newline
+\item[\Key{NO BTERM}] \leavevmode \newline
 Deactivates the calculation of $\mathcal{B}$ terms
-\item[\Key{NO DAMPED}] \verb| | \newline
+\item[\Key{NO DAMPED}] \leavevmode \newline
 Deactivates the execution of damped MCD spectra
-\item[\Key{GAUSSIAN}] \verb| | \newline
+\item[\Key{GAUSSIAN}] \leavevmode \newline
 Uses Gaussian lineshape functions (with a lineshape parameter of 0.0070851079363103793)
 instead of the default Lorentzian lineshape functions.
-\item[\Key{LINESHAPEPARAM}] \verb| | \newline
+\item[\Key{LINESHAPEPARAM}] \leavevmode \newline
 \verb|<lineshape parameter>|\newline
 Changes the lineshape parameter (default value is 0.005~a.u. for Lorentzian,
 and 0.0070851079363103793~a.u. for Gaussian) used to simulate the spectrum
-\item[\Key{NSTEPS}] \verb| | \newline
+\item[\Key{NSTEPS}] \leavevmode \newline
 \verb|<number of frequencies used for the simulated MCD spectra>|\newline
 Changes the number of frequencies used for the simulation of the MCD spectra from the
 individual $\mathcal{A}$ and $\mathcal{B}$ terms' sticks
 (default 5000).
-\item[\Key{NVECFORPEAK}] \verb| | \newline
+\item[\Key{NVECFORPEAK}] \leavevmode \newline
 \verb|<number of frequencies used around each MCD peak>|\newline
 Changes the number of frequencies used around each MCD peak (default 10) in the damped response calculation.
 \end{description}
@@ -1747,7 +1747,7 @@ If .EXSTATES is not specified, the excited state dipole moments
 for all excited states from 1 to NEXCIT are calculated. \newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_esd
 \begin{description}
-\item[\Key{EXSTATES}] \verb| | \newline
+\item[\Key{EXSTATES}] \leavevmode \newline
 \verb|<Number of specific excited states to consider>|\newline
 \verb|<Specific excited states to consider>|\newline
 Only calculate excited state gradient for selected excited states.
@@ -1771,7 +1771,7 @@ for all excited states from 1 to NEXCIT
 are calculated. \newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_esg
 \begin{description}
-\item[\Key{EXSTATES}] \verb| | \newline
+\item[\Key{EXSTATES}] \leavevmode \newline
 \verb|<Number of specific excited states to consider>|\newline
 \verb|<Specific excited states to consider>|\newline
 Input is identical to .EXSTATES under *ESDIPOLE.
@@ -1805,32 +1805,32 @@ Unspecified frequencies are set to zero by default,
 i.e. if no frequencies are specified the static second hyperpolarizability is calculated. \newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_gamma
 \begin{description}
-\item[\Key{BFREQ}] \verb| | \newline
+\item[\Key{BFREQ}] \leavevmode \newline
 \verb|<Number of real frequencies for B operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Real frequencies $\omega_B^R$ in the corresponding cubic response function.
 Input as for .BFREQ under *ALPHA.
-\item[\Key{IMBFREQ}] \verb| | \newline
+\item[\Key{IMBFREQ}] \leavevmode \newline
 \verb|<Number of imaginary frequencies for B operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Imaginary frequencies $\omega_B^I$ in the corresponding cubic response function.
 Input as for .BFREQ under *ALPHA.
-\item[\Key{CFREQ}] \verb| | \newline
+\item[\Key{CFREQ}] \leavevmode \newline
 \verb|<Number of real frequencies for C operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Real frequencies $\omega_C^R$ in the corresponding cubic response function.
 Input as for .BFREQ under *ALPHA.
-\item[\Key{IMCFREQ}] \verb| | \newline
+\item[\Key{IMCFREQ}] \leavevmode \newline
 \verb|<Number of imaginary frequencies for C operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Imaginary frequencies $\omega_C^I$ in the corresponding cubic response function.
 Input as for .IMBFREQ under *ALPHA.
-\item[\Key{DFREQ}] \verb| | \newline
+\item[\Key{DFREQ}] \leavevmode \newline
 \verb|<Number of real frequencies for D operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Real frequencies $\omega_D^R$ in the corresponding cubic response function.
 Input as for .BFREQ under *ALPHA.
-\item[\Key{IMDFREQ}] \verb| | \newline
+\item[\Key{IMDFREQ}] \leavevmode \newline
 \verb|<Number of imaginary frequencies for D operator>|\newline
 \verb|<Freq1, freq2, ... , freqN>|\newline
 Imaginary frequencies $\omega_D^I$ in the corresponding cubic response function.
@@ -1851,7 +1851,7 @@ for all excited states from 1 to NEXCIT
 are calculated. \newline
 {\bf Test case}: LSresponse/LSresponse\_HF\_tpa
 \begin{description}
-\item[\Key{EXSTATES}] \verb| | \newline
+\item[\Key{EXSTATES}] \leavevmode \newline
 \verb|<Number of specific excited states to consider>|\newline
 \verb|<Specific excited states to consider>|\newline
 Input is identical to .EXSTATES under *ESDIPOLE.
@@ -1866,25 +1866,26 @@ Our implementation follows the equations derived in Ref. \cite{NTOpaper2}
 where in addition we keep the core orbitals frozen in order to avoid
 mixing between the core and valence orbitals.
 \begin{description}
-\item[\Key{STORE}] \verb| | \newline
+\item[\Key{STORE}] \leavevmode \newline
    Generate the \texttt{ntoXXX\_orbitals.restart} file(s) containing the MO coefficients 
    corresponding to the NTOs of excitation number \texttt{XXX}.
-\item[\Key{PLT}] \verb| | \newline
+\item[\Key{PLT}] \leavevmode \newline
    Generates grid files to plot the NTOs with the highest singular values.
    All NTOs with a relative weight (Singular value) higher than 1\% will be
    considered. A given NTO pair will produce two files, \texttt{nto\_occYYY\_excXXX.plt}
    and \texttt{nto\_virYYY\_excXXX.plt} for the occupied and virtual NTOs respectively.
    \texttt{YYY} corresponds to the index of the orbital in the full orbital space.
    The .plt files can be visualized e.g. using the Chimera program~\cite{chimera}.
-\item[\Key{THRES}] \verb| | \newline
+\item[\Key{THRES}] \leavevmode \newline
    \verb|<Relative weight of NTOs for considering them important. Default is 0.01>|\newline
-\item[\Key{PRINT}] \verb| | \newline
+\item[\Key{PRINT}] \leavevmode \newline
    \verb|<Integer to define print level during NTO generation. Default is 1>|\newline
 \end{description}
 {\bf Test case}: LSresponse/LSresponse\_DFT\_NTO
 
 
-\include{OpenRSP}
+%\include{OpenRSP}
+\input{OpenRSP}
 
 
 \section{**DEC and **CC}\label{sec:dec}
@@ -1910,53 +1911,53 @@ Below are keywords for the **DEC section and **CC section and relevant test case
 \textbf{**DEC input keywords} :
 
 \begin{description}
-\item[\Key{MP2}]\verb| | \newline
+\item[\Key{MP2}]\leavevmode \newline
 DEC-MP2 model requested
 
-\item[\Key{RIMP2}]\verb| | \newline
+\item[\Key{RIMP2}]\leavevmode \newline
 DEC-RI-MP2 model requested
 
-\item[\Key{CC2}]\verb| | \newline
+\item[\Key{CC2}]\leavevmode \newline
 DEC-CC2 model requested
 
-\item[\Key{CCSD}]\verb| | \newline
+\item[\Key{CCSD}]\leavevmode \newline
 DEC-CCSD model requested
 
-\item[\Key{CCSD(T)}]\verb| | \newline
+\item[\Key{CCSD(T)}]\leavevmode \newline
 DEC-CCSD(T) model requested
 
-\item[\Key{FOT}]\verb| | \newline
+\item[\Key{FOT}]\leavevmode \newline
 \verb|<Threshold>|\newline
 Fragment optimization threshold (FOT), it defines the precision of a DEC calculation compared
 to a conventional calculation~\cite{dec1,dec2,dec3,dec4,dec5,dec6}. Default value is $10^{-4}$.a.u.
 The error in the total correlation energy is propotional to the FOT and the size of the system.
 
-\item[\Key{DECPRINT}]\verb| | \newline
+\item[\Key{DECPRINT}]\leavevmode \newline
 \verb|<Print level>|\newline
 Level of information printed to LSDALTON.OUT.
 The input is a integer and the default value is 0.
 
-\item[\Key{MEMORY}] \verb| | \newline
+\item[\Key{MEMORY}] \leavevmode \newline
 \verb|<Memory in gigabytes>| \newline
 It is mandatory to specify the memory (in gigabytes) available for the calculation using this keyword! For an MPI run this is the memory available for each MPI process.
 If this keyword is not set, the program will stop with a quit statement informing about an error in the LSDALTON.INP file.
 (This keyword must also be used in **CC section).
 
-\item[\Key{NOTABSORBH}] \verb| | \newline
+\item[\Key{NOTABSORBH}] \leavevmode \newline
 By default orbitals originally assigned to hydrogen atoms are reassigned to the nearest heavy atom. This reassigning can be turned off by invoking this keyword.
 
-\item[\Key{DENSITY}] \verb| | \newline
+\item[\Key{DENSITY}] \leavevmode \newline
 Calculate DEC-MP2 density matrix~\cite{dec5} (stored in MP2.dens). The MP2 electric dipole moment is also calculated if this keyword is invoked.
 
-\item[\Key{GRADIENT}] \verb| | \newline
+\item[\Key{GRADIENT}] \leavevmode \newline
 Calculate MP2 molecular gradient~\cite{dec5} at input geometry (for geometry optimization, see test case examples below). The MP2 density and electric dipole moment is also calculated if this keyword is invoked.
 
-\item[\Key{KAPPATHR}] \verb| | \newline
+\item[\Key{KAPPATHR}] \leavevmode \newline
 \verb|<THR>|\newline
 Threshold for $\bar{kappa}$ multiplier equations solved when DEC-MP2 molecular gradient is calculation. Default value is 10$^{-4}$.
 
 
-\item[\Key{MPIGROUPSIZE}] \verb| | \newline
+\item[\Key{MPIGROUPSIZE}] \leavevmode \newline
 \verb|<Size>|\newline
 Size of local MPI groups (integer) in massively parallel DEC scheme~\cite{dec6}. The default settings should suffice for most purposes, and use of the keyword is only recommended for advanced users.
 
@@ -2003,42 +2004,42 @@ These test cases illustrate the main features of the DEC scheme. The test cases 
 
 \begin{description}
 
-\item[\Key{MP2}]\verb| | \newline
+\item[\Key{MP2}]\leavevmode \newline
 Use MP2 model. This gives the canonical MP2 energy and is not optimized for parallel performance. It is only intended to be used for benchmarking DEC-MP2 calculations on relatively small molecular systems.
 
-\item[\Key{RIMP2}]\verb| | \newline
+\item[\Key{RIMP2}]\leavevmode \newline
 Use RI-MP2 model. This gives the canonical RI-MP2 energy and is optimized for parallel performance. It is encourage to use with the \Key{CANONICAL} keyword
 
-\item[\Key{CC2}]\verb| | \newline
+\item[\Key{CC2}]\leavevmode \newline
 Use CC2 model which is not an optimized code, but rather uses the CCSD optimized code with some contributions removed. See CCSD documentation for details.
 
-\item[\Key{CCSD}]\verb| | \newline
+\item[\Key{CCSD}]\leavevmode \newline
 Use CCSD model. The code employed is a massively parallel version and flexible with respect to memory. Due to the use of one-sided communication in these models it is recommended to run CCSD with an asynchronous progress engine switched on (how to do that can be found in the documentation of the respective MPI library you are using). When running a CCSD calculation make sure that at least one quantity of size $V^2O^2$ ($O$ = number of occupied orbitals, $V$ = number of virtual orbitals) fits into memory in double precision floating point numbers (with some additional space of course). Using this keyword automatically triggers checkpointing after each iteration. The calculation can be restarted with the usual \Key{.RESTART} keyword.
 
-\item[\Key{CCSD(T)}]\verb| | \newline
+\item[\Key{CCSD(T)}]\leavevmode \newline
 Use the CCSD(T) model. This gives the canonical CCSD(T) energy and is optimized for parallel performance. The \Key{CANONICAL} keyword must be used for CCSD(T).
 
-\item[\Key{MEMORY}] \verb| | \newline
+\item[\Key{MEMORY}] \leavevmode \newline
 \verb|<Memory in gigabytes>| \newline
 It is mandatory to specify the memory (in gigabytes) available for the calculation using this keyword! For an MPI run this is the memory available for each MPI process.
 If this keyword is not set, the program will stop with a quit statement informing about an error in the LSDALTON.INP file.
 (This keyword must also be used in **DEC section).
 
-\item[\Key{SNOOP}] \verb| | \newline
+\item[\Key{SNOOP}] \leavevmode \newline
 Calculate intermolecular interaction energies using the Same Number Of Optimized Parameters (SNOOP) scheme~\cite{kristensen2015snoop}. This can be done for the RIMP2, MP2, CCSD, and CCSD(T) models.
 It is important to specify the subsystems in the molecule input file. Example inputs are given in the "snoop" test cases in the test/dectests directory.
 
-\item[\Key{SNOOPTHR}] \verb| | \newline
+\item[\Key{SNOOPTHR}] \leavevmode \newline
 The threshold for the Hartree--Fock optimization of SNOOP monomers. Default value is very tight ($10^{-7}$), and
 it is recommended to keep it tight due to a simplistic implementation of SCF loop.
 
-\item[\Key{SNOOPMAXITER}] \verb| | \newline
+\item[\Key{SNOOPMAXITER}] \leavevmode \newline
 Maximum number of iterations in SNOOP monomer Hartree--Fock calculations.
 
-\item[\Key{SNOOPMAXDIIS}] \verb| | \newline
+\item[\Key{SNOOPMAXDIIS}] \leavevmode \newline
 Maximum number of DIIS vectors to store in SNOOP HF calculations (RH/DIIS scheme). If the SNOOP monomer Hartree--Fock calculations do not converge, it might be advantageous to increase this value (default value is 5).
 
-\item[\Key{SNOOPRESTART}] \verb| | \newline
+\item[\Key{SNOOPRESTART}] \leavevmode \newline
 Restart SNOOP calculation. It requires SNOOP restart files (SNOOP*****.restart).
 
 \end{description}
@@ -2063,10 +2064,10 @@ The test cases are located in LSDALTON/test/dectests.
 
 \begin{description}
 
-\item[\Key{HFRESTART}] \verb| | \newline
+\item[\Key{HFRESTART}] \leavevmode \newline
 Start DEC/CC calculation from HF restart files \emph{dens.restart}, \emph{fock.restart}, \emph{lcm\_orbitals.u}, and \emph{overlapmatrix}
 
-\item[\Key{RESTART}] \verb| | \newline
+\item[\Key{RESTART}] \leavevmode \newline
 Restart unfinished DEC/CC calculation. Requires that HF files \emph{dens.restart}, \emph{fock.restart}, \emph{lcm\_orbitals.u}, and \emph{overlapmatrix} are present in the folder where the calculation is restarted. Additionally, if .info files are present it means that some of the fragment calculations have been
 carried out and the .RESTART keyword will read information about the finished fragment calculations from file and calculate the missing fragments.
 Specifically, if the files atomicfragments.info and atomicfragmentsdone.info are present, it means that some (or all) of the atomic fragment calculations are finished. If, in addition, the file fragenergies.info (energy calculation) \emph{or} mp2grad.info (MP2 density or gradient calculation) is also present,
@@ -2077,26 +2078,26 @@ it means that some (or all) of the pair fragments are also done.
 \textbf{Note 2: This keyword cannot be used for a DEC-MP2 geometry optimization. The only way to "restart" a DEC-MP2 geometry optimization is use the current geometry in a new DEC-MP2 geometry optimization -- i.e., copy the most recently generated MOLECULE.xxx file to MOLECULE.INP and run the calculation again using the same LSDALTON.INP.}
 
 
-\item[\Key{FROZENCORE}]  \verb| | \newline
+\item[\Key{FROZENCORE}]  \leavevmode \newline
 Use the frozen core approximation.
 
 
-\item[\Key{CANONICAL}] \verb| | \newline
+\item[\Key{CANONICAL}] \leavevmode \newline
 Use canonical orbitals. This is recommended in combination with **CC while it is only recommended for advanced users for testing purposes in connection with the **DEC keyword. In general, the DEC scheme is only meaningful for local orbitals.
 
-\item[\Key{CCMAXITER}]  \verb| | \newline
+\item[\Key{CCMAXITER}]  \leavevmode \newline
 Maximum number of iterations in CC solver.
 
-\item[\Key{CCTHR}]  \verb| | \newline
+\item[\Key{CCTHR}]  \leavevmode \newline
 Convergence threshold for residual norm in CC solver.
 
-\item[\Key{SUBSIZE}]  \verb| | \newline
+\item[\Key{SUBSIZE}]  \leavevmode \newline
 Number of previous vectors to store in CROP scheme~\cite{crop} for CC solver.
 
-\item[\Key{CCSDNOSAFE}]  \verb| | \newline
+\item[\Key{CCSDNOSAFE}]  \leavevmode \newline
 Prevent saving of CCSD amplitudes as checkpoint files.
 
-\item[\Key{INTEGRALTHRESHOLD}] \verb| | \newline
+\item[\Key{INTEGRALTHRESHOLD}] \leavevmode \newline
 Integral screening threshold in the correlation treatment.
 
 \end{description}
@@ -2117,15 +2118,15 @@ The definition of the grid points is described in the **PLTGRID section.
 Note that it is also possible to generate .plt files for orbitals on the run as described in Section \ref{subsec:orbloc}.
 
 \begin{description}
-\item[\Key{INPUT}] \verb| | \newline
+\item[\Key{INPUT}] \leavevmode \newline
 \verb|<Name of input file>| \newline
 The name of the input file containing density matrix elements or orbital coefficients. Possible input files include \emph{dens.restart}, \emph{MP2.dens}, \emph{cmo\_orbitals.u}, and \emph{lcm\_orbitals.u}.
 
-\item[\Key{OUTPUT}] \verb| | \newline
+\item[\Key{OUTPUT}] \leavevmode \newline
 \verb|<Name of output file>| \newline
 The name of the output plt-file where the calculated values at each grid point are saved. Examples are given below.
 
-\item[\Key{DENS}]\verb| | \newline
+\item[\Key{DENS}]\leavevmode \newline
 Construct .plt file for electron density at grid points.
 For example to calculate electron density from the file  \emph{dens.restart} and save information in file  dens.plt,
 insert the following section in the LSDALTON.INP file used to generate the  \emph{dens.restart} file in the first place:
@@ -2137,7 +2138,7 @@ dens.restart \newline
 dens.plt \newline
 .DENS \newline
 
-\item[\Key{EP}]\verb| | \newline
+\item[\Key{EP}]\leavevmode \newline
 Construct .plt file for electrostatic potential grid points based on input density matrix.
 For example to calculate electrostatic potential from the density in the file  \emph{dens.restart} and save information in file  ep.plt,
 insert the following section in the LSDALTON.INP file used to generate the  \emph{dens.restart} file in the first place:
@@ -2150,7 +2151,7 @@ ep.plt \newline
 .EP \newline
 
 
-\item[\Key{ORB}]\verb| | \newline
+\item[\Key{ORB}]\leavevmode \newline
 \verb|<Orbital index>|\newline
 Construct .plt file for specific orbital at grid points. For example to calculate values of orbital number 8 at grid points from the file  \emph{lcm\_orbitals.u} and save information in file orb8.plt, insert the following section in the LSDALTON.INP file used to generate the  \emph{lcm\_orbitals.u} file in the first place: \newline
 **PLT \newline
@@ -2161,7 +2162,7 @@ orb8.plt \newline
 .ORB \newline
 8
 
-\item[\Key{CHARGEDIST}]\verb| | \newline
+\item[\Key{CHARGEDIST}]\leavevmode \newline
 \verb|<Orbital index 1     Orbital index 2>|\newline
 Construct .plt file for charge distribution of two orbitals at grid points.
 For example to calculate charge distribution between orbitals 5 and 8 at grid points from the file  \emph{lcm\_orbitals.u} and save information in file cd\_5\_8.plt,
@@ -2200,13 +2201,13 @@ User-defined grid box based on options (i) and (ii) use the following inputs:
 
 
 \begin{description}
-\item[\Key{MANUAL}] \verb| | \newline
+\item[\Key{MANUAL}] \leavevmode \newline
 \verb|<X1   Y1   Z1>| \newline
 \verb|<deltax    deltay    deltaz>| \newline
 \verb|<nX    nY    nZ>| \newline
 Manual definition of gridbox as described above. All input values are in a.u.
 
-\item[\Key{MOLECULE}] \verb| | \newline
+\item[\Key{MOLECULE}] \leavevmode \newline
 \verb|<buffer>| \newline
 \verb|<deltax    deltay    deltaz>| \newline
 Molecule-specific definition of gridbox as described above. All input values are in a.u.
@@ -2239,7 +2240,7 @@ will run the PCM calculation and produce an output file with name
 \texttt{lsdalton\_molecule\_pcmsolver.out}
 
 \begin{description}
-\item[\Key{SEPARATE}] \verb| | \newline
+\item[\Key{SEPARATE}] \leavevmode \newline
 Triggers whether the nuclear and electronic electrostatic potential and
 apparent surface charge should be treated separately. This is a debug
 option.
@@ -2255,7 +2256,7 @@ Do SCF calculations for translation invariant systems using the Wannier - Rootha
 \ldots
 
 \begin{description}
-\item[\Key{AOCUTOFF}] \verb| | \newline
+\item[\Key{AO\_CUTOFF}] \leavevmode \newline
   \verb|<NX NY NZ>| \newline
   Determines the domain $\mathcal D_{AO}$ as the number of layers of cells
   around the reference cell along the x, y and z direction. The molecular
@@ -2263,13 +2264,13 @@ Do SCF calculations for translation invariant systems using the Wannier - Rootha
 
   The default value is set to [2 2 2] .
 	
-\item[\Key{ORTHPOT\_STRENGTH}] \verb| | \newline
+\item[\Key{ORTHPOT\_STRENGTH}] \leavevmode \newline
   \verb|lambda|
   The strength of the orthogonalizing potential $\lambda$.
 
   The default value is set to $10^4$.
 
-\item[\Key{NF\_CUTOFF}] \verb| | \newline
+\item[\Key{NF\_CUTOFF}] \leavevmode \newline
   \verb|<NX NY NZ>| \newline
   The nearfield cutoff for the Coloumb interaction. Specified as a number of
   layers along the x, y and z axis arount the reference cell.
@@ -2277,28 +2278,43 @@ Do SCF calculations for translation invariant systems using the Wannier - Rootha
 
   The default value is set to [5 5 5] .
 
-\item[\Key{SCREENING\_THRESHOLD}] \verb| | \newline
+\item[\Key{SCREENING\_THRESHOLD}] \leavevmode \newline
   Integral screening threshold. 
   
   The defaulth value is set to $10^{-14}$.
   
-        
-\item[\Key{DEBUG\_MODE}] \verb| | \newline
+\item[\Key{NO\_REDUNDANT}] \leavevmode \newline
+  Hermiticity is assumed and only the positive cells are computed.
+  By default all cells are computed
+  
+\item[\Key{DEBUG\_MODE}] \leavevmode \newline
   \verb|N| \newline
-  Turns on debug mode, the higher the level, the more info will be printed in the
-  error output.
+  Different level of testing and printing for the Wannier code
+  \begin{itemize}
+    \item \verb|N < 0| No test are run, to be used with extreme caution
+    \item \verb|N = 0 [Default]| Sanity tests are run - No debug printing
+    \item \verb|N = 1| + print the MO coefficients after the L\"owdin
+      orthogonalisation
+    \item \verb|N = 2| + print the density and overlap matrices
+    \item \verb|N = 3| + print the MO coefficients before the L\"owdin
+      orthogonalisation
+    \item \verb|N = 4| + print intermediate steps in L\"owdin
+    \item \verb|N = 5| + print the Fock matrix and the orthogonalizing potential
+    \item \verb|N = 6| + print the Fock matrix components
+    \item \verb|N > 7| + print whatever still remains to be printed!
+  \end{itemize}
 
-\item[\Key{CONV\_STARTGUESS}] \verb| | \newline
+\item[\Key{CONV\_STARTGUESS}] \leavevmode \newline
   The PBC calculation starts from the converged molecular orbitals of the
   reference cell taken as a molecule
 
-\item[\Key{AO\_SHUKLA}] \verb| | \newline
-  Turns on the atomic-orbital formulation of Shukla's
+\item[\Key{AO\_SHUKLA}] \leavevmode \newline
+  (Default) Turns on the atomic-orbital formulation of Shukla's
   algorithm~\cite{Shukla1996} (default).
 
   Warning: The orthogonalizing potential is built on the occupied orbitals only.
 
-\item[\Key{MO\_SHUKLA}] \verb| | \newline
+\item[\Key{MO\_SHUKLA}] \leavevmode \newline
   Turns on the molecular-orbital formulation of Shukla's algorithm~\cite{Shukla1996}.
   
 \end{description}

@@ -56,6 +56,7 @@ then
 else
    cdashdir=${pname/\/"$sname"/}
 fi
+
 p=$cdashdir/$host/$buil$testext
 #check if info for host exists
 ret=0

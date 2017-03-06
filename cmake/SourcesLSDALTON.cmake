@@ -213,8 +213,6 @@ set(LSDALTONMAIN_FORTRAN_SOURCES
     src/lsdaltonsrc/LSlib.F90
     src/lsdaltonsrc/LSlibState.F90
     src/lsdaltonsrc/Profile.F90
-    src/lsdaltonsrc/IchorTesting.F90
-    src/lsdaltonsrc/IchorProfile.F90
     src/lsdaltonsrc/InteractionEnergy.F90
     src/lsdaltonsrc/ADMMbasisOpt.F90
     )
@@ -244,9 +242,11 @@ set(DEC_SOURCES
     src/deccc/pno_ccsd.F90
     src/deccc/rpa.F90
     src/deccc/f12ri_util.F90
+    src/deccc/f12ri_energycontraction.F90
     src/deccc/f12_integrals.F90
     src/deccc/rif12_integrals.F90
     src/deccc/dec_f12routines.F90
+    src/deccc/dec_ccsdf12_routines.F90
     src/deccc/f12_routines.F90
     src/deccc/cc_driver.F90
     src/deccc/cc_integrals.F90
@@ -385,6 +385,8 @@ set(WANNIER_FORTRAN_SOURCES
 	 src/wannier/WannierSCF.F90
 	 src/wannier/wannierDensity.F90
 	 src/wannier/WannierShukla.F90
+	 src/wannier/WannierMulliken.F90
+         src/wannier/WannierAsymptoticExpansion.F90
 )
 set(PBC_FORTRAN_SOURCES
     src/pbc2/pbc_compare.F90
@@ -428,7 +430,6 @@ set(FMM_SOURCES
     src/mm/cbifmm.F90
     )
 set(LSINT_SOURCES
-    src/LSint/IchorInterface.F90
     src/LSint/dft_gridLL.F90
     src/LSint/BuildBasis.F90
     src/LSint/BuildMolFile.F90
@@ -520,7 +521,6 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
     ${PBC_FORTRAN_SOURCES}
     ${FMM_SOURCES}
     ${LSINT_SOURCES}
-    ${ICHORINT_SOURCES}
     ${LSUTIL_PRECISION_SOURCES}
     ${LSUTIL_MATRIXM_SOURCES}
     ${LSUTIL_TYPE_SOURCES}
@@ -537,6 +537,5 @@ set(LSDALTON_FREE_FORTRAN_SOURCES
     ${LSUTIL_TYPE_SOURCES}
     ${LSUTILLIB_SOURCES}
     ${LSLIB_SOURCES}
-    ${ICHORLIB_SOURCES}
     ${LS_QCMATRIX_SOURCES}
  )

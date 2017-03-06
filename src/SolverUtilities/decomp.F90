@@ -12,6 +12,7 @@ use matrix_operations
 use lowdin_module
 use lstiming
 use GCtransMod
+use files
 private
 public :: orbspread_data,  DecompItem, decomp_set_default_config, &
      & save_decomposition, restore_decomposition, decomp_init, decomp_shutdown,&
@@ -22,11 +23,17 @@ public :: orbspread_data,  DecompItem, decomp_set_default_config, &
 
 type(matrix) :: Ulindep_invMat
 
+type orbspdarray
+   real(realk),pointer :: p(:)
+end type orbspdarray
+
 type orbspread_data
  integer :: norb
  integer :: m
  real(realk), pointer :: spread2(:)
  type(Matrix) :: R(3)
+ type(orbspdarray) :: diagR(3)
+ real(realk),pointer :: tmpR(:)
  type(Matrix) :: Q
  type(Matrix) :: S
  type(Matrix), pointer :: G
@@ -45,6 +52,8 @@ type DecompItem
       integer     :: luerr
    !CONFIGURATIONS:
    !===============
+      !> Read decomposition restart file
+      logical     :: restart
       !> Do Cholesky decomposition
       logical     :: cholesky_decomp
       !> Do Lowdin decomposition by diagonalization
@@ -210,6 +219,7 @@ contains
       decomp%decompMatInit_lcv_CMO = .FALSE.
       !CONFIGURATIONS:
       !===============
+         decomp%restart              = .false.
          decomp%cholesky_decomp      = .false.
          decomp%lowdin_diagonalize   = .true.
          decomp%lowdin_iterative     = .false.
@@ -373,117 +383,138 @@ contains
    !> - Lowdin by iterative scheme in quadruple precision
    !>
    subroutine decomposition(decomp)
-   implicit none
-         !> Contains settings for decomposition and OAO decomposed overlap
-         type(DecompItem)                          :: decomp
-         !
-         type(Matrix)                              :: S_sav
-         real(realk),dimension(:), pointer     :: work1
-         real(realk)                               :: tmstart, tmend
-         integer                                   :: IERR, i, j, fulldim, ludecomp, ndim
+     implicit none
+     !> Contains settings for decomposition and OAO decomposed overlap
+     type(DecompItem)                          :: decomp
+     !
+     type(Matrix)                              :: S_sav,tmpM
+     real(realk),dimension(:), pointer     :: work1
+     real(realk)                               :: tmstart, tmend
+     integer                                   :: IERR, i, j, fulldim, ludecomp, ndim, restart_lun
+     logical                                   :: decomp_exsist, OnMaster
+     call lstimer('START ',tmstart,tmend,decomp%lupri)
+     decomp_exsist = .FALSE.
+     !     IF(decomp%restart)THEN
+     !        INQUIRE(file='decomp.restart',EXIST=decomp_exsist)
+     !     ENDIF
+     ! 
+     ! Not sure how safe this is as the decomp changes. Deactivate for now    
+     IF(decomp%restart.AND.decomp_exsist)THEN
+        OnMaster = .TRUE.
+        restart_lun = -1  !initialization
+        call lsopen(restart_lun,'decomp.restart','OLD','UNFORMATTED')
+        rewind restart_lun
+        call mat_read_from_disk(restart_lun,decomp%U,OnMaster)
+        call mat_read_from_disk(restart_lun,decomp%U_inv,OnMaster)
+        call lsclose(restart_lun,'KEEP')
+     ELSE
+        IF(.NOT.associated(decomp%S))call lsquit('Decomp: decomp%S not associated',-1)
+        ndim = decomp%S%nrow
+        if (decomp%cfg_unres) then 
+           fulldim = 2*ndim
+        else
+           fulldim = ndim 
+        endif
+        
+        if (decomp%cfg_unres) then
+           if (.not. decomp%cholesky_decomp) then
+              write(decomp%lupri,*) 'FALLBACK: open shell currently works only with cholesky decomposition'
+              write(decomp%lupri,*) '- Ask Dr. Jansik to fix it for Lowdin!'
+              decomp%cholesky_decomp = .true.
+           endif
+        endif
 
-   call lstimer('START ',tmstart,tmend,decomp%lupri)
+        if (decomp%lcv_basis) then
+           !compute overlap S in lcv basis, save S in zeta_A basis
+           call mat_init(S_sav,ndim,ndim)
+           call mat_assign(S_sav,decomp%S)
+           IF(.NOT.decomp%decompMatInit_lcv_CMO)call lsquit('Decomp: decomp%lcv_CMO not set',-1)
+           call mat_mul(decomp%lcv_CMO,decomp%S,'t','n',1E0_realk,0E0_realk,decomp%U)
+           call mat_mul(decomp%U,decomp%lcv_CMO,'n','n',1E0_realk,0E0_realk,decomp%S)
+        endif
 
-   IF(.NOT.associated(decomp%S))call lsquit('Decomp: decomp%S not associated',-1)
-   ndim = decomp%S%nrow
-   if (decomp%cfg_unres) then 
-      fulldim = 2*ndim
-   else
-      fulldim = ndim 
-   endif
-
-   if (decomp%cfg_unres) then
-      if (.not. decomp%cholesky_decomp) then
-         write(decomp%lupri,*) 'FALLBACK: open shell currently works only with cholesky decomposition'
-         write(decomp%lupri,*) '- Ask Dr. Jansik to fix it for Lowdin!'
-         decomp%cholesky_decomp = .true.
-      endif
-   endif
-
-   if (decomp%lcv_basis) then
-      !compute overlap S in lcv basis, save S in zeta_A basis
-      call mat_init(S_sav,ndim,ndim)
-      call mat_assign(S_sav,decomp%S)
-      IF(.NOT.decomp%decompMatInit_lcv_CMO)call lsquit('Decomp: decomp%lcv_CMO not set',-1)
-      call mat_mul(decomp%lcv_CMO,decomp%S,'t','n',1E0_realk,0E0_realk,decomp%U)
-      call mat_mul(decomp%U,decomp%lcv_CMO,'n','n',1E0_realk,0E0_realk,decomp%S)
-   endif
-
-   if (decomp%cholesky_decomp .or. ndim < 3) then
-      !print *, "Preparing to do cholesky decomposition..."
-      write (decomp%lupri,'(4X,A)') "Preparing to do cholesky decomposition..."
-      call mat_chol(decomp%S,decomp%U)
-      IF(.NOT.decomp%decompMatInit_U)call lsquit('Decomp: decomp%U not set',-1)
-      IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
-      call mat_inv(decomp%U,decomp%U_inv)
-      call lstimer('CHOLDC',tmstart,tmend,decomp%lupri)
-   else if (decomp%lowdin_diagonalize) then
-      !print *, "Preparing to do S^1/2 decomposition..."
-      write (decomp%lupri,'(4X,A)') "Preparing to do S^1/2 decomposition..."
-
-      if(decomp%cfg_unres) call lsquit('lowdin it not tested for unres',decomp%lupri)
-
-      IF(.NOT.decomp%decompMatInit_U)call lsquit('Decomp: decomp%U not set',-1)
-      IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
-      call lowdin_diagonalize(decomp%lupri,decomp%cfg_unres,decomp%S,decomp%U,decomp%U_inv)
-      call lstimer('LWDIAG',tmstart,tmend,decomp%lupri)
-   else if (decomp%lowdin_iterative) then
-      !print *, "Preparing to do iterative S^1/2 decomposition..."
-      write (decomp%lupri,'(4X,A)') "Preparing to do iterative S^1/2 decomposition..."
-      call lowdin_schulz(decomp%S,decomp%U,decomp%U_inv,decomp%lupri)
-!      call lsquit('Brano needs to add qblas routines to lsdalton own math lib',-1)
-      call lstimer('LWITER',tmstart,tmend,decomp%lupri)
-
-   else if (decomp%lowdin_qiterative) then
-      !print *, "Preparing to do iterative S^1/2 decomposition..."
-      write (decomp%lupri,'(4X,A)') "Preparing to do iterative S^1/2 decomposition in quadruple precision..."
-
-! Quadruple precision not supported by gfortran-4.1.1
+        if (decomp%cholesky_decomp .or. ndim < 3) then
+           !print *, "Preparing to do cholesky decomposition..."
+           write (decomp%lupri,'(4X,A)') "Preparing to do cholesky decomposition..."
+           call mat_chol(decomp%S,decomp%U)
+           IF(.NOT.decomp%decompMatInit_U)call lsquit('Decomp: decomp%U not set',-1)
+           IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
+           call mat_inv(decomp%U,decomp%U_inv)
+           call lstimer('CHOLDC',tmstart,tmend,decomp%lupri)
+        else if (decomp%lowdin_diagonalize) then
+           !print *, "Preparing to do S^1/2 decomposition..."
+           write (decomp%lupri,'(4X,A)') "Preparing to do S^1/2 decomposition..."           
+           if(decomp%cfg_unres) call lsquit('lowdin it not tested for unres',decomp%lupri)           
+           IF(.NOT.decomp%decompMatInit_U)call lsquit('Decomp: decomp%U not set',-1)
+           IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
+           call lowdin_diagonalize(decomp%lupri,decomp%cfg_unres,decomp%S,decomp%U,decomp%U_inv)
+           call lstimer('LWDIAG',tmstart,tmend,decomp%lupri)
+        else if (decomp%lowdin_iterative) then
+           !print *, "Preparing to do iterative S^1/2 decomposition..."
+           write (decomp%lupri,'(4X,A)') "Preparing to do iterative S^1/2 decomposition..."
+           call lowdin_schulz(decomp%S,decomp%U,decomp%U_inv,decomp%lupri)
+           !      call lsquit('Brano needs to add qblas routines to lsdalton own math lib',-1)
+           call lstimer('LWITER',tmstart,tmend,decomp%lupri)
+           
+        else if (decomp%lowdin_qiterative) then
+           !print *, "Preparing to do iterative S^1/2 decomposition..."
+           write (decomp%lupri,'(4X,A)') "Preparing to do iterative S^1/2 decomposition in quadruple precision..."
+           
+           ! Quadruple precision not supported by gfortran-4.1.1
 #ifndef VAR_OPEN64
 #ifndef GFORTRAN
 #ifndef VAR_PGF90
-!      call lowdin_qschulz(decomp%cfg_unres,decomp%lupri,decomp%S,decomp%U,decomp%U_inv)
-      call lsquit('Brano needs to add qblas routines to lsdalton own math lib',-1)
-
+           !      call lowdin_qschulz(decomp%cfg_unres,decomp%lupri,decomp%S,decomp%U,decomp%U_inv)
+           call lsquit('Brano needs to add qblas routines to lsdalton own math lib',-1)
+           
 #else
-      !VAR_PGF90
-      call lsquit('Qschultz does not support quadruple precision',decomp%lupri)
+           !VAR_PGF90
+           call lsquit('Qschultz does not support quadruple precision',decomp%lupri)
 #endif
 #else 
-      !GFORTRAN
-      call lsquit('Qschultz does not support quadruple precision',decomp%lupri)
+           !GFORTRAN
+           call lsquit('Qschultz does not support quadruple precision',decomp%lupri)
 #endif
 #else 
-      !VAR_OPEN64
-      call lsquit('Qschultz does not support quadruple precision',decomp%lupri)
+           !VAR_OPEN64
+           call lsquit('Qschultz does not support quadruple precision',decomp%lupri)
 #endif
+           
+           call lstimer('LWQITER',tmstart,tmend,decomp%lupri)
+        else 
+           WRITE(decomp%LUPRI,'(/A)') &
+                &     'No type of decomposition specified '
+           CALL lsQUIT(' No type of decomposition specified ',decomp%lupri)
+        endif
+        write (decomp%lupri,*)' '
+        
+        if (decomp%lcv_basis) then
+           !compute  U = lc_CMO*(lc_CMO'*S*lc_CMO)^-0.5
+           !        iU = U'*S
+           
+           call mat_assign(decomp%S,S_sav)
+           IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
+           call mat_assign(S_sav,decomp%U_inv) 
+           
+           IF(.NOT.decomp%decompMatInit_lcv_CMO)call lsquit('Decomp: decomp%lcv_CMO not set',-1)
+           call mat_mul(decomp%lcv_CMO,S_sav,'n','n',1E0_realk,0E0_realk,decomp%U_inv)
+           IF(.NOT.decomp%decompMatInit_U)call lsquit('Decomp: decomp%U not set',-1)
+           IF(.NOT.associated(decomp%S))call lsquit('Decomp: decomp%S not associated',-1)
+           call mat_mul(decomp%U_inv,decomp%S,'t','n',1E0_realk,0E0_realk,decomp%U)
+           
+           call mat_free(S_sav)
+           call mat_free(decomp%lcv_CMO)
+           decomp%decompMatInit_lcv_CMO = .FALSE.
+        endif
 
-      call lstimer('LWQITER',tmstart,tmend,decomp%lupri)
-   else 
-     WRITE(decomp%LUPRI,'(/A)') &
-     &     'No type of decomposition specified '
-          CALL lsQUIT(' No type of decomposition specified ',decomp%lupri)
-   endif
-   write (decomp%lupri,*)' '
-
-    if (decomp%lcv_basis) then
-      !compute  U = lc_CMO*(lc_CMO'*S*lc_CMO)^-0.5
-      !        iU = U'*S
-     
-      call mat_assign(decomp%S,S_sav)
-      IF(.NOT.decomp%decompMatInit_U_inv)call lsquit('Decomp: decomp%U_inv not set',-1)
-      call mat_assign(S_sav,decomp%U_inv) 
-
-      IF(.NOT.decomp%decompMatInit_lcv_CMO)call lsquit('Decomp: decomp%lcv_CMO not set',-1)
-      call mat_mul(decomp%lcv_CMO,S_sav,'n','n',1E0_realk,0E0_realk,decomp%U_inv)
-      IF(.NOT.decomp%decompMatInit_U)call lsquit('Decomp: decomp%U not set',-1)
-      IF(.NOT.associated(decomp%S))call lsquit('Decomp: decomp%S not associated',-1)
-      call mat_mul(decomp%U_inv,decomp%S,'t','n',1E0_realk,0E0_realk,decomp%U)
-
-      call mat_free(S_sav)
-      call mat_free(decomp%lcv_CMO)
-      decomp%decompMatInit_lcv_CMO = .FALSE.
-    endif
+        !Write file
+!        OnMaster = .TRUE.
+!        restart_lun = -1  !initialization
+!        call lsopen(restart_lun,'decomp.restart','UNKNOWN','UNFORMATTED')
+!        call mat_write_to_disk(restart_lun,decomp%U,OnMaster)
+!        call mat_write_to_disk(restart_lun,decomp%U_inv,OnMaster)
+!        call lsclose(restart_lun,'KEEP')
+     endif
 
    end subroutine decomposition 
 

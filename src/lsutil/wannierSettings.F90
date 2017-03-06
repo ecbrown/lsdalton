@@ -24,23 +24,27 @@ subroutine wanniertypes_set_default(wannier)
   wannier%screening_thr = 1.0e-14_realk
   wannier%ao_cutoff = 2
   wannier%orthpot_strength = 1e4_realk
-  wannier%debug= .false.
   wannier%debug_level = 0
   wannier%n_bvk = [-1, -1, -1]  ! 
   wannier%scfthresh = 1.0e-6_realk
   wannier%maxiter = 50
   wannier%dump_dens = 0
-  wannier%no_redundant = .false.
+  wannier%no_redundant = .true.
   wannier%orthonormalise = .true.
   wannier%unitary_scf = .false.
   wannier%conv_start_guess = .false. !Start from the converged molecular MO coeff
   wannier%scf_kspace = .false. 
   wannier%nbvk_scf_kspace = -1
-  wannier%scf_shuklaAO = .true.
+  wannier%scf_shuklaAO = .false.
   wannier%scf_shuklaMO = .false.
+  wannier%scf_original = .false.
   wannier%nocc = -1
   wannier%localization = .false.
   wannier%dens_start = .false.
+  wannier%asymptotic_expansion = .false.
+  wannier%ff_cutoff = [-1, -1, -1 ]
+  wannier%compute_bandstructure = .false.
+  wannier%crystal_init =.false.
 end subroutine wanniertypes_set_default
 
 !> @brief Read dalton input file. All keywords under **WANNIER
@@ -58,7 +62,7 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
   character(len = 70), intent(inout) :: keyword 
 
   character(len = 1) :: prompt
-  character(len = 7), dimension(1:20) :: kwordtable
+  character(len = 7), dimension(1:25) :: kwordtable
   integer :: filestatus, tmp
 
   kwordtable = [ &
@@ -81,7 +85,12 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
        & '.SCF_KS', &
        & '.AO_SHU', &
        & '.MO_SHU', &
-       & '.LOCALI' &
+       & '.LOCALI', &
+       & '.SCF_OR', &
+       & '.CRYSTA', &
+       & '.FF_CUT', &
+       & '.ASYMPT', &
+       & '.BANDST'&
        & ]
 
   do 
@@ -119,7 +128,6 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
            case('.MAX_MULTIPOLE_MOMENT')
               read(lucmd,*) wannier%fmm_lmax
            case('.DEBUG_MODE')
-              wannier%debug = .true.
               read(lucmd,*) wannier%debug_level
               write (lupri, *) 'Debug printing level',wannier%debug_level
            case('.SCF_CONVERGENCE_THRESHHOLD')
@@ -129,27 +137,34 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
            case('.DUMP_DENS')
               read(lucmd,*) wannier%dump_dens
            case('.NO_REDUNDANT')
-              wannier%no_redundant = .true.
+              wannier%no_redundant = .false.
            case('.NO_ORTHONORMALISATION')
               wannier%orthonormalise = .false.
            case('.UNITARY_SCF')
               wannier%unitary_scf = .true.
-              wannier%scf_shuklaAO = .false.
            case('.AO_SHUKLA')
               wannier%scf_shuklaAO = .true.
            case('.MO_SHUKLA')
               wannier%scf_shuklaMO = .true.
-              wannier%scf_shuklaAO = .false.
            case('.SCF_KSPACE')
               wannier%scf_kspace = .true.
-              wannier%scf_shuklaAO = .false.
               read(lucmd, *) tmp
+           case('.SCF_ORIGINAL')
+              wannier%scf_original = .true.
            case('.CONV_STARTGUESS')
               wannier%conv_start_guess = .true. 
            case('.DENS_STARTGUESS')
               wannier%dens_start = .true.
            case('.LOCALIZATION')
               wannier%localization = .true.
+           case('.ASYMPTOTIC_EXPANSION')
+              wannier%asymptotic_expansion = .true.
+           case('.FF_CUTOFF')
+              read(lucmd, *) wannier%ff_cutoff
+           case('.BANDSTRUCTURE')
+              wannier%compute_bandstructure = .true.
+           case('.CRYSTAL_INIT')
+              wannier%crystal_init = .true.
            case default
               write(lupri,'(/,3A,/)') ' Keyword "', keyword, &
                    & '" is not implemented for **WANNIER.'
@@ -161,14 +176,36 @@ subroutine wannier_read_dalton_input(wannier, keyword, lucmd, lupri)
         endif
      endif
   enddo
-  if (wannier%scf_kspace) wannier%nbvk_scf_kspace = tmp*wannier%ao_cutoff
+  if (wannier%scf_kspace) then 
+	  wannier%nbvk_scf_kspace = tmp*wannier%ao_cutoff
+  else 
+	  wannier%nbvk_scf_kspace = wannier%ao_cutoff  ! TODO quick fix for the implementation
+  endif
+  ! of the scf_compute_bandstructure.
+  ! The fock matrix must be calculated for an accordingly large area (set in wannier_driver
+  ! for cercain routines to function, ex. scf_compute_bandstructure.
 
-  if ((wannier%unitary_scf).and.(wannier%scf_kspace)) then
-     call lsquit('.UNITARY_SCF and .SCF_KSPACE are uncompatible',-1)
+!  if (any(wannier%ao_cutoff>wannier%nf_cutoff)) then
+!	  call lsquit(-1, 'The wannier NF_CUTOFF can not be smaller than the AO_CUTOFF.')
+!  endif
+
+  !Default
+  if (.not.((wannier%unitary_scf).or.(wannier%scf_kspace).or.(wannier%scf_shuklaAO).or. &
+       (wannier%scf_shuklaMO).or.(wannier%scf_original))) then
+     wannier%scf_shuklaAO = .true.
   endif
 
   ! 0 along nonperiodic directions
   wannier%nf_cutoff(wannier%blat%dims+1:3) = 0
+  
+  if ((wannier%asymptotic_expansion) .and.(wannier%ff_cutoff(1) == -1).and.(wannier%ff_cutoff(2) == -1).and. &
+       (wannier%ff_cutoff(3) == -1)) then
+      wannier%ff_cutoff(:) = 100*wannier%nf_cutoff(:)
+      write(lupri,*) 'As the far-field cutoffs were not specified in input, they are set to',&
+           wannier%ff_cutoff(:)
+   endif
+  
+   wannier%ff_cutoff(wannier%blat%dims+1:3) = 0
 
   call report_after_wannier_read_dalton_input(wannier, lupri)
 
