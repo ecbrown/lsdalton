@@ -59,7 +59,7 @@ contains
 
 
 
-subroutine get_cps_d_2order_exc_energy(nb,no,nv,state,omega,rccs,co,cv,eocc,evir,lsit)
+subroutine get_cps_d_2order_exc_energy(nb,no,nv,state,omega,rccs,co,cv,eocc,evir,lsit,nom)
 
    implicit none
 
@@ -69,12 +69,13 @@ subroutine get_cps_d_2order_exc_energy(nb,no,nv,state,omega,rccs,co,cv,eocc,evir
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
    real(realk), intent(in) :: eocc(no), evir(nv)
    type(lsitem), intent(inout) :: lsit 
+   real(realk), intent(inout),optional :: nom
 
    type(array2) :: aco, acv, axmodo, aymodv, axbarv, aybaro
    type(array4) :: gao, gvovo, govov, gmod_ovov, gbar_vovo, atmp
    real(realk), pointer :: t2_1(:,:,:,:), r2_1(:,:,:,:), bfov(:,:), Dvir(:,:), Docc(:,:)
    real(realk), pointer :: tmp(:,:,:,:)
-   real(realk) :: div, exc
+   real(realk) :: div, exc, dum
    integer :: i,a,j,b,c,k,l,d,p,q
 
 
@@ -276,17 +277,20 @@ subroutine get_cps_d_2order_exc_energy(nb,no,nv,state,omega,rccs,co,cv,eocc,evir
    if (DECinfo%PL>0) write(DECinfo%output,*) "term 3 = ",exc
 
    ! term 4
+   dum = 0.0_realk
    do j=1,no
       do b=1,nv
          do i=1,no
             do a=1,nv
-                  exc = exc + 0.5_realk*r2_1(a,i,b,j) * gmod_ovov%val(i,a,j,b)
+                  dum = dum + 0.5_realk*r2_1(a,i,b,j) * gmod_ovov%val(i,a,j,b)
             end do
          end do
       end do
    end do
    if (DECinfo%PL>0) write(DECinfo%output,*) "term 4 = ",exc
 
+   exc = exc + dum
+   if (present(nom)) nom = nom + dum
 
    ! PRINT
    write(DECinfo%output,*) 

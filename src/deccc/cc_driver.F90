@@ -381,6 +381,10 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
                & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
          end if
 
+         if (DECinfo%ccresp%CPSD2) then
+            call get_cpsd2_excitation_energy(no,nv,nb,nexc,exc,x1f,co,cv,fock,lsit)
+         end if
+
          ! for trans. moments calculation we need to keep the optimized vectors
          if (.not.DECinfo%ccresp%spectrum) then
             do i=1,nexc
@@ -2519,14 +2523,14 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
       select case(ccmodel)
       case(MODEL_RICC2)
 
-         ! get right hand side for ground state ricc2 multipliers
+         ! get right hand side for transition ricc2 multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult2')
          call get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS(1),Co,Cv,excit,mylsitem)
 
       case(MODEL_CCS)
 
-         ! get right hand side for ground state CCS multipliers
+         ! get right hand side for transition CCS multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ccs_mult2')
          call get_ccs_b1_transfo_fock(nb,no,nv,RHS(1)%p%p,r1%p%p,co%p%p,cv%p%p,mylsitem,.true.)

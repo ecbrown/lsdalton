@@ -428,7 +428,7 @@ contains
       end if
       excit = eival(1:nexc)
 
-      if ( DECinfo%ccresp%CISpD ) then
+      if ( DECinfo%ccresp%CPSD2 ) then
          ! calculate second order doubles correction to CIS excitation energies
          do i =1,nexc
             write(DECinfo%output,*)" Calculating second-order doubles correction to CIS excitation energies",i,excit(i)
