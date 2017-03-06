@@ -145,7 +145,7 @@ module dec_typedef_module
      !> get CCS results by setting doubles to zero in the RICC2 code
      logical :: ccs_hack
      !> calculate second order correction to CCS excitation energies i.e. CIS(D)
-     logical :: CISpD
+     logical :: CPSD2
      !> calculate third order correction to CCS excitation energies i.e. CPSD3
      logical :: CPSD3
   end type ccresponse
@@ -1847,7 +1847,7 @@ CONTAINS
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
-    DECinfo%ccresp%CISpD = .false.
+    DECinfo%ccresp%CPSD2 = .false.
     DECinfo%ccresp%CPSD3 = .false.
 
     ! local CC response (lofex)

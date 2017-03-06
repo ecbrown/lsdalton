@@ -428,13 +428,7 @@ contains
       end if
       excit = eival(1:nexc)
 
-      if ( DECinfo%ccresp%CPSD2 ) then
-         ! calculate second order doubles correction to CIS excitation energies
-         do i =1,nexc
-            write(DECinfo%output,*)" Calculating second-order doubles correction to CIS excitation energies",i,excit(i)
-            call get_cps_d_2order_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
-         end do
-      end if
+
       if ( DECinfo%ccresp%CPSD3 ) then
          ! calculate third order doubles correction to CIS excitation energies
          do i =1,nexc
@@ -1360,19 +1354,24 @@ contains
    !> \Brief: Print cc excitation energies
    !> \Author: Pablo Baudin
    !> \Date:  Jan. 2016
-   subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp)
+   subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp,string)
 
       implicit none
       integer, intent(in) :: ccmodel, nexc
       real(realk), intent(in) :: eival(nexc)
       real(realk), intent(in), optional :: singlescomp(nexc)
+      character(len=8), intent(in), optional :: string
 
       integer :: p, funit
+      character(len=8) :: model
+
+      model = DECinfo%cc_models(ccmodel)
+      if (present(string)) model = string
 
       ! print to LSDALTON.OUT
       if (present(singlescomp)) then
          write(DECinfo%output,'(//,x,a)')   '******************************************************************************'
-         write(DECinfo%output,'(x,a,24x,2a,24x,a)')   '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(DECinfo%output,'(x,a,24x,2a,24x,a)')   '*',model,' excitation energies','*'
          write(DECinfo%output,'(x,a)')   '******************************************************************************'
          write(DECinfo%output,'(/,x,a)') '      Exci.    Hartree           eV            cm-1           ||T1|| (%)'
          do p=1,nexc
@@ -1381,7 +1380,7 @@ contains
          end do
       else
          write(DECinfo%output,'(//6x,a)')   '************************************************************'
-         write(DECinfo%output,'(6x,a,15x,2a,15x,a)') '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(DECinfo%output,'(6x,a,15x,2a,15x,a)') '*',model,' excitation energies','*'
          write(DECinfo%output,'(6x,a)')   '************************************************************'
          write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1         '
          do p=1,nexc
@@ -1394,7 +1393,7 @@ contains
       funit = 6
       if (present(singlescomp)) then
          write(funit,'(//,x,a)')   '******************************************************************************'
-         write(funit,'(x,a,24x,2a,24x,a)')   '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(funit,'(x,a,24x,2a,24x,a)')   '*',model,' excitation energies','*'
          write(funit,'(x,a)')   '******************************************************************************'
          write(funit,'(/,x,a)') '      Exci.    Hartree           eV            cm-1           ||T1|| (%)'
          do p=1,nexc
@@ -1403,7 +1402,7 @@ contains
          end do
       else
          write(funit,'(//6x,a)')   '************************************************************'
-         write(funit,'(6x,a,15x,2a,15x,a)') '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(funit,'(6x,a,15x,2a,15x,a)') '*',model,' excitation energies','*'
          write(funit,'(6x,a)')   '************************************************************'
          write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1         '
          do p=1,nexc

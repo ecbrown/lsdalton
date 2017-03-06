@@ -72,7 +72,7 @@ module ricc2_module
    public :: ricc2_nto
    public :: riCISDp_nto_from_file
    public :: get_ricc2_nafs
-   public :: get_cpsd2_excitation_energy
+   public :: cpsd2_excitation_energy
    public :: get_RHS_cpsd3_singles_amplitudes
 
    public :: hack_calc_diplen, hack_calc_dens
@@ -744,35 +744,40 @@ end subroutine get_ricc2_left_transfo
 !
 !> \author: Pablo Baudin
 !> \date:   Mar. 2017
-subroutine get_cpsd2_excitation_energy(no,nv,nb,nexc,excit,b1,co_f,cv_f,fock_f,lsit)
+function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result(cpsd2_exc)
    implicit none
 
    ! orbital dimensions
    integer, intent(in) :: no, nv, nb
-   ! number of excitation energies
-   integer, intent(in) :: nexc
    ! CCS excitation energies
-   real(realk), intent(in) :: excit(nexc)
+   real(realk), intent(in) :: excit
    ! CCS excitation vectors
-   type(tensor), intent(inout)    :: b1(nexc)
+   type(tensor), intent(inout) :: b1
    ! transformation matrices (potentially non-canonical basis)
    real(realk), intent(in), target :: Co_f(nb,no), Cv_f(nb,nv)
    ! AO fock matrix
    real(realk), intent(in), target :: fock_f(nb,nb)
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
+   !> CPSD2 correction to excit
+   real(realk) :: cpsd2_exc
 
    !> Local variables
    !  ---------------
    type(tensor) :: Uo, Uv, Co, Cv, Co_l, Cv_l, fock
    type(tensor) :: foo, fov, fvo, fvv
    real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
+   real(realk), pointer :: Bbar1_vo(:,:,:), Bbar1_ov(:,:,:)
+   real(realk), pointer :: Bbar2_vo(:,:,:), Bbar2_ov(:,:,:)
+   real(realk), pointer :: xbo(:,:), xbv(:,:), ybo(:,:), ybv(:,:)
    real(realk), pointer :: eocc(:), evir(:), Dvir(:,:), Docc(:,:)
    real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
    real(realk), pointer :: b1tmp(:,:), bfov(:,:), sigma1(:,:)
+   real(realk), pointer :: r2(:), l2(:), temp(:,:,:)
    real(realk), external :: ddot
-   real(realk) :: corr
-   integer :: ii,aa, nx, nx_naf, w1size
+   integer(kind=long) :: w1size, w2size
+   integer :: ii,aa, nx, nx_naf
+   integer :: bdim, bd, bsta, ibat, nbat
    integer(tensor_standard_int) :: type1
    logical :: bg, local
 
@@ -792,7 +797,7 @@ subroutine get_cpsd2_excitation_energy(no,nv,nb,nexc,excit,b1,co_f,cv_f,fock_f,l
 
    ! Move to pseudo-canonical basis and get orbital energies
    ! -------------------------------------------------------
-   type1=tensor_get_type(b1(1))
+   type1=tensor_get_type(b1)
    call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='cpsd3_rhs_Uo' )
    call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='cpsd3_rhs_Uv' )
    ! create transformation matrices and get the basis
@@ -819,62 +824,65 @@ subroutine get_cpsd2_excitation_energy(no,nv,nb,nexc,excit,b1,co_f,cv_f,fock_f,l
    call tensor_free(fov)
    call tensor_free(fvo)
 
-   call ccsolver_trafo_basis(Uo,Uv,b1(1),.true.)
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
    call get_ricc2_integrals(nx,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx_naf,right=.false.)
 
-   ! get barred fock matrix
-   call mem_alloc(b1tmp,no,nv,'CPSD2: b1tmp')
-   ! b1tmp[i,a] <= b1[a,i] (reordering)
-   call array_reorder_2d(1.0_realk,b1(1)%p%p,nv,no,[2,1],0.0_realk,b1tmp)
-   call mem_alloc(interQ,nx_naf,'CPSD2: interQ')
-   call mem_alloc(bfov,no,nv,'CPSD2: bfov')
-   call get_x1trans_mo_fock(nx_naf,nb,no,nv,b1tmp,interQ,Bov,bfov)
-   call mem_dealloc(interQ)
 
+   call mem_alloc(interQ,nx_naf,'CPSD2: interQ')
+   call mem_alloc(b1tmp,no,nv,'CPSD2: b1tmp')
+   call mem_alloc(bfov,no,nv,'CPSD2: bfov')
+   call mem_alloc(sigma1,nv,no,'CPSD2: sigma1')
+   call mem_alloc(Yinter,nx_naf,nv,no,'CPSD2 Yinter')
+
+   ! transform b1 vector to pseudo canonical basis
+   call ccsolver_trafo_basis(Uo,Uv,b1,.true.)
+
+   ! b1tmp[i,a] <= b1[a,i] (reordering)
+   call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
+
+   ! calculate barred fock matrices
+   call get_x1trans_mo_fock(nx_naf,nb,no,nv,b1tmp,interQ,Bov,bfov(:,:))
 
    ! calculate Y intermediate as Y^P_ai = sum_bj t_aibj B^P_bj
    ! aslo get sigma_ai = sum_bj t_aibj Fbar_bj
-   call mem_alloc(sigma1,nv,no,'CPSD2: sigma1')
    call ls_dzero(sigma1,nv*no)
-   call mem_alloc(Yinter,nx_naf,nv,no,'CPSD2 Yinter')
+   !TODO: here Bvo and Bov are the same, only calculate one of them
    call get_Yinter_and_I_contribution(nx_naf,nb,no,nv,eocc,evir,job=1,vector=sigma1, &
       & fov=bfov,Bvo=Bvo,Bov=Bov,Yinter=Yinter)
-   call mem_dealloc(bfov)
 
-
-   ! calculate I term:
+   ! calculate I term and density matrices
    !    sum_ai b1_ai sigma_ai
-   corr = ddot(nv*no,b1(1)%p%p,1,sigma1,1)
-   call mem_dealloc(sigma1)
-   print *, "here is my contrib", corr
+   cpsd2_exc = ddot(nv*no,b1%p%p,1, sigma1,1)
 
-   ! calculate CCS density matrices
-   call mem_alloc(Docc,no,no,'CPSD2: Docc')
-   call mem_alloc(Dvir,nv,nv,'CPSD2: Dvir')
-   ! Docc[i,j] = sum_a b1_ai b1_aj
-   call dgemm('n','t',no,no,nv,1.0_realk,b1tmp,no,b1tmp,no,0.0_realk,Docc,no)
-   ! Dvir[a,b] = sum_i b1_ai b1_bi
-   call dgemm('t','n',nv,nv,no,1.0_realk,b1tmp,no,b1tmp,no,0.0_realk,Dvir,nv)
+   call mem_dealloc(interQ)
    call mem_dealloc(b1tmp)
+   call mem_dealloc(bfov)
+   call mem_dealloc(sigma1)
 
 
    w1size = max(nv*nv, no*no)
    call mem_alloc(w1,w1size,'CPSD2: w1')
-   call mem_alloc(w2, nx_naf*no*nv,'CPSD2: w2')
-
    !---------------------------------------------------------
    ! calculate G term:
    !    - sum_ac D_ac sum_iP Y[P,a,i] Bov[P,i,c]
    !
    ! w2[a,P,i] <= Y[P,a,i] (reordering)
+   call mem_alloc(w2, nx_naf*no*nv,'CPSD2: w2')
    call array_reorder_3d(1.0_realk,Yinter,nx_naf,nv,no,[2,1,3],0.0_realk,w2)
    ! w1[a,c] = sum_Pi w2[a;P,i] B[P,i;c]
    call dgemm('n','n',nv,nv,nx_naf*no,1.0_realk,w2,nv,Bov,nx_naf*no,0.0_realk,w1,nv)
-   corr = corr - ddot(nv*nv,Dvir,1,w1,1)
-   print *, "here is my contrib", corr
+   call mem_dealloc(w2)
+
+   ! contract with virtual density matrix
+   call mem_alloc(Dvir,nv,nv,'CPSD2: Dvir')
+   ! Dvir[a,b] = sum_i b1_ai b1_bi
+   call dgemm('n','t',nv,nv,no,1.0_realk,b1%p%p,nv,b1%p%p,nv,0.0_realk,Dvir,nv)
+
+   cpsd2_exc = cpsd2_exc - ddot(nv*nv,Dvir,1,w1,1)
+   call mem_dealloc(Dvir)
+
 
    !---------------------------------------------------------
    ! calculate H term:
@@ -882,34 +890,66 @@ subroutine get_cpsd2_excitation_energy(no,nv,nb,nexc,excit,b1,co_f,cv_f,fock_f,l
    !
    ! w1[i,k] = sum_Pa Y[P,a,i] Bvo[P,a;k]
    call dgemm('t','n',no,no,nx_naf*nv,1.0_realk,Yinter,nx_naf*nv,Bvo,nx_naf*nv,0.0_realk,w1,no)
-   corr = corr - ddot(no*no,Docc,1,w1,1)
 
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
+   ! contract with occupied density matrix
+   call mem_alloc(Docc,no,no,'CPSD2: Docc')
+   ! Docc[i,j] = sum_a b1_ai b1_aj
+   call dgemm('t','n',no,no,nv,1.0_realk,b1%p%p,nv,b1%p%p,nv,0.0_realk,Docc,no)
+
+   cpsd2_exc = cpsd2_exc - ddot(no*no,Docc,1,w1,1)
    call mem_dealloc(Docc)
-   call mem_dealloc(Dvir)
+   call mem_dealloc(w1)
+   call mem_dealloc(Yinter)
 
-   print *, "here is my contrib", corr
 
+   !---------------------------------------------------------
+   ! calculate last term:
 
    ! Get b1 transformation matrices
    ! ------------------------------
-   !call mem_alloc(xbo,nb,no,'CPSD2 xbo')
-   !call mem_alloc(ybv,nb,nv,'CPSD2 ybv')
-   !call get_b1_transformation_matrices_left(nb,no,nv,b1,xv,yo,xbo,ybv)
-     
-   !call get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsit)
-   !call mem_dealloc(xbo)
-   !call mem_dealloc(ybv)
-   ! get last term from noddy code...
-   call get_cps_d_2order_exc_energy(nb,no,nv,1,excit(1),b1(1)%p%p,co%p%p,cv%p%p,eocc,evir,lsit,corr)
+   call mem_alloc(xbv,nb,nv,"CSPD2 xbv")
+   call mem_alloc(ybo,nb,no,"CSPD2 ybo")
+   call get_b1_transformation_matrices_right(nb,no,nv,b1%p%p,Co%p%p,Cv%p%p,xbv,ybo)
 
-   print *, "here is my contrib", corr
+   call get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1_vo,xbv,co%p%p,Bbar2_vo,cv%p%p,ybo,lsit,nx_naf)
+   call mem_dealloc(xbv)
+   call mem_dealloc(ybo)
 
-   call ccsolver_trafo_basis(Uo,Uv,b1(1),.false.)
+
+   ! Batch over occupied index I
+   ! ===========================
+   call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,3)
+   call mem_alloc(r2,w2size,"CSPD2 r2")
+   call mem_alloc(w1,w1size,"CSPD2 w1")
+
+   bdim = no
+   nbat=(no-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+   BatchI: do ibat=1,nbat
+
+      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
+
+      ! get right excitation doubles amplitudes
+      ! --------------------------------------
+      call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=9,w1=w1,w2=r2, &
+         & ecorr=cpsd2_exc,excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.true.)
+
+      bsta = bsta + bd ! starting index for next iteration
+
+   end do BatchI
+
+   ! deallocate transformed integrals
+   ! --------------------------------
+   call mem_dealloc(Bbar1_vo)
+   call mem_dealloc(Bbar2_vo)
+   call mem_dealloc(w1)
+   call mem_dealloc(r2)
+
+   call ccsolver_trafo_basis(Uo,Uv,b1,.false.)
+
    ! free everything
    ! ---------------
-   call mem_dealloc(Yinter)
    call mem_dealloc(Bov)
    call mem_dealloc(Bvo)
    call mem_dealloc(eocc)
@@ -919,8 +959,7 @@ subroutine get_cpsd2_excitation_energy(no,nv,nb,nexc,excit,b1,co_f,cv_f,fock_f,l
    call tensor_free(Uo)
    call tensor_free(Uv)
 
-
-end subroutine get_cpsd2_excitation_energy
+end function cpsd2_excitation_energy
 
 
 !> \brief:  Get right hand side for CPSD3 ground state second order singles amplitudes 
@@ -4922,6 +4961,9 @@ end subroutine get_Yinter_and_I_contribution
 !> \brief  General routine for the calculation of RI-CC2 doubles vectors in batches.
 !          See get_Yinter_and_I_contribution routine for a job ID description.
 !
+!          job=9 is used to calculate a contribution to the CIS(D)/CPSD2 excitation 
+!                energy on the fly.
+!
 !> \author Pablo Baudin
 !> \date   May 2016
 subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, &
@@ -4989,7 +5031,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
       ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
 
-   case(4,8)
+   case(4,8,9)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
       ! w1[a,I;b,j]
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar1_vo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
@@ -5089,7 +5131,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
                pos1 = i + bsta - 1
 
                select case(job)
-               case(1,2,3,4,8)
+               case(1,2,3,4,8,9)
                   ii = a + (i-1)*nv + (b-1)*nv*bd + (j-1)*nv*bd*nv
                   jj = b + (i-1)*nv + (a-1)*nv*bd + (j-1)*nv*bd*nv
 
@@ -5129,6 +5171,10 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
                   ec1 = ec1 + (2.0_realk*t1(pos1,a)*t1(j,b) - t1(pos1,b)*t1(j,a))*w3(pos2)
                   ec2 = ec2 + w2(kk)*w3(pos2)
                end if
+
+               ! contribution to CPSD energy
+               ! ---------------------------
+               if (job==9) ecorr = ecorr + 0.5_realk*w2(kk)*w1(ii)
 
             end do
          end do

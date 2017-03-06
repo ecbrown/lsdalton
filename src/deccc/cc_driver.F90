@@ -272,6 +272,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    type(tensor) :: mp2_amp
    logical :: fj, bg, dolosp
    integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc
+   real(realk), pointer :: cpsd2_exc(:)
    real(realk) :: sc
 
    bg = mem_is_background_buf_init()
@@ -382,7 +383,12 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          end if
 
          if (DECinfo%ccresp%CPSD2) then
-            call get_cpsd2_excitation_energy(no,nv,nb,nexc,exc,x1f,co,cv,fock,lsit)
+            call mem_alloc(cpsd2_exc,nexc)
+            do i=1,nexc
+               cpsd2_exc(i) = exc(i) + cpsd2_excitation_energy(no,nv,nb,exc(i),x1f(i),co,cv,fock,lsit)
+            end do
+            call print_cc_excit(solver_ccmodel,nexc,cpsd2_exc,string='CIS(D)  ')
+            call mem_dealloc(cpsd2_exc)
          end if
 
          ! for trans. moments calculation we need to keep the optimized vectors

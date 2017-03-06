@@ -57,8 +57,6 @@ module ricc2_noddy_module
 contains
 
 
-
-
 subroutine get_cps_d_2order_exc_energy(nb,no,nv,state,omega,rccs,co,cv,eocc,evir,lsit,nom)
 
    implicit none
@@ -288,6 +286,13 @@ subroutine get_cps_d_2order_exc_energy(nb,no,nv,state,omega,rccs,co,cv,eocc,evir
       end do
    end do
    if (DECinfo%PL>0) write(DECinfo%output,*) "term 4 = ",exc
+
+   write(DECinfo%output,*) "R2 vector"
+   call ls_output(r2_1,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
+
+
+   write(DECinfo%output,*) "Integral"
+   call ls_output(gmod_ovov%val,1,nv*no,1,nv*no,nv*no,nv*no,1,DECinfo%output)
 
    exc = exc + dum
    if (present(nom)) nom = nom + dum
