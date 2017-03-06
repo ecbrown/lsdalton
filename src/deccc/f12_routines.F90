@@ -21,7 +21,7 @@ module f12_routines_module
   use BUILDAOBATCH
   use lstiming
   use reorder_frontend_module
-
+  use files
   ! DEC DEPENDENCIES (within deccc directory)   
   ! *****************************************
   use CABS_operations
@@ -143,8 +143,7 @@ module f12_routines_module
 !ALL TRANSFORMATIONS RELATED TO CABS AND RI IS NOT DONE YET
 !THIS IS DONE AT THE FRAGMENT LEVEL. 
   subroutine get_F12_mixed_MO_Matrices_real(MyLsitem,MyMolecule,Dmat,nbasis,ncabsAO,&
-       & nocc,noccfull,nvirt,HJir_real,Krr_real,Frr_real,Fac_real,Fii_real,Frm_real,Fcp_real)
-
+       & nocc,noccfull,nvirt,HJccAO_real,KccAO_real)
     implicit none
     !> Fragmet molecule info
     type(fullmolecule), intent(in) :: MyMolecule
@@ -153,31 +152,11 @@ module f12_routines_module
     integer :: nbasis,nocc,nvirt,noccfull,ncabsAO!,ncabs
     type(matrix), intent(in) :: Dmat
   
-    real(realk), intent(inout) :: HJir_real(nocc,ncabsAO)  !ONLY HALF TRANSFORMED
-    real(realk), intent(inout) :: Krr_real(ncabsAO,ncabsAO)!NOT TRANSFORMED
-    real(realk), intent(inout) :: Frr_real(ncabsAO,ncabsAO)!NOT TRANSFORMED
-    real(realk), intent(inout) :: Fac_real(nvirt,ncabsAO)  !HACK not (nvirt,ncabsMO)
-    real(realk), intent(inout) :: Fii_real(nocc,nocc)
-    real(realk), intent(inout) :: Frm_real(ncabsAO,nocc)   !ONLY HALF TRANSFORMED
-    real(realk), intent(inout) :: Fcp_real(ncabsAO,nbasis) !HACK not (ncabsMO,nbasis)
-   ! real(realk), intent(inout) :: Fcd_real(ncabsAO,ncabsAO)      
-    
-    !> Fock matrices for singles correction
-    type(matrix) :: HJir
-    type(matrix) :: Krr
-    type(matrix) :: Frr
-    type(matrix) :: Fac
-    type(matrix) :: Fii
-    type(matrix) :: Frm
-    type(matrix) :: Fcp
- !   type(matrix) :: Fcd
-    
+    real(realk), intent(inout) :: HJccAO_real(ncabsAO,ncabsAO)  !ONLY HALF TRANSFORMED
+    real(realk), intent(inout) :: KccAO_real(ncabsAO,ncabsAO)!NOT TRANSFORMED    
     !> Temp
-    type(matrix) :: HJrc
-    type(matrix) :: Kcc
-    type(matrix) :: Fcc
-    type(matrix) :: Frc  
-    type(matrix) :: Fcr  
+    type(matrix) :: HJccAO
+    type(matrix) :: KccAO
 
     real(realk), pointer :: Co(:), Cv(:)
 
@@ -193,76 +172,16 @@ module f12_routines_module
 
     !> Mixed regular/CABS one-electron and Coulomb matrix (h+J) combination in AO basis
     !> hJir
-    call mat_init(HJrc,nbasis,ncabsAO)
-    call get_AO_hJ(nbasis,ncabsAO,HJrc,Dmat,MyLsitem,'RCRRC')
-    call mat_init(HJir,nocc,ncabsAO)
-    call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & Co,Cv,'i',HJrc,HJir,1)
-    call mat_free(HJrc)
-    call mat_to_full(HJir,1.0E0_realk,HJir_real)
-    call mat_free(HJir)
+    call mat_init(HJccAO,ncabsAO,ncabsAO)
+    call get_AO_hJ(ncabsAO,ncabsAO,HJccAO,Dmat,MyLsitem,'CCRRC')
+    call mat_to_full(HJccAO,1.0E0_realk,HJccAO_real)
+    call mat_free(HJccAO)
 
-    !> Mixed CABS/CABS exchange matrix 
-    !> Krr
-    call mat_init(Kcc,ncabsAO,ncabsAO)
-    IF(associated(MyMolecule%hJccAO))THEN
-       !       call mat_set_from_full(MyMolecule%hJccAO,1.0E0_realk,HJccAO)
-       call mem_dealloc(MyMolecule%hJccAO)
-
-       call mat_set_from_full(MyMolecule%KccAO,1.0E0_realk,Kcc)
-       call mem_dealloc(MyMolecule%KccAO)
-    ELSE
-       call get_AO_K(nbasis,ncabsAO,Kcc,Dmat,MyLsitem,'CCRRC')
-    ENDIF
-    call mat_to_full(Kcc,1.0E0_realk,Krr_real)
-    call mat_free(Kcc)
+    call mat_init(KccAO,ncabsAO,ncabsAO)
+    call get_AO_K(nbasis,ncabsAO,KccAO,Dmat,MyLsitem,'CCRRC')
+    call mat_to_full(KccAO,1.0E0_realk,KccAO_real)
+    call mat_free(KccAO)
     
-    !> Mixed CABS/CABS Fock matrix
-    !> Frr
-    call mat_init(Fcc,ncabsAO,ncabsAO)
-    call get_AO_Fock(nbasis,ncabsAO,Fcc,Dmat,MyLsitem,'CCRRC')
-    call mat_to_full(Fcc,1.0E0_realk,Frr_real)
-    call mat_free(Fcc)
-    
-    !> Mixed AO/CABS Fock matrix
-    !> Fac
-    call mat_init(Frc,nbasis,ncabsAO)
-    call get_AO_Fock(nbasis,ncabsAO,Frc,Dmat,MyLsitem,'RCRRC')
-    call mat_init(Fac,nvirt,ncabsAO)
-    call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & Co, Cv,'a',Frc,Fac,1)    
-    call mat_free(Frc)
-    call mat_to_full(Fac,1.0E0_realk,Fac_real)
-    call mat_free(Fac)
-
-    !> Mixed AO/AO full MO Fock matrix
-    !> Fii 
-    call mat_init(Frr,nbasis,nbasis)
-    call get_AO_Fock(nbasis,ncabsAO,Frr,Dmat,MyLsitem,'RRRRC')
-    call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule,'ii',Frr,Fii)
-    call mat_free(Frr)
-    call mat_to_full(Fii,1.0E0_realk,Fii_real)
-    call mat_free(Fii)
-
-    !> Mixed CABS/AO MO Fock matrix
-    call mat_init(Fcr,ncabsAO,nbasis)
-    call get_AO_Fock(nbasis,ncabsAO,Fcr,Dmat,MyLsitem,'CRRRC')
-
-    call mat_init(Frm,ncabsAO,noccfull)
-    call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & Co, Cv,'m',Fcr,Frm,2)
-    call mat_to_full(Frm,1.0E0_realk,Frm_real)
-    call mat_free(Frm)
-    
-    call mat_init(Fcp,ncabsAO,nbasis)
-    call MO_halftransform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & Co, Cv,'p',Fcr,Fcp,2)
-    call mat_to_full(Fcp,1.0E0_realk,Fcp_real)
-    call mat_free(Fcp)
-    call mat_free(Fcr) 
-
-      
   end subroutine get_F12_mixed_MO_Matrices_real
 
   !> Need documentation...
@@ -281,7 +200,6 @@ module f12_routines_module
     type(matrix),intent(inout) :: Fic,Fcd
     ! local variables
     type(matrix) :: HJccAO,KccAO,FccAO,FrcAO,FrrAO,FcrAO,HJrcAO
-    real(realk),pointer :: HJrcAOfull(:,:),FrcAOfull(:,:),FrrAOfull(:,:)
     integer :: nov
  
     if( MyMolecule%mem_distributed )then
@@ -291,27 +209,17 @@ module f12_routines_module
 
     call mat_init(HJccAO,ncabsAO,ncabsAO)
     call mat_init(KccAO,ncabsAO,ncabsAO)
-    IF(DECinfo%F12singles)THEN
-       IF(.NOT.associated(MyMolecule%hJccAO))call lsquit('F12singles but no hJccAO',-1)
-       call mat_set_from_full(MyMolecule%hJccAO,1.0E0_realk,HJccAO)
-       call mat_set_from_full(MyMolecule%KccAO,1.0E0_realk,KccAO)
-       call mem_dealloc(MyMolecule%hJccAO)
-       call mem_dealloc(MyMolecule%KccAO)
-    ELSE
-       call get_AO_hJ(nbasis,ncabsAO,HJccAO,Dmat,MyLsitem,'CCRRC')
-       call get_AO_K(nbasis,ncabsAO,KccAO,Dmat,MyLsitem,'CCRRC')
-    ENDIF
+    call mat_set_from_full(MyMolecule%hJccAO,1.0E0_realk,HJccAO)
+    call mat_set_from_full(MyMolecule%KccAO,1.0E0_realk,KccAO)
+
     call mat_init(FccAO,ncabsAO,ncabsAO)
     call mat_assign(FccAO,HJccAO)
     call mat_daxpy(1E0_realk,KccAO,FccAO) 
 
     !Build subblock HJrcAO(nbasis,ncabsAO) = HJccAO(1:nbasis,1:ncabsAO)
-    call mem_alloc(HJrcAOfull,nbasis,ncabsAO)
-    call mat_retrieve_block(HJccAO,HJrcAOfull,nbasis,ncabsAO,1,1)
-    call mat_free(HJccAO)
     call mat_init(HJrcAO,nbasis,ncabsAO)
-    call mat_set_from_full(HJrcAOfull,1.0E0_realk,HJrcAO)
-    call mem_dealloc(HJrcAOfull)
+    call mat_section(HJccAO,1,nbasis,1,ncabsAO,HJrcAO)
+    call mat_free(HJccAO)
 
     !Mixed regular/CABS one-electron and Coulomb matrix (h+J) 
     !combination in AO basis
@@ -334,12 +242,9 @@ module f12_routines_module
          & MyMolecule,'cc',FccAO,Fcd)
 
     !Build subblock FrcAO(nbasis,ncabsAO) = FccAO(1:nbasis,1:ncabsAO)
-    call mem_alloc(FrcAOfull,nbasis,ncabsAO)
-    call mat_retrieve_block(FccAO,FrcAOfull,nbasis,ncabsAO,1,1)
-    call mat_free(FccAO)
     call mat_init(FrcAO,nbasis,ncabsAO)
-    call mat_set_from_full(FrcAOfull,1.0E0_realk,FrcAO)
-    call mem_dealloc(FrcAOfull)
+    call mat_section(FccAO,1,nbasis,1,ncabsAO,FrcAO)
+    call mat_free(FccAO)
 
     !Fac(nbasis,ncabsAO) Mixed AO/CABS Fock matrix
     call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
@@ -350,11 +255,8 @@ module f12_routines_module
          & MyMolecule,'ic',FrcAO,Fic)    
 
     !Build subblock FrrAO(nbasis,nbasis) = FrcAO(1:nbasis,1:nbasis)
-    call mem_alloc(FrrAOfull,nbasis,ncabsAO)
-    call mat_retrieve_block(FrcAO,FrrAOfull,nbasis,nbasis,1,1)
     call mat_init(FrrAO,nbasis,nbasis)
-    call mat_set_from_full(FrrAOfull,1.0E0_realk,FrrAO)
-    call mem_dealloc(FrrAOfull)
+    call mat_section(FrcAO,1,nbasis,1,nbasis,FrrAO)
 
     !Fpp
     nov = noccfull + nvirt
@@ -383,9 +285,6 @@ module f12_routines_module
     call mat_free(FcrAO)
     
   end subroutine get_F12_mixed_MO_Matrices
-
-!HJccAO,KccAO,FccAO,FrcAO,FrrAO,FcrAO
-
 
   subroutine free_F12_mixed_MO_Matrices(HJir,Krr,Frr,Fac,Fpp,Fii,Fmm,Frm,Fcp,Fic,Fcd)
 
@@ -2150,172 +2049,186 @@ module f12_routines_module
     !> HF density matrix
     type(matrix), intent(in) :: Dmat
     integer :: nbasis,nocc,nvirt,noccfull,ncabsAO,ncabs
-    type(matrix) :: Fic,Fcd,Fac,Fcc,Frc,Id,Ucd,tmp,Uij,Uab
-    type(matrix) :: Fij,Fab,HJcc,Kcc
-    logical :: FullMoleculeCalc
-    real(realk), pointer :: eival(:),Frcfull(:,:)
-    real(realk) :: tcpu,twall
-    integer :: DooF(2), DvvF(2)
+    type(matrix) :: Fic,Fcd,Fac,Fcc,FrcAO,Id,Ucd,tmp,Uij,Uab
+    type(matrix) :: Fij,Fab,FccAO,KccAO
+    logical :: FullMoleculeCalc,file_exist
+    real(realk), pointer :: eival(:),FrcAOfull(:,:)
+    real(realk) :: tcpu,twall,tcpu2,twall2
+    integer :: DooF(2), DvvF(2),funit
     real(realk), pointer :: oof(:),    vvf(:)
     real(realk), pointer :: oof2(:,:), vvf2(:,:)
+print*,'MyMolecule%EF12singlesDone',MyMolecule%EF12singlesDone
+    IF(MyMolecule%EF12singlesDone)THEN
+       !The F12 singles energy have been read from restart file.
+       write(DECinfo%output,'(4X,A,g22.12)') &
+            & 'F12 Singles energy correction: ', MyMolecule%EF12singles
+    ELSE
+       if( MyMolecule%mem_distributed )then
+          call lsquit("ERROR(MO_transform_AOMatrix): this routine does not work&
+               & with distributed arrays in the fullmolecule type, yet",-1)
+       endif
+       
+       ! PETT: THIS IS STUPID, IT WILL ONLY WORK WITH DENSE TENSORS, IT WOULD BE
+       ! BETTER TO ALLOCATE A LOCAL CHUNK AND USE TENSOR_CONVERT
+       oof => tensor_get_data_ptr(MyMolecule%oofock)
+       vvf => tensor_get_data_ptr(MyMolecule%vvfock)
+       
+       Doof = tensor_get_dims(MyMolecule%oofock)
+       Dvvf = tensor_get_dims(MyMolecule%vvfock)
+       
+       oof2(1:Doof(1),1:Doof(2)) => oof
+       vvf2(1:Dvvf(1),1:Dvvf(2)) => vvf
+       
+       FullMoleculeCalc=.TRUE.
+       call LSTIMER('START',tcpu,twall,DECinfo%output)
+       
+       ! Sanity check
+       if( MyMolecule%mem_distributed )then
+          call lsquit("ERROR(F12singles_driver): this routine does not work&
+               & with distributed arrays in the fullmolecule type, yet",-1)
+       endif
+       
+       
+       ! Dimensions
+       nbasis = MyMolecule%nbasis
+       nocc   = MyMolecule%nocc
+       nvirt  = MyMolecule%nvirt
+       call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
+       noccfull = nocc
+       
+       ! Retrieve the mixed Fock matrix (CCRRC) => 
+       ! J(CABS,CABS) = (CABS CABS|REGULAR REGULAR) Dmat
+       ! K(CABS,CABS) = (CABS REGULAR|CABS REGULAR) Dmat
+       ! *************
+       
+       call LSTIMER('START',tcpu2,twall2,DECinfo%output)
 
-    if( MyMolecule%mem_distributed )then
-       call lsquit("ERROR(MO_transform_AOMatrix): this routine does not work&
-       & with distributed arrays in the fullmolecule type, yet",-1)
-    endif
-   
-    ! PETT: THIS IS STUPID, IT WILL ONLY WORK WITH DENSE TENSORS, IT WOULD BE
-    ! BETTER TO ALLOCATE A LOCAL CHUNK AND USE TENSOR_CONVERT
-    oof => tensor_get_data_ptr(MyMolecule%oofock)
-    vvf => tensor_get_data_ptr(MyMolecule%vvfock)
+       IF(associated(MyMolecule%hJccAO).AND.associated(MyMolecule%KccAO))THEN
+          call mat_init(FccAO,ncabsAO,ncabsAO)
+          call mat_set_from_full(MyMolecule%hJccAO,1.0E0_realk,FccAO)
+          
+          call mat_init(KccAO,ncabsAO,ncabsAO)
+          call mat_set_from_full(MyMolecule%KccAO,1.0E0_realk,KccAO)
+          call mat_daxpy(1E0_realk,KccAO,FccAO) 
+          call mat_free(KccAO)
+       ElSE
+          call LSQUIT('MyMolecule%hJccAO and MyMolecule%KccAO not associated in F12singles_driver',-1)
+       ENDIF
+       ! Build Fic,Fac,Fcd From    FccAO 
 
-    Doof = tensor_get_dims(MyMolecule%oofock)
-    Dvvf = tensor_get_dims(MyMolecule%vvfock)
+       !Fcd
+       call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
+            & MyMolecule,'cc',FccAO,Fcd)
+       ncabs = Fcd%nrow
+       
+       !Fic
+       call mem_alloc(FrcAOfull,nbasis,ncabsAO)
+       call mat_retrieve_block(FccAO,FrcAOfull,nbasis,ncabsAO,1,1)
+       call mat_free(FccAO)    
+       call mat_init(FrcAO,nbasis,ncabsAO)
+       call mat_set_from_full(FrcAOfull,1.0E0_realk,FrcAO)
+       call mem_dealloc(FrcAOfull)
+       call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
+            & MyMolecule,'ic',FrcAO,Fic)
+       ! Fac
+       call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
+            & MyMolecule,'ac',FrcAO,Fac)
+       call mat_free(FrcAO)
+       
+       ! Fij and Fab
+       call mat_init(Fij,nocc,nocc)
+       call mat_init(Fab,nvirt,nvirt)
+       call mat_set_from_full(oof2,1.0_realk,Fij)
+       call mat_set_from_full(vvf2,1.0_realk,Fab)
+       
+       
+       ! Always use basis where Fij,Fab, and Fcd are diagonal
+       ! ****************************************************
+       ! Transform all Fock matrix accordingly here.
+       
+       ! Unitary matrix for CABS space
+       call mat_init(Id,ncabs,ncabs)  ! identity
+       call mat_identity(Id)
+       call mem_alloc(eival,ncabs)
+       call mat_init(Ucd,ncabs,ncabs)
+       call mat_diag_f(Fcd,Id,eival,Ucd)  ! Diagonalize Fcd
+       call mem_dealloc(eival)
+       
+       ! Transform Fcd --> U^T Fcd U
+       call mat_init(tmp,ncabs,ncabs)
+       call mat_assign(tmp,Fcd)
+       call util_AO_to_MO_2(Id,Ucd,tmp,Fcd,.true.)
+       call mat_free(tmp)
+       call mat_free(Id)
+       
+       ! Unitary matrix for occ space
+       call mat_init(Id,nocc,nocc)  ! identity
+       call mat_identity(Id)
+       call mem_alloc(eival,nocc)
+       call mat_init(Uij,nocc,nocc)
+       call mat_diag_f(Fij,Id,eival,Uij)  ! Diagonalize Fcd
+       call mem_dealloc(eival)
+       
+       ! Transform Fij --> Uij^T Fij Uij
+       call mat_init(tmp,nocc,nocc)
+       call mat_assign(tmp,Fij)
+       call util_AO_to_MO_2(Id,Uij,tmp,Fij,.true.)
+       call mat_free(tmp)
+       call mat_free(Id)
+       
+       ! Unitary matrix for virt space
+       call mat_init(Id,nvirt,nvirt)  ! identity
+       call mat_identity(Id)
+       call mem_alloc(eival,nvirt)
+       call mat_init(Uab,nvirt,nvirt)
+       call mat_diag_f(Fab,Id,eival,Uab)  ! Diagonalize Fcd
+       call mem_dealloc(eival)
+       
+       ! Transform Fab --> Uab^T Fab Uab
+       call mat_init(tmp,nvirt,nvirt)
+       call mat_assign(tmp,Fab)
+       call util_AO_to_MO_2(Id,Uab,tmp,Fab,.true.)
+       call mat_free(tmp)
+       call mat_free(Id)
+       
+       ! Transform Fic --> Uij^T Fic Ucd
+       call mat_init(tmp,nocc,ncabs)
+       call mat_assign(tmp,Fic)
+       call util_AO_to_MO_different_trans(Uij,tmp,Ucd,Fic)
+       call mat_free(tmp)
+       
+       ! Transform Fac --> Uab^T Fac Ucd
+       call mat_init(tmp,nvirt,ncabs)
+       call mat_assign(tmp,Fac)
+       call util_AO_to_MO_different_trans(Uab,tmp,Ucd,Fac)
+       call mat_free(tmp)
+       call mat_free(Ucd)
+       call mat_free(Uij)
+       call mat_free(Uab)
+       
+       call LSTIMER('F12 SINGLES PREPARATION',tcpu,twall,DECinfo%output)
+       
+       
+       ! Call F12 singles solver using Fock matrices in diagonal bases
+       ! *************************************************************
+       call F12_singles_solver(Fij,Fab,Fic,Fac,Fcd,MyMolecule%EF12singles)
+       
+       call LSTIMER('F12 SINGLES SOLVER',tcpu,twall,DECinfo%output)
+       
+       call mat_free(Fij)
+       call mat_free(Fab)
+       call mat_free(Fac)
+       call mat_free(Fic)
+       call mat_free(Fcd)
 
-    oof2(1:Doof(1),1:Doof(2)) => oof
-    vvf2(1:Dvvf(1),1:Dvvf(2)) => vvf
-
-    FullMoleculeCalc=.TRUE.
-    call LSTIMER('START',tcpu,twall,DECinfo%output)
-
-    ! Sanity check
-    if( MyMolecule%mem_distributed )then
-       call lsquit("ERROR(F12singles_driver): this routine does not work&
-            & with distributed arrays in the fullmolecule type, yet",-1)
-    endif
-
-
-    ! Dimensions
-    nbasis = MyMolecule%nbasis
-    nocc   = MyMolecule%nocc
-    nvirt  = MyMolecule%nvirt
-    call determine_CABS_nbast(ncabsAO,mylsitem,DECinfo%output,FullMoleculeCalc)
-    noccfull = nocc
-
-    ! Fock matrices
-    ! *************
-
-!    call mat_init(Fcc,ncabsAO,ncabsAO)
-!    call get_AO_Fock(nbasis,ncabsAO,Fcc,Dmat,MyLsitem,'CCRRC')
-
-    call mat_init(HJcc,ncabsAO,ncabsAO)
-    call get_AO_hJ(nbasis,ncabsAO,HJcc,Dmat,MyLsitem,'CCRRC')
-    call mat_init(Kcc,ncabsAO,ncabsAO)
-    call get_AO_K(nbasis,ncabsAO,Kcc,Dmat,MyLsitem,'CCRRC')
-    call mat_init(Fcc,ncabsAO,ncabsAO)
-    call mat_assign(Fcc,HJcc)
-    call mat_daxpy(1E0_realk,Kcc,Fcc) 
-    !Save the AO Fock in MyMolecule to be used later!
-    call mem_alloc(MyMolecule%hJccAO,ncabsAO,ncabsAO)
-    call mat_to_full(HJcc,1.0E0_realk,MyMolecule%hJccAO)
-    call mat_free(HJcc)
-    call mem_alloc(MyMolecule%KccAO,ncabsAO,ncabsAO)
-    call mat_to_full(Kcc,1.0E0_realk,MyMolecule%KccAO)
-    call mat_free(Kcc)
-
-    !Fcd
-    call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule,'cc',Fcc,Fcd)
-    ncabs = Fcd%nrow
-
-    !Fic
-    call mem_alloc(Frcfull,nbasis,ncabsAO)
-    call mat_retrieve_block(Fcc,Frcfull,nbasis,ncabsAO,1,1)
-    call mat_free(Fcc)    
-    call mat_init(Frc,nbasis,ncabsAO)
-    call mat_set_from_full(Frcfull,1.0E0_realk,Frc)
-    call mem_dealloc(Frcfull)
-    call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule,'ic',Frc,Fic)
-    ! Fac
-    call MO_transform_AOMatrix(mylsitem,nbasis,nocc,noccfull,nvirt,&
-         & MyMolecule,'ac',Frc,Fac)
-    call mat_free(Frc)
-
-    ! Fij and Fab
-    call mat_init(Fij,nocc,nocc)
-    call mat_init(Fab,nvirt,nvirt)
-    call mat_set_from_full(oof2,1.0_realk,Fij)
-    call mat_set_from_full(vvf2,1.0_realk,Fab)
-
-
-    ! Always use basis where Fij,Fab, and Fcd are diagonal
-    ! ****************************************************
-    ! Transform all Fock matrix accordingly here.
-
-    ! Unitary matrix for CABS space
-    call mat_init(Id,ncabs,ncabs)  ! identity
-    call mat_identity(Id)
-    call mem_alloc(eival,ncabs)
-    call mat_init(Ucd,ncabs,ncabs)
-    call mat_diag_f(Fcd,Id,eival,Ucd)  ! Diagonalize Fcd
-    call mem_dealloc(eival)
-
-    ! Transform Fcd --> U^T Fcd U
-    call mat_init(tmp,ncabs,ncabs)
-    call mat_assign(tmp,Fcd)
-    call util_AO_to_MO_2(Id,Ucd,tmp,Fcd,.true.)
-    call mat_free(tmp)
-    call mat_free(Id)
-
-    ! Unitary matrix for occ space
-    call mat_init(Id,nocc,nocc)  ! identity
-    call mat_identity(Id)
-    call mem_alloc(eival,nocc)
-    call mat_init(Uij,nocc,nocc)
-    call mat_diag_f(Fij,Id,eival,Uij)  ! Diagonalize Fcd
-    call mem_dealloc(eival)
-
-    ! Transform Fij --> Uij^T Fij Uij
-    call mat_init(tmp,nocc,nocc)
-    call mat_assign(tmp,Fij)
-    call util_AO_to_MO_2(Id,Uij,tmp,Fij,.true.)
-    call mat_free(tmp)
-    call mat_free(Id)
-
-    ! Unitary matrix for virt space
-    call mat_init(Id,nvirt,nvirt)  ! identity
-    call mat_identity(Id)
-    call mem_alloc(eival,nvirt)
-    call mat_init(Uab,nvirt,nvirt)
-    call mat_diag_f(Fab,Id,eival,Uab)  ! Diagonalize Fcd
-    call mem_dealloc(eival)
-
-    ! Transform Fab --> Uab^T Fab Uab
-    call mat_init(tmp,nvirt,nvirt)
-    call mat_assign(tmp,Fab)
-    call util_AO_to_MO_2(Id,Uab,tmp,Fab,.true.)
-    call mat_free(tmp)
-    call mat_free(Id)
-
-    ! Transform Fic --> Uij^T Fic Ucd
-    call mat_init(tmp,nocc,ncabs)
-    call mat_assign(tmp,Fic)
-    call util_AO_to_MO_different_trans(Uij,tmp,Ucd,Fic)
-    call mat_free(tmp)
-
-    ! Transform Fac --> Uab^T Fac Ucd
-    call mat_init(tmp,nvirt,ncabs)
-    call mat_assign(tmp,Fac)
-    call util_AO_to_MO_different_trans(Uab,tmp,Ucd,Fac)
-    call mat_free(tmp)
-    call mat_free(Ucd)
-    call mat_free(Uij)
-    call mat_free(Uab)
-
-    call LSTIMER('F12 SINGLES PREPARATION',tcpu,twall,DECinfo%output)
-
-
-    ! Call F12 singles solver using Fock matrices in diagonal bases
-    ! *************************************************************
-    call F12_singles_solver(Fij,Fab,Fic,Fac,Fcd,MyMolecule%EF12singles)
-
-    call mat_free(Fij)
-    call mat_free(Fab)
-    call mat_free(Fac)
-    call mat_free(Fic)
-    call mat_free(Fcd)
-
+       !Write the EF12singles to restart file
+       inquire(file='F12MAT.restart',exist=file_exist)
+       IF(file_exist)THEN
+          call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
+          WRITE(funit) MyMolecule%EF12singles
+          call lsclose(funit,'KEEP')
+       ENDIF
+    ENDIF
 
   end subroutine F12singles_driver
 
@@ -2401,10 +2314,10 @@ module f12_routines_module
     prev_norm = huge(1.0_realk)
 
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'Starting F12 singles correction solver'
-    write(DECinfo%output,*) '--------------------------------------'
-    write(DECinfo%output,'(1X,a)')  '###  Iteration     Residual norm         F12 Singles energy'
-    write(6,'(1X,a)')  '###  Iteration     Residual norm         F12 Singles energy'
+    write(DECinfo%output,'(4X,a)') 'Starting F12 singles correction solver'
+    write(DECinfo%output,'(4X,a)') '--------------------------------------'
+    write(DECinfo%output,'(4X,a)')  '###  Iteration     Residual norm         F12 Singles energy'
+    write(6,'(4X,a)')  '###  Iteration     Residual norm         F12 Singles energy'
 
 
     ! Start solver
@@ -2474,12 +2387,12 @@ module f12_routines_module
        resnorm = resnorm + mat_sqnorm2(Ric(iter))  ! norm squared for "ia" and "ic" equations
        resnorm = sqrt(resnorm)                     ! norm for both equations
 
-       write(DECinfo%output,'(1X,a,2X,i4,5X,g20.10,3X,g22.12)')  '### ',iter, resnorm,Esingles
-       write(*,'(1X,a,2X,i4,5X,g20.10,3X,g22.12)')  '### ',iter, resnorm,Esingles
+       write(DECinfo%output,'(4X,a,2X,i4,5X,g20.10,3X,g22.12)')  '### ',iter, resnorm,Esingles
+       write(*,'(4X,a,2X,i4,5X,g20.10,3X,g22.12)')  '### ',iter, resnorm,Esingles
 
        ! Sanity warning
        if(resnorm > prev_norm) then
-          write(DECinfo%output,'(a)') ' warning :: norm was smaller in previous iteration !!! '
+          write(DECinfo%output,'(4X,a)') ' warning :: norm was smaller in previous iteration !!! '
        end if
        prev_norm=resnorm
 
@@ -2505,9 +2418,9 @@ module f12_routines_module
     end do Iterations
 
     if(converged) then
-       write(DECinfo%output,'(A,I5,A)') &
+       write(DECinfo%output,'(4X,A,I5,A)') &
             & 'F12 Singles equations solved in', last_iter, ' iterations!'
-       write(DECinfo%output,'(A,g22.12)') &
+       write(DECinfo%output,'(4X,A,g22.12)') &
             & 'F12 Singles energy correction: ', Esingles
     else
        call lsquit('F12_singles_solver: Equations not solved!',-1)
@@ -2731,7 +2644,6 @@ subroutine ContractOne4CenterF12IntegralsRI_V1(nBA,nocc,nocv,offset,Calpha,EJK)
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -1.0E0_realk*((5.0E0_realk*0.25E0_realk)*EJ-EK*0.25E0_realk)
-
 end subroutine ContractOne4CenterF12IntegralsRI_V1
 
 !> \brief Calculate the energy contribution for one of the X-terms denoted EX1
@@ -2817,14 +2729,14 @@ subroutine ContractOne4CenterF12IntegralsRobustRI(nBA,ncore,n,nbasis,Rtilde,Calp
    implicit none
    integer,intent(in)        :: nBA,n,nbasis,ncore
    real(realk),intent(in)    :: Rtilde(nBA,n,n)
-   real(realk),intent(in)    :: CalphaR(nBA,n,nbasis)
+   real(realk),intent(in)    :: CalphaR(nBA,nbasis,n)
    real(realk),intent(inout) :: EJK
    !local variables
    real(realk), pointer :: CalphaCocc(:,:,:)
 
    integer :: I,ALPHA,J
    real(realk) :: TMP_IJIJ,TMP_JIIJ,TMP,TMPD
-   !Dopair                                                                          
+   !Dopair
    logical,intent(in),optional :: dopair_occ_in(n,n)
    logical :: dopair_occ(n,n)
    if(present(dopair_occ_in)) then
@@ -2834,7 +2746,6 @@ subroutine ContractOne4CenterF12IntegralsRobustRI(nBA,ncore,n,nbasis,Rtilde,Calp
    endif   
    TMPD = 0.0E0_realk
    TMP = 0.0E0_realk
-
    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(I,ALPHA,J,TMP_IJIJ,&
    !$OMP TMP_JIIJ) SHARED(nBA,n,ncore,nbasis,Rtilde,CalphaR,&
    !$OMP dopair_occ) REDUCTION(+:TMP,TMPD)
@@ -2843,8 +2754,8 @@ subroutine ContractOne4CenterF12IntegralsRobustRI(nBA,ncore,n,nbasis,Rtilde,Calp
       IF(dopair_occ(J,J)) THEN
          TMP_IJIJ = 0.0E0_realk
          DO ALPHA = 1,NBA
-            TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,J,ncore+J)*Rtilde(ALPHA,J,J) &
-               & + Rtilde(ALPHA,J,J)*CalphaR(ALPHA,J,ncore+J)
+            TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,ncore+J,J)*Rtilde(ALPHA,J,J) &
+               & + Rtilde(ALPHA,J,J)*CalphaR(ALPHA,ncore+J,J)
          ENDDO
          TMPD = TMPD + TMP_IJIJ
       ENDIF
@@ -2854,17 +2765,16 @@ subroutine ContractOne4CenterF12IntegralsRobustRI(nBA,ncore,n,nbasis,Rtilde,Calp
             TMP_IJIJ = 0.0E0_realk
             TMP_JIIJ = 0.0E0_realk
             DO ALPHA = 1,NBA
-               TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,I,ncore+I)*Rtilde(ALPHA,J,J) &
-                  & + Rtilde(ALPHA,I,I)*CalphaR(ALPHA,J,ncore+J)
-               TMP_JIIJ = TMP_JIIJ + CalphaR(ALPHA,I,ncore+J)*Rtilde(ALPHA,J,I) & 
-                  & + Rtilde(ALPHA,I,J)*CalphaR(ALPHA,J,ncore+I)
+               TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,ncore+I,I)*Rtilde(ALPHA,J,J) &
+                    &              + CalphaR(ALPHA,ncore+J,J)*Rtilde(ALPHA,I,I)
+               TMP_JIIJ = TMP_JIIJ + CalphaR(ALPHA,ncore+J,I)*Rtilde(ALPHA,J,I) & 
+                    &              + CalphaR(ALPHA,ncore+I,J)*Rtilde(ALPHA,I,J)
             ENDDO
             TMP = TMP + 7.0E0_realk * TMP_IJIJ + TMP_JIIJ
          ENDIF
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-
    EJK = 0.25E0_realk*tmpD + 0.0625E0_realk*TMP
 end subroutine ContractOne4CenterF12IntegralsRobustRI
 
@@ -2995,7 +2905,6 @@ subroutine ContractTwo4CenterF12IntegralsRI_V2X2(nBA,n1,n2,CalphaR,CalphaGV2,Cal
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-   print *,"EV2 EX2: ", EV2, EX2
    EV2 = 5.0E0_realk/4.0E0_realk*EV2J - 1.0E0_realk/4.0E0_realk*EV2K
    EX2 = 7.0E0_realk/32.0E0_realk*EX2J + 1.0E0_realk/32.0E0_realk*EX2K 
 end subroutine ContractTwo4CenterF12IntegralsRI_V2X2
@@ -3115,8 +3024,8 @@ subroutine ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,n1,n2,Cal
    implicit none 
    type(fullmolecule),intent(in) :: MyMolecule
    integer,intent(in)        :: nBA,n1,n2,offset,NBA2,nocv,noccfull
-   real(realk),intent(in)    :: CalphaV(nBA,nocv,n1),CalphaD(nBA,n1,n2)
-   real(realk),intent(in)    :: CalphaT(nBA2,n1,nocv)
+   real(realk),intent(in)    :: CalphaV(nBA,nocv,n1),CalphaD(nBA,n2,n1)
+   real(realk),intent(in)    :: CalphaT(nBA2,nocv,n1)
    real(realk),intent(inout) :: EJK
    ! local variables
    integer :: a,b,i,j,alpha,beta,gamma
@@ -3149,25 +3058,25 @@ subroutine ContractTwo4CenterF12IntegralsRI_C1C2(MyMolecule,offset,nBA,n1,n2,Cal
    !$OMP gamma,tmpR,tmpG,tmpT,eps) SHARED(oof2,vvf2,offset,nBA,n1,n2,NBA2,&
    !$OMP CalphaV,CalphaD,CalphaT,EJK,noccfull) REDUCTION(+:EJ,EK)
    DO j=1,n1 !nocc
-      DO b=1,n2 !nvirt
-         DO i=1,n1 !nocc
+      DO i=1,n1 !nocc
+         DO b=1,n2 !nvirt
             DO a=1,n2 !nvirt 
-                  tmpR = 0.0E0_realk
-                  DO alpha = 1,NBA
-                     tmpR = tmpR + CalphaV(alpha,noccfull+a,i)*CalphaD(alpha,j,b) + CalphaV(alpha,noccfull+b,j)*CalphaD(alpha,i,a)
-                  ENDDO
-                  tmpG = 0.0E0_realk
-                  DO beta = 1,NBA
-                     tmpG = tmpG + CalphaV(beta,noccfull+a,j)*CalphaD(beta,i,b) + CalphaV(beta,noccfull+b,i)*CalphaD(beta,j,a)
-                  ENDDO
-                  tmpT = 0.0E0_realk
-                  DO gamma = 1,NBA2
-                     tmpT = tmpT + CalphaT(gamma,i,noccfull+a)*CalphaT(gamma,j,noccfull+b) 
-                  ENDDO
-                  eps = oof2(I+offset,I+offset) + oof2(J+offset,J+offset) - vvf2(A,A) - vvf2(B,B)
-                  eps = tmpT/eps
-                  EJ = EJ + tmpR*eps
-                  EK = EK + tmpG*eps
+               tmpR = 0.0E0_realk
+               DO alpha = 1,NBA
+                  tmpR = tmpR + CalphaV(alpha,noccfull+a,i)*CalphaD(alpha,b,j) + CalphaV(alpha,noccfull+b,j)*CalphaD(alpha,a,i)
+               ENDDO
+               tmpG = 0.0E0_realk
+               DO beta = 1,NBA
+                  tmpG = tmpG + CalphaV(beta,noccfull+a,j)*CalphaD(beta,b,i) + CalphaV(beta,noccfull+b,i)*CalphaD(beta,a,j)
+               ENDDO
+               tmpT = 0.0E0_realk
+               DO gamma = 1,NBA2
+                  tmpT = tmpT + CalphaT(gamma,noccfull+a,i)*CalphaT(gamma,noccfull+b,j) 
+               ENDDO
+               eps = oof2(I+offset,I+offset) + oof2(J+offset,J+offset) - vvf2(A,A) - vvf2(B,B)
+               eps = tmpT/eps
+               EJ = EJ + tmpR*eps
+               EK = EK + tmpG*eps
             ENDDO
          ENDDO
       ENDDO
@@ -3210,13 +3119,14 @@ subroutine ContractTwo4CenterF12IntegralsRI_X2(nBA,n1,n2,CalphaG,CalphaT,EJK)
                   tmpG3 = 0.0E0_realk
                   tmpG4 = 0.0E0_realk
                   DO beta = 1, nBA
-                     tmpG1 = tmpG1 + CalphaG(BETA,p,i)*CalphaT(BETA,q,j)
-                     tmpG2 = tmpG2 + CalphaT(BETA,p,i)*CalphaG(BETA,q,j)
-                     tmpG3 = tmpG3 + CalphaT(BETA,p,j)*CalphaG(BETA,q,i)
-                     tmpG4 = tmpG4 + CalphaG(BETA,p,j)*CalphaT(BETA,q,i)
+                     tmpG1 = tmpG1 + CalphaG(BETA,p,i)*CalphaT(BETA,q,j) !J
+                     tmpG2 = tmpG2 + CalphaG(BETA,q,j)*CalphaT(BETA,p,i) !
+
+                     tmpG3 = tmpG3 + CalphaG(BETA,q,i)*CalphaT(BETA,p,j)
+                     tmpG4 = tmpG4 + CalphaG(BETA,p,j)*CalphaT(BETA,q,i) !K
                   ENDDO
-                  EJ = EJ + tmpR1*(tmpG1 + tmpG2)
-                  EK = EK + tmpR1*(tmpG3 + tmpG4)
+                  EJ = EJ +  tmpR1*(tmpG1 + tmpG2)
+                  EK = EK +  tmpR1*(tmpG3 + tmpG4)
             ENDDO
          ENDDO
       ENDDO
@@ -4315,7 +4225,7 @@ subroutine ContractTwo4CenterF12IntegralsRI_X3X4(nBA,n1,n2,n3,&
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-   EJK3 = 7.0/32.0_realk*EJ3+1.0_realk/32.0*EK3
+   EJK3 = 7.0_realk/32.0_realk*EJ3+1.0_realk/32.0_realk*EK3
    EJK4 = EJK3
 end subroutine ContractTwo4CenterF12IntegralsRI_X3X4
 

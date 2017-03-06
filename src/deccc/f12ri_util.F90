@@ -247,6 +247,7 @@ contains
        call lsquit('GeneralTwo4CenterF12RICoef1112 SlavesAwake=.TRUE. require MPI',-1)
 #endif
     ELSE
+
        call InputSubroutine(nBA,Calpha1,ndim12,ndim13,Calpha2,ndim22,ndim23,Energy,&
             & offset,Kval,noccpair)
     ENDIF
@@ -349,9 +350,9 @@ contains
     !$OMP PARALLEL DO COLLAPSE(3) DEFAULT(none) PRIVATE(p,q,r,i,j,beta,alpha,&
     !$OMP tmpR,tmpRJ1,tmpRJ2,tmpG,tmpGJ1,tmpGJ2) SHARED(nBA,n1,n2,&
     !$OMP CalphaG,CalphaD) REDUCTION(+:ED,EJ,EK)
-    DO q=1,n2 !ncabsAO
-       DO r=1,n2 !ncabsAO
-          DO j=1,n1 !nocc
+    DO j=1,n1 !nocc
+       DO q=1,n2 !ncabsAO
+          DO r=1,n2 !ncabsAO
              !Diagonal
              tmpR = 0.0E0_realk
              tmpG = 0.0E0_realk
@@ -711,6 +712,7 @@ contains
     ENDDO
     !$OMP END PARALLEL DO
     EJK = -1.0E0_realk*(ED*0.5E0_realk + 7.0E0_realk/16.0E0_realk*EJ + 1.0E0_realk/16.0E0_realk*EK) 
+
   end subroutine F12RIB5
 
   !CalphaD(alpha1,i,q)*CalphaG(alpha1,m,j) * CalphaG(alpha1,m,j)*CalphaGcabs(alpha1,i,q)
@@ -824,7 +826,6 @@ contains
     ENDDO
     !$OMP END PARALLEL DO
     EJK = 1.0E0_realk*(ED*0.5E0_realk + 7.0E0_realk/16.0E0_realk*EJ + 1.0E0_realk/16.0E0_realk*EK) 
-    
   end subroutine F12RIB7
 
   !CalphaD(alpha1,j,n)*CalphaR(alpha1,i,c) * CalphaR(beta1,i,c)*CalphaG(beta1,j,n)

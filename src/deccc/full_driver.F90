@@ -35,10 +35,9 @@ module full
   use ccintegrals!,only: get_full_AO_integrals,get_AO_hJ,get_AO_K,get_AO_Fock
   use ccdriver!,only: ccsolver_justenergy, ccsolver
   use fullrimp2 !,only: full_canonical_rimp2
-  use fullrimp2f12 !,only: full_canonical_rimp2_f12
+  use fullrimp2f12 
   use fullmp2 
   use full_mp3_module
-  use full_f12contractions
   use fulllaomp2, only: full_canonical_laomp2
   use configurationType
 
@@ -61,9 +60,9 @@ contains
     type(configItem),intent(inout)  :: config
     !> HF density matrix
     type(matrix),intent(in) :: D
-    !> HF Energy 
+    !> HF Energy (NOT including F12singles)
     real(realk),intent(inout) :: EHF
-    !> Correlation Energy 
+    !> Correlation Energy (Including F12 correction)
     real(realk),intent(inout) :: Ecorr
     !local variables
     integer             :: i,j,a,b,nocc,nbasis,nvirt,noccfull
@@ -72,7 +71,7 @@ contains
     type(tensor) :: Tai
     type(tensor) :: Taibj
     real(realk) :: Eerr,Edft
-    real(realk) :: Ecorr_rimp2, Ecorr_rimp2f12, Ecorr_ccsd, Ecorr_riccsdf12, Ttmp, Gtmp
+    real(realk) :: EF12correction, Ttmp, Gtmp
     integer :: no, nv
     real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
     write(DECinfo%output,'(/,a)') ' ================================================ '
@@ -84,118 +83,28 @@ contains
 #endif
 
     !FROZENCORE 
-    !if(DECinfo%FrozenCore) then
-    !   nocc = MyMolecule%nval
-    !else
-    !   nocc = MyMolecule%nocc
-    !end if
+    if(DECinfo%FrozenCore) then
+       nocc = MyMolecule%nval
+    else
+       nocc = MyMolecule%nocc
+    end if
 
-    !nvirt = MyMolecule%nvirt
-    !nbasis = MyMolecule%nbasis
+    nvirt = MyMolecule%nvirt
+    nbasis = MyMolecule%nbasis
 
-    ! noccfull: Always equal to total number of occ orbitals
-    ! noccfull = MyMolecule%nocc
+    !noccfull: Always equal to total number of occ orbitals
+    noccfull = MyMolecule%nocc
 
-    ! For SNOOP we might want to skip correlated calculation
+    !For SNOOP we might want to skip correlated calculation
     DoCorrelatedCalculation: if(DECinfo%SNOOPjustHF) then
 
        write(DECinfo%output,*) 'Skipping correlated calculation for SNOOP!'
        Ecorr = 0.0_realk
 
     else
-
        !MODIFY FOR NEW MODEL
-       ! run cc program
-       if(DECinfo%F12) then ! F12 correction
-          if(DECinfo%ccModel==MODEL_MP2) then
-             !This is not a production code - it is too slow.
-             call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr)
-
-          elseif(DECinfo%ccModel==MODEL_RIMP2) then
-             call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr_rimp2)
-             Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_ri_f12 the MP2 energy
-             call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12)
-             Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
-             write(DECinfo%output,'(/,a)') ' ================================================ '
-             write(DECinfo%output,'(a)')   '                 Energy Summary                   '
-             write(DECinfo%output,'(a,/)') ' ================================================ '
-             write(*,'(/,a)') ' ================================================ '
-             write(*,'(a)')   '                 Energy Summary                   '
-             write(*,'(a,/)') ' ================================================ '
-             write(*,'(1X,a,f20.10)')               'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2 CORRECTION TO ENERGY =     ', Ecorr_rimp2
-             write(*,'(1X,a,f20.10)')               'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-             write(DECinfo%output,'(1X,a,f20.10)')  'F12 CORRECTION TO ENERGY =       ', Ecorr_rimp2f12
-             write(*,'(1X,a,f20.10)')               'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
-             write(DECinfo%output,'(1X,a,f20.10)')  'RIMP2-F12 CORRECTION TO ENERGY = ', Ecorr_rimp2+Ecorr_rimp2f12
-             print *,"END of RIMP2F12"
-
-          elseif(DECinfo%CCModel==MODEL_CCSD) then
-
-             if(DECinfo%RIF12) then
-                Ecorr_ccsd = 0.0E0_realk !FIXME: Calc CCSD energy and set to CCSD energy
-                Ecorr_riccsdf12 = 0.0E0_realk
-                call full_get_ccsd_singles_and_doubles(MyMolecule,MyLsitem,Tai,Taibj)
-!                ! Get all AO integrals in regular basis
-!                call mem_alloc(gAO,nbasis,nbasis,nbasis,nbasis)
-!                gAO = 0.0E0_realk
-!                call get_full_AO_integrals(nbasis,nbasis,gao,MyLsitem,'RRRRC')
-!
-!                ! Transform AO integrals to MO integrals (A I | B J)
-!                call get_4Center_MO_integrals(mylsitem,DECinfo%output,nbasis,nocc,noccfull,nvirt,&
-!                & MyMolecule,'aiai',gAO,AIBJ)
-!                call mem_dealloc(gao)
-!
-!                ! Calculate standard CCSD energy (brainless summation in this test code)
-!                do j=1,nocc
-!                   do b=1,nvirt
-!                      do i=1,nocc
-!                         do a=1,nvirt
-!                            ! Energy = sum_{ijab} ( Tai*Tbj + Taibj) * (ai | bj)
-!                            Ttmp = Tai%elm2(a,i)*Tai%elm2(b,j) + Taibj%elm4(a,i,b,j)
-!                            Gtmp = 2.0E0_realk * AIBJ(a,i,b,j) - AIBJ(b,i,a,j)
-!                            Ecorr_ccsd = Ecorr_ccsd + Ttmp * Gtmp
-!                         end do
-!                      end do
-!                   end do
-!                end do
-!                call mem_dealloc(AIBJ)
-!
-!               call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_riccsdf12,Taibj,Tai)
-!                Ecorr = Ecorr_ccsd + Ecorr_riccsdf12
-                Ecorr_rimp2f12 = Ecorr_rimp2 !in order to provide full_canonical_rimp2_f12 the MP2 energy
-!                nv = tensor_get_dims_idx(Taibj,1)
-!                no = tensor_get_dims_idx(Taibj,2)
-!                h => tensor_get_data_ptr(Taibj)
-!                t2p(1:nv,1:no,1:nv,1:no) => h
-!                h => tensor_get_data_ptr(Tai)
-!                t1p(1:nv,1:no) => h
-                !call full_canonical_ri_f12(MyMolecule,MyLsitem,D,Ecorr_rimp2f12,Taibj,Tai)
-                Ecorr = Ecorr_rimp2 + Ecorr_rimp2f12
-                write(DECinfo%output,'(/,a)') ' ================================================ '
-                write(DECinfo%output,'(a)')   '                 Energy Summary                   '
-                write(DECinfo%output,'(a,/)') ' ================================================ '
-                write(*,'(/,a)') ' ================================================ '
-                write(*,'(a)')   '                 Energy Summary                   '
-                write(*,'(a,/)') ' ================================================ '
-                write(*,'(1X,a,f20.10)')               'CCSD CORRECTION TO ENERGY =       ', Ecorr_ccsd
-                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD CORRECTION TO ENERGY =       ', Ecorr_ccsd
-                write(*,'(1X,a,f20.10)')               'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
-                write(DECinfo%output,'(1X,a,f20.10)')  'RIF12 CORRECTION TO ENERGY =      ', Ecorr_riccsdf12
-                write(*,'(1X,a,f20.10)')               'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr 
-                write(DECinfo%output,'(1X,a,f20.10)')  'CCSD-RIF12 CORRECTION TO ENERGY = ', Ecorr
-
-                call tensor_free(Taibj)
-                call tensor_free(Tai)
-
-             else
-                call full_get_ccsdf12_energy(MyMolecule,MyLsitem,D,Ecorr)
-             endif
-          endif
-
-       elseif(DECinfo%ccModel==MODEL_RIMP2)then
-          !       call lsquit('RIMP2 currently not implemented for **CC ',-1)
-          call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
+       if(DECinfo%ccModel==MODEL_RIMP2)then
+          call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)
        elseif(DECinfo%ccModel==MODEL_SOSRIMP2)then
           call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
        elseif(DECinfo%ccModel==MODEL_LAOMP2)then
@@ -206,31 +115,78 @@ contains
           call full_canonical_mp3(MyMolecule,MyLsitem,config,Ecorr)
        else
           if(DECinfo%ccModel==MODEL_MP2) then
-             if(DECinfo%use_canonical .and. (.not. DECinfo%CCexci) ) then
-                ! Do not use canonical MP2 routine when CC eigenvalues are requested
-                ! because we need output amplitudes.
-
-                !simple conventional MP2 calculation only works for canonical orbitals
-                !no amplitudes stored. MP2B requires (nb,nb,nb) can be fully distributed
-                IF(DECinfo%MPMP2)THEN
-                   call full_canonical_mpmp2(MyMolecule,MyLsitem,Ecorr)
-                ELSE
-                  if(DECInfo%UNREST)then
-                    call full_canon_unrest_mp2(MyMolecule,MyLsitem,config,Ecorr)
-                  else
-                    call full_canonical_mp2(MyMolecule,MyLsitem,config,Ecorr)
-                  endif
-                ENDIF
-             else
-                !Call routine which calculates individual fragment 
-                !contributions and prints them,
-                !works both for canonical and local orbitals
-                call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
-             end if
+             IF(DECinfo%F12.AND..NOT.DECinfo%RIF12)THEN
+                !Calc MP2 energy as part of F12 correction later on
+             ELSE
+                if(DECinfo%use_canonical .and. (.not. DECinfo%CCexci) ) then
+                   ! Do not use canonical MP2 routine when CC eigenvalues are requested
+                   ! because we need output amplitudes.
+                   
+                   !simple conventional MP2 calculation only works for canonical orbitals
+                   !no amplitudes stored. MP2B requires (nb,nb,nb) can be fully distributed
+                   IF(DECinfo%MPMP2)THEN
+                      call full_canonical_mpmp2(MyMolecule,MyLsitem,Ecorr)
+                   ELSE
+                      if(DECInfo%UNREST)then
+                         call full_canon_unrest_mp2(MyMolecule,MyLsitem,config,Ecorr)
+                      else
+                         call full_canonical_mp2(MyMolecule,MyLsitem,config,Ecorr)
+                      endif
+                   ENDIF
+                else
+                   !Call routine which calculates individual fragment 
+                   !contributions and prints them,
+                   !works both for canonical and local orbitals
+                   call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
+                end if
+             ENDIF
           else
-             call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
+             IF(DECinfo%F12)THEN
+                !postpone calculation to later
+                print*,'POSTPONE CCSD F12 calc'
+             ELSE
+                call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
+             ENDIF
           end if
        end if
+
+       !Calculate F12 Correction
+       IF(DECinfo%F12)THEN
+          !MODIFY FOR NEW MODEL
+          select case(DECinfo%ccmodel)
+          case(MODEL_RIMP2,MODEL_SOSRIMP2,MODEL_LAOMP2,MODEL_LSTHCRIMP2)
+             IF(DECinfo%RIF12)THEN
+                EF12correction = Ecorr !in order to provide full_canonical_ri_f12 the MP2 energy
+                call full_ri_f12_contribution(MyMolecule,MyLsitem,D,EF12correction)
+             ELSE
+                call lsquit('F12 correction without RI not implemented for RIMP2 and LAOMP2',-1)
+             ENDIF
+          case(MODEL_MP2)
+             IF(DECinfo%RIF12)THEN
+                EF12correction = Ecorr !in order to provide full_canonical_ri_f12 the MP2 energy
+                call full_ri_f12_contribution(MyMolecule,MyLsitem,D,EF12correction)
+             ELSE
+                WRITE(DECinfo%output,*)'Warning: non RI F12 is not a production code - too slow.'
+                !This is not a production code - it is too slow.
+                call full_canonical_mp2_f12(MyMolecule,MyLsitem,D,Ecorr,EF12correction)
+             ENDIF
+          case(MODEL_CCSD)
+             if(DECinfo%RIF12)then
+                Ecorr = fullccsd_EnergyAndAmp(MyMolecule,nbasis,nocc,nvirt,Mylsitem,2,t2p,t1p)
+                EF12correction = Ecorr
+                call full_ri_f12_contribution(MyMolecule,MyLsitem,D,EF12correction,t2p,t1p)
+                call mem_dealloc(t2p)
+                call mem_dealloc(t1p)
+             else 
+                WRITE(DECinfo%output,*)'Warning: non RI F12 is not a production code - too slow.'
+                call full_get_ccsdf12_energy(MyMolecule,MyLsitem,D,Ecorr,EF12correction)
+             endif
+          case default
+             call lsquit("F12 correction not implemented for this model",-1)
+          end select
+       ELSE
+          EF12correction = 0.0E0_realk
+       ENDIF
 
        ! Get HF energy
        Ehf = get_HF_energy_fullmolecule(MyMolecule,Mylsitem,D)
@@ -242,7 +198,9 @@ contains
        ! Print summary, set the error estimates to zero
        call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
        & 0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk,0.0E0_realk,&
-       & 0.0E0_realk)
+       & 0.0E0_realk,EF12correction)
+
+       Ecorr = Ecorr + EF12correction
 
     end if DoCorrelatedCalculation
 
@@ -313,7 +271,7 @@ contains
   !> keeping full AO integrals in memory. Only for testing.
   !> \author Kasper Kristensen
   !> \date May 2012
-  subroutine full_canonical_mp2_f12(MyMolecule,MyLsitem,Dmat,mp2f12_energy)
+  subroutine full_canonical_mp2_f12(MyMolecule,MyLsitem,Dmat,mp2_energy,F12correction)
 
     implicit none
     !> Full molecule info
@@ -322,15 +280,15 @@ contains
     type(lsitem), intent(inout) :: mylsitem
     !> HF density matrix
     type(matrix),intent(in) :: Dmat
-    !> MP2-F12 correlation energy
-    real(realk),intent(inout) :: mp2f12_energy
+    !> MP2-F12 correction 
+    real(realk),intent(inout) :: F12correction
     !> Canonical MP2 correlation energy
-    real(realk) :: mp2_energy
+    real(realk),intent(inout) :: mp2_energy
+
     !> E22 energies
     real(realk) :: X1,X2,X3,X4
     !> E23 energies
-    real(realk) :: B1,B2,B3,B4,B5,B6,B7,B8,B9
-    
+    real(realk) :: B1,B2,B3,B4,B5,B6,B7,B8,B9    
     real(realk),pointer :: gao(:,:,:,:)
     real(realk),pointer :: gmo(:,:,:,:)
     real(realk),pointer :: Ripjq(:,:,:,:)
@@ -990,8 +948,7 @@ contains
     
     if(DECinfo%F12DEBUG) then
 
-       mp2f12_energy = 0.0E0_realk
-       mp2f12_energy = mp2_energy+E21_debug+E22_debug+E23_debug
+       F12correction = E21_debug+E22_debug+E23_debug
 
        write(*,'(1X,a)') '-----------------------------------------------------------------'
        write(*,'(1X,a,f20.10)') 'TOYCODE: MP2 CORRELATION ENERGY =           ', mp2_energy
@@ -1000,17 +957,16 @@ contains
        write(*,'(1X,a,f20.10)') 'TOYCODE: F12 E23 CORRECTION TO ENERGY =     ', E23_debug
        write(*,'(1X,a,f20.10)') 'TOYCODE: F12 E22+E23 CORRECTION TO ENERGY = ', E22_debug + E23_debug
        write(*,'(1X,a)') '-----------------------------------------------------------------'
-       write(*,'(1X,a,f20.10)') 'TOYCODE: F12 CORRECTION TO ENERGY =         ', E21_debug+E22_debug+E23_debug
+       write(*,'(1X,a,f20.10)') 'TOYCODE: F12 CORRECTION TO ENERGY =         ', F12correction
        write(*,'(1X,a,f20.10)') 'TOYCODE: F12 ES2 CORRECTION TO ENERGY =     ', ES2
-       write(*,'(1X,a,f20.10)') 'TOYCODE: FULL F12 CORRECTION TO ENERGY =    ', E21_debug+E22_debug+E23_debug+ES2
+       write(*,'(1X,a,f20.10)') 'TOYCODE: FULL F12 CORRECTION TO ENERGY =    ', F12correction+ES2
        write(*,'(1X,a)') '-----------------------------------------------------------------'
-       write(*,'(1X,a,f20.10)') 'TOYCODE: MP2-F12 ENERGY =                   ', mp2_energy+E21_debug+E22_debug+E23_debug
-       write(*,'(1X,a,f20.10)') 'TOYCODE: MP2-F12-ES2 ENERGY =               ', mp2_energy+E21_debug+E22_debug+E23_debug+ES2
+       write(*,'(1X,a,f20.10)') 'TOYCODE: MP2-F12 ENERGY =                   ', mp2_energy+F12correction
+       write(*,'(1X,a,f20.10)') 'TOYCODE: MP2-F12-ES2 ENERGY =               ', mp2_energy+F12correction+ES2
  
     else
 
-       mp2f12_energy = 0.0E0_realk
-       mp2f12_energy = mp2_energy+E21+E22+ES2
+       F12correction = E21+E22+ES2
 
        write(DECinfo%output,*) '----------------------------------------------------------------'
        write(*,'(1X,a,f20.10)') '----------------------------------------------------------------'
@@ -1031,8 +987,8 @@ contains
        ! Total MP2-F12 correlation energy
        ! Getting this energy 
        write(*,'(1X,a)') '----------------------------------------------------'
-       write(*,'(1X,a,f20.10)') 'TOYCODE: MP2-F12 CORRELATION ENERGY =    ', mp2f12_energy
-       write(DECinfo%output,*)  'TOYCODE: MP2-F12 CORRELATION ENERGY =    ', mp2f12_energy
+       write(*,'(1X,a,f20.10)') 'TOYCODE: MP2-F12 CORRELATION ENERGY =    ', mp2_energy+F12correction
+       write(DECinfo%output,*)  'TOYCODE: MP2-F12 CORRELATION ENERGY =    ', mp2_energy+F12correction
     endif
 
     call mem_dealloc(gmo)
@@ -1285,7 +1241,7 @@ contains
 
   !> \brief Get CCSD-F12 energy, testing code.
   !> \date May 2012
-  subroutine full_get_ccsdf12_energy(MyMolecule,MyLsitem,Dmat,ECCSD_F12)
+  subroutine full_get_ccsdf12_energy(MyMolecule,MyLsitem,Dmat,ECCSD,EF12correction)
 
     implicit none
 
@@ -1296,10 +1252,10 @@ contains
     !> HF density matrix
     type(matrix),intent(in) :: Dmat
     !> CCSD-F12 correlation energy
-    real(realk), intent(inout) :: ECCSD_F12
+    real(realk), intent(inout) :: EF12correction,ECCSD
     real(realk),pointer :: gao(:,:,:,:)
     real(realk),pointer :: AIBJ(:,:,:,:)
-    real(realk) :: ECCSD,Ef12,Ttmp,Gtmp,E21,E22,E21_debug,E_mp2f12_geminal,ECijab
+    real(realk) :: Ef12,Ttmp,Gtmp,E21,E22,E21_debug,E_mp2f12_geminal,ECijab
     integer :: ncabs,ncabsAO,nocc,nvirt,nbasis,noccfull,i,j,a,b
 
     type(tensor) :: Tai
@@ -1916,7 +1872,6 @@ contains
 
     if(DECinfo%use_canonical) then
        call submp2f12_EBX(E22,Bijij,Bjiij,Xijij,Xjiij,Fii%elms,nocc)
-
     else
        call submp2f12_EBXfull(E22,Bijij,Bjiij,Xijkl,Fii%elms,nocc)
     endif
@@ -1969,16 +1924,15 @@ contains
     call mem_dealloc(Ciajb)
 
     ! Add contributions
-    ECCSD_F12 = ECCSD + EF12
-   
+    EF12correction = EF12
     write(*,'(1X,a)') '---------------------------------------------------------------------'  
     write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD CORRECTION TO ENERGY          = ', ECCSD
     write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD(2)_/F12 CORRECTION TO ENERGY  = ', EF12
-    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD(2)_/F12 CORRELATION ENERGY    = ', ECCSD_F12
+    write(*,'(1X,a,f20.10)') 'TOYCODE: CCSD(2)_/F12 CORRELATION ENERGY    = ', ECCSD+EF12correction
     write(*,'(1X,a)') '---------------------------------------------------------------------'  
     write(*,'(1X,a,f20.10)') 'TOYCODE: F12 SINGLES CORRECTION TO ENERGY   = ', ES2
    !write(*,'(1X,a,f20.10)') 'TOYCODE: FULL F12 CORRECTION TO ENERGY      = ', EF12 + ES2
-    write(*,'(1X,a,f20.10)') 'TOYCODE: FULL CCSD-F12 CORRECTION TO ENERGY = ', ECCSD_F12 + ES2
+    write(*,'(1X,a,f20.10)') 'TOYCODE: FULL CCSD-F12 CORRECTION TO ENERGY = ', ECCSD+EF12correction + ES2
    
     !> Input to DEC
     !write(DECinfo%output,*) 'TOYCODE: CCSD CORRECTION TO ENERGY      = ', ECCSD
@@ -1988,7 +1942,7 @@ contains
     write(DECinfo%output,*)
     write(DECinfo%output,'(4X,a,f20.10)') 'FULL CCSD CORRECTION TO ENERGY:              ', ECCSD
     write(DECinfo%output,'(4X,a,f20.10)') 'FULL CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', EF12
-    write(DECinfo%output,'(4X,a,f20.10)') 'FULL CCSD(2)_/F12 CORRELATION ENERGY:        ', ECCSD_F12
+    write(DECinfo%output,'(4X,a,f20.10)') 'FULL CCSD(2)_/F12 CORRELATION ENERGY:        ', ECCSD+EF12correction
     
     call tensor_free(Taibj)
     call tensor_free(Tai)

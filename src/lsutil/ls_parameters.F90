@@ -147,6 +147,7 @@ MODULE lsparameters
   integer,parameter :: FULL_CANONICAL_UNREST_MP2    = 81
   integer,parameter :: DFTSETCAM                    = 82
   integer,parameter :: MO_RIINTEGRAL_SIMPLE         = 83
+  integer,parameter :: DECCCSDF12RHS                = 84
 ! s
   integer,parameter :: SymFromTriangularPostprocess=1
   integer,parameter :: SymmetricPostprocess=2

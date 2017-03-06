@@ -89,40 +89,39 @@
      for further information.
   
   
-     Who compiled             | tkjaer
+   This is an MPI run using       3 processes.
+ 
+     Who compiled             | tkjaergaard
      Host                     | localhost.localdomain
-     System                   | Linux-3.16.6-200.fc20.x86_64
+     System                   | Linux-4.7.6-200.fc24.x86_64
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
-     MPI                      | OFF
-     Fortran compiler         | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
-                              | ifort
-     Fortran compiler version | ifort (IFORT) 14.0.3 20140422
-     C compiler               | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
-                              | icc
-     C compiler version       | icc (ICC) 14.0.3 20140422
-     C++ compiler             | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
-                              | icpc
-     C++ compiler version     | icpc (ICC) 14.0.3 20140422
-     BLAS                     | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
-                              | l64/libmkl_intel_lp64.so;/opt/intel/composer_xe_20
-                              | 13_sp1.3.174/mkl/lib/intel64/libmkl_sequential.so;
-                              | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
-                              | l64/libmkl_core.so;/usr/lib64/libpthread.so;/usr/l
-                              | ib64/libm.so
-     LAPACK                   | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
-                              | l64/libmkl_lapack95_lp64.a;/opt/intel/composer_xe_
-                              | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
-                              | o
+     MPI                      | ON
+     Fortran compiler         | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/mpi/intel64/bin/mpif90
+     Fortran compiler version | GNU Fortran (GCC) 6.2.1 20160916 (Red Hat 6.2.1-2)
+     C compiler               | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/mpi/intel64/bin/mpicc
+     C compiler version       | gcc (GCC) 6.2.1 20160916 (Red Hat 6.2.1-2)
+     C++ compiler             | /usr/lib64/ccache/g++
+     C++ compiler version     | g++ (GCC) 6.2.1 20160916 (Red Hat 6.2.1-2)
+     BLAS                     | -Wl,--start-group;/opt/intel/mkl/lib/intel64/libmk
+                              | l_gf_lp64.so;/opt/intel/mkl/lib/intel64/libmkl_gnu
+                              | _thread.so;/opt/intel/mkl/lib/intel64/libmkl_core.
+                              | so;/usr/lib64/libpthread.so;/usr/lib64/libm.so;-fo
+                              | penmp;-Wl,--end-group
+     LAPACK                   | -Wl,--start-group;/opt/intel/mkl/lib/intel64/libmk
+                              | l_lapack95_lp64.a;/opt/intel/mkl/lib/intel64/libmk
+                              | l_gf_lp64.so;-fopenmp;-Wl,--end-group
      Static linking           | OFF
-     Last Git revision        | 08698fe67f903abe3d3c34d40576354dd14653dd
-     Git branch               | ThomasK/OSRIMP2PAIRFRAGMENTS
-     Configuration time       | 2016-10-06 14:09:08.448728
+     Last Git revision        | d88161126d9b287f2e2611b11ffb78a79c7276da
+     Git branch               | YangMerge
+     Configuration time       | 2016-11-24 11:26:20.376303
   
 
          Start simulation
-     Date and time (Linux)  : Thu Oct  6 14:15:23 2016
+     Date and time (Linux)  : Thu Nov 24 12:33:52 2016
      Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
@@ -204,17 +203,17 @@
                       
     Configuration:
     ==============
-    This is a Single core calculation. (no OpenMP)
-    This is a serial calculation (no MPI)
- 
+    This is an OpenMP calculation using   4 threads.
+    This is an MPI calculation using   3 processes
+
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
- 
+
     Maximum size of Fock/density queue in averaging:   10
  
     Due to the tightend SCF convergence threshold we also tighten the integral Threshold
     with a factor:      0.100000
- 
+
     Dynamic convergence threshold for gradient:   0.20E-05
      
     We perform the calculation in the Grand Canonical basis
@@ -231,11 +230,9 @@
     The Screening threshold used for Exchange              :  1.0000E-09
     The Screening threshold used for One-electron operators:  1.0000E-16
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
- 
+
     End of configuration!
- 
-    >>>  CPU Time used in *INPUT is   0.01 seconds
-    >>> wall Time used in *INPUT is   0.01 seconds
+
  
     Matrix type: mtype_dense
  
@@ -249,264 +246,100 @@
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
- 
+
     Level 1 atomic calculation on STO-3G Charge   3
     ================================================
   
-    >>>  CPU Time used in OVERLAP is   0.00 seconds
-    >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.00 seconds
-    >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.00 seconds
-    >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.01 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
       1     -7.2386855826    0.00000000000    0.00      0.00000    0.00    3.172E-01 ###
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.01 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
       2     -7.2449023172   -0.00621673460    0.00      0.00000    0.00    2.197E-02 ###
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.01 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
       3     -7.2449319818   -0.00002966462   -1.00      0.00000    0.00    5.269E-05 ###
- 
+
     Level 1 atomic calculation on STO-3G Charge   1
     ================================================
   
-    >>>  CPU Time used in OVERLAP is   0.00 seconds
-    >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.00 seconds
-    >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.00 seconds
-    >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.00 seconds
-    >>> wall Time used in reg-Jengine is   0.00 seconds
-    >>>  CPU Time used in st-Kbuild is   0.00 seconds
-    >>> wall Time used in st-Kbuild is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
       1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
  
     Matrix type: mtype_dense
-    >>>  CPU Time used in *ATOM is   0.05 seconds
-    >>> wall Time used in *ATOM is   0.05 seconds
-    >>>  CPU Time used in CS16_INPUT-Mole is   0.00 seconds
-    >>> wall Time used in CS16_INPUT-Mole is   0.00 seconds
-    >>>  CPU Time used in II_precalc_ScreenMat is   0.02 seconds
-    >>> wall Time used in II_precalc_ScreenMat is   0.02 seconds
-    >>>  CPU Time used in OVERLAP is   0.00 seconds
-    >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in *S is   0.00 seconds
-    >>> wall Time used in *S is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.00 seconds
-    >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.00 seconds
-    >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in *H1 is   0.00 seconds
-    >>> wall Time used in *H1 is   0.00 seconds
- 
+
     First density: Atoms in molecule guess
- 
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.00 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
-    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+
     Iteration 0 energy:       -7.626473092899
  
-    >>>  CPU Time used in *START is   0.01 seconds
-    >>> wall Time used in *START is   0.01 seconds
     Preparing to do S^1/2 decomposition...
-    >>>  CPU Time used in LWDIAG is   0.00 seconds
-    >>> wall Time used in LWDIAG is   0.00 seconds
   
     Relative convergence threshold for solver:  1.00000000E-02
     SCF Convergence criteria for gradient norm:  2.00000000E-06
-    >>>  CPU Time used in INIT SCF is   0.00 seconds
-    >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
-    >>> wall Time used in LINK-Kbuild is   0.01 seconds
-    >>>  CPU Time used in FCK_FO is   0.02 seconds
-    >>> wall Time used in FCK_FO is   0.02 seconds
-    >>>  CPU Time used in G_GRAD is   0.00 seconds
-    >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
       1     -7.7965905053    0.00000000000    0.00      0.00000    0.00    6.901E-02 ###
-    >>>  CPU Time used in AVERAG is   0.00 seconds
-    >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
-    >>>  CPU Time used in NEW D is   0.00 seconds
-    >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.00 seconds
-    >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.02 seconds
-    >>> wall Time used in SCF iteration is   0.02 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
-    >>> wall Time used in LINK-Kbuild is   0.01 seconds
-    >>>  CPU Time used in FCK_FO is   0.02 seconds
-    >>> wall Time used in FCK_FO is   0.02 seconds
-    >>>  CPU Time used in G_GRAD is   0.00 seconds
-    >>> wall Time used in G_GRAD is   0.00 seconds
-      2     -7.8037749673   -0.00718446201    0.00      0.00000    0.00    1.894E-02 ###
-    >>>  CPU Time used in AVERAG is   0.00 seconds
-    >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
-    >>>  CPU Time used in NEW D is   0.00 seconds
-    >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.00 seconds
-    >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.02 seconds
-    >>> wall Time used in SCF iteration is   0.02 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
-    >>> wall Time used in LINK-Kbuild is   0.01 seconds
-    >>>  CPU Time used in FCK_FO is   0.02 seconds
-    >>> wall Time used in FCK_FO is   0.02 seconds
-    >>>  CPU Time used in G_GRAD is   0.00 seconds
-    >>> wall Time used in G_GRAD is   0.00 seconds
-      3     -7.8052451954   -0.00147022812    0.00      0.00000    0.00    4.502E-03 ###
-    >>>  CPU Time used in AVERAG is   0.00 seconds
-    >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
-    >>>  CPU Time used in NEW D is   0.00 seconds
-    >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.00 seconds
-    >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.02 seconds
-    >>> wall Time used in SCF iteration is   0.02 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
-    >>> wall Time used in LINK-Kbuild is   0.01 seconds
-    >>>  CPU Time used in FCK_FO is   0.02 seconds
-    >>> wall Time used in FCK_FO is   0.02 seconds
-    >>>  CPU Time used in G_GRAD is   0.00 seconds
-    >>> wall Time used in G_GRAD is   0.00 seconds
-      4     -7.8053365453   -0.00009134990    0.00      0.00000    0.00    1.279E-04 ###
-    >>>  CPU Time used in AVERAG is   0.00 seconds
-    >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
-    >>>  CPU Time used in NEW D is   0.00 seconds
-    >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.00 seconds
-    >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.02 seconds
-    >>> wall Time used in SCF iteration is   0.02 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
-    >>> wall Time used in LINK-Kbuild is   0.01 seconds
-    >>>  CPU Time used in FCK_FO is   0.02 seconds
-    >>> wall Time used in FCK_FO is   0.02 seconds
-    >>>  CPU Time used in G_GRAD is   0.00 seconds
-    >>> wall Time used in G_GRAD is   0.00 seconds
-      5     -7.8053365719   -0.00000002660    0.00      0.00000    0.00    1.489E-05 ###
-    >>>  CPU Time used in AVERAG is   0.00 seconds
-    >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
-    >>>  CPU Time used in NEW D is   0.00 seconds
-    >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.00 seconds
-    >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.02 seconds
-    >>> wall Time used in SCF iteration is   0.02 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
-    >>> wall Time used in LINK-Kbuild is   0.01 seconds
-    >>>  CPU Time used in FCK_FO is   0.02 seconds
-    >>> wall Time used in FCK_FO is   0.02 seconds
-    >>>  CPU Time used in G_GRAD is   0.00 seconds
-    >>> wall Time used in G_GRAD is   0.00 seconds
-      6     -7.8053365720   -0.00000000010    0.00      0.00000    0.00    1.718E-07 ###
+      2     -7.8037749673   -0.00718446201    0.00      0.00000   -0.00    1.894E-02 ###
+      3     -7.8052451954   -0.00147022812    0.00      0.00000   -0.00    4.502E-03 ###
+      4     -7.8053365453   -0.00009134990    0.00      0.00000   -0.00    1.279E-04 ###
+      5     -7.8053365719   -0.00000002660    0.00      0.00000   -0.00    1.489E-05 ###
+      6     -7.8053365720   -0.00000000010    0.00      0.00000   -0.00    1.718E-07 ###
     SCF converged in      6 iterations
-    >>>  CPU Time used in SCF iterations is   0.13 seconds
+    >>>  CPU Time used in SCF iterations is   0.05 seconds
     >>> wall Time used in SCF iterations is   0.13 seconds
- 
+
     Total no. of matmuls in SCF optimization:        325
- 
+
     Number of occupied orbitals:       2
     Number of virtual orbitals:        4
- 
+
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
- 
- 
+
+
     Calculation of HOMO-LUMO gap
     ============================
- 
+
     Calculation of occupied orbital energies converged in     2 iterations!
- 
+
     Calculation of virtual orbital energies converged in     2 iterations!
- 
+
      E(LUMO):                         0.078464 au
     -E(HOMO):                        -0.316332 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.394796 au
- 
-    >>>  CPU Time used in HL GAP is   0.62 seconds
-    >>> wall Time used in HL GAP is   0.62 seconds
- 
+
+
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.00718446201    0.0000    0.0000    0.0000000
-      3   -0.00147022812    0.0000    0.0000    0.0000000
-      4   -0.00009134990    0.0000    0.0000    0.0000000
-      5   -0.00000002660    0.0000    0.0000    0.0000000
-      6   -0.00000000010    0.0000    0.0000    0.0000000
- 
+      2   -0.00718446201    0.0000   -0.0000    0.0000000
+      3   -0.00147022812    0.0000   -0.0000    0.0000000
+      4   -0.00009134990    0.0000   -0.0000    0.0000000
+      5   -0.00000002660    0.0000   -0.0000    0.0000000
+      6   -0.00000000010    0.0000   -0.0000    0.0000000
+
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1            -7.79659050525987318281      0.690094146311688D-01
-        2            -7.80377496727041197744      0.189362340970878D-01
-        3            -7.80524519539514294308      0.450243806974487D-02
-        4            -7.80533654529279452561      0.127878570604205D-03
-        5            -7.80533657189334029169      0.148943989707065D-04
-        6            -7.80533657199815245065      0.171814653913089D-06
- 
+        1            -7.79659050525988028824      0.690094146311690D-01
+        2            -7.80377496727041908287      0.189362340970877D-01
+        3            -7.80524519539514116673      0.450243806974475D-02
+        4            -7.80533654529279807832      0.127878570602698D-03
+        5            -7.80533657189334384441      0.148943989692550D-04
+        6            -7.80533657199815955607      0.171814653933716D-06
+
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
- 
- 
+
+
           Final HF energy:                        -7.805336571998
           Nuclear repulsion:                       1.456451032018
           Electronic energy:                      -9.261787604017
- 
- 
+
+
 
     -- Full molecular info --
 
@@ -519,113 +352,85 @@
     FULL: Number of core orbitals       :      1
     FULL: Number of valence orbitals    :      1
     FULL: Number of occ. orbitals       :      2
-    FULL: Number of occ. alpha orbitals :      0
-    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of occ. alpha orbitals : ******
+    FULL: Number of occ. beta  orbitals :  32581
     FULL: Number of virt. orbitals      :      4
     FULL: Local memory use type full    :  0.69E-06
-    FULL: Distribute matrices           :  F
-    FULL: Using frozen-core approx.     :  F
- 
+    FULL: Distribute matrices           : F
+    FULL: Using frozen-core approx.     : F
+
  Allocate space for molecule%Co on Master use_bg= F
  Allocate space for molecule%Cv on Master use_bg= F
-    >>>  CPU Time used in DEC: MOL INIT is   0.00 seconds
-    >>> wall Time used in DEC: MOL INIT is   0.00 seconds
     Memory set in input to be:    1.000     GB
- 
- 
+
+
     =============================================================================
          -- Full molecular Coupled-Cluster calculation -- 
     =============================================================================
- 
+
     Using canonical orbitals as requested in input!
- 
- 
+
+
 
  ================================================ 
               Full molecular driver               
  ================================================ 
 
  MemoryReduced RIMP2 scheme chosen as default
-    >>>  CPU Time used in RIMP2: MemCheck is   0.00 seconds
-    >>> wall Time used in RIMP2: MemCheck is   0.00 seconds
-    >>>  CPU Time used in RIMP2: WakeSlaves is   0.00 seconds
-    >>> wall Time used in RIMP2: WakeSlaves is   0.00 seconds
- Use Natural Auxiliary Functions (NAF) with Threshold =   1.000000000000000E-004
-    >>>  CPU Time used in AlphaBeta is   0.00 seconds
-    >>> wall Time used in AlphaBeta is   0.00 seconds
+ Use Natural Auxiliary Functions (NAF) with Threshold =    1.0000000000000000E-004
 3 center RI: Allocating MO (alpha|AI)      0.00000 GB
-3 center RI: Allocating 5dim Buffer      0.00000 GB for each thread =       0.00000 GB
+3 center RI: Allocating 5dim Buffer      0.00000 GB for each thread =       0.00001 GB
 3 center RI: Allocating TmpArray of       0.00000 GB
-    >>>  CPU Time used in AlphaCD is   0.01 seconds
-    >>> wall Time used in AlphaCD is   0.01 seconds
  NAF: Auxiliary functions         =           19
  NAF: Natural Auxiliary functions =            7
-    >>>  CPU Time used in Build_CalphaMO2 is   0.02 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.02 seconds
-    >>>  CPU Time used in RIMP2: EnergyCont is   0.02 seconds
-    >>> wall Time used in RIMP2: EnergyCont is   0.02 seconds
- RIMP2 CORRELATION ENERGY =  -9.790387754967125E-003
- LEAK TOOL STATISTICS IN full_canonical_rimp2
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-            LeakTool Memory statistics          
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                         48.000 Byte
-  Max allocated memory, real(realk)                   48.000 Byte
-  Max allocated memory, integer                        0.000 Byte
-  Max allocated memory, logical                        0.000 Byte
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
-    >>>  CPU Time used in RIMP2: Finalize is   0.00 seconds
-    >>> wall Time used in RIMP2: Finalize is   0.00 seconds
-    >>>  CPU Time used in FULL RIMP2 is   0.02 seconds
-    >>> wall Time used in FULL RIMP2 is   0.02 seconds
+ RIMP2 CORRELATION ENERGY =   -9.7903877549674004E-003
+    >>>  CPU Time used in FULL RIMP2 is   0.01 seconds
+    >>> wall Time used in FULL RIMP2 is   0.01 seconds
+ Overall Time spent in MPI Communication and MPI Wait for rank=           0
+ >>>  WALL Time used MPI Communication inc. some Wait   0.00 seconds
+ >>>  CPU Time used MPI Communication inc. some Wait   0.00 seconds
+ >>>  WALL Time used in MPI Wait   0.00 seconds
+ >>>  CPU Time used in MPI Wait   0.00 seconds
   
-    >>>  CPU Time used in NucElec is   0.01 seconds
-    >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.00 seconds
-    >>> wall Time used in Kinetic is   0.00 seconds
- 
- 
- 
- 
+
+
+
+
     ******************************************************************************
     *                             CC ENERGY SUMMARY                              *
     ******************************************************************************
- 
+
      E: Hartree-Fock energy                            :       -7.8053365720
      E: Correlation energy                             :       -0.0097903878
      E: Total RIMP2 energy                             :       -7.8151269598
- 
- 
- 
+
+
+
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
- 
+
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :        0.260000E-01 s
-    Total Wall time used in CC           :        0.270000E-01 s
+    Total CPU  time used in CC           :        0.144100E-01 s
+    Total Wall time used in CC           :        0.300000E-01 s
     ------------------------------------------------------
 
- 
-    Job finished   : Date: 06/10/2016   Time: 14:15:23
- 
- 
+
+    Hostname       : localhost.localdomain                             
+    Job finished   : Date: 24/11/2016   Time: 12:33:52
+
+
 
     =============================================================================
                               -- end of CC program --
     =============================================================================
 
- 
- 
+
+
     Total no. of matmuls used:                       353
     Total no. of Fock/KS matrix evaluations:           7
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
@@ -633,96 +438,180 @@
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          2.425 MB
-      Max allocated memory, type(matrix)                  39.584 kB
-      Max allocated memory, real(realk)                    2.387 MB
-      Max allocated memory, integer                       37.396 kB
-      Max allocated memory, logical                        1.092 kB
-      Max allocated memory, character                      2.496 kB
-      Max allocated memory, AOBATCH                       22.528 kB
+      Max allocated memory, TOTAL                          1.568 MB
+      Max allocated memory, type(matrix)                  31.184 kB
+      Max allocated memory, real(realk)                    1.450 MB
+      Max allocated memory, integer                       16.057 kB
+      Max allocated memory, logical                        4.704 kB
+      Max allocated memory, character                    146.560 kB
+      Max allocated memory, AOBATCH                       16.896 kB
       Max allocated memory, ODBATCH                        1.320 kB
-      Max allocated memory, LSAOTENSOR                     3.392 kB
-      Max allocated memory, SLSAOTENSOR                    4.096 kB
-      Max allocated memory, ATOMTYPEITEM                 337.584 kB
-      Max allocated memory, ATOMITEM                       1.536 kB
-      Max allocated memory, LSMATRIX                       5.920 kB
-      Max allocated memory, OverlapT                      37.632 kB
+      Max allocated memory, LSAOTENSOR                     2.496 kB
+      Max allocated memory, SLSAOTENSOR                    2.944 kB
+      Max allocated memory, ATOMTYPEITEM                 229.584 kB
+      Max allocated memory, ATOMITEM                       1.584 kB
+      Max allocated memory, LSMATRIX                       3.472 kB
+      Max allocated memory, OverlapT                     109.056 kB
       Max allocated memory, linkshell                      0.252 kB
-      Max allocated memory, integrand                    258.048 kB
-      Max allocated memory, integralitem                 460.800 kB
-      Max allocated memory, IntWork                       54.568 kB
-      Max allocated memory, Overlap                        1.551 MB
+      Max allocated memory, integrand                    199.584 kB
+      Max allocated memory, integralitem                   1.037 MB
+      Max allocated memory, IntWork                       96.192 kB
+      Max allocated memory, Overlap                       37.808 kB
       Max allocated memory, ODitem                         0.960 kB
       Max allocated memory, LStensor                       4.863 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
-    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
-    This is a non MPI calculation so naturally no memory is allocated on slaves!
-      ===============================================================
-      Overall Timings for the Matrix Operations and Integral routines
-               in Level 1 The Atomic Calculation                     
-      Matrix Operation   # calls          CPU Time         Wall Time
-      ===============================================================
-   L1 mat_trans               10            0.0000            0.0000
-   L1 mat_assign              10            0.0000            0.0000
-   L1 mat_copy                 2            0.0000            0.0000
-   L1 mat_mul                 12            0.0000            0.0000
-   L1 mat_add                 14            0.0000            0.0000
-   L1 mat_daxpy               16            0.0000            0.0000
-   L1 mat_dotproduct           9            0.0000            0.0000
-   L1 mat_sqnorm2             22            0.0000            0.0000
-   L1 mat_zero                12            0.0000            0.0000
-      ==============================================================
-   L1 TOTAL MAT                             0.0000            0.0000
-      ==============================================================
-   L1     II_get_overlap       2            0.0030            0.0020
-   L1     II_get_kinetic       2            0.0020            0.0020
-   L1   II_get_nucel_mat       2            0.0040            0.0040
-   L1 II_GET_EXCHANGE_MA       4            0.0230            0.0230
-   L1 II_get_coulomb_mat       4            0.0210            0.0200
-      ==============================================================
-   L1 TOTAL INTEGRAL                        0.0530            0.0510
-      ==============================================================
-      ===============================================================
-      Overall Timings for the Matrix Operations and Integral routines
-               in Level 3 The Full molecular Calculation             
-      Matrix Operation   # calls          CPU Time         Wall Time
-      ===============================================================
-   L3 mat_set_from_full        5            0.0000            0.0000
-   L3 mat_to_full              6            0.0000            0.0000
-   L3 mat_trans              131            0.0000            0.0000
-   L3 mat_assign             156            0.0010            0.0000
-   L3 mat_copy                10            0.0000            0.0000
-   L3 mat_mul                340            0.0010            0.0010
-   L3 mat_add                395            0.0000            0.0020
-   L3 mat_daxpy              842            0.0010            0.0020
-   L3 mat_dotproduct         361            0.0000            0.0020
-   L3 mat_sqnorm2            286            0.0010            0.0000
-   L3 mat_diag_f               2            0.0000            0.0010
-   L3 mat_scal               141            0.0000            0.0000
-   L3 mat_zero               229            0.0000            0.0000
-   L3 mat_density_from_o       1            0.0000            0.0000
-   L3 mat_scal_dia_vec         2            0.0000            0.0000
-   L3 mat_dsyev                1            0.0000            0.0000
-   L3 mat_identity             7            0.0000            0.0000
-   L3 mat_write_to_disk        8            0.0000            0.0000
-      ==============================================================
-   L3 TOTAL MAT                             0.0040            0.0080
-      ==============================================================
-   L3     II_get_overlap       1            0.0010            0.0010
-   L3     II_get_kinetic       2            0.0010            0.0030
-   L3   II_get_nucel_mat       2            0.0080            0.0070
-   L3 II_precalc_ScreenM       1            0.0220            0.0220
-   L3      II_get_nucpot       2            0.0000            0.0000
-   L3 II_GET_EXCHANGE_MA       7            0.0670            0.0670
-   L3 II_get_coulomb_mat       7            0.0590            0.0540
-   L3           homolumo       1            0.6210            0.6230
-      ==============================================================
-   L3 TOTAL INTEGRAL                        0.7800            0.7780
-      ==============================================================
-    >>>  CPU Time used in LSDALTON is   0.88 seconds
-    >>> wall Time used in LSDALTON is   0.88 seconds
+
+    The total memory used across all MPI nodes
+      Max allocated memory, TOTAL                         16.941 MB
+    time spent in unlock:        0.0000000000
+    Largest memory allocated on a single MPI slave node (including Master)
+      Max allocated memory, TOTAL                          9.564 MB
+    Largest memory allocated on a single MPI slave node (exclusing Master)
+      Max allocated memory, TOTAL                          9.564 MB
+      Memory statistics for MPI node number         1 
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (type(matrix)):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MPI):                     0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (complex):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (character):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (AOBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSAOTENSOR):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (SLSAOTENSOR):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (GLOBALLSAOTENSOR):        0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMTYPEITEM):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMITEM):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSMATRIX):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECORBITAL):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECFRAG):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlapType):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (BATCHTOORB):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECAOBATCHINFO):          0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MYPOINTER):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (fragmentAOS):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY2):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY4):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (PNOSpaceInfo):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2DENS):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (TRACEBACK):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2GRAD):                 0 byte  - Should be zero - otherwise a leakage is present
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Additional Memory information          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (IntWork):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lvec_data):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lattice_cell):            0 byte  - Should be zero - otherwise a leakage is present
+      Max allocated memory, TOTAL                          9.564 MB
+      Max allocated memory, type(matrix)                   2.280 kB
+      Max allocated memory, real(realk)                    9.414 MB
+      Max allocated memory, integer                      149.494 kB
+      Max allocated memory, logical                        2.604 kB
+      Max allocated memory, character                     56.368 kB
+      Max allocated memory, AOBATCH                       29.184 kB
+      Max allocated memory, ODBATCH                        1.584 kB
+      Max allocated memory, LSAOTENSOR                     4.368 kB
+      Max allocated memory, SLSAOTENSOR                    4.048 kB
+      Max allocated memory, ATOMTYPEITEM                   2.066 MB
+      Max allocated memory, ATOMITEM                       4.752 kB
+      Max allocated memory, LSMATRIX                       5.600 kB
+      Max allocated memory, OverlapType                  109.056 kB
+      Max allocated memory, linkshell                      0.252 kB
+      Max allocated memory, integrand                      1.032 MB
+      Max allocated memory, integralitem                   1.843 MB
+      Max allocated memory, Overlap                        6.205 MB
+      Max allocated memory, ODitem                         1.152 kB
+      Max allocated memory, LStensor                       9.144 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+      Memory statistics for MPI node number         2 
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (type(matrix)):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MPI):                     0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (complex):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (character):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (AOBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSAOTENSOR):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (SLSAOTENSOR):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (GLOBALLSAOTENSOR):        0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMTYPEITEM):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMITEM):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSMATRIX):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECORBITAL):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECFRAG):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlapType):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (BATCHTOORB):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECAOBATCHINFO):          0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MYPOINTER):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (fragmentAOS):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY2):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY4):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (PNOSpaceInfo):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2DENS):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (TRACEBACK):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2GRAD):                 0 byte  - Should be zero - otherwise a leakage is present
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Additional Memory information          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (IntWork):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lvec_data):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lattice_cell):            0 byte  - Should be zero - otherwise a leakage is present
+      Max allocated memory, TOTAL                          5.809 MB
+      Max allocated memory, type(matrix)                   2.136 kB
+      Max allocated memory, real(realk)                    5.660 MB
+      Max allocated memory, integer                      149.476 kB
+      Max allocated memory, logical                        2.604 kB
+      Max allocated memory, character                     56.368 kB
+      Max allocated memory, AOBATCH                       17.408 kB
+      Max allocated memory, ODBATCH                        1.320 kB
+      Max allocated memory, LSAOTENSOR                     4.368 kB
+      Max allocated memory, SLSAOTENSOR                    4.048 kB
+      Max allocated memory, ATOMTYPEITEM                   2.066 MB
+      Max allocated memory, ATOMITEM                       4.752 kB
+      Max allocated memory, LSMATRIX                       3.472 kB
+      Max allocated memory, OverlapType                  109.056 kB
+      Max allocated memory, linkshell                      0.252 kB
+      Max allocated memory, integrand                      1.032 MB
+      Max allocated memory, integralitem                   1.843 MB
+      Max allocated memory, Overlap                        2.518 MB
+      Max allocated memory, ODitem                         0.960 kB
+      Max allocated memory, LStensor                       4.991 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+      Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    >>>  CPU Time used in LSDALTON is   0.26 seconds
+    >>> wall Time used in LSDALTON is   0.62 seconds
 
     End simulation
-     Date and time (Linux)  : Thu Oct  6 14:15:23 2016
+     Date and time (Linux)  : Thu Nov 24 12:33:52 2016
      Host name              : localhost.localdomain                   

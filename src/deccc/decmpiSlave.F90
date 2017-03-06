@@ -80,6 +80,8 @@ subroutine dec_lsmpi_slave(comm)
          call lsquit('No LSTHCRIMP2_integrals_and_amplitudes_slave',-1)
       case(RIMP2FULL);
          call full_canonical_rimp2_slave
+      case(DECCCSDF12RHS)
+         call mpi_communicate_get_f12_singles_and_doubles_slave
       case(RIMP2F12FULL);
          call full_canonical_rimp2f12_slave
       case(LSTHCRIMP2FULL);

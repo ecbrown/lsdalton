@@ -3030,6 +3030,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(master.and.DECinfo%PL>2)then
         write( *,'("-------------------------------------------------------------------")')
         write( *,'("CCSD total int loop    :",g10.3,"s, comm:",g10.3,"s in collective")')time_intloop,commtime
+#ifdef VAR_MPI
         write( *,'("     total work time   :",g10.3,"s")') time_intloop_work+time_intloop_B1work
         write( *,'("     total comm time   :",g10.3,"s")') time_intloop_comm+time_intloop_B1comm
         write( *,'("     total ints time   :",g10.3,"s")') time_intloop_int
@@ -3045,6 +3046,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
               & time_intloop_comm+time_intloop_B1comm + time_intloop_int + &
               & time_intloop_idle)
         endif
+#endif
      endif
 
      if(scheme /= 1) then
@@ -3181,8 +3183,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         if(master.and.DECinfo%PL>2)then
            write( *,'("-------------------------------------------------------------------")')
            write( *,'("CCSD total B+cnd       :",g10.3,"s")')time_Bcnd
+#ifdef VAR_MPI
            write( *,'("     work time         :",g10.3,"s")') time_Bcnd_work
            write( *,'("     comm time         :",g10.3,"s")') time_Bcnd_comm
+#endif
            if(DECinfo%PL>3)then
               write( *,'("     total B           :",g10.3,"s")') time_Bonly
               write( *,'("     total cnd         :",g10.3,"s")') time_cndonly
@@ -3485,10 +3489,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if(master.and.DECinfo%PL>2)then
         write( *,'("-------------------------------------------------------------------")')
         write( *,'("CCSD total E2+singles  :",g10.3,"s")') time_Esing
+#ifdef VAR_MPI
         if(DECinfo%PL>3)then
            write( *,'("     comm              :",g10.3,"s")') time_Esing_comm
            write( *,'("     work              :",g10.3,"s")') time_Esing_work
         endif
+#endif
      endif
 
 #ifdef VAR_MPI
