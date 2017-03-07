@@ -5012,8 +5012,6 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    integer :: funit
    logical :: master, do_twocme
 
-   ec1 = 0.0_realk
-   ec2 = 0.0_realk
    exc = 0.0_realk
    if (present(excit)) exc = excit
 
@@ -5109,6 +5107,8 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    ! calculate 2*coulomb - exchange contribution by default
    do_twocme = .true.
    if (present(twocme)) do_twocme = twocme
+   ec1 = 0.0_realk
+   ec2 = 0.0_realk
 
 
    ! Get doubles amplitudes or excitation vector (in w2 OR in w1 if job=8)
@@ -5174,7 +5174,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
 
                ! contribution to CPSD energy
                ! ---------------------------
-               if (job==9) ecorr = ecorr + 0.5_realk*w2(kk)*w1(ii)
+               if (job==9) ec1 = ec1 + 0.5_realk*w2(kk)*w1(ii)
 
             end do
          end do
@@ -5187,6 +5187,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
       ecorr = ecorr + ec1 + ec2
       call mem_dealloc(w3)
    end if
+   if (job==9) ecorr = ecorr + ec1
 
 end subroutine get_batched_doubles_vectors
 
