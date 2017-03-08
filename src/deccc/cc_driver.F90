@@ -352,6 +352,19 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    ! Get excitation vectors and energies
    ! -----------------------------------
    if (DECinfo%CCexci) then
+      ! for full calculation we always start by solving the CCS problem
+      ! to provide a good starting guess
+      if (DECinfo%full_molecular_cc .and. DECinfo%ccresp%CCS_start_guess) then
+         write(DECinfo%output,'(/,x,a)') "Generate Starting guess from CCS model"
+         call cc_response_solver_wrapper(MODEL_CCS,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
+            & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
+         do i=1,nexc
+            call tensor_free(x1f(i))
+         end do
+         call mem_dealloc(x1f)
+         call mem_dealloc(exc)
+      end if
+
       ! MODIFY FOR NEW MODEL
       select case(solver_ccmodel)
       case(MODEL_CCSD, MODEL_MP2, MODEL_CC2)
@@ -420,6 +433,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
       case default
          call lsquit("ccsolver_job: unknown ccmodel for response solver",DECinfo%output)
       end select
+
+      if (DECinfo%full_molecular_cc) then
+         ! Calculate CCS NTOs
+         !call get_CCS_NTOs_wrapper(nb,no,nv,lsit)
+      end if
    end if
 
 

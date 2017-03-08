@@ -1748,12 +1748,7 @@ contains
          read_file=.false.
       end if
 
-
-      if (read_file) then
-         write(DECinfo%output,*) "JAC: Starting guess from: ",filename
-      else
-         write(DECinfo%output,*) "JAC: Starting guess from orbital energies"
-      end if
+      if (.not. read_file) write(DECinfo%output,'(/,x,a)') "JAC: Starting guess from orbital energies"
 
    end subroutine singles_startguess_from_files
 

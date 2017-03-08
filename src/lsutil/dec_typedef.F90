@@ -144,6 +144,8 @@ module dec_typedef_module
      logical :: use_diis
      !> get CCS results by setting doubles to zero in the RICC2 code
      logical :: ccs_hack
+     !> use CCS model as starting guess 
+     logical :: ccs_start_guess
   end type ccresponse
 
   type lofextype
@@ -1843,6 +1845,7 @@ CONTAINS
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
+    DECinfo%ccresp%ccs_start_guess = .true.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
