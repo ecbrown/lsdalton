@@ -569,23 +569,12 @@ contains
         end if
      end if
 
-     ! delete MO file to avoid restart issues (needed for projection)
-     funit = -1
-     filename = "lofex_opt_roots_mo.restart"
-     inquire(file=filename,exist=exists)
-     if (exists) then
-        call lsopen(funit,filename,'unknown','unformatted')
-        call lsclose(funit,'DELETE')
-     end if
-
      ! Initialization
      ! --------------
      call lofex_init_molecule(molecule,config,lsit,read_hf_files,D,F)
 
-
-
-     ! get AO overlap matrix
-     ! ---------------------
+     ! make sure the correct overlap matrix is on file
+     ! -----------------------------------------------
      call mem_alloc(S,nb,nb)
      call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
         & S,nb,nb,AORdefault,AORdefault)
@@ -595,6 +584,8 @@ contains
      write(funit) nb, nb
      write(funit) S
      call lsclose(funit,'KEEP')
+     call mem_dealloc(S)
+
 
      nc = molecule%ncore
      no = molecule%nocc
@@ -630,7 +621,7 @@ contains
 
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
-           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
+           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,NTLMO, &
               & restart,nto_ccs,lsit,config,imacro,lofex_data)
 
            ! MO Fock matrix and MO coef in molecule structure
@@ -687,7 +678,6 @@ contains
      call free_lofex_data(lofex_data)
 
      ! Restore input matrices
-     call mem_dealloc(S)
      if(read_hf_files) then
         call mat_free(D)
      else
@@ -774,6 +764,7 @@ contains
         ! by setting use canonical we enforce the use of canonical orbitals
         ! which should ALWAYS corresponds to the one on file (cmo_orbitals.u)
         DECinfo%use_canonical = .true.
+        DECinfo%ccresp%CCS_start_guess = .false.
 
         ! perform CCS calculation
         if (read_hf_files) then

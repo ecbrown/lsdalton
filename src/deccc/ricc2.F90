@@ -2084,6 +2084,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   ! Timings
   real(realk) :: dtw, ttot
   character(80) :: tlabel
+  character(40) :: model_str
 
   call time_start_phase(PHASE_WORK,twall=ttot)
 
@@ -2307,7 +2308,8 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
      ! get and store NTOs to disk
      ! --------------------------
-     call get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p,lsit)
+     model_str = 'RICC2'
+     call get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co%p%p,Cv%p%p,model_str,lsit)
 
      ! deallocate transformed integrals
      ! --------------------------------
@@ -2495,6 +2497,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
   integer(kind=long) :: w1size,w2size
   integer :: i,j,a,noRED,nvRED,ibat,abat
   real(realk) :: dtw, tw1,tw2,tw3,tw4,tw5,tw6,omega,scale,mem
+  character(40) :: model_str
 
   call time_start_phase(PHASE_WORK,twall=tw1)
 
@@ -2519,7 +2522,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
   if(DECinfo%InclFullMolecule) then
      ! Just store CIS-NTOs to file - we are using all orbitals anyways 
      ! so there is not reason to generate CIS(D')-NTOs
-     call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN,lsit)     
+     model_str = 'CCS'
+     call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN,model_str,lsit)     
      call mem_dealloc(denso)
      call mem_dealloc(densv)
      return
@@ -2815,7 +2819,8 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
 
   ! get and store NTOs to disk
   ! --------------------------
-  call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN,lsit)
+  model_str = 'CIS(Dp)'
+  call get_and_store_cc_ntos(ix,no,nv,nb,denso,densv,CoCAN,CvCAN,model_str,lsit)
 
 
   ! free everything
@@ -2974,12 +2979,13 @@ end subroutine get_ricc2_nafs
 ! 
 !> Author:  Pablo Baudin
 !> Date:    November 2016
-subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,lsit)
+subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
 
    implicit none
    integer, intent(in) :: iexc, no, nv, nb
    real(realk), intent(in) :: denso(no,no), densv(nv,nv)
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   character(40), intent(in) :: model_str
   !> LS item with information needed for PLT files
   type(lsitem), intent(inout) :: lsit
 
@@ -3087,7 +3093,7 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,lsit)
             full_idx(j) = i
          end if 
       end do
-      call generate_NTO_plt_files(nb,no,no,iexc,nplt,full_idx,To,lsit)
+      call generate_NTO_plt_files(nb,no,no,iexc,nplt,full_idx,To,model_str,lsit)
       call mem_dealloc(full_idx)
    end if
    call mem_dealloc(include_orb)
@@ -3111,12 +3117,10 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,lsit)
          end if 
       end do
       dummy = 0   ! ensure that generate_NTO_plt_files interprets all orbitals as virtual
-      call generate_NTO_plt_files(nb,nv,dummy,iexc,nplt,full_idx,Tv,lsit)
+      call generate_NTO_plt_files(nb,nv,dummy,iexc,nplt,full_idx,Tv,model_str,lsit)
       call mem_dealloc(full_idx)
    end if
    call mem_dealloc(include_orb)
-
-
 
    call lsclose(funit,'KEEP')
 

@@ -50,6 +50,7 @@ use orbital_operations
 use rpa_module
 use cc_tools_module
 use ricc2_module
+use lofex_tools
 use dec_tools_module
 
 
@@ -363,6 +364,8 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          end do
          call mem_dealloc(x1f)
          call mem_dealloc(exc)
+         ! Calculate CCS NTOs
+         call plot_CCS_NTOs(nexc,no,nv,nb,lsit)
       end if
 
       ! MODIFY FOR NEW MODEL
@@ -391,6 +394,8 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
             call mem_dealloc(x1f)
             call mem_dealloc(exc)
          end if
+         ! Calculate CCS NTOs
+         if (.not. DECinfo%do_lofex) call plot_CCS_NTOs(nexc,no,nv,nb,lsit)
 
       case(MODEL_RICC2)
          ! for trans. moments calculation we first calculate the right eigenvectors
@@ -434,10 +439,6 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call lsquit("ccsolver_job: unknown ccmodel for response solver",DECinfo%output)
       end select
 
-      if (DECinfo%full_molecular_cc) then
-         ! Calculate CCS NTOs
-         !call get_CCS_NTOs_wrapper(nb,no,nv,lsit)
-      end if
    end if
 
 

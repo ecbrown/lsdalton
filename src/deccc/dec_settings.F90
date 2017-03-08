@@ -1424,6 +1424,7 @@ contains
 
        ! no CCS start guess for CCS model
        if (DECinfo%ccmodel == MODEL_CCS) DECinfo%ccresp%ccs_start_guess = .false.
+       if (DECinfo%ccresp%P_EOM_MBPT2) DECinfo%ccresp%ccs_start_guess = .false.
 
     end if CCresponse
 
