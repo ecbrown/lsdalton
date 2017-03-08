@@ -1994,18 +1994,15 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        SELECT CASE(WORD)
        CASE('*NoOpenRSP')
           config%response%noOpenRSP = .TRUE. !Use LSDALTON own Response module
-          config%response%tasks%doDipole=.true.
        CASE('*DIPOLE')
           config%response%tasks%doDipole=.true.
        CASE('*DIPOLEMOMENTMATRIX')
           config%response%tasks%doDipoleMatrix=.true.
           config%response%tasks%doResponse=.true.
-          config%response%tasks%doDipole=.true.
        ! Kasper K
        CASE('*ALPHA')
            config%response%tasks%doALPHA=.true.
            config%response%tasks%doResponse=.true.
-           config%response%tasks%doDipole=.true.
            do
               READ(LUCMD,'(A40)') word
               if(word(1:1) == '!' .or. word(1:1) == '#') cycle
@@ -2034,7 +2031,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        CASE('*BETA')
            config%response%tasks%doBETA=.true.
            config%response%tasks%doResponse=.true.
-           config%response%tasks%doDipole=.true.
            do
               READ(LUCMD,'(A40)') word
               if(word(1:1) == '!' .or. word(1:1) == '#') cycle
@@ -2974,7 +2970,12 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
     !endif
   endif
   !number of "vectors" = number of operator pair to evaluate
-  !cfg_rsp_nvec = nops  
+  !cfg_rsp_nvec = nops
+
+  !Warning: 
+  !1st hyperpolarizability (BetaParalllel and BetaPerpendicular) requires
+  !info about dipole moments so we turn it on per default if Response is
+  !requested. 
   IF(config%response%tasks%doResponse)config%response%tasks%doDipole=.true.
   
 END SUBROUTINE config_rsp_input
