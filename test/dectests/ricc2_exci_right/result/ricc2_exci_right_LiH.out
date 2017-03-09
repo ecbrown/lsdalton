@@ -91,7 +91,7 @@
   
      Who compiled             | pablo
      Host                     | pablo-AU
-     System                   | Linux-3.13.0-37-generic
+     System                   | Linux-4.6.5-040605-generic
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
@@ -112,13 +112,13 @@
                               | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
                               | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
      Static linking           | OFF
-     Last Git revision        | 405939a5519db28e06dca69a6c24f12226442a80
+     Last Git revision        | 49a633b8c01a4891ad0ef42113caa7458b4979ed
      Git branch               | pablo/lofex
-     Configuration time       | 2016-07-12 16:35:38.257060
+     Configuration time       | 2017-03-09 17:06:07.737123
   
 
          Start simulation
-     Date and time (Linux)  : Tue Jul 12 16:38:54 2016
+     Date and time (Linux)  : Thu Mar  9 17:22:17 2017
      Host name              : pablo-AU                                
                       
     ---------------------------------------------------
@@ -155,6 +155,10 @@
     .RICC2
     .MEMORY
     1.0
+    .NAF
+    .NAFTHRESHOLD
+    0.01
+    .RICC2_MINAOBATCH
     *CCRESPONSE
     .NEXCIT
     3
@@ -258,6 +262,7 @@
     The Screening threshold used for Exchange              :  1.0000E-08
     The Screening threshold used for One-electron operators:  1.0000E-15
     The SCF Convergence Criteria is applied to the gradnorm in AO basis
+    WARNING: Setting number of CCS excitation energies to        3
 
     End of configuration!
 
@@ -321,8 +326,8 @@
      10     -7.7452048226   -0.00000000000   -1.00      0.00000    0.00    0.0000000    4.864E-09 ###
      11     -7.7452048226    0.00000000000   -1.00      0.00000    0.00    0.0000000    8.958E-11 ###
     SCF converged in     11 iterations
-    >>>  CPU Time used in SCF iterations is   0.15 seconds
-    >>> wall Time used in SCF iterations is   0.15 seconds
+    >>>  CPU Time used in SCF iterations is   0.12 seconds
+    >>> wall Time used in SCF iterations is   0.12 seconds
 
     Total no. of matmuls in SCF optimization:         69
 
@@ -456,8 +461,8 @@
       %LOC%   Min. sigma_2 and orb.number:    4.64   11
       %LOC%   Min. sigma_4 and orb.number:    5.71    4
 
-    >>>  CPU Time used in Orbital Localization is   0.79 seconds
-    >>> wall Time used in Orbital Localization is   0.79 seconds
+    >>>  CPU Time used in Orbital Localization is   0.77 seconds
+    >>> wall Time used in Orbital Localization is   0.77 seconds
       %LOC%
       %LOC% Localized orbitals written to lcm_orbitals.u
       %LOC%
@@ -479,6 +484,7 @@
     FULL: Number of virt. orbitals      :      9
     FULL: Local memory use type full    :  0.24E-05
     FULL: Distribute matrices           : F
+    FULL: Using frozen-core approx.     : F
 
     Memory set in input to be:    1.000     GB
 
@@ -492,6 +498,10 @@
               Full molecular driver               
  ================================================ 
 
+ RICC2: Get NAFs from MO integrals
+ RICC2: NAFs Threshold            :  0.10E-01
+ RICC2: Number of remaining NAFs  :        27
+ RICC2: Get NAFs wall-time (min.) =      0.00
 
 --------------------------
   Coupled-cluster energy  
@@ -514,18 +524,18 @@ Singles          =    T
  ### Starting CC iterations
  ### ----------------------
  ###  Iteration     Residual norm          CC energy
- ###      1         0.935486793E-02       -0.147469170E-01
- ###      2         0.257793404E-02       -0.148981943E-01
- ###      3         0.756066507E-03       -0.149729447E-01
- ###      4         0.174746225E-03       -0.149939562E-01
- ###      5         0.109863090E-04       -0.149964178E-01
- ###      6         0.980879033E-06       -0.149964469E-01
- ###      7         0.119214668E-06       -0.149964455E-01
- ###      8         0.236173515E-07       -0.149964451E-01
- ###      9         0.870010915E-08       -0.149964448E-01
- ###     10         0.127640841E-08       -0.149964445E-01
- ###     11         0.174808570E-09       -0.149964445E-01
- CCSOL: MAIN LOOP      :  2.12    s
+ ###      1         0.932854759E-02       -0.146444762E-01
+ ###      2         0.256866593E-02       -0.147947604E-01
+ ###      3         0.749747279E-03       -0.148689295E-01
+ ###      4         0.173668305E-03       -0.148895863E-01
+ ###      5         0.110975518E-04       -0.148920045E-01
+ ###      6         0.102169988E-05       -0.148920331E-01
+ ###      7         0.124919750E-06       -0.148920315E-01
+ ###      8         0.251369709E-07       -0.148920310E-01
+ ###      9         0.939687346E-08       -0.148920307E-01
+ ###     10         0.130334242E-08       -0.148920305E-01
+ ###     11         0.188661773E-09       -0.148920304E-01
+ CCSOL: MAIN LOOP      : 0.610    s
 
 
 -------------------------------
@@ -533,12 +543,68 @@ Singles          =    T
 -------------------------------
 
 Hooray! CC equation is solved!
-CCSOL: Total cpu time    =   1.05     s
-CCSOL: Total wall time   =   1.05     s
-Singles amplitudes norm  =  0.2246812E-01
-Total amplitudes norm    =  0.2246812E-01
-Corr. energy             =     -0.0149964445
+CCSOL: Total cpu time    =  0.612     s
+CCSOL: Total wall time   =  0.612     s
+Singles amplitudes norm  =  0.2234523E-01
+Total amplitudes norm    =  0.2234523E-01
+Corr. energy             =     -0.0148920304
 Number of CC iterations  =   11
+
+ Generate Starting guess from CCS model
+
+ JAC: Starting guess from orbital energies
+
+
+ JAC ********************************************************
+ JAC        Information for Jacobian eigenvalue solver       
+ JAC        ------------------------------------------       
+ JAC 
+ JAC Number of eigenvalues                 3
+ JAC Initial subspace dimension            3
+ JAC Maximum subspace dimension           18
+ JAC 
+ JAC Start guess for eigenvalues
+ JAC ---------------------------
+ JAC       1    0.3281840942    
+ JAC       2    0.3703391606    
+ JAC       3    0.3703391606    
+ JAC 
+ JAC ********************************************************
+ JAC
+ JAC Jacobian eigenvalue solver
+ JAC
+ JAC Which   Subspace     Eigenvalue           Residual       Conv?  
+ JAC     1       3        0.16340766         0.53201760E-01    F
+ JAC     2       4        0.20818479         0.38201270E-01    F
+ JAC     3       5        0.20818479         0.38201270E-01    F
+ JAC     1       6        0.14592534         0.17369636E-01    F
+ JAC     2       7        0.19496986         0.58161253E-02    F
+ JAC     3       8        0.19496986         0.58161253E-02    F
+ JAC     1       9        0.14571389         0.97036802E-03    F
+ JAC     2      10        0.19495353         0.11685007E-03    F
+ JAC     3      11        0.19495353         0.11685007E-03    F
+ JAC     1      12        0.14571273         0.36666777E-03    F
+ JAC     2      13        0.19495352         0.16672978E-14    T
+ JAC     3      13        0.19495352         0.95903982E-15    T
+ JAC     1      13        0.14571260         0.44676832E-04    T
+ JAC     2      13        0.19495352         0.17976053E-14    T
+ JAC     3      13        0.19495352         0.81894288E-15    T
+
+
+      ************************************************************
+      *               CCS      excitation energies               *
+      ************************************************************
+
+            Exci.    Hartree           eV            cm-1         
+              1      0.1457126       3.965044       31980.22    
+              2      0.1949535       5.304958       42787.35    
+              3      0.1949535       5.304958       42787.35    
+ Reading file: CCS_R1_001.restart                      
+ Reading file: CCS_R1_002.restart                      
+ Reading file: CCS_R1_003.restart                      
+ Reading file: CCS_R1_001.restart                      
+ Reading file: CCS_R1_002.restart                      
+ Reading file: CCS_R1_003.restart                      
 
 
  -------------------------------
@@ -548,23 +614,24 @@ Number of CC iterations  =   11
  Self-consistency threshold =  0.100E-03
  Solve for right eigenvectors
  Input excitation energies:
-      0.32818409
-      0.37033916
-      0.37033916
+      0.14571260
+      0.19495352
+      0.19495352
 
  ### Starting Davidson Macro-iterations
  ### ----------------------------------
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     3          1            1     0.191296E+00      0.17904284
- ###     3          2            3     0.116588E-02      0.17787695
- ###     3          3            2     0.453494E-04      0.17792230
- ### ---------------------------------------------------------------
- ###     2          1            1     0.175981E-05      0.17792054
- ### ---------------------------------------------------------------
- ###     1          1            2     0.154609E-02      0.13275909
- ###     1          2            3     0.584746E-04      0.13270062
+ ###     1          1            1     0.133187E-01      0.13239387
+ ###     2          1            1     0.183481E-01      0.17660541
+ ###     3          1            1     0.183481E-01      0.17660541
+ ###     1          2            3     0.400402E-03      0.13279427
+ ###     2          2            3     0.680353E-03      0.17728576
+ ###     3          2            3     0.680353E-03      0.17728576
+ ###     1          3            2     0.334940E-04      0.13276078
+ ###     2          3            2     0.473299E-04      0.17723843
+ ###     3          3            2     0.473299E-04      0.17723843
 
 
       ************************************************************
@@ -572,19 +639,19 @@ Number of CC iterations  =   11
       ************************************************************
 
             Exci.    Hartree           eV            cm-1         
-              1      0.1327006       3.610969       29124.42    
-              2      0.1779205       4.841467       39049.04    
-              3      0.1779223       4.841515       39049.43    
+              1      0.1327608       3.612607       29137.62    
+              2      0.1772384       4.822906       38899.34    
+              3      0.1772384       4.822906       38899.34    
 
 
 
- RICC2 correlation energy :    -0.1499644452E-01
+ RICC2 correlation energy :    -0.1489203044E-01
 
 
 
- *****************************************************************************
- *                      Full RI-CC2 calculation is done !                    *
- *****************************************************************************
+    ******************************************************************************
+    *                      Full RICC2    calculation is done !                   *
+    ******************************************************************************
 
 
 
@@ -595,8 +662,8 @@ Number of CC iterations  =   11
     ******************************************************************************
 
      E: Hartree-Fock energy                            :       -7.7452048226
-     E: Correlation energy                             :       -0.0149964445
-     E: Total RI-CC2 energy                            :       -7.7602012671
+     E: Correlation energy                             :       -0.0148920304
+     E: Total RI-CC2 energy                            :       -7.7600968530
 
 
 
@@ -609,13 +676,13 @@ Number of CC iterations  =   11
 
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :         4.87026     s
-    Total Wall time used in CC           :         4.86900     s
+    Total CPU  time used in CC           :         3.73200     s
+    Total Wall time used in CC           :         3.73400     s
     ------------------------------------------------------
 
 
     Hostname       : pablo-AU                                          
-    Job finished   : Date: 12/07/2016   Time: 16:38:59
+    Job finished   : Date: 09/03/2017   Time: 17:22:22
 
 
 
@@ -643,9 +710,9 @@ Number of CC iterations  =   11
       Max allocated memory, ARRAY                          4.848 kB
       Max allocated memory, ODBATCH                        2.640 kB
       Max allocated memory, LSAOTENSOR                     2.432 kB
-      Max allocated memory, SLSAOTENSOR                    4.784 kB
+      Max allocated memory, SLSAOTENSOR                    3.680 kB
       Max allocated memory, ATOMTYPEITEM                 229.584 kB
-      Max allocated memory, ATOMITEM                       1.536 kB
+      Max allocated memory, ATOMITEM                       1.584 kB
       Max allocated memory, LSMATRIX                      11.536 kB
       Max allocated memory, OverlapT                      54.528 kB
       Max allocated memory, linkshell                      0.252 kB
@@ -659,9 +726,9 @@ Number of CC iterations  =   11
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   5.94 seconds
-    >>> wall Time used in LSDALTON is   5.94 seconds
+    >>>  CPU Time used in LSDALTON is   4.75 seconds
+    >>> wall Time used in LSDALTON is   4.75 seconds
 
     End simulation
-     Date and time (Linux)  : Tue Jul 12 16:38:59 2016
+     Date and time (Linux)  : Thu Mar  9 17:22:22 2017
      Host name              : pablo-AU                                
