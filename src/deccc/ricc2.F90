@@ -2942,7 +2942,6 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
       ! -------------------------------
       wint = 0.0_realk
       batch_beta: do ibat=1,nbat  
-         print *, "test", irbat, ibat
          bdim = batchdim(ibat)                  ! Dimension of beta batch
          bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
          bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
