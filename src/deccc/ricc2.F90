@@ -3362,6 +3362,16 @@ subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo,r
       nx_naf = nx
    end if
 
+   nm = no+nv
+   call mem_alloc(Bov,nx_naf,no,nv,"RICC2 int Bov")
+   Bov = 0.0_realk
+   if (do_boo) then
+      call mem_alloc(Bop,nx_naf,no,nm,"RICC2 int Bop")
+      Bop = 0.0_realk
+   else
+      call mem_alloc(Bvo,nx_naf,nv,no,"RICC2 int Bvo")
+      Bvo = 0.0_realk
+   end if
 
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
@@ -3370,24 +3380,13 @@ subroutine get_ricc2_integrals(nx,nb,no,nv,co,yo,cv,xv,Bvo,Bov,lsit,nx_naf,Boo,r
       & intspec,lsit,failed)
    if (failed) call lsquit("get_ricc2_integrals: Not enough memory",output)
 
-   nm = no+nv
    call mem_alloc(w1,w1size,"RICC2 int w1")
    call mem_alloc(w2,w2size,"RICC2 int w2")
    call mem_alloc(w3,nx*real_max_dim*no,"RICC2 int w3")
-   call mem_alloc(Bov,nx_naf,no,nv,"RICC2 int Bov")
-   Bov = 0.0_realk
-   if (do_boo) then
-      call mem_alloc(xtrans,real_max_dim*nm,"RICC2 int xtrans")
-      call mem_alloc(Bop,nx_naf,no,nm,"RICC2 int Bop")
-      Bop = 0.0_realk
-   else
-      call mem_alloc(Bvo,nx_naf,nv,no,"RICC2 int Bvo")
-      Bvo = 0.0_realk
-   end if
+   if (do_boo) call mem_alloc(xtrans,real_max_dim*nm,"RICC2 int xtrans")
 
    call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
-   
 
    ! Batch over basis set index beta
    ! -------------------------------
@@ -3827,6 +3826,17 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
       nx_naf = nx
    end if
 
+   nm = no+nv
+   call mem_alloc(Bbar1,nx_naf,nv,no,"RICC2 right int Bbar1")
+   Bbar1 = 0.0_realk
+   if (do_boo) then
+      call mem_alloc(Bop,nx_naf,no,nm,"RICC2 right int Bop")
+      Bop = 0.0_realk
+   else
+      call mem_alloc(Bbar2,nx_naf,nv,no,"RICC2 right int Bbar2")
+      Bbar2 = 0.0_realk
+   end if
+
 
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
@@ -3835,21 +3845,10 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
       & intspec,lsit,failed)
    if (failed) call lsquit("get_b1_ricc2_integrals_right: Not enough memory",output)
 
-   nm = no+nv
    call mem_alloc(w1,w1size,"RICC2 right int w1")
    call mem_alloc(w2,w2size,"RICC2 right int w2")
    call mem_alloc(w3,nx*real_max_dim*no,"RICC2 right int w3")
-
-   call mem_alloc(Bbar1,nx_naf,nv,no,"RICC2 right int Bbar1")
-   Bbar1 = 0.0_realk
-   if (do_boo) then
-      call mem_alloc(xtrans,real_max_dim*nm,"RICC2 right int xtrans")
-      call mem_alloc(Bop,nx_naf,no,nm,"RICC2 right int Bop")
-      Bop = 0.0_realk
-   else
-      call mem_alloc(Bbar2,nx_naf,nv,no,"RICC2 right int Bbar2")
-      Bbar2 = 0.0_realk
-   end if
+   if (do_boo) call mem_alloc(xtrans,real_max_dim*nm,"RICC2 right int xtrans")
 
    call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
@@ -4020,6 +4019,10 @@ subroutine get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsi
       nx_naf = nx
    end if
 
+   call mem_alloc(Bbar1,nx_naf,no,nv,"RICC2 left int Bbar1")
+   call mem_alloc(Bbar2,nx_naf,no,nv,"RICC2 left int Bbar2")
+   Bbar1 = 0.0_realk
+   Bbar2 = 0.0_realk
 
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
@@ -4032,16 +4035,11 @@ subroutine get_b1_ricc2_integrals_left(nx,nb,no,nv,Bbar1,xbo,cv,Bbar2,co,ybv,lsi
    call mem_alloc(w2,w2size,"RICC2 left int w2")
    call mem_alloc(w3,nx*real_max_dim*no,"RICC2 left int w3")
 
-   call mem_alloc(Bbar1,nx_naf,no,nv,"RICC2 left int Bbar1")
-   call mem_alloc(Bbar2,nx_naf,no,nv,"RICC2 left int Bbar2")
    call mem_alloc(yv_bat,real_max_dim*nv,"RICC2 left int yv_bat")
-   Bbar1 = 0.0_realk
-   Bbar2 = 0.0_realk
 
    call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
    
-
    ! Batch over basis set index beta
    ! -------------------------------
    batch_beta: do ibat=1,nbat  
@@ -5686,7 +5684,6 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED,brdi
       w2size = nx*bdim*no ! working array 2
       imem = w1size + w2size
       imem = imem + nx*bdim*no ! working array 3
-      imem = imem + nx*no*nm + nx*no*nv ! Bop and Bov integrals
       imem = imem + bdim*nm ! xtrans
    case(3)
       ! generation of doubles routine (most expensive loops) 
@@ -5702,13 +5699,12 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED,brdi
       imem = w1size + w2size
       imem = imem + bdim*nv*no*nv ! working array 3
    case(5)
-      ! Integral routine for right transformation
+      ! Integral routine for linear transformations
       w1size = max(nx*bdim*nb, nx*bdim*no, nx*no*nv) ! working array 1
       w2size = nx*bdim*no ! working array 2
       imem = w1size + w2size
       imem = imem + nx*bdim*no ! working array 3
-      imem = imem + nx*no*nv + nx*no*nv ! Bbar1 and Bbar2 integrals
-      imem = imem + bdim*nv ! xv_bat 
+      imem = imem + bdim*nv ! xtrans 
    case(6)
       ! generation of doubles from ricc2_normalize_excitation_vectors
       ! also used in get_ricc2_xi_density_matrix (occupied loop)
