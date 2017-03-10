@@ -930,35 +930,50 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    write(funit,*)
    write(funit,*)
    write(funit,*)
-   write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
-   write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
-   write(funit,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
-   write(funit,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
-   write(funit,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
-   write(funit,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
-   write(funit,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
-   write(funit,*)"                 \________|\______/ \__|      \________|\__/  \__|"
+   if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+      write(funit,*) "                                  /\                                  "
+      write(funit,*) "               _____ _   _   __   \/   __   ______ _      ______      "
+      write(funit,*) "              / ____| \ | |  \_\_\/\/_/_/  |  ____| |    |  ____|     "
+      write(funit,*) "             | (___ |  \| |    _\_\/_/_    | |__  | |    | |__  __  __"
+      write(funit,*) "              \___ \| . ` |   __/_/\_\__   |  __| | |    |  __| \ \/ /"
+      write(funit,*) "              ____) | |\  |  /_/ /\/\ \_\  | |    | |____| |____ >  < "
+      write(funit,*) "             |_____/|_| \_|       /\       |_|    |______|______/_/\_\"
+      write(funit,*) "                                  \/                                  "
+   else 
+      write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
+      write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
+      write(funit,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
+      write(funit,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
+      write(funit,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
+      write(funit,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
+      write(funit,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
+      write(funit,*)"                 \________|\______/ \__|      \________|\__/  \__|"
+   end if
    write(funit,*)
    write(funit,*)
    write(funit,*)
-   write(funit,'(6x,a)')   '******************************************************************************'
+   write(funit,'(6x,a)')   '*******************************************************************************'
 
    if (DECinfo%lofex%nto_cc2) then
-      write(funit,'(6x,a)')   '*                    RICC2 full excitation energies                          *'
+      write(funit,'(6x,a)')   '*                    RICC2 full excitation energies                           *'
    elseif (nto_ccs) then
-      write(funit,'(6x,a)')   '*                           CCS excitation energies                          *'
+      write(funit,'(6x,a)')   '*                           CCS excitation energies                           *'
    else
-      write(funit,'(6x,a)')   '*                           TDHF excitation energies                         *'
+      write(funit,'(6x,a)')   '*                           TDHF excitation energies                          *'
    end if
-   write(funit,'(6x,a)')   '******************************************************************************'
+   write(funit,'(6x,a)')   '*******************************************************************************'
    write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
    do i=1,lofex_data%nexc
       exc = lofex_data%exc_hf(i)
       write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
    end do
-   write(funit,'(//6x,a)') '******************************************************************************'
-   write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
-   write(funit,'(6x,a)') '******************************************************************************'
+   write(funit,'(//6x,a)') '*******************************************************************************'
+   if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+      write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'SNOFLEx excitation energies','*'
+   else
+      write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx   excitation energies','*'
+   end if
+   write(funit,'(6x,a)') '*******************************************************************************'
    if (DECinfo%ccresp%spectrum) then 
       write(funit,'(/,6x,a)') '      Exci.    Hartree           eV       Overlap w. guess   Osc. Strength   '
    else

@@ -1492,9 +1492,13 @@ contains
        if (DECinfo%lofex%nto_cc2) then
           write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
           DECinfo%lofex%list = 7
+          ! use force spectrum for snoflex
+          if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
        end if
        if (DECinfo%lofex%nto_CISDp) then
           DECinfo%lofex%list = 8
+          ! use force spectrum for snoflex
+          if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
        end if
 
        if (DECinfo%lofex%nto_thr<-10.0_realk) then

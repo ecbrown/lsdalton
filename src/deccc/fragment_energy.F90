@@ -4938,6 +4938,10 @@ end subroutine AddF12CcouplingCorrection
         ! check convergence
         ! -----------------
         lofex_data%conv(iexc)=.false.
+
+        ! Always converged after one-shot calculation with SNOFLEx
+        if(DECinfo%lofex%nto_CISDp) lofex_data%conv(iexc)= .true.
+        if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
         call time_start_phase(PHASE_WORK,twall=tw2)
         dtw = tw2 - tw1
         tw1 = tw2
@@ -4947,8 +4951,11 @@ end subroutine AddF12CcouplingCorrection
            ! with small oscillator strength. It is only compatible with 
            ! the root tracking option, not the projection out.
            if (abs(old_str-lofex_data%osc_str(iexc))< DECinfo%lofex%thres) then
-              write(output,'(/x,a,i4)')   "LOFEX: oscillator strength converged in iter:",lofit
               lofex_data%conv(iexc)= .true.
+           end if
+
+           if(lofex_data%conv(iexc)) then 
+              write(output,'(/x,a,i4)')   "LOFEX: oscillator strength converged in iter:",lofit
            else
               write(output,'(/x,a,i4)')   "LOFEX: oscillator strength NOT converged yet:",lofit
            end if
@@ -4966,12 +4973,6 @@ end subroutine AddF12CcouplingCorrection
            if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
               lofex_data%conv(iexc)= .true.
            end if
-
-           ! Always converged after one-shot calculation with SNOFLEx
-           if(DECinfo%lofex%nto_CISDp) lofex_data%conv(iexc)= .true.
-
-           ! Enforce convergence for CC2-NTOs (test calculation)
-           if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
 
            if(lofex_data%conv(iexc)) then 
               write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit
