@@ -2976,8 +2976,14 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
     !endif
   endif
   !number of "vectors" = number of operator pair to evaluate
-  !cfg_rsp_nvec = nops  
+  !cfg_rsp_nvec = nops
 
+  !Warning: 
+  !1st hyperpolarizability (BetaParalllel and BetaPerpendicular) requires
+  !info about dipole moments so we turn it on per default if Response is
+  !requested. 
+  IF(config%response%tasks%doResponse)config%response%tasks%doDipole=.true.
+  
 END SUBROUTINE config_rsp_input
 
 SUBROUTINE READ_WAVE_DFTINPUT(LUPRI,LUCMD,DALTON,WORD)

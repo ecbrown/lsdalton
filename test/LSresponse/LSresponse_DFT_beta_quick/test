@@ -19,6 +19,12 @@ f.add(from_string = 'FIRST HYPERPOLARIZABILITY TENSOR RESULTS',
       ignore_below = 1.0e-8,
       rel_tolerance = 1.0e-8)
 
+f.add(string = 'BetaPerpendicular',
+      rel_tolerance = 1.0e-5)
+f.add(string = 'BetaParallel',
+      rel_tolerance = 1.0e-5)
+
+
 f.add(string = 'Allocated memory (TOTAL)')
 
 test.run(['LSresponse_DFT_beta_quick.dal'], ['HeH2.mol'], {'out': f})
