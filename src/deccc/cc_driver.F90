@@ -365,7 +365,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call mem_dealloc(x1f)
          call mem_dealloc(exc)
          ! Calculate CCS NTOs
-         call plot_CCS_NTOs(nexc,no,nv,nb,lsit)
+         if (DECinfo%ccresp%plot_ntos) call plot_CCS_NTOs(nexc,no,nv,nb,lsit)
       end if
 
       ! MODIFY FOR NEW MODEL
@@ -395,7 +395,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
             call mem_dealloc(exc)
          end if
          ! Calculate CCS NTOs
-         if (.not. DECinfo%do_lofex) call plot_CCS_NTOs(nexc,no,nv,nb,lsit)
+         if (.not. DECinfo%do_lofex .and. DECInfo%ccresp%plot_ntos) call plot_CCS_NTOs(nexc,no,nv,nb,lsit)
 
       case(MODEL_RICC2)
          ! for trans. moments calculation we first calculate the right eigenvectors

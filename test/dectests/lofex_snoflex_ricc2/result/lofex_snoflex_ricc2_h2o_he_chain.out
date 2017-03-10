@@ -1,3 +1,4 @@
+     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -88,41 +89,37 @@
      for further information.
   
   
-     Who compiled             | kasperk
-     Host                     | fe2
-     System                   | Linux-2.6.32-504.16.2.el6.x86_64
+     Who compiled             | pablo
+     Host                     | pablo-AU
+     System                   | Linux-4.6.5-040605-generic
      CMake generator          | Unix Makefiles
      Processor                | x86_64
-     64-bit integers          | ON
+     64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
-                              | ifort
-     Fortran compiler version | ifort (IFORT) 14.0.2 20140120
-     C compiler               | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
-                              | icc
-     C compiler version       | icc (ICC) 14.0.2 20140120
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
      C++ compiler             | /usr/bin/g++
-     C++ compiler version     | g++ (GCC) 4.4.7 20120313 (Red Hat 4.4.7-11)
-     BLAS                     | -Wl,--start-group;/com/intel/composer_xe_2013_sp1.
-                              | 2.144/mkl/lib/intel64/libmkl_intel_ilp64.so;/com/i
-                              | ntel/composer_xe_2013_sp1.2.144/mkl/lib/intel64/li
-                              | bmkl_intel_thread.so;/com/intel/composer_xe_2013_s
-                              | p1.2.144/mkl/lib/intel64/libmkl_core.so;/usr/lib64
-                              | /libpthread.so;/usr/lib64/libm.so;-openmp;-Wl,--en
-                              | d-group
-     LAPACK                   | -Wl,--start-group;/com/intel/composer_xe_2013_sp1.
-                              | 2.144/mkl/lib/intel64/libmkl_lapack95_ilp64.a;/com
-                              | /intel/composer_xe_2013_sp1.2.144/mkl/lib/intel64/
-                              | libmkl_intel_ilp64.so;-openmp;-Wl,--end-group
+     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                              | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                              | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                              | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                              | ib/x86_64-linux-gnu/libm.so
+     LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                              | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
      Static linking           | OFF
-     Last Git revision        | 66c7840da7bc9b9fb9035110e6b59570c2eab092
+     Last Git revision        | 49a633b8c01a4891ad0ef42113caa7458b4979ed
      Git branch               | pablo/lofex
-     Configuration time       | 2017-01-30 09:08:34.915226
+     Configuration time       | 2017-03-10 11:46:07.766919
   
 
          Start simulation
-     Date and time (Linux)  : Mon Jan 30 10:08:08 2017
-     Host name              : fe2                                     
+     Date and time (Linux)  : Fri Mar 10 11:46:34 2017
+     Host name              : pablo-AU                                
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -170,10 +167,8 @@
     1.0e-5
     .NEXCIT
     1
-    .MACRO_MAXIT
-    200
+    .NO_PLOT_NTOS
     *LOFEX
-    .TRACK_ROOTS
     .NTO_CIS(Dp)
     .NTO_THR
     -1.0
@@ -228,27 +223,27 @@
                       
     Configuration:
     ==============
-    This is an OpenMP calculation using  16 threads.
+    This is a Single core calculation. (no OpenMP)
     This is a serial calculation (no MPI)
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
- 
+
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
- 
+
     Maximum size of subspace in ARH linear equations:       2
- 
+
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
- 
+
     Maximum size of Fock/density queue in averaging:   10
  
     Due to the tightend SCF convergence threshold we also tighten the integral Threshold
     with a factor:      0.100000
- 
+
     Dynamic convergence threshold for gradient:   0.42E-05
      
     We perform the calculation in the Grand Canonical basis
@@ -265,10 +260,9 @@
     The Screening threshold used for Exchange              :  1.0000E-09
     The Screening threshold used for One-electron operators:  1.0000E-16
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
- 
+
     End of configuration!
- 
- Using 64-bit integers!
+
  
     Matrix type: mtype_dense
  
@@ -282,7 +276,7 @@
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
- 
+
     Level 1 atomic calculation on 3-21G Charge   2
     ================================================
   
@@ -292,7 +286,7 @@
       1     -2.7351099045    0.00000000000    0.00      0.00000    0.00    1.683E+00 ###
       2     -2.8352629695   -0.10015306504    0.00      0.00000    0.00    1.096E-01 ###
       3     -2.8356798733   -0.00041690379   -1.00      0.00000    0.00    9.905E-05 ###
- 
+
     Level 1 atomic calculation on 3-21G Charge   8
     ================================================
   
@@ -304,7 +298,7 @@
       3    -73.8637832343   -0.48103998935   -1.00      0.00000    0.00    1.913E-01 ###
       4    -73.8653859895   -0.00160275526   -1.00      0.00000    0.00    3.255E-02 ###
       5    -73.8654283554   -0.00004236591   -1.00      0.00000    0.00    7.330E-04 ###
- 
+
     Level 1 atomic calculation on 3-21G Charge   1
     ================================================
   
@@ -316,9 +310,9 @@
       3     -0.3429945468   -0.00002992637   -1.00      0.00000    0.00    3.649E-05 ###
  
     Matrix type: mtype_dense
- 
+
     First density: Atoms in molecule guess
- 
+
     Iteration 0 energy:      -86.874821636297
  
     Preparing to do S^1/2 decomposition...
@@ -329,70 +323,70 @@
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
       1    -86.8744722497    0.00000000000    0.00      0.00000    0.00    3.544E-01 ###
-      2    -86.9164921714   -0.04201992172    0.00      0.00000    0.00    1.924E-01 ###
-      3    -86.9268207149   -0.01032854350    0.00      0.00000    0.00    2.876E-02 ###
-      4    -86.9272187391   -0.00039802423    0.00      0.00000    0.00    2.617E-03 ###
-      5    -86.9272238306   -0.00000509148    0.00      0.00000    0.00    1.227E-04 ###
-      6    -86.9272238380   -0.00000000743    0.00      0.00000    0.00    1.705E-05 ###
-      7    -86.9272238383   -0.00000000024    0.00      0.00000    0.00    3.410E-06 ###
+      2    -86.9164921714   -0.04201992172    0.00      0.00000   -0.00    1.924E-01 ###
+      3    -86.9268207149   -0.01032854350    0.00      0.00000   -0.00    2.876E-02 ###
+      4    -86.9272187391   -0.00039802423    0.00      0.00000   -0.00    2.617E-03 ###
+      5    -86.9272238306   -0.00000509148    0.00      0.00000   -0.00    1.227E-04 ###
+      6    -86.9272238380   -0.00000000743    0.00      0.00000   -0.00    1.705E-05 ###
+      7    -86.9272238383   -0.00000000024    0.00      0.00000   -0.00    3.410E-06 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.75 seconds
-    >>> wall Time used in SCF iterations is   0.06 seconds
- 
+    >>>  CPU Time used in SCF iterations is   0.28 seconds
+    >>> wall Time used in SCF iterations is   0.28 seconds
+
     Total no. of matmuls in SCF optimization:        555
- 
+
     Number of occupied orbitals:       9
     Number of virtual orbitals:       12
- 
+
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
- 
- 
+
+
     Calculation of HOMO-LUMO gap
     ============================
- 
+
     Calculation of occupied orbital energies converged in     6 iterations!
- 
+
     Calculation of virtual orbital energies converged in     5 iterations!
- 
+
      E(LUMO):                         0.255932 au
     -E(HOMO):                        -0.532601 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.788533 au
- 
- 
+
+
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.04201992172    0.0000    0.0000    0.0000000
-      3   -0.01032854350    0.0000    0.0000    0.0000000
-      4   -0.00039802423    0.0000    0.0000    0.0000000
-      5   -0.00000509148    0.0000    0.0000    0.0000000
-      6   -0.00000000743    0.0000    0.0000    0.0000000
-      7   -0.00000000024    0.0000    0.0000    0.0000000
- 
+      2   -0.04201992172    0.0000   -0.0000    0.0000000
+      3   -0.01032854350    0.0000   -0.0000    0.0000000
+      4   -0.00039802423    0.0000   -0.0000    0.0000000
+      5   -0.00000509148    0.0000   -0.0000    0.0000000
+      6   -0.00000000743    0.0000   -0.0000    0.0000000
+      7   -0.00000000024    0.0000   -0.0000    0.0000000
+
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -86.87447224968104819709      0.354415469909662D+00
-        2           -86.91649217139672600752      0.192357308418538D+00
-        3           -86.92682071489275585918      0.287607627121044D-01
-        4           -86.92721873912162777742      0.261722560353478D-02
-        5           -86.92722383060635138463      0.122744587883044D-03
-        6           -86.92722383803138086478      0.170463884683721D-04
-        7           -86.92722383827043586280      0.341010801862276D-05
- 
+        1           -86.87447224968110504051      0.354415469909663D+00
+        2           -86.91649217139672600752      0.192357308418558D+00
+        3           -86.92682071489275585918      0.287607627121020D-01
+        4           -86.92721873912162777742      0.261722560353705D-02
+        5           -86.92722383060635138463      0.122744587878239D-03
+        6           -86.92722383803140928649      0.170463884604111D-04
+        7           -86.92722383827046428451      0.341010801695338D-05
+
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
- 
- 
+
+
           Final HF energy:                       -86.927223838270
           Nuclear repulsion:                      20.739517236634
           Electronic energy:                    -107.666741074904
- 
- 
+
+
 
     -- Full molecular info --
 
@@ -405,42 +399,43 @@
     FULL: Number of core orbitals       :      1
     FULL: Number of valence orbitals    :      8
     FULL: Number of occ. orbitals       :      9
-    FULL: Number of occ. alpha orbitals :      0
-    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of occ. alpha orbitals : ******
+    FULL: Number of occ. beta  orbitals :  32767
     FULL: Number of virt. orbitals      :     12
     FULL: Local memory use type full    :  0.82E-05
-    FULL: Distribute matrices           :  F
-    FULL: Using frozen-core approx.     :  T
- 
+    FULL: Distribute matrices           : F
+    FULL: Using frozen-core approx.     : T
+
  Allocate space for molecule%Co on Master use_bg= F
  Allocate space for molecule%Cv on Master use_bg= F
- CC excit: No starting guess from file
  get_available_memory: System identified to be LINUX!
- Available Memory (GB) =       6.0576    
-    Memory found by system call to be:    6.058     GB
- 
- 
+ Available Memory (GB) =       9.5843    
+    Memory found by system call to be:    9.584     GB
+
+
     =============================================================================
          -- Full molecular Coupled-Cluster calculation -- 
     =============================================================================
- 
+
     Using canonical orbitals as requested in input!
- 
- 
+
+
 
  ================================================ 
               Full molecular driver               
  ================================================ 
 
 
+ JAC: Starting guess from orbital energies
+
 
  JAC ********************************************************
  JAC        Information for Jacobian eigenvalue solver       
  JAC        ------------------------------------------       
  JAC 
- JAC Number of eigenvalues                           1
- JAC Initial subspace dimension                      1
- JAC Maximum subspace dimension                     96
+ JAC Number of eigenvalues                 1
+ JAC Initial subspace dimension            1
+ JAC Maximum subspace dimension           96
  JAC 
  JAC Start guess for eigenvalues
  JAC ---------------------------
@@ -464,55 +459,56 @@
 
             Exci.    Hartree           eV            cm-1         
               1      0.3405740       9.267496       74747.36    
- 
- 
- 
- 
- 
- 
+
+
+
+
+
+
     ******************************************************************************
     *                      Full CCS      calculation is done !                   *
     ******************************************************************************
- 
- 
- 
- 
- 
+
+
+
+
+
     ******************************************************************************
     *                             CC ENERGY SUMMARY                              *
     ******************************************************************************
- 
+
      E: Hartree-Fock energy                            :      -86.9272238383
      E: Correlation energy                             :        0.0000000000
      E: Total CCS energy                               :      -86.9272238383
- 
- 
- 
+
+
+
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
- 
+
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :        0.352946     s
-    Total Wall time used in CC           :        0.270000E-01 s
+    Total CPU  time used in CC           :        0.140000     s
+    Total Wall time used in CC           :        0.141000     s
     ------------------------------------------------------
 
- 
-    Job finished   : Date: 30/01/2017   Time: 10:08:08
- 
- 
+
+    Hostname       : pablo-AU                                          
+    Job finished   : Date: 10/03/2017   Time: 11:46:35
+
+
 
     =============================================================================
                               -- end of CC program --
     =============================================================================
 
- 
- 
- 
+
+
+
 
     -- Full molecular info --
 
@@ -525,60 +521,109 @@
     FULL: Number of core orbitals       :      1
     FULL: Number of valence orbitals    :      8
     FULL: Number of occ. orbitals       :      9
-    FULL: Number of occ. alpha orbitals :      0
+    FULL: Number of occ. alpha orbitals :      1
     FULL: Number of occ. beta  orbitals :      0
     FULL: Number of virt. orbitals      :     12
     FULL: Local memory use type full    :  0.82E-05
-    FULL: Distribute matrices           :  F
-    FULL: Using frozen-core approx.     :  T
- 
+    FULL: Distribute matrices           : F
+    FULL: Using frozen-core approx.     : T
+
  ==================================================================
    LOFEX: Starting MACRO-ITERATION   1 for state   1
  ==================================================================
  Calculating CIS(D)-NTO        1 from scratch...
- LOFEX NTO generation: #orbitals         8
- CCS eival:        1       1        0.99999481        0.00000519
- CCS eival:        1       2        0.00000519        0.00000000
- CCS eival:        1       3        0.00000000       -0.00000000
- CCS eival:        1       4        0.00000000       -0.00000000
- CCS eival:        1       5        0.00000000       -0.00000000
- CCS eival:        1       6        0.00000000       -0.00000000
- CCS eival:        1       7       -0.00000000       -0.00000000
- CCS eival:        1       8       -0.00000000       -0.00000000
- oval                     1  0.995109451148826     
- oval                     2  3.392797721948639E-003
- oval                     3  1.035356644282517E-003
- oval                     4  4.614632820267141E-004
- oval                     5  9.102712608627149E-007
- oval                     6  1.894819273133673E-008
- oval                     7  1.652793665596767E-009
- oval                     8  3.306690095725073E-010
- SUM oval   1.00000000000000     
- vval                     1  0.989077861580525     
- vval                     2  6.894174257138263E-003
- vval                     3  1.649606481721613E-003
- vval                     4  1.120434894583734E-003
- vval                     5  6.013028434015554E-004
- vval                     6  3.592750858504089E-004
- vval                     7  1.945674266648186E-004
- vval                     8  9.742278324420402E-005
- vval                     9  5.327599907788575E-006
- vval                    10  2.398435227041342E-008
- vval                    11  1.951520340941252E-009
- vval                    12  1.111090524829977E-009
- SUM vval   1.00000000000000     
- LOFEX: CIS(Dp)-NTO wall-time (min.) =      0.00
- LOFEX read file: lofex_cisd_nto.001                      
- LOFEX: CIS(Dp) NTOs succesfully read from file
+ Reading file: CCS_R1_001.restart                      
+ Total number of AOs / CCS atomic extent      21      13
+      %LOC%  
+      %LOC% *******  LOCALIZE     0 CORE ORBITALS ******
+      %LOC%  
+      %LOC% Too few orbitals to localize...
+      %LOC%  
+      %LOC% *******  LOCALIZE     0 VALENCE ORBITALS ******
+      %LOC%  
+      %LOC% Too few orbitals to localize...
+      %LOC%  
+      %LOC% *******  LOCALIZE     7 VIRTUAL ORBITALS ******
+      %LOC%  
+      %LOC%   1 sigma_2 =  4.55 mu =  0.0E+00 grd =  4.2E+02 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  3.13 mu = -1.0E+04 grd =  2.5E+02 it =  6 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  2.14 mu = -1.3E+03 grd =  7.9E+01 it =  8 TR =  0.50 step = 1.50
+      %LOC%   4 sigma_2 =  1.73 mu =  0.0E+00 grd =  2.2E+01 it =  7 TR =  0.50 step = 0.98
+      %LOC%   5 sigma_2 =  1.73 mu =  0.0E+00 grd =  5.7E+00 it =  6 TR =  0.50 step = 0.42
+      %LOC%   6 sigma_2 =  1.38 mu = -5.5E+01 grd =  1.6E+00 it =  8 TR =  0.50 step = 2.29
+      %LOC%   7 sigma_2 =  1.32 mu =  0.0E+00 grd =  6.4E-02 it =  6 TR =  0.50 step = 0.47
+      %LOC%   8 sigma_2 =  1.32 mu =  0.0E+00 grd =  8.8E-05 it =  6 TR =  0.50 step = 0.02
+      %LOC% 
+      %LOC%  ********* Orbital localization converged ************
+      %LOC%  *                                                   *
+      %LOC%  * The gradient norm for the orbital localization    *
+      %LOC%  * function is below the threshold, and we exit      *
+      %LOC%  * the localization procedure.                       *
+      %LOC%  *                                                   *
+      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *****************************************************
+      %LOC% 
+
+      %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
+      %LOC%   Max. sigma_2 and orb.number:    1.32    4
+      %LOC%   Max. sigma_4 and orb.number:    1.66    4
+      %LOC%   Min. sigma_2 and orb.number:    1.06    5
+      %LOC%   Min. sigma_4 and orb.number:    1.32    5
+
+    >>>  CPU Time used in Orbital Localization is   0.28 seconds
+    >>> wall Time used in Orbital Localization is   0.28 seconds
+ RED. DIMENSIONS OCC CCS/TOT       1      4
+ RED. DIMENSIONS VIR CCS/TOT       1      6
+ LOFEX NTO generation: occ/vir          4         6
+ CCS eival:        1       1        0.99999481
+ CCS eival:        1       2        0.00000519
+ CCS eival:        1       3        0.00000000
+ CCS eival:        1       4        0.00000000
+ CCS eival:        1       5        0.00000000
+ CCS eival:        1       6       -0.00000000
+ CCS eival:        1       7       -0.00000000
+ CCS eival:        1       8       -0.00000000
+ LOFEX: CIS(Dp)-NTO init (min.) =        0.00467
+ LOFEX: CIS(Dp)-NTO integrals (min.) =        0.00048
+ LOFEX: CIS(Dp)-NTO occocc (min.) =        0.00000
+ LOFEX: CIS(Dp)-NTO virvir (min.) =        0.00000
+
+ Occupied NTO eigenvalues for state      1
+ ******************************************************
+ OccNTO       1    0.9925870424    
+ OccNTO       2    0.4136335678E-02
+ OccNTO       3    0.2871046819E-02
+ OccNTO       4    0.4052220793E-03
+ OccNTO       5    0.3530251300E-06
+ OccNTO       6    0.7881521796E-11
+ OccNTO       7    0.5475933168E-15
+ OccNTO       8   -0.9656675193E-17
+
+ Virtual NTO eigenvalues for state      1
+ ******************************************************
+ VirNTO       1    0.9905331442    
+ VirNTO       2    0.5443966776E-02
+ VirNTO       3    0.1650957141E-02
+ VirNTO       4    0.1126082599E-02
+ VirNTO       5    0.6132720222E-03
+ VirNTO       6    0.3509818122E-03
+ VirNTO       7    0.1879259101E-03
+ VirNTO       8    0.9350850408E-04
+ VirNTO       9    0.1610124531E-06
+ VirNTO      10    0.1174372705E-10
+ VirNTO      11    0.2292676913E-14
+ VirNTO      12    0.1406811374E-18
+
+ LOFEX: CIS(Dp)-NTO total (min.) =        0.00515
  get_available_memory: System identified to be LINUX!
- Available Memory (GB) =       6.0545    
-    Memory found by system call to be:    6.055     GB
- 
- 
+ Available Memory (GB) =       9.5848    
+    Memory found by system call to be:    9.585     GB
+
+
     =============================================================================
          -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
- 
+
 
      ================================================ 
                       DEC-CC driver                   
@@ -613,7 +658,7 @@
     This wave function model can be changed using the .FRAGREDMODEL keyword
     .FRAGREDMODEL
     .RICC2   
- 
+
 
     --------------------------
       Coupled-cluster input   
@@ -628,44 +673,21 @@
     Precond. B                   =            TRUE
     Debug mode                   =           FALSE
     CC Solver distributes Memory =           FALSE
-    Memory Usage Allowed(GB)     =            6.05
+    Memory Usage Allowed(GB)     =            9.58
     Backup Time Interval(s)      =          300.00
     Use F12 correction           =           FALSE
      
- 
- 
+
+
  ORBITAL EXTENT INFORMATION
  **************************
- 
+
  Maximum occ orbital extent (#AOs) =     13   -- Orbital index     3
  Maximum virt orbital extent (#AOs) =     13   -- Orbital index     2
- Average occ orbital extent (#AOs) =       6.1111
+ Average occ orbital extent (#AOs) =       5.3333
  Average virt orbital extent (#AOs) =       7.2500
- 
- 
- 
- LOFEX: Using following ordered list for state:       1
- THELIST         1    0.99511             1
- THELIST         1    0.98908             2
- THELIST         1    0.68942E-02         3
- THELIST         1    0.33928E-02         4
- THELIST         1    0.16496E-02         5
- THELIST         1    0.11204E-02         6
- THELIST         1    0.10354E-02         7
- THELIST         1    0.60130E-03         8
- THELIST         1    0.46146E-03         9
- THELIST         1    0.35928E-03        10
- THELIST         1    0.19457E-03        11
- THELIST         1    0.97423E-04        12
- THELIST         1    0.53276E-05        13
- THELIST         1    0.91027E-06        14
- THELIST         1    0.23984E-07        15
- THELIST         1    0.18948E-07        16
- THELIST         1    0.19515E-08        17
- THELIST         1    0.16528E-08        18
- THELIST         1    0.11111E-08        19
- THELIST         1    0.33067E-09        20
- THELIST         1     0.0000            21
+
+
 
  LOFEX: fragment nocc:      8
  LOFEX: fragment nvir:     12
@@ -675,7 +697,8 @@
 
 
  WARNING: LoFEx fragment include full molecule!!
- CCSOL: MAIN LOOP      : 0.264    s
+ CCSOL: MAIN LOOP      : 0.740    s
+ Reading file: CCS_R1_001.restart                      
 
 
  -------------------------------
@@ -702,103 +725,104 @@
  LOFEX: excitation energy =  0.286810
  LOFEX: energy difference =  0.286810
  LOFEX: overlap with guess  =  0.999210
- LOFEX: wall-time (min.)    =      0.01
+ LOFEX: wall-time (min.)    =      0.02
  LOFEX: full orbital space has been included (quiting)
- 
+
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
- 
+
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         7.41287     s
-    Total Wall time used in DEC          :        0.562000     s
+    Total CPU  time used in DEC          :         1.41200     s
+    Total Wall time used in DEC          :         1.41300     s
     ------------------------------------------------------
 
- 
-    Job finished   : Date: 30/01/2017   Time: 10:08:09
- 
- 
+
+    Hostname       : pablo-AU                                          
+    Job finished   : Date: 10/03/2017   Time: 11:46:36
+
+
 
     =============================================================================
                               -- end of DEC program --
     =============================================================================
 
- 
- 
- 
- 
- 
-                  $$\                $$$$$$$$\ $$$$$$$$\           
-                  $$ |               $$  _____|$$  _____|          
-                  $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ 
-                  $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |
-                  $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / 
-                  $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  
-                  $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ 
-                  \________|\______/ \__|      \________|\__/  \__|
- 
- 
- 
-      ******************************************************************************
-      *                           CCS excitation energies                          *
-      ******************************************************************************
+
+
+
+
+
+                                   /\                                  
+                _____ _   _   __   \/   __   ______ _      ______      
+               / ____| \ | |  \_\_\/\/_/_/  |  ____| |    |  ____|     
+              | (___ |  \| |    _\_\/_/_    | |__  | |    | |__  __  __
+               \___ \| . ` |   __/_/\_\__   |  __| | |    |  __| \ \/ /
+               ____) | |\  |  /_/ /\/\ \_\  | |    | |____| |____ >  < 
+              |_____/|_| \_|       /\       |_|    |______|______/_/\_\
+                                   \/                                  
+
+
+
+      *******************************************************************************
+      *                           CCS excitation energies                           *
+      *******************************************************************************
 
             Exci.    Hartree           eV            cm-1
               1      0.3405740       9.267496       74747.36    
 
 
-      ******************************************************************************
-      *                      RICC2   LoFEx  excitation energies                    *
-      ******************************************************************************
+      *******************************************************************************
+      *                      RICC2   SNOFLEx excitation energies                    *
+      *******************************************************************************
 
             Exci.    Hartree           eV            cm-1       Overlap w. guess   
               1      0.2868105       7.804515       62947.62      0.9992099    
- 
-    Total wall-time in LoFEx (includes restarts):       0.01 min.
- 
- 
-    Total no. of matmuls used:                       603
+
+    Total wall-time in LoFEx (includes restarts):       0.03 min.
+
+
+    Total no. of matmuls used:                      1382
     Total no. of Fock/KS matrix evaluations:           8
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                         38.881 MB
+      Max allocated memory, TOTAL                          4.447 MB
       Max allocated memory, type(matrix)                 130.536 kB
-      Max allocated memory, real(realk)                   37.685 MB
-      Max allocated memory, integer                        1.196 MB
-      Max allocated memory, logical                        5.120 kB
+      Max allocated memory, real(realk)                    4.444 MB
+      Max allocated memory, integer                       37.396 kB
+      Max allocated memory, logical                        1.804 kB
       Max allocated memory, character                      4.160 kB
-      Max allocated memory, AOBATCH                       75.680 kB
-      Max allocated memory, DECORBITAL                     4.264 kB
-      Max allocated memory, BATCHTOORB                     0.160 kB
-      Max allocated memory, ARRAY                         27.472 kB
-      Max allocated memory, ODBATCH                        7.320 kB
-      Max allocated memory, LSAOTENSOR                    47.040 kB
-      Max allocated memory, SLSAOTENSOR                   45.920 kB
-      Max allocated memory, ATOMTYPEITEM                   1.050 MB
-      Max allocated memory, ATOMITEM                      10.976 kB
-      Max allocated memory, LSMATRIX                       7.744 kB
-      Max allocated memory, OverlapT                       1.729 MB
-      Max allocated memory, linkshell                      2.688 kB
-      Max allocated memory, integrand                      4.129 MB
-      Max allocated memory, integralitem                   7.373 MB
-      Max allocated memory, IntWork                      955.008 kB
-      Max allocated memory, Overlap                       25.416 MB
-      Max allocated memory, ODitem                         5.124 kB
-      Max allocated memory, LStensor                      41.896 kB
+      Max allocated memory, AOBATCH                       44.032 kB
+      Max allocated memory, DECORBITAL                     2.624 kB
+      Max allocated memory, BATCHTOORB                     0.112 kB
+      Max allocated memory, ARRAY                          4.848 kB
+      Max allocated memory, ODBATCH                        5.368 kB
+      Max allocated memory, LSAOTENSOR                    29.792 kB
+      Max allocated memory, SLSAOTENSOR                   30.176 kB
+      Max allocated memory, ATOMTYPEITEM                 688.752 kB
+      Max allocated memory, ATOMITEM                       7.392 kB
+      Max allocated memory, LSMATRIX                       4.928 kB
+      Max allocated memory, OverlapT                      97.696 kB
+      Max allocated memory, linkshell                      1.344 kB
+      Max allocated memory, integrand                    258.048 kB
+      Max allocated memory, integralitem                   4.410 MB
+      Max allocated memory, IntWork                       59.688 kB
+      Max allocated memory, Overlap                        1.551 MB
+      Max allocated memory, ODitem                         3.904 kB
+      Max allocated memory, LStensor                      29.308 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
+
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  14.51 seconds
-    >>> wall Time used in LSDALTON is   1.15 seconds
+    >>>  CPU Time used in LSDALTON is   2.31 seconds
+    >>> wall Time used in LSDALTON is   2.31 seconds
 
     End simulation
-     Date and time (Linux)  : Mon Jan 30 10:08:09 2017
-     Host name              : fe2                                     
+     Date and time (Linux)  : Fri Mar 10 11:46:36 2017
+     Host name              : pablo-AU                                

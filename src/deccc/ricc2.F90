@@ -3086,6 +3086,7 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
    write(funit) vval
    write(funit) To
    write(funit) Tv
+   call lsclose(funit,'KEEP')
 
    write(DECinfo%output,*) 
    write(DECinfo%output,'(1X,a,i7)') 'Occupied NTO eigenvalues for state',iexc
@@ -3103,58 +3104,58 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
    write(DECinfo%output,*) 
 
 
-   ! Generate PLT files for NTOs with eigenvalues above 0.1
-   ! ******************************************************
-   thr=0.1_realk
+   if (DECinfo%ccresp%plot_ntos) then
+      ! Generate PLT files for NTOs with eigenvalues above 0.1
+      ! ******************************************************
+      thr=0.1_realk
 
 
-   ! Occupied
-   call mem_alloc(include_orb,no)
-   include_orb=.false.
-   do i=1,no
-      if(oval(i)>thr) include_orb(i) = .true.
-   end do
-   nplt=count(include_orb)
-   if(nplt>0) then
-      write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' occupied NTOs with eigenvalues above ', thr
-      call mem_alloc(full_idx,nplt)
-      j=0
+      ! Occupied
+      call mem_alloc(include_orb,no)
+      include_orb=.false.
       do i=1,no
-         if(include_orb(i)) then
-            j=j+1
-            full_idx(j) = i
-         end if 
+         if(oval(i)>thr) include_orb(i) = .true.
       end do
-      call generate_NTO_plt_files(nb,no,no,iexc,nplt,full_idx,To,model_str,lsit)
-      call mem_dealloc(full_idx)
-   end if
-   call mem_dealloc(include_orb)
+      nplt=count(include_orb)
+      if(nplt>0) then
+         write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' occupied NTOs with eigenvalues above ', thr
+         call mem_alloc(full_idx,nplt)
+         j=0
+         do i=1,no
+            if(include_orb(i)) then
+               j=j+1
+               full_idx(j) = i
+            end if 
+         end do
+         call generate_NTO_plt_files(nb,no,no,iexc,nplt,full_idx,To,model_str,lsit)
+         call mem_dealloc(full_idx)
+      end if
+      call mem_dealloc(include_orb)
 
 
-   ! Virtual
-   call mem_alloc(include_orb,nv)
-   include_orb=.false.
-   do i=1,nv
-      if(vval(i)>thr) include_orb(i) = .true.
-   end do
-   nplt=count(include_orb)
-   if(nplt>0) then
-      write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' virtual NTOs with eigenvalues above ', thr
-      call mem_alloc(full_idx,nplt)
-      j=0
+      ! Virtual
+      call mem_alloc(include_orb,nv)
+      include_orb=.false.
       do i=1,nv
-         if(include_orb(i)) then
-            j=j+1
-            full_idx(j) = i
-         end if 
+         if(vval(i)>thr) include_orb(i) = .true.
       end do
-      dummy = 0   ! ensure that generate_NTO_plt_files interprets all orbitals as virtual
-      call generate_NTO_plt_files(nb,nv,dummy,iexc,nplt,full_idx,Tv,model_str,lsit)
-      call mem_dealloc(full_idx)
+      nplt=count(include_orb)
+      if(nplt>0) then
+         write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' virtual NTOs with eigenvalues above ', thr
+         call mem_alloc(full_idx,nplt)
+         j=0
+         do i=1,nv
+            if(include_orb(i)) then
+               j=j+1
+               full_idx(j) = i
+            end if 
+         end do
+         dummy = 0   ! ensure that generate_NTO_plt_files interprets all orbitals as virtual
+         call generate_NTO_plt_files(nb,nv,dummy,iexc,nplt,full_idx,Tv,model_str,lsit)
+         call mem_dealloc(full_idx)
+      end if
+      call mem_dealloc(include_orb)
    end if
-   call mem_dealloc(include_orb)
-
-   call lsclose(funit,'KEEP')
 
    call mem_dealloc(To)
    call mem_dealloc(Tv)

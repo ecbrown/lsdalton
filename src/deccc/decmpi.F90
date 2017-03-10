@@ -2587,6 +2587,7 @@ contains
     call ls_mpi_buffer(DECitem%ccresp%use_diis,Master)
     call ls_mpi_buffer(DECitem%ccresp%ccs_hack,Master)
     call ls_mpi_buffer(DECitem%ccresp%ccs_start_guess,Master)
+    call ls_mpi_buffer(DECitem%ccresp%plot_ntos,Master)
 
     ! Lofex
     call ls_mpi_buffer(DECitem%do_lofex,Master)
@@ -2603,7 +2604,6 @@ contains
     call ls_mpi_buffer(DECitem%lofex%nto_CISD,Master)
     call ls_mpi_buffer(DECitem%lofex%nto_ccs,Master)
     call ls_mpi_buffer(DECitem%lofex%add_ccs_contrib,Master)
-    call ls_mpi_buffer(DECitem%lofex%plot_ntos,Master)
     call ls_mpi_buffer(DECitem%lofex%nmacroit,Master)
     call ls_mpi_buffer(DECitem%lofex%track_roots,Master)
     call ls_mpi_buffer(DECitem%lofex%force_spectrum,Master)

@@ -1075,7 +1075,7 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,NTO,ix,nto_ccs,iter,lofex_data,lsit)
 
    ! Plot dominant pairs of NTOs
    ! ---------------------------
-   if (DECinfo%lofex%plot_ntos) then
+   if (DECinfo%ccresp%plot_ntos) then
 
       ! make list of indices to plot
       nplt = 2.0_realk*lofex_data%nnto
@@ -1303,10 +1303,10 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,model_str,ls
       myplt%iorb = full_idx(i)
       if (myplt%iorb <= no) then
          ! its an occupied orbital
-         write(myplt%outputfile,'(2a,i7.7,a,i7.7,a)') trim(model_str),'nto_occ',myplt%iorb,'_exc',ix,'.plt'
+         write(myplt%outputfile,'(2a,i7.7,a,i7.7,a)') trim(model_str),'_nto_occ',myplt%iorb,'_exc',ix,'.plt'
       else
          ! its a virtual orbital
-         write(myplt%outputfile,'(2a,i7.7,a,i7.7,a)') trim(model_str),'nto_vir',myplt%iorb,'_exc',ix,'.plt'
+         write(myplt%outputfile,'(2a,i7.7,a,i7.7,a)') trim(model_str),'_nto_vir',myplt%iorb,'_exc',ix,'.plt'
       end if
       call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
    end do

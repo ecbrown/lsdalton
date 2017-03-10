@@ -1025,6 +1025,9 @@ contains
         case('.NO_CCS_START_GUESS')
            DECinfo%ccresp%ccs_start_guess = .false.
 
+        case('.NO_PLOT_NTOS') 
+           DECinfo%ccresp%plot_ntos = .false.
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -1103,8 +1106,6 @@ contains
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
            DECinfo%lofex%nto_CISD = .true.
-        case('.NO_PLOT_NTOS') 
-           DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
         case('.NOT_TRACK_ROOTS')
@@ -1995,6 +1996,7 @@ contains
     write(lupri,*) 'CCResp%P_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
     write(lupri,*) 'CCresp%MacroThr ',         DECinfo%ccresp%MacroThr
     write(lupri,*) 'CCresp%Macro_maxit ',      DECinfo%ccresp%Macro_maxit
+    write(lupri,*) 'ccresp%plot_ntos',         DECinfo%ccresp%plot_ntos
 
     write(lupri,*) 'do_LoFEx',    DECinfo%do_lofex
     write(lupri,*) 'lofex%thres', DECinfo%lofex%thres
@@ -2008,7 +2010,6 @@ contains
     write(lupri,*) 'lofex%nto_CISDp',  DECinfo%lofex%nto_CISDp
     write(lupri,*) 'lofex%nto_CISD',  DECinfo%lofex%nto_CISD
     write(lupri,*) 'lofex%add_ccs_contrib',  DECinfo%lofex%add_ccs_contrib
-    write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
     write(lupri,*) 'lofex%force_spectrum',  DECinfo%lofex%force_spectrum

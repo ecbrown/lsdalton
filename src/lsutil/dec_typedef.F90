@@ -146,6 +146,8 @@ module dec_typedef_module
      logical :: ccs_hack
      !> use CCS model as starting guess 
      logical :: ccs_start_guess
+     !> Plot NTOs 
+     logical :: plot_ntos
   end type ccresponse
 
   type lofextype
@@ -172,8 +174,6 @@ module dec_typedef_module
      logical :: nto_ccs
      !> Add CCS contribution from outside the XOS (dirty)
      logical :: add_ccs_contrib
-     !> Plot NTOs generated
-     logical :: plot_ntos
      !> number of macroiteration in lofex
      integer :: nmacroit
      !> should we track the roots in the Davidson subspace based on starting guess
@@ -1846,6 +1846,7 @@ CONTAINS
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
     DECinfo%ccresp%ccs_start_guess = .true.
+    DECinfo%ccresp%plot_ntos = .true.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
@@ -1860,7 +1861,6 @@ CONTAINS
     DECinfo%lofex%nto_CISDp = .false.
     DECinfo%lofex%nto_CISD = .false.
     DECinfo%lofex%add_ccs_contrib = .false.
-    DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1
     DECinfo%lofex%track_roots = .true.
     DECinfo%lofex%force_spectrum = .false.
