@@ -5469,8 +5469,8 @@ subroutine get_G_term_RHS_mult(nx,nx_full,nb,no,nv,Cv,xv,Yinter,vector,lsit,fact
    end do batch_beta
 
    ! get final contribution to vector
-   ! vector[a; i] = sum_alpha fac * xv[alpha; a]^T tmpvec[alpha; i]
-   call dgemm('t','n',nv,no,nb,fac,xv,nb,tmpvec,nb,1.0_realk,vector,nv)
+   ! vector[a; i] = sum_alpha fac * cv[alpha; a]^T tmpvec[alpha; i]
+   call dgemm('t','n',nv,no,nb,fac,cv,nb,tmpvec,nb,1.0_realk,vector,nv)
    call mem_dealloc(tmpvec)
 
    nullify(lsit%setting%lst_gab_lhs)
