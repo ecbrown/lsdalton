@@ -61,7 +61,7 @@ CONTAINS
        call kurtosis_test(ls,cmo,ndim,CMO%ncol)
        return
     elseif (CFG%PRINT_INFO) then
-       if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
+       if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls,ndim)
        if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,ndim)
        call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt)
        if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
