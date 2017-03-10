@@ -1095,23 +1095,20 @@ contains
         case('.NTO_CC2') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_cc2 = .true.
-           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(DP)') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
-           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(D)') 
            ! Note: We use the same strategy and files as for CIS(D').
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
            DECinfo%lofex%nto_CISD = .true.
-           DECinfo%lofex%track_roots = .true.
         case('.NO_PLOT_NTOS') 
            DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
-        case('.TRACK_ROOTS')
-           DECinfo%lofex%track_roots = .true.
+        case('.NOT_TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .false.
         case('.FORCE_SPECTRUM')
            DECinfo%lofex%force_spectrum = .true.
        case('.XOS_OPT_MODEL') 

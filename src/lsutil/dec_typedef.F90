@@ -1862,7 +1862,7 @@ CONTAINS
     DECinfo%lofex%add_ccs_contrib = .false.
     DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1
-    DECinfo%lofex%track_roots = .false.
+    DECinfo%lofex%track_roots = .true.
     DECinfo%lofex%force_spectrum = .false.
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-2_realk
