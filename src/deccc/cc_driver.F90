@@ -2466,7 +2466,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          call tensor_init(yo,[nb,no],bg=bg)
          call tensor_init(xv,[nb,nv],bg=bg)
 
-         call get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,.false.)
+         call get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,.false.,.true.)
 
          ! The Singles RHS
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHSccsdSMult')
@@ -2663,7 +2663,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    logical                :: trafo_p6_in, trafo_p6_out
    logical                :: trafo_p7_in, trafo_p7_out
    logical                :: trafo_p8_in, trafo_p8_out
-   logical                :: prec, prec_not1, prec_in_b, decricc2, not_ccs
+   logical                :: prec, prec_not1, prec_in_b, decricc2, not_ccs, use_t1fock
    integer(4)             :: atype,m2_orig_atype,atypeTMP
    character              :: intspec(5)
    integer :: RHSdoubles_idx, RHSsingles_idx,ierr
@@ -2785,6 +2785,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       use_doubles = .true.
       use_singles = .false.
+      use_t1fock = .false.
       atype = TT_DenseReplicatedTensor
       trafo_p4_out = .true.
       RHSdoubles_idx = 1
@@ -2795,6 +2796,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       use_doubles = .true.
       use_singles = .false.
+      use_t1fock = .false.
       atype = TT_DenseReplicatedTensor
       trafo_p4_out = .true.
       RHSdoubles_idx = 1
@@ -2806,6 +2808,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       endif
       use_doubles = .true.
       use_singles = .true.
+      use_t1fock = .true.
       atype = TT_DenseReplicatedTensor
       trafo_p2_out = .true.
       trafo_p4_out = .true.
@@ -2816,6 +2819,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       use_singles = .true.
       use_doubles = .false.
+      use_t1fock = .true.
+      if (JOB==SOLVE_AMPLITUDES) use_t1fock = .false.
       atype = TT_DenseReplicatedTensor
       trafo_p2_out = .true.
       RHSsingles_idx = 1
@@ -2826,6 +2831,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       use_singles = .true.
       use_doubles = .false.
+      use_t1fock = .false.
       atype = TT_DenseReplicatedTensor
       trafo_p2_out = .true.
       RHSsingles_idx = 1
@@ -2838,6 +2844,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       use_doubles = .true.
       use_singles = .false.
+      use_t1fock = .false.
       atype = TT_DenseReplicatedTensor
       trafo_p4_out = .true.
       RHSdoubles_idx = 1
@@ -2987,7 +2994,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    end if
 
 
-   if( use_singles) call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg, label='ccsol_t1fock' )
+   if( use_t1fock) call tensor_minit( t1fock, ao2_dims, local=local, Ttype=atype , bg=bg, label='ccsol_t1fock' )
 
 
    ! go to a (pseudo) canonical basis
@@ -3063,7 +3070,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    ! Get the T1 transformation outside of the iterations when the multipliers
    ! are to be obtained since the singles amplitudes do not change anymore
    if( get_multipliers .and. use_singles .and. not_ccs)then
-      call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.true.)
+      call get_t1_matrices(MyLsitem,p6,Co,Cv,yo,xv,fock,t1fock,.true.,use_t1fock)
    endif
 
    if(DECinfo%PL>1)call time_start_phase(PHASE_work, at = time_work, ttot = time_fock_mat, &
@@ -3194,8 +3201,8 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          if(use_singles) then
             select case( JOB )
             case( SOLVE_AMPLITUDES, SOLVE_AMPLITUDES_PNO)
-               call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,yo,xv,fock,t1fock,.true.)
-            case( SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS )
+               call get_t1_matrices(MyLsitem,t1(iter_idx),Co,Cv,yo,xv,fock,t1fock,.true.,use_t1fock)
+            case( SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS, SOLVE_EX_AMPLITUDES )
                ! Do nothing, the t1fock matrix and the yo and xv have been initialized
             end select
          !else
@@ -3524,7 +3531,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    end select
 
 
-   if( use_singles) call tensor_free(t1fock)
+   if(use_t1fock) call tensor_free(t1fock)
 
    ! Save final double amplitudes (to file if saferun)
    if (use_doubles) then

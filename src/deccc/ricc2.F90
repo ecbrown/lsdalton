@@ -804,9 +804,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
    call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_gs_mult')
    call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_gs_mult')
-   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_gs_mult')
-   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-   call tensor_free(t1fock) ! not needed here
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.,.false.)
 
 
    ! get Boo, Bov and Bvo integrals
@@ -958,7 +956,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
    call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_ex_mult')
    call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_ex_mult')
    call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_ex_mult')
-   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.,.true.)
 
    ! get transformation matrices
    ! ---------------------------
@@ -1410,9 +1408,7 @@ subroutine get_ricc2_transition_moments(nb,no,nv,nexc,t1,tbar1,r1,l1,m1,excit, &
 
    call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_osc')
    call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_osc')
-   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_osc')
-   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-   call tensor_free(t1fock) ! not needed here
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.,.false.)
    call tensor_deassoc(fock)
 
 
@@ -1875,9 +1871,7 @@ subroutine ricc2_normalize_excitation_vectors(nb,no,nv,nexc,t1,r1,l1,rexc,lexc,f
    end do
    call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_normal')
    call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_normal')
-   call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_normal')
-   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-   call tensor_free(t1fock) ! not needed here
+   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.,.false.)
    call tensor_deassoc(fock)
 
 
@@ -2143,9 +2137,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
   end do
   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_normal')
   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_normal')
-  call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_normal')
-  call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
-  call tensor_free(t1fock) ! not needed here
+  call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.,.false.)
   call tensor_deassoc(fock)
 
 

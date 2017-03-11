@@ -212,7 +212,7 @@ contains
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
-      logical :: read_file, non_linear, local, bg
+      logical :: read_file, non_linear, local, bg, use_t1fock
 
       integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs
       integer(tensor_standard_int) :: type1, type2
@@ -235,18 +235,22 @@ contains
          non_linear = .false.
          use_doubles = .true.
          use_t1 = .false.
+         use_t1fock = .false.
       case(MODEL_CCS)
          non_linear = .false.
          use_doubles = .false.
          use_t1 = .false.
+         use_t1fock = .false.
       case(MODEL_RICC2)
          non_linear = .true.
          use_doubles = .false.
          use_t1 = .true.
+         use_t1fock = .true.
       case(MODEL_CCSD,MODEL_CC2)
          non_linear = .false.
          use_doubles = .true.
          use_t1 = .true.
+         use_t1fock = .true.
       case default
          call lsquit("cc_response_solver: unknown model 2",DECInfo%output)
       end select
@@ -320,12 +324,12 @@ contains
          call tensor_sync_replicated_wrap(local,t1) 
          call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_rsp')
          call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_rsp')
-         call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_rsp')
-         call get_t1_matrices(mylsitem,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+         if (use_t1fock) call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_rsp')
+         call get_t1_matrices(mylsitem,t1,Co,Cv,yo,xv,fock,t1fock,.true.,use_t1fock)
          ! Sync T1-transformed  matrices
          call tensor_sync_replicated_wrap(local,xv)
          call tensor_sync_replicated_wrap(local,yo) 
-         call tensor_sync_replicated_wrap(local,t1fock)
+         if (use_t1fock) call tensor_sync_replicated_wrap(local,t1fock)
       end if
 
 
@@ -492,7 +496,7 @@ contains
       if (use_t1) then
          call tensor_free(xv)
          call tensor_free(yo)
-         call tensor_free(t1fock)
+         if (use_t1fock) call tensor_free(t1fock)
       end if
 
       if (pl>1) then
