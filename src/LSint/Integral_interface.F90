@@ -6469,7 +6469,7 @@ IF (SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J) THEN
   !Consistency testing
   IF ((AO1.NE.AORdefault).OR.(AO2.NE.AORdefault).OR.(AO3.NE.AORdefault).OR.(AO4.NE.AORdefault)&
      &.OR.(Oper.NE.CoulombOperator)) call lsquit('Error in II_get_coulomb_mat_mixed',-1)
-  call lsquit('II_get_df_coulomb_mat_full not imple',-1)
+  !call lsquit('II_get_df_coulomb_mat_full not imple',-1)
   ndmat = 1
   CALL II_get_df_coulomb_mat_full(LUPRI,LUERR,SETTING,Dmat,F,n1,n2,n3,n4,ndmat)
 ELSE
