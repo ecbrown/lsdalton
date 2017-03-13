@@ -3644,6 +3644,11 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    if(DECinfo%PL>1)call time_start_phase( PHASE_work, at = time_work, ttot = time_finalize, &
       &labelttot = 'CCSOL: FINALIZATION   :', output = DECinfo%output )
 
+   ! Print total wall time (min.) for everything
+   call time_start_phase(PHASE_WORK, twall = ttotend_wall, tcpu = ttotend_cpu )
+   write(DECinfo%output,'(1X,a,F18.5)') 'CCSOLVER - tot time (min.) ', &
+        & (ttotend_wall-ttotstart_wall)/60.0_realk
+
 end subroutine ccsolver
 
 
