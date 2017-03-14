@@ -27,7 +27,7 @@ MODULE IntegralInterfaceModuleDF
   use integraloutput_type
   use mat3d_mod
   use mat2d_mod
-  use matrix_util, only: mat_get_isym
+  use matrix_util, only: mat_get_isym, matfull_get_isym
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &
@@ -38,7 +38,8 @@ MODULE IntegralInterfaceModuleDF
        & II_get_RI_AlphaCD_3CenterIntFullOnAllNN, GetOperatorFromCharacter,&
        & II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim,II_get_RIMP2_grad,&
        & II_get_RI_AlphaBeta_geoderiv2CenterInt,II_get_df_magderivJ,&
-       & II_get_RI_alphabeta_geoderiv2centerintiatom
+       & II_get_RI_alphabeta_geoderiv2centerintiatom, &
+       & II_get_df_coulomb_mat_full
   private
 
   SAVE
@@ -101,6 +102,57 @@ contains
     ENDIF
 
   END SUBROUTINE II_get_df_coulomb_mat
+
+    !> \brief Calculates the coulomb matrix using density fitting
+  !> \author S. Reine
+  !> \date 2010
+  !> \param lupri Default print unit
+  !> \param luerr Default error print unit
+  !> \param setting Integral evalualtion settings
+  !> \param D the density matrix
+  !> \param F the coulomb matrix
+  SUBROUTINE II_get_df_coulomb_mat_full(LUPRI,LUERR,SETTING,D,F,n1,n2,n3,n4,ndmat)
+    IMPLICIT NONE
+    INTEGER               :: n1,n2,n3,n4,LUPRI,LUERR,ndmat
+    Real(realk)           :: D(n3,n4,1)
+    Real(realk)           :: F(n1,n2,1)
+    TYPE(LSSETTING)       :: SETTING
+    !
+    integer               :: usemat
+    TYPE(MATRIX),target   :: galpha,calpha
+    Integer             :: nbasis,naux,info
+    Real(realk)         :: TSTART,TEND
+    Character(80)       :: Filename
+    type(matrixp)       :: Jmat(1),Dmat(1)
+    type(matrixp)       :: Intmat(1)
+
+    IF (SETTING%SCHEME%PARI_J) THEN
+       IF (SETTING%SCHEME%SIMPLE_PARI) THEN
+          IF(ndmat.NE. 1) THEN
+             WRITE(*,*)     "The PARI approximation isn't implemented for unrestricted cases yet."
+             WRITE(LUPRI,*) "The PARI approximation isn't implemented for unrestricted cases yet."
+             CALL LSQUIT('For the time being the pari code is &
+                  &not implemted for more than 1 density matrix - spam Simen Reine and Patrick Merlot',lupri)
+          ENDIF
+          call lsquit('II_get_pari_df_coulomb_mat_simple_full not imple',-1)
+          !CALL II_get_pari_df_coulomb_mat_simple(LUPRI,LUERR,SETTING,D(1),F(1))
+       ELSE 
+          call lsquit('II_get_pari_df_coulomb_mat_full not imple',-1)
+!          CALL II_get_pari_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
+          ! CALL II_get_NRpari_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F)
+       ENDIF
+    ELSE IF (SETTING%SCHEME%OVERLAP_DF_J) THEN
+       IF (SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J) THEN
+          IF(matrix_type .EQ. mtype_unres_dense)&
+               &CALL LSQUIT('Density fitting not implemented for unrestricted - spam Simen Reine',lupri)
+       ENDIF
+       call lsquit('II_get_overlap_df_coulomb_mat_full not imple',-1)
+       !CALL II_get_overlap_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
+    ELSE
+       CALL II_get_regular_df_coulomb_mat_full(LUPRI,LUERR,SETTING,D,F,n1,n2,n3,n4,ndmat)
+    ENDIF
+
+  END SUBROUTINE II_get_df_coulomb_mat_full
 
   !> \brief Calculates the density-fitted electron-electron repulsion contribution to the molecular gradient
   !> \author S. Reine
@@ -2060,6 +2112,157 @@ ENDDO
 
 call LSTIMER('FIT-J ',TSTART,TEND,LUPRI)
 END SUBROUTINE II_get_regular_df_coulomb_mat
+
+!> \brief Calculates the coulomb matrix using regular density fitting
+!> \author S. Reine
+!> \date 2010
+!> \param lupri Default print unit
+!> \param luerr Default error print unit
+!> \param setting Integral evalualtion settings
+!> \param D the density matrix
+!> \param F the coulomb matrix
+SUBROUTINE II_get_regular_df_coulomb_mat_full(LUPRI,LUERR,SETTING,D,F,n1,n2,n3,n4,ndmat)
+IMPLICIT NONE
+INTEGER               :: n1,n2,n3,n4,LUPRI,LUERR,ndmat
+Real(realk)         :: D(n3,n4,1)
+Real(realk)         :: F(n1,n2,1)
+!TYPE(MATRIX),target   :: D(ndmat),F(ndmat)
+TYPE(LSSETTING)       :: SETTING
+!
+Integer              :: ndmattmp,nbasis,naux,info,nbast,idmat
+Type(Matrix)         :: alphabeta
+Type(Matrix)         :: galpha
+Type(Matrix),target  :: calpha
+Type(Matrix),target  :: calpha_old
+Real(realk)         :: TSTART,TEND
+Character(80)       :: Filename
+logical :: inc_scheme,do_inc
+integer :: nrow,ncol
+integer :: i,j,natoms,ISYM
+real(realk) :: tmp_sum
+Real(realk),pointer   :: eigValphaBeta(:), copy_alpBeta(:,:)
+Real(realk)         :: minEigv,maxEigv,conditionNum
+
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
+nbast = n3!D(1)%nrow
+
+!FMM not working for unrestricted case
+IF ((matrix_type .EQ. mtype_unres_dense).AND.SETTING%SCHEME%FMM) &
+  & call lsquit('Not allowed combination in II_get_regular_df_coulomb_mat. FMM and unrestricted',-1)
+
+do Idmat=1,ndmat
+   call LSTIMER('START',TSTART,TEND,LUPRI)
+   ndmattmp = 1
+
+   ISYM = matfull_get_isym(D,n3,n4)
+   IF(ISYM.EQ.1.OR.ISYM.EQ.3)THEN 
+      !ISYM=1 means the the matrix D is symmetric
+      !ISYM=3 means the the matrix D is nonsymmetric
+
+      !In case ISYM=2 D is antisym and J(D)=0 (sum_CD (AB|CD) D_CD = 0)
+      !In case ISYM=4 D=0 and J(D)=0
+      
+      call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
+      IF(nbast.NE.nbasis)THEN
+         call lsquit('ERROR in dimensions in II_get_regular_df_coulomb_mat',-1)
+      ENDIF
+      
+      !Calculates the electronic and nuclear multipole moments
+      IF(SETTING%SCHEME%FMM)THEN
+         call lsquit('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1 )
+      ENDIF
+      
+      CALL ls_attachDmatToSetting(D,n3,n4,1,setting,'RHS',3,4,lupri)
+      
+      !(alpha|rho) - for FMM this is only the non-classical contribution
+      call mat_init(galpha,naux,ndmattmp)
+      call initIntegralOutputDims(setting%Output,naux,1,1,1,ndmattmp)
+      call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,&
+           &          ContractedInttype,SETTING,LUPRI,LUERR)
+      CALL retrieve_Output(lupri,setting,galpha,.FALSE.)
+      
+      !Addes the classical contribution
+      IF(SETTING%SCHEME%FMM)THEN
+         CALL LSQUIT('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1)
+      ENDIF
+      
+      CALL ls_freeDmatFromSetting(setting)
+      call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
+      
+      !(alpha|beta)
+      call mat_init(alphabeta,naux,naux)
+      call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
+           &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
+      
+      !  Either calculate the (alpha|beta) matrix and its cholesky-factorization and write
+      !  OR read cholesky-factorization from file
+      IF (io_file_exist(Filename,SETTING%IO)) THEN         
+         call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+      ELSE
+         !build Matrix 
+         call mat_zero(alphabeta)
+         call initIntegralOutputDims(setting%output,naux,1,naux,1,1)
+         call ls_getIntegrals(AODFdefault,AOempty,&
+              &AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+         call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
+         !Make Choleksy-factorization
+         CALL mat_dpotrf(alphabeta)
+         !Save Cholesky-factors to file
+         call io_add_filename(SETTING%IO,Filename,LUPRI)
+         call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+      ENDIF
+      call LSTIMER('ALBE  ',TSTART,TEND,LUPRI)
+      
+      !c_alpha = (alpha|beta)^-1 (beta|rho)
+      call mat_init(calpha,naux,ndmattmp)
+      CALL mat_assign(calpha,galpha)
+      
+      !  Solve the system A*X = B, using the Cholesky-factorization if A and overwriting B with X.
+      CALL mat_dpotrs(alphabeta,calpha)
+      
+      call mat_free(alphabeta)
+      call mat_free(galpha)
+      
+      
+      ! **** Write calpha to file in matrix format for storage (used for gradients)
+      write(Filename,'(A8,I3)') 'LSCALPHA',idmat
+      IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
+         call io_add_filename(SETTING%IO,Filename,LUPRI)
+      ELSE
+         IF(setting%scheme%incremental) THEN
+            call mat_init(calpha_old,naux,1)
+            call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
+            call mat_daxpy(1E0_realk,calpha_old,calpha)
+            call mat_free(calpha_old)
+         ENDIF
+      ENDIF
+      call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
+      ! **** End write
+      
+      call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
+      !Jfit_ab = (ab|rho_fit)
+      IF(SETTING%SCHEME%FMM) THEN
+         call lsquit('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1 )
+      ENDIF
+      CALL ls_attachDmatToSetting(calpha,ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
+      call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,1)
+      call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
+           &          SETTING,LUPRI,LUERR)
+      CALL retrieve_Output(lupri,setting,F,setting%IntegralTransformGC)
+      
+      IF(SETTING%SCHEME%FMM)THEN
+         call lsquit('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1 )
+      ENDIF
+      CALL ls_freeDmatFromSetting(setting)
+      call mat_free(calpha)
+      call LSTIMER('FIT-J idmat',TSTART,TEND,LUPRI)
+   ELSE
+      CALL ls_dzero(F,n1*n2)
+   ENDIF
+ENDDO
+
+call LSTIMER('FIT-J ',TSTART,TEND,LUPRI)
+END SUBROUTINE II_get_regular_df_coulomb_mat_full
 
 !> \brief Calculates the exchange matrix using regular density fitting
 !> \author S. Reine and T. Kjaergaard
