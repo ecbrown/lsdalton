@@ -1638,7 +1638,7 @@ contains
 
          file_exists = .false.
          if (DECinfo%DECrestart) then
-            ! try reading from previous calculation
+            ! With restart option we are looking for restart files
             startguess_model = ccmodel
             do iexc=1,M
                filename = get_cc_excit_vector_filename(iexc,startguess_model)
@@ -1647,9 +1647,8 @@ contains
             end do
          end if
 
-         if (.not.file_exists) then
-
-            ! try reading from CCS
+         if ( (.not.file_exists) .and. (ccmodel/=MODEL_CCS) ) then
+            ! Looking for CCS vectors written to disk in the current run
             startguess_model = MODEL_CCS
             do iexc=1,M
                filename = get_cc_excit_vector_filename(iexc,startguess_model)
@@ -1657,17 +1656,6 @@ contains
                if (.not.file_exists) exit
             end do
 
-            if (.not.file_exists) then
-
-               ! last attenpt try reading from TDHF
-               ! -1 is used to read the TDHF vectors
-               startguess_model = -1
-               do iexc=1,M
-                  filename = get_cc_excit_vector_filename(iexc,startguess_model)
-                  inquire(file=filename,exist=file_exists)
-                  if (.not.file_exists) exit
-               end do
-            end if
          end if
 
       end if
