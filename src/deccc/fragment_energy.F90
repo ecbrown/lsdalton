@@ -47,7 +47,7 @@ module fragment_energy_module
   use dec_tools_module, only: GetSortedList
   use lofex_tools
 
-  use ricc2_module ! only for hack, need to be deleted
+  !use ricc2_module ! only for hack, need to be deleted
 
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
