@@ -800,7 +800,7 @@ subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput,config,ls)
 
      !Printing (Appending) Dx in XCAODENS file    
      IF(config%GIMIC)THEN
-        write(*,*) 'Dumping XCAODENS'
+!        write(*,*) 'Dumping XCAODENS'
       call DumpDxMatrixToDiskGIMIC(ls,Dx(icoor),'XCAODENS')
       
      ENDIF
@@ -848,7 +848,7 @@ subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput,config,ls)
 
         !Printing (Appending) Dx in XCAODENS file    
         IF(config%GIMIC)THEN
-        write(*,*) 'Dumping XCAODENS'
+!        write(*,*) 'Dumping XCAODENS'
         call DumpDxMatrixToDiskGIMIC(ls,Dx(icoor),'XCAODENS')
       
         ENDIF

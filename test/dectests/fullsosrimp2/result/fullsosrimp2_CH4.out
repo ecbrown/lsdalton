@@ -105,25 +105,24 @@
      C++ compiler             | /opt/intel/composer_xe_2013_sp1.3.174/bin/intel64/
                               | icpc
      C++ compiler version     | icpc (ICC) 14.0.3 20140422
-     BLAS                     | -Wl,--start-group;/opt/intel/composer_xe_2013_sp1.
-                              | 3.174/mkl/lib/intel64/libmkl_intel_lp64.so;/opt/in
-                              | tel/composer_xe_2013_sp1.3.174/mkl/lib/intel64/lib
-                              | mkl_intel_thread.so;/opt/intel/composer_xe_2013_sp
-                              | 1.3.174/mkl/lib/intel64/libmkl_core.so;/usr/lib64/
-                              | libpthread.so;/usr/lib64/libm.so;-openmp;-Wl,--end
-                              | -group
-     LAPACK                   | -Wl,--start-group;/opt/intel/composer_xe_2013_sp1.
-                              | 3.174/mkl/lib/intel64/libmkl_lapack95_lp64.a;/opt/
-                              | intel/composer_xe_2013_sp1.3.174/mkl/lib/intel64/l
-                              | ibmkl_intel_lp64.so;-openmp;-Wl,--end-group
+     BLAS                     | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                              | l64/libmkl_intel_lp64.so;/opt/intel/composer_xe_20
+                              | 13_sp1.3.174/mkl/lib/intel64/libmkl_sequential.so;
+                              | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                              | l64/libmkl_core.so;/usr/lib64/libpthread.so;/usr/l
+                              | ib64/libm.so
+     LAPACK                   | /opt/intel/composer_xe_2013_sp1.3.174/mkl/lib/inte
+                              | l64/libmkl_lapack95_lp64.a;/opt/intel/composer_xe_
+                              | 2013_sp1.3.174/mkl/lib/intel64/libmkl_intel_lp64.s
+                              | o
      Static linking           | OFF
-     Last Git revision        | acb1afe79671cd7af4acdc2dca19b8aa5d3b1672
-     Git branch               | ThomasK/DecEnergyOnly
-     Configuration time       | 2016-03-24 11:38:08.132809
+     Last Git revision        | 65a960a55885c18ecb9ef89622fe5367ea03b988
+     Git branch               | YangMerge
+     Configuration time       | 2016-09-12 17:14:22.784009
   
 
          Start simulation
-     Date and time (Linux)  : Thu Mar 24 13:32:12 2016
+     Date and time (Linux)  : Mon Sep 12 17:25:22 2016
      Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
@@ -209,7 +208,7 @@
                       
     Configuration:
     ==============
-    This is an OpenMP calculation using   4 threads.
+    This is a Single core calculation. (no OpenMP)
     This is a serial calculation (no MPI)
  
     Density subspace min. method    : None                    
@@ -258,39 +257,39 @@
     Level 1 atomic calculation on 6-31G Charge   6
     ================================================
   
-    >>>  CPU Time used in OVERLAP is   0.01 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
     >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.03 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.04 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.02 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in st-Kbuild is   0.03 seconds
+    >>> wall Time used in st-Kbuild is   0.03 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
       1    -36.1261883331    0.00000000000    0.00      0.00000    0.00    1.811E+00 ###
-    >>>  CPU Time used in reg-Jengine is   0.03 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.04 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.02 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in st-Kbuild is   0.03 seconds
+    >>> wall Time used in st-Kbuild is   0.03 seconds
       2    -37.2417446448   -1.11555631170    0.00      0.00000    0.00    5.280E-01 ###
-    >>>  CPU Time used in reg-Jengine is   0.03 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.04 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.02 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in st-Kbuild is   0.03 seconds
+    >>> wall Time used in st-Kbuild is   0.03 seconds
       3    -37.3143365252   -0.07259188037   -1.00      0.00000    0.00    8.028E-02 ###
-    >>>  CPU Time used in reg-Jengine is   0.03 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.04 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.02 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in st-Kbuild is   0.03 seconds
+    >>> wall Time used in st-Kbuild is   0.03 seconds
       4    -37.3153570603   -0.00102053510   -1.00      0.00000    0.00    1.000E-02 ###
-    >>>  CPU Time used in reg-Jengine is   0.03 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in st-Kbuild is   0.04 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.02 seconds
+    >>> wall Time used in reg-Jengine is   0.02 seconds
+    >>>  CPU Time used in st-Kbuild is   0.03 seconds
+    >>> wall Time used in st-Kbuild is   0.03 seconds
       5    -37.3153753736   -0.00001831338   -1.00      0.00000    0.00    5.076E-04 ###
  
     Level 1 atomic calculation on 6-31G Charge   1
@@ -298,46 +297,46 @@
   
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
     >>> wall Time used in NucElec is   0.00 seconds
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
     >>> wall Time used in reg-Jengine is   0.00 seconds
-    >>>  CPU Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
     >>> wall Time used in st-Kbuild is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
       1     -0.3410549973    0.00000000000    0.00      0.00000    0.00    1.982E-01 ###
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
     >>> wall Time used in reg-Jengine is   0.00 seconds
-    >>>  CPU Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
     >>> wall Time used in st-Kbuild is   0.00 seconds
       2     -0.3488197504   -0.00776475307    0.00      0.00000    0.00    1.270E-02 ###
-    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
     >>> wall Time used in reg-Jengine is   0.00 seconds
-    >>>  CPU Time used in st-Kbuild is   0.01 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
     >>> wall Time used in st-Kbuild is   0.00 seconds
       3     -0.3488518065   -0.00003205613   -1.00      0.00000    0.00    3.937E-05 ###
  
     Matrix type: mtype_dense
-    >>>  CPU Time used in *ATOM is   0.45 seconds
-    >>> wall Time used in *ATOM is   0.12 seconds
+    >>>  CPU Time used in *ATOM is   0.29 seconds
+    >>> wall Time used in *ATOM is   0.29 seconds
     >>>  CPU Time used in CS16_INPUT-Mole is   0.00 seconds
     >>> wall Time used in CS16_INPUT-Mole is   0.00 seconds
-    >>>  CPU Time used in II_precalc_ScreenMat is   0.17 seconds
-    >>> wall Time used in II_precalc_ScreenMat is   0.04 seconds
-    >>>  CPU Time used in OVERLAP is   0.01 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.10 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.11 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in *S is   0.01 seconds
+    >>>  CPU Time used in *S is   0.00 seconds
     >>> wall Time used in *S is   0.00 seconds
     >>>  CPU Time used in NucElec is   0.01 seconds
-    >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>> wall Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in *H1 is   0.02 seconds
-    >>> wall Time used in *H1 is   0.00 seconds
+    >>>  CPU Time used in *H1 is   0.01 seconds
+    >>> wall Time used in *H1 is   0.01 seconds
  
     First density: Trilevel procedure 
  
@@ -367,13 +366,13 @@
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
     >>>  CPU Time used in NucElec is   0.01 seconds
-    >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>> wall Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.07 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.10 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.06 seconds
+    >>> wall Time used in reg-Jengine is   0.06 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.07 seconds
+    >>> wall Time used in LINK-Kbuild is   0.07 seconds
     Iteration 0 energy:      -40.398782646782
  
     Preparing to do S^1/2 decomposition...
@@ -384,12 +383,12 @@
     SCF Convergence criteria for gradient norm:  3.16227766E-05
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.16 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.17 seconds
-    >>> wall Time used in LINK-Kbuild is   0.04 seconds
-    >>>  CPU Time used in FCK_FO is   0.33 seconds
-    >>> wall Time used in FCK_FO is   0.08 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in FCK_FO is   0.23 seconds
+    >>> wall Time used in FCK_FO is   0.24 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
@@ -398,70 +397,70 @@
       1    -39.8831474337    0.00000000000    0.00      0.00000    0.00    4.001E-02 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
     >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.01 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
     >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.34 seconds
-    >>> wall Time used in SCF iteration is   0.08 seconds
-    >>>  CPU Time used in reg-Jengine is   0.16 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.17 seconds
-    >>> wall Time used in LINK-Kbuild is   0.04 seconds
-    >>>  CPU Time used in FCK_FO is   0.33 seconds
-    >>> wall Time used in FCK_FO is   0.08 seconds
+    >>>  CPU Time used in SCF iteration is   0.24 seconds
+    >>> wall Time used in SCF iteration is   0.24 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in FCK_FO is   0.23 seconds
+    >>> wall Time used in FCK_FO is   0.23 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       2    -39.8847456064   -0.00159817271    0.00      0.00000    0.00    1.174E-02 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
     >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.01 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
     >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.34 seconds
-    >>> wall Time used in SCF iteration is   0.09 seconds
-    >>>  CPU Time used in reg-Jengine is   0.16 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.17 seconds
-    >>> wall Time used in LINK-Kbuild is   0.04 seconds
-    >>>  CPU Time used in FCK_FO is   0.33 seconds
-    >>> wall Time used in FCK_FO is   0.08 seconds
+    >>>  CPU Time used in SCF iteration is   0.24 seconds
+    >>> wall Time used in SCF iteration is   0.24 seconds
+    >>>  CPU Time used in reg-Jengine is   0.13 seconds
+    >>> wall Time used in reg-Jengine is   0.13 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in FCK_FO is   0.24 seconds
+    >>> wall Time used in FCK_FO is   0.24 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       3    -39.8848939559   -0.00014834942    0.00      0.00000    0.00    4.944E-04 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
     >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.01 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
     >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.02 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.35 seconds
-    >>> wall Time used in SCF iteration is   0.09 seconds
-    >>>  CPU Time used in reg-Jengine is   0.17 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.17 seconds
-    >>> wall Time used in LINK-Kbuild is   0.04 seconds
-    >>>  CPU Time used in FCK_FO is   0.33 seconds
-    >>> wall Time used in FCK_FO is   0.08 seconds
+    >>>  CPU Time used in SCF iteration is   0.24 seconds
+    >>> wall Time used in SCF iteration is   0.24 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.11 seconds
+    >>> wall Time used in LINK-Kbuild is   0.11 seconds
+    >>>  CPU Time used in FCK_FO is   0.23 seconds
+    >>> wall Time used in FCK_FO is   0.23 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       4    -39.8848941601   -0.00000020424    0.00      0.00000    0.00    1.866E-05 ###
     SCF converged in      4 iterations
-    >>>  CPU Time used in SCF iterations is   1.36 seconds
-    >>> wall Time used in SCF iterations is   0.34 seconds
+    >>>  CPU Time used in SCF iterations is   0.94 seconds
+    >>> wall Time used in SCF iterations is   0.95 seconds
  
     Total no. of matmuls in SCF optimization:        200
  
@@ -484,8 +483,8 @@
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.958910 au
  
-    >>>  CPU Time used in HL GAP is   1.29 seconds
-    >>> wall Time used in HL GAP is   0.67 seconds
+    >>>  CPU Time used in HL GAP is   0.68 seconds
+    >>> wall Time used in HL GAP is   0.69 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
@@ -499,10 +498,10 @@
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -39.88314743374210991078      0.400123235684263D-01
-        2           -39.88474560644880284599      0.117447038369122D-01
-        3           -39.88489395587149033418      0.494377698533743D-03
-        4           -39.88489416011441335286      0.186581464813933D-04
+        1           -39.88314743374209569993      0.400123235684286D-01
+        2           -39.88474560644878863513      0.117447038369099D-01
+        3           -39.88489395587144770161      0.494377698538803D-03
+        4           -39.88489416011441335286      0.186581464811207D-04
  
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -519,8 +518,8 @@
  
     >>>  CPU Time used in CS16_INPUT-Mole is   0.00 seconds
     >>> wall Time used in CS16_INPUT-Mole is   0.00 seconds
-    >>>  CPU Time used in *START is   3.16 seconds
-    >>> wall Time used in *START is   1.14 seconds
+    >>>  CPU Time used in *START is   1.95 seconds
+    >>> wall Time used in *START is   1.96 seconds
     Preparing to do S^1/2 decomposition...
     >>>  CPU Time used in LWDIAG is   0.00 seconds
     >>> wall Time used in LWDIAG is   0.00 seconds
@@ -529,12 +528,12 @@
     SCF Convergence criteria for gradient norm:  3.16227766E-06
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.16 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.22 seconds
-    >>> wall Time used in LINK-Kbuild is   0.05 seconds
-    >>>  CPU Time used in FCK_FO is   0.38 seconds
-    >>> wall Time used in FCK_FO is   0.10 seconds
+    >>>  CPU Time used in reg-Jengine is   0.15 seconds
+    >>> wall Time used in reg-Jengine is   0.15 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.14 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.29 seconds
+    >>> wall Time used in FCK_FO is   0.29 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
@@ -543,133 +542,133 @@
       1    -39.8848941601    0.00000000000    0.00      0.00000    0.00    6.237E-01 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.02 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
     >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.02 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
     >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.02 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.40 seconds
-    >>> wall Time used in SCF iteration is   0.10 seconds
-    >>>  CPU Time used in reg-Jengine is   0.16 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.22 seconds
-    >>> wall Time used in LINK-Kbuild is   0.06 seconds
-    >>>  CPU Time used in FCK_FO is   0.38 seconds
-    >>> wall Time used in FCK_FO is   0.10 seconds
+    >>>  CPU Time used in SCF iteration is   0.29 seconds
+    >>> wall Time used in SCF iteration is   0.29 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.26 seconds
+    >>> wall Time used in FCK_FO is   0.26 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       2    -40.1588781966   -0.27398403646    0.00      0.00000    0.00    1.866E-01 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.02 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
+    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.02 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.01 seconds
-    >>>  CPU Time used in G_DENS is   0.02 seconds
-    >>> wall Time used in G_DENS is   0.01 seconds
-    >>>  CPU Time used in SCF iteration is   0.41 seconds
-    >>> wall Time used in SCF iteration is   0.10 seconds
-    >>>  CPU Time used in reg-Jengine is   0.17 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.22 seconds
-    >>> wall Time used in LINK-Kbuild is   0.05 seconds
-    >>>  CPU Time used in FCK_FO is   0.38 seconds
-    >>> wall Time used in FCK_FO is   0.10 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
+    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.26 seconds
+    >>> wall Time used in FCK_FO is   0.26 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       3    -40.1779444065   -0.01906620989    0.00      0.00000    0.00    6.579E-02 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.02 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
     >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.02 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
     >>> wall Time used in ARH DAVIDS. is   0.00 seconds
-    >>>  CPU Time used in G_DENS is   0.02 seconds
-    >>> wall Time used in G_DENS is   0.01 seconds
-    >>>  CPU Time used in SCF iteration is   0.41 seconds
-    >>> wall Time used in SCF iteration is   0.10 seconds
-    >>>  CPU Time used in reg-Jengine is   0.17 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.22 seconds
-    >>> wall Time used in LINK-Kbuild is   0.06 seconds
-    >>>  CPU Time used in FCK_FO is   0.38 seconds
-    >>> wall Time used in FCK_FO is   0.10 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.26 seconds
+    >>> wall Time used in FCK_FO is   0.26 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       4    -40.1804654985   -0.00252109207    0.00      0.00000    0.00    4.088E-03 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.02 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
+    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.02 seconds
-    >>> wall Time used in ARH DAVIDS. is   0.01 seconds
-    >>>  CPU Time used in G_DENS is   0.03 seconds
-    >>> wall Time used in G_DENS is   0.01 seconds
-    >>>  CPU Time used in SCF iteration is   0.41 seconds
-    >>> wall Time used in SCF iteration is   0.10 seconds
-    >>>  CPU Time used in reg-Jengine is   0.17 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.22 seconds
-    >>> wall Time used in LINK-Kbuild is   0.06 seconds
-    >>>  CPU Time used in FCK_FO is   0.38 seconds
-    >>> wall Time used in FCK_FO is   0.10 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
+    >>> wall Time used in ARH DAVIDS. is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.26 seconds
+    >>> wall Time used in FCK_FO is   0.26 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       5    -40.1804891340   -0.00002363545    0.00      0.00000    0.00    6.791E-04 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.03 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.01 seconds
     >>> wall Time used in DAVID. SOLVER is   0.01 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.03 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.01 seconds
     >>> wall Time used in ARH DAVIDS. is   0.01 seconds
-    >>>  CPU Time used in G_DENS is   0.03 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
     >>> wall Time used in G_DENS is   0.01 seconds
-    >>>  CPU Time used in SCF iteration is   0.42 seconds
-    >>> wall Time used in SCF iteration is   0.10 seconds
-    >>>  CPU Time used in reg-Jengine is   0.17 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.22 seconds
-    >>> wall Time used in LINK-Kbuild is   0.06 seconds
-    >>>  CPU Time used in FCK_FO is   0.38 seconds
-    >>> wall Time used in FCK_FO is   0.10 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.27 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.26 seconds
+    >>> wall Time used in FCK_FO is   0.26 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       6    -40.1804894974   -0.00000036338    0.00      0.00000    0.00    6.925E-05 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
-    >>>  CPU Time used in DAVID. SOLVER is   0.02 seconds
-    >>> wall Time used in DAVID. SOLVER is   0.01 seconds
+    >>>  CPU Time used in DAVID. SOLVER is   0.00 seconds
+    >>> wall Time used in DAVID. SOLVER is   0.00 seconds
     >>>  CPU Time used in NEW D is   0.00 seconds
     >>> wall Time used in NEW D is   0.00 seconds
-    >>>  CPU Time used in ARH DAVIDS. is   0.03 seconds
+    >>>  CPU Time used in ARH DAVIDS. is   0.00 seconds
     >>> wall Time used in ARH DAVIDS. is   0.01 seconds
-    >>>  CPU Time used in G_DENS is   0.03 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
     >>> wall Time used in G_DENS is   0.01 seconds
-    >>>  CPU Time used in SCF iteration is   0.41 seconds
-    >>> wall Time used in SCF iteration is   0.10 seconds
-    >>>  CPU Time used in reg-Jengine is   0.17 seconds
-    >>> wall Time used in reg-Jengine is   0.04 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.22 seconds
-    >>> wall Time used in LINK-Kbuild is   0.06 seconds
-    >>>  CPU Time used in FCK_FO is   0.38 seconds
-    >>> wall Time used in FCK_FO is   0.10 seconds
+    >>>  CPU Time used in SCF iteration is   0.26 seconds
+    >>> wall Time used in SCF iteration is   0.26 seconds
+    >>>  CPU Time used in reg-Jengine is   0.12 seconds
+    >>> wall Time used in reg-Jengine is   0.12 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.26 seconds
+    >>> wall Time used in FCK_FO is   0.26 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       7    -40.1804895012   -0.00000000380    0.00      0.00000    0.00    1.607E-06 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   2.85 seconds
-    >>> wall Time used in SCF iterations is   0.71 seconds
+    >>>  CPU Time used in SCF iterations is   1.87 seconds
+    >>> wall Time used in SCF iterations is   1.87 seconds
  
     Total no. of matmuls in SCF optimization:        660
  
@@ -692,8 +691,8 @@
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.799036 au
  
-    >>>  CPU Time used in HL GAP is   1.81 seconds
-    >>> wall Time used in HL GAP is   0.68 seconds
+    >>>  CPU Time used in HL GAP is   0.67 seconds
+    >>> wall Time used in HL GAP is   0.67 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
@@ -711,12 +710,12 @@
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
         1           -39.88489416011499599790      0.623666134987811D+00
-        2           -40.15887819657450563682      0.186619996854282D+00
-        3           -40.17794440646326847855      0.657918117842024D-01
-        4           -40.18046549853153237564      0.408841734621615D-02
-        5           -40.18048913398260424401      0.679084079856896D-03
-        6           -40.18048949736213160122      0.692457063821291D-04
-        7           -40.18048950115785089565      0.160719803513696D-05
+        2           -40.15887819657437773913      0.186619996854266D+00
+        3           -40.17794440646309794829      0.657918117841947D-01
+        4           -40.18046549853139026709      0.408841734620623D-02
+        5           -40.18048913398243371375      0.679084079851421D-03
+        6           -40.18048949736194686011      0.692457063742655D-04
+        7           -40.18048950115768036540      0.160719803943363D-05
  
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -730,47 +729,35 @@
 
     -- Full molecular info --
 
-    FULL: Overall charge of molecule :      0
+    FULL: Overall charge of molecule    :      0
 
-    FULL: Number of electrons        :     10
-    FULL: Number of atoms            :      5
-    FULL: Number of basis func.      :     17
-    FULL: Number of aux. basis func. :     94
-    FULL: Number of core orbitals    :      1
-    FULL: Number of valence orbitals :      4
-    FULL: Number of occ. orbitals    :      5
-    FULL: Number of virt. orbitals   :     12
-    FULL: Local memory use type full :  0.56E-05
-    FULL: Distribute matrices        :  F
+    FULL: Number of electrons           :     10
+    FULL: Number of atoms               :      5
+    FULL: Number of basis func.         :     17
+    FULL: Number of aux. basis func.    :     94
+    FULL: Number of core orbitals       :      1
+    FULL: Number of valence orbitals    :      4
+    FULL: Number of occ. orbitals       :      5
+    FULL: Number of occ. alpha orbitals :      0
+    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of virt. orbitals      :     12
+    FULL: Local memory use type full    :  0.56E-05
+    FULL: Distribute matrices           :  F
  
- Orbital energies:
-           1  -11.2060551257522     
-           2 -0.947090206950789     
-           3 -0.543814420080236     
-           4 -0.543786362328516     
-           5 -0.543778183726449     
-           6  0.255258191275106     
-           7  0.324023107358934     
-           8  0.324028835713454     
-           9  0.324037102670552     
-          10  0.742413682791057     
-          11  0.742421420332946     
-          12  0.742429759485767     
-          13   1.22836260947040     
-          14   1.22838084473400     
-          15   1.22841963809916     
-          16   1.24432920012193     
-          17   1.32797817623192     
-    Calculating carmom matrix for DEC calculation...
-    >>>  CPU Time used in DEC: MOL INIT is   0.02 seconds
+ Allocate space for molecule%Co on Master use_bg= F
+ Allocate space for molecule%Cv on Master use_bg= F
+    >>>  CPU Time used in DEC: MOL INIT is   0.01 seconds
     >>> wall Time used in DEC: MOL INIT is   0.01 seconds
     Memory set in input to be:    1.000     GB
+ 
+ 
+    =============================================================================
+         -- Full molecular Coupled-Cluster calculation -- 
+    =============================================================================
+ 
     Using canonical orbitals as requested in input!
  
  
-
-    Full molecular calculation is carried out...
-
 
  ================================================ 
               Full molecular driver               
@@ -780,37 +767,25 @@
     >>> wall Time used in RIMP2: MemCheck is   0.00 seconds
     >>>  CPU Time used in RIMP2: WakeSlaves is   0.00 seconds
     >>> wall Time used in RIMP2: WakeSlaves is   0.00 seconds
-    >>>  CPU Time used in AlphaBeta is   0.05 seconds
-    >>> wall Time used in AlphaBeta is   0.01 seconds
-    >>>  CPU Time used in AlphaCD is   0.09 seconds
-    >>> wall Time used in AlphaCD is   0.02 seconds
-    >>>  CPU Time used in Build_CalphaMO2 is   0.14 seconds
-    >>> wall Time used in Build_CalphaMO2 is   0.04 seconds
-    >>>  CPU Time used in RIMP2: EnergyCont is   0.15 seconds
-    >>> wall Time used in RIMP2: EnergyCont is   0.04 seconds
- RIMP2 CORRELATION ENERGY =  -0.215916130438638     
- LEAK TOOL STATISTICS IN full_canonical_rimp2
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-            LeakTool Memory statistics          
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-  Allocated memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
-  Allocated memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
-  Max allocated memory, TOTAL                          0.136 kB
-  Max allocated memory, real(realk)                    0.136 kB
-  Max allocated memory, integer                        0.000 Byte
-  Max allocated memory, logical                        0.000 Byte
-*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaCD is   0.06 seconds
+    >>> wall Time used in AlphaCD is   0.06 seconds
+    >>>  CPU Time used in Build_CalphaMO2 is   0.10 seconds
+    >>> wall Time used in Build_CalphaMO2 is   0.10 seconds
+    >>>  CPU Time used in RIMP2: Calpha is   0.10 seconds
+    >>> wall Time used in RIMP2: Calpha is   0.10 seconds
+    >>>  CPU Time used in RIMP2: EnergyCont is   0.01 seconds
+    >>> wall Time used in RIMP2: EnergyCont is   0.01 seconds
+ RIMP2 CORRELATION ENERGY =  -0.215916130438644     
     >>>  CPU Time used in RIMP2: Finalize is   0.00 seconds
     >>> wall Time used in RIMP2: Finalize is   0.00 seconds
-    >>>  CPU Time used in FULL RIMP2 is   0.15 seconds
-    >>> wall Time used in FULL RIMP2 is   0.04 seconds
+    >>>  CPU Time used in FULL RIMP2 is   0.11 seconds
+    >>> wall Time used in FULL RIMP2 is   0.11 seconds
   
     >>>  CPU Time used in NucElec is   0.01 seconds
-    >>> wall Time used in NucElec is   0.00 seconds
-    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>> wall Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
  
  
@@ -835,12 +810,12 @@
  
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :        0.171000     s
-    Total Wall time used in CC           :        0.430000E-01 s
+    Total CPU  time used in CC           :        0.115000     s
+    Total Wall time used in CC           :        0.115000     s
     ------------------------------------------------------
 
  
-    Job finished   : Date: 24/03/2016   Time: 13:32:15
+    Job finished   : Date: 12/09/2016   Time: 17:25:27
  
  
 
@@ -857,10 +832,10 @@
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                         26.452 MB
+      Max allocated memory, TOTAL                          6.719 MB
       Max allocated memory, type(matrix)                 140.488 kB
-      Max allocated memory, real(realk)                   26.038 MB
-      Max allocated memory, integer                      413.852 kB
+      Max allocated memory, real(realk)                    6.616 MB
+      Max allocated memory, integer                      103.508 kB
       Max allocated memory, logical                        1.092 kB
       Max allocated memory, character                      2.640 kB
       Max allocated memory, AOBATCH                       90.112 kB
@@ -870,12 +845,12 @@
       Max allocated memory, ATOMTYPEITEM                 450.112 kB
       Max allocated memory, ATOMITEM                       3.072 kB
       Max allocated memory, LSMATRIX                      13.280 kB
-      Max allocated memory, OverlapT                     250.880 kB
+      Max allocated memory, OverlapT                     119.168 kB
       Max allocated memory, linkshell                      0.936 kB
-      Max allocated memory, integrand                      2.867 MB
-      Max allocated memory, integralitem                   5.939 MB
-      Max allocated memory, IntWork                      646.432 kB
-      Max allocated memory, Overlap                       17.233 MB
+      Max allocated memory, integrand                    896.000 kB
+      Max allocated memory, integralitem                   1.638 MB
+      Max allocated memory, IntWork                      161.608 kB
+      Max allocated memory, Overlap                        4.308 MB
       Max allocated memory, ODitem                         3.776 kB
       Max allocated memory, LStensor                      87.660 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
@@ -887,25 +862,25 @@
                in Level 1 The Atomic Calculation                     
       Matrix Operation   # calls          CPU Time         Wall Time
       ===============================================================
-   L1 mat_trans               18            0.0030            0.0000
+   L1 mat_trans               18            0.0000            0.0000
    L1 mat_assign              24            0.0000            0.0000
    L1 mat_copy                 8            0.0000            0.0000
-   L1 mat_mul                 24            0.0000            0.0000
-   L1 mat_add                 26            0.0000            0.0000
-   L1 mat_daxpy               40            0.0000            0.0000
+   L1 mat_mul                 24            0.0000            0.0010
+   L1 mat_add                 26            0.0000            0.0010
+   L1 mat_daxpy               40            0.0000            0.0010
    L1 mat_dotproduct          23            0.0000            0.0000
    L1 mat_sqnorm2             46            0.0000            0.0000
    L1 mat_zero                20            0.0000            0.0000
       ==============================================================
-   L1 TOTAL MAT                             0.0030            0.0000
+   L1 TOTAL MAT                             0.0000            0.0030
       ==============================================================
-   L1     II_get_overlap       2            0.0090            0.0030
-   L1     II_get_kinetic       2            0.0070            0.0020
-   L1   II_get_nucel_mat       2            0.0140            0.0030
-   L1 II_GET_EXCHANGE_MA       8            0.2190            0.0560
-   L1 II_get_coulomb_mat       8            0.1740            0.0410
+   L1     II_get_overlap       2            0.0040            0.0040
+   L1     II_get_kinetic       2            0.0020            0.0030
+   L1   II_get_nucel_mat       2            0.0070            0.0060
+   L1 II_GET_EXCHANGE_MA       8            0.1640            0.1650
+   L1 II_get_coulomb_mat       8            0.1140            0.1090
       ==============================================================
-   L1 TOTAL INTEGRAL                        0.4230            0.1050
+   L1 TOTAL INTEGRAL                        0.2910            0.2870
       ==============================================================
       ===============================================================
       Overall Timings for the Matrix Operations and Integral routines
@@ -913,76 +888,76 @@
       Matrix Operation   # calls          CPU Time         Wall Time
       ===============================================================
    L2 mat_to_full              6            0.0000            0.0000
-   L2 mat_trans               71            0.0040            0.0000
-   L2 mat_assign              83            0.0010            0.0000
+   L2 mat_trans               71            0.0000            0.0000
+   L2 mat_assign              83            0.0000            0.0010
    L2 mat_copy                 6            0.0000            0.0000
-   L2 mat_mul                183            0.0010            0.0000
-   L2 mat_add                136            0.0010            0.0010
-   L2 mat_daxpy              364            0.0070            0.0030
+   L2 mat_mul                183            0.0000            0.0000
+   L2 mat_add                136            0.0000            0.0000
+   L2 mat_daxpy              364            0.0000            0.0000
    L2 mat_dotproduct         126            0.0000            0.0000
-   L2 mat_sqnorm2            146            0.0000            0.0000
-   L2 mat_diag_f               2            0.0000            0.0010
+   L2 mat_sqnorm2            146            0.0000            0.0010
+   L2 mat_diag_f               2            0.0010            0.0000
    L2 mat_create_block         4            0.0000            0.0000
-   L2 mat_scal                72            0.0010            0.0010
-   L2 mat_zero               112            0.0010            0.0000
+   L2 mat_scal                72            0.0000            0.0000
+   L2 mat_zero               112            0.0000            0.0000
    L2 mat_density_from_o       1            0.0000            0.0000
    L2 mat_scal_dia_vec         2            0.0000            0.0000
    L2 mat_dsyev                1            0.0000            0.0000
    L2 mat_identity             5            0.0000            0.0000
    L2 mat_write_to_disk        3            0.0000            0.0000
       ==============================================================
-   L2 TOTAL MAT                             0.0160            0.0060
+   L2 TOTAL MAT                             0.0010            0.0020
       ==============================================================
-   L2     II_get_overlap       1            0.0050            0.0010
-   L2     II_get_kinetic       1            0.0050            0.0010
-   L2   II_get_nucel_mat       1            0.0130            0.0040
-   L2 II_precalc_ScreenM       1            0.1470            0.0370
-   L2 II_GET_EXCHANGE_MA       5            0.7700            0.1940
-   L2 II_get_coulomb_mat       5            0.7260            0.1810
-   L2           homolumo       1            1.2880            0.6720
+   L2     II_get_overlap       1            0.0030            0.0020
+   L2     II_get_kinetic       1            0.0030            0.0030
+   L2   II_get_nucel_mat       1            0.0090            0.0090
+   L2 II_precalc_ScreenM       1            0.0960            0.0970
+   L2 II_GET_EXCHANGE_MA       5            0.5150            0.5150
+   L2 II_get_coulomb_mat       5            0.5570            0.5600
+   L2           homolumo       1            0.6840            0.6860
       ==============================================================
-   L2 TOTAL INTEGRAL                        2.9540            1.0900
+   L2 TOTAL INTEGRAL                        1.8670            1.8720
       ==============================================================
       ===============================================================
       Overall Timings for the Matrix Operations and Integral routines
                in Level 3 The Full molecular Calculation             
       Matrix Operation   # calls          CPU Time         Wall Time
       ===============================================================
-   L3 mat_set_from_full        5            0.0010            0.0000
-   L3 mat_to_full              6            0.0000            0.0000
-   L3 mat_trans              203            0.0070            0.0030
-   L3 mat_assign             235            0.0030            0.0010
+   L3 mat_set_from_full        5            0.0000            0.0000
+   L3 mat_to_full              6            0.0010            0.0000
+   L3 mat_trans              203            0.0020            0.0020
+   L3 mat_assign             235            0.0020            0.0000
    L3 mat_copy                12            0.0000            0.0000
-   L3 mat_mul                480            0.0070            0.0020
-   L3 mat_add                686            0.0030            0.0000
-   L3 mat_daxpy             2120            0.0160            0.0010
-   L3 mat_dotproduct         821            0.0060            0.0000
-   L3 mat_sqnorm2            506            0.0040            0.0010
+   L3 mat_mul                480            0.0010            0.0000
+   L3 mat_add                686            0.0000            0.0020
+   L3 mat_daxpy             2120            0.0030            0.0030
+   L3 mat_dotproduct         821            0.0020            0.0010
+   L3 mat_sqnorm2            506            0.0000            0.0010
    L3 mat_diag_f               1            0.0000            0.0010
    L3 mat_create_block         1            0.0000            0.0000
-   L3 mat_scal               246            0.0020            0.0000
-   L3 mat_zero               439            0.0070            0.0010
+   L3 mat_scal               246            0.0000            0.0000
+   L3 mat_zero               439            0.0040            0.0000
    L3 mat_scal_dia_vec         2            0.0000            0.0000
-   L3 mat_dsyev                1            0.0010            0.0000
-   L3 mat_identity             8            0.0010            0.0000
-   L3 mat_write_to_disk       10            0.0000            0.0000
+   L3 mat_dsyev                1            0.0000            0.0030
+   L3 mat_identity             8            0.0000            0.0010
+   L3 mat_write_to_disk       10            0.0010            0.0000
       ==============================================================
-   L3 TOTAL MAT                             0.0560            0.0100
+   L3 TOTAL MAT                             0.0160            0.0100
       ==============================================================
-   L3     II_get_overlap       1            0.0060            0.0010
-   L3     II_get_kinetic       2            0.0110            0.0040
-   L3   II_get_nucel_mat       2            0.0270            0.0060
-   L3 II_precalc_ScreenM       2            0.3330            0.0860
+   L3     II_get_overlap       1            0.0020            0.0030
+   L3     II_get_kinetic       2            0.0060            0.0050
+   L3   II_get_nucel_mat       2            0.0150            0.0170
+   L3 II_precalc_ScreenM       2            0.1830            0.1840
    L3      II_get_nucpot       2            0.0000            0.0000
-   L3 II_GET_EXCHANGE_MA       7            1.5210            0.3830
-   L3 II_get_coulomb_mat       7            1.1580            0.2880
-   L3           homolumo       1            1.8070            0.6810
+   L3 II_GET_EXCHANGE_MA       7            0.9440            0.9500
+   L3 II_get_coulomb_mat       7            0.8880            0.8870
+   L3           homolumo       1            0.6730            0.6740
       ==============================================================
-   L3 TOTAL INTEGRAL                        4.8670            1.4500
+   L3 TOTAL INTEGRAL                        2.7120            2.7250
       ==============================================================
-    >>>  CPU Time used in LSDALTON is   8.67 seconds
-    >>> wall Time used in LSDALTON is   2.76 seconds
+    >>>  CPU Time used in LSDALTON is   5.04 seconds
+    >>> wall Time used in LSDALTON is   5.06 seconds
 
     End simulation
-     Date and time (Linux)  : Thu Mar 24 13:32:15 2016
+     Date and time (Linux)  : Mon Sep 12 17:25:27 2016
      Host name              : localhost.localdomain                   

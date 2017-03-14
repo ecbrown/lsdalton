@@ -80,6 +80,8 @@ subroutine dec_lsmpi_slave(comm)
          call lsquit('No LSTHCRIMP2_integrals_and_amplitudes_slave',-1)
       case(RIMP2FULL);
          call full_canonical_rimp2_slave
+      case(DECCCSDF12RHS)
+         call mpi_communicate_get_f12_singles_and_doubles_slave
       case(RIMP2F12FULL);
          call full_canonical_rimp2f12_slave
       case(LSTHCRIMP2FULL);
@@ -94,6 +96,8 @@ subroutine dec_lsmpi_slave(comm)
          call get_f12_fragment_energy_slave
       case(CCSDDATA);
          call ccsd_data_preparation
+      case(MO_RIINTEGRAL_SIMPLE);
+         call get_mo_riintegral_par_slave
       case(MO_INTEGRAL_SIMPLE);
          call get_mo_integral_par_slave
       case(CCSDSLV4E2);

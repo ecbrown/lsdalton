@@ -62,7 +62,7 @@ contains
 
     ! Try to read orbitals from file
     readfailed =.true.
-    if((DECinfo%DECrestart.or.DECinfo%HFrestart).and.(.not.DECinfo%do_lofex)) then
+    if((DECinfo%DECrestart.or.DECinfo%HFrestart).and.(.not.DECinfo%do_lofex).and.(.not.DECinfo%Simulate_full)) then
        call read_DECorbitals_from_file(nocc,nvirt,OccOrbitals,UnoccOrbitals,readfailed)
     end if
 

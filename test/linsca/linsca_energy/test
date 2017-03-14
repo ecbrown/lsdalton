@@ -2,17 +2,27 @@
 
 import os
 import sys
-
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
-from runtest_lsdalton import Filter, TestRun
 
-test = TestRun(__file__, sys.argv)
+from runtest import version_info, get_filter, cli, run
+from runtest_config import configure
 
-f = Filter()
-f.add(string = 'Final HF energy',
-      rel_tolerance = 1.0e-9)
-f.add(string = 'Allocated memory (TOTAL)')
+assert version_info.major == 2
 
-test.run(['energy.dal'], ['h2o.mol'], {'out': f})
+f = [
+    get_filter(string='Final HF energy',
+               rel_tolerance=1.0e-9),
+    get_filter(string='Allocated memory (TOTAL)')
+]
 
-sys.exit(test.return_code)
+options = cli()
+
+ierr = 0
+for inp in ['energy.dal']:
+    for mol in ['h2o.mol']:
+        ierr += run(options,
+                    configure,
+                    input_files=[inp, mol],
+                    filters={'out': f})
+
+sys.exit(ierr)

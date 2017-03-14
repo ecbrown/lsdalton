@@ -28,6 +28,7 @@ public :: mat_dense_Tr
 public :: mat_dense_TrAB 
 public :: mat_dense_mul
 public :: mat_dense_dmul
+public :: mat_dense_vecmul
 public :: mat_dense_extract_diagonal
 public :: mat_dense_add_to_diagonal
 public :: mat_dense_add
@@ -78,7 +79,7 @@ public :: mat_dense_sum
 public :: mat_dense_report_sparsity
 public :: mat_dense_insert_section
 public :: mat_dense_get_elm
-
+public :: mat_dense_diagAB
 private
 
   contains
@@ -352,13 +353,21 @@ private
 
 
      if (transb == 'n' .or. transb == 'N') then
-
-       do i=1,n
-        call daxpy(m,alpha*a(i),b%elms(i),n,c%elms(i),n)
-       enddo
+        !do i=1,n
+        ! do j=1,m
+        !   C(i,j) = C(i,j) + a(i)*b(i,j)
+        ! enddo
+        !enddo
+        do i=1,n
+           call daxpy(m,alpha*a(i),b%elms(i),n,c%elms(i),n)
+        enddo
 
      elseif (transb == 't' .or. transb == 'T') then
-
+        !do i=1,m
+        ! do j=1,n
+        !   C(i,j) = C(i,j) + a(i)*b(j,i)
+        ! enddo
+        !enddo
        do i=1,m
         call daxpy(n,alpha*a(i),b%elms(n*(i-1)+1),1,c%elms(i),m)
        enddo
@@ -369,17 +378,45 @@ private
      endif
   end subroutine mat_dense_dmul
 
-!> \brief Extract diagonal
-  subroutine mat_dense_extract_diagonal(diag,A)
-      implicit none
-      real(realk), intent(inout) :: diag(:)
-      type(Matrix), intent(in) :: A
-      integer :: n
+  !> \brief See mat_vecmul in mat-operations.f90
+  subroutine mat_dense_vecmul(a,b,transb,alpha,beta,c) 
+     implicit none
+     real(realk), intent(in)  :: a(:)
+     TYPE(Matrix), intent(IN) :: b
+     character, intent(in)    :: transb
+     REAL(realk), INTENT(IN)  :: alpha, beta
+     TYPE(Matrix)             :: c  
+     INTEGER                  :: i,j
+     call ls_vecmul(a,b%elms,b%nrow,b%ncol,transb,alpha,&
+          & beta,c%elms,C%nrow,C%ncol)     
+   end subroutine mat_dense_vecmul
 
-      n=A%nrow
-      call dcopy(n,A%elms,n+1,diag,1)
+   !> \brief Extract diagonal
+   subroutine mat_dense_extract_diagonal(diag,A)
+     implicit none
+     real(realk), intent(inout) :: diag(:)
+     type(Matrix), intent(in) :: A
+     integer :: n
+     
+     n=A%nrow
+     call dcopy(n,A%elms,n+1,diag,1)
+     
+   end subroutine mat_dense_extract_diagonal
 
-  end subroutine mat_dense_extract_diagonal
+   !> \brief see mat_diagAB
+   subroutine mat_dense_diagAB(n,diag,A,B)
+     implicit none
+     integer,intent(in) :: n
+     real(realk), intent(inout) :: diag(n)
+     type(Matrix), intent(in) :: A,B
+     !
+     integer :: i,k
+     real(realk), external :: ddot     
+     k=B%nrow
+     do i=1,n
+        diag(i) = ddot(A%ncol,A%elms(i),n,B%elms(1+(i-1)*k),1)
+     enddo     
+   end subroutine mat_dense_diagAB
 
 !> \brief Extract diagonal
   subroutine mat_dense_add_to_diagonal(diag,A)

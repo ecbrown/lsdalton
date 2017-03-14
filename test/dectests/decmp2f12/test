@@ -16,8 +16,8 @@ f.add(from_string = 'Hartree-Fock energy',
       to_string   = 'DEC energy',
       rel_tolerance = 1.0e-5)
 
-f.add(string = 'MP2 CORRECTION TO ENERGY',rel_tolerance = 1.0e-5)
-f.add(string = 'F12 CORRECTION TO MP2 ENERGY',rel_tolerance = 1.0e-5)
+#f.add(string = 'MP2 CORRECTION TO ENERGY',rel_tolerance = 1.0e-5)
+#f.add(string = 'F12 CORRECTION TO MP2 ENERGY',rel_tolerance = 1.0e-5)
 
 f.add(string = 'Allocated memory (TOTAL)')
 

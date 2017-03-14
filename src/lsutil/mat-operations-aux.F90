@@ -42,7 +42,8 @@ MODULE matrix_operations_aux
         & MAT_TO_VEC, mat_report_sparsity, mat_inquire_cutoff, mat_dmul,&
         & mat_hmul, mat_hdiv, mat_dger, mat_dhmul, mat_zero_cutoff,&
         & mat_dE_dmu, mat_column_norm, mat_sum, mat_Condition_Number,&
-        & mat_plugin_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd
+        & mat_plugin_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd, mat_vecmul,&
+        & mat_diagAB
    contains
 
 SUBROUTINE Mat_Condition_Number(A,ConditionNumber)
@@ -1441,6 +1442,34 @@ subroutine mat_read_from_disk2(iunit,A)
     end subroutine mat_inquire_cutoff
 #endif
 
+    !> \brief calc diagonal of A*B (same as mat_mul + mat_extract_diagonal)
+    !> \author Thomas Kjaergaard
+    !> \date 2017
+    !> \param diag The diagonal
+    !> \param A The first matrix 
+    !> \param B The second matrix 
+    subroutine mat_diagAB(n,diag,A,B)
+      implicit none
+      integer,intent(in) :: n
+      real(realk), intent(inout)  :: diag(n)
+      TYPE(Matrix), intent(IN) :: A,b
+      !
+      type(matrix) :: C
+
+      call time_mat_operations1
+      select case(matrix_type)
+      case(mtype_dense)
+         call mat_dense_diagAB(n,diag,A,B)
+      case default
+         call mat_init(C,A%nrow,B%ncol)
+         call mat_mul(A,B,'n','n',1.0_realk,0.0_realk,C)
+         call mat_extract_diagonal(diag,C)
+         call mat_free(C)
+      end select
+      call time_mat_operations2(JOB_mat_diagAB)
+      
+    end subroutine mat_diagAB
+    
 !> \brief Make c = alpha*diag(a)b + beta*c, where a is realk(:) b,c are type(matrix) and alpha,beta are parameters
 !> \author B. Jansik
 !> \date 2010
@@ -1512,18 +1541,73 @@ subroutine mat_read_from_disk2(iunit,A)
              if (transb == 'n' .or. transb == 'N') then
                 !assumes bfull(n,m), cfull(n,m)
                 do i=1,n
+                   !cfull(i,j) = a(i)*bfull(i,j)
                    call daxpy(m,alpha*a(i),bfull(i,1),n,cfull(i,1),n)
                 enddo                
              elseif (transb == 't' .or. transb == 'T') then                
                 !assumes bfull(n,m), cfull(m,n)
                 do i=1,m
-                   call daxpy(n,alpha*a(i),bfull(:,i),1,cfull(i,1),m)
+                   call daxpy(n,alpha*a(i),bfull(1,i),1,cfull(i,1),m)
                 enddo                
              endif
            end subroutine gen_dmul
 
     end subroutine mat_dmul
 
+    !> \brief Make c(i,j) = alpha*op(a(i)*b(i,j)) + beta*c(i,j) 
+    !> \author Thomas Kjaergaard
+    !> \date 2010
+    !> \param a The first realk(:) diagonal 
+    !> \param b The second type(matrix) factor
+    !> \param transb 'T'/'t' if b should be transposed, 'N'/'n' otherwise
+    !> \param alpha The alpha parameter
+    !> \param beta The beta parameter
+    !> \param c The output type(matrix)
+    subroutine mat_vecmul(a, b, transb, alpha, beta, c)
+      implicit none
+      real(realk), intent(in)  :: a(:)
+      TYPE(Matrix), intent(IN) :: b
+      character, intent(in)    :: transb
+      REAL(realk), INTENT(IN)  :: alpha, beta
+      TYPE(Matrix), intent(inout):: c
+      integer :: ak, bk, ci, cj, n, m
+      TYPE(Matrix) :: C2,C3
+      real(realk),pointer :: bfull(:,:),cfull(:,:)
+      if (transb == 'n' .or. transb == 'N') then
+         !assumes bfull(n,m), cfull(n,m)
+         IF(b%nrow.NE.C%nrow)call lsquit('dim mismatch mat_dmul',-1)
+         IF(b%ncol.NE.C%ncol)call lsquit('dim mismatch mat_dmul',-1)
+      elseif (transb == 't' .or. transb == 'T') then                
+         IF(b%nrow.NE.C%ncol)call lsquit('dim mismatch mat_dmul',-1)
+         IF(b%ncol.NE.C%nrow)call lsquit('dim mismatch mat_dmul',-1)
+      else
+         print*,'unknown format in mat_dense_dmul'
+         CALL LSQUIT( 'unknown format in mat_dense_dmul',-1)
+      endif
+      
+      call time_mat_operations1
+      select case(matrix_type)
+      case(mtype_dense)
+         call mat_dense_vecmul(a,b,transb,alpha,beta,c)
+      case(mtype_scalapack)
+         call mat_scalapack_vecmul(a,b,transb,alpha,beta,c)
+      case default
+         call lsquit("mat_dmul not implemented for this type of matrix",-1)
+         !Not thoroughly tested 
+         call mem_alloc(bfull,b%nrow,b%ncol)
+         call mem_alloc(cfull,b%nrow,b%ncol)
+         cfull = 0.0E0_realk
+         call mat_to_full(B,1.0E0_realk,Bfull)
+         n = b%nrow
+         m = b%ncol
+         call ls_vecmul(a,Bfull,B%nrow,B%ncol,transb,alpha,beta,Cfull,C%nrow,C%ncol)
+         call mat_set_from_full(Cfull,1.0E0_realk,C)
+         call mem_dealloc(Bfull)
+         call mem_dealloc(Cfull)
+      end select
+      call time_mat_operations2(JOB_mat_vecmul)
+    end subroutine mat_vecmul
+    
     !> \brief Make Cij = alpha*Aij*Bij+beta*Cij (Hadamard product), where alpha is a realk and A,B,C are type(matrix)
     !> \author I.M Hoyvik
     !> \date 2012

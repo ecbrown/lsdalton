@@ -13,7 +13,6 @@ module decf12_routines_module
   use matrix_module
   use matrix_operations
   use memory_handling
-  use IchorErimoduleHost
 
   ! DEC DEPENDENCIES (within deccc directory)   
   ! *****************************************
@@ -182,8 +181,8 @@ subroutine ContractOne4CenterF12IntegralsRobustRIB1_dec(nBA,ncore,n,nocvAOS,Rtil
             TMP_IJIJ = 0.0E0_realk
             TMP_JIIJ = 0.0E0_realk
             DO ALPHA = 1,NBA
-               TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,I,I+ncore)*Rtilde(ALPHA,J,J) + Rtilde(ALPHA,I,I)*CalphaR(ALPHA,J,J+ncore)
-               TMP_JIIJ = TMP_JIIJ + CalphaR(ALPHA,I,J+ncore)*Rtilde(ALPHA,J,I) + Rtilde(ALPHA,I,J)*CalphaR(ALPHA,J,I+ncore)
+               TMP_IJIJ = TMP_IJIJ + CalphaR(ALPHA,I,I+ncore)*Rtilde(ALPHA,J,J) + CalphaR(ALPHA,J,J+ncore)*Rtilde(ALPHA,I,I)
+               TMP_JIIJ = TMP_JIIJ + CalphaR(ALPHA,I,J+ncore)*Rtilde(ALPHA,J,I) + CalphaR(ALPHA,J,I+ncore)*Rtilde(ALPHA,I,J)
             ENDDO
             TMP = TMP + 7.0E0_realk * TMP_IJIJ + TMP_JIIJ
          ENDIF
@@ -357,9 +356,9 @@ subroutine ContractTwo4CenterF12IntegralsRIX2_dec(nBA,nBA2,n1,n2,CalphaC,CalphaG
                   ENDDO
                   DO beta = 1, nBA
                      tmpG1 = tmpG1 + CalphaC(BETA,p,i)*CalphaG(BETA,q,j)
-                     tmpG2 = tmpG2 + CalphaG(BETA,p,i)*CalphaC(BETA,q,j)
-                     tmpG3 = tmpG3 + CalphaG(BETA,p,j)*CalphaC(BETA,q,i)
                      tmpG4 = tmpG4 + CalphaC(BETA,p,j)*CalphaG(BETA,q,i)
+                     tmpG2 = tmpG2 + CalphaC(BETA,q,j)*CalphaG(BETA,p,i)
+                     tmpG3 = tmpG3 + CalphaC(BETA,q,i)*CalphaG(BETA,p,j)
                   ENDDO
                   EJ = EJ + tmpR1*(tmpG1 + tmpG2)
                   EK = EK + tmpR1*(tmpG3 + tmpG4)
@@ -510,6 +509,9 @@ subroutine ContractTwo4CenterF12IntegralsRIC1C2_dec(nBA,n1,n2,CalphaV,CalphaD,Ta
    real(realk) :: tmpR,tmpG,tmpT
    !Dopair                                                                          
    logical,intent(in),optional :: dopair_occ_in(n1,n1)
+    real(realk) :: tmp_aibj(n2,n1,n2,n1)
+
+
 !   logical :: dopair_occ(n1,n1)
    !Exchange Ripjq*Gjpiq Scaling(N*N*O*O*Naux)
    EJ =  0.0E0_realk
@@ -560,6 +562,23 @@ subroutine ContractTwo4CenterF12IntegralsRIC1C2_dec(nBA,n1,n2,CalphaV,CalphaD,Ta
     !$OMP END PARALLEL DO
    endif   
    EJK = -5.0E0_realk/4.0E0_realk*EJ + 1.0E0_realk/4.0E0_realk*EK 
+
+   DO a=1,n2 !nvirt 
+      DO i=1,n1 !nocc
+         DO b=1,n2 !nvirt
+            DO j=1,n1 !nocc
+               tmpR = 0.0E0_realk
+               tmpG = 0.0E0_realk                                                                     
+               DO alpha = 1,NBA 
+                  tmpR = tmpR + CalphaV(alpha,i,a)*CalphaD(alpha,j,b) + CalphaV(alpha,j,b)*CalphaD(alpha,i,a)
+                  tmpG = tmpG + CalphaV(alpha,j,a)*CalphaD(alpha,i,b) + CalphaV(alpha,i,b)*CalphaD(alpha,j,a)
+               ENDDO
+               tmp_aibj(a,i,b,j) = -5.0E0_realk/4.0E0_realk*tmpR + 1.0E0_realk/4.0E0_realk*tmpG          
+            ENDDO                                                                                     
+         ENDDO                                                                                      
+      ENDDO                                                                                       
+   ENDDO
+
 end subroutine ContractTwo4CenterF12IntegralsRIC1C2_dec
 
 !> \brief Calculate the single/pair fragment energy contribution for two of the X-terms denoted EX3 and EX4
@@ -616,6 +635,8 @@ subroutine ContractTwo4CenterF12IntegralsRIX34_dec(nBA,n1,n2,n3,&
                   DO beta = 1,NBA
                      tmpG31 = tmpG31 + CalphaC(beta,m,i)*CalphaP(beta,c,j)
                      tmpG32 = tmpG32 + CalphaG(beta,m,i)*CalphaGcabs(beta,j,c)
+
+
                      tmpG33 = tmpG33 + CalphaG(beta,m,j)*CalphaGcabs(beta,i,c)
                      tmpG34 = tmpG34 + CalphaC(beta,m,j)*CalphaP(beta,c,i)
                   ENDDO
@@ -1070,12 +1091,14 @@ subroutine ContractOne4CenterF12IntegralsRIV1a_dec(nBA,nocc,nvirt,nocv,noccfull,
    real(realk),intent(inout) :: EJK
 
    !local variables
-   real(realk) :: EJ,EK,tmpEJ,tmpEK
+   real(realk) :: EJ,EK,EJ1,EK1,tmpEJ,tmpEK,tmpK,tmpJ
    integer :: I,ALPHA,J,A,B
-   
+   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)    
+
    !Dopair
    logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
    logical :: dopair_occ(nocc,nocc)
+
    if(present(dopair_occ_in)) then
       dopair_occ = dopair_occ_in
    else
@@ -1105,7 +1128,39 @@ subroutine ContractOne4CenterF12IntegralsRIV1a_dec(nBA,nocc,nvirt,nocv,noccfull,
       ENDDO
    ENDDO
    !$OMP END PARALLEL DO
-  EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
+   EJK = -1.25E0_realk*EJ+0.25E0_realk*EK
+
+   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(I,J,&
+   !$OMP A,B,ALPHA,tmpJ,tmpK) SHARED(Calpha,nocc,noccfull,nvirt,nba,tmp)
+   do a=1,nvirt                                                                                 
+      do i=1,nocc                                                                               
+         do b=1,nvirt                                                                           
+            do j=1,nocc                                                                         
+               tmpJ  = 0.0e0_realk                                                              
+               tmpK  = 0.0e0_realk                                                              
+               do alpha=1,nba                                                                   
+                  tmpJ = tmpJ + Calpha(ALPHA,I,A+noccfull)*Calpha(ALPHA,J,B+noccfull)
+                  tmpK = tmpK + Calpha(ALPHA,J,A+noccfull)*Calpha(ALPHA,I,B+noccfull)
+               enddo                                                                            
+               tmp(a,i,b,j) = 1.0E0_realk*(1.25e0_realk*tmpJ - 0.25e0_realk*tmpK)               
+            enddo                                                                               
+         enddo                                                                                  
+      enddo                                                                                     
+   enddo
+   !$OMP END PARALLEL DO
+                                                                                                
+!   DO a=1,nvirt                                                                                 
+!      DO i=1,nocc                                                                               
+!         DO b=1,nvirt                                                                           
+!            DO j=1,nocc                                                                         
+!               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
+!                  print *, "Ref Vaibj1a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
+!               endif                                                                            
+!            ENDDO                                                                               
+!         ENDDO                                                                                  
+!      ENDDO                                                                                     
+!   ENDDO  
+
 end subroutine ContractOne4CenterF12IntegralsRIV1a_dec
 
 !> \brief Calculate the energy contribution for one of the V_a-terms denoted EV2A
@@ -1120,12 +1175,13 @@ subroutine ContractTwo4CenterF12IntegralsRIV2a_dec(nBA,nBA2,offset,nocc,nvirt,no
    real(realk),intent(in)    :: CalphaR(nBA,nocv,nocv)
    real(realk),intent(in)    :: CalphaG(nBA2,nocc,nocv)
    real(realk),intent(in)    :: Taibj(nvirt,nocc,nvirt,nocc)
+   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)    
 
    real(realk),intent(inout) :: EJK
-   real(realk)               :: EJ,EK,tmpEJ,tmpEK
+   real(realk)               :: EJ,EK,tmpEJ,tmpEK,tmpJ,tmpK
    !local variables
    integer :: q,p,i,j,alpha,a,b,beta
-   real(realk) :: tmpR,tmpG
+   real(realk) :: tmpR,tmpG,tmpG1,tmpG2
    
    !Dopair
    logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
@@ -1171,6 +1227,47 @@ subroutine ContractTwo4CenterF12IntegralsRIV2a_dec(nBA,nBA2,offset,nocc,nvirt,no
    ENDDO
    !$OMP END PARALLEL DO
    EJK = 1.25E0_realk*EJ - 0.25E0_realk*EK 
+
+   DO a=1,nvirt 
+      DO i=1,nocc
+         DO b=1,nvirt 
+            DO j=1,nocc
+                  tmpEJ = 0.0E0_realk
+                  tmpEK = 0.0E0_realk
+                  DO p=1,nocv
+                     DO q=1,nocv 
+                        tmpR = 0.0E0_realk
+                        DO alpha = 1,NBA
+                           tmpR = tmpR + CalphaR(alpha,p,a+noccfull)*CalphaR(alpha,q,b+noccfull)
+                        ENDDO
+                        tmpG1 = 0.0E0_realk
+                        tmpG2 = 0.0E0_realk
+                        DO beta = 1,NBA2
+                           tmpG1 = tmpG1 + CalphaG(beta,i,p)*CalphaG(beta,j,q)
+                           tmpG2 = tmpG2 + CalphaG(beta,j,p)*CalphaG(beta,i,q)
+                        ENDDO
+                        tmpEJ = tmpEJ + tmpR*tmpG1
+                        tmpEK = tmpEK + tmpR*tmpG2
+                     ENDDO
+                  ENDDO
+                  tmp(a,i,b,j) = -1.0E0_realk*(1.25e0_realk*tmpEJ - 0.25e0_realk*tmpEK)    
+               ENDDO
+            ENDDO
+      ENDDO
+   ENDDO
+!   !$OMP END PARALLEL DO
+
+!   DO a=1,nvirt                                                                                 
+!      DO i=1,nocc                                                                               
+!         DO b=1,nvirt                                                                           
+!            DO j=1,nocc                                                                         
+!               if(abs(tmp(a,i,b,j))>1E-8) then                                                  
+!                  print *, "Ref Vaibj2a(a,i,b,j) ",a,i,b,j,tmp(a,i,b,j)                             
+!               endif                                                                            
+!            ENDDO                                                                               
+!         ENDDO                                                                                  
+!      ENDDO                                                                                     
+!   ENDDO  
 end subroutine ContractTwo4CenterF12IntegralsRIV2a_dec
 
 !> \brief Calculate the energy contribution for two of the V_a-terms denoted EV3A and EV4A 
@@ -1192,7 +1289,10 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    integer     :: m,c,i,j,a,b,alpha,beta
    real(realk) :: tmpR3,tmpG13
    real(realk) :: tmpEJ3,tmpEK3
-   real(realk) :: EK3, EJ3
+   real(realk) :: EK3, EJ3, tmpEJ4, tmpR4, tmpG23
+  
+   real(realk) :: tmp(nvirt,nocc,nvirt,nocc)
+
    !Dopair
    logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
    logical :: dopair_occ(nocc,nocc)
@@ -1203,6 +1303,7 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    endif   
    EJ3 =  0.0E0_realk
    EK3 =  0.0E0_realk
+ 
    !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) PRIVATE(a,b,m,c,i,j,alpha,beta,tmpEJ3,&
    !$OMP tmpR3,tmpG13) SHARED(nBA,nBA2,nocc,nvirt,noccfull,ncabsMO,CalphaRcabs,&
    !$OMP CalphaGcabs,CalphaR,CalphaG,Taibj,dopair_occ) REDUCTION(+:EJ3,EK3)
@@ -1237,6 +1338,37 @@ subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec(nBA,nBA2,nocc,nvirt,nocv,n
    !$OMP END PARALLEL DO
    EJK3 = 1.25E0_realk*EJ3-0.25E0_realk*EK3
    EJK4 = EJK3
+
+ !  DO a=1,nvirt 
+ !     DO i=1,nocc
+ !        DO b=1,nvirt 
+ !           DO j=1,nocc 
+ !                 tmpEJ3 = 0.0E0_realk
+ !                 tmpEJ4 = 0.0E0_realk
+ !                 DO m=1,noccfull
+ !                    DO c=1,ncabsMO
+ !                       tmpR3 = 0.0E0_realk
+ !                       tmpR4 = 0.0E0_realk
+ !                       DO alpha = 1,NBA2
+ !                          tmpR3 = tmpR3 + CalphaR(alpha,a+noccfull,m)*CalphaRcabs(alpha,b+noccfull,c)
+ !                          tmpR4 = tmpR4 + CalphaR(alpha,b+noccfull,m)*CalphaRcabs(alpha,a+noccfull,c)
+ !                       ENDDO
+ !                       tmpG13 = 0.0E0_realk
+ !                       tmpG23 = 0.0E0_realk
+ !                       DO beta = 1,NBA
+ !                          tmpG13 = tmpG13 + CalphaG(beta,i,m)*CalphaGcabs(beta,j,c)
+ !                          tmpG23 = tmpG23 + CalphaG(beta,j,m)*CalphaGcabs(beta,i,c)
+ !                       ENDDO
+ !                       tmpEJ3 = tmpEJ3 + (tmpR3*tmpG13 + tmpR4*tmpG23)
+ !                       tmpEJ4 = tmpEJ4 + (tmpR3*tmpG23 + tmpR4*tmpG13)
+ !                    ENDDO
+ !                 ENDDO
+ !                    tmp(a,i,b,j) = -1.E0_realk*(1.25e0_realk*tmpEJ3 - 0.25e0_realk*tmpEJ4) 
+ !              ENDDO
+ !           ENDDO
+ !        ENDDO
+ !     ENDDO
+
 end subroutine ContractTwo4CenterF12IntegralsRIV3aV4a_dec
 
 !> \brief Calculate the energy contribution for two of the C-terms denoted EC1 and EC2
@@ -1255,8 +1387,9 @@ subroutine ContractTwo4CenterF12IntegralsRIC1aC2a_dec(nBA,nocc,nvirt,nocv,noccfu
    real(realk),intent(inout) :: EJK
    ! local variables
    integer :: a,b,i,j,alpha
-   real(realk) :: tmp
+   real(realk) :: tmp,tmpJ,tmpK
    real(realk) :: EJ,EK
+   real(realk) :: tmp_aibj(nvirt,nocc,nvirt,nocc)
    !Dopair
    logical,intent(in),optional :: dopair_occ_in(nocc,nocc)
    logical :: dopair_occ(nocc,nocc)
@@ -1289,6 +1422,26 @@ subroutine ContractTwo4CenterF12IntegralsRIC1aC2a_dec(nBA,nocc,nvirt,nocv,noccfu
    ENDDO
    !$OMP END PARALLEL DO
    EJK = -1.25E0_realk*EJ + 0.25E0_realk*EK
+
+   DO a=1,nvirt
+      DO i=1,nocc
+         DO b=1,nvirt
+            DO j=1,nocc
+                  tmpJ  = 0.0E0_realk
+                  tmpK  = 0.0E0_realk
+                  DO alpha = 1,nBA
+                     tmpJ = tmpJ + CalphaC(alpha,i,a+noccfull)*CalphaD(alpha,j,b) + &
+                     & CalphaC(alpha,j,b+noccfull)*CalphaD(alpha,i,a)
+
+                     tmpK = tmpK + CalphaC(alpha,j,a+noccfull)*CalphaD(alpha,i,b) + &
+                     & CalphaC(alpha,i,b+noccfull)*CalphaD(alpha,j,a)
+                  ENDDO
+                  tmp_aibj(a,i,b,j) = 1.25E0_realk*tmpJ - 0.25E0_realk*tmpK
+               ENDDO
+            ENDDO
+      ENDDO
+   ENDDO
+
 end subroutine ContractTwo4CenterF12IntegralsRIC1aC2a_dec
 
 !> \brief Calculate the energy contribution for one of the V_B-terms denoted EV1B 

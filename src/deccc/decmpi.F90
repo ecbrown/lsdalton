@@ -55,10 +55,12 @@ module decmpi_module
        & rpa_fock_communicate_data, &
        & mpi_dec_fullinfo_master_to_slaves_precursor,&
        & wake_slaves_for_simple_mo,&
+       & wake_slaves_for_simple_rimo,&
        & get_slaves_to_simple_par_mp2_res,&
        & get_slaves_ccsd_multipliers_parallel,&
        & check_job, &
-       & mpi_communicate_MyFragment_f12,&
+       & mpi_communicate_MyFragment_f12,&  
+       & mpi_communicate_get_f12_singles_and_doubles, &
        & get_slaves_full_canon_unrest_mp2
 #else
 public :: check_job
@@ -459,7 +461,68 @@ contains
     call time_start_phase( PHASE_WORK )
   end subroutine mpi_communicate_MyFragment 
 
-  subroutine mpi_communicate_MyFragment_f12(MyFragment,Taibj,fragcase,dopair)
+  subroutine mpi_communicate_get_f12_singles_and_doubles(t1,t2,MyFragment)
+    implicit none
+    !> Fragment under consideration
+    type(decfrag),intent(inout) :: MyFragment
+    type(tensor) :: t2
+    type(tensor) :: t1
+    !local variables
+    integer(kind=ls_mpik) :: master
+    integer :: nrow,ncol, dummy
+    logical :: DoBasis
+    DoBasis = .TRUE.
+    call time_start_phase( PHASE_COMM )
+    master = 0
+    ! Init MPI buffer which eventually will contain all fragment info
+    ! ***************************************************************
+    ! MASTER: Prepare for writing to buffer
+    ! SLAVE: Receive buffer
+    call ls_mpiInitBuffer(master,LSMPIBROADCAST,infpar%lg_comm)
+
+    ! Buffer handling
+    ! ***************
+    ! MASTER: Put information info buffer
+    ! SLAVE: Put buffer information into decfrag structure
+    ! Fragment information
+    call mpicopy_fragment(MyFragment,infpar%lg_comm,DoBasis)
+
+    !!!! FIXME Need to be fixed... Can be put inside mpicopy_fragment 
+    if(infpar%lg_mynum .ne. master) then
+       call mem_alloc(MyFragment%Ccabs,MyFragment%ncabsAO,MyFragment%ncabsMO)
+       call mem_alloc(MyFragment%Cri,MyFragment%ncabsAO,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot)
+       call mem_alloc(MyFragment%hJir,MyFragment%noccEOS,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Krs,MyFragment%ncabsAO,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Frs,MyFragment%ncabsAO,MyFragment%ncabsAO)
+       call mem_alloc(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot)
+       call mem_alloc(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot)
+
+    endif
+    call ls_mpi_buffer(MyFragment%Ccabs,MyFragment%ncabsAO,MyFragment%ncabsMO,master)
+    call ls_mpi_buffer(MyFragment%Cri,MyFragment%ncabsAO,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot,master)
+    call ls_mpi_buffer(MyFragment%hJir,MyFragment%noccEOS,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Krs,MyFragment%ncabsAO,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Frs,MyFragment%ncabsAO,MyFragment%ncabsAO,master)
+    call ls_mpi_buffer(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot,master)
+    call ls_mpi_buffer(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot,master)
+
+    ! Finalize MPI buffer
+    ! *******************
+    ! MASTER: Send stuff to slaves and deallocate temp. buffers
+    ! SLAVE: Deallocate buffer etc.
+    call ls_mpiFinalizeBuffer(master,LSMPIBROADCAST,infpar%lg_comm)
+
+    dummy = 0
+    call tensor_buffer(dummy,comm=infpar%lg_comm,root=infpar%master)
+    call tensor_switch_access(t1)
+    call tensor_switch_access(t2)
+    call tensor_buffer_finalize()
+    call time_start_phase( PHASE_WORK )
+  end subroutine mpi_communicate_get_f12_singles_and_doubles
+
+  subroutine mpi_communicate_MyFragment_f12(MyFragment,Taibj,fragcase,dopair,Tai)
     implicit none
     !> Fragment under consideration
     type(decfrag),intent(inout) :: MyFragment
@@ -467,8 +530,8 @@ contains
     integer :: fragcase
     !> dopair_occ array
     logical,intent(inout) :: dopair
-
-    real(realk),pointer,intent(in) :: Taibj(:,:,:,:)
+    real(realk),pointer :: Taibj(:,:,:,:)
+    real(realk),pointer,optional :: Tai(:,:)
 
     !local variables
     integer(kind=ls_mpik) :: master
@@ -500,7 +563,9 @@ contains
        call mem_alloc(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot)
        call mem_alloc(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot)   
        call mem_alloc(Taibj,MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS)
-
+       IF(present(Tai))THEN
+          call mem_alloc(Tai,MyFragment%nvirtAOS,MyFragment%noccEOS)
+       ENDIF
     endif
 
     call ls_mpi_buffer(MyFragment%Ccabs,MyFragment%ncabsAO,MyFragment%ncabsMO,master)
@@ -511,7 +576,10 @@ contains
     call ls_mpi_buffer(MyFragment%Frs,MyFragment%ncabsAO,MyFragment%ncabsAO,master)                                             
     call ls_mpi_buffer(MyFragment%Frm,MyFragment%ncabsAO,MyFragment%nocctot,master)
     call ls_mpi_buffer(MyFragment%Fcp,MyFragment%ncabsMO,MyFragment%nvirtAOS+MyFragment%nocctot,master)     
-    call ls_mpi_buffer(Taibj,MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS,master)
+    call ls_mpi_buffer(Taibj,MyFragment%nvirtAOS,MyFragment%noccEOS,MyFragment%nvirtAOS,MyFragment%noccEOS,master)    
+    IF(present(Tai))THEN
+       call ls_mpi_buffer(Tai,MyFragment%nvirtAOS,MyFragment%noccEOS,master)
+    ENDIF
 
 
     call ls_mpi_buffer(fragcase,master) 
@@ -794,6 +862,10 @@ contains
     call ls_mpibcast(MyMolecule%EF12NLSV1,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%EF12NLSB1,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%EF12NLSX1,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12singlesDone,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12NLSV1Done,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12NLSB1Done,master,MPI_COMM_LSDALTON)
+    call ls_mpibcast(MyMolecule%EF12NLSX1Done,master,MPI_COMM_LSDALTON)
 
     if(gm) assohjccAO = associated(MyMolecule%hJccAO)
     call ls_mpibcast(assohjccAO,master,MPI_COMM_LSDALTON)
@@ -855,13 +927,6 @@ contains
              ENDIF
              call mem_alloc(MyMolecule%CMO_cabs,MyMolecule%ncabsAO,MyMolecule%ncabsMO)
              call mem_alloc(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO)
-             call mem_alloc(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc)
-             call mem_alloc(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Frs,MyMolecule%nCabsAO,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Fac,MyMolecule%nvirt,MyMolecule%nCabsAO)
-             call mem_alloc(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc)
-             call mem_alloc(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis)
        ENDIF
        call mem_alloc(MyMolecule%SubSystemIndex,MyMolecule%nAtoms)
        call mem_alloc(MyMolecule%DistanceTable,MyMolecule%nfrags,MyMolecule%nfrags)
@@ -954,13 +1019,6 @@ contains
                & master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%CMO_ri,MyMolecule%ncabsAO,MyMolecule%ncabsAO,&
                & master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Fij,MyMolecule%nocc,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%hJir,MyMolecule%nocc,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Krs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Frs,MyMolecule%nCabsAO,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Fac,MyMolecule%nvirt,MyMolecule%nCabsAO,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Frm,MyMolecule%nCabsAO,MyMolecule%nocc,master,MPI_COMM_LSDALTON)
-          call ls_mpibcast(MyMolecule%Fcp,MyMolecule%nCabsAO,MyMolecule%nbasis,master,MPI_COMM_LSDALTON)
     ENDIF
     call ls_mpibcast(MyMolecule%SubSystemIndex,MyMolecule%natoms,master,MPI_COMM_LSDALTON)
     call ls_mpibcast(MyMolecule%DistanceTable,MyMolecule%nfrags,MyMolecule%nfrags,master,MPI_COMM_LSDALTON)
@@ -2703,8 +2761,10 @@ contains
     call ls_mpi_buffer(DECitem%ccsolverskip,Master)
     call ls_mpi_buffer(DECitem%use_preconditioner_in_b,Master)
     call ls_mpi_buffer(DECitem%use_crop,Master)
+    call ls_mpi_buffer(DECitem%RICCSDINTEGRALS,Master)
 
     call ls_mpi_buffer(DECitem%F12,Master)
+    call ls_mpi_buffer(DECitem%iterF12A,Master)
     call ls_mpi_buffer(DECitem%F12fragopt,Master)
     call ls_mpi_buffer(DECitem%F12DEBUG,Master)
     call ls_mpi_buffer(DECitem%FullcabsAtomicExtent,Master)
@@ -2717,7 +2777,6 @@ contains
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsB1,Master)
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsV1,Master)
     call ls_mpi_buffer(DECitem%NaturalLinearScalingF12TermsX1,Master)
-    call ls_mpi_buffer(DECitem%F12CCSD,Master)
     call ls_mpi_buffer(DECitem%RIF12,Master)
 
     call ls_mpi_buffer(DECitem%PureHydrogenDebug,Master)
@@ -2850,7 +2909,6 @@ contains
        call ls_mpi_buffer(DECitem%frag_job_nr,DECitem%only_n_frag_jobs,Master)
     endif
     call ls_mpi_buffer(DECitem%SELECTNPAIRFRAGMENTS,Master)
-    call ls_mpi_buffer(DECitem%UseIchor,Master)
     call ls_mpi_buffer(DECitem%IntegralThreshold,Master)
     call ls_mpi_buffer(DECitem%noaofock,Master)
     call ls_mpi_buffer(DECitem%THCNOPRUN,Master)
@@ -3003,11 +3061,12 @@ contains
 
   end subroutine mpi_dec_fullinfo_master_to_slaves_precursor
 
-  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem)
+  subroutine wake_slaves_for_simple_mo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,RI)
      implicit none
      type(tensor),intent(inout)   :: integral
      type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
      type(lsitem), intent(inout) :: mylsitem
+     logical,intent(in) :: RI
      integer :: addr1(infpar%lg_nodtot)
      integer :: addr2(infpar%lg_nodtot)
      integer :: addr3(infpar%lg_nodtot)
@@ -3018,7 +3077,11 @@ contains
 
      master = (infpar%lg_mynum == infpar%master)
 
-     if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     IF(RI)THEN
+        if(master) call ls_mpibcast(MO_RIINTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     ELSE
+        if(master) call ls_mpibcast(MO_INTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+     ENDIF
 
      call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
      call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
@@ -3061,6 +3124,65 @@ contains
 
   end subroutine wake_slaves_for_simple_mo
 
+  subroutine wake_slaves_for_simple_rimo(integral,trafo1,trafo2,trafo3,trafo4,mylsitem,MOSPEC)
+     implicit none
+     type(tensor),intent(inout)   :: integral
+     type(tensor),intent(inout)   :: trafo1,trafo2,trafo3,trafo4
+     type(lsitem), intent(inout) :: mylsitem
+     character, intent(inout)    :: MOSPEC(4)
+     integer :: addr1(infpar%lg_nodtot)
+     integer :: addr2(infpar%lg_nodtot)
+     integer :: addr3(infpar%lg_nodtot)
+     integer :: addr4(infpar%lg_nodtot)
+     integer :: addr5(infpar%lg_nodtot)
+     logical :: master
+     logical :: trafo1is(3), trafo2is(2), trafo3is 
+
+     master = (infpar%lg_mynum == infpar%master)
+
+     if(master) call ls_mpibcast(MO_RIINTEGRAL_SIMPLE,infpar%master,infpar%lg_comm)
+
+     call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+     call ls_mpi_buffer(MOSPEC,4,infpar%master)
+     call mpicopy_lsitem(MyLsItem,infpar%lg_comm)
+     call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,infpar%lg_comm)
+
+     ! Identify whether there are identical trafo matrices
+     if(master)then
+        ! Check the identity of trafo 1 with all the others
+        trafo1is(1) = (tensor_identical(trafo1,trafo2))
+        trafo1is(2) = (tensor_identical(trafo1,trafo3))
+        trafo1is(3) = (tensor_identical(trafo1,trafo4))
+        ! Check the identity of trafo 2 with the remaining
+        trafo2is(1) = (tensor_identical(trafo2,trafo3))
+        trafo2is(2) = (tensor_identical(trafo2,trafo4))
+        ! Check the identity of trafo 3 with the remaining
+        trafo3is    = (tensor_identical(trafo3,trafo4))
+     endif
+
+     call tensor_buffer(trafo1is,3,root=infpar%master,comm=infpar%lg_comm)
+     call tensor_buffer(trafo2is,2)
+     call tensor_buffer(trafo3is)
+     call tensor_switch_access(trafo1)
+     if(.not. trafo1is(1))then
+        call tensor_switch_access(trafo2)
+     else
+        call tensor_identify(trafo2)
+     endif
+     if(.not. (trafo1is(2) .or. trafo2is(1)))then
+        call tensor_switch_access(trafo3)
+     else
+        call tensor_identify(trafo3)
+     endif
+     if(.not. (trafo1is(3) .or. trafo2is(2) .or. trafo3is) )then
+        call tensor_switch_access(trafo4)
+     else
+        call tensor_identify(trafo4)
+     endif
+     call tensor_switch_access(integral)
+     call tensor_buffer_finalize()
+
+  end subroutine wake_slaves_for_simple_rimo
 
   subroutine get_slaves_to_simple_par_mp2_res(omega2,t2,oof,vvf,iter)
      implicit none

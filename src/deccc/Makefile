@@ -34,7 +34,7 @@ F90_OBJS = dec_settings.o \
 	f12_routines.o \
 	rif12_integrals.o \
 	dec_f12routines.o\
-	wangy_playground.o \
+	dec_ccsdf12_routines.o\
 	cc_driver.o \
 	dec_atom.o \
 	rimp2_gradient.o \
