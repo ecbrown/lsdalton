@@ -2290,12 +2290,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                 exit
              end if
              select case(word)
-             case('.STORE')
-                config%response%NTOinput%store = .true.
-             case('.PRINT')
-                read(LUCMD,*) config%response%NTOinput%PL
-             case('.PLT')
-                config%response%NTOinput%plt = .true.
              case('.THRES')
                 read(LUCMD,*) config%response%NTOinput%thres
              case default

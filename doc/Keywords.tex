@@ -1858,28 +1858,20 @@ Input is identical to .EXSTATES under *ESDIPOLE.
 \end{description}
 
 \subsection{*NTO}\label{subsec:nto}
-Generate natural transition orbitals for the excitation energies
-defined by \Key{NEXCIT}. It corresponds to a rotation
-of the occupied and virtual orbital blocks to provide a description of the
-excitation process with a minimal number of orbitals \cite{NTOpaper1}.
-Our implementation follows the equations derived in Ref. \cite{NTOpaper2}
-where in addition we keep the core orbitals frozen in order to avoid
-mixing between the core and valence orbitals.
+Generates grid files to plot natural transition orbitals (NTOs) corresponding to the calculated transitions.
+See e.g. Ref. \cite{NTOpaper1,NTOpaper2} for a definition of NTOs and for
+the explicit working equations used in our implementation.
+
+A given NTO pair will produce two files, \texttt{nto\_occYYYY\_excXXXX.plt} and \newline 
+\texttt{nto\_virYYYY\_excXXXX.plt} for the occupied and virtual NTOs respectively.
+\texttt{YYYY} corresponds to the index of the orbital in the full orbital space,
+while \texttt{XXXX} is the index of the transition.
+The grid files can be visualized e.g. using the Chimera program~\cite{chimera}.
+
 \begin{description}
-\item[\Key{STORE}] \leavevmode \newline
-   Generate the \texttt{ntoXXX\_orbitals.restart} file(s) containing the MO coefficients 
-   corresponding to the NTOs of excitation number \texttt{XXX}.
-\item[\Key{PLT}] \leavevmode \newline
-   Generates grid files to plot the NTOs with the highest singular values.
-   All NTOs with a relative weight (Singular value) higher than 1\% will be
-   considered. A given NTO pair will produce two files, \texttt{nto\_occYYY\_excXXX.plt}
-   and \texttt{nto\_virYYY\_excXXX.plt} for the occupied and virtual NTOs respectively.
-   \texttt{YYY} corresponds to the index of the orbital in the full orbital space.
-   The .plt files can be visualized e.g. using the Chimera program~\cite{chimera}.
 \item[\Key{THRES}] \leavevmode \newline
-   \verb|<Relative weight of NTOs for considering them important. Default is 0.01>|\newline
-\item[\Key{PRINT}] \leavevmode \newline
-   \verb|<Integer to define print level during NTO generation. Default is 1>|\newline
+   \verb|<Squared singular value threshold. Default is 0.1>|\newline
+   A plt file will be generated for all NTOs with a squared singular value higher than \texttt{THRES}.
 \end{description}
 {\bf Test case}: LSresponse/LSresponse\_DFT\_NTO
 
