@@ -913,6 +913,9 @@ contains
 
     ENDDO
 
+    ! use RI approx also for fock build in the CC part
+    DECinfo%doRI = doRI
+
 #ifdef VAR_MPI
     ! Number of workers = Number of nodes minus master itself
     nworkers = infpar%nodtot -1

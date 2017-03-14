@@ -175,6 +175,8 @@ contains
     real(realk) :: molgrad(3,Molecule%natoms)  
     integer :: funit 
     integer(kind=8) :: bytes_to_alloc
+    logical :: save_densfit
+
     EHF = 0.0E0_realk 
     Ecorr = 0.0E0_realk 
 
@@ -182,6 +184,10 @@ contains
 
     ! Set DEC memory
     call get_memory_for_dec_calculation()
+
+    ! set Density fitting information for correlated part
+    save_densfit = mylsitem%setting%scheme%densfit
+    mylsitem%setting%scheme%densfit = DECinfo%DoRI
 
 #ifdef VAR_MPI
     IF(DECinfo%use_bg_buffer)THEN
@@ -313,6 +319,9 @@ contains
     write(DECinfo%output,'(4X,a,/)') '============================================================================='
     write(DECinfo%output,*)
     write(DECinfo%output,*)    
+
+    ! set Density fitting information back
+    mylsitem%setting%scheme%densfit = save_densfit
 
   end subroutine dec_main_prog
 

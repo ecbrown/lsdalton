@@ -254,6 +254,8 @@ module dec_typedef_module
 
      !> Run DEC calculation at all?
      logical :: doDEC
+     !> Use RI approximation (also for fock matrix builds)
+     logical :: doRI
      !> Frozen core calculation?
      logical :: frozencore
      !> Full molecular job
@@ -1874,6 +1876,7 @@ CONTAINS
     DECinfo%ricc2_minAObatch = .false.
 
     DECinfo%doDEC                  = .false.
+    DECinfo%doRI                   = .false.
 
     ! Orbital-based DEC scheme 
     DECinfo%DECCO = .false.

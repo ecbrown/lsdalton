@@ -2615,6 +2615,7 @@ contains
     call ls_mpi_buffer(DECitem%lofex%debug,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
+    call ls_mpi_buffer(DECitem%doRI,Master)
     call ls_mpi_buffer(DECitem%DECCO,Master)
     call ls_mpi_buffer(DECitem%DECNP,Master)
     call ls_mpi_buffer(DECitem%UNREST,Master)
