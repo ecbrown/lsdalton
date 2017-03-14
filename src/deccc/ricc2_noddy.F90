@@ -465,6 +465,10 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
       do b=1,nv
          do i=1,no
             do a=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               print *, "t2_1 debug = ",t2_1(a,i,b,j)
+               print *, "t2_2 debug = ",t2_2(a,i,b,j)
+               print *, "MP3 energy = ",t2_2(a,i,b,j)*div*t2_1(a,i,b,j)
                t2_2(a,i,b,j) = 2.0_realk*t2_2(a,i,b,j) - t2_2(a,j,b,i)
             end do
          end do
@@ -479,6 +483,7 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
             do a=1,nv
                div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
                r2_1(a,i,b,j) = gbar_vovo%val(a,i,b,j)/div
+               print *, "r2_1 debug = ",r2_1(a,i,b,j)
             end do
          end do
       end do
@@ -495,7 +500,9 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
          do i=1,no
             do a=1,nv
                r2_2(a,i,b,j) = 2.0_realk*t1_2(a,i)*rccs(b,j) - t1_2(a,j)*rccs(b,i) &
-                 & + 2.0_realk*r2_2(a,i,b,j) - r2_2(a,j,b,i) 
+                  & + 2.0_realk*r2_2(a,i,b,j) - r2_2(a,j,b,i) 
+               print *, "r2_2 debug = ",r2_2(a,i,b,j)
+               print *, "t1_2 debug = ",t1_2(a,i)
             end do
          end do
       end do
@@ -529,6 +536,7 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
 
    ! CONTRACT AND GET EXCITATION ENERGY
    exc = 0.0_realk
+   DECinfo%PL = 1
 
    ! term 1 
    do j=1,no
@@ -691,7 +699,7 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,lsit,ome
    real(realk), intent(in),optional :: omega
 
    type(array2) :: aco, acv
-   type(array4) :: gao, gvovo, govov, goovv, goooo, gvvvv
+   type(array4) :: gao, gvovo, gvoov, goovv, goooo, gvvvv
    real(realk) :: div, exc
    integer :: i,a,j,b,c,k,l,d,p,q
 
@@ -711,7 +719,7 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,lsit,ome
 
    ! standard
    gvovo = get_gmo_simple(gao,acv,aco,acv,aco)
-   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+   gvoov = get_gmo_simple(gao,acv,aco,aco,acv)
    goovv = get_gmo_simple(gao,aco,aco,acv,acv)
    goooo = get_gmo_simple(gao,aco,aco,aco,aco)
    gvvvv = get_gmo_simple(gao,acv,acv,acv,acv)
@@ -725,9 +733,12 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,lsit,ome
                do k=1,no
                   do c=1,nv
                      div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(a,k,c,i)*govov%val(k,c,j,b)/div &
-                        & + t2_1(a,k,c,j)*goovv%val(k,i,b,c)/div &
-                        & + t2_1(a,i,c,k)*(2.0_realk*gvovo%val(c,k,b,j) - gvovo%val(c,j,b,k))/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,i)*gvoov%val(b,j,k,c)/div 
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,j)*goovv%val(k,i,b,c)/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*gvoov%val(b,j,k,c) - goovv%val(k,j,b,c))/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(b,k,c,j)*gvoov%val(a,i,k,c)/div 
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(b,k,c,i)*goovv%val(k,j,a,c)/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(b,j,c,k)*(2.0_realk*gvoov%val(a,i,k,c) - goovv%val(k,i,a,c))/div
                   end do
                end do
             end do
@@ -743,7 +754,7 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,lsit,ome
                do k=1,no
                   do l=1,no
                      div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(a,k,b,l)*goooo%val(k,i,l,j)/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(a,k,b,l)*goooo%val(k,i,l,j)/div
                   end do
                end do
             end do
@@ -759,7 +770,7 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,lsit,ome
                do c=1,nv
                   do d=1,nv
                      div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(c,i,d,j)*gvvvv%val(a,c,b,d)/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(c,i,d,j)*gvvvv%val(a,c,b,d)/div
                   end do
                end do
             end do
@@ -771,7 +782,7 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,lsit,ome
    call array2_free(acv) 
    call array4_free(gao) 
    call array4_free(gvovo) 
-   call array4_free(govov) 
+   call array4_free(gvoov) 
    call array4_free(goovv) 
    call array4_free(goooo) 
    call array4_free(gvvvv) 
