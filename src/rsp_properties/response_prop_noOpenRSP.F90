@@ -435,14 +435,14 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
 
       ! create occupied NTO files
       do i=1,nplt
-         write(myplt%outputfile,'(a,i3.4,a,i3.4,a)') 'nto_occ',i,'_exc',n,'.plt'
+         write(myplt%outputfile,'(a,i7.7,a,i7.7,a)') 'nto_occ',i,'_exc',n,'.plt'
          myplt%iorb = i
          call construct_plt_file_driver(MyPlt,NTO_mat,ls)
       end do
 
       ! create virtual NTO files
       do i=1,nplt
-         write(myplt%outputfile,'(a,i3.4,a,i3.4,a)') 'nto_vir',i,'_exc',n,'.plt'
+         write(myplt%outputfile,'(a,i7.7,a,i7.7,a)') 'nto_vir',i,'_exc',n,'.plt'
          myplt%iorb = nocc + i
          call construct_plt_file_driver(MyPlt,NTO_mat,ls)
       end do
