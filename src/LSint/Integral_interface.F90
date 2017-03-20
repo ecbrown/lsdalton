@@ -5949,7 +5949,6 @@ call initIntegralOutputDims(setting%Output,1,1,1,1,ndmat)
 call ls_get_exchange_mat(AORdefault,AORdefault,AORdefault,AORdefault,&
      &                  Oper,EcontribSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 CALL retrieve_Output(lupri,setting,Econt,setting%IntegralTransformGC)
-
 CALL ls_freeDmatFromSetting(setting)
 CALL LSTIMER('st-KEcont',TS,TE,LUPRI)
 setting%scheme%daLinK = DaLink
@@ -5995,57 +5994,60 @@ Dascreen_thrlog = setting%scheme%dascreen_thrlog
 setting%scheme%dascreen_thrlog = setting%scheme%lsdascreen_thrlog
 
 IF (SETTING%SCHEME%DENSFIT) THEN
-   call LSTIMER('START',TS,TE,LUPRI)
-   Oper = CoulombOperator
-   IF(SETTING%SCHEME%OVERLAP_DF_J) Oper = OverlapOperator
-   IF(present(InOperator))THEN
-      Oper = InOperator
-      call InitGGemOp(setting,Oper)
-   ENDIF
-   CALL ls_attachDmatToSetting(D,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
-   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
-   call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,Oper,RegularSpec,ContractedInttype,&
-        &          SETTING,LUPRI,LUERR)
-   call mem_alloc(g1alphafull,naux,1,1,1,ndmat)
-   CALL retrieve_Output(lupri,setting,g1alphafull,.FALSE.)
-   IF(SETTING%SCHEME%FMM.AND.(Oper.EQ.CoulombOperator)) THEN
-      CALL LSQUIT('Ecotn FMM not tested',-1)
-!      call ls_jengineClassicalfull(g1alphafull,AOempty,AORdefault,AORdefault,&
-!           &CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-   ENDIF
-   CALL ls_freeDmatFromSetting(setting)
-   call LSTIMER('GALPHA',TS,TE,LUPRI)
-
-   call mem_alloc(calphafull,naux,1,ndmat)
-   !|rho_fit) = <alpha|w|beta>^-1 <beta|w|rho>
-   call linsolv_df(calphafull,g1alphafull,AODFdefault,Oper,naux,ndmat,SETTING,LUPRI,LUERR)
-   call mem_dealloc(g1alphafull)
-   call LSTIMER('CALPHA',TS,TE,LUPRI)
-   !Econt = C_alpha (alpha|beta) C_beta
-   CALL ls_attachDmatToSetting(calphafull,naux,1,ndmat,setting,'LHS',1,2,lupri)
-   CALL ls_attachDmatToSetting(calphafull,naux,1,ndmat,setting,'RHS',3,4,lupri)
-   DaJengine = setting%scheme%DaJengine
-   setting%scheme%DaJengine=setting%scheme%LSDaJengine
-   IF(.NOT.setting%scheme%LSDASCREEN)setting%scheme%DaJengine=.FALSE.
-   call initIntegralOutputDims(setting%Output,1,1,1,1,ndmat)
-   IF(present(InOperator))THEN
-      call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,Oper,EcontribSpec,&
-           & ContractedInttype,SETTING,LUPRI,LUERR)
-   ELSE
-      call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,EcontribSpec,&
-           & ContractedInttype,SETTING,LUPRI,LUERR)
-   ENDIF
-   CALL retrieve_Output(lupri,setting,Econt,.FALSE.)   
-   IF(SETTING%SCHEME%FMM.AND.(Oper.EQ.CoulombOperator)) THEN
-      call lsquit('not tested',-1)
-!      call ls_jengineClassicalfull
-   ENDIF
-   IF(SETTING%SCHEME%FMM.AND.present(InOperator))THEN
-      call lsquit('not tested',-1)
-   ENDIF
-   call mem_dealloc(calphafull)
-   CALL ls_freeDmatFromSetting(setting)
-   CALL LSTIMER('df-J Econt',TS,TE,LUPRI)
+   call lsquit('not working correctly',-1)
+!!$   call LSTIMER('START',TS,TE,LUPRI)
+!!$   Oper = CoulombOperator
+!!$   IF(SETTING%SCHEME%OVERLAP_DF_J) Oper = OverlapOperator
+!!$   IF(present(InOperator))THEN
+!!$      Oper = InOperator
+!!$      call InitGGemOp(setting,Oper)
+!!$   ENDIF
+!!$   CALL ls_attachDmatToSetting(D,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
+!!$   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+!!$   call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,Oper,RegularSpec,ContractedInttype,&
+!!$        &          SETTING,LUPRI,LUERR)
+!!$   call mem_alloc(g1alphafull,naux,1,1,1,ndmat)
+!!$   CALL retrieve_Output(lupri,setting,g1alphafull,.FALSE.)
+!!$   IF(SETTING%SCHEME%FMM.AND.(Oper.EQ.CoulombOperator)) THEN
+!!$      CALL LSQUIT('Ecotn FMM not tested',-1)
+!!$!      call ls_jengineClassicalfull(g1alphafull,AOempty,AORdefault,AORdefault,&
+!!$!           &CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+!!$   ENDIF
+!!$   CALL ls_freeDmatFromSetting(setting)
+!!$   call LSTIMER('GALPHA',TS,TE,LUPRI)
+!!$
+!!$   call mem_alloc(calphafull,naux,1,ndmat)
+!!$   !|rho_fit) = <alpha|w|beta>^-1 <beta|w|rho>
+!!$   call linsolv_df(calphafull,g1alphafull,AODFdefault,Oper,naux,ndmat,SETTING,LUPRI,LUERR)
+!!$   call mem_dealloc(g1alphafull)
+!!$   call LSTIMER('CALPHA',TS,TE,LUPRI)
+!!$   !Econt = C_alpha (alpha|beta) C_beta
+!!$   != D_AB <AB|w|alpha> <alpha|w|beta>^-1 <beta|w|gamma> <gamma|w|delta>^-1 <delta|w|CD>D_CD
+!!$   CALL ls_attachDmatToSetting(calphafull,naux,1,ndmat,setting,'LHS',1,2,lupri)
+!!$   CALL ls_attachDmatToSetting(calphafull,naux,1,ndmat,setting,'RHS',3,4,lupri)
+!!$   DaJengine = setting%scheme%DaJengine
+!!$   setting%scheme%DaJengine=setting%scheme%LSDaJengine
+!!$   IF(.NOT.setting%scheme%LSDASCREEN)setting%scheme%DaJengine=.FALSE.
+!!$   call initIntegralOutputDims(setting%Output,1,1,1,1,ndmat)
+!!$   IF(present(InOperator))THEN
+!!$      call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,Oper,EcontribSpec,&
+!!$           & ContractedInttype,SETTING,LUPRI,LUERR)
+!!$   ELSE
+!!$      call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,CoulombOperator,EcontribSpec,&
+!!$           & ContractedInttype,SETTING,LUPRI,LUERR)
+!!$   ENDIF
+!!$   CALL retrieve_Output(lupri,setting,Econt,.FALSE.)
+!!$   Econt = 0.5E0_realk*Econt
+!!$   IF(SETTING%SCHEME%FMM.AND.(Oper.EQ.CoulombOperator)) THEN
+!!$      call lsquit('not tested',-1)
+!!$!      call ls_jengineClassicalfull
+!!$   ENDIF
+!!$   IF(SETTING%SCHEME%FMM.AND.present(InOperator))THEN
+!!$      call lsquit('not tested',-1)
+!!$   ENDIF
+!!$   call mem_dealloc(calphafull)
+!!$   CALL ls_freeDmatFromSetting(setting)
+!!$   CALL LSTIMER('df-J Econt',TS,TE,LUPRI)
 ELSE
    IF(present(InOperator))THEN
       Oper = InOperator
@@ -6097,7 +6099,7 @@ setting%scheme%dascreen_thrlog = Dascreen_thrlog
 
 END SUBROUTINE II_get_CoulombEcont
 
-!> \brief Calculates the coulomb matrix using the jengine method (default)
+!> \brief Calculates the coulomb energy
 !> \author S. Reine
 !> \date 2010
 !> \param lupri Default print unit
@@ -6111,14 +6113,19 @@ IMPLICIT NONE
 Integer             :: ndmat
 TYPE(MATRIX),target   :: DLHS(ndmat),DRHS(ndmat)
 TYPE(LSSETTING)       :: SETTING
-INTEGER               :: LUPRI,LUERR,nbasis
+INTEGER               :: LUPRI,LUERR
 real(realk)           :: Econt(ndmat)
 INTEGER               :: InOperator
 !
 Real(realk)         :: TS,TE
 logical :: DaJengine,DaCoulomb,FMM
 integer :: naux,Dascreen_thrlog
-integer :: oper,natoms
+integer :: oper,natoms,nbasis
+Real(realk),pointer :: g1alphafull(:,:,:,:,:)
+Real(realk),pointer :: g2alphafull(:,:,:,:,:)
+Real(realk),pointer :: calphafull1(:,:,:)
+Real(realk),pointer :: calphafull2(:,:,:)
+   real(realk), external :: ddot
 
 IF(setting%IntegralTransformGC)THEN
    call lsquit('IntegralTransformGC in II_get_CoulombEcont use .NOGCBASIS',-1)
@@ -6132,7 +6139,81 @@ Dascreen_thrlog = setting%scheme%dascreen_thrlog
 setting%scheme%dascreen_thrlog = setting%scheme%lsdascreen_thrlog
 
 IF (SETTING%SCHEME%DENSFIT) THEN
-   CALL LSQUIT('Econt II_get_CoulombEcontF12 DF not tested',-1)
+   call lsquit('not working correctly',-1)
+!!$   call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
+!!$   Oper = InOperator
+!!$   call InitGGemOp(setting,Oper)
+!!$   
+!!$   !LHS density
+!!$   CALL ls_attachDmatToSetting(DLHS,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
+!!$   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+!!$   !g1alphafull = (alpha|w|AB)*D_AB = < alpha|w|rho>
+!!$   call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,Oper,RegularSpec,ContractedInttype,&
+!!$        &          SETTING,LUPRI,LUERR)
+!!$   call mem_alloc(g1alphafull,naux,1,1,1,ndmat)
+!!$   CALL retrieve_Output(lupri,setting,g1alphafull,.FALSE.)
+!!$   IF(SETTING%SCHEME%FMM.AND.(Oper.EQ.CoulombOperator)) THEN
+!!$      CALL LSQUIT('Ecotn FMM not tested',-1)
+!!$!      call ls_jengineClassicalfull(g1alphafull,AOempty,AORdefault,AORdefault,&
+!!$!           &CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+!!$   ENDIF
+!!$   CALL ls_freeDmatFromSetting(setting)
+!!$   call LSTIMER('GALPHARHS',TS,TE,LUPRI)
+!!$
+!!$   call mem_alloc(calphafull1,naux,1,ndmat)
+!!$   !|rho_fit) = <alpha|w|beta>^-1 <beta|w|rho>
+!!$   call linsolv_df(calphafull1,g1alphafull,AODFdefault,Oper,naux,ndmat,SETTING,LUPRI,LUERR)
+!!$   call mem_dealloc(g1alphafull)
+!!$   call LSTIMER('CALPHARHS',TS,TE,LUPRI)
+!!$
+!!$   !RHS Density 
+!!$   CALL ls_attachDmatToSetting(DRHS,ndmat,setting,'RHS',3,4,.TRUE.,lupri)
+!!$   call initIntegralOutputDims(setting%Output,naux,1,1,1,1)
+!!$   !g1alphafull = (alpha|w|CD)*D_CD = < alpha|w|rho>
+!!$   call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,Oper,RegularSpec,ContractedInttype,&
+!!$        &          SETTING,LUPRI,LUERR)
+!!$   call mem_alloc(g2alphafull,naux,1,1,1,ndmat)
+!!$   CALL retrieve_Output(lupri,setting,g2alphafull,.FALSE.)
+!!$   IF(SETTING%SCHEME%FMM.AND.(Oper.EQ.CoulombOperator)) THEN
+!!$      CALL LSQUIT('Ecotn FMM not tested',-1)
+!!$!      call ls_jengineClassicalfull(g1alphafull,AOempty,AORdefault,AORdefault,&
+!!$!           &CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+!!$   ENDIF
+!!$   CALL ls_freeDmatFromSetting(setting)
+!!$   call LSTIMER('GALPHALHS',TS,TE,LUPRI)
+!!$
+!!$   call mem_alloc(calphafull2,naux,1,ndmat)
+!!$   !|rho_fit) = <alpha|w|beta>^-1 <beta|w|rho>
+!!$   call linsolv_df(calphafull2,g2alphafull,AODFdefault,Oper,naux,ndmat,SETTING,LUPRI,LUERR)
+!!$   call mem_dealloc(g2alphafull)
+!!$   call LSTIMER('CALPHALHS',TS,TE,LUPRI)
+!!$
+!!$   print*,'naux',naux
+!!$   print*,'DDOT(C1*C2)',ddot(naux,calphafull1,1,calphafull2,1)
+!!$   !Econt = C_alpha (alpha|beta) C_beta =
+!!$   != D_AB <AB|w|alpha> <alpha|w|beta>^-1 <beta|w|gamma> <gamma|w|delta>^-1 <delta|w|CD>D_CD
+!!$   CALL ls_attachDmatToSetting(calphafull1,naux,1,ndmat,setting,'LHS',1,2,lupri)
+!!$   CALL ls_attachDmatToSetting(calphafull2,naux,1,ndmat,setting,'RHS',3,4,lupri)
+!!$   DaJengine = setting%scheme%DaJengine
+!!$   setting%scheme%DaJengine=setting%scheme%LSDaJengine
+!!$   IF(.NOT.setting%scheme%LSDASCREEN)setting%scheme%DaJengine=.FALSE.
+!!$   call initIntegralOutputDims(setting%Output,1,1,1,1,ndmat)
+!!$   call ls_jengine(AODFdefault,AOempty,AODFdefault,AOempty,Oper,EcontribSpec,&
+!!$        & ContractedInttype,SETTING,LUPRI,LUERR)
+!!$   CALL retrieve_Output(lupri,setting,Econt,.FALSE.)   
+!!$   print*,'Econt',Econt
+!!$   Econt = 2.0E0_realk*Econt
+!!$   IF(SETTING%SCHEME%FMM.AND.(Oper.EQ.CoulombOperator)) THEN
+!!$      call lsquit('not tested',-1)
+!!$!      call ls_jengineClassicalfull
+!!$   ENDIF
+!!$   IF(SETTING%SCHEME%FMM)THEN
+!!$      call lsquit('not tested',-1)
+!!$   ENDIF
+!!$   CALL ls_freeDmatFromSetting(setting)
+!!$   call mem_dealloc(calphafull1)
+!!$   call mem_dealloc(calphafull2)
+!!$   CALL LSTIMER('df-JF12 Econt',TS,TE,LUPRI)
 ELSE
    Oper = InOperator
    call InitGGemOp(setting,Oper)
