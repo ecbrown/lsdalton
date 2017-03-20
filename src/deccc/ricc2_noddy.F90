@@ -526,7 +526,6 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
                   end if
                end if
 
-
                if (DECInfo%HACK) print *, "r2_1 debug = ",r2_1(a,i,b,j)/sqrt(2.0_realk)
             end do
          end do
@@ -569,7 +568,6 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
 
    ! CONTRACT AND GET EXCITATION ENERGY
    exc = 0.0_realk
-   DECinfo%PL = 1
 
    ! term 1 
    do j=1,no
@@ -787,9 +785,6 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
                      t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,i)*gvoov%val(b,j,k,c)/div 
                      t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,j)*goovv%val(k,i,b,c)/div
                      t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*gvoov%val(b,j,k,c) - goovv%val(k,j,b,c))/div
-                     !t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,i)*gvoov%val(b,j,k,c)
-                     !t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,j)*goovv%val(k,i,b,c)
-                     !t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*gvoov%val(b,j,k,c) - goovv%val(k,j,b,c))
                   end do
                end do
 
@@ -798,7 +793,6 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
                   do l=1,no
                      div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
                      t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(a,k,b,l)*goooo%val(k,i,l,j)/div
-                     !t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(a,k,b,l)*goooo%val(k,i,l,j)
                   end do
                end do
 
@@ -807,7 +801,6 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
                   do d=1,nv
                      div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
                      t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(c,i,d,j)*gvvvv%val(a,c,b,d)/div
-                     !t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(c,i,d,j)*gvvvv%val(a,c,b,d)
                   end do
                end do
 

@@ -766,7 +766,10 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    !  ---------------
    type(tensor) :: Uo, Uv, Co, Cv, Co_l, Cv_l, fock
    type(tensor) :: foo, fov, fvo, fvv
-   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
+   ! TESTING MP3
+   !real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
+   ! TESTING MP3
    real(realk), pointer :: Bbar1_vo(:,:,:), Bbar1_ov(:,:,:)
    real(realk), pointer :: Bbar2_vo(:,:,:), Bbar2_ov(:,:,:)
    real(realk), pointer :: xbo(:,:), xbv(:,:), ybo(:,:), ybv(:,:)
@@ -827,7 +830,10 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx_naf,right=.false.)
+   ! TESTING MP3
+   !call get_ricc2_integrals(nx,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx_naf,right=.false.)
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
+   ! TESTING MP3
 
 
    call mem_alloc(interQ,nx_naf,'CPSD2: interQ')
@@ -931,7 +937,7 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
       if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
 
       ! get right excitation doubles amplitudes
-      ! --------------------------------------
+      ! ---------------------------------------
       call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=9,w1=w1,w2=r2, &
          & ecorr=cpsd2_exc,excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.true.)
 
@@ -945,6 +951,14 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    call mem_dealloc(Bbar2_vo)
    call mem_dealloc(w1)
    call mem_dealloc(r2)
+
+   ! TESTING MP3
+   call mem_alloc(r2, nv*no*nv*no)
+   print *, "calling get_numerator_cpsd3_doubles_ampitudes", DECinfo%pl
+   call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,cv%p%p,Bvo,Boo,eocc,evir,r2,lsit)
+   call mem_dealloc(r2)
+   call mem_dealloc(Boo)
+   ! TESTING MP3
 
    call ccsolver_trafo_basis(Uo,Uv,b1,.false.)
 
@@ -1041,6 +1055,281 @@ subroutine get_RHS_cpsd3_singles_amplitudes(no,nv,nb,fock,RHS,Co_l,Cv_l,lsit)
    call tensor_free(Uv)
 
 end subroutine get_RHS_cpsd3_singles_amplitudes
+
+
+subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,cv,Bvo,Boo,eocc,evir, &
+      & X2,lsit)
+
+   implicit none
+
+   integer, intent(in) :: no, nv, nb, nx
+   real(realk), intent(in) :: cv(nb,nv)
+   real(realk), intent(in) :: Bvo(nx,nv,no)
+   real(realk), intent(in) :: Boo(nx,no,no)
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   real(realk), intent(out) :: X2(nv,no,nv,no)
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: w1(:), w2(:), w3(:)
+   real(realk), pointer :: Bvv(:,:,:), t2_1(:)
+   real(realk) :: mp2_ener, mp3_ener, div
+   integer :: nx_out, i, j, a, b, ii, kk
+
+   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+   !For Now I assume there is no need for batching!!!
+   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+   ! get virtuals integrals Bvv
+   ! --------------------------
+   call get_Bvv_integrals(nb,nv,cv,nx_out,Bvv,lsit)
+   if (nx_out/=nx) call lsquit("get_numerator_cpsd3_doubles_ampitudes: error nx",DECinfo%output)
+
+   call mem_alloc(w1, max(nv*no*nv*no, nv*nv*nv*nv) )
+   call mem_alloc(w2, nv*no*nv*no)
+   call mem_alloc(w3, max(nv*no*nv*no, nv*nv*nv*nv) )
+   w1 = 0.0_realk
+   w2 = 0.0_realk
+   w3 = 0.0_realk
+   call mem_alloc(t2_1, nv*no*nv*no)
+   t2_1 = 0.0_realk
+
+   ! get full MP2 amplitudes
+   ! -----------------------
+   call get_batched_doubles_vectors(nx,nb,no,nv,no,1,eocc,evir,job=1,w1=w1,w2=t2_1, &
+      & Bvo=Bvo,twocme=.false.)
+
+
+   ! term 1: ( 2.0 * t2_1[a,i,c,k] - t2_1[a,k,c,i] ) * (c,k|b,j)
+   ! -----------------------------------------------------------
+
+   ! w2[a,i,c,k] = 2.0 * t2_1[a,i,c,k] - t2_1[c,i,a,i]
+   call daxpy(nv*no*nv*no,2.0_realk,t2_1,1,w2,1)
+   call array_reorder_4d(-1.0_realk,t2_1,nv,no,nv,no,[3,2,1,4],1.0_realk,w2)
+
+   ! w1[c,k,b,j] <= sum_P Bvo[P;c,k]^T Bvo[P;b,j]      | (c,k|b,j)
+   call dgemm('t','n',nv*no,nv*no,nx,1.0_realk,Bvo,nx,Bvo,nx,0.0_realk,w1,nv*no)
+
+   ! X2[a,i,b,j] <= sum_ck w2[a,i,c,k] w1[c,k,b,j]
+   call dgemm('n','n',nv*no,nv*no,nv*no,1.0_realk,w2,nv*no,w1,nv*no,0.0_realk,X2,nv*no)
+
+
+   ! term 2: - t2_1[a,i,c,k] * (c,b|k,j)
+   ! -----------------------------------
+
+   ! w1[c,b,k,j] <= sum_P Bvv[P;c,b]^T Boo[P;k,j]      | (c,b|k,j)
+   call dgemm('t','n',nv*nv,no*no,nx,1.0_realk,Bvv,nx,Boo,nx,0.0_realk,w1,nv*nv)
+
+   ! w2[c,k,b,j] <= w1[c,b,k,j]   (reordering)
+   call array_reorder_4d(1.0_realk,w1,nv,nv,no,no,[1,3,2,4],0.0_realk,w2)
+
+   ! X2[a,i,b,j] -= sum_ck t2_1[a,i;c,k] w2[c,k;b,j]
+   call dgemm('n','n',nv*no,nv*no,nv*no,-1.0_realk,t2_1,nv*no,w2,nv*no,1.0_realk,X2,nv*no)
+
+
+   ! term 3: - t2_1[a,k,c,j] * (k,i|b,c)
+   ! -----------------------------------
+
+   ! w1[c,k,a,j] <= t2_1[a,k,c,j]   (reordering)
+   call array_reorder_4d(1.0_realk,t2_1,nv,no,nv,no,[3,2,1,4],0.0_realk,w1)
+
+   ! w3[a,j,b,i] <= - sum_ck w1[c,k;a,j]^T w2[c,k;b,i]
+   call dgemm('t','n',nv*no,nv*no,nv*no,-1.0_realk,w1,nv*no,w2,nv*no,0.0_realk,w3,nv*no)
+
+   ! X2[a,i,b,j] += w3[a,j,b,i] (reordering)
+   call array_reorder_4d(1.0_realk,w3,nv,no,nv,no,[1,4,3,2],1.0_realk,X2)
+
+
+   ! term 4: 0.5 * t2_1[a,k,b,l] * (k,i|l,j)
+   ! ---------------------------------------
+
+   ! w3[k,i,l,j] <= sum_P Boo[P;k,i]^T Boo[P;l,j]      | (k,i|l,j)
+   call dgemm('t','n',no*no,no*no,nx,1.0_realk,Boo,nx,Boo,nx,0.0_realk,w3,no*no)
+
+   ! w1[k,l,i,j] <= w3[k,i,l,j] (reordering)
+   call array_reorder_4d(1.0_realk,w3,no,no,no,no,[1,3,2,4],0.0_realk,w1)
+
+   ! w2[a,b,k,l] <= t2_1[a,k,b,l] (reordering)
+   call array_reorder_4d(1.0_realk,t2_1,nv,no,nv,no,[1,3,2,4],0.0_realk,w2)
+
+   ! w3[a,b,i,j] <= 0.5 sum_kl w2[a,b;k,l] w1[k,l;i,j]
+   call dgemm('n','n',nv*nv,no*no,no*no,0.5_realk,w2,nv*nv,w1,no*no,0.0_realk,w3,nv*nv)
+
+   ! X2[a,i,b,j] += w3[a,b,i,j] (reordering)
+   call array_reorder_4d(1.0_realk,w3,nv,nv,no,no,[1,3,2,4],1.0_realk,X2)
+
+
+   ! term 5: 0.5 * t2_1[c,i,b,j] * (a,c|b,d)
+   ! ---------------------------------------
+
+   ! w3[a,c,b,d] <= sum_P Bvv[P;a,c]^T Bvv[P;b,d]      | (a,c|b,d)
+   call dgemm('t','n',nv*nv,nv*nv,nx,1.0_realk,Bvv,nx,Bvv,nx,0.0_realk,w3,nv*nv)
+
+   ! w1[a,b,c,d] <= w3[a,c,b,d] (reordering)
+   call array_reorder_4d(1.0_realk,w3,nv,nv,nv,nv,[1,3,2,4],0.0_realk,w1)
+
+   ! w3[a,b,i,j] <= 0.5 sum_kl w1[a,b;c,d] w2[c,d;i,j] 
+   call dgemm('n','n',nv*nv,no*no,nv*nv,0.5_realk,w1,nv*nv,w2,nv*nv,0.0_realk,w3,nv*nv)
+
+   ! X2[a,i,b,j] += w3[a,b,i,j] (reordering)
+   call array_reorder_4d(1.0_realk,w3,nv,nv,no,no,[1,3,2,4],1.0_realk,X2)
+
+
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+
+   call mem_dealloc(Bvv)
+
+   ! w1[c,k,b,j] <= sum_P Bvo[P;c,k]^T Bvo[P;b,j]      | (c,k|b,j)
+   call dgemm('t','n',nv*no,nv*no,nx,1.0_realk,Bvo,nx,Bvo,nx,0.0_realk,w1,nv*no)
+
+   ! calculate MP energies
+   !----------------------
+   mp2_ener = 0.0_realk
+   mp3_ener = 0.0_realk
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               !div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               ii = a + (i-1)*nv + (b-1)*nv*no + (j-1)*nv*no*nv
+               kk = b + (i-1)*nv + (a-1)*nv*no + (j-1)*nv*no*nv
+
+               mp2_ener = mp2_ener + ( 2.0_realk*t2_1(ii) - t2_1(kk) )*w1(ii)
+               mp3_ener = mp3_ener + X2(a,i,b,j) * ( 4.0_realk*t2_1(ii) - 2.0_realk*t2_1(kk) )
+
+               ! symmetrize X2
+               X2(a,i,b,j) = X2(a,i,b,j) + X2(a,j,b,i)
+
+            end do
+         end do
+      end do
+   end do
+   print *, "MP2 energy = ",mp2_ener
+   print *, "MP3 energy = ",mp3_ener
+
+   call mem_dealloc(w1)
+   call mem_dealloc(t2_1)
+
+end subroutine get_numerator_cpsd3_doubles_ampitudes
+
+
+subroutine get_Bvv_integrals(nb,nv,cv,nx,Bvv,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nb, nv
+   !> transformation matrices
+   real(realk), intent(in) :: cv(nb,nv)
+   !> aux. function dimension
+   integer, intent(out) :: nx
+   !> 3-center MO integrals
+   real(realk), pointer, intent(inout) :: Bvv(:,:,:)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: VPQ(:), w1(:), w2(:)
+   integer(kind=long) :: w1size, w2size
+
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, bdim, nx_full
+   character :: intspec(5)
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS, failed
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   output = DECinfo%output
+   nx_full = lsit%input%molecule%nbastAUX
+
+   ! Calculate (P|Q)^(-1/2)
+   ! ----------------------
+   if (DECinfo%NAF) then
+      call ricc2_get_NAF_from_disk(nx_full,nx,VPQ)
+   else
+      call ricc2_get_VPQ(nx_full,VPQ,intspec,lsit)
+      nx = nx_full
+   end if
+
+   call mem_alloc(Bvv,nx,nv,nv,"CPSD3 int Bvv")
+   Bvv = 0.0_realk
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   ! FIXME: update memory routine!!!
+   write(output,*) "FIXME update memory routine in get_Bvv_integrals"
+   print *, "FIXME update memory routine in get_Bvv_integrals"
+   call get_beta_loop_batch_info(2,nx_full,nv,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim,&
+      & intspec,lsit,failed)
+   if (failed) call lsquit("get_Bvv_integrals: Not enough memory",output)
+
+   w1size = max(nx_full*real_max_dim*nb, nx*real_max_dim*nv)
+   w2size = max(nx_full*real_max_dim*nv, nx*real_max_dim*nv)
+   call mem_alloc(w1,w1size,"get_Bvv_integrals w1")
+   call mem_alloc(w2,w2size,"get_Bvv_integrals w2")
+
+   call setup_screening_for_beta_loop(nb,nbat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+   if (nbat/=1) call lsquit("get_Bvv_integrals: need to fix get_beta_loop!!",output)
+
+   ! Batch over basis set index beta
+   ! -------------------------------
+   batch_beta: do ibat=1,nbat  
+      bdim = batchdim(ibat)                  ! Dimension of beta batch
+      bsta = batch2orb(ibat)%orbindex(1)     ! First index in beta batch
+      bend = batch2orb(ibat)%orbindex(bdim)  ! Last index in beta batch
+      if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(ibat,1)%p
+
+      ! get 3 center integral (Q|beta alpha) batched over beta index only
+      call II_GET_3CenterInt(output,output,lsit%setting,nx_full,bdim,nb,w1,1,batchindex(ibat), &
+         & 1,nsx(1),nshells(ibat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+      ! w2[Q;beta,a] <= w1[Q;beta,alpha] cv[alpha,a]
+      call dgemm('n','n',nx_full*bdim,nv,nb,1.0_realk,w1,nx_full*bdim,cv,nb,0.0_realk,w2,nx_full*bdim)
+
+      ! w1[P;beta,a] <= VPQ[P;Q] w2[Q;beta,a]
+      call dgemm('n','n',nx,bdim*nv,nx_full,1.0_realk,VPQ,nx,w2,nx_full,0.0_realk,w1,nx)
+       
+      ! w2[P,a,beta] <= w1[P,beta,a] (reordering)
+      call array_reorder_3d(1.0_realk,w1,nx,bdim,nv,[1,3,2],0.0_realk,w2)
+
+      ! Bvv[P,a,b] <= w2[P,a,beta] cv[beta,b]
+      call dgemm('n','n',nx*nv,nv,bdim,1.0_realk,w2,nx*nv,cv(bsta,1),nb,1.0_realk,Bvv,nx*nv)
+
+   end do batch_beta
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+
+   ! free working arrays
+   call mem_dealloc(VPQ)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do ibat=1,nbat
+      call mem_dealloc(batch2orb(ibat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+end subroutine get_Bvv_integrals
 
 
 !> \brief:  Get right hand side for ricc2 ground state multipliers
