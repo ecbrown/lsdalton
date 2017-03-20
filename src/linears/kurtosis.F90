@@ -17,6 +17,7 @@ use matrix_operations_aux
 use IntegralInterfaceMOD
 use lsparameters
 use memory_handling
+use lstiming
 TYPE PFMitem 
 
 ! General settings
@@ -145,7 +146,6 @@ contains
     type(lsitem) :: ls
     integer :: i
     logical :: DoMemreduced
-
     DoMemreduced = .FALSE.
     IF(present(Memreduced))DoMemreduced = Memreduced
 
@@ -507,7 +507,6 @@ contains
     mat_indx(23)=33
     mat_indx(24)=35
 
-
     do i=1,24
        call II_get_single_carmom(6,6,ls%setting,KURT%carmomAO(i),mat_indx(i),nderiv,0.0_realk,0.0_realk,0.0_realk)
     end do
@@ -532,155 +531,155 @@ contains
 
   subroutine compute_omega(mat,omega,crossterms,n)
     implicit none
+    integer,intent(in) :: n   !Number of orbitals
     type(matrix),intent(in) :: mat(24) 
-    integer :: n   !Number of orbitals
-    logical :: crossterms
-    real(realk) :: temp(n),temp2(n),temp3(n)
-    real(realk) :: cross_total(n),total(n),omega(n)
-    integer ::x,y,z,xx,xy,xz,yy,yz,zz,xxx,xxy,xxz,&
-         &xyy,xzz,yyy,yyz,yzz,zzz,xxxx,xxyy,xxzz,yyyy,&
-         &yyzz,zzzz
-
-
+    real(realk),intent(inout) :: omega(n)
+    logical,intent(in) :: crossterms
+    real(realk) :: tempxxxx(n),tempyyyy(n),tempzzzz(n)
+    real(realk) :: tempxxx(n),tempyyy(n),tempzzz(n)
+    real(realk) :: tempxx(n),tempyy(n),tempzz(n)
+    real(realk) :: tempx(n),tempy(n),tempz(n)
+    real(realk) :: tempxxyy(n),tempxxzz(n),tempyyzz(n),tempxxy(n)
+    real(realk) :: tempxyy(n),tempxxz(n),tempxzz(n),tempyyz(n)
+    real(realk) :: tempyzz(n),tempxy(n),tempxz(n),tempyz(n)
     ! mapping to matrix numbers
-    x=1;y=2;z=3;xx=4;xy=5;xz=6;yy=7;yz=8;zz=9
-    xxx=10;xxy=11;xxz=12;xyy=13;xzz=14;yyy=15
-    yyz=16;yzz=17;zzz=18;xxxx=19;xxyy=20;xxzz=21
-    yyyy=22;yyzz=23;zzzz=24
+    integer,parameter :: x=1,y=2,z=3,xx=4,xy=5,xz=6,yy=7,yz=8,zz=9
+    integer,parameter :: xxx=10,xxy=11,xxz=12,xyy=13,xzz=14,yyy=15
+    integer,parameter :: yyz=16,yzz=17,zzz=18,xxxx=19,xxyy=20,xxzz=21
+    integer,parameter :: yyyy=22,yyzz=23,zzzz=24
+    integer :: i
 
+    !Extracting the diagonal is expensive (non optimal memory access)
+    !we do this using OpenMP
+    !WARNING: in this case a MPI call is called
+    !by non master OpenMP thread    
+#ifdef VAR_OMP
+    !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(i) 
+    do i=1,12
+       IF(i.EQ.1)THEN
+          call mat_extract_diagonal(tempx,mat(x))
+       ELSEIF(i.EQ.2)THEN
+          call mat_extract_diagonal(tempy,mat(y))
+       ELSEIF(i.EQ.3)THEN
+          call mat_extract_diagonal(tempz,mat(z))
+       ELSEIF(i.EQ.4)THEN
+          call mat_extract_diagonal(tempxx,mat(xx))
+       ELSEIF(i.EQ.5)THEN
+          call mat_extract_diagonal(tempyy,mat(yy))
+       ELSEIF(i.EQ.6)THEN
+          call mat_extract_diagonal(tempzz,mat(zz))
+       ELSEIF(i.EQ.7)THEN
+          call mat_extract_diagonal(tempxxx,mat(xxx))
+       ELSEIF(i.EQ.8)THEN
+          call mat_extract_diagonal(tempyyy,mat(yyy))
+       ELSEIF(i.EQ.9)THEN
+          call mat_extract_diagonal(tempzzz,mat(zzz))
+       ELSEIF(i.EQ.10)THEN
+          call mat_extract_diagonal(tempxxxx,mat(xxxx))
+       ELSEIF(i.EQ.11)THEN
+          call mat_extract_diagonal(tempyyyy,mat(yyyy))
+       ELSE
+          call mat_extract_diagonal(tempzzzz,mat(zzzz))
+       ENDIF
+       if (crossterms) then
+          IF(i.EQ.1)THEN
+             call mat_extract_diagonal(tempxxyy,mat(xxyy))
+          ELSEIF(i.EQ.2)THEN
+             call mat_extract_diagonal(tempxxzz,mat(xxzz))
+          ELSEIF(i.EQ.3)THEN
+             call mat_extract_diagonal(tempyyzz,mat(yyzz))
+          ELSEIF(i.EQ.4)THEN
+             call mat_extract_diagonal(tempxxy,mat(xxy))
+          ELSEIF(i.EQ.5)THEN
+             call mat_extract_diagonal(tempxyy,mat(xyy))
+          ELSEIF(i.EQ.6)THEN
+             call mat_extract_diagonal(tempxxz,mat(xxz))
+          ELSEIF(i.EQ.7)THEN
+             call mat_extract_diagonal(tempxzz,mat(xzz))
+          ELSEIF(i.EQ.8)THEN
+             call mat_extract_diagonal(tempyyz,mat(yyz))
+          ELSEIF(i.EQ.9)THEN
+             call mat_extract_diagonal(tempyzz,mat(yzz))
+          ELSEIF(i.EQ.10)THEN
+             call mat_extract_diagonal(tempxy,mat(xy))
+          ELSEIF(i.EQ.11)THEN
+             call mat_extract_diagonal(tempxz,mat(xz))
+          ELSE
+             call mat_extract_diagonal(tempyz,mat(yz))
+          ENDIF
+       endif
+    enddo
+    !$OMP END PARALLEL DO
+#else
+    call mat_extract_diagonal(tempx,mat(x))
+    call mat_extract_diagonal(tempy,mat(y))
+    call mat_extract_diagonal(tempz,mat(z))
+    call mat_extract_diagonal(tempxx,mat(xx))
+    call mat_extract_diagonal(tempyy,mat(yy))
+    call mat_extract_diagonal(tempzz,mat(zz))
+    call mat_extract_diagonal(tempxxx,mat(xxx))
+    call mat_extract_diagonal(tempyyy,mat(yyy))
+    call mat_extract_diagonal(tempzzz,mat(zzz))
+    call mat_extract_diagonal(tempxxxx,mat(xxxx))
+    call mat_extract_diagonal(tempyyyy,mat(yyyy))
+    call mat_extract_diagonal(tempzzzz,mat(zzzz))
+    if (crossterms) then
+       call mat_extract_diagonal(tempxxyy,mat(xxyy))
+       call mat_extract_diagonal(tempxxzz,mat(xxzz))
+       call mat_extract_diagonal(tempyyzz,mat(yyzz))
+       call mat_extract_diagonal(tempxxy,mat(xxy))
+       call mat_extract_diagonal(tempxyy,mat(xyy))
+       call mat_extract_diagonal(tempxxz,mat(xxz))
+       call mat_extract_diagonal(tempxzz,mat(xzz))
+       call mat_extract_diagonal(tempyyz,mat(yyz))
+       call mat_extract_diagonal(tempyzz,mat(yzz))
+       call mat_extract_diagonal(tempxy,mat(xy))
+       call mat_extract_diagonal(tempxz,mat(xz))
+       call mat_extract_diagonal(tempyz,mat(yz))
+    endif
 
-
-    total=0.0_realk
-    call mat_extract_diagonal(temp,mat(xxxx))
-    total=temp
-    call mat_extract_diagonal(temp,mat(yyyy))
-    total = total +temp
-    call mat_extract_diagonal(temp,mat(zzzz))
-    total = total +temp
-
-    call mat_extract_diagonal(temp,mat(xxx))
-    call mat_extract_diagonal(temp2,mat(x))
-    temp3=temp*temp2
-    call mat_extract_diagonal(temp,mat(yyy))
-    call mat_extract_diagonal(temp2,mat(y))
-    temp3=temp3+temp*temp2
-    call mat_extract_diagonal(temp,mat(zzz))
-    call mat_extract_diagonal(temp2,mat(z))
-    temp3=temp3+temp*temp2
-    total = total - 4.0_realk*temp3
-
-    temp3 = 0.0_realk
-    call mat_extract_diagonal(temp,mat(xx))
-    call mat_extract_diagonal(temp2,mat(x))
-    temp3=temp*temp2*temp2
-    call mat_extract_diagonal(temp,mat(yy))
-    call mat_extract_diagonal(temp2,mat(y))
-    temp3=temp3+temp*temp2*temp2
-    call mat_extract_diagonal(temp,mat(zz))
-    call mat_extract_diagonal(temp2,mat(z))
-    temp3=temp3+temp*temp2*temp2
-    total=total+6.0_realk*temp3
-
-    call mat_extract_diagonal(temp,mat(x))
-    total= total -3.0_realk*temp*temp*temp*temp
-
-    call mat_extract_diagonal(temp,mat(y))
-    total= total -3.0_realk*temp*temp*temp*temp
-
-    call mat_extract_diagonal(temp,mat(z))
-    total= total -3.0_realk*temp*temp*temp*temp
-
+#endif
+    
+    !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(i) 
+    do i=1,n
+       omega(i)= tempxxxx(i) + tempyyyy(i) + tempzzzz(i) &
+            & - 4.0_realk*(tempxxx(i)*tempx(i) + tempyyy(i)*tempy(i) + tempzzz(i)*tempz(i)) &
+            & + 6.0_realk*(tempxx(i)*tempx(i)*tempx(i) +tempyy(i)*tempy(i)*tempy(i) &
+            & +tempzz(i)*tempz(i)*tempz(i)) &
+            & -3.0_realk*tempx(i)*tempx(i)*tempx(i)*tempx(i) &
+            & -3.0_realk*tempy(i)*tempy(i)*tempy(i)*tempy(i) &
+            & -3.0_realk*tempz(i)*tempz(i)*tempz(i)*tempz(i)
+    enddo
+    !$OMP END PARALLEL DO
 
     if (crossterms) then
-       call mat_extract_diagonal(temp,mat(xxyy))
-       cross_total = 2.0_realk*temp
-       call mat_extract_diagonal(temp,mat(xxzz))
-       cross_total = cross_total+2.0_realk*temp
-       call mat_extract_diagonal(temp,mat(yyzz))
-       cross_total = cross_total+2.0_realk*temp
-
-       call mat_extract_diagonal(temp,mat(xx))
-       call mat_extract_diagonal(temp2,mat(y))
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       call mat_extract_diagonal(temp,mat(yy))
-       call mat_extract_diagonal(temp2,mat(x))
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-
-       call mat_extract_diagonal(temp,mat(xx))
-       call mat_extract_diagonal(temp2,mat(z))
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       call mat_extract_diagonal(temp,mat(zz))
-       call mat_extract_diagonal(temp2,mat(x))
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       call mat_extract_diagonal(temp,mat(yy))
-       call mat_extract_diagonal(temp2,mat(z))
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       call mat_extract_diagonal(temp,mat(zz))
-       call mat_extract_diagonal(temp2,mat(y))
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       call mat_extract_diagonal(temp,mat(xxy))
-       call mat_extract_diagonal(temp2,mat(y))
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       call mat_extract_diagonal(temp,mat(xyy))
-       call mat_extract_diagonal(temp2,mat(x))
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       call mat_extract_diagonal(temp,mat(xxz))
-       call mat_extract_diagonal(temp2,mat(z))
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       call mat_extract_diagonal(temp,mat(xzz))
-       call mat_extract_diagonal(temp2,mat(x))
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       call mat_extract_diagonal(temp,mat(yyz))
-       call mat_extract_diagonal(temp2,mat(z))
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       call mat_extract_diagonal(temp,mat(yzz))
-       call mat_extract_diagonal(temp2,mat(y))
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       call mat_extract_diagonal(temp,mat(x))
-       call mat_extract_diagonal(temp2,mat(y))
-       cross_total = cross_total-6.0_realk*temp*temp*temp2*temp2
-
-       call mat_extract_diagonal(temp,mat(x))
-       call mat_extract_diagonal(temp2,mat(z))
-       cross_total = cross_total-6.0_realk*temp*temp*temp2*temp2
-
-
-       call mat_extract_diagonal(temp,mat(y))
-       call mat_extract_diagonal(temp2,mat(z))
-       cross_total = cross_total-6.0_realk*temp*temp*temp2*temp2
-
-       call mat_extract_diagonal(temp,mat(x))
-       call mat_extract_diagonal(temp2,mat(y))
-       call mat_extract_diagonal(temp3,mat(xy))
-       cross_total =cross_total+8.0_realk*temp*temp2*temp3
-
-
-       call mat_extract_diagonal(temp,mat(x))
-       call mat_extract_diagonal(temp2,mat(z))
-       call mat_extract_diagonal(temp3,mat(xz))
-       cross_total =cross_total+8.0_realk*temp*temp2*temp3
-
-       call mat_extract_diagonal(temp,mat(y))
-       call mat_extract_diagonal(temp2,mat(z))
-       call mat_extract_diagonal(temp3,mat(yz))
-       cross_total =cross_total+8.0_realk*temp*temp2*temp3
-
-       total=total+cross_total
+       !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(i) 
+       do i=1,n
+          omega(i) = omega(i)  &
+               & +2.0_realk*tempxxyy(i) &
+               & +2.0_realk*tempxxzz(i) &
+               & +2.0_realk*tempyyzz(i) &
+               & +2.0_realk*tempxx(i)*tempy(i)*tempy(i) &
+               & +2.0_realk*tempyy(i)*tempx(i)*tempx(i) &
+               & +2.0_realk*tempxx(i)*tempz(i)*tempz(i) &
+               & +2.0_realk*tempzz(i)*tempx(i)*tempx(i) &
+               & +2.0_realk*tempyy(i)*tempz(i)*tempz(i) &
+               & +2.0_realk*tempzz(i)*tempy(i)*tempy(i) &
+               & -4.0_realk*tempxxy(i)*tempy(i) &
+               & -4.0_realk*tempxyy(i)*tempx(i) &
+               & -4.0_realk*tempxxz(i)*tempz(i) &
+               & -4.0_realk*tempxzz(i)*tempx(i) &
+               & -4.0_realk*tempyyz(i)*tempz(i) &
+               & -4.0_realk*tempyzz(i)*tempy(i) &
+               & -6.0_realk*tempx(i)*tempx(i)*tempy(i)*tempy(i) &
+               & -6.0_realk*tempx(i)*tempx(i)*tempz(i)*tempz(i) &
+               & -6.0_realk*tempy(i)*tempy(i)*tempz(i)*tempz(i) &
+               & +8.0_realk*tempx(i)*tempy(i)*tempxy(i) &
+               & +8.0_realk*tempx(i)*tempz(i)*tempxz(i) &
+               & +8.0_realk*tempy(i)*tempz(i)*tempyz(i) 
+       enddo
+       !$OMP END PARALLEL DO
     end if
-
-    omega=total
 
   end subroutine compute_omega
 
@@ -713,21 +712,21 @@ contains
 
     call mem_alloc(matdiag,KURT%norb,24)
     call mat_init(matAO,nbas,nbas)
-    call mat_init(carmomMO,cmo%ncol,cmo%ncol)
+!    call mat_init(carmomMO,cmo%ncol,cmo%ncol)
     call mat_init(temp,cmo%ncol,nbas)
     do I=1,24
        call II_get_single_carmom(6,6,ls%setting,matAO,mat_indx(I),nderiv,&
             & 0.0_realk,0.0_realk,0.0_realk)
        call mat_mul(cmo,matAO,'T','n',1.0_realk,0.0_realk,temp)
-       call mat_mul(temp,cmo,'n','n',1.0_realk,0.0_realk,carmomMO)
-       call mat_extract_diagonal(matdiag(:,I),carmomMO)
+       !       call mat_mul(temp,cmo,'n','n',1.0_realk,0.0_realk,carmomMO)
+       !       call mat_extract_diagonal(matdiag(:,I),carmomMO)
+       call mat_diagAB(cmo%ncol,matdiag(:,I),temp,cmo)
     enddo
     call mat_free(temp)
-    call mat_free(carmomMO)
+!    call mat_free(carmomMO)
     call mat_free(matAO)
     call compute_omega_diagonal(matdiag,KURT%omega,KURT%crossterms,KURT%norb)
     call mem_dealloc(matdiag)
-
   end subroutine compute_memreduced_noAOinit_omega
 
   subroutine compute_memreduced_omega(matAO,omega,crossterms,n,cmo)
@@ -741,15 +740,16 @@ contains
     integer :: I
     type(matrix) :: carmomMO,temp
     call mem_alloc(matdiag,n,24)
-    call mat_init(carmomMO,cmo%ncol,cmo%ncol)
+!    call mat_init(carmomMO,cmo%ncol,cmo%ncol)
     call mat_init(temp,cmo%ncol,matAO(1)%ncol)
     do I=1,24
        call mat_mul(cmo,matAO(I),'T','n',1.0_realk,0.0_realk,temp)
-       call mat_mul(temp,cmo,'n','n',1.0_realk,0.0_realk,carmomMO)
-       call mat_extract_diagonal(matdiag(:,I),carmomMO)
+!       call mat_mul(temp,cmo,'n','n',1.0_realk,0.0_realk,carmomMO)
+!       call mat_extract_diagonal(matdiag(:,I),carmomMO)
+       call mat_diagAB(cmo%ncol,matdiag(:,I),temp,cmo)
     enddo
     call mat_free(temp)
-    call mat_free(carmomMO)
+!    call mat_free(carmomMO)
     call compute_omega_diagonal(matdiag,omega,crossterms,n)
     call mem_dealloc(matdiag)
 
@@ -762,147 +762,55 @@ contains
     logical :: crossterms
     real(realk) :: temp(n),temp2(n),temp3(n)
     real(realk) :: cross_total(n),total(n),omega(n)
-    integer ::x,y,z,xx,xy,xz,yy,yz,zz,xxx,xxy,xxz,&
-         &xyy,xzz,yyy,yyz,yzz,zzz,xxxx,xxyy,xxzz,yyyy,&
-         &yyzz,zzzz
-
     ! mapping to matrix numbers
-    x=1;y=2;z=3;xx=4;xy=5;xz=6;yy=7;yz=8;zz=9
-    xxx=10;xxy=11;xxz=12;xyy=13;xzz=14;yyy=15
-    yyz=16;yzz=17;zzz=18;xxxx=19;xxyy=20;xxzz=21
-    yyyy=22;yyzz=23;zzzz=24
+    integer,parameter :: x=1,y=2,z=3,xx=4,xy=5,xz=6,yy=7,yz=8,zz=9
+    integer,parameter :: xxx=10,xxy=11,xxz=12,xyy=13,xzz=14,yyy=15
+    integer,parameter :: yyz=16,yzz=17,zzz=18,xxxx=19,xxyy=20,xxzz=21
+    integer,parameter :: yyyy=22,yyzz=23,zzzz=24
+    integer :: i
 
-    total=0.0_realk
-    temp=matdiag(:,xxxx)
-    total=temp
-    temp=matdiag(:,yyyy)
-    total = total +temp
-    temp=matdiag(:,zzzz)
-    total = total +temp
-
-    temp=matdiag(:,xxx)
-    temp2=matdiag(:,x)
-    temp3=temp*temp2
-    temp = matdiag(:,yyy)
-    temp2 = matdiag(:,y)
-    temp3=temp3+temp*temp2
-    temp = matdiag(:,zzz)
-    temp2 = matdiag(:,z)
-    temp3=temp3+temp*temp2
-    total = total - 4.0_realk*temp3
-
-    temp3 = 0.0_realk
-    temp = matdiag(:,xx)
-    temp2 = matdiag(:,x)
-    temp3=temp*temp2*temp2
-    temp = matdiag(:,yy)
-    temp2 = matdiag(:,y)
-    temp3=temp3+temp*temp2*temp2
-    temp = matdiag(:,zz)
-    temp2 = matdiag(:,z)
-    temp3=temp3+temp*temp2*temp2
-    total=total+6.0_realk*temp3
-
-    temp = matdiag(:,x)
-    total= total -3.0_realk*temp*temp*temp*temp
-
-    temp = matdiag(:,y)
-    total= total -3.0_realk*temp*temp*temp*temp
-
-    temp = matdiag(:,z)
-    total= total -3.0_realk*temp*temp*temp*temp
-
+    !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(i) 
+    do i=1,n
+       omega(i)= matdiag(i,xxxx) + matdiag(i,yyyy) + matdiag(i,zzzz) &
+            & - 4.0_realk*(matdiag(i,xxx)*matdiag(i,x) + &
+            & matdiag(i,yyy)*matdiag(i,y) + matdiag(i,zzz)*matdiag(i,z)) &
+            & + 6.0_realk*(matdiag(i,xx)*matdiag(i,x)*matdiag(i,x) &
+            & + matdiag(i,yy)*matdiag(i,y)*matdiag(i,y) &
+            & +matdiag(i,zz)*matdiag(i,z)*matdiag(i,z)) &
+            & -3.0_realk*matdiag(i,x)*matdiag(i,x)*matdiag(i,x)*matdiag(i,x) &
+            & -3.0_realk*matdiag(i,y)*matdiag(i,y)*matdiag(i,y)*matdiag(i,y) &
+            & -3.0_realk*matdiag(i,z)*matdiag(i,z)*matdiag(i,z)*matdiag(i,z)
+    enddo
+    !$OMP END PARALLEL DO
 
     if (crossterms) then
-       temp = matdiag(:,xxyy)
-       cross_total = 2.0_realk*temp
-       temp = matdiag(:,xxzz)
-       cross_total = cross_total+2.0_realk*temp
-       temp = matdiag(:,yyzz)
-       cross_total = cross_total+2.0_realk*temp
-
-       temp = matdiag(:,xx)
-       temp2 = matdiag(:,y)
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       temp = matdiag(:,yy)
-       temp2 = matdiag(:,x)
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-
-       temp = matdiag(:,xx)
-       temp2 = matdiag(:,z)
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       temp = matdiag(:,zz)
-       temp2 = matdiag(:,x)
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       temp = matdiag(:,yy)
-       temp2 = matdiag(:,z)
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       temp = matdiag(:,zz)
-       temp2 = matdiag(:,y)
-       cross_total=cross_total+2.0_realk*temp*temp2*temp2
-
-       temp = matdiag(:,xxy)
-       temp2 = matdiag(:,y)
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       temp = matdiag(:,xyy)
-       temp2 = matdiag(:,x)
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       temp = matdiag(:,xxz)
-       temp2 = matdiag(:,z)
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       temp = matdiag(:,xzz)
-       temp2 = matdiag(:,x)
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       temp = matdiag(:,yyz)
-       temp2 = matdiag(:,z)
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       temp = matdiag(:,yzz)
-       temp2 = matdiag(:,y)
-       cross_total = cross_total -4.0_realk*temp*temp2
-
-       temp = matdiag(:,x)
-       temp2 = matdiag(:,y)
-       cross_total = cross_total-6.0_realk*temp*temp*temp2*temp2
-
-       temp = matdiag(:,x)
-       temp2 = matdiag(:,z)
-       cross_total = cross_total-6.0_realk*temp*temp*temp2*temp2
-
-
-       temp = matdiag(:,y)
-       temp2 = matdiag(:,z)
-       cross_total = cross_total-6.0_realk*temp*temp*temp2*temp2
-
-       temp = matdiag(:,x)
-       temp2 = matdiag(:,y)
-       temp3 = matdiag(:,xy)
-       cross_total =cross_total+8.0_realk*temp*temp2*temp3
-
-
-       temp = matdiag(:,x)
-       temp2 = matdiag(:,z)
-       temp3 = matdiag(:,xz)
-       cross_total =cross_total+8.0_realk*temp*temp2*temp3
-
-       temp = matdiag(:,y)
-       temp2 = matdiag(:,z)
-       temp3 = matdiag(:,yz)
-       cross_total =cross_total+8.0_realk*temp*temp2*temp3
-
-       total=total+cross_total
+       !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(i) 
+       do i=1,n
+          omega(i) = omega(i)  &
+               & +2.0_realk*matdiag(i,xxyy) &
+               & +2.0_realk*matdiag(i,xxzz) &
+               & +2.0_realk*matdiag(i,yyzz) &
+               & +2.0_realk*matdiag(i,xx)*matdiag(i,y)*matdiag(i,y) &
+               & +2.0_realk*matdiag(i,yy)*matdiag(i,x)*matdiag(i,x) &
+               & +2.0_realk*matdiag(i,xx)*matdiag(i,z)*matdiag(i,z) &
+               & +2.0_realk*matdiag(i,zz)*matdiag(i,x)*matdiag(i,x) &
+               & +2.0_realk*matdiag(i,yy)*matdiag(i,z)*matdiag(i,z) &
+               & +2.0_realk*matdiag(i,zz)*matdiag(i,y)*matdiag(i,y) &
+               & -4.0_realk*matdiag(i,xxy)*matdiag(i,y) &
+               & -4.0_realk*matdiag(i,xyy)*matdiag(i,x) &
+               & -4.0_realk*matdiag(i,xxz)*matdiag(i,z) &
+               & -4.0_realk*matdiag(i,xzz)*matdiag(i,x) &
+               & -4.0_realk*matdiag(i,yyz)*matdiag(i,z) &
+               & -4.0_realk*matdiag(i,yzz)*matdiag(i,y) &
+               & -6.0_realk*matdiag(i,x)*matdiag(i,x)*matdiag(i,y)*matdiag(i,y) &
+               & -6.0_realk*matdiag(i,x)*matdiag(i,x)*matdiag(i,z)*matdiag(i,z) &
+               & -6.0_realk*matdiag(i,y)*matdiag(i,y)*matdiag(i,z)*matdiag(i,z) &
+               & +8.0_realk*matdiag(i,x)*matdiag(i,y)*matdiag(i,xy) &
+               & +8.0_realk*matdiag(i,x)*matdiag(i,z)*matdiag(i,xz) &
+               & +8.0_realk*matdiag(i,y)*matdiag(i,z)*matdiag(i,yz) 
+       enddo
+       !$OMP END PARALLEL DO
     end if
-
-    omega=total
 
   end subroutine compute_omega_diagonal
 

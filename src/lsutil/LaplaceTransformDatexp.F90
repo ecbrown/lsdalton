@@ -27579,15 +27579,16 @@ MODULE LaplaceTransformDatexpMod
     ErrMin = E10000(K) 
     ErrMax = ERMax(K) 
     !                                                                       
-900 CONTINUE 
-    WRITE(IW,'(/" Check the accuracy of the convergence"/)') 
-    WRITE(IW,'(" R =",F10.3,2X,"Maximum error = ",E16.9E2)')          &
-         &      RList(InitR),ErrMin                                         
-    WRITE(IW,'(" R =",F10.3,2X,"Maximum error = ",E16.9E2)')R,Error 
-    WRITE(IW,'(" R =",F10.3,2X,"Maximum error = ",E16.9E2/)')         &
-         &      RList(InitR+1),ErrMax                                       
+900 CONTINUE
+
+!    WRITE(IW,'(/" Check the accuracy of the convergence"/)') 
+!    WRITE(IW,'(" R =",F10.3,2X,"Maximum error = ",E16.9E2)')          &
+!         &      RList(InitR),ErrMin                                         
+!    WRITE(IW,'(" R =",F10.3,2X,"Maximum error = ",E16.9E2)')R,Error 
+!    WRITE(IW,'(" R =",F10.3,2X,"Maximum error = ",E16.9E2/)')         &
+!         &      RList(InitR+1),ErrMax
     IF ((Error.GT.ErrMin).AND.(Error.LT.ErrMax)) THEN 
-       WRITE(IW,'(" Convergence is GOOD.")') 
+!       WRITE(IW,'(" Convergence is GOOD.")') 
        Change = .FALSE. 
        RETURN 
     ELSE 

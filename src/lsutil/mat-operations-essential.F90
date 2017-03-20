@@ -253,7 +253,6 @@ MODULE matrix_operations
                 call ls_mpibcast(infpar%ScalapackGroupSize,infpar%master,MPI_COMM_LSDALTON)
                 call ls_mpibcast(infpar%ScalapackFORCEMEMDIST,infpar%master,MPI_COMM_LSDALTON)
                 call ls_mpibcast(infpar%ScalapackFORCEMEMDISTnbast,infpar%master,MPI_COMM_LSDALTON)
-                print*,'master done bcast'
                 IF(infpar%ScalapackGroupSize.NE.infpar%nodtot)THEN
                    IF(scalapack_mpi_set)THEN
                       !free communicator 
@@ -939,23 +938,9 @@ MODULE matrix_operations
         case(mtype_dense)
            call mat_dense_chol(a,b)
         case(mtype_scalapack)
-!           call mat_scalapack_chol(a,b)
-           print*,'mat_chol FALLBACK scalapack'
-           call mem_alloc(U_full,fulldim,fulldim) 
-           call mem_alloc(work1,fulldim)
-           call mem_alloc(IPVT,fulldim)
-           call mat_scalapack_to_full(A,1.0E0_realk,U_full)
-           !Set lower half of U = 0:
-           do i = 1, fulldim
-              do j = 1, i-1
-                 U_full(i,j) = 0.0E0_realk
-              enddo
-           enddo           
-           call dchdc(U_full,fulldim,fulldim,work1,ipvt,0,IERR)           
-           call mat_scalapack_set_from_full(U_full,1.0E0_realk,B)
-           call mem_dealloc(U_full) 
-           call mem_dealloc(work1)
-           call mem_dealloc(IPVT)
+           call mat_assign(B,A)
+           call mat_scalapack_chol(B)
+           call mat_scalapack_setlowertriangular_zero(B)
         case(mtype_csr)
 !           call mat_scalapack_chol(a,b)
            print*,'mat_chol FALLBACK csr'
@@ -1122,7 +1107,7 @@ MODULE matrix_operations
          select case(matrix_type)
          case(mtype_dense)
              call mat_dense_inv(a,a_inv)
-         case(mtype_scalapack)
+          case(mtype_scalapack)
             call mat_assign(A_inv,A)
             call mat_scalapack_inv(A_inv)
          case(mtype_csr)
@@ -1148,7 +1133,6 @@ MODULE matrix_operations
          end select
          if (info_memory) write(mat_lu,*) 'After mat_trans: mem_allocated_global =', mem_allocated_global
          call time_mat_operations2(JOB_mat_inv)
-
       END SUBROUTINE mat_inv
 
 !> \brief Clone a type(matrix).

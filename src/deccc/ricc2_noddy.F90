@@ -2741,7 +2741,7 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (pb) then
       write(DECinfo%output,'(/,a)') "ricc2 dbg problem in integral check oooo"
-      write(DECinfo%output,'(a,2i4)') "Number of wrong elmts", ipb,no*no*no*no
+      write(DECinfo%output,'(a,2i6)') "Number of wrong elmts", ipb,no*no*no*no
       write(DECinfo%output,'(a,E10.1)') "Threshold used", thres
       if (dbg) then
          write(DECinfo%output,'(/,a)') "print correct matrix"
@@ -2786,7 +2786,7 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (pb) then
       write(DECinfo%output,'(/,a)') "ricc2 dbg problem in integral check ovov"
-      write(DECinfo%output,'(a,2i4)') "Number of wrong elmts", ipb,no*nv*no*nv
+      write(DECinfo%output,'(a,2i6)') "Number of wrong elmts", ipb,no*nv*no*nv
       write(DECinfo%output,'(a,E10.1)') "Threshold used", thres
       if (dbg) then
          write(DECinfo%output,'(/,a)') "print correct matrix"
@@ -2832,7 +2832,7 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (pb) then
       write(DECinfo%output,'(/,a)') "ricc2 dbg problem in integral check vovo"
-      write(DECinfo%output,'(a,2i4)') "Number of wrong elmts", ipb,no*nv*no*nv
+      write(DECinfo%output,'(a,2i6)') "Number of wrong elmts", ipb,no*nv*no*nv
       write(DECinfo%output,'(a,E10.1)') "Threshold used", thres
       if (dbg) then
          write(DECinfo%output,'(/,a)') "print correct matrix"

@@ -25,7 +25,6 @@ MODULE IntegralInterfaceDEC
   use lstiming
   use memory_handling,only: mem_alloc, mem_dealloc
   use basis_typetype, only: BASISSETINFO,RegBasParam,CABBasParam,AuxBasParam
-  use IchorErimoduleHost
   use ThermiteIntTransform_module
   use GCtransMod, only: gcao2ao_transform_matrixd2, ao2gcao_transform_matrixf
   PUBLIC:: II_precalc_DECScreenMat,II_getBatchOrbitalScreen,&
@@ -1380,7 +1379,7 @@ END SUBROUTINE II_GET_ERI_INTEGRALBLOCK_INQUIRE
 SUBROUTINE II_GET_ERI_INTEGRALBLOCK(LUPRI,LUERR,SETTING,&
      & startA,startB,startC,startD,ndimA,ndimB,ndimC,ndimD,&
      & ndimAs,ndimBs,ndimCs,ndimDs,intSpec,outputintegral,&
-     & ScratchArray,intThreshold,useIchor)
+     & ScratchArray,intThreshold)
   IMPLICIT NONE
   INTEGER,intent(in)            :: LUPRI,LUERR,startA,startB,startC,startD
   INTEGER,intent(in)            :: ndimA,ndimB,ndimC,ndimD
@@ -1390,7 +1389,6 @@ SUBROUTINE II_GET_ERI_INTEGRALBLOCK(LUPRI,LUERR,SETTING,&
   REAL(REALK)                   :: outputintegral(ndimA,ndimB,ndimC,ndimD)
   REAL(REALK)                   :: ScratchArray(ndimAs,ndimBs,ndimCs,ndimDs)
   real(realk),intent(in)        :: intThreshold
-  logical,intent(in) :: useIchor
   !
   integer :: batchsizeA,batchsizeB,batchsizeC,batchsizeD
   integer :: batchindexA,batchindexB,batchindexC,batchindexD
@@ -1411,23 +1409,12 @@ SUBROUTINE II_GET_ERI_INTEGRALBLOCK(LUPRI,LUERR,SETTING,&
      IF (intSpec(i).NE.'R')call lsquit('AO Error in II_GET_ERI_INTEGRALBLOCK',-1)
   ENDDO
   !calc full integral block ScratchArray(ndimAs,ndimBs,ndimCs,ndimDs)
-  IF(useIchor)THEN
-     call MAIN_ICHORERI_DRIVER(lupri,0,setting,ndimAs,ndimBs,ndimCs,ndimDs,&
-          & ScratchArray,INTSPEC,.FALSE.,&
-          & batchindexA,batchindexA+batchsizeA-1,&
-          & batchindexB,batchindexB+batchsizeB-1,&
-          & batchindexC,batchindexC+batchsizeC-1,&
-          & batchindexD,batchindexD+batchsizeD-1,&
-          & .FALSE.,ndimAs,ndimBs,ndimCs,ndimDs,&
-          & .FALSE.,intThreshold)
-  ELSE
-     call LSTIMER('INTEGRALBLOCK INIT',t1,t2,LUPRI)
-     call II_GET_DECBATCHPACKED(LUPRI,LUERR,SETTING,&
-          & ScratchArray,batchindexA,batchindexB,batchindexC,batchindexD,&
-          & batchsizeA,batchSizeB,batchsizeC,batchSizeD,&
-          & ndimAs,ndimBs,ndimCs,ndimDs,intSpec,intThreshold)
-     call LSTIMER('INTEGRALBLOCK CALC',t1,t2,LUPRI)
-  ENDIF
+  call LSTIMER('INTEGRALBLOCK INIT',t1,t2,LUPRI)
+  call II_GET_DECBATCHPACKED(LUPRI,LUERR,SETTING,&
+       & ScratchArray,batchindexA,batchindexB,batchindexC,batchindexD,&
+       & batchsizeA,batchSizeB,batchsizeC,batchSizeD,&
+       & ndimAs,ndimBs,ndimCs,ndimDs,intSpec,intThreshold)
+  call LSTIMER('INTEGRALBLOCK CALC',t1,t2,LUPRI)
   IF(offsetA .EQ.0.AND.offsetB .EQ.0)THEN
    DO D=1,ndimD
     DO C=1,ndimC

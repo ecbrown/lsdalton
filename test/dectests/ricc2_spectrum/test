@@ -17,7 +17,7 @@ f.add(string = 'Correlation energy',
 
 f.add(from_string = 'RICC2    Oscillator strengths',
       num_lines   = 7,
-      rel_tolerance = 1.0e-4)
+      rel_tolerance = 1.0e-3)
 
 f.add(string = 'Allocated memory (TOTAL)')
 

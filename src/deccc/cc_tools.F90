@@ -4058,7 +4058,7 @@ contains
    end subroutine ccsdpt_decnp_e5_full
 
 
-   subroutine get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,sync)
+   subroutine get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,sync,use_t1fock)
      implicit none
      type(lsitem),intent(inout) :: MyLsItem
      type(tensor), intent(inout) :: t1, Co, Cv
@@ -4067,6 +4067,7 @@ contains
      type(tensor), intent(inout) :: t1fock
      type(tensor) :: tmp,t1Dens
      logical, intent(in) :: sync
+     logical, intent(in) :: use_t1fock
      integer :: nb,no,nv
      real(realk), pointer :: w1(:), w2(:)
 
@@ -4086,26 +4087,32 @@ contains
      call tensor_cp_data(Co,yo)
      call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
 
-     !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
-     call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
-     call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
-     call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',Cv,t1)
-     call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,Co)
-     call tensor_free(tmp)
+     if (use_t1fock) then
+        !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
+        call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
+        call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
+        call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',Cv,t1)
+        call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,Co)
+        call tensor_free(tmp)
 
-     w1 => tensor_get_data_ptr(t1Dens)
-     w2 => tensor_get_data_ptr(t1fock)
-     call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,w2)
-     call tensor_free(t1Dens)
+        w1 => tensor_get_data_ptr(t1Dens)
+        w2 => tensor_get_data_ptr(t1fock)
+        call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,w2)
+        call tensor_free(t1Dens)
 
-     call tensor_add(t1fock,1.0E0_realk,fock)
+        call tensor_add(t1fock,1.0E0_realk,fock)
 
-     ! synchronize singles data on slaves
+        ! synchronize singles data on slaves
+#ifdef VAR_MPI
+        if( sync .and. tensor_is_DenseReplicated(t1fock) ) call tensor_sync_replicated(t1fock)
+#endif
+     end if
+
 #ifdef VAR_MPI
      if( sync .and. tensor_is_DenseReplicated(xv) )     call tensor_sync_replicated(xv)
      if( sync .and. tensor_is_DenseReplicated(yo) )     call tensor_sync_replicated(yo)
-     if( sync .and. tensor_is_DenseReplicated(t1fock) ) call tensor_sync_replicated(t1fock)
 #endif
+
    end subroutine get_t1_matrices
 
 

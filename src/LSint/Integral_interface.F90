@@ -6444,7 +6444,7 @@ TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR,AO1,AO2,AO3,AO4,Oper
 !
 Real(realk)           :: TS,TE
-integer               :: I
+integer               :: I,ndmat
 real(realk),pointer   :: DAO(:,:,:)
 real(realk),pointer   :: Dmat(:,:,:)
 logical :: IntegralTransformGC
@@ -6469,11 +6469,12 @@ IF (SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J) THEN
   !Consistency testing
   IF ((AO1.NE.AORdefault).OR.(AO2.NE.AORdefault).OR.(AO3.NE.AORdefault).OR.(AO4.NE.AORdefault)&
      &.OR.(Oper.NE.CoulombOperator)) call lsquit('Error in II_get_coulomb_mat_mixed',-1)
-  call lsquit('II_get_df_coulomb_mat_full not imple',-1)
-!  CALL II_get_df_coulomb_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
+  !call lsquit('II_get_df_coulomb_mat_full not imple',-1)
+  ndmat = 1
+  CALL II_get_df_coulomb_mat_full(LUPRI,LUERR,SETTING,Dmat,F,n1,n2,n3,n4,ndmat)
 ELSE
    IF(SETTING%SCHEME%JENGINE)THEN
-      call II_get_jengine_mat_full(LUPRI,LUERR,SETTING,n1,n2,n3,n4,D,F,AO1,AO2,AO3,AO4,Oper)
+      call II_get_jengine_mat_full(LUPRI,LUERR,SETTING,n1,n2,n3,n4,Dmat,F,AO1,AO2,AO3,AO4,Oper)
    ELSE
       call lsquit('II_get_4center_coulomb_mat_full not impl. ',-1)
    ENDIF

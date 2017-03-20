@@ -15,6 +15,12 @@ f.add(string = 'Hartree-Fock energy',
 f.add(string = 'Correlation energy',
       abs_tolerance = 1.0e-8)
 
+f.add(string = 'Number of remaining NAFs')
+
+f.add(from_string = 'CCS      excitation energies',
+      num_lines   = 7,
+      rel_tolerance = 1.0e-4)
+
 f.add(from_string = 'RICC2    excitation energies',
       num_lines   = 7,
       rel_tolerance = 1.0e-4)

@@ -39,14 +39,13 @@ module fragment_energy_module
          & pair_calculate_mp2gradient_driver
   use ccdriver, only: mp2_solver,fragment_ccsolver
   use f12_integrals_module
+  use dec_ccsdf12_routines_module
   use rif12_integrals_module
   use ccsd_gradient_module
   use ccsdpt_module, only:ccsdpt_driver,ccsdpt_energy_e5_frag,&
          & ccsdpt_energy_e5_pair, ccsdpt_decnp_e5_frag
   use dec_tools_module, only: GetSortedList
   use lofex_tools
-
-  use ricc2_module ! only for hack, need to be deleted
 
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
@@ -457,9 +456,8 @@ contains
 
        CCSDF12: if(DECinfo%F12) then
 
-
           call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
-             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
+          &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
 
           ! PETT: Is the dimensionality here correct? especially the singles?
           h => tensor_get_data_ptr(t2_occEOS)
@@ -467,18 +465,99 @@ contains
           h => tensor_get_data_ptr(t1)
           t1p(1:nvA,1:noA) => h
 
-          if(pair) then
-             if(MyFragment%isopt) then
-                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+          if(DECinfo%RIF12) then
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,&
+                   Fragment1, Fragment2)  
+                end if
+             else
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
              end if
 
           else
-             ! Calculate F12 only for optimized fragment or if it has been requested by input
-             if(MyFragment%isopt .or. DECinfo%F12fragopt) then
-                call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel, &
+                   & Fragment1, Fragment2)  
+                end if
+             else
+                print *, "Single Fragment Calculation"
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
              end if
 
-          endif
+          endif !CASE RIF12
+
+
+          if(DECinfo%iterF12A) then
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,&
+                   &  Fragment1, Fragment2)
+                   call get_f12A_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,Fragment1,Fragment2)  
+                end if
+
+             else
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)
+                   call get_f12A_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
+
+             endif !End pair
+
+             call tensor_free(t2_occEOS)
+
+             call tensor_extract_eos_indices(t2,MyFragment%noccEOS,MyFragment%nvirtEOS,&
+             &MyFragment%idxo,MyFragment%idxu,tensor_occEOS=t2_occEOS)
+
+             ! PETT: Is the dimensionality here correct? especially the singles?
+             h => tensor_get_data_ptr(t2_occEOS)
+             t2p(1:nvA,1:noE,1:nvA,1:noE) => h
+             h => tensor_get_data_ptr(t1)
+             t1p(1:nvA,1:noA) => h
+
+             elseif(DECinfo%RIF12) then 
+
+             if(pair) then 
+                if(MyFragment%isopt) then 
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel,& 
+                   Fragment1, Fragment2)   
+                end if 
+             else 
+                ! Calculate F12 only for optimized fragment or if it has been requested by input 
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then 
+                   call get_rif12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)   
+                end if 
+             end if
+
+          else
+
+             if(pair) then
+                if(MyFragment%isopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
+
+             else
+                ! Calculate F12 only for optimized fragment or if it has been requested by input
+                if(MyFragment%isopt .or. DECinfo%F12fragopt) then
+                   call get_f12_fragment_energy(MyFragment, t2p, t1p, MyFragment%ccmodel)  
+                end if
+
+             endif
+
+
+
+          endif !ENDIF F12
 
           call tensor_free(t2_occEOS)
 
@@ -4938,6 +5017,10 @@ end subroutine AddF12CcouplingCorrection
         ! check convergence
         ! -----------------
         lofex_data%conv(iexc)=.false.
+
+        ! Always converged after one-shot calculation with SNOFLEx
+        if(DECinfo%lofex%nto_CISDp) lofex_data%conv(iexc)= .true.
+        if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
         call time_start_phase(PHASE_WORK,twall=tw2)
         dtw = tw2 - tw1
         tw1 = tw2
@@ -4947,8 +5030,11 @@ end subroutine AddF12CcouplingCorrection
            ! with small oscillator strength. It is only compatible with 
            ! the root tracking option, not the projection out.
            if (abs(old_str-lofex_data%osc_str(iexc))< DECinfo%lofex%thres) then
-              write(output,'(/x,a,i4)')   "LOFEX: oscillator strength converged in iter:",lofit
               lofex_data%conv(iexc)= .true.
+           end if
+
+           if(lofex_data%conv(iexc)) then 
+              write(output,'(/x,a,i4)')   "LOFEX: oscillator strength converged in iter:",lofit
            else
               write(output,'(/x,a,i4)')   "LOFEX: oscillator strength NOT converged yet:",lofit
            end if
@@ -4966,12 +5052,6 @@ end subroutine AddF12CcouplingCorrection
            if (abs(lofex_data%oldx-lofex_data%excit(iexc))< DECinfo%lofex%thres) then
               lofex_data%conv(iexc)= .true.
            end if
-
-           ! Always converged after one-shot calculation with SNOFLEx
-           if(DECinfo%lofex%nto_CISDp) lofex_data%conv(iexc)= .true.
-
-           ! Enforce convergence for CC2-NTOs (test calculation)
-           if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
 
            if(lofex_data%conv(iexc)) then 
               write(output,'(/x,a,i4)')   "LOFEX: excitation energy converged in iter:",lofit

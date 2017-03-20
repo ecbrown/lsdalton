@@ -6,7 +6,7 @@ module response_noOpenRSP_module
   use precision
   use configurationType, only: configitem
   use TYPEDEFTYPE,   only: LSSETTING,lsitem,pltinfo
-  use TYPEDEF, only: count_ncore,TurboMoleReorderMatrix, & 
+  use TYPEDEF, only: TurboMoleReorderMatrix, & 
                  & DumpMatrixToDiskGIMIC,DumpDxMatrixToDiskGIMIC
   use memory_handling, only: mem_alloc, mem_dealloc
   use files, only: lsopen, lsclose
@@ -325,24 +325,17 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
 
    integer :: nexci,nocc,nvir,ndim,nsv
    integer :: lupri,luerr,funit
-   integer :: p,q,a,i,n,PL,nplt
+   integer :: p,q,a,i,n,nplt
    integer :: INFO, lwork
    integer, pointer :: iwork(:)
-
-   logical :: plot
-   character(len=30) :: filename
 
    lupri = config%lupri
    luerr = config%luerr
    thres = 100*config%response%NTOinput%thres
-   plot = config%response%NTOinput%plt
-   PL = config%response%NTOinput%PL
 
-   if (plot) then
-      ! Plt settings
-      call pltinfo_set_default_config(MyPlt)
-      myplt%frmt = 'ORB'
-   end if
+   ! Plt settings
+   call pltinfo_set_default_config(MyPlt)
+   myplt%frmt = 'ORB'
 
    ndim = S%nrow
    nocc = config%decomp%nocc
@@ -361,10 +354,8 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
    call mem_alloc(Uocc,nocc,nocc)
    call mem_alloc(NTO,ndim,ndim)
 
-   if (PL>=1) then
-      write(lupri,'(//,5x,a)') "GENERATION OF NATURAL TRANSITION ORBITALS"
-      write(lupri,'(5x,a)') "========================================="
-   end if
+   write(lupri,'(//,5x,a)') "GENERATION OF NATURAL TRANSITION ORBITALS"
+   write(lupri,'(5x,a)') "========================================="
 
    do n=1,nexci
       ! Get Excitation vector in MO basis:
@@ -422,63 +413,41 @@ subroutine get_natural_transition_orbitals(D,S,xsol,ls,config)
       call dgemm('n','t',ndim,nvir,nvir,1.0E0_realk,CMO(:,nocc+1:ndim),ndim, &
          & Vvir,nvir,0.0E0_realk,NTO(:,nocc+1:ndim),ndim)
 
-      if (PL>=1) then
-         write(lupri,'(/,x,a,i5)') 'NTO: Squared singular values of NTOs of excited state no.',n
-         write(lupri,'(x,a,f6.2,a,/)') 'NTO: (Only values greater than',thres,'% are printed)'
-         norm = 0.0e0_realk
-         nplt = 0
-         do i=1,nsv
-            norm = norm + sv(i)*sv(i)
-         end do
-         do i=1,nsv
-            if (100*(sv(i)*sv(i))/norm > thres) then
-               write(lupri,'(i5,2f14.5,a)') i, sv(i)*sv(i), 100*sv(i)*sv(i)/norm,' %'
-               ! number of NTO pairs to eventually plot
-               nplt = nplt +1
-            else
-               exit
-            endif
-         enddo
-      end if
+      write(lupri,'(/,x,a,i5)') 'NTO: Squared singular values of NTOs for excited state no.',n
+      write(lupri,'(x,a,f6.2,a,/)') 'NTO: (Only values greater than',thres,'% are printed)'
+      norm = 0.0e0_realk
+      nplt = 0
+      do i=1,nsv
+         norm = norm + sv(i)*sv(i)
+      end do
+      do i=1,nsv
+         if (100*(sv(i)*sv(i))/norm > thres) then
+            write(lupri,'(i5,2f14.5,a)') i, sv(i)*sv(i), 100*sv(i)*sv(i)/norm,' %'
+            ! number of NTO pairs to eventually plot
+            nplt = nplt +1
+         else
+            exit
+         endif
+      enddo
 
+      call mat_init(NTO_mat,ndim,ndim)
+      call mat_set_from_full(NTO,1.0_realk,NTO_mat)
 
-      ! write NTOs and singular values to disk 
-      ! **************************************
-      if (config%response%NTOinput%store) then
-         funit = -1
-         write(filename,'(a,i3.3,a)') 'nto',n,'_orbitals.restart'
-         call lsopen(funit,filename,'unknown','unformatted')
-         write(funit) int(nsv,kind=long), sv
-         write(funit) int(ndim, kind=long), int(ndim, kind=long)
-         write(funit) NTO
-         call lsclose(funit,'KEEP')
-         if (PL>=1) write(lupri,'(/,x,a,i5,2a,/)') 'NTO: NTOs of state ',n,' writen to disk: ',filename
-      end if
+      ! create occupied NTO files
+      do i=1,nplt
+         write(myplt%outputfile,'(a,i3.4,a,i3.4,a)') 'nto_occ',i,'_exc',n,'.plt'
+         myplt%iorb = i
+         call construct_plt_file_driver(MyPlt,NTO_mat,ls)
+      end do
 
+      ! create virtual NTO files
+      do i=1,nplt
+         write(myplt%outputfile,'(a,i3.4,a,i3.4,a)') 'nto_vir',i,'_exc',n,'.plt'
+         myplt%iorb = nocc + i
+         call construct_plt_file_driver(MyPlt,NTO_mat,ls)
+      end do
 
-      ! Write plt files to disk for most important orbitals
-      ! ***************************************************
-      if (plot) then
-
-         call mat_init(NTO_mat,ndim,ndim)
-         call mat_set_from_full(NTO,1.0_realk,NTO_mat)
-
-         ! create occupied NTO files
-         do i=1,nplt
-            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',i,'_exc',n,'.plt'
-            myplt%iorb = i
-            call construct_plt_file_driver(MyPlt,NTO_mat,ls)
-         end do
-
-         ! create virtual NTO files
-         do i=1,nplt
-            write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',i,'_exc',n,'.plt'
-            myplt%iorb = nocc + i
-            call construct_plt_file_driver(MyPlt,NTO_mat,ls)
-         end do
-
-         call mat_free(NTO_mat)
-      end if
+      call mat_free(NTO_mat)
 
    end do
 
@@ -800,7 +769,7 @@ subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput,config,ls)
 
      !Printing (Appending) Dx in XCAODENS file    
      IF(config%GIMIC)THEN
-        write(*,*) 'Dumping XCAODENS'
+!        write(*,*) 'Dumping XCAODENS'
       call DumpDxMatrixToDiskGIMIC(ls,Dx(icoor),'XCAODENS')
       
      ENDIF
@@ -848,7 +817,7 @@ subroutine NMRshieldresponse_noOpenRSP(molcfg,F,D,S,NMRinput,config,ls)
 
         !Printing (Appending) Dx in XCAODENS file    
         IF(config%GIMIC)THEN
-        write(*,*) 'Dumping XCAODENS'
+!        write(*,*) 'Dumping XCAODENS'
         call DumpDxMatrixToDiskGIMIC(ls,Dx(icoor),'XCAODENS')
       
         ENDIF

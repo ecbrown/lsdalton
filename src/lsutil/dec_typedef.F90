@@ -63,7 +63,7 @@ module dec_typedef_module
   ! Parameters defining the fragment energies are given here.
 
   !> Number of different fragment energies
-  integer, parameter :: ndecenergies = 34
+  integer, parameter :: ndecenergies = 35
 
   !> Numbers for storing of fragment energies in the decfrag%energies array
   integer,parameter :: FRAGMODEL_LAGMP2   = 1   ! MP2 Lagrangian partitioning scheme
@@ -100,6 +100,7 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_CSS       = 32 ! same-spin component energy contribution
   integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 34 !SOS-RI-MP2 occupied partitioning scheme
+  integer,parameter :: FRAGMODEL_CCSDF12iterA = 35 ! RI-CCSD[F12] energy correction
 
   type ccresponse
      !> Number of CC Jacobian eigenvalues to determine
@@ -148,6 +149,10 @@ module dec_typedef_module
      logical :: CPSD2
      !> calculate third order correction to CCS excitation energies i.e. CPSD3
      logical :: CPSD3
+     !> use CCS model as starting guess 
+     logical :: ccs_start_guess
+     !> Plot NTOs 
+     logical :: plot_ntos
   end type ccresponse
 
   type lofextype
@@ -174,8 +179,6 @@ module dec_typedef_module
      logical :: nto_ccs
      !> Add CCS contribution from outside the XOS (dirty)
      logical :: add_ccs_contrib
-     !> Plot NTOs generated
-     logical :: plot_ntos
      !> number of macroiteration in lofex
      integer :: nmacroit
      !> should we track the roots in the Davidson subspace based on starting guess
@@ -256,6 +259,8 @@ module dec_typedef_module
 
      !> Run DEC calculation at all?
      logical :: doDEC
+     !> Use RI approximation (also for fock matrix builds)
+     logical :: doRI
      !> Frozen core calculation?
      logical :: frozencore
      !> Full molecular job
@@ -307,9 +312,6 @@ module dec_typedef_module
      !> ************
      !> Screening threshold for Integral evaluation
      real(realk) :: IntegralThreshold
-     !> Use Ichor Integral Code
-     logical :: UseIchor
-
 
      !> Memory stuff
      !> ************
@@ -360,6 +362,8 @@ module dec_typedef_module
 
      !> CCSD residual/solver settings
      !> *****************************
+     !> Use RI integrals in CC solver
+     logical :: RICCSDINTEGRALS
      !> save next guess amplitudes of CCSD in each iteration on disk
      logical :: CCSDnosaferun
      !> Use parallel CCSD solver
@@ -459,13 +463,15 @@ module dec_typedef_module
 
      !> F12 settings
      !> ************
-     !> Use RIF12 correction
+     !> Use the iterative CCSD[F12] model
+     logical :: IterF12A 
+     !> Use RI approximation in F12 correction
      logical :: RIF12
      !> Use F12 correction
      logical :: F12
      !> Do F12 also for fragment optimization
      logical :: F12fragopt
-     !> Do C coupling in F12 scheme
+     !> Do C coupling in F12 scheme (term C3 in Eq. A5 of JCP 144, 204112)
      logical :: F12Ccoupling
      !> Do CABS singles
      logical :: F12singles
@@ -475,8 +481,6 @@ module dec_typedef_module
      real(realk) :: F12singlesThr
      !> Maximum subspace dimension in F12 singles solver
      integer :: F12singlesMaxDIIS
-     !> CCSDF12
-     logical :: F12CCSD
      !> Do Natural linear scaling terms seperate from DEC
      logical :: NaturalLinearScalingF12Terms
      !> Do Natural linear scaling term V1 seperate from DEC
@@ -488,7 +492,7 @@ module dec_typedef_module
 
      !> F12 debug settings
      !> ******************
-     !> Use F12 correction
+     !> Adds additional printout of F12 energy contributions 
      logical :: F12DEBUG
      !> Full Cabs Atomic Extent - include ALL cabs atomic orbitals in F12
      logical :: FullCabsAtomicExtent
@@ -1033,27 +1037,12 @@ module dec_typedef_module
      real(realk),pointer :: CMO_RI(:,:) => null()
 
      !> Occ-Occ Fock matrix in MO basis (change)
-     real(realk), pointer :: Fij(:,:) => null()
+!     real(realk), pointer :: Fij(:,:) => null()
 
      !> AO hJccAO(ncabsAO,ncabsAO)
      real(realk), pointer :: hJccAO(:,:) => null() 
      !> AO KccAO(ncabsAO,ncabsAO)
      real(realk), pointer :: KccAO(:,:) => null() 
-
-     !> Occ-CABS (one-electron + coulomb matrix) in MO basis
-     real(realk), pointer :: hJir(:,:) => null() 
-     !> Cabs ri-Cabs ri exchange matrix in MO basis
-     real(realk), pointer :: Krs(:,:) => null() 
-     !> Cabs ri-Cabs ri Fock matrix in MO basis
-     real(realk), pointer :: Frs(:,:) => null() 
-     !> Virt-Cabs Fock matrix in MO basis
-     real(realk), pointer :: Fac(:,:) => null() 
-     !> Cabs ri-Occ Fock matrix in MO basis  
-     real(realk), pointer :: Frm(:,:) => null()
-     !> Cabs-(Occ+virt) Fock matrix in MO basis
-     real(realk), pointer :: Fcp(:,:) => null()
-     !> Cabs-Cabs  Fock matrix in MO basis
-     !real(realk), pointer :: Fcd(:,:) => null()
      
      integer,pointer :: SubSystemIndex(:) => null()
 
@@ -1078,6 +1067,10 @@ module dec_typedef_module
      real(realk) :: EF12NLSV1
      real(realk) :: EF12NLSB1
      real(realk) :: EF12NLSX1
+     logical     :: EF12singlesDone
+     logical     :: EF12NLSV1Done
+     logical     :: EF12NLSB1Done
+     logical     :: EF12NLSX1Done
   end type fullmolecule
 
 
@@ -1782,7 +1775,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & FRAGMODEL_VIRTSOS,FRAGMODEL_LAGLSTHCRIMP2,FRAGMODEL_OCCLSTHCRIMP2,&
      & FRAGMODEL_VIRTLSTHCRIMP2,FRAGMODEL_RIMP2f12,&
      & FRAGMODEL_RICCSDf12, FRAGMODEL_COS, FRAGMODEL_CSS, &
-     & MODEL_SOSRIMP2, FRAGMODEL_OCCSOSRIMP2,FRAGMODEL_VIRTSOSRIMP2, &
+     & MODEL_SOSRIMP2, FRAGMODEL_OCCSOSRIMP2,FRAGMODEL_VIRTSOSRIMP2,FRAGMODEL_CCSDF12iterA, &
      & DECsettings,array2,array3,array4,decorbital,&
      & ri,fullmolecule,decfrag,FullMP2grad,mp2dens,mp2grad,&
      & mp2_batch_construction,mypointer,&
@@ -1849,6 +1842,8 @@ CONTAINS
     DECinfo%ccresp%ccs_hack = .false.
     DECinfo%ccresp%CPSD2 = .false.
     DECinfo%ccresp%CPSD3 = .false.
+    DECinfo%ccresp%ccs_start_guess = .true.
+    DECinfo%ccresp%plot_ntos = .true.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
@@ -1863,9 +1858,8 @@ CONTAINS
     DECinfo%lofex%nto_CISDp = .false.
     DECinfo%lofex%nto_CISD = .false.
     DECinfo%lofex%add_ccs_contrib = .false.
-    DECinfo%lofex%plot_ntos = .true.
     DECinfo%lofex%nmacroit = 1
-    DECinfo%lofex%track_roots = .false.
+    DECinfo%lofex%track_roots = .true.
     DECinfo%lofex%force_spectrum = .false.
     DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%proj_thres = 1.0e-2_realk
@@ -1877,6 +1871,7 @@ CONTAINS
     DECinfo%ricc2_minAObatch = .false.
 
     DECinfo%doDEC                  = .false.
+    DECinfo%doRI                   = .false.
 
     ! Orbital-based DEC scheme 
     DECinfo%DECCO = .false.
@@ -1948,6 +1943,7 @@ CONTAINS
     DECinfo%ccintforce              = .false.
     DECinfo%ccintscheme             = -1
     DECinfo%CCSDno_restart          = .false.
+    DECinfo%RICCSDINTEGRALS         = .false.
     DECinfo%CCSDnosaferun           = .false.
     DECinfo%solver_par              = .false.
     DECinfo%CCSDpreventcanonical    = .false.
@@ -1986,7 +1982,6 @@ CONTAINS
 
     !Integral
     DECinfo%IntegralThreshold            = 1.0E-10_realk
-    DECinfo%UseIchor = .false.  !Use Ichor Integral Code
 
     ! -- Fragment
     DECinfo%MaxIter                = 20
@@ -2064,17 +2059,17 @@ CONTAINS
     DECinfo%ccModel                  = MODEL_MP2 ! see parameter-list in dec_typedef.f90
     
     ! F12 options
-
     DECinfo%F12                            = .false.
+    DECinfo%RIF12                          = .true.
+    DECinfo%IterF12A                       = .false. 
     DECinfo%F12fragopt                     = .false.
     DECinfo%F12debug                       = .false.
     DECinfo%FullCabsAtomicExtent           = .false.
-    DECinfo%F12Ccoupling                   = .false.
+    DECinfo%F12Ccoupling                   = .true.
     DECinfo%F12singles                     = .true.
     DECinfo%F12singlesMaxIter              = 200
     DECinfo%F12singlesThr                  = 1.0e-7
     DECinfo%F12singlesMaxDIIS              = 3
-    DECinfo%F12CCSD                        =.false.
 
     DECinfo%NaturalLinearScalingF12Terms   = .false.
     DECinfo%NaturalLinearScalingF12TermsV1 = .false.

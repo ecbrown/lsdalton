@@ -196,6 +196,10 @@ contains
        case('.CCS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
+       case('.RICCS')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .TRUE. !we need an Aux basis 
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
@@ -225,6 +229,11 @@ contains
 
        ! CC SOLVER INFO
        ! ==============
+       case('.RICCSDINTEGRALS')
+          ! Use RI integrals in CC solver applies for CCSD, CC2, MP2 etc. 
+          DECinfo%RICCSDINTEGRALS = .TRUE.
+          doRI = .TRUE. !we need an Aux basis 
+          call lsquit('RICCSDINTEGRALS not consistently implemented',-1)
        case('.CCSDNOSAFE')
           ! Save CCSD amplitudes to be able to restart full CCSD calculation
           DECinfo%CCSDnosaferun=.true.
@@ -615,9 +624,6 @@ contains
              write(*,'(A)')'you could use .NO SCREEN (you may have to deactivate LinK with .NOLINK)'
              call lsquit('Error in choice of integral threshold',-1)
           ENDIF
-       !Use the Ichor Integral Code (default is Thermite Code)   
-       case('.ICHOR'); DECinfo%UseIchor = .true.
-
 
        ! MEMORY HANDLING KEYWORDS
        ! **************************
@@ -691,26 +697,47 @@ contains
 
        ! KEYWORDS RELATED TO F12
        ! ***********************
-       case('.RIF12')
-          DECinfo%F12=.TRUE.
-          DECinfo%RIF12=.TRUE.
        case('.F12')
-          DECinfo%F12=.true.; doF12 = .TRUE.
-       case('.F12FRAGOPT')     
-          DECinfo%F12=.true.
-          DECinfo%F12fragopt=.true.
-          doF12 = .TRUE.
+          !Default keyword to add an F12 Correction 
+          !In case of (RI)MP2 a non Iterative Method (often labeled 3C) 
+          !with a RI approximation (see. JCP 144, 204112 for details) is used
+          !In case of CCSD use the non Iterative CCSD(2)_{\bar{F12}} Method
+          !with a RI approximation is used 
+          DECinfo%F12=.TRUE.       !Perform F12 Correction
+          doF12 = .TRUE.           !Test that CABS basis have been added  
+       case('.CCSD[F12]')
+          !Keyword alternative to .F12
+          !Can only be used in connection with CCSD
+          !Selects the Iterative CCSD(2)_{\bar{F12}} Method
+          !with a RI approximation
+          DECinfo%iterF12A=.TRUE.  !Iterative CCSD[F12] Method
+          DECinfo%F12=.true.       !Perform F12 Correction
+          doF12 = .TRUE.           !Test that CABS basis have been added  
+          DECinfo%F12Ccoupling=.false.
+       case('.NONRIF12')
+          !Alternative Keyword to .F12 
+          !Same as .F12 but deactivates the RI approximation
+          DECinfo%F12=.true.       !Perform F12 Correction
+          DECinfo%RIF12=.FALSE.    !Deactivates the RI approximation for F12 
+          doF12 = .TRUE.           !Test that CABS basis have been added  
+       case('.F12FRAGOPT')               
+          !Should be used in connection with (.F12,.CCSD[F12],.NONRIF12)
+          DECinfo%F12fragopt=.true.!Perform full F12 fragment optimization
        case('.INCLUDEFULLCABS')
           !Include all cabsatomic orbitals on all atoms in the molecule 
+          !This is a Debug keyword 
           DECinfo%FullCabsAtomicExtent  = .true.
        case('.F12DEBUG')     
-          DECinfo%F12=.true.
+          !Adds additional printout of F12 energy contributions 
           DECinfo%F12DEBUG=.true.
-          doF12 = .TRUE.
        case('.SKIPF12SINGLES')
+          !Skip the F12 singles contribution
           DECinfo%F12SINGLES=.false.
-       case('.F12CCOUPLING')     
-          DECinfo%F12Ccoupling=.true.
+       case('.NOF12CCOUPLING')     
+          !Deactivates term C3 in Eq. A5 of JCP 144, 204112
+          !This decouples the amplitude equations for the normal amplitudes
+          !and the F12 amplitudes (the delta t's in JCP 144, 204112)
+          DECinfo%F12Ccoupling=.false.
        case('.F12SINGLESMAXITER')
           read(input,*) DECinfo%F12singlesMaxIter
        case('.F12SINGLESTHR')
@@ -719,22 +746,30 @@ contains
           read(input,*) DECinfo%F12singlesMaxDIIS
        case('.F12LSALL')     
           !Use Natural linear scaling algorithm to treat 
-          !these terms (do not treat with DEC nor RI)
+          !terms X1,V1, and B1 see Eq. 35, A12, and A24 in JCP 144, 204112
+          !(do not treat with DEC nor RI)
           DECinfo%NaturalLinearScalingF12Terms   = .true.
           DECinfo%NaturalLinearScalingF12TermsB1 = .true.
           DECinfo%NaturalLinearScalingF12TermsX1 = .true.
           DECinfo%NaturalLinearScalingF12TermsV1 = .true.
        case('.F12LSB1')     
+          !Use Natural linear scaling algorithm to treat 
+          !term B1 see Eq. A24 in JCP 144, 204112
+          !(do not treat with DEC nor RI)
           DECinfo%NaturalLinearScalingF12Terms   = .true.
           DECinfo%NaturalLinearScalingF12TermsB1 = .true.
        case('.F12LSX1')     
+          !Use Natural linear scaling algorithm to treat 
+          !term X1 see Eq. A12 in JCP 144, 204112
+          !(do not treat with DEC nor RI)
           DECinfo%NaturalLinearScalingF12Terms   = .true.
           DECinfo%NaturalLinearScalingF12TermsX1 = .true.
        case('.F12LSV1')     
+          !Use Natural linear scaling algorithm to treat 
+          !term V1 see Eq. 35 in JCP 144, 204112
+          !(do not treat with DEC nor RI)
           DECinfo%NaturalLinearScalingF12Terms   = .true.
           DECinfo%NaturalLinearScalingF12TermsV1 = .true.
-       case('.F12CCSD')
-          DECinfo%F12CCSD=.true.
           
 
        ! KEYWORDS RELATED TO PAIR FRAGMENTS AND JOB LIST
@@ -913,6 +948,9 @@ contains
 
     ENDDO
 
+    ! use RI approx also for fock build in the CC part
+    DECinfo%doRI = doRI
+
 #ifdef VAR_MPI
     ! Number of workers = Number of nodes minus master itself
     nworkers = infpar%nodtot -1
@@ -1032,6 +1070,12 @@ contains
            DECinfo%ccresp%CPSD2 = .true. 
            DECinfo%ccresp%CPSD3 = .true. 
 
+        case('.NO_CCS_START_GUESS')
+           DECinfo%ccresp%ccs_start_guess = .false.
+
+        case('.NO_PLOT_NTOS') 
+           DECinfo%ccresp%plot_ntos = .false.
+
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
            call lsquit("Undefined keyword in *CCRESPONSE input",DECinfo%output)
@@ -1102,23 +1146,18 @@ contains
         case('.NTO_CC2') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_cc2 = .true.
-           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(DP)') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
-           DECinfo%lofex%track_roots = .true.
         case('.NTO_CIS(D)') 
            ! Note: We use the same strategy and files as for CIS(D').
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_CISDp = .true.
            DECinfo%lofex%nto_CISD = .true.
-           DECinfo%lofex%track_roots = .true.
-        case('.NO_PLOT_NTOS') 
-           DECinfo%lofex%plot_ntos = .false.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
-        case('.TRACK_ROOTS')
-           DECinfo%lofex%track_roots = .true.
+        case('.NOT_TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .false.
         case('.FORCE_SPECTRUM')
            DECinfo%lofex%force_spectrum = .true.
        case('.XOS_OPT_MODEL') 
@@ -1426,15 +1465,19 @@ contains
        if(DECinfo%ccresp%nexcitCCS < DECinfo%ccresp%nexcit) then
           DECinfo%ccresp%nexcitCCS = DECinfo%ccresp%nexcit
           write(DECinfo%output,'(4X,A,i8)') 'WARNING: Setting number of CCS excitation energies to ', &
-               & DECinfo%ccresp%nexcitCCS
+             & DECinfo%ccresp%nexcitCCS
        end if
 
-      if (DECinfo%ccresp%CPSD2 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
+       if (DECinfo%ccresp%CPSD2 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
           write(DECinfo%output,'(4X,A,i8)') 'WARNING: CIS(D)/CPSD2 correction requires the CCS model under **CC or **DEC'
-      end if
-      if (DECinfo%ccresp%CPSD3 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
+       end if
+       if (DECinfo%ccresp%CPSD3 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
           write(DECinfo%output,'(4X,A,i8)') 'WARNING: CPSD3 correction requires the CCS model under **CC or **DEC'
-      end if
+       end if
+
+       ! no CCS start guess for CCS and P_EOM_MBPT2 model
+       if (DECinfo%ccmodel == MODEL_CCS) DECinfo%ccresp%ccs_start_guess = .false.
+       if (DECinfo%ccresp%P_EOM_MBPT2) DECinfo%ccresp%ccs_start_guess = .false.
 
     end if CCresponse
 
@@ -1505,9 +1548,13 @@ contains
        if (DECinfo%lofex%nto_cc2) then
           write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
           DECinfo%lofex%list = 7
+          ! use force spectrum for snoflex
+          if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
        end if
        if (DECinfo%lofex%nto_CISDp) then
           DECinfo%lofex%list = 8
+          ! use force spectrum for snoflex
+          if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
        end if
 
        if (DECinfo%lofex%nto_thr<-10.0_realk) then
@@ -1672,6 +1719,16 @@ contains
           ENDIF
        endif
     endif
+
+    !F12
+    IF(DECinfo%F12)THEN
+       if( DECinfo%ccmodel == MODEL_CCSD)then
+          !Deactivates term C3 in Eq. A5 of JCP 144, 204112
+          !The C coupling - This is not part of the non iterative 
+          !CCSD(2)_{\overline{F12}} method nor the iterative CCSD[F12] method
+          DECinfo%F12Ccoupling=.false.
+       endif
+    ENDIF
 
     if(DECinfo%NAFthreshold.LT.0) then
        !NAF threshold not chosen 
@@ -2004,6 +2061,7 @@ contains
     write(lupri,*) 'CCResp%P_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
     write(lupri,*) 'CCresp%MacroThr ',         DECinfo%ccresp%MacroThr
     write(lupri,*) 'CCresp%Macro_maxit ',      DECinfo%ccresp%Macro_maxit
+    write(lupri,*) 'ccresp%plot_ntos',         DECinfo%ccresp%plot_ntos
 
     write(lupri,*) 'do_LoFEx',    DECinfo%do_lofex
     write(lupri,*) 'lofex%thres', DECinfo%lofex%thres
@@ -2017,7 +2075,6 @@ contains
     write(lupri,*) 'lofex%nto_CISDp',  DECinfo%lofex%nto_CISDp
     write(lupri,*) 'lofex%nto_CISD',  DECinfo%lofex%nto_CISD
     write(lupri,*) 'lofex%add_ccs_contrib',  DECinfo%lofex%add_ccs_contrib
-    write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
     write(lupri,*) 'lofex%force_spectrum',  DECinfo%lofex%force_spectrum
@@ -2047,7 +2104,6 @@ contains
     write(lupri,*) 'TimeBackup ', DECitem%TimeBackup
     write(lupri,*) 'only_generate_DECorbs ', DECitem%only_generate_DECorbs
     write(lupri,*) 'IntegralThreshold ', DECitem%IntegralThreshold
-    write(lupri,*) 'UseIchor ', DECitem%UseIchor
     write(lupri,*) 'memory ', DECitem%memory
     write(lupri,*) 'memory_defined ', DECitem%memory_defined
     write(lupri,*) 'fullmolecule_memory ', DECitem%fullmolecule_memory
@@ -2078,11 +2134,12 @@ contains
     write(lupri,*) 'use_preconditioner_in_b ', DECitem%use_preconditioner_in_b
     write(lupri,*) 'use_crop ', DECitem%use_crop
     write(lupri,*) 'F12 ', DECitem%F12
+    write(lupri,*) 'RIF12 ', DECitem%RIF12
+    write(lupri,*) 'CCSD[F12]', Decinfo%IterF12A
     write(lupri,*) 'F12DEBUG ', DECitem%F12DEBUG
     write(lupri,*) 'F12singles ', DECinfo%F12singles
     write(lupri,*) 'F12fragopt ', DECitem%F12fragopt
     write(lupri,*) 'F12CCOUPLING',DECinfo%F12Ccoupling
-    write(lupri,*) 'F12CCSD',DECinfo%F12CCSD
     write(lupri,*) 'mpisplit ', DECitem%mpisplit
     write(lupri,*) 'rimpisplit ', DECitem%rimpisplit
     write(lupri,*) 'MPIgroupsize ', DECitem%MPIgroupsize
@@ -2191,6 +2248,7 @@ contains
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
     case('.CCS');     modelnumber = MODEL_CCS
+    case('.RICCS');   modelnumber = MODEL_CCS ! RICCS is just like CCS except it uses DENSFIT in the fock build
     case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed

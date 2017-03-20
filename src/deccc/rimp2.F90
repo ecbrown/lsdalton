@@ -1,6 +1,6 @@
 !> @file
 !> Two-electron integrals and amplitudes for RI-MP2.
-!> \ author Thomas Kjaergaard
+!> \author Thomas Kjaergaard
 
 module rimp2_module
 #ifdef VAR_MPI
@@ -31,7 +31,6 @@ use lsparameters
 use IntegralInterfaceMod
 use IntegralInterfaceDEC
 use IntegralInterfaceModuleDF
-use IchorErimoduleHost
 use background_buffer_module
 use tensor_interface_module
 use reorder_frontend_module
@@ -48,7 +47,7 @@ use dec_fragment_utils
 use array2_simple_operations
 use array4_simple_operations
 use ri_util_module
-use iso_c_binding, only: c_ptr
+use iso_c_binding, only: c_ptr, c_size_t
 #ifdef VAR_OPENACC
 use openacc
 #endif
@@ -165,7 +164,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO,offsetV2,offsetO2
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
    logical :: PerformLaplace,TensorTiling3C,use_bg_buf
-   logical :: PerformVirtualPartitioningEnergy,VirtTrans
+   logical :: PerformVirtualPartitioningEnergy,VirtTrans,NOMOTRANSVIRT
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,EnergySOS,factor
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nsize4,nbasisAux8
@@ -203,7 +202,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    CHARACTER*(MPI_MAX_PROCESSOR_NAME) ::  HNAME
    TAG = 1319
 #endif  
-
+   NOMOTRANSVIRT = .FALSE.
 #ifdef VAR_TIME
    ForcePrint = .TRUE.
 #else
@@ -894,7 +893,8 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       intspec(5) = 'C' !Coulomb Operator
       call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
          & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGoccALL,nocctot,&
-         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C)
+         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
+         & TensorTiling3C,NOMOTRANSVIRT)
    ELSE
       intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
       intspec(2) = 'R' !Regular AO basis function on center 3
@@ -940,7 +940,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
               & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
               & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
-              & TensorTiling3C)
+              & TensorTiling3C,NOMOTRANSVIRT)
       ENDIF
       call array2_free(CDIAGocc)
    ENDIF
@@ -1541,7 +1541,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
       useGPU1 = useGPU
 #ifdef VAR_OPENACC
       !GPU memory requirements in bytes (Calpha2,Calpha3,Calpha)
-      MemGPUreq = (2*nsize+NBA*nvirt*nocc)*8.0E0_realk
+      MemGPUreq = (2*nsize+NBA*nvirt*nocc+noccOut*noccOut*nvirt*nvirt)*8.0E0_realk
       IF(MemGPUreq.GT.total_gpu)THEN
          UseGPU1 = .FALSE.
          WRITE(DECInfo%output,*)'Deactivate GPU for goccEOS'
@@ -1656,7 +1656,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                 nsize4 = nba*nvirtOut*nocctot
                 MemGPUreq = (nsize+nsize2+nsize4+NBA*nvirt*nocc)*8.0E0_realk
              ELSE
-                MemGPUreq = (nsize+nsize2+NBA*nvirt*nocc)*8.0E0_realk
+                MemGPUreq = (nsize+nsize2+NBA*nvirt*nocc+nvirtOut*nocctot*nvirtOut*nocctot)*8.0E0_realk
              ENDIF
              IF(MemGPUreq.GT.total_gpu)THEN
                 UseGPU1 = .FALSE.
@@ -1927,7 +1927,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
             & FORCEPRINT,CollaborateWithSlaves,CoccEOS,noccEOS,CoccTmp,nCoccTmp,&
             & mynum,numnodes,CalphaOcc,NBA,ABdecomp,ABdecompCreate,intspec,&
-            & use_bg_buf,TensorTiling3C)
+            & use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
          !        CALL LSTIMER('DECRIMP2: CalphaOO',TS2,TE2,LUPRI,FORCEPRINT)
          IF(nCoccTmp.NE.nocctot)call lsquit('Error in djik dim4',-1)
          !  djikEOS(nvirtAOS,noccEOS,noccEOS,noccAOS)
@@ -2018,7 +2018,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
             & FORCEPRINT,CollaborateWithSlaves,CvirtEOS,nvirtEOS,CvirtAOS,nvirt,&
             & mynum,numnodes,CalphaVV,NBA,ABdecomp,ABdecompCreate,intspec,&
-            & use_bg_buf,TensorTiling3C)
+            & use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
          !        CALL LSTIMER('DECRIMP2: CalphaVV',TS2,TE2,LUPRI,FORCEPRINT)
          !generate blad(nvirtEOS,noccAOS,nvirtEOS,nvirtAOS)
          IF(.NOT.use_bg_buf)call tensor_ainit(blad,dimvirt)
@@ -2184,15 +2184,6 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    MyFragment%ntasks = nAtomsAux
 #endif
 
-   IF(DECinfo%MemDebugPrint.OR.DECinfo%PL>2)then
-      WRITE(DECinfo%output,'(1X,A)')'MP2MEM: RIMP2_integrals_and_amplitudes_workhorse:'
-      WRITE(DECinfo%output,'(1X,A)')'MP2MEM: Memory Statistics at the end of the subroutine'
-      call stats_globalmem(DECinfo%output)
-#ifdef COMPILER_UNDERSTANDS_FORTRAN_2003
-      FLUSH(DECinfo%output)
-#endif
-   endif
-
    IF(ChangedDefault)THEN
       call set_default_AOs(oldAORegular,oldAOdfAux) !revert Changes
    ENDIF
@@ -2213,6 +2204,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    ENDIF
    call LSTIMER('DEC-RIMP2 ',TS,TE,DECinfo%output,ForcePrint)
 #ifdef VAR_TIME
+#ifdef VAR_MPI   
    call time_phases_get_diff(current_wt=phase_cntrs)
    time_w = phase_cntrs( PHASE_WORK_IDX )
    time_c = phase_cntrs( PHASE_COMM_IDX )
@@ -2220,6 +2212,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
    write(*,'(A,g10.3,A)')"DECRIMP2 time WORK",time_w," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2 time COMM",time_c," seconds"
    write(*,'(A,g10.3,A)')"DECRIMP2 time IDLE",time_i," seconds"
+#endif
 #endif
    IF(MyFragment%PairEsti)THEN
       DECinfo%IntegralThreshold = saveIntThresh
@@ -2347,7 +2340,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO,offsetV2,offsetO2
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault
-   logical :: use_bg_buf,first_order,TENSORTILING3C,PerformVirtualPartitioningEnergy
+   logical :: use_bg_buf,first_order,TENSORTILING3C,PerformVirtualPartitioningEnergy,NOMOTRANSVIRT
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,EnergySOS
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nsize4,nbasisAux8
@@ -2385,6 +2378,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    CHARACTER*(MPI_MAX_PROCESSOR_NAME) ::  HNAME
    TAG = 1319
 #endif  
+   NOMOTRANSVIRT = .FALSE.
    TENSORTILING3C=.FALSE.
 #ifdef VAR_TIME
    ForcePrint = .TRUE.
@@ -2761,8 +2755,7 @@ subroutine SOSRIMP2_energy(MyFragment)
    call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
         & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
-        & TENSORTILING3C)
-
+        & TENSORTILING3C,NOMOTRANSVIRT)
    call array2_free(CDIAGocc)
    call array2_free(CDIAGvirt)
    CALL LSTIMER('DECSOSRIMP2: CalphaMO',TS2,TE2,LUPRI,FORCEPRINT)
@@ -4089,7 +4082,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    integer :: ncabsAO,ncabsMO,ncabs(2)
    integer(kind=long) :: incremLogIn,incremDPIn,incremIntegerIn,incremChaIn
    logical :: useAlphaCD5,useAlphaCD6,ChangedDefault,first_order,PerformTiling
-   logical :: use_bg_buf,PerformLaplace,TensorTiling3C
+   logical :: use_bg_buf,PerformLaplace,TensorTiling3C,NOMOTRANSVIRT
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem
    integer(kind=long) :: nSize,nsize1,nsize2,nsize3,nbasisAux8
@@ -4183,6 +4176,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
       call start_flop_counter()
    end if
    ! Initialize stuff
+   NOMOTRANSVIRT = .FALSE.
    TensorTiling3C = .FALSE.
 
    natoms = MyFragment%natoms
@@ -4494,7 +4488,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nCabsAO,nbasisAux,LUPRI,&
       & FORCEPRINT,CollaborateWithSlaves,CDIAGocc%val,nocc,CFtmp,nvirt,&
       !       & FORCEPRINT,CollaborateWithSlaves,CDIAGocc%val,nocc,MyFragment%Ccabs,nCabsMO,&
-   & mynum,numnodes,Galpha2,NBA2,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C)
+   & mynum,numnodes,Galpha2,NBA2,ABdecomp,ABdecompCreate,intspec,use_bg_buf,TensorTiling3C,NOMOTRANSVIRT)
    ABdecompCreate = .FALSE.
 
    !Build Galpha(nAUx,nocc,nvirt) in the diagonal basis 
@@ -4508,7 +4502,7 @@ subroutine RIMP2F12_Ccoupling_energy(MyFragment,EnergyF12Ccoupling,Fragment1,Fra
    call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
       & FORCEPRINT,CollaborateWithSlaves,CDIAGocc%val,nocc,CDIAGvirt%val,nvirt,&
       & mynum,numnodes,Galpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
-      & TensorTiling3C)
+      & TensorTiling3C,NOMOTRANSVIRT)
 
    IF(use_bg_buf)THEN
       call mem_pseudo_dealloc(CFtmp)
@@ -4951,7 +4945,7 @@ subroutine PerformAuxReduction(MyFragment)
    integer :: noccOut,nvirtOut,MaxOccSize,offsetO
    integer(kind=long) :: incremChaIn,incremLogIn,incremDPIn,incremIntegerIn,nsize8
    logical :: useAlphaCD5,useAlphaCD6,first_order
-   logical :: use_bg_buf,useGPU,TensorTiling3C
+   logical :: use_bg_buf,useGPU,TensorTiling3C,CtmpTmpArray,NOMOTRANSVIRT
    logical,pointer :: WhichAux(:)
    integer(kind=ls_mpik)  :: request5,request6
    real(realk) :: phase_cntrs(nphases),bytes_to_alloc,MinMem,Emin,Emax
@@ -5026,6 +5020,7 @@ subroutine PerformAuxReduction(MyFragment)
    LUPRI = DECinfo%output
 
    myload = 0
+   NOMOTRANSVIRT = .FALSE.
    TensorTiling3C = .FALSE.
    ! Initialize stuff
    natoms = MyFragment%natoms
@@ -5276,7 +5271,7 @@ subroutine PerformAuxReduction(MyFragment)
    call Build_CalphaMO2(MyFragment%mylsitem,master,nbasis,nbasis,nbasisAux,LUPRI,&
         & FORCEPRINT,CollaborateWithSlaves,CDIAGvirt%val,nvirt,CDIAGocc%val,nocc,&
         & mynum,numnodes,Calpha,NBA,ABdecomp,ABdecompCreate,intspec,use_bg_buf,&
-        & TensorTiling3C)
+        & TensorTiling3C,NOMOTRANSVIRT)
    call array2_free(CDIAGocc)
    call array2_free(CDIAGvirt)
 

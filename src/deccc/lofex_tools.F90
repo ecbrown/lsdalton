@@ -22,6 +22,7 @@ module lofex_tools
    use IntegralInterfaceMOD
    use II_XC_interfaceModule
    use dft_typetype
+   use typedef
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_param
@@ -60,6 +61,8 @@ module lofex_tools
    public :: generate_ccs_lmo_space_for_cisdp_ntos
    public :: contravariant_transfo
    public :: lofex_driver_mpi
+   public :: generate_NTO_plt_files
+   public :: plot_ccs_ntos
 
    private
 
@@ -338,7 +341,7 @@ end subroutine lofex_setup_ccs_full_strength
 !
 !> \author: Pablo Baudin
 !> \date:   Feb. 2016
-subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
+subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,NTLMO, &
       & restart,nto_ccs,lsit,config,iter,lofex_data)
 
    implicit none
@@ -347,8 +350,6 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    integer, intent(in) :: iexc
    !> number of core, occupied, virtual and atomic orbitals
    integer, intent(in) :: nc,no,nv,nm,nb
-   !> overlap matrix
-   real(realk), intent(in) :: S(nb,nb)
    !> Mixed orbital space coef
    real(realk), intent(inout) :: NTLMO(nb,nm)
    !> Try to read files from disk
@@ -407,7 +408,7 @@ subroutine lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
    !
    ! Generate NTOs from CC/CCS/TDSCF response vector
    ! -----------------------------------------------
-   call lofex_get_ntos(nb,nm,nc,no,nv,S,NTLMO,iexc,nto_ccs,iter,lofex_data,lsit)
+   call lofex_get_ntos(nb,nm,nc,no,nv,NTLMO,iexc,nto_ccs,iter,lofex_data,lsit)
 
 
    ! Localize all but dominant pair of  NTOs.
@@ -493,6 +494,7 @@ subroutine lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,ix,ccmodel,vector,ener
    inquire(file=filename,exist=file_exists)
    if (file_exists) then
 
+      write(DECinfo%output,'(x,2a)') "Reading file: ",filename
       ! Read AO eigenvectors from disk
       funit = -1
       call lsopen(funit,filename,'old','unformatted')
@@ -928,32 +930,50 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    write(funit,*)
    write(funit,*)
    write(funit,*)
-   write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
-   write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
-   write(funit,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
-   write(funit,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
-   write(funit,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
-   write(funit,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
-   write(funit,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
-   write(funit,*)"                 \________|\______/ \__|      \________|\__/  \__|"
-   write(funit,*)
-   write(funit,*)
-   write(funit,*)
-   write(funit,'(6x,a)')   '******************************************************************************'
-   if (nto_ccs) then
-      write(funit,'(6x,a)')   '*                           CCS excitation energies                          *'
-   else
-      write(funit,'(6x,a)')   '*                           TDHF excitation energies                         *'
+   if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+      write(funit,*) "                                  /\                                  "
+      write(funit,*) "               _____ _   _   __   \/   __   ______ _      ______      "
+      write(funit,*) "              / ____| \ | |  \_\_\/\/_/_/  |  ____| |    |  ____|     "
+      write(funit,*) "             | (___ |  \| |    _\_\/_/_    | |__  | |    | |__  __  __"
+      write(funit,*) "              \___ \| . ` |   __/_/\_\__   |  __| | |    |  __| \ \/ /"
+      write(funit,*) "              ____) | |\  |  /_/ /\/\ \_\  | |    | |____| |____ >  < "
+      write(funit,*) "             |_____/|_| \_|       /\       |_|    |______|______/_/\_\"
+      write(funit,*) "                                  \/                                  "
+   else 
+      write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
+      write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
+      write(funit,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
+      write(funit,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
+      write(funit,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
+      write(funit,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
+      write(funit,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
+      write(funit,*)"                 \________|\______/ \__|      \________|\__/  \__|"
    end if
-   write(funit,'(6x,a)')   '******************************************************************************'
+   write(funit,*)
+   write(funit,*)
+   write(funit,*)
+   write(funit,'(6x,a)')   '*******************************************************************************'
+
+   if (DECinfo%lofex%nto_cc2) then
+      write(funit,'(6x,a)')   '*                    RICC2 full excitation energies                           *'
+   elseif (nto_ccs) then
+      write(funit,'(6x,a)')   '*                           CCS excitation energies                           *'
+   else
+      write(funit,'(6x,a)')   '*                           TDHF excitation energies                          *'
+   end if
+   write(funit,'(6x,a)')   '*******************************************************************************'
    write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
    do i=1,lofex_data%nexc
       exc = lofex_data%exc_hf(i)
       write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
    end do
-   write(funit,'(//6x,a)') '******************************************************************************'
-   write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx  excitation energies','*'
-   write(funit,'(6x,a)') '******************************************************************************'
+   write(funit,'(//6x,a)') '*******************************************************************************'
+   if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+      write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'SNOFLEx excitation energies','*'
+   else
+      write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx   excitation energies','*'
+   end if
+   write(funit,'(6x,a)') '*******************************************************************************'
    if (DECinfo%ccresp%spectrum) then 
       write(funit,'(/,6x,a)') '      Exci.    Hartree           eV       Overlap w. guess   Osc. Strength   '
    else
@@ -980,14 +1000,12 @@ end subroutine lofex_final_print
 !> \brief:  Genereate NTOs by SVD of transition density matrix from file
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
-subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
+subroutine lofex_get_ntos(nb,nm,nc,no,nv,NTO,ix,nto_ccs,iter,lofex_data,lsit)
 
    implicit none
 
    !> dimensions
    integer, intent(in) :: nb,nm,nc,no,nv
-   !> overlap matrix
-   real(realk), intent(in) :: S(nb,nb)
    !> Matrix containing NTOs on output
    real(realk), intent(inout) :: NTO(nb,nm)
    !> target excitation energy
@@ -1001,11 +1019,12 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
    type(lofex_item), intent(inout) :: lofex_data
 
    ! Local variables
-   real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:), CMO(:,:), vector(:,:), sv(:)
-   real(realk) :: dummy, norm, summ, eigval
-   integer :: nval, funit, INFO, lwork, ccmodel, nrow, ncol
-   integer :: dim2, nsv, i, output, nplt
+   real(realk), pointer :: vector(:,:), sv(:)
+   real(realk) :: norm, summ, eigval
+   integer :: funit, ccmodel
+   integer :: nsv, i, output, nplt
    integer, pointer :: iwork(:), full_idx(:)
+   character(40) :: model_str
 
    logical :: file_exists
 
@@ -1016,76 +1035,19 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
       ! by the TDHF or CCS models depending on the user input
       if (nto_ccs) then
          ccmodel = MODEL_CCS
+         model_str = DECinfo%cc_models(ccmodel)
       else
          ! -1 is used to read the TDHF vectors
          ccmodel = -1
+         model_str = 'TDHF'
       end if
    else
       ! read cc correlated vector
       ccmodel = DECinfo%ccmodel
+      model_str = DECinfo%cc_models(ccmodel)
    end if
 
-
-   ! get MO excitation vector from disk
-   ! ----------------------------------
-   nval = no-nc
-   call mem_alloc(vector,nv,nval) 
-   call mem_alloc(CMO,nb,nm)
-   funit = -1
-   call lsopen(funit,'cmo_orbitals.u','old','unformatted')
-   call read_64bit_to_int(funit,nrow) 
-   call read_64bit_to_int(funit,ncol) 
-   if (nrow==nb .and. ncol==nm ) then
-      read(funit) CMO
-   else
-      call lsquit("lofex_get_ntos: read CMOs from disk, dimension mismatch",output)
-   end if
-   call lsclose(funit,'KEEP')
-   dim2 = nm - nc  ! effective second dimension of CMO
-   call lofex_get_MO_excitation_vector(nb,dim2,nval,nv,S,CMO(:,nc+1:nm),ix,ccmodel,vector,dummy)
-
-
-   ! Get NTOs by SVD of response vector
-   ! ----------------------------------
-   call mem_alloc(optwrk,1)
-   call mem_alloc(Uocc,nval,nval)
-   call mem_alloc(Uvir,nv,nv)
-   nsv= min(nval,nv)
-   call mem_alloc(sv,nsv)
-   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,-1,INFO)
-   lwork = optwrk(1)
-   call mem_dealloc(optwrk)
-   call mem_alloc(optwrk,lwork)
-   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,lwork,INFO)
-   call mem_dealloc(optwrk)
-   call mem_dealloc(vector)
-
-
-   if (INFO<0) then
-      print *, "SVD Illegal value for argument ",-INFO," for excitation",ix
-      call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",-1)
-   else if (INFO>0) then
-      print *, "SVD did not converge for excitation",ix
-      call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",-1)
-   end if
-
-
-   ! Get transformation matrices from basis to NTOs
-   ! ----------------------------------------------
-   ! The core part is canonical
-   NTO(:,1:nc) = CMO(:,1:nc)
-
-   ! Uocc is in fact Uocc^T !!!
-   ! The valence part: sum_i CMO_[alpha,i] Uocc_[j,i]
-   call dec_simple_dgemm(nb,nval,nval,CMO(:,nc+1:no),Uocc,NTO(:,nc+1:no),'n','t')
-
-   ! The virtual part: sum_a CMO_[alpha,a] Uvir_[a,b]
-   call dec_simple_dgemm(nb,nv,nv,CMO(:,no+1:nm),Uvir,NTO(:,no+1:nm),'n','n')
-
-   call mem_dealloc(Uocc)
-   call mem_dealloc(Uvir)
-   call mem_dealloc(CMO)
-
+   call get_ntos_full(nb,nm,nc,no,nv,ix,ccmodel,nsv,sv,NTO,lsit)
 
    ! Keep only dominant pairs of NTOs (for LoFEx and plt files):
    ! -----------------------------------------------------------
@@ -1113,7 +1075,7 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
 
    ! Plot dominant pairs of NTOs
    ! ---------------------------
-   if (DECinfo%lofex%plot_ntos) then
+   if (DECinfo%ccresp%plot_ntos) then
 
       ! make list of indices to plot
       nplt = 2.0_realk*lofex_data%nnto
@@ -1126,19 +1088,184 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,S,NTO,ix,nto_ccs,iter,lofex_data,lsit)
          full_idx(i + lofex_data%nnto) = no + i
       end do
 
-      call generate_NTO_plt_files(nb,nm,no,ix,nplt,full_idx,NTO,lsit)
+      call generate_NTO_plt_files(nb,nm,no,ix,nplt,full_idx,NTO,model_str,lsit)
 
       call mem_dealloc(full_idx)
    end if
 
-
 end subroutine lofex_get_ntos
+
+
+!> \brief:  Genereate NTOs by SVD of transition density matrix from file
+!           core orbitals are kept canonical!!
+!> \author: Pablo Baudin
+!> \date:   Mar. 2017
+subroutine get_ntos_full(nb,nm,nc,no,nv,ix,ccmodel,nsv,sv,NTO,lsit)
+
+   implicit none
+
+   !> dimensions
+   integer, intent(in) :: nb,nm,nc,no,nv
+   !> target excitation energy
+   integer, intent(in) :: ix
+   !> coupled cluster model
+   integer, intent(in) :: ccmodel
+   ! singular values and number of sv
+   integer, intent(out) :: nsv
+   real(realk), intent(out), pointer :: sv(:)
+   !> Matrix containing NTOs on output
+   real(realk), intent(inout) :: NTO(nb,nm)
+   !> Integral settings
+   type(lsitem), intent(inout) :: lsit
+
+   ! Local variables
+   real(realk), pointer :: optwrk(:), Uocc(:,:), Uvir(:,:), CMO(:,:), vector(:,:), S(:,:)
+   real(realk) :: dummy
+   integer, pointer :: iwork(:)
+   integer :: nval, funit, INFO, lwork, nrow, ncol, dim2, output
+
+   output = DECinfo%output
+
+   ! read CMOs from file
+   call mem_alloc(CMO,nb,nm)
+   funit = -1
+   call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+   call read_64bit_to_int(funit,nrow) 
+   call read_64bit_to_int(funit,ncol) 
+   if (nrow==nb .and. ncol==nm ) then
+      read(funit) CMO
+   else
+      call lsquit("get_ntos_full: read CMOs from disk, dimension mismatch",output)
+   end if
+   call lsclose(funit,'KEEP')
+
+   ! calculate overlap matrix
+   call mem_alloc(S,nb,nb)
+   call II_get_mixed_overlap_full(output,output,lsit%setting,S,nb,nb,AORdefault,AORdefault)
+
+   ! get MO excitation vector from disk
+   ! ----------------------------------
+   nval = no-nc
+   call mem_alloc(vector,nv,nval) 
+   dim2 = nm - nc  ! effective second dimension of CMO
+   call lofex_get_MO_excitation_vector(nb,dim2,nval,nv,S,CMO(:,nc+1:nm),ix,ccmodel,vector,dummy)
+   call mem_dealloc(S)
+
+
+   ! Get NTOs by SVD of response vector
+   ! ----------------------------------
+   call mem_alloc(optwrk,1)
+   call mem_alloc(Uocc,nval,nval)
+   call mem_alloc(Uvir,nv,nv)
+   nsv= min(nval,nv)
+   call mem_alloc(sv,nsv)
+   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,-1,INFO)
+   lwork = optwrk(1)
+   call mem_dealloc(optwrk)
+   call mem_alloc(optwrk,lwork)
+   call dgesvd('A','A',nv,nval,vector,nv,SV,Uvir,nv,Uocc,nval,optwrk,lwork,INFO)
+   call mem_dealloc(optwrk)
+   call mem_dealloc(vector)
+
+
+   if (INFO<0) then
+      print *, "SVD Illegal value for argument ",-INFO," for excitation",ix
+      call lsquit("ERROR(get_natural_transition_orbitals): SVD Illlegal value",output)
+   else if (INFO>0) then
+      print *, "SVD did not converge for excitation",ix
+      call lsquit("ERROR(get_natural_transition_orbitals): SVD did not converge",output)
+   end if
+
+   ! Get transformation matrices from basis to NTOs
+   ! ----------------------------------------------
+   ! The core part is canonical
+   NTO(:,1:nc) = CMO(:,1:nc)
+
+   ! Uocc is in fact Uocc^T !!!
+   ! The valence part: sum_i CMO_[alpha,i] Uocc_[j,i]
+   call dec_simple_dgemm(nb,nval,nval,CMO(:,nc+1:no),Uocc,NTO(:,nc+1:no),'n','t')
+
+   ! The virtual part: sum_a CMO_[alpha,a] Uvir_[a,b]
+   call dec_simple_dgemm(nb,nv,nv,CMO(:,no+1:nm),Uvir,NTO(:,no+1:nm),'n','n')
+
+   call mem_dealloc(Uocc)
+   call mem_dealloc(Uvir)
+   call mem_dealloc(CMO)
+
+end subroutine get_ntos_full
+
+
+!> \brief:  Calculate and plot CCS NTOs from vectors on disk
+!> \author: Pablo Baudin
+!> \date:   Mar. 2017
+subroutine plot_CCS_NTOs(nexc,no,nv,nb,lsit)
+   implicit none
+   !> dimensions
+   integer, intent(in) :: nexc, no, nv, nb
+   !> Integral settings
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: NTO(:,:), sv(:)
+   real(realk) :: norm, summ, eigval
+   integer, pointer :: full_idx(:)
+   integer :: nm, nc, iexc, nnto, nsv, nplt, i, nocc, ccmodel
+
+   nc = count_ncore(lsit)
+   ! nocc should be the total number of occupied orbtitals,
+   ! not just valence!!
+   nocc = no
+   if (DECinfo%frozencore) nocc = no + nc
+   nm = nocc + nv
+   call mem_alloc(NTO,nb,nm)
+   ccmodel = MODEL_CCS
+   do iexc=1,nexc
+
+      call get_ntos_full(nb,nm,nc,nocc,nv,iexc,ccmodel,nsv,sv,NTO,lsit)
+
+      ! Plot CCS NTOs for which the sum of eigenvalues is larger than 0.9
+      ! -----------------------------------------------------------------
+      norm = 0.0e0_realk
+      do i=1,nsv
+         norm = norm + sv(i)*sv(i)
+      end do
+
+      summ = 0.0_realk
+      do nnto=1,nsv
+         eigval = sv(nnto)*sv(nnto)/norm
+         summ = summ + eigval
+         if (summ >= 0.9_realk ) then
+            ! nnto is the number of NTO pairs to plot
+            exit
+         end if
+      end do
+      call mem_dealloc(sv)
+
+      ! Plot dominant pairs of NTOs
+      ! ---------------------------
+      ! make list of indices to plot
+      nplt = 2.0_realk*nnto
+      call mem_alloc(full_idx, nplt)
+
+      do i=1,nnto
+         ! plot important valence NTOs
+         full_idx(i) = nc + i
+         ! plot important virtual NTOs
+         full_idx(i + nnto) = nocc + i
+      end do
+      call generate_NTO_plt_files(nb,nm,nocc,iexc,nplt,full_idx,NTO,DECinfo%cc_models(ccmodel),lsit)
+
+      call mem_dealloc(full_idx)
+
+   end do
+   call mem_dealloc(NTO)
+
+end subroutine plot_CCS_NTOs
 
 
 !> purpose: generate plt files for a list of NTOs
 !> author: Pablo Baudin
 !> date: Feb. 2017
-subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
+subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,model_str,lsit)
 
    implicit none
    !> dimensions of NTO array
@@ -1146,7 +1273,7 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
    !> number of occupied orbitals (used to characterize indices as occupied or virtual)
    ! i.e, we assume that NTO(:,1:no) correspond to occupied NTOs and the rest to virtuals
    integer, intent(in) :: no
-   !> index of excited states corresponding to NTOs
+   !> index of excited state corresponding to NTOs
    integer, intent(in) :: ix
    !> number of plt files required
    integer, intent(in) :: nplt
@@ -1154,6 +1281,8 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
    integer, intent(in) :: full_idx(nplt)
    !> Transformation matrix from AOs to NTOs
    real(realk), intent(in) :: NTO(dim1,dim2)
+   !> character string corresponding to model used to generate NTOs
+   character(*), intent(in) :: model_str
    !> Integral settings
    type(lsitem), intent(inout) :: lsit
 
@@ -1161,7 +1290,7 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
    type(pltinfo) :: myplt
    integer :: i
 
-   ! Sorry, I know it's uggly...
+   ! Sorry, I know it's ugly...
    call mat_init(NTO_mat,dim1,dim2)
    call mat_set_from_full(NTO,1.0_realk,NTO_mat)
 
@@ -1174,13 +1303,12 @@ subroutine generate_NTO_plt_files(dim1,dim2,no,ix,nplt,full_idx,NTO,lsit)
       myplt%iorb = full_idx(i)
       if (myplt%iorb <= no) then
          ! its an occupied orbital
-         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_occ',myplt%iorb,'_exc',ix,'.plt'
+         write(myplt%outputfile,'(2a,i7.7,a,i7.7,a)') trim(model_str),'_nto_occ',myplt%iorb,'_exc',ix,'.plt'
       else
          ! its a virtual orbital
-         write(myplt%outputfile,'(a,i3.3,a,i3.3,a)') 'nto_vir',myplt%iorb,'_exc',ix,'.plt'
+         write(myplt%outputfile,'(2a,i7.7,a,i7.7,a)') trim(model_str),'_nto_vir',myplt%iorb,'_exc',ix,'.plt'
       end if
       call construct_plt_file_driver(MyPlt,NTO_mat,lsit)
-
    end do
 
    call mat_free(NTO_mat)
@@ -1421,12 +1549,6 @@ subroutine get_lofex_cc_nto_list(iexc,nm,nc,no,nv,track,list)
 
    ! sort list, largest elmts first
    call real_inv_sort_with_tracking(list, track, nm)
-
-   write(DECinfo%output,*) 
-   write(DECinfo%output,'(1X,a,i8)') "LOFEX: Using following ordered list for state:",iexc
-   do i=1,nm
-      write(DECinfo%output,'(1X,a,i10,g15.5,i10)') 'THELIST', iexc,list(i),i
-   end do
 
 end subroutine get_lofex_cc_nto_list
 

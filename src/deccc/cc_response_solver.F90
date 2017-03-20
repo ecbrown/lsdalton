@@ -208,7 +208,7 @@ contains
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
-      logical :: read_file, non_linear, local, bg
+      logical :: read_file, non_linear, local, bg, use_t1fock
 
       integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs
       integer(tensor_standard_int) :: type1, type2
@@ -231,19 +231,23 @@ contains
          non_linear = .false.
          use_doubles = .true.
          use_t1 = .false.
+         use_t1fock = .false.
       case(MODEL_CCS)
          non_linear = .false.
          use_doubles = .false.
          use_t1 = .false.
          if (DECinfo%ccresp%CPSD3) use_t1 = .true.
+         use_t1fock = .false.
       case(MODEL_RICC2)
          non_linear = .true.
          use_doubles = .false.
          use_t1 = .true.
+         use_t1fock = .true.
       case(MODEL_CCSD,MODEL_CC2)
          non_linear = .false.
          use_doubles = .true.
          use_t1 = .true.
+         use_t1fock = .true.
       case default
          call lsquit("cc_response_solver: unknown model 2",DECInfo%output)
       end select
@@ -317,12 +321,12 @@ contains
          call tensor_sync_replicated_wrap(local,t1) 
          call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_rsp')
          call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_rsp')
-         call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_rsp')
-         call get_t1_matrices(mylsitem,t1,Co,Cv,yo,xv,fock,t1fock,.true.)
+         if (use_t1fock) call tensor_minit(t1fock,[nb,nb],local=local,Ttype=type1,bg=bg,label='t1fock_rsp')
+         call get_t1_matrices(mylsitem,t1,Co,Cv,yo,xv,fock,t1fock,.true.,use_t1fock)
          ! Sync T1-transformed  matrices
          call tensor_sync_replicated_wrap(local,xv)
          call tensor_sync_replicated_wrap(local,yo) 
-         call tensor_sync_replicated_wrap(local,t1fock)
+         if (use_t1fock) call tensor_sync_replicated_wrap(local,t1fock)
       end if
 
 
@@ -497,7 +501,7 @@ contains
       if (use_t1) then
          call tensor_free(xv)
          call tensor_free(yo)
-         call tensor_free(t1fock)
+         if (use_t1fock) call tensor_free(t1fock)
       end if
 
       if (pl>1) then
@@ -1633,6 +1637,10 @@ contains
             ! -1 is used to read the TDHF vectors
             startguess_model = -1
          end if
+         if(DECinfo%lofex%nto_cc2) then
+            startguess_model = ccmodel
+         end if
+
          filename = get_cc_excit_vector_filename(lofex_data%iexc,startguess_model)
          inquire(file=filename,exist=file_exists)
 
@@ -1640,7 +1648,7 @@ contains
 
          file_exists = .false.
          if (DECinfo%DECrestart) then
-            ! try reading from previous calculation
+            ! With restart option we are looking for restart files
             startguess_model = ccmodel
             do iexc=1,M
                filename = get_cc_excit_vector_filename(iexc,startguess_model)
@@ -1649,9 +1657,8 @@ contains
             end do
          end if
 
-         if (.not.file_exists) then
-
-            ! try reading from CCS
+         if ( (.not.file_exists) .and. (ccmodel/=MODEL_CCS) ) then
+            ! Looking for CCS vectors written to disk in the current run
             startguess_model = MODEL_CCS
             do iexc=1,M
                filename = get_cc_excit_vector_filename(iexc,startguess_model)
@@ -1659,17 +1666,6 @@ contains
                if (.not.file_exists) exit
             end do
 
-            if (.not.file_exists) then
-
-               ! last attenpt try reading from TDHF
-               ! -1 is used to read the TDHF vectors
-               startguess_model = -1
-               do iexc=1,M
-                  filename = get_cc_excit_vector_filename(iexc,startguess_model)
-                  inquire(file=filename,exist=file_exists)
-                  if (.not.file_exists) exit
-               end do
-            end if
          end if
 
       end if
@@ -1754,12 +1750,7 @@ contains
          read_file=.false.
       end if
 
-
-      if (read_file) then
-         write(DECinfo%output,*) "JAC: Starting guess from: ",filename
-      else
-         write(DECinfo%output,*) "JAC: Starting guess from orbital energies"
-      end if
+      if (.not. read_file) write(DECinfo%output,'(/,x,a)') "JAC: Starting guess from orbital energies"
 
    end subroutine singles_startguess_from_files
 

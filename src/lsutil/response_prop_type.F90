@@ -20,12 +20,6 @@ module response_wrapper_type_module
   end type NMRinputitem
 
   type NTOinputitem
-     !> store NTO coefficient matrix on disk
-     logical :: store
-     !> generate plot file for most important NTOs based on thres
-     logical :: plt
-     !> Print level in NTO generation default is one
-     integer :: PL
      !> Relative threshold to consider important NTOs
      real(realk) :: thres
   end type NTOinputitem

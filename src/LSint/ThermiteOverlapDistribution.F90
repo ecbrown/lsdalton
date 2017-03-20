@@ -3436,6 +3436,7 @@ F%indexAng2(1)             = 1
 F%nOrbitals(1)             = 1
 F%nOrbComp(1)              = 1
 F%nContracted(1)           = 1
+F%MaxContracted            = 1
 F%maxGab                   = shortzero
 F%mmorder                  = 0
 F%do_mulmom                = .false.

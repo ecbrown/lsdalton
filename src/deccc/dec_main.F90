@@ -175,6 +175,8 @@ contains
     real(realk) :: molgrad(3,Molecule%natoms)  
     integer :: funit 
     integer(kind=8) :: bytes_to_alloc
+    logical :: save_densfit
+
     EHF = 0.0E0_realk 
     Ecorr = 0.0E0_realk 
 
@@ -182,6 +184,10 @@ contains
 
     ! Set DEC memory
     call get_memory_for_dec_calculation()
+
+    ! set Density fitting information for correlated part
+    save_densfit = mylsitem%setting%scheme%densfit
+    mylsitem%setting%scheme%densfit = DECinfo%DoRI
 
 #ifdef VAR_MPI
     IF(DECinfo%use_bg_buffer)THEN
@@ -313,6 +319,9 @@ contains
     write(DECinfo%output,'(4X,a,/)') '============================================================================='
     write(DECinfo%output,*)
     write(DECinfo%output,*)    
+
+    ! set Density fitting information back
+    mylsitem%setting%scheme%densfit = save_densfit
 
   end subroutine dec_main_prog
 
@@ -569,23 +578,12 @@ contains
         end if
      end if
 
-     ! delete MO file to avoid restart issues (needed for projection)
-     funit = -1
-     filename = "lofex_opt_roots_mo.restart"
-     inquire(file=filename,exist=exists)
-     if (exists) then
-        call lsopen(funit,filename,'unknown','unformatted')
-        call lsclose(funit,'DELETE')
-     end if
-
      ! Initialization
      ! --------------
      call lofex_init_molecule(molecule,config,lsit,read_hf_files,D,F)
 
-
-
-     ! get AO overlap matrix
-     ! ---------------------
+     ! make sure the correct overlap matrix is on file
+     ! -----------------------------------------------
      call mem_alloc(S,nb,nb)
      call II_get_mixed_overlap_full(DECinfo%output,DECinfo%output,lsit%setting,&
         & S,nb,nb,AORdefault,AORdefault)
@@ -595,6 +593,8 @@ contains
      write(funit) nb, nb
      write(funit) S
      call lsclose(funit,'KEEP')
+     call mem_dealloc(S)
+
 
      nc = molecule%ncore
      no = molecule%nocc
@@ -630,7 +630,7 @@ contains
 
            ! Generate mixed orbital space from NTOs and LMOs
            ! -----------------------------------------------
-           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,S,NTLMO, &
+           call lofex_generate_mixed_orbital_space(iexc,nc,no,nv,nm,nb,NTLMO, &
               & restart,nto_ccs,lsit,config,imacro,lofex_data)
 
            ! MO Fock matrix and MO coef in molecule structure
@@ -687,7 +687,6 @@ contains
      call free_lofex_data(lofex_data)
 
      ! Restore input matrices
-     call mem_dealloc(S)
      if(read_hf_files) then
         call mat_free(D)
      else
@@ -744,7 +743,11 @@ contains
         do_ccs = .false.
         ! CCS vectors need to be on disk
         do iexc=1,DECinfo%ccresp%nexcitCCS
-           filename = get_cc_excit_vector_filename(iexc,MODEL_CCS)
+           if (DECinfo%lofex%nto_cc2) then
+              filename = get_cc_excit_vector_filename(iexc,MODEL_RICC2)
+           else
+              filename = get_cc_excit_vector_filename(iexc,MODEL_CCS)
+           end if
            inquire(file=filename,exist=exists)
            if (.not.exists) do_ccs = .true.
            exit
@@ -770,6 +773,7 @@ contains
         ! by setting use canonical we enforce the use of canonical orbitals
         ! which should ALWAYS corresponds to the one on file (cmo_orbitals.u)
         DECinfo%use_canonical = .true.
+        DECinfo%ccresp%CCS_start_guess = .false.
 
         ! perform CCS calculation
         if (read_hf_files) then

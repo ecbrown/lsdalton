@@ -1,3 +1,4 @@
+     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -88,41 +89,37 @@
      for further information.
   
   
-     Who compiled             | kasperk
-     Host                     | fe2
-     System                   | Linux-2.6.32-504.16.2.el6.x86_64
+     Who compiled             | pablo
+     Host                     | pablo-AU
+     System                   | Linux-4.6.5-040605-generic
      CMake generator          | Unix Makefiles
      Processor                | x86_64
-     64-bit integers          | ON
+     64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
-                              | ifort
-     Fortran compiler version | ifort (IFORT) 14.0.2 20140120
-     C compiler               | /com/intel/composer_xe_2013_sp1.2.144/bin/intel64/
-                              | icc
-     C compiler version       | icc (ICC) 14.0.2 20140120
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
      C++ compiler             | /usr/bin/g++
-     C++ compiler version     | g++ (GCC) 4.4.7 20120313 (Red Hat 4.4.7-11)
-     BLAS                     | -Wl,--start-group;/com/intel/composer_xe_2013_sp1.
-                              | 2.144/mkl/lib/intel64/libmkl_intel_ilp64.so;/com/i
-                              | ntel/composer_xe_2013_sp1.2.144/mkl/lib/intel64/li
-                              | bmkl_intel_thread.so;/com/intel/composer_xe_2013_s
-                              | p1.2.144/mkl/lib/intel64/libmkl_core.so;/usr/lib64
-                              | /libpthread.so;/usr/lib64/libm.so;-openmp;-Wl,--en
-                              | d-group
-     LAPACK                   | -Wl,--start-group;/com/intel/composer_xe_2013_sp1.
-                              | 2.144/mkl/lib/intel64/libmkl_lapack95_ilp64.a;/com
-                              | /intel/composer_xe_2013_sp1.2.144/mkl/lib/intel64/
-                              | libmkl_intel_ilp64.so;-openmp;-Wl,--end-group
+     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                              | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                              | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                              | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                              | ib/x86_64-linux-gnu/libm.so
+     LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                              | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
      Static linking           | OFF
-     Last Git revision        | 66c7840da7bc9b9fb9035110e6b59570c2eab092
+     Last Git revision        | 49a633b8c01a4891ad0ef42113caa7458b4979ed
      Git branch               | pablo/lofex
-     Configuration time       | 2017-01-30 09:08:34.915226
+     Configuration time       | 2017-03-10 11:46:07.766919
   
 
          Start simulation
-     Date and time (Linux)  : Mon Jan 30 09:43:38 2017
-     Host name              : fe2                                     
+     Date and time (Linux)  : Fri Mar 10 11:49:35 2017
+     Host name              : pablo-AU                                
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -169,11 +166,10 @@
     *CCRESPONSE
     .NEXCIT
     2
+    .NO_PLOT_NTOS
     *LOFEX
-    .TRACK_ROOTS
     .NAVAT
     3
-    .NO_PLOT_NTOS
     *END OF INPUT
  
  
@@ -225,27 +221,27 @@
                       
     Configuration:
     ==============
-    This is an OpenMP calculation using  16 threads.
+    This is a Single core calculation. (no OpenMP)
     This is a serial calculation (no MPI)
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
- 
+
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
- 
+
     Maximum size of subspace in ARH linear equations:       2
- 
+
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
- 
+
     Maximum size of Fock/density queue in averaging:   10
  
     Due to the tightend SCF convergence threshold we also tighten the integral Threshold
     with a factor:      0.100000
- 
+
     Dynamic convergence threshold for gradient:   0.42E-05
      
     We perform the calculation in the Grand Canonical basis
@@ -264,10 +260,9 @@
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
     WARNING: Setting number of CCS excitation energies to        2
     WARNING: LoFEx turns on the frozencore approximation by default
- 
+
     End of configuration!
- 
- Using 64-bit integers!
+
  
     Matrix type: mtype_dense
  
@@ -281,7 +276,7 @@
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
- 
+
     Level 1 atomic calculation on 3-21G Charge   2
     ================================================
   
@@ -291,7 +286,7 @@
       1     -2.7351099045    0.00000000000    0.00      0.00000    0.00    1.683E+00 ###
       2     -2.8352629695   -0.10015306504    0.00      0.00000    0.00    1.096E-01 ###
       3     -2.8356798733   -0.00041690379   -1.00      0.00000    0.00    9.905E-05 ###
- 
+
     Level 1 atomic calculation on 3-21G Charge   8
     ================================================
   
@@ -303,7 +298,7 @@
       3    -73.8637832343   -0.48103998935   -1.00      0.00000    0.00    1.913E-01 ###
       4    -73.8653859895   -0.00160275526   -1.00      0.00000    0.00    3.255E-02 ###
       5    -73.8654283554   -0.00004236591   -1.00      0.00000    0.00    7.330E-04 ###
- 
+
     Level 1 atomic calculation on 3-21G Charge   1
     ================================================
   
@@ -315,9 +310,9 @@
       3     -0.3429945468   -0.00002992637   -1.00      0.00000    0.00    3.649E-05 ###
  
     Matrix type: mtype_dense
- 
+
     First density: Atoms in molecule guess
- 
+
     Iteration 0 energy:      -86.874821636297
  
     Preparing to do S^1/2 decomposition...
@@ -328,50 +323,50 @@
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
       1    -86.8744722497    0.00000000000    0.00      0.00000    0.00    3.544E-01 ###
-      2    -86.9164921714   -0.04201992172    0.00      0.00000    0.00    1.924E-01 ###
-      3    -86.9268207149   -0.01032854350    0.00      0.00000    0.00    2.876E-02 ###
-      4    -86.9272187391   -0.00039802423    0.00      0.00000    0.00    2.617E-03 ###
-      5    -86.9272238306   -0.00000509148    0.00      0.00000    0.00    1.227E-04 ###
-      6    -86.9272238380   -0.00000000743    0.00      0.00000    0.00    1.705E-05 ###
-      7    -86.9272238383   -0.00000000024    0.00      0.00000    0.00    3.410E-06 ###
+      2    -86.9164921714   -0.04201992172    0.00      0.00000   -0.00    1.924E-01 ###
+      3    -86.9268207149   -0.01032854350    0.00      0.00000   -0.00    2.876E-02 ###
+      4    -86.9272187391   -0.00039802423    0.00      0.00000   -0.00    2.617E-03 ###
+      5    -86.9272238306   -0.00000509148    0.00      0.00000   -0.00    1.227E-04 ###
+      6    -86.9272238380   -0.00000000743    0.00      0.00000   -0.00    1.705E-05 ###
+      7    -86.9272238383   -0.00000000024    0.00      0.00000   -0.00    3.410E-06 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.67 seconds
-    >>> wall Time used in SCF iterations is   0.05 seconds
- 
+    >>>  CPU Time used in SCF iterations is   0.29 seconds
+    >>> wall Time used in SCF iterations is   0.29 seconds
+
     Total no. of matmuls in SCF optimization:        555
  Postponing calculation of HOMO-LUMO gap to response part...
- 
+
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.04201992172    0.0000    0.0000    0.0000000
-      3   -0.01032854350    0.0000    0.0000    0.0000000
-      4   -0.00039802423    0.0000    0.0000    0.0000000
-      5   -0.00000509148    0.0000    0.0000    0.0000000
-      6   -0.00000000743    0.0000    0.0000    0.0000000
-      7   -0.00000000024    0.0000    0.0000    0.0000000
- 
+      2   -0.04201992172    0.0000   -0.0000    0.0000000
+      3   -0.01032854350    0.0000   -0.0000    0.0000000
+      4   -0.00039802423    0.0000   -0.0000    0.0000000
+      5   -0.00000509148    0.0000   -0.0000    0.0000000
+      6   -0.00000000743    0.0000   -0.0000    0.0000000
+      7   -0.00000000024    0.0000   -0.0000    0.0000000
+
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -86.87447224968101977538      0.354415469909651D+00
-        2           -86.91649217139675442922      0.192357308418524D+00
-        3           -86.92682071489278428089      0.287607627121199D-01
-        4           -86.92721873912162777742      0.261722560353209D-02
-        5           -86.92722383060640822805      0.122744587881041D-03
-        6           -86.92722383803143770820      0.170463884685238D-04
-        7           -86.92722383827049270622      0.341010802171531D-05
- 
+        1           -86.87447224968110504051      0.354415469909663D+00
+        2           -86.91649217139672600752      0.192357308418558D+00
+        3           -86.92682071489275585918      0.287607627121020D-01
+        4           -86.92721873912162777742      0.261722560353705D-02
+        5           -86.92722383060635138463      0.122744587878239D-03
+        6           -86.92722383803140928649      0.170463884604111D-04
+        7           -86.92722383827046428451      0.341010801695338D-05
+
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
- 
- 
+
+
           Final HF energy:                       -86.927223838270
           Nuclear repulsion:                      20.739517236634
           Electronic energy:                    -107.666741074904
- 
+
 
 
 
@@ -379,76 +374,109 @@
 
 
  Use MO orbital energy differences to find  first guess for eigenvectors/values
-  ** RSP_SOLVER MICROITERATION NUMBER                     1
- Response convergence threshold is  1.000000000000000E-004
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
+ Response convergence threshold is   1.0000000000000000E-004
 Residual norm for vector   1 is:   0.202937E+00    and eigenvalue =   0.35185953   It =   1 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.365752E+00    and eigenvalue =   0.45941517   It =   1 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     2
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.816920E-01    and eigenvalue =   0.33959825   It =   2 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.152549E+00    and eigenvalue =   0.44298673   It =   2 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     3
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.144032E-01    and eigenvalue =   0.33834278   It =   3 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.813670E-01    and eigenvalue =   0.43557001   It =   3 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     4
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.230487E-02    and eigenvalue =   0.33828441   It =   4 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.422748E-01    and eigenvalue =   0.43375515   It =   4 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     5
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.176176E-03    and eigenvalue =   0.33828348   It =   5 CONV = F
  MO preconditioning
 Residual norm for vector   2 is:   0.172743E-01    and eigenvalue =   0.43326499   It =   5 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     6
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   6 CONV = T
 Residual norm for vector   2 is:   0.442341E-02    and eigenvalue =   0.43321870   It =   6 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     7
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   7 CONV = T
 Residual norm for vector   2 is:   0.208955E-02    and eigenvalue =   0.43321469   It =   7 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     8
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   8 CONV = T
 Residual norm for vector   2 is:   0.822489E-03    and eigenvalue =   0.43321360   It =   8 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                     9
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   9 CONV = T
 Residual norm for vector   2 is:   0.300376E-03    and eigenvalue =   0.43321353   It =   9 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER                    10
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =  10 CONV = T
 Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352   It =  10 CONV = T
 
  *** THE REQUESTED              2 SOLUTION VECTORS CONVERGED
 Write     2 excitation vectors to disk
- 
- 
+
+ The following excitation energies are used for the response calculation:
+
+           1  0.33828347862827152     
+           2  0.43321351975605660     
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+
+
+
+
   ******************************************************************************
   *                   ONE-PHOTON ABSORPTION RESULTS (in a.u.)                  *
   ******************************************************************************
- 
- 
- 
+
+
+
       Excitation              Transition Dipole Moments               Oscillator
        Energies            x               y               z           Strengths
  ===============================================================================
-      0.33828348     -0.00000000     -0.14876752     -0.00000000      0.00499121
-      0.43321352     -0.00000000      0.00000000      0.56395121      0.09185310
- 
- 
+      0.33828348      0.00000000      0.14876752      0.00000000      0.00499121
+      0.43321352      0.00000000     -0.00000000     -0.56395121      0.09185310
+
+
+
+
   End of excitation energy calculation
-    >>>  CPU Time used in LSDALTON RSP is   2.35 seconds
-    >>> wall Time used in LSDALTON RSP is   0.17 seconds
+    >>>  CPU Time used in LSDALTON RSP is   0.51 seconds
+    >>> wall Time used in LSDALTON RSP is   0.51 seconds
  *****************************************************
- **     CPU-TIME USED IN LSDALTON RESPONSE:    2.35064200000000         **
+ **     CPU-TIME USED IN LSDALTON RESPONSE:   0.50800000000000001         **
  *****************************************************
- 
+
 
     -- Full molecular info --
 
@@ -465,12 +493,13 @@ Write     2 excitation vectors to disk
     FULL: Number of occ. beta  orbitals :      0
     FULL: Number of virt. orbitals      :     12
     FULL: Local memory use type full    :  0.82E-05
-    FULL: Distribute matrices           :  F
-    FULL: Using frozen-core approx.     :  T
- 
+    FULL: Distribute matrices           : F
+    FULL: Using frozen-core approx.     : T
+
  ==================================================================
    LOFEX: Starting MACRO-ITERATION   1 for state   1
  ==================================================================
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
  LOFEX: Relative importance of dominant pair of NTOs: sv^2 = 99.931156%
 
@@ -481,15 +510,14 @@ Write     2 excitation vectors to disk
       %LOC%  
       %LOC% *******  LOCALIZE     7 VALENCE ORBITALS ******
       %LOC%  
-      %LOC%   1 sigma_2 =  3.83 mu =  0.0E+00 grd =  2.8E+02 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  2.91 mu = -4.1E+03 grd =  1.2E+02 it =  7 TR =  0.50 step = 1.00
-      %LOC%   3 sigma_2 =  2.03 mu = -9.4E+02 grd =  4.0E+01 it =  6 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  1.57 mu = -6.2E+01 grd =  1.0E+01 it =  8 TR =  0.50 step = 1.00
-      %LOC%   5 sigma_2 =  1.44 mu = -4.0E+01 grd =  3.6E+00 it =  7 TR =  0.50 step = 1.00
-      %LOC%   6 sigma_2 =  1.34 mu = -1.7E+01 grd =  6.9E-01 it =  6 TR =  0.50 step = 1.00
-      %LOC%   7 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.6E-02 it =  5 TR =  0.50 step = 0.32
-      %LOC%   8 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.0E-04 it =  5 TR =  0.50 step = 0.01
-      %LOC%   9 sigma_2 =  1.32 mu =  0.0E+00 grd =  2.5E-08 it =  6 TR =  0.50 step = 0.00
+      %LOC%   1 sigma_2 =  4.26 mu =  0.0E+00 grd =  4.3E+02 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  2.71 mu = -8.2E+03 grd =  1.3E+02 it =  6 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  1.64 mu = -2.8E+02 grd =  3.0E+01 it =  9 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  1.57 mu = -2.3E+01 grd =  9.3E+00 it =  7 TR =  0.50 step = 1.00
+      %LOC%   5 sigma_2 =  1.44 mu = -3.7E+01 grd =  2.8E+00 it =  7 TR =  0.50 step = 1.00
+      %LOC%   6 sigma_2 =  1.33 mu = -1.7E+01 grd =  5.5E-01 it =  6 TR =  0.50 step = 1.00
+      %LOC%   7 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.6E-02 it =  5 TR =  0.50 step = 0.35
+      %LOC%   8 sigma_2 =  1.32 mu =  0.0E+00 grd =  9.7E-05 it =  5 TR =  0.50 step = 0.01
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -503,22 +531,24 @@ Write     2 excitation vectors to disk
       %LOC%  
       %LOC% *******  LOCALIZE    11 VIRTUAL ORBITALS ******
       %LOC%  
-      %LOC%   1 sigma_2 =  7.67 mu =  0.0E+00 grd =  2.3E+03 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  6.57 mu = -7.4E+04 grd =  3.1E+03 it =  8 TR =  0.50 step = 1.50
-      %LOC%   3 sigma_2 =  4.45 mu = -3.3E+04 grd =  6.6E+02 it =  8 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  3.60 mu = -8.1E+03 grd =  2.4E+02 it =  9 TR =  0.50 step = 1.00
-      %LOC%   5 sigma_2 =  2.82 mu = -3.3E+03 grd =  9.2E+01 it =  8 TR =  0.50 step = 1.50
-      %LOC%   6 sigma_2 =  2.26 mu = -3.3E+02 grd =  7.8E+01 it =  9 TR =  0.50 step = 1.50
-      %LOC%   7 sigma_2 =  2.12 mu = -1.3E+02 grd =  2.0E+01 it =  8 TR =  0.50 step = 1.00
-      %LOC%   8 sigma_2 =  2.01 mu = -4.3E+01 grd =  3.1E+00 it =  8 TR =  0.50 step = 1.00
-      %LOC%   9 sigma_2 =  2.01 mu = -1.6E+01 grd =  6.1E-01 it =  8 TR =  0.50 step = 1.00
-      %LOC%  10 sigma_2 =  2.01 mu = -7.8E-02 grd =  2.7E-01 it =  7 TR =  0.50 step = 1.00
-   8264.42254025453     
-      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.3E-02 it =  9 TR =  0.50 step = 0.19
-      %LOC%  12 sigma_2 =  2.01 mu = -6.2E+00 grd =  1.4E-01 it = 13 TR =  0.50 step = 1.00
-      %LOC%  13 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-02 it =  7 TR =  0.50 step = 0.13
-      %LOC%  14 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.3E-04 it = 11 TR =  0.50 step = 0.02
-      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  2.5E-06 it = 11 TR =  0.50 step = 0.00
+      %LOC%   1 sigma_2 =  8.45 mu =  0.0E+00 grd =  2.1E+03 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  5.73 mu = -1.2E+05 grd =  2.2E+03 it =  8 TR =  0.50 step = 1.50
+      %LOC%   3 sigma_2 =  4.15 mu = -2.5E+04 grd =  7.3E+02 it =  7 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  3.39 mu = -4.6E+03 grd =  2.0E+02 it =  8 TR =  0.50 step = 1.00
+      %LOC%   5 sigma_2 =  2.99 mu = -8.0E+02 grd =  5.8E+01 it =  9 TR =  0.50 step = 1.00
+      %LOC%   6 sigma_2 =  2.37 mu = -5.5E+02 grd =  4.8E+01 it =  7 TR =  0.50 step = 1.50
+      %LOC%   7 sigma_2 =  2.08 mu = -1.8E+02 grd =  1.0E+01 it =  8 TR =  0.50 step = 1.00
+      %LOC%   8 sigma_2 =  2.07 mu = -5.9E+01 grd =  1.9E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%   9 sigma_2 =  2.02 mu = -2.6E+01 grd =  7.0E-01 it =  9 TR =  0.50 step = 1.00
+      %LOC%  10 sigma_2 =  2.02 mu = -2.2E+01 grd =  7.6E-01 it =  8 TR =  0.50 step = 1.00
+   2731.0688683691546     
+      %LOC%  11 sigma_2 =  2.02 mu = -1.6E+01 grd =  3.5E-01 it =  7 TR =  0.50 step = 1.00
+      %LOC%  12 sigma_2 =  2.01 mu =  0.0E+00 grd =  5.6E-02 it =  8 TR =  0.50 step = 0.34
+      %LOC%  13 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-03 it =  8 TR =  0.50 step = 0.04
+      %LOC%  14 sigma_2 =  2.01 mu = -6.3E+00 grd =  1.4E-01 it = 16 TR =  0.50 step = 1.00
+      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-02 it =  7 TR =  0.50 step = 0.13
+      %LOC%  16 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.4E-04 it =  7 TR =  0.50 step = 0.02
+      %LOC%  17 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.4E-06 it = 10 TR =  0.50 step = 0.00
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -529,36 +559,36 @@ Write     2 excitation vectors to disk
       %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
- 
+
       %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    0.23    1
       %LOC%   Max. sigma_4 and orb.number:    0.35    1
       %LOC%   Min. sigma_2 and orb.number:    0.23    1
       %LOC%   Min. sigma_4 and orb.number:    0.35    1
- 
- 
+
+
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.32    3
-      %LOC%   Max. sigma_4 and orb.number:    1.66    3
+      %LOC%   Max. sigma_2 and orb.number:    1.32    4
+      %LOC%   Max. sigma_4 and orb.number:    1.66    4
       %LOC%   Min. sigma_2 and orb.number:    1.06    8
       %LOC%   Min. sigma_4 and orb.number:    1.32    8
- 
- 
+
+
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    2.01   19
-      %LOC%   Max. sigma_4 and orb.number:    2.54   19
+      %LOC%   Max. sigma_2 and orb.number:    2.01   17
+      %LOC%   Max. sigma_4 and orb.number:    2.54   17
       %LOC%   Min. sigma_2 and orb.number:    1.32   16
       %LOC%   Min. sigma_4 and orb.number:    1.61   16
- 
-    >>>  CPU Time used in Orbital Localization is   2.70 seconds
-    >>> wall Time used in Orbital Localization is   0.20 seconds
+
+    >>>  CPU Time used in Orbital Localization is   0.77 seconds
+    >>> wall Time used in Orbital Localization is   0.77 seconds
     Memory set in input to be:    1.000     GB
- 
- 
+
+
     =============================================================================
          -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
- 
+
 
      ================================================ 
                       DEC-CC driver                   
@@ -593,7 +623,7 @@ Write     2 excitation vectors to disk
     This wave function model can be changed using the .FRAGREDMODEL keyword
     .FRAGREDMODEL
     .RICC2   
- 
+
 
     --------------------------
       Coupled-cluster input   
@@ -612,25 +642,26 @@ Write     2 excitation vectors to disk
     Backup Time Interval(s)      =          300.00
     Use F12 correction           =           FALSE
      
- 
- 
+
+
  ORBITAL EXTENT INFORMATION
  **************************
- 
+
  Maximum occ orbital extent (#AOs) =     13   -- Orbital index     3
  Maximum virt orbital extent (#AOs) =     13   -- Orbital index     3
  Average occ orbital extent (#AOs) =       5.6667
  Average virt orbital extent (#AOs) =       7.6667
- 
- 
+
+
 
  LOFEX: fragment nocc:      4
- LOFEX: fragment nvir:      8
- LOFEX: fragment nMO :     12
- LOFEX: fragment nbas:     13
- LOFEX: fragment naux:     13
+ LOFEX: fragment nvir:      9
+ LOFEX: fragment nMO :     13
+ LOFEX: fragment nbas:     15
+ LOFEX: fragment naux:     15
 
- CCSOL: MAIN LOOP      : 0.131    s
+ CCSOL: MAIN LOOP      : 0.457    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
  -------------------------------
@@ -647,16 +678,16 @@ Write     2 excitation vectors to disk
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     1          1            2     0.576700E-01      0.28061350
- ###     1          2            2     0.222231E-02      0.28283581
- ###     1          3            2     0.858387E-04      0.28274997
+ ###     1          1            2     0.576611E-01      0.28062238
+ ###     1          2            2     0.222182E-02      0.28284421
+ ###     1          3            2     0.858160E-04      0.28275839
 
  LOFEX: excitation energy NOT converged yet:   1
  LOFEX: state index       =   1
- LOFEX: excitation energy =  0.282750
- LOFEX: energy difference =  0.282750
- LOFEX: overlap with guess  =  0.997279
- LOFEX: wall-time (min.)    =      0.00
+ LOFEX: excitation energy =  0.282758
+ LOFEX: energy difference =  0.282758
+ LOFEX: overlap with guess  =  0.997282
+ LOFEX: wall-time (min.)    =      0.01
 
  LOFEX: fragment nocc:      8
  LOFEX: fragment nvir:     12
@@ -666,7 +697,8 @@ Write     2 excitation vectors to disk
 
 
  WARNING: LoFEx fragment include full molecule!!
- CCSOL: MAIN LOOP      : 0.233    s
+ CCSOL: MAIN LOOP      : 0.740    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
  -------------------------------
@@ -676,52 +708,54 @@ Write     2 excitation vectors to disk
  Self-consistency threshold =  0.100E-03
  Solve for right eigenvectors
  Input excitation energies:
-      0.28274997
+      0.33828348
 
  ### Starting Davidson Macro-iterations
  ### ----------------------------------
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     1          1            2     0.421200E-02      0.28696197
- ###     1          2            3     0.157264E-03      0.28680471
- ###     1          3            1     0.590901E-05      0.28681062
+ ###     1          1            2     0.534380E-01      0.28484549
+ ###     1          2            2     0.204038E-02      0.28688587
+ ###     1          3            2     0.782621E-04      0.28680761
 
  LOFEX: excitation energy NOT converged yet:   2
  LOFEX: state index       =   1
- LOFEX: excitation energy =  0.286811
- LOFEX: energy difference =  0.004061
- LOFEX: overlap with guess  =  0.997693
- LOFEX: wall-time (min.)    =      0.01
+ LOFEX: excitation energy =  0.286808
+ LOFEX: energy difference =  0.004049
+ LOFEX: overlap with guess  =  0.997698
+ LOFEX: wall-time (min.)    =      0.02
  LOFEX: full orbital space has been included (quiting)
- 
+
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
- 
+
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         10.5534     s
-    Total Wall time used in DEC          :        0.779000     s
+    Total CPU  time used in DEC          :         2.07200     s
+    Total Wall time used in DEC          :         2.07200     s
     ------------------------------------------------------
 
- 
-    Job finished   : Date: 30/01/2017   Time: 09:43:40
- 
- 
+
+    Hostname       : pablo-AU                                          
+    Job finished   : Date: 10/03/2017   Time: 11:49:38
+
+
 
     =============================================================================
                               -- end of DEC program --
     =============================================================================
 
- 
- 
+
+
  ==================================================================
    LOFEX: Starting MACRO-ITERATION   1 for state   2
  ==================================================================
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
  LOFEX: Relative importance of dominant pair of NTOs: sv^2 = 97.311865%
 
@@ -755,21 +789,21 @@ Write     2 excitation vectors to disk
       %LOC%  
       %LOC%   1 sigma_2 =  5.23 mu =  0.0E+00 grd =  9.8E+02 it =  1 TR =  0.50 step = 0.00
       %LOC%   2 sigma_2 =  3.81 mu = -1.4E+04 grd =  5.8E+02 it =  8 TR =  0.50 step = 1.50
-      %LOC%   3 sigma_2 =  2.62 mu = -1.9E+03 grd =  1.5E+02 it =  8 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  2.60 mu = -7.1E+02 grd =  4.6E+01 it =  8 TR =  0.50 step = 1.00
-      %LOC%   5 sigma_2 =  2.32 mu = -3.5E+02 grd =  5.5E+01 it =  7 TR =  0.50 step = 1.50
-      %LOC%   6 sigma_2 =  2.12 mu = -1.4E+02 grd =  1.3E+01 it =  9 TR =  0.50 step = 1.00
-      %LOC%   7 sigma_2 =  2.12 mu = -8.0E+01 grd =  2.8E+00 it =  8 TR =  0.50 step = 1.00
-      %LOC%   8 sigma_2 =  2.08 mu = -3.9E+01 grd =  9.8E-01 it =  8 TR =  0.50 step = 1.00
-      %LOC%   9 sigma_2 =  2.05 mu = -3.2E+01 grd =  1.1E+00 it =  7 TR =  0.50 step = 1.00
-      %LOC%  10 sigma_2 =  2.02 mu = -1.4E+01 grd =  5.4E-01 it =  7 TR =  0.50 step = 1.00
-   1805.52305928551     
-      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  5.3E-02 it =  7 TR =  0.50 step = 0.44
-      %LOC%  12 sigma_2 =  2.01 mu =  0.0E+00 grd =  5.2E-04 it =  8 TR =  0.50 step = 0.03
-      %LOC%  13 sigma_2 =  2.01 mu = -6.0E+00 grd =  1.5E-01 it = 16 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  2.60 mu = -1.9E+03 grd =  1.5E+02 it =  8 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  2.58 mu = -7.2E+02 grd =  4.6E+01 it =  8 TR =  0.50 step = 1.00
+      %LOC%   5 sigma_2 =  2.29 mu = -3.6E+02 grd =  5.7E+01 it =  7 TR =  0.50 step = 1.50
+      %LOC%   6 sigma_2 =  2.12 mu = -1.5E+02 grd =  1.4E+01 it =  8 TR =  0.50 step = 1.00
+      %LOC%   7 sigma_2 =  2.12 mu = -8.1E+01 grd =  3.0E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%   8 sigma_2 =  2.09 mu = -4.5E+01 grd =  1.2E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%   9 sigma_2 =  2.06 mu = -3.1E+01 grd =  1.1E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%  10 sigma_2 =  2.02 mu = -1.8E+01 grd =  6.4E-01 it =  7 TR =  0.50 step = 1.00
+   1529.5862502437246     
+      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.0E-01 it =  7 TR =  0.50 step = 0.61
+      %LOC%  12 sigma_2 =  2.01 mu =  0.0E+00 grd =  2.0E-03 it =  9 TR =  0.50 step = 0.07
+      %LOC%  13 sigma_2 =  2.01 mu = -6.0E+00 grd =  1.5E-01 it = 15 TR =  0.50 step = 1.00
       %LOC%  14 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-02 it =  6 TR =  0.50 step = 0.13
-      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.2E-04 it =  7 TR =  0.50 step = 0.02
-      %LOC%  16 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.5E-06 it =  6 TR =  0.50 step = 0.00
+      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.1E-04 it =  7 TR =  0.50 step = 0.02
+      %LOC%  16 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.7E-06 it =  6 TR =  0.50 step = 0.00
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -780,36 +814,36 @@ Write     2 excitation vectors to disk
       %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
- 
+
       %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    0.23    1
       %LOC%   Max. sigma_4 and orb.number:    0.35    1
       %LOC%   Min. sigma_2 and orb.number:    0.23    1
       %LOC%   Min. sigma_4 and orb.number:    0.35    1
- 
- 
+
+
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    1.73    2
       %LOC%   Max. sigma_4 and orb.number:    2.02    2
       %LOC%   Min. sigma_2 and orb.number:    1.06    7
       %LOC%   Min. sigma_4 and orb.number:    1.32    7
- 
- 
+
+
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    2.01   11
+      %LOC%   Max. sigma_2 and orb.number:    2.01   16
       %LOC%   Max. sigma_4 and orb.number:    2.54   16
       %LOC%   Min. sigma_2 and orb.number:    1.32   14
       %LOC%   Min. sigma_4 and orb.number:    1.61   14
- 
-    >>>  CPU Time used in Orbital Localization is   2.92 seconds
-    >>> wall Time used in Orbital Localization is   0.23 seconds
+
+    >>>  CPU Time used in Orbital Localization is   0.76 seconds
+    >>> wall Time used in Orbital Localization is   0.76 seconds
     Memory set in input to be:    1.000     GB
- 
- 
+
+
     =============================================================================
          -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
- 
+
 
      ================================================ 
                       DEC-CC driver                   
@@ -844,7 +878,7 @@ Write     2 excitation vectors to disk
     This wave function model can be changed using the .FRAGREDMODEL keyword
     .FRAGREDMODEL
     .RICC2   
- 
+
 
     --------------------------
       Coupled-cluster input   
@@ -863,17 +897,17 @@ Write     2 excitation vectors to disk
     Backup Time Interval(s)      =          300.00
     Use F12 correction           =           FALSE
      
- 
- 
+
+
  ORBITAL EXTENT INFORMATION
  **************************
- 
+
  Maximum occ orbital extent (#AOs) =     13   -- Orbital index     3
  Maximum virt orbital extent (#AOs) =     13   -- Orbital index     2
  Average occ orbital extent (#AOs) =       4.8889
  Average virt orbital extent (#AOs) =       7.6667
- 
- 
+
+
 
  LOFEX: fragment nocc:      5
  LOFEX: fragment nvir:      8
@@ -881,8 +915,8 @@ Write     2 excitation vectors to disk
  LOFEX: fragment nbas:     15
  LOFEX: fragment naux:     15
 
- CCSOL: MAIN LOOP      : 0.160    s
- Norm of btrack1 after projection         0.99999858
+ CCSOL: MAIN LOOP      : 0.537    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
  -------------------------------
@@ -901,14 +935,14 @@ Write     2 excitation vectors to disk
  ### ---------------------------------------------------------------
  ###     1          1            2     0.406870E-01      0.39252649
  ###     1          2            3     0.138973E-02      0.39391622
- ###     1          3            3     0.506727E-04      0.39386555
+ ###     1          3            3     0.506336E-04      0.39386559
 
  LOFEX: excitation energy NOT converged yet:   1
  LOFEX: state index       =   2
  LOFEX: excitation energy =  0.393866
  LOFEX: energy difference =  0.393866
- LOFEX: overlap with guess  =  0.997354
- LOFEX: wall-time (min.)    =      0.01
+ LOFEX: overlap with guess  =  0.997355
+ LOFEX: wall-time (min.)    =      0.02
 
  LOFEX: fragment nocc:      8
  LOFEX: fragment nvir:     12
@@ -918,8 +952,8 @@ Write     2 excitation vectors to disk
 
 
  WARNING: LoFEx fragment include full molecule!!
- CCSOL: MAIN LOOP      : 0.124    s
- Norm of btrack1 after projection         1.00000000
+ CCSOL: MAIN LOOP      : 0.742    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
  -------------------------------
@@ -929,50 +963,53 @@ Write     2 excitation vectors to disk
  Self-consistency threshold =  0.100E-03
  Solve for right eigenvectors
  Input excitation energies:
-      0.39386555
+      0.43321352
 
  ### Starting Davidson Macro-iterations
  ### ----------------------------------
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     1          1            3     0.235904E-04      0.39384196
+ ###     1          1            2     0.407138E-01      0.39249977
+ ###     1          2            3     0.139208E-02      0.39389185
+ ###     1          3            3     0.507785E-04      0.39384107
 
  LOFEX: excitation energy converged in iter:   2
  LOFEX: state index       =   2
- LOFEX: excitation energy =  0.393842
- LOFEX: energy difference =  0.000024
- LOFEX: overlap with guess  =  0.997347
- LOFEX: wall-time (min.)    =      0.01
+ LOFEX: excitation energy =  0.393841
+ LOFEX: energy difference =  0.000025
+ LOFEX: overlap with guess  =  0.997348
+ LOFEX: wall-time (min.)    =      0.02
  LOFEX: full orbital space has been included (quiting)
- 
+
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
- 
+
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         9.00263     s
-    Total Wall time used in DEC          :        0.755000     s
+    Total CPU  time used in DEC          :         2.43200     s
+    Total Wall time used in DEC          :         2.43400     s
     ------------------------------------------------------
 
- 
-    Job finished   : Date: 30/01/2017   Time: 09:43:41
- 
- 
+
+    Hostname       : pablo-AU                                          
+    Job finished   : Date: 10/03/2017   Time: 11:49:42
+
+
 
     =============================================================================
                               -- end of DEC program --
     =============================================================================
 
- 
- 
- 
- 
- 
+
+
+
+
+
                   $$\                $$$$$$$$\ $$$$$$$$\           
                   $$ |               $$  _____|$$  _____|          
                   $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ 
@@ -981,67 +1018,67 @@ Write     2 excitation vectors to disk
                   $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  
                   $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ 
                   \________|\______/ \__|      \________|\__/  \__|
- 
- 
- 
-      ******************************************************************************
-      *                           TDHF excitation energies                         *
-      ******************************************************************************
+
+
+
+      *******************************************************************************
+      *                           TDHF excitation energies                          *
+      *******************************************************************************
 
             Exci.    Hartree           eV            cm-1
               1      0.3382835       9.205167       74244.64    
               2      0.4332135       11.78835       95079.37    
 
 
-      ******************************************************************************
-      *                      RICC2   LoFEx  excitation energies                    *
-      ******************************************************************************
+      *******************************************************************************
+      *                      RICC2   LoFEx   excitation energies                    *
+      *******************************************************************************
 
             Exci.    Hartree           eV            cm-1       Overlap w. guess   
-              1      0.2868106       7.804518       62947.65      0.9976933    
-              2      0.3938420       10.71699       86438.32      0.9973467    
- 
-    Total wall-time in LoFEx (includes restarts):       0.03 min.
- 
- 
-    Total no. of matmuls used:                      6178
+              1      0.2868076       7.804436       62946.99      0.9976975    
+              2      0.3938411       10.71697       86438.12      0.9973477    
+
+    Total wall-time in LoFEx (includes restarts):       0.10 min.
+
+
+    Total no. of matmuls used:                      6243
     Total no. of Fock/KS matrix evaluations:           8
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                         66.897 MB
-      Max allocated memory, type(matrix)                 167.280 kB
-      Max allocated memory, real(realk)                   65.702 MB
-      Max allocated memory, integer                        1.196 MB
-      Max allocated memory, logical                        5.120 kB
+      Max allocated memory, TOTAL                          4.447 MB
+      Max allocated memory, type(matrix)                 166.376 kB
+      Max allocated memory, real(realk)                    4.444 MB
+      Max allocated memory, integer                       37.396 kB
+      Max allocated memory, logical                        1.812 kB
       Max allocated memory, character                      4.160 kB
-      Max allocated memory, AOBATCH                       75.680 kB
-      Max allocated memory, DECORBITAL                     4.264 kB
-      Max allocated memory, BATCHTOORB                     0.160 kB
-      Max allocated memory, ARRAY                         27.472 kB
-      Max allocated memory, ODBATCH                        7.320 kB
-      Max allocated memory, LSAOTENSOR                    47.040 kB
-      Max allocated memory, SLSAOTENSOR                   43.400 kB
-      Max allocated memory, ATOMTYPEITEM                   1.050 MB
-      Max allocated memory, ATOMITEM                      10.976 kB
-      Max allocated memory, LSMATRIX                       7.744 kB
-      Max allocated memory, OverlapT                       1.729 MB
-      Max allocated memory, linkshell                      2.688 kB
-      Max allocated memory, integrand                      4.129 MB
-      Max allocated memory, integralitem                  24.255 MB
-      Max allocated memory, IntWork                      955.008 kB
-      Max allocated memory, Overlap                       46.060 MB
-      Max allocated memory, ODitem                         5.124 kB
-      Max allocated memory, LStensor                      56.008 kB
+      Max allocated memory, AOBATCH                       44.032 kB
+      Max allocated memory, DECORBITAL                     2.624 kB
+      Max allocated memory, BATCHTOORB                     0.112 kB
+      Max allocated memory, ARRAY                          4.848 kB
+      Max allocated memory, ODBATCH                        5.368 kB
+      Max allocated memory, LSAOTENSOR                    29.792 kB
+      Max allocated memory, SLSAOTENSOR                   28.520 kB
+      Max allocated memory, ATOMTYPEITEM                 688.752 kB
+      Max allocated memory, ATOMITEM                       7.392 kB
+      Max allocated memory, LSMATRIX                       4.928 kB
+      Max allocated memory, OverlapT                      99.968 kB
+      Max allocated memory, linkshell                      1.344 kB
+      Max allocated memory, integrand                    258.048 kB
+      Max allocated memory, integralitem                   4.410 MB
+      Max allocated memory, IntWork                       59.688 kB
+      Max allocated memory, Overlap                        2.841 MB
+      Max allocated memory, ODitem                         3.904 kB
+      Max allocated memory, LStensor                      43.420 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
+
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  31.73 seconds
-    >>> wall Time used in LSDALTON is   2.48 seconds
+    >>>  CPU Time used in LSDALTON is   6.93 seconds
+    >>> wall Time used in LSDALTON is   6.93 seconds
 
     End simulation
-     Date and time (Linux)  : Mon Jan 30 09:43:41 2017
-     Host name              : fe2                                     
+     Date and time (Linux)  : Fri Mar 10 11:49:42 2017
+     Host name              : pablo-AU                                

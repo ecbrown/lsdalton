@@ -2051,17 +2051,20 @@ contains
     !
     Integer :: i,j,p,q,a,b,m,c
 
+    !FIXME for debug purposes
+
+    Viajb = 0.0E0_realk
     !Term 1
-    DO b=1,nvirt
-       DO j=1,nocc
-          DO a=1,nvirt
-             DO i=1,nocc
+    DO a=1,nvirt
+       DO i=1,nocc
+          DO b=1,nvirt
+             DO j=1,nocc
                 Viajb(i,a,j,b) = Fiajb(i,a,j,b)
              ENDDO
           ENDDO
        ENDDO
     ENDDO
-  
+
     !Term 2
     DO q=1,nbasis
        DO b=1,nvirt
@@ -2076,7 +2079,7 @@ contains
           ENDDO
        ENDDO
     ENDDO
-   
+
     !Term 3
     DO c=1,ncabs
        DO b=1,nvirt
@@ -2106,6 +2109,7 @@ contains
           ENDDO
        ENDDO
     ENDDO
+
   end subroutine ccsdf12_Viajb
 
   subroutine ccsdf12_Viajb_term1(Viajb,Rapbq,Gipjq,Fiajb,Rambc,Gimjc,nocc,noccfull,nbasis,ncabs,nvirt)
@@ -2362,6 +2366,19 @@ contains
           ENDDO
        ENDDO
     ENDDO
+
+    DO i=1,nocc
+       DO a=1,nvirt
+          DO j=1,nocc
+             DO b=1,nvirt
+                if(abs(Cjaib(i,a,j,b))>1E-10) then
+                   print *,"i a j b Cjaib", i,a,j,b, Cjaib(i,a,j,b)
+                endif
+             ENDDO
+          ENDDO
+       ENDDO
+    ENDDO
+
   end subroutine mp2f12_Cjaib
 
   subroutine mp2f12_Ciajb(Ciajb,Givic,Fvc,nocc,nvirt,ncabs)

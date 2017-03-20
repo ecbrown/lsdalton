@@ -4321,7 +4321,7 @@ end function max_batch_dimension
 
   !> \brief Print energy summary for CC calculation to both standard output and LSDALTON.OUT.
   subroutine print_total_energy_summary(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2, &
-        & Eskip_est,E_AFOC,Ecos,Ecss,doSOS)
+        & Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4342,17 +4342,19 @@ end function max_batch_dimension
     real(realk),intent(in) :: Ecos
     !> Energy of the component with same-spin 
     real(realk),intent(in) :: Ecss
+    !> F12 Energy correction
+    real(realk),intent(in) :: EF12correction
     !> SOS cont
     logical,intent(in),optional :: doSOS
     integer :: lupri
 
     lupri=6
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,lupri,doSOS=doSOS)
 
     lupri=DECinfo%output
     call print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,dE_est1,dE_est2,&
-         & Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS=doSOS)
+         & Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,lupri,doSOS=doSOS)
 
 
   end subroutine print_total_energy_summary
@@ -4362,7 +4364,7 @@ end function max_batch_dimension
   !> \author Kasper Kristensen
   !> \date April 2013
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
-       & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,lupri,doSOS)
+       & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,lupri,doSOS)
     implicit none
     !> HF energy
     real(realk),intent(in) :: EHF,Edft
@@ -4383,20 +4385,18 @@ end function max_batch_dimension
     real(realk),intent(in) :: Ecos
     !> Energy of the component with same-spin 
     real(realk),intent(in) :: Ecss
+    !> F12 Energy correction
+    real(realk),intent(in) :: EF12correction
     !> Logical unit number to print to
     integer,intent(in) :: lupri
     !> SOS cont
     logical,intent(in),optional :: doSOS
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
-    real(realk) :: Ectmp,Esos,Escs
+    real(realk) :: Ectmp,Esos,Escs,Etotal
     character(len=10) :: myword
     
-    if(DECinfo%F12singles) then
-       Ectmp = Ecorr + EF12sing
-    else
-       Ectmp = Ecorr 
-    end if
+    Etotal = 0.0E0_realk 
 
     SOS = .false.
     if(present(doSOS)) SOS = doSOS
@@ -4420,16 +4420,27 @@ end function max_batch_dimension
     if (DECinfo%DFTreference) then
        call print_energy('HF energy (KS orbitals)',Ehf,lupri)
        call print_energy('DFT energy',Edft,lupri)
+       Etotal = Etotal + Edft       
     else
        call print_energy('Hartree-Fock energy',Ehf,lupri)
+       Etotal = Etotal + Ehf
     end if
+
 
     ! Print correlation energy only
     ! *****************************
-    call print_energy('Correlation energy',Ectmp,lupri)
+    call print_energy('Correlation energy',Ecorr,lupri)
 
-    if(DECinfo%F12 .and. DECinfo%F12singles) then
-       call print_energy('F12 singles',EF12sing,lupri)
+    Etotal = Etotal + Ecorr
+
+    if(DECinfo%F12) then
+       !F12 correction is part of the correlation energy Ecorr for DEC
+       call print_energy('F12 correction',EF12correction,lupri)
+       Etotal = Etotal + EF12correction
+       if(DECinfo%F12singles) then
+          call print_energy('F12 singles',EF12sing,lupri)
+          Etotal = Etotal + EF12sing
+       endif
     end if
 
     ! MODIFY FOR NEW MODEL
@@ -4439,67 +4450,76 @@ end function max_batch_dimension
     select case(DECinfo%ccmodel)
     case(MODEL_MP2)
        if (DECinfo%F12) then
-          call print_energy('Total MP2-F12 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total MP2-F12 energy', Etotal,lupri)
        else          
-          call print_energy('Total MP2 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total MP2 energy', Etotal,lupri)
        endif
 
     case(MODEL_RIMP2)
        if (DECinfo%F12) then
-          call print_energy('Total RI-MP2-F12 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total RI-MP2-F12 energy', Etotal,lupri)
        else          
-          call print_energy('Total RIMP2 energy', Ehf+Ectmp,lupri)
+          call print_energy('Total RIMP2 energy', Etotal,lupri)
        endif
     case(MODEL_SOSRIMP2)
-       call print_energy('Total SOS-RIMP2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total SOS-RIMP2 energy', Etotal,lupri)
     case(MODEL_LSTHCRIMP2)
-       call print_energy('Total LS-THC-RIMP2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total LS-THC-RIMP2 energy', Etotal,lupri)
 
     case(MODEL_LAOMP2)
-       call print_energy('Total LAOMP2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total LAOMP2 energy', Etotal,lupri)
 
     case(MODEL_MP3)
-       call print_energy('Total MP3 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total MP3 energy', Etotal,lupri)
 
     case(MODEL_CC2)
-       call print_energy('Total CC2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total CC2 energy', Etotal,lupri)
 
     case(MODEL_RICC2)
-       call print_energy('Total RI-CC2 energy', Ehf+Ectmp,lupri)
+       call print_energy('Total RI-CC2 energy', Etotal,lupri)
 
     case(MODEL_CCS)
-       call print_energy('Total CCS energy', Ehf+Ectmp,lupri)
+       call print_energy('Total CCS energy', Etotal,lupri)
 
     case(MODEL_CCSD)
+
        if (DECinfo%F12) then
-          if(DECinfo%RIF12) then
-               call print_energy('Total CCSD-RIF12 energy', Ehf+Ectmp,lupri)
+
+          if(DECinfo%iterF12A) then
+             call print_energy('Total CCSD[F12] energy', Etotal,lupri)
+          elseif(DECinfo%RIF12) then
+             call print_energy('Total CCSD-RIF12 energy', Etotal,lupri)
           else
-               call print_energy('Total CCSD-F12 energy', Ehf+Ectmp,lupri)
-           endif
+             call print_energy('Total CCSD-F12 energy', Etotal,lupri)
+          endif
+
        else          
-          call print_energy('Total CCSD energy', Ehf+Ectmp,lupri)
+          call print_energy('Total CCSD energy', Etotal,lupri)
        endif
 
     case(MODEL_CCSDpT)
-       call print_energy('Total CCSD(T) energy', Ehf+Ectmp,lupri)
+       call print_energy('Total CCSD(T) energy', Etotal,lupri)
 
     case(MODEL_SOSEX)
-       call print_energy('Total (HF + SOSEX) energy', Ehf+Ectmp,lupri)
+       call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
        if (DECinfo%DFTreference) then
-          call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
+          call print_energy('Total (KS + SOSEX) energy', Etotal,lupri)
        endif
 
     case(MODEL_RPA)
        if(.not. SOS) then
-          call print_energy('Total (HF + dRPA) energy', Ehf+Ectmp,lupri)
           if (DECinfo%DFTreference) then
-             call print_energy('Total (KS + dRPA) energy', Edft+Ectmp,lupri)
+             call print_energy('Total (HF + dRPA) energy', Etotal-Edft+Ehf,lupri)
+             call print_energy('Total (KS + dRPA) energy', Etotal,lupri)
+          else
+             call print_energy('Total (HF + dRPA) energy', Etotal,lupri)
           endif
        else
-          call print_energy('Total (HF + SOSEX) energy', Ehf+Ectmp,lupri)
           if (DECinfo%DFTreference) then
-             call print_energy('Total (KS + SOSEX) energy', Edft+Ectmp,lupri)
+             call print_energy('Total (HF + SOSEX) energy', Etotal-Edft+Ehf,lupri)
+             call print_energy('Total (KS + SOSEX) energy', Etotal,lupri)
+          else
+             call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
           endif
        endif
     case default
@@ -4510,13 +4530,15 @@ end function max_batch_dimension
 
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
+       Ectmp = Etotal
        IF(DECinfo%AFOC)THEN
           call print_energy("Atomic Fragment Optimization Correction (AFOC)",E_AFOC,lupri)
-          Ectmp = Ectmp+E_AFOC
-          call print_energy("DEC energy including AFOC",Ehf+Ectmp,lupri)
+          Ectmp = Ectmp + E_AFOC
+          call print_energy("DEC energy including AFOC",Ectmp,lupri)
        ENDIF
        call print_energy("Estimated energy from skipped pairs",Eskip_est,lupri)
-       call print_energy("DEC energy + skipped pairs",Ehf+Ectmp+Eskip_est,lupri)
+       Ectmp = Ectmp + Eskip_est
+       call print_energy("Estimated DEC energy incl skipped pairs",Ectmp,lupri)
        write(lupri,*)
        call print_energy('Estimated DEC err basic',dE_est2,lupri)
        write(lupri,'(5X,a)') 'Estimated DEC err basic is: 2 * N * FOT'
@@ -4555,6 +4577,9 @@ end function max_batch_dimension
              write(lupri,*)
              call ls_flshfo(lupri)
           ENDIF
+       else
+          !FIXME
+          write(lupri,*)'The SOS and SCS energies not printed due to F12: '
        endif
     endif
 
@@ -5022,23 +5047,23 @@ end function max_batch_dimension
        if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)THEN
           if(.not.DECinfo%onlyvirtpart) then  
              call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
-                  & 'Opposite Spin (Coulomb type) occupied single energies','AF_SOS_RI_MP2_OCC')
+                  & 'Opposite Spin (Coulomb type) occupied single energies','AF_OS_RI_MP2_OCC')
           endif
           if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
              call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_COS),dofrag,&
                   & DistanceTable, 'Opposite Spin (Coulomb type) occupied pair energies',&
-                  & 'PF_SOS_RI_MP2_OCC')
+                  & 'PF_OS_RI_MP2_OCC')
           endif
        endif
        if(DECinfo%SpinComponentsScaled)THEN
           if(.not.DECinfo%onlyvirtpart) then  
              call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
-                  & 'Same Spin (Exchange type) occupied single energies','AF_SOS_RI_MP2_OCC')
+                  & 'Same Spin (Exchange type) occupied single energies','AF_SS_RI_MP2_OCC')
           endif
           if((.not.DECinfo%onlyvirtpart).and.print_pair) then  
              call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CSS),dofrag,&
                   & DistanceTable, 'Same Spin (Exchange type) occupied pair energies',&
-                  & 'PF_SOS_RI_MP2_OCC')
+                  & 'PF_SS_RI_MP2_OCC')
           endif
        endif
 
@@ -5187,28 +5212,42 @@ end function max_batch_dimension
              & DistanceTable, 'RIMP2f12 occupied pair energies','PF_MP2F12f12_OCC')
           
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2 CORRECTION TO ENERGY:   ', energies(FRAGMODEL_OCCRIMP2)  
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_RIMP2f12)
-          write(DECinfo%output,'(4X,a,f20.10)') 'RIMP2-F12 CORRECTION ENERGY:  ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC RIMP2 CORRELATION ENERGY:       ', energies(FRAGMODEL_OCCRIMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC F12 CORRECTION TO RIMP2 ENERGY: ', energies(FRAGMODEL_RIMP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC RIMP2-F12 CORRELATION ENERGY:   ', &
              & energies(FRAGMODEL_OCCRIMP2) + energies(FRAGMODEL_RIMP2f12)
           write(DECinfo%output,*)       
 
        case(MODEL_MP2)
           call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_MP2f12),dofrag,&
              & 'MP2F12 occupied single energies','AF_MP2f12_OCC')
-          if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_MP2f12),dofrag,&
+          if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RIMP2f12),dofrag,&
              & DistanceTable, 'MP2f12 occupied pair energies','PF_MP2F12f12_OCC')
          
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'MP2 CORRECTION TO ENERGY:     ', energies(FRAGMODEL_OCCMP2)  
-          write(DECinfo%output,'(4X,a,f20.10)') 'F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_MP2f12)
-          write(DECinfo%output,'(4X,a,f20.10)') 'MP2-F12 CORRELATION ENERGY:   ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC MP2 CORRELATION ENERGY:       ', energies(FRAGMODEL_OCCMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_RIMP2f12)
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC MP2-F12 CORRELATION ENERGY:   ', &
              & energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_MP2f12)
           write(DECinfo%output,*)       
 
        case(MODEL_CCSD)
 
-          if(DECinfo%RIF12) then 
+          if(DECinfo%iterF12A) then 
+
+             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCCCSD),dofrag,&
+             & 'CCSDF12IterA occupied single energies','AF_CCSDf12IterA_OCC')
+             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDF12),dofrag,&
+             & DistanceTable, 'CCSDf12IterA occupied pair energies','PF_CCSDf12IterA_OCC')
+
+             write(DECinfo%output,*)   
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRELATION ENERGY:              ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD[F12] CORRECTION TO CCSD ENERGY:  ', energies(FRAGMODEL_RICCSDF12)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD[F12] CORRELATION ENERGY:         ', &
+             & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDF12IterA)
+             write(DECinfo%output,*)       
+
+          elseif(DECinfo%RIF12) then 
 
              call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RICCSDf12),dofrag,&
              & 'RICCSDF12 occupied single energies','AF_RICCSDf12_OCC')
@@ -5216,26 +5255,14 @@ end function max_batch_dimension
              & DistanceTable, 'RICCSDf12 occupied pair energies','PF_RICCSDf12_OCC')
 
              write(DECinfo%output,*)   
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:                 ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRELATION ENERGY:                   ', energies(FRAGMODEL_OCCCCSD)
              write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_RICCSDF12)
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRELATION ENERGY:         ', &
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRELATION ENERGY:        ', &
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_RICCSDF12)
              write(DECinfo%output,*)       
 
-
           else
-
-             call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
-             & 'CCSDF12 occupied single energies','AF_CCSDf12_OCC')
-             if (print_pair) call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_CCSDf12),dofrag,&
-             & DistanceTable, 'CCSDf12 occupied pair energies','PF_CCSDf12_OCC')
-
-             write(DECinfo%output,*)   
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRECTION TO ENERGY:            ', energies(FRAGMODEL_OCCCCSD)
-             write(DECinfo%output,'(4X,a,f20.10)') 'CCSD(2)_/F12 CORRECTION TO CCSD ENERGY:   ', energies(FRAGMODEL_CCSDf12)
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD(2)_/F12 CORRELATION ENERGY:      ', &
-             & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDf12)
-
+             call lsquit('NON RI F12 not implemented ',-1)
          endif
 
        end select
