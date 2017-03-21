@@ -930,14 +930,11 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    call mem_alloc(r2,w2size,"CSPD2 r2")
    call mem_alloc(w1,w1size,"CSPD2 w1")
 
-   ! TESTING MP3
-   bdim = no/2 
+   bdim = no
    nbat=(no-1)/bdim + 1 ! number of batches
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
 
-   ! TESTING MP3
-   mp3_ener = 0.0_realk
    BatchI: do ibat=1,nbat
 
       if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
@@ -947,22 +944,42 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
       call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=9,w1=w1,w2=r2, &
          & ecorr=cpsd2_exc,excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.true.)
 
-
-      ! TESTING MP3
-      print *, "calling get_numerator_cpsd3_doubles_ampitudes", ibat, mp3_ener
-      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bd,bsta,cv%p%p,Bvo,Boo, &
-         & eocc,evir,r2,mp3_ener,lsit)
-      ! TESTING MP3
-
-
       bsta = bsta + bd ! starting index for next iteration
 
    end do BatchI
 
+
+   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
    ! TESTING MP3
+   print *, "ENTERING MP3 code"
+
+   bdim = nv/2
+   nbat=(nv-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+
+   ! calculate Virtual integrals and put on disk!!
+
+   mp3_ener = 0.0_realk
+   call mem_dealloc(r2)
+   call mem_alloc(r2,bdim*no*nv*no)
+
+   BatchA: do ibat=1,nbat
+    
+      if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
+
+      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bd,bsta,cv%p%p,Bvo,Boo, &
+         & eocc,evir,r2,mp3_ener,lsit)
+    
+      bsta = bsta + bd ! starting index for next iteration
+    
+   end do BatchA
+
    print *, "MP3 energy = ",mp3_ener
    call mem_dealloc(Boo)
    ! TESTING MP3
+   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
+
 
    ! deallocate transformed integrals
    ! --------------------------------
@@ -1068,20 +1085,20 @@ subroutine get_RHS_cpsd3_singles_amplitudes(no,nv,nb,fock,RHS,Co_l,Cv_l,lsit)
 end subroutine get_RHS_cpsd3_singles_amplitudes
 
 
-!> Purpose: return X2[a,i,b,j] batched over i and corresponding MP3 energy contribution
+!> Purpose: return X2[A,i,b,j] batched over A index and corresponding MP3 energy contribution
 !           The second-order ground state amplitudes are then given by:
 !  
-!           t2_2[a,i,b,j] = X2[a,i,b,j] / epsilon[a,i,b,j]
+!           t2_2[A,i,b,j] = X2[A,i,b,j] / epsilon[A,i,b,j]
 !
 !> author: Pablo Baudin
 !> date: Mar 2017
-subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bid,bidsta,cv,Bvo,Boo,eocc,evir, &
+subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bvo,Boo,eocc,evir, &
       & X2,mp3_ener,lsit)
 
    implicit none
 
    integer, intent(in) :: no, nv, nb, nx
-   integer, intent(in) :: bid, bidsta
+   integer, intent(in) :: bA_dim, bA_sta
    real(realk), intent(in) :: cv(nb,nv)
    real(realk), intent(in) :: Bvo(nx,nv,no)
    real(realk), intent(in) :: Boo(nx,no,no)
@@ -1091,9 +1108,10 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bid,bidsta,cv,Bvo,B
    type(lsitem), intent(inout) :: lsit
 
    real(realk), pointer :: w1(:), w2(:), w3(:)
-   real(realk), pointer :: Bvv(:,:,:), t2_1(:), t2_1_full(:)
-   real(realk) :: mp2_ener, div
-   integer :: nx_out, i, j, a, b, ii, kk
+   real(realk), pointer :: Bvv(:,:,:), t2_1(:)
+   real(realk) :: div
+   integer :: nx_out, i, j, a, b, ii, jj, kk, ll, wsize
+   integer :: bD_dim, bD_sta, nbat, ibat, bdim
    real(realk), external :: ddot
 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1105,127 +1123,154 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bid,bidsta,cv,Bvo,B
    call get_Bvv_integrals(nb,nv,cv,nx_out,Bvv,lsit)
    if (nx_out/=nx) call lsquit("get_numerator_cpsd3_doubles_ampitudes: error nx",DECinfo%output)
 
-   call mem_alloc(w1, max(nv*no*nv*no, nv*nv*nv*nv) )
-   call mem_alloc(w2, nv*no*nv*no)
-   call mem_alloc(w3, max(nv*no*nv*no, nv*nv*nv*nv) )
+   wsize = max(nx*nb*nb, nb*nb*nb*nb)
+   call mem_alloc(w1, wsize)
+   call mem_alloc(w2, wsize)
+   call mem_alloc(w3, wsize)
    w1 = 0.0_realk
    w3 = 0.0_realk
+   X2 = 0.0_realk
 
-   ! get MP2 amplitudes batched over I
+   ! get MP2 amplitudes batched over A
    ! ---------------------------------
-   call mem_alloc(t2_1, nv*bid*nv*no)
+   call mem_alloc(t2_1, max(bA_dim*no*nv*no, nx*bA_dim*no))
    t2_1 = 0.0_realk
-   call get_batched_doubles_vectors(nx,nb,no,nv,bid,bidsta,eocc,evir,job=1,w1=w1,w2=t2_1, &
-      & Bvo=Bvo,twocme=.false.)
-
-   ! get full MP2 amplitudes
-   ! -----------------------
-   call mem_alloc(t2_1_full, nv*no*nv*no)
-   t2_1_full = 0.0_realk
-   call get_batched_doubles_vectors(nx,nb,no,nv,no,1,eocc,evir,job=1,w1=w1,w2=t2_1_full, &
+   call get_batched_vir_doubles_vectors(nx,nb,no,nv,bA_dim,bA_sta,eocc,evir,job=1,w1=w1,w2=t2_1, &
       & Bvo=Bvo,twocme=.false.)
 
 
-   ! term 1: ( 2.0 * t2_1[a,I,c,k] - t2_1[c,I,a,k] ) * (c,k|b,j)
+   ! READ Bvv batched over A
+
+   if (DECinfo%HACK) then
+      bdim = nv/2
+   else
+      bdim = nv
+   end if
+   nbat=(nv-1)/bdim + 1 ! number of batches
+   bD_dim = bdim ! batch dimension
+   bD_sta = 1  ! starting index in full space
+   BatchD: do ibat=1,nbat
+
+      if (ibat==nbat) bD_dim = nv - bdim*(nbat-1) ! dimension of last batch
+
+      ! READ Bvv batched over D
+
+      ! term 2: - t2_1[A,i,D,k] * (b,D|k,j)
+      ! -----------------------------------
+
+      ! extract w3[A,k,D,j] from t2_1[A,k,d,j]
+      kk = bA_dim*no*bD_dim ! dimension to copy
+      ll = bA_dim*no*(bD_sta-1) ! offset start in t2_1
+      do j=1,no
+
+         ii = 1 + ll + (j-1)*bA_dim*no*nv ! position on t2_1
+         jj = 1 + (j-1)*kk           ! position on w3
+
+         call dcopy(kk,t2_1(ii),1,w3(jj),1)
+      end do
+
+      ! w1[b,D,k,j] <= sum_P Bvv[P;b,D]^T Boo[P;k,j]      | (b,D|k,j)
+      call dgemm('t','n',nv*bD_dim,no*no,nx,1.0_realk,Bvv(1,1,bD_sta),nx,Boo,nx,0.0_realk,w1,bD_dim*nv)
+
+      ! w2[D,k,b,j] <= w1[b,D,k,j]   (reordering)
+      call array_reorder_4d(1.0_realk,w1,nv,bD_dim,no,no,[2,3,1,4],0.0_realk,w2)
+
+      ! X2[A,i,b,j] -= sum_Dk w3[A,i;D,k] w2[D,k;b,j]
+      call dgemm('n','n',bA_dim*no,nv*no,bD_dim*no,-1.0_realk,w3,bA_dim*no,w2,bD_dim*no,1.0_realk,X2,bA_dim*no)
+
+
+      print *, "test 2"
+      ! term 3: - t2_1[A,k,D,j] * (b,D|k,i)
+      ! -----------------------------------
+
+      ! w1[A,j,D,k] <= w3[A,k,D,j]   (reordering)     | w3 contains extracted t2_1
+      call array_reorder_4d(1.0_realk,w3,bA_dim,no,bD_dim,no,[1,4,3,2],0.0_realk,w1)
+
+      ! w3[A,j,b,i] <= - sum_Dk w1[A,j;D,k] w2[D,k;b,i]
+      call dgemm('n','n',bA_dim*no,nv*no,bD_dim*no,-1.0_realk,w1,bA_dim*no,w2,bD_dim*no,0.0_realk,w3,bA_dim*no)
+
+      ! X2[A,i,b,j] += w3[A,j,b,i] (reordering)
+      call array_reorder_4d(1.0_realk,w3,bA_dim,no,nv,no,[1,4,3,2],1.0_realk,X2)
+
+
+      print *, "test 3"
+      ! term 4: 0.5 * t2_1[D,j,c,i] * (c,A|b,D)
+      ! ---------------------------------------
+
+      ! w3[c,A,b,D] <= sum_P Bvv[P;c,A]^T Bvv[P;b,D]      | (c,A|b,D)
+      call dgemm('t','n',nv*bA_dim,nv*bD_dim,nx,1.0_realk,Bvv(1,1,bA_sta),nx,Bvv(1,1,bD_sta),nx,0.0_realk,w3,nv*bA_dim)
+
+      ! w1[A,b,c,D] <= w3[c,A,b,D] (reordering)
+      call array_reorder_4d(1.0_realk,w3,nv,bA_dim,nv,bD_dim,[2,3,1,4],0.0_realk,w1)
+
+      ! get t2_1[D,j,c,i] in w3
+      ! -----------------------
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bD_dim,bD_sta,eocc,evir,job=1,w1=w2,w2=w3, &
+         & Bvo=Bvo,twocme=.false.)
+
+      ! w2[c,D,i,j] <= w3[D,j,c,i] (reordering)
+      call array_reorder_4d(1.0_realk,w3,bD_dim,no,nv,no,[3,1,4,2],0.0_realk,w2)
+
+      ! w3[A,b,i,j] <= 0.5 sum_cD w1[A,b;c,D] w2[c,D;i,j] 
+      call dgemm('n','n',bA_dim*nv,no*no,nv*bD_dim,0.5_realk,w1,bA_dim*nv,w2,nv*bD_dim,0.0_realk,w3,bA_dim*nv)
+
+      ! X2[A,i,b,j] += w3[A,b,i,j] (reordering)
+      call array_reorder_4d(1.0_realk,w3,bA_dim,nv,no,no,[1,3,2,4],1.0_realk,X2)
+
+
+      bD_sta = bD_sta + bD_dim ! starting index for next iteration
+
+   end do BatchD
+
+
+   ! START LOOP OVER K
+   print *, "test 4"
+
+
+   ! term 5: 0.5 * t2_1[A,K,b,l] * (K,i|l,j)
+   ! ---------------------------------------
+
+   ! w3[K,i,l,j] <= sum_P Boo[P;K,i]^T Boo[P;l,j]      | (K,i|l,j)
+   call dgemm('t','n',no*no,no*no,nx,1.0_realk,Boo,nx,Boo,nx,0.0_realk,w3,no*no)
+
+   ! w1[K,l,i,j] <= w3[K,i,l,j] (reordering)
+   call array_reorder_4d(1.0_realk,w3,no,no,no,no,[1,3,2,4],0.0_realk,w1)
+
+   ! w2[A,b,K,l] <= t2_1[A,K,b,l] (reordering)
+   call array_reorder_4d(1.0_realk,t2_1,bA_dim,no,nv,no,[1,3,2,4],0.0_realk,w2)
+
+   ! w3[A,b,i,j] <= 0.5 sum_Kl w2[A,b;K,l] w1[K,l;i,j]
+   call dgemm('n','n',bA_dim*nv,no*no,no*no,0.5_realk,w2,bA_dim*nv,w1,no*no,0.0_realk,w3,bA_dim*nv)
+
+   ! X2[A,i,b,j] += w3[A,b,i,j] (reordering)
+   call array_reorder_4d(1.0_realk,w3,bA_dim,nv,no,no,[1,3,2,4],1.0_realk,X2)
+
+   print *, "test 5"
+
+   ! END LOOP OVER K
+
+
+   ! term 1: ( 2.0 * t2_1[A,i,c,k] - t2_1[A,k,c,i] ) * (c,k|b,j)
    ! -----------------------------------------------------------
 
-   ! w2[a,I,c,k] = 2.0 * t2_1[a,I,c,k] - t2_1[c,I,a,k]
+   ! w2[A,i,c,k] = 2.0 * t2_1[A,i,c,k] - t2_1[A,k,c,i]
    w2 = 0.0_realk
-   call daxpy(nv*bid*nv*no,2.0_realk,t2_1,1,w2,1)
-   call array_reorder_4d(-1.0_realk,t2_1,nv,bid,nv,no,[3,2,1,4],1.0_realk,w2)
+   call daxpy(bA_dim*no*nv*no,2.0_realk,t2_1,1,w2,1)
+   call array_reorder_4d(-1.0_realk,t2_1,bA_dim,no,nv,no,[1,4,3,2],1.0_realk,w2)
 
-   ! w1[a,I;P] <= sum_ck w2[a,I;c,k] Bvo[P;c,k]^T
-   call dgemm('n','t',nv*bid,nx,nv*no,1.0_realk,w2,nv*bid,Bvo,nx,0.0_realk,w1,nv*bid)
+   ! w1[A,i;P] <= sum_ck w2[A,i;c,k] Bvo[P;c,k]^T
+   call dgemm('n','t',bA_dim*no,nx,nv*no,1.0_realk,w2,bA_dim*no,Bvo,nx,0.0_realk,w1,bA_dim*no)
 
-   ! X2[a,I,b,j] <= sum_P w1[a,I;P] Bvo[P;c,k]
-   call dgemm('n','n',nv*bid,nv*no,nx,1.0_realk,w1,nv*bid,Bvo,nx,0.0_realk,X2,nv*bid)
-
-
-   ! term 2: - t2_1[a,I,c,k] * (c,b|k,j)
-   ! -----------------------------------
-
-   ! w1[c,b,k,j] <= sum_P Bvv[P;c,b]^T Boo[P;k,j]      | (c,b|k,j)
-   call dgemm('t','n',nv*nv,no*no,nx,1.0_realk,Bvv,nx,Boo,nx,0.0_realk,w1,nv*nv)
-
-   ! w2[c,k,b,j] <= w1[c,b,k,j]   (reordering)
-   call array_reorder_4d(1.0_realk,w1,nv,nv,no,no,[1,3,2,4],0.0_realk,w2)
-
-   ! X2[a,I,b,j] -= sum_ck t2_1[a,I;c,k] w2[c,k;b,j]
-   call dgemm('n','n',nv*bid,nv*no,nv*no,-1.0_realk,t2_1,nv*bid,w2,nv*no,1.0_realk,X2,nv*bid)
-
-
-   ! term 3: - t2_1[a,k,c,j] * (k,I|b,c)
-   ! -----------------------------------
-
-   ! w1[c,b,k,I] <= sum_P Bvv[P;c,b]^T Boo[P;k,I]      | (c,b|k,I)
-   call dgemm('t','n',nv*nv,no*bid,nx,1.0_realk,Bvv,nx,Boo(1,1,bidsta),nx,0.0_realk,w1,nv*nv)
-
-   ! w2[c,k,b,I] <= w1[c,b,k,I]   (reordering)
-   call array_reorder_4d(1.0_realk,w1,nv,nv,no,bid,[1,3,2,4],0.0_realk,w2)
-
-   ! w1[c,k,a,j] <= t2_1[a,k,c,j]   (reordering)
-   call array_reorder_4d(1.0_realk,t2_1_full,nv,no,nv,no,[3,2,1,4],0.0_realk,w1)
-
-   ! w3[a,j,b,I] <= - sum_ck w1[c,k;a,j]^T w2[c,k;b,I]
-   call dgemm('t','n',nv*no,nv*bid,nv*no,-1.0_realk,w1,nv*no,w2,nv*no,0.0_realk,w3,nv*no)
-
-   ! X2[a,I,b,j] += w3[a,j,b,I] (reordering)
-   call array_reorder_4d(1.0_realk,w3,nv,no,nv,bid,[1,4,3,2],1.0_realk,X2)
-
-
-   ! term 4: 0.5 * t2_1[a,k,b,l] * (k,I|l,j)
-   ! ---------------------------------------
-
-   ! w3[k,I,l,j] <= sum_P Boo[P;k,I]^T Boo[P;l,j]      | (k,I|l,j)
-   call dgemm('t','n',no*bid,no*no,nx,1.0_realk,Boo(1,1,bidsta),nx,Boo,nx,0.0_realk,w3,no*bid)
-
-   ! w1[k,l,I,j] <= w3[k,I,l,j] (reordering)
-   call array_reorder_4d(1.0_realk,w3,no,bid,no,no,[1,3,2,4],0.0_realk,w1)
-
-   ! w2[a,b,k,l] <= t2_1[a,k,b,l] (reordering)
-   call array_reorder_4d(1.0_realk,t2_1_full,nv,no,nv,no,[1,3,2,4],0.0_realk,w2)
-
-   ! w3[a,b,I,j] <= 0.5 sum_kl w2[a,b;k,l] w1[k,l;I,j]
-   call dgemm('n','n',nv*nv,bid*no,no*no,0.5_realk,w2,nv*nv,w1,no*no,0.0_realk,w3,nv*nv)
-
-   ! X2[a,I,b,j] += w3[a,b,I,j] (reordering)
-   call array_reorder_4d(1.0_realk,w3,nv,nv,bid,no,[1,3,2,4],1.0_realk,X2)
-
-
-   ! term 5: 0.5 * t2_1[c,I,d,j] * (a,c|b,d)
-   ! ---------------------------------------
-
-   ! w3[a,c,b,d] <= sum_P Bvv[P;a,c]^T Bvv[P;b,d]      | (a,c|b,d)
-   call dgemm('t','n',nv*nv,nv*nv,nx,1.0_realk,Bvv,nx,Bvv,nx,0.0_realk,w3,nv*nv)
-
-   ! w1[a,b,c,d] <= w3[a,c,b,d] (reordering)
-   call array_reorder_4d(1.0_realk,w3,nv,nv,nv,nv,[1,3,2,4],0.0_realk,w1)
-
-   ! w2[c,d,I,j] <= t2_1[c,I,d,j] (reordering)
-   call array_reorder_4d(1.0_realk,t2_1,nv,bid,nv,no,[1,3,2,4],0.0_realk,w2)
-
-   ! w3[a,b,I,j] <= 0.5 sum_kl w1[a,b;c,d] w2[c,d;I,j] 
-   call dgemm('n','n',nv*nv,bid*no,nv*nv,0.5_realk,w1,nv*nv,w2,nv*nv,0.0_realk,w3,nv*nv)
-
-   ! X2[a,I,b,j] += w3[a,b,I,j] (reordering)
-   call array_reorder_4d(1.0_realk,w3,nv,nv,bid,no,[1,3,2,4],1.0_realk,X2)
+   ! X2[A,i,b,j] <= sum_P w1[A,i;P] Bvo[P;c,k]
+   call dgemm('n','n',bA_dim*no,nv*no,nx,1.0_realk,w1,bA_dim*no,Bvo,nx,1.0_realk,X2,bA_dim*no)
+   print *, "test 1"
 
 
    ! calculate MP3 energies
    !-----------------------
-   ! w1[a,I,b,j] = 4.0 * t2_1[a,I,b,j] - 2.0 t2_1[b,I,a,j]
-   w1 = 0.0_realk
-   call daxpy(nv*bid*nv*no,4.0_realk,t2_1,1,w1,1)
-   call array_reorder_4d(-2.0_realk,t2_1,nv,bid,nv,no,[3,2,1,4],1.0_realk,w1)
+   ! MP3 += sum_Aibj w2[A,i,b,j] * X2[A,i,b,j]
+   mp3_ener = mp3_ener + 2.0_realk*ddot(bA_dim*no*nv*no,w2,1,X2,1)
 
-   ! MP3 += sum_aIbj w1[a,I,b,j] * X2[a,I,b,j]
-   mp3_ener = mp3_ener + ddot(nv*bid*nv*no,w1,1,X2,1)
-
-
-   ! symmetrize X2: X2[a,I,b,j] = X2[a,I,b,j] + X2[b,I,a,j]
-   ! ------------------------------------------------------
-   call dcopy(nv*bid*nv*no,X2,1,w1,1)
-   call array_reorder_4d(1.0_realk,w1,nv,bid,nv,no,[3,2,1,4],1.0_realk,X2)
 
    ! free
    call mem_dealloc(w1)
@@ -1233,7 +1278,6 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bid,bidsta,cv,Bvo,B
    call mem_dealloc(w3)
    call mem_dealloc(Bvv)
    call mem_dealloc(t2_1)
-   call mem_dealloc(t2_1_full)
 
 end subroutine get_numerator_cpsd3_doubles_ampitudes
 
