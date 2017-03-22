@@ -83,6 +83,11 @@ if(ENABLE_OPENRSP)
     set(ENABLE_QCMATRIX ON)
 endif()
 
+# For the Chemshell interface we activate the lslib library bundle generation
+if(ENABLE_CHEMSHELL)
+    set(ENABLE_LSLIB ON)
+endif()
+
 set(EXTERNAL_LIBS)
 
 include(ConfigVersion)

@@ -1,0 +1,32 @@
+ATOMBASIS
+Mimicing the ChemShell LSDALTON interface, see chemshell code (chemsh/src/interface_lsdalton/lsdalton.tcl)
+Water molecule in the field of another water molecule, combining molecule and dalton input in one file
+Atomtypes=6 Charge=0 Spherical
+Charge=8 Atoms=1 Basis=3-21G Aux=df-def2
+o1 0.0000000000 0.0000000000 0.0000000000
+Charge=1 Atoms=1 Basis=3-21G Aux=df-def2
+h2 0.0000000000 -1.4207748912 1.0737442022
+Charge=1 Atoms=1 Basis=3-21G Aux=df-def2
+h3 -0.0000000000 1.4207748912 1.0737442022
+Charge=-1.7960000000 Atoms=1 pointcharge Aux=df-def2
+bq1 -4.7459987607 0.0000000000 -2.7401036621
+Charge=0.8980000000 Atoms=1 pointcharge Aux=df-def2
+bq2 -3.1217528345 0.0000000000 -2.0097934033
+Charge=0.8980000000 Atoms=1 pointcharge Aux=df-def2
+bq3 -4.4867611522 0.0000000000 -4.5020127872
+
+**GENERAL
+**INTEGRAL
+.DENSFIT
+.NOBQBQ
+**WAVE FUNCTIONS
+.DFT
+B3LYP
+*DENSOPT
+.CONVDYN
+TIGHT
+.MAXIT
+30
+**RESPONS
+*MOLGRA
+*END OF INPUT
