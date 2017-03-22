@@ -962,7 +962,9 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    bd = bdim ! batch dimension
    bsta = 1  ! starting index in full space
 
-   ! calculate Virtual integrals and put on disk!!
+   ! calculate Virtual integrals and put on disk
+   ! -------------------------------------------
+   call store_Bvv_integrals(nb,nv,bdim,cv%p%p,lsit)
 
    mp3_ener = 0.0_realk
    call mem_dealloc(r2)
@@ -972,7 +974,7 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
     
       if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
 
-      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bd,bsta,cv%p%p,Bvo,Boo, &
+      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bdim,ibat,bd,bsta,cv%p%p,Bvo,Boo, &
          & eocc,evir,r2,mp3_ener,lsit)
     
       bsta = bsta + bd ! starting index for next iteration
@@ -1096,13 +1098,14 @@ end subroutine get_RHS_cpsd3_singles_amplitudes
 !
 !> author: Pablo Baudin
 !> date: Mar 2017
-subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bvo,Boo,eocc,evir, &
+subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,iA_bat,bA_dim,bA_sta,cv,Bvo,Boo,eocc,evir, &
       & X2,mp3_ener,lsit)
 
    implicit none
 
    integer, intent(in) :: no, nv, nb, nx
-   integer, intent(in) :: bA_dim, bA_sta
+   integer, intent(in) :: bV_dim
+   integer, intent(in) :: iA_bat, bA_dim, bA_sta
    real(realk), intent(in) :: cv(nb,nv)
    real(realk), intent(in) :: Bvo(nx,nv,no)
    real(realk), intent(in) :: Boo(nx,no,no)
@@ -1112,28 +1115,25 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bv
    type(lsitem), intent(inout) :: lsit
 
    real(realk), pointer :: w1(:), w2(:), w3(:)
-   real(realk), pointer :: Bvv(:,:,:), t2_1(:)
+   real(realk), pointer :: BvvA(:), BvvD(:), t2_1(:)
    real(realk) :: div
    integer :: nx_out, i, j, a, b, ii, jj, kk, ll, wsize
-   integer :: bD_dim, bD_sta, bL_dim, bL_sta, nbat, ibat, bdim
+   integer :: bD_dim, bD_sta, bL_dim, bL_sta, nbat, ibat, bO_dim
    real(realk), external :: ddot
 
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-   !For Now I assume there is no need for batching!!!
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-   ! get virtuals integrals Bvv
-   ! --------------------------
-   call get_Bvv_integrals(nb,nv,cv,nx_out,Bvv,lsit)
-   if (nx_out/=nx) call lsquit("get_numerator_cpsd3_doubles_ampitudes: error nx",DECinfo%output)
 
    wsize = max(nx*nb*nb, nb*nb*nb*nb)
    call mem_alloc(w1, wsize)
    call mem_alloc(w2, wsize)
    call mem_alloc(w3, wsize)
    w1 = 0.0_realk
+   w2 = 0.0_realk
    w3 = 0.0_realk
    X2 = 0.0_realk
+   call mem_alloc(BvvA, nx*nv*bA_dim)
+   call mem_alloc(BvvD, nx*nv*bV_dim)
+   BvvA = 0.0_realk
+   BvvD = 0.0_realk
 
    ! get MP2 amplitudes batched over A
    ! ---------------------------------
@@ -1143,21 +1143,20 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bv
       & Bvo=Bvo,twocme=.false.)
 
 
-   ! READ Bvv batched over A
+   ! Read batch BvvA[P,b,A] of virtual integrals
+   ! -------------------------------------------
+   call read_Bvv_batch(BvvA,iA_bat)
 
-   if (DECinfo%HACK) then
-      bdim = nv/2
-   else
-      bdim = nv
-   end if
-   nbat=(nv-1)/bdim + 1 ! number of batches
-   bD_dim = bdim ! batch dimension
+   nbat=(nv-1)/bV_dim + 1 ! number of batches
+   bD_dim = bV_dim ! batch dimension
    bD_sta = 1  ! starting index in full space
    BatchD: do ibat=1,nbat
 
-      if (ibat==nbat) bD_dim = nv - bdim*(nbat-1) ! dimension of last batch
+      if (ibat==nbat) bD_dim = nv - bV_dim*(nbat-1) ! dimension of last batch
 
-      ! READ Bvv batched over D
+      ! Read batch BvvD[P,b,D] of virtual integrals
+      ! -------------------------------------------
+      call read_Bvv_batch(BvvD,ibat)
 
       ! term 1: - t2_1[A,i,D,k] * (b,D|k,j)
       ! -----------------------------------
@@ -1173,8 +1172,8 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bv
          call dcopy(kk,t2_1(ii),1,w3(jj),1)
       end do
 
-      ! w1[b,D,k,j] <= sum_P Bvv[P;b,D]^T Boo[P;k,j]      | (b,D|k,j)
-      call dgemm('t','n',nv*bD_dim,no*no,nx,1.0_realk,Bvv(1,1,bD_sta),nx,Boo,nx,0.0_realk,w1,bD_dim*nv)
+      ! w1[b,D,k,j] <= sum_P BvvD[P;b,D]^T Boo[P;k,j]      | (b,D|k,j)
+      call dgemm('t','n',nv*bD_dim,no*no,nx,1.0_realk,BvvD,nx,Boo,nx,0.0_realk,w1,bD_dim*nv)
 
       ! w2[D,k,b,j] <= w1[b,D,k,j]   (reordering)
       call array_reorder_4d(1.0_realk,w1,nv,bD_dim,no,no,[2,3,1,4],0.0_realk,w2)
@@ -1199,8 +1198,8 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bv
       ! term 3: 0.5 * t2_1[D,j,c,i] * (c,A|b,D)
       ! ---------------------------------------
 
-      ! w3[c,A,b,D] <= sum_P Bvv[P;c,A]^T Bvv[P;b,D]      | (c,A|b,D)
-      call dgemm('t','n',nv*bA_dim,nv*bD_dim,nx,1.0_realk,Bvv(1,1,bA_sta),nx,Bvv(1,1,bD_sta),nx,0.0_realk,w3,nv*bA_dim)
+      ! w3[c,A,b,D] <= sum_P BvvD[P;c,A]^T BvvD[P;b,D]      | (c,A|b,D)
+      call dgemm('t','n',nv*bA_dim,nv*bD_dim,nx,1.0_realk,BvvA,nx,BvvD,nx,0.0_realk,w3,nv*bA_dim)
 
       ! w1[A,b,c,D] <= w3[c,A,b,D] (reordering)
       call array_reorder_4d(1.0_realk,w3,nv,bA_dim,nv,bD_dim,[2,3,1,4],0.0_realk,w1)
@@ -1225,16 +1224,16 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bv
 
 
    if (DECinfo%HACK) then
-      bdim = no/2
+      bO_dim = no/2
    else
-      bdim = no
+      bO_dim = no
    end if
-   nbat=(no-1)/bdim + 1 ! number of batches
-   bL_dim = bdim ! batch dimension
+   nbat=(no-1)/bO_dim + 1 ! number of batches
+   bL_dim = bO_dim ! batch dimension
    bL_sta = 1  ! starting index in full space
    BatchL: do ibat=1,nbat
 
-      if (ibat==nbat) bL_dim = no - bdim*(nbat-1) ! dimension of last batch
+      if (ibat==nbat) bL_dim = no - bO_dim*(nbat-1) ! dimension of last batch
 
       ! term 4: 0.5 * t2_1[A,k,b,L] * (i,k|j,L)
       ! ---------------------------------------
@@ -1284,46 +1283,177 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bA_dim,bA_sta,cv,Bv
    mp3_ener = mp3_ener + 2.0_realk*ddot(bA_dim*no*nv*no,w2,1,X2,1)
 
 
-
-
-
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
-   !! test integrals and first order amplitudes
-     
-   !! get vovo int in w3
-   !call dgemm('t','n',nv*no,nv*no,nx,1.0_realk,Bvo,nx,Bvo,nx,0.0_realk,w3,nv*no)
-     
-   !! get MP2 energy
-   !print *, "MP2 energy = ",ddot(nv*no*nv*no,w2,1,w3,1)
-     
-   !call print_norm(w3,int(no*nv*no*nv,kind=8),"gvovo from RI")
-     
-   !! get vvoo int in w1
-   !call dgemm('t','n',nv*nv,no*no,nx,1.0_realk,Bvv,nx,Boo,nx,0.0_realk,w1,nv*nv)
-     
-   !call print_norm(w1,int(no*nv*no*nv,kind=8),"gvvoo from RI")
-     
-   !! get vvvv int in w2
-   !call dgemm('t','n',nv*nv,nv*nv,nx,1.0_realk,Bvv,nx,Bvv,nx,0.0_realk,w2,nv*nv)
-     
-   !call print_norm(w2,int(nv*nv*nv*nv,kind=8),"gvvvv from RI")
-     
-   !! get oooo int in w2
-   !call dgemm('t','n',no*no,no*no,nx,1.0_realk,Boo,nx,Boo,nx,0.0_realk,w2,no*no)
-     
-   !call print_norm(w2,int(no*no*no*no,kind=8),"goooo from RI")
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1
-
-
    ! free
    call mem_dealloc(w1)
    call mem_dealloc(w2)
    call mem_dealloc(w3)
-   call mem_dealloc(Bvv)
+   call mem_dealloc(BvvA)
+   call mem_dealloc(BvvD)
    call mem_dealloc(t2_1)
 
 end subroutine get_numerator_cpsd3_doubles_ampitudes
 
+
+subroutine store_Bvv_integrals(nb,nv,bdim,cv,lsit)
+
+   implicit none
+
+   !> orbital dimensions
+   integer, intent(in) :: nb, nv
+   !> virtual batch dimension
+   integer, intent(in) :: bdim
+   !> transformation matrices
+   real(realk), intent(in) :: cv(nb,nv)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: VPQ(:), w1(:), w2(:), Bvv(:)
+   integer(kind=long) :: w1size, w2size
+
+   ! integral batch stuff
+   type(batchtoorb), pointer :: batch2orb(:)
+   integer, pointer :: orb2batch(:), nshells(:), batchindex(:), batchdim(:), nsx(:), nsb(:)
+   integer :: iCenter, real_max_dim, oper, output, nx_full, nx, funit
+   integer :: nA_bat, bA_sta, bA_dim, iA_bat
+   integer :: nB_bat, bB_sta, bB_end, bB_dim, iB_bat
+   character :: intspec(5)
+   character(40) :: filename
+   type(DECscreenItem) :: screen_rhs
+   logical :: do_screen_batch, fullRHS, failed
+
+
+   ! Set 3-center integrals specifications
+   ! -------------------------------------
+   intspec(1) = 'D' !Auxuliary DF AO basis function on center 1 (2 empty)
+   intspec(2) = 'R' !Regular AO basis function on center 3
+   intspec(3) = 'R' !Regular AO basis function on center 4
+   intspec(4) = 'C' !Coulomb Operator
+   intspec(5) = 'C' !Coulomb Operator
+
+   output = DECinfo%output
+   nx_full = lsit%input%molecule%nbastAUX
+
+   ! Calculate (P|Q)^(-1/2)
+   ! ----------------------
+   if (DECinfo%NAF) then
+      call ricc2_get_NAF_from_disk(nx_full,nx,VPQ)
+   else
+      call ricc2_get_VPQ(nx_full,VPQ,intspec,lsit)
+      nx = nx_full
+   end if
+
+   ! Get all necesary batch information and array sizes
+   ! --------------------------------------------------
+   ! FIXME: update memory routine!!!
+   write(output,*) "FIXME update memory routine in store_Bvv_integrals"
+   print *, "FIXME update memory routine in store_Bvv_integrals"
+   call get_beta_loop_batch_info(2,nx_full,nv,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nB_bat,batch2orb,orb2batch,batchindex,batchdim,&
+      & intspec,lsit,failed)
+   if (failed) call lsquit("store_Bvv_integrals: Not enough memory",output)
+
+   w1size = max(nx_full*real_max_dim*nb, nx*real_max_dim*nv)
+   w2size = max(nx_full*real_max_dim*nv, nx*real_max_dim*nv)
+   call mem_alloc(w1,w1size,"store_Bvv_integrals w1")
+   call mem_alloc(w2,w2size,"store_Bvv_integrals w2")
+
+   call setup_screening_for_beta_loop(nb,nB_bat,fullRHS,nshells,nsb,batchindex,batchdim, &
+      & intspec,screen_rhs,do_screen_batch,lsit)
+   if (nB_bat/=1) call lsquit("store_Bvv_integrals: need to fix store_beta_loop!!",output)
+
+
+   nA_bat=(nv-1)/bdim + 1 ! number of batches
+   bA_dim = bdim ! batch dimension
+   bA_sta = 1  ! starting index in full space
+   call mem_alloc(Bvv,nx*nv*bdim,"CPSD3 int Bvv batched")
+   BatchA: do iA_bat=1,nA_bat
+
+      if (iA_bat==nA_bat) bA_dim = nv - bdim*(nA_bat-1) ! dimension of last batch
+      Bvv = 0.0_realk
+
+      ! Batch over basis set index beta
+      ! -------------------------------
+      batch_beta: do iB_bat=1,nB_bat  
+         bB_dim = batchdim(iB_bat)                   ! Dimension of beta batch
+         bB_sta = batch2orb(iB_bat)%orbindex(1)      ! First index in beta batch
+         bB_end = batch2orb(iB_bat)%orbindex(bB_dim) ! Last index in beta batch
+         if (do_screen_batch) lsit%setting%lst_gab_rhs => screen_rhs%batchGab(iB_bat,1)%p
+
+         ! get 3 center integral (Q|beta alpha) batched over beta index only
+         call II_GET_3CenterInt(output,output,lsit%setting,nx_full,bB_dim,nb,w1,1,batchindex(iB_bat), &
+            & 1,nsx(1),nshells(iB_bat),nsb(1),fullRHS,intspec(1:4),DECinfo%IntegralThreshold,.true.)
+
+         ! w2[Q;beta,b] <= w1[Q;beta,alpha] cv[alpha,b]
+         call dgemm('n','n',nx_full*bB_dim,nv,nb,1.0_realk,w1,nx_full*bB_dim,cv,nb,0.0_realk,w2,nx_full*bB_dim)
+
+         ! w1[P;beta,b] <= VPQ[P;Q] w2[Q;beta,b]
+         call dgemm('n','n',nx,bB_dim*nv,nx_full,1.0_realk,VPQ,nx,w2,nx_full,0.0_realk,w1,nx)
+
+         ! w2[P,b,beta] <= w1[P,beta,b] (reordering)
+         call array_reorder_3d(1.0_realk,w1,nx,bB_dim,nv,[1,3,2],0.0_realk,w2)
+
+         ! Bvv[P,b,A] <= w2[P,b,beta] cv[beta,A]
+         call dgemm('n','n',nx*nv,bA_dim,bB_dim,1.0_realk,w2,nx*nv,cv(bB_sta,bA_sta),nb,1.0_realk,Bvv,nx*nv)
+
+      end do batch_beta
+
+      ! Store Bvv
+      ! ---------
+      funit = -1
+      write(filename,'(a,i7.7)') "Bvv_int.",iA_bat
+      call lsopen(funit,filename,'replace','unformatted')
+      write(funit) int(nx, kind=long)
+      write(funit) int(nv, kind=long)
+      write(funit) int(bA_dim, kind=long)
+      write(funit) Bvv
+      call lsclose(funit,'KEEP')
+
+      bA_sta = bA_sta + bA_dim ! starting index for next iteration
+
+   end do BatchA
+
+   nullify(lsit%setting%lst_gab_lhs)
+   nullify(lsit%setting%lst_gab_rhs)
+   call free_decscreen(screen_rhs)
+
+   ! free working arrays
+   call mem_dealloc(VPQ)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(Bvv)
+
+   ! free integral stuff
+   call mem_dealloc(nsx)
+   call mem_dealloc(nsb)
+   call mem_dealloc(nshells)
+   call mem_dealloc(orb2batch)
+   call mem_dealloc(batchdim)
+   call mem_dealloc(batchindex)
+   do iB_bat=1,nB_bat
+      call mem_dealloc(batch2orb(iB_bat)%orbindex)
+   end do
+   call mem_dealloc(batch2orb)
+
+end subroutine store_Bvv_integrals
+
+subroutine read_Bvv_batch(Bvv,ibat)
+   implicit none
+   real(realk), pointer, intent(inout) :: Bvv(:)
+   integer, intent(in) :: ibat
+
+   integer :: funit, nx, nv, bdim
+   character(40) :: filename
+
+   funit = -1
+   write(filename,'(a,i7.7)') "Bvv_int.",ibat
+   call lsopen(funit,filename,'old','unformatted')
+   call read_64bit_to_int(funit,nx)
+   call read_64bit_to_int(funit,nv)
+   call read_64bit_to_int(funit,bdim)
+   read(funit) Bvv(1:nx*nv*bdim)
+   call lsclose(funit,'KEEP')
+
+end subroutine read_Bvv_batch
 
 subroutine get_Bvv_integrals(nb,nv,cv,nx,Bvv,lsit)
 
