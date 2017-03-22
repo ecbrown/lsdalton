@@ -448,10 +448,13 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
 
 
    ! DOUBLES VECTOR (2C-E)
+   symm = .true.
    if (scal) then 
       print *, "WARNING: scaling diagonal elmts by     :", diag_fac
       print *, "WARNING: scaling off diagonal elmts by :", off_diag_fac
    end if
+   print *, "WARNING: Symmetrization is set to      :",symm
+
 
    ! ground state (mp2)
    call mem_alloc(t2_1,nv,no,nv,no)
@@ -461,6 +464,7 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
             do a=1,nv
                div = eocc(i) - evir(a) + eocc(j) - evir(b)
                t2_1(a,i,b,j) = gvovo%val(a,i,b,j)/div
+
                ! scale diagonal by two
                if (scal) then
                   if ((i==j) .and. (a==b)) then
@@ -477,37 +481,20 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
 
    ! second-order amplitudes
    call mem_alloc(t2_2,nv,no,nv,no)
-   symm = .true.
    call get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsit)
 
    ! get (2C -E)
-   mp2_ener = 0.0_realk
-   mp3_ener = 0.0_realk
    do j=1,no
       do b=1,nv
          do i=1,no
             do a=1,nv
-               div = eocc(i) - evir(a) + eocc(j) - evir(b)
-               mp2_ener = mp2_ener + (2.0_realk*t2_1(a,i,b,j) - t2_1(a,j,b,i))*gvovo%val(a,i,b,j)
-               mp3_ener = mp3_ener + t2_2(a,i,b,j)*div*(4.0_realk*t2_1(a,i,b,j) - 2.0_realk*t2_1(a,j,b,i))
-
-               ! symmetrize t2_2
-               if (symm) t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_2(a,j,b,i)
-
-               if (DECinfo%HACK) then
-                  print *, "t2_1 debug = ",t2_1
-                  print *, "t1_2 debug = ",t1_2
-                  print *, "t2_2 debug = ",t2_2
-               end if
-
                ! get two coulomb - exchange
                t2_2(a,i,b,j) = 2.0_realk*t2_2(a,i,b,j) - t2_2(a,j,b,i)
             end do
          end do
       end do
    end do
-   print *, "MP2 energy = ",mp2_ener
-   print *, "MP3 energy = ",mp3_ener
+
 
    ! transition
    call mem_alloc(r2_1,nv,no,nv,no)
@@ -517,6 +504,7 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
             do a=1,nv
                div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
                r2_1(a,i,b,j) = gbar_vovo%val(a,i,b,j)/div
+
                ! scale diagonal by two
                if (scal) then
                   if ((i==j) .and. (a==b)) then
@@ -526,19 +514,17 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
                   end if
                end if
 
-               if (DECInfo%HACK) print *, "r2_1 debug = ",r2_1(a,i,b,j)/sqrt(2.0_realk)
             end do
          end do
       end do
    end do
    call mem_alloc(r2_2,nv,no,nv,no)
+   !HACK set symm =false
+   !call get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eocc,evir,.false.,lsit)
    call get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eocc,evir,symm,lsit)
 
    call mem_dealloc(t2_1)
    call mem_dealloc(r2_1)
-
-   ! get (2C -E)
-   if (DECInfo%HACK) print *, "r2_2 debug = ",r2_2/sqrt(2.0_realk)
 
 
    ! DENSITY MATRICES
@@ -614,8 +600,10 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
       do b=1,nv
          do i=1,no
             do a=1,nv
-                  exc = exc + 0.5_realk*(2.0_realk*r2_2(a,i,b,j) - r2_2(a,j,b,i)) * gmod_ovov%val(i,a,j,b)
-                  exc = exc + (2.0_realk*rccs(a,i)*t1_2(b,j) - rccs(a,j)*t1_2(b,i)) * gmod_ovov%val(i,a,j,b)
+               ! HACK symmetry 0.5 factor
+               !exc = exc + (2.0_realk*r2_2(a,i,b,j) - r2_2(a,j,b,i)) * gmod_ovov%val(i,a,j,b)
+               exc = exc + 0.5_realk*(2.0_realk*r2_2(a,i,b,j) - r2_2(a,j,b,i)) * gmod_ovov%val(i,a,j,b)
+               exc = exc + (2.0_realk*rccs(a,i)*t1_2(b,j) - rccs(a,j)*t1_2(b,i)) * gmod_ovov%val(i,a,j,b)
             end do
          end do
       end do
@@ -739,7 +727,7 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
 
    integer, intent(in) :: nb, no, nv
    real(realk), intent(in) :: t2_1(nv,no,nv,no)
-   real(realk), intent(out) :: t2_2(nv,no,nv,no)
+   real(realk), intent(inout) :: t2_2(nv,no,nv,no)
    real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
    real(realk), intent(in) :: eocc(no), evir(nv)
    logical, intent(in) :: symm
@@ -748,7 +736,8 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
 
    type(array2) :: aco, acv
    type(array4) :: gao, gvovo, gvoov, goovv, goooo, gvvvv
-   real(realk) :: div, exc
+   real(realk) :: div, exc, mp3_ener, mp2_ener, fac
+   real(realk), pointer :: tmp(:,:,:,:)
    integer :: i,a,j,b,c,k,l,d,p,q
 
 
@@ -781,26 +770,24 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
                ! firt term
                do k=1,no
                   do c=1,nv
-                     div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,i)*gvoov%val(b,j,k,c)/div 
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,j)*goovv%val(k,i,b,c)/div
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*gvoov%val(b,j,k,c) - goovv%val(k,j,b,c))/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,i)*gvoov%val(b,j,k,c)
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) - t2_1(a,k,c,j)*goovv%val(k,i,b,c)
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + t2_1(a,i,c,k)* &
+                        & (2.0_realk*gvoov%val(b,j,k,c) - goovv%val(k,j,b,c))
                   end do
                end do
 
                ! second term
                do k=1,no
                   do l=1,no
-                     div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(a,k,b,l)*goooo%val(k,i,l,j)/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(a,k,b,l)*goooo%val(k,i,l,j)
                   end do
                end do
 
                ! third term
                do c=1,nv
                   do d=1,nv
-                     div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
-                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(c,i,d,j)*gvvvv%val(a,c,b,d)/div
+                     t2_2(a,i,b,j) = t2_2(a,i,b,j) + 0.5_realk*t2_1(c,i,d,j)*gvvvv%val(a,c,b,d)
                   end do
                end do
 
@@ -818,6 +805,40 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
          end do
       end do
    end do
+
+
+   if (symm) then
+      call mem_alloc(tmp,nv,no,nv,no)
+      call dcopy(nv*no*nv*no,t2_2,1,tmp,1)
+      call array_reorder_4d(1.0_realk,tmp,nv,no,nv,no,[3,4,1,2],1.0_realk,t2_2)
+      call mem_dealloc(tmp)
+   end if
+
+   ! get final expression
+   mp2_ener = 0.0_realk
+   mp3_ener = 0.0_realk
+   fac = 0.5_realk
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+
+               if (.not. present(omega) ) then
+                  mp2_ener = mp2_ener + (2.0_realk*t2_1(a,i,b,j) - t2_1(a,j,b,i))*gvovo%val(a,i,b,j)
+                  mp3_ener = mp3_ener + fac * t2_2(a,i,b,j) * (4.0_realk*t2_1(a,i,b,j) - 2.0_realk*t2_1(a,j,b,i))
+               end if
+
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
+               t2_2(a,i,b,j) = t2_2(a,i,b,j)/div
+            end do
+         end do
+      end do
+   end do
+
+   if (.not. present(omega) ) then
+      print *, "MP2 energy = ",mp2_ener
+      print *, "MP3 energy = ",mp3_ener
+   end if
 
    call array2_free(aco) 
    call array2_free(acv) 
@@ -848,7 +869,7 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
    type(array2) :: aco, acv, axbarv, aybaro
    type(array4) :: gao, atmp, gvvvv, gbarv_vvv, gooo_baro
    type(array4) :: gooov, gvvov, go_baro_vv, goo_barv_v, gbarv_oov, govv_baro, gbar_ovvo  
-   real(realk), pointer :: Fbvir(:,:), Fbocc(:,:)
+   real(realk), pointer :: Fbvir(:,:), Fbocc(:,:), tmp(:,:,:,:)
    real(realk) :: div
    integer :: i,a,j,b,c,k,l,d,p,q,e
 
@@ -993,18 +1014,12 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
 
    ! symmetrize
    if (symm) then
-      do j=1,no
-         do b=1,nv
-            do i=1,no
-               do a=1,nv
-
-                  r2_2(a,i,b,j) = r2_2(a,i,b,j) + r2_2(a,j,b,i) 
-                  !print *, "hacking r2_2 final", r2_2/sqrt(2.0_realk)
-               end do
-            end do
-         end do
-      end do
+      call mem_alloc(tmp,nv,no,nv,no)
+      call dcopy(nv*no*nv*no,r2_2,1,tmp,1)
+      call array_reorder_4d(1.0_realk,tmp,nv,no,nv,no,[3,4,1,2],1.0_realk,r2_2)
+      call mem_dealloc(tmp)
    end if
+
 
    call mem_dealloc(Fbvir)
    call mem_dealloc(Fbocc)
