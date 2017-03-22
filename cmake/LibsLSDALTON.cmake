@@ -452,24 +452,32 @@ if(NOT ENABLE_CHEMSHELL)
         )
 
     if(ENABLE_LSLIB)
-        add_executable(
-            lslib_tester.x
-            ${LSLIB_SOURCES}
-            ${LINK_FLAGS}
-            )
-
-        # we always want to compile lslib_tester.x along with lsdalton.x
         add_dependencies(lsdalton.x lslib_tester.x)
     endif()
+    
 
     if(MPI_FOUND)
         # Simen's magic fix for Mac/GNU/OpenMPI
         if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
             if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
                 SET_TARGET_PROPERTIES(lsdalton.x     PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
-                if(ENABLE_LSLIB)
-                    SET_TARGET_PROPERTIES(lslib_tester.x PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
-                endif()
+            endif()
+        endif()
+    endif()
+endif()
+
+
+if(ENABLE_LSLIB)
+    add_executable(
+        lslib_tester.x
+        ${LSLIB_SOURCES}
+        ${LINK_FLAGS}
+        )
+    if(MPI_FOUND)
+        # Simen's magic fix for Mac/GNU/OpenMPI
+        if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
+            if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
+                SET_TARGET_PROPERTIES(lslib_tester.x PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
             endif()
         endif()
     endif()
@@ -544,26 +552,27 @@ if(NOT ENABLE_CHEMSHELL) #Do not build executable when building chemshell
         ${USE_GNU_STDCXX_LIB}
         ${PCMSOLVER_LIBS}
         )
+     add_dependencies(lsdalton.x CheckLSDALTON)
+endif()
 
-    #Build the LSLIB tester lslib_tester.x
-    if(ENABLE_LSLIB)
-        MERGE_STATIC_LIBS(
-            lsdalton
-            ${LSDALTON_LIBS}
-            )
-        target_link_libraries(
-            lsdalton
-            ${EXTERNAL_LIBS}
-            ${LSDALTON_EXTERNAL_LIBS}
-            ${USE_GNU_STDCXX_LIB}
-            )
-        target_link_libraries(
-            lslib_tester.x
-            lsdalton
-            ${PCMSOLVER_LIBS}
-            )
-        add_dependencies(lsdalton CheckLSDALTON)
-    endif()
+#Build the LSLIB tester lslib_tester.x
+if(ENABLE_LSLIB)
+    MERGE_STATIC_LIBS(
+        lsdalton
+        ${LSDALTON_LIBS}
+        )
+    target_link_libraries(
+        lsdalton
+        ${EXTERNAL_LIBS}
+        ${PCMSOLVER_LIBS}
+        ${LSDALTON_EXTERNAL_LIBS}
+        ${USE_GNU_STDCXX_LIB}
+        )
+    target_link_libraries(
+        lslib_tester.x
+        lsdalton
+        )
+    add_dependencies(lsdalton CheckLSDALTON)
 endif()
 
 # check the LSDALTON source with a python script
@@ -578,4 +587,3 @@ add_custom_target(
    ALL DEPENDS ${PROJECT_BINARY_DIR}/check-source
 )
 
-add_dependencies(lsdalton.x CheckLSDALTON)
