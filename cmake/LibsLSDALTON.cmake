@@ -142,6 +142,9 @@ if(ENABLE_RSP)
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
+        -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
+        -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
+        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-matrix-defop)
     unset(ExternalProjectCMakeArgs)
@@ -197,6 +200,9 @@ if(ENABLE_XCFUN)
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
         -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+        -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
+        -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
+        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
         )
     add_external(xcfun)
@@ -297,6 +303,9 @@ if(ENABLE_RSP)
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
+        -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
+        -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
+        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-openrsp)
     unset(ExternalProjectCMakeArgs)
