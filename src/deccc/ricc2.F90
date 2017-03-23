@@ -100,14 +100,17 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
 
    !> Local variables
    !  ---------------
-   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
    real(realk), pointer :: co(:,:), cv(:,:)
    real(realk), pointer :: eocc(:), evir(:)
-   real(realk), pointer :: X2(:)
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
+   real(realk), pointer :: BvvA(:), BvvD(:)
+   real(realk), pointer :: X2(:), t2_1(:)
+   real(realk), pointer :: w1(:), w2(:), w3(:)
    real(realk) :: mp2_ener, mp3_ener
 
+   integer(kind=long) :: w1size, w2size, w3size, t2size
    integer :: ii, aa, nx, nx_naf, no, nv, nb
-   integer :: bdim, bd, bsta, ibat, nbat
+   integer :: bV_dim, bO_dim, bd, bsta, ibat, nbat
 
    ! Second-order energy (MP2 energy)
    ! --------------------------------
@@ -140,28 +143,36 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
    call get_ricc2_integrals(nx,nb,no,nv,co,co,cv,cv,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
    call mem_dealloc(Bov)
 
-   if (DECinfo%HACK) then
-      bdim = nv/2
-   else
-      bdim = nv
-   end if
-   nbat=(nv-1)/bdim + 1 ! number of batches
-   bd = bdim ! batch dimension
+
+   ! get optimal dimensions of batches
+   ! ---------------------------------
+   call get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,bO_dim,bV_dim,1)
+
+   nbat=(nv-1)/bV_dim + 1 ! number of batches
+   bd = bV_dim ! batch dimension
    bsta = 1  ! starting index in full space
 
    ! calculate Virtual integrals and put on disk
    ! -------------------------------------------
-   call store_Bvv_integrals(nb,nv,bdim,cv,lsit)
+   call store_Bvv_integrals(nb,nv,bV_dim,cv,lsit)
+   call mem_dealloc(Co)
+   call mem_dealloc(Cv)
 
+   call mem_alloc(w1, w1size, 'canon. RIMP3 w1')
+   call mem_alloc(w2, w2size, 'canon. RIMP3 w2')
+   call mem_alloc(w3, w3size, 'canon. RIMP3 w3')
+   call mem_alloc(t2_1, t2size, 'canon. RIMP3 t2_1')
+   call mem_alloc(BvvA, nx*nv*bV_dim, 'canon. RIMP3 BvvA')
+   call mem_alloc(BvvD, nx*nv*bV_dim, 'canon. RIMP3 BvvD')
+   call mem_alloc(X2,bV_dim*no*nv*no, 'canon. RIMP3 X2')
    mp3_ener = 0.0_realk
-   call mem_alloc(X2,bdim*no*nv*no)
 
    BatchA: do ibat=1,nbat
     
-      if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
+      if (ibat==nbat) bd = nv - bV_dim*(nbat-1) ! dimension of last batch
 
-      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bdim,ibat,bd,bsta,cv,Bvo,Boo, &
-         & eocc,evir,X2,mp3_ener,lsit)
+      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,ibat,bd,bsta, &
+         & eocc,evir,Bvo,Boo,BvvA,BvvD,w1,w2,w3,t2_1,X2,mp3_ener,lsit)
     
       bsta = bsta + bd ! starting index for next iteration
     
@@ -169,13 +180,17 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
 
    ! free everything
    ! ---------------
-   call mem_dealloc(Boo)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+   call mem_dealloc(t2_1)
+   call mem_dealloc(BvvA)
+   call mem_dealloc(BvvD)
    call mem_dealloc(X2)
+   call mem_dealloc(Boo)
    call mem_dealloc(Bvo)
    call mem_dealloc(eocc)
    call mem_dealloc(evir)
-   call mem_dealloc(Co)
-   call mem_dealloc(Cv)
 
    ! Total third-order correlation energy
    E3 = mp2_ener + mp3_ener
@@ -1082,8 +1097,8 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
     
       if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
 
-      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bdim,ibat,bd,bsta,cv%p%p,Bvo,Boo, &
-         & eocc,evir,r2,mp3_ener,lsit)
+      !call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bdim,ibat,bd,bsta,cv%p%p,Bvo,Boo, &
+      !   & eocc,evir,r2,mp3_ener,lsit)
     
       bsta = bsta + bd ! starting index for next iteration
     
@@ -1206,56 +1221,30 @@ end subroutine get_RHS_cpsd3_singles_amplitudes
 !
 !> author: Pablo Baudin
 !> date: Mar 2017
-subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,iA_bat,bA_dim,bA_sta,cv,Bvo,Boo,eocc,evir, &
-      & X2,mp3_ener,lsit)
+subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,iA_bat,bA_dim,bA_sta, &
+         & eocc,evir,Bvo,Boo,BvvA,BvvD,w1,w2,w3,t2_1,X2,mp3_ener,lsit)
 
    implicit none
 
    integer, intent(in) :: no, nv, nb, nx
-   integer, intent(in) :: bV_dim
+   integer, intent(in) :: bV_dim, bO_dim
    integer, intent(in) :: iA_bat, bA_dim, bA_sta
-   real(realk), intent(in) :: cv(nb,nv)
+   real(realk), intent(in) :: eocc(no), evir(nv)
    real(realk), intent(in) :: Bvo(nx,nv,no)
    real(realk), intent(in) :: Boo(nx,no,no)
-   real(realk), intent(in) :: eocc(no), evir(nv)
-   real(realk), intent(out) :: X2(:)
+   real(realk), intent(out) :: BvvA(:), BvvD(:), w1(:), w2(:), w3(:), t2_1(:), X2(:)
    real(realk), intent(inout) :: mp3_ener
    type(lsitem), intent(inout) :: lsit
 
-   real(realk), pointer :: w1(:), w2(:), w3(:)
-   real(realk), pointer :: BvvA(:), BvvD(:), t2_1(:)
-   real(realk) :: div
-   integer :: nx_out, i, j, a, b, ii, jj, kk, ll, w1size, w2size, w3size
-   integer :: bD_dim, bD_sta, bL_dim, bL_sta, nbat, ibat, bO_dim
+   integer :: nx_out, i, j, a, b, ii, jj, kk, ll
+   integer :: bD_dim, bD_sta, bL_dim, bL_sta, nbat, ibat
    real(realk), external :: ddot
 
 
-   if (DECinfo%HACK) then
-      bO_dim = no/2
-   else
-      bO_dim = no
-   end if
-
-   w1size = max(bV_dim*no*nv*no, bV_dim*no*bV_dim*no, no*bO_dim*no*no, bV_dim*no*nx)
-   w2size = max(bV_dim*no*nv*no, bV_dim*nv*nv*bV_dim, bV_dim*nv*no*bO_dim)
-   w3size = max(bV_dim*no*bV_dim*no, bV_dim*no*nv*no, nv*bV_dim*nv*bV_dim, &
-      & no*no*no*bO_dim, bV_dim*no*nv*bO_dim)
-   call mem_alloc(w1, w1size)
-   call mem_alloc(w2, w2size)
-   call mem_alloc(w3, w3size)
-   w1 = 0.0_realk
-   w2 = 0.0_realk
-   w3 = 0.0_realk
    X2 = 0.0_realk
-   call mem_alloc(BvvA, nx*nv*bA_dim)
-   call mem_alloc(BvvD, nx*nv*bV_dim)
-   BvvA = 0.0_realk
-   BvvD = 0.0_realk
 
    ! get MP2 amplitudes batched over A
    ! ---------------------------------
-   call mem_alloc(t2_1, max(bA_dim*no*nv*no, nx*bA_dim*no))
-   t2_1 = 0.0_realk
    call get_batched_vir_doubles_vectors(nx,nb,no,nv,bA_dim,bA_sta,eocc,evir,job=1,w1=w1,w2=t2_1, &
       & Bvo=Bvo,twocme=.false.)
 
@@ -1393,14 +1382,6 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,iA_bat,bA_di
    ! MP3 += sum_Aibj w2[A,i,b,j] * X2[A,i,b,j]
    mp3_ener = mp3_ener + 2.0_realk*ddot(bA_dim*no*nv*no,w2,1,X2,1)
 
-
-   ! free
-   call mem_dealloc(w1)
-   call mem_dealloc(w2)
-   call mem_dealloc(w3)
-   call mem_dealloc(BvvA)
-   call mem_dealloc(BvvD)
-   call mem_dealloc(t2_1)
 
 end subroutine get_numerator_cpsd3_doubles_ampitudes
 
@@ -1549,7 +1530,7 @@ end subroutine store_Bvv_integrals
 
 subroutine read_Bvv_batch(Bvv,ibat)
    implicit none
-   real(realk), pointer, intent(inout) :: Bvv(:)
+   real(realk), intent(inout) :: Bvv(:)
    integer, intent(in) :: ibat
 
    integer :: funit, nx, nv, bdim
@@ -6540,6 +6521,131 @@ subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, 
    failed = .false.
 
 end subroutine get_beta_loop_batch_info
+
+
+!> Purpose: Get batching information for the calculation of second-order vectors
+!           as in MP3 or CPSD3 calculations
+!> Author:  Pablo Baudin
+!> Date:    Mar. 2017
+subroutine get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size, &
+      & bO_dim,bV_dim,job)
+   implicit none
+   ! orbital dimensions
+   integer, intent(in) :: nx, no, nv
+   ! array dimensions to be allocated
+   integer(kind=long), intent(inout) :: w1size, w2size, w3size, t2size
+   ! Occupied and virtual batch dimensions
+   integer, intent(inout) :: bO_dim, bV_dim
+   ! job ID (for memory estimates)
+   integer, intent(in) :: job
+   ! local variables:
+   real(realk) :: mem, free_mem, factor
+
+   factor = 0.8_realk
+   bV_dim = 1
+   bO_dim = 1
+
+   call get_currently_available_memory(free_mem)
+   call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+
+   if (mem >= factor*free_mem) then
+      write(DECinfo%output,*) "Available memory: ",factor*free_mem," GB"
+      write(DECinfo%output,*) "Required memory : ",mem," GB"
+      write(DECinfo%output,*) "job type        : ",job
+      call lsquit("get_2nd_order_doubles_batch_dim: Not enough memory",DECinfo%output)
+   end if
+   
+
+   ! increase bV_dim as much as possible
+   ! -----------------------------------
+   do while (mem < factor*free_mem)
+      bV_dim = bV_dim + 1
+      call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+
+      ! quit loop if the full dim can be allocated
+      if (bV_dim >= nv) then
+         bV_dim = nv
+         exit
+      end if
+   end do
+
+   if (mem >= factor*free_mem) then
+      ! go back one step for safety
+      bV_dim = bV_dim - 1
+      call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+   end if
+
+   
+   ! increase bO_dim as much as possible
+   ! -----------------------------------
+   do while (mem < factor*free_mem)
+      bO_dim = bO_dim + 1
+      call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+
+      ! quit loop if the full dim can be allocated
+      if (bO_dim >= no) then
+         bO_dim = no
+         exit
+      end if
+   end do
+
+   if (mem >= factor*free_mem) then
+      ! go back one step for safety
+      bO_dim = bO_dim - 1
+      call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+   end if
+
+   print *, "2nd-order doubles: loop info:"
+   print *, "   Max. Vir batch dimension   = ",bV_dim
+   print *, "   Tot. number of Vir batches = ",(nv-1)/bV_dim + 1 ! number of batches
+   print *, "   Max. Occ batch dimension   = ",bO_dim
+   print *, "   Tot. number of Occ batches = ",(no-1)/bO_dim + 1 ! number of batches
+   print *, "   Tot. Memory required       = ",mem," GB"
+   print *, "   Job type                   = ",job
+
+   write(DECinfo%output,*) "2nd-order doubles: loop info:"
+   write(DECinfo%output,*) "   Max. Vir batch dimension   = ",bV_dim
+   write(DECinfo%output,*) "   Tot. number of Vir batches = ",(nv-1)/bV_dim + 1 ! number of batches
+   write(DECinfo%output,*) "   Max. Occ batch dimension   = ",bO_dim
+   write(DECinfo%output,*) "   Tot. number of Occ batches = ",(no-1)/bO_dim + 1 ! number of batches
+   write(DECinfo%output,*) "   Tot. Memory required       = ",mem," GB"
+   write(DECinfo%output,*) "   Job type                   = ",job
+
+end subroutine get_2nd_order_doubles_batch_dim
+subroutine get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+   implicit none
+
+   ! Job ID and dimensions
+   integer, intent(in) :: job, nx, no, nv
+   integer, intent(in) :: bV_dim, bO_dim
+   ! working array dimensions to be allocated
+   integer(kind=long), intent(inout) :: w1size, w2size, w3size, t2size
+   ! required memory for current batch size (in GB)
+   real(realk), intent(inout) :: mem
+
+   integer :: imem
+
+   select case(job)
+   case(1)
+      ! Ground state second-order doubles amplitudes (as in MP3)
+      w1size = max(bV_dim*no*nv*no, bV_dim*no*bV_dim*no, no*bO_dim*no*no, bV_dim*no*nx)
+      w2size = max(bV_dim*no*nv*no, bV_dim*nv*nv*bV_dim, bV_dim*nv*no*bO_dim)
+      w3size = max(bV_dim*no*bV_dim*no, bV_dim*no*nv*no, nv*bV_dim*nv*bV_dim, &
+         & no*no*no*bO_dim, bV_dim*no*nv*bO_dim)
+      t2size = max(bV_dim*no*nv*no, nx*bV_dim*no)
+
+      imem = w1size + w2size + w3size ! working arrays
+      imem = imem + t2size ! first order doubles
+      imem = imem + bV_dim*no*nv*no ! second order doubles
+      imem = imem + nx*nv*bV_dim + nx*nv*bV_dim ! Virtual 3-center ints
+
+   case default
+      call lsquit("Unknown job ID in get_2nd_order_doubles_mem!",DECinfo%output)
+   end select
+
+   mem = imem*8.0e-9_realk ! in GB
+
+end subroutine get_2nd_order_doubles_mem
 
 
 !> Purpose: Get batching information for the calculation of RI-CC2 doubles
