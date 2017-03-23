@@ -1117,15 +1117,24 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,iA_bat,bA_di
    real(realk), pointer :: w1(:), w2(:), w3(:)
    real(realk), pointer :: BvvA(:), BvvD(:), t2_1(:)
    real(realk) :: div
-   integer :: nx_out, i, j, a, b, ii, jj, kk, ll, wsize
+   integer :: nx_out, i, j, a, b, ii, jj, kk, ll, w1size, w2size, w3size
    integer :: bD_dim, bD_sta, bL_dim, bL_sta, nbat, ibat, bO_dim
    real(realk), external :: ddot
 
 
-   wsize = max(nx*nb*nb, nb*nb*nb*nb)
-   call mem_alloc(w1, wsize)
-   call mem_alloc(w2, wsize)
-   call mem_alloc(w3, wsize)
+   if (DECinfo%HACK) then
+      bO_dim = no/2
+   else
+      bO_dim = no
+   end if
+
+   w1size = max(bV_dim*no*nv*no, bV_dim*no*bV_dim*no, no*bO_dim*no*no, bV_dim*no*nx)
+   w2size = max(bV_dim*no*nv*no, bV_dim*nv*nv*bV_dim, bV_dim*nv*no*bO_dim)
+   w3size = max(bV_dim*no*bV_dim*no, bV_dim*no*nv*no, nv*bV_dim*nv*bV_dim, &
+      & no*no*no*bO_dim, bV_dim*no*nv*bO_dim)
+   call mem_alloc(w1, w1size)
+   call mem_alloc(w2, w2size)
+   call mem_alloc(w3, w3size)
    w1 = 0.0_realk
    w2 = 0.0_realk
    w3 = 0.0_realk
@@ -1198,22 +1207,22 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,iA_bat,bA_di
       ! term 3: 0.5 * t2_1[D,j,c,i] * (c,A|b,D)
       ! ---------------------------------------
 
-      ! w3[c,A,b,D] <= sum_P BvvD[P;c,A]^T BvvD[P;b,D]      | (c,A|b,D)
+      ! w3[c,A,b,D] <= sum_P BvvA[P;c,A]^T BvvD[P;b,D]      | (c,A|b,D)
       call dgemm('t','n',nv*bA_dim,nv*bD_dim,nx,1.0_realk,BvvA,nx,BvvD,nx,0.0_realk,w3,nv*bA_dim)
 
-      ! w1[A,b,c,D] <= w3[c,A,b,D] (reordering)
-      call array_reorder_4d(1.0_realk,w3,nv,bA_dim,nv,bD_dim,[2,3,1,4],0.0_realk,w1)
+      ! w2[A,b,c,D] <= w3[c,A,b,D] (reordering)
+      call array_reorder_4d(1.0_realk,w3,nv,bA_dim,nv,bD_dim,[2,3,1,4],0.0_realk,w2)
 
       ! get t2_1[D,j,c,i] in w3
       ! -----------------------
-      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bD_dim,bD_sta,eocc,evir,job=1,w1=w2,w2=w3, &
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bD_dim,bD_sta,eocc,evir,job=1,w1=w1,w2=w3, &
          & Bvo=Bvo,twocme=.false.)
 
-      ! w2[c,D,i,j] <= w3[D,j,c,i] (reordering)
-      call array_reorder_4d(1.0_realk,w3,bD_dim,no,nv,no,[3,1,4,2],0.0_realk,w2)
+      ! w1[c,D,i,j] <= w3[D,j,c,i] (reordering)
+      call array_reorder_4d(1.0_realk,w3,bD_dim,no,nv,no,[3,1,4,2],0.0_realk,w1)
 
-      ! w3[A,b,i,j] <= 0.5 sum_cD w1[A,b;c,D] w2[c,D;i,j] 
-      call dgemm('n','n',bA_dim*nv,no*no,nv*bD_dim,0.5_realk,w1,bA_dim*nv,w2,nv*bD_dim,0.0_realk,w3,bA_dim*nv)
+      ! w3[A,b,i,j] <= 0.5 sum_cD w2[A,b;c,D] w1[c,D;i,j] 
+      call dgemm('n','n',bA_dim*nv,no*no,nv*bD_dim,0.5_realk,w2,bA_dim*nv,w1,nv*bD_dim,0.0_realk,w3,bA_dim*nv)
 
       ! X2[A,i,b,j] += w3[A,b,i,j] (reordering)
       call array_reorder_4d(1.0_realk,w3,bA_dim,nv,no,no,[1,3,2,4],1.0_realk,X2)
@@ -1222,12 +1231,6 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,iA_bat,bA_di
 
    end do BatchD
 
-
-   if (DECinfo%HACK) then
-      bO_dim = no/2
-   else
-      bO_dim = no
-   end if
    nbat=(no-1)/bO_dim + 1 ! number of batches
    bL_dim = bO_dim ! batch dimension
    bL_sta = 1  ! starting index in full space
