@@ -1433,31 +1433,24 @@ subroutine store_Bvv_integrals(nb,nv,bdim,cv,lsit)
       call ricc2_get_VPQ(nx_full,VPQ,intspec,lsit)
       nx = nx_full
    end if
+   call mem_alloc(Bvv,nx*nv*bdim,"store_Bvv_integrals Bvv")
 
    ! Get all necesary batch information and array sizes
    ! --------------------------------------------------
-   ! FIXME: update memory routine!!!
-   write(output,*) "FIXME update memory routine in store_Bvv_integrals"
-   print *, "FIXME update memory routine in store_Bvv_integrals"
-   call get_beta_loop_batch_info(2,nx_full,nv,nv,nb,w1size,w2size,real_max_dim, &
+   call get_beta_loop_batch_info(12,nx_full,nv,nv,nb,w1size,w2size,real_max_dim, &
       & fullRHS,nsx,nsb,nshells,nB_bat,batch2orb,orb2batch,batchindex,batchdim,&
       & intspec,lsit,failed)
    if (failed) call lsquit("store_Bvv_integrals: Not enough memory",output)
 
-   w1size = max(nx_full*real_max_dim*nb, nx*real_max_dim*nv)
-   w2size = max(nx_full*real_max_dim*nv, nx*real_max_dim*nv)
    call mem_alloc(w1,w1size,"store_Bvv_integrals w1")
    call mem_alloc(w2,w2size,"store_Bvv_integrals w2")
 
    call setup_screening_for_beta_loop(nb,nB_bat,fullRHS,nshells,nsb,batchindex,batchdim, &
       & intspec,screen_rhs,do_screen_batch,lsit)
-   if (nB_bat/=1) call lsquit("store_Bvv_integrals: need to fix store_beta_loop!!",output)
-
 
    nA_bat=(nv-1)/bdim + 1 ! number of batches
    bA_dim = bdim ! batch dimension
    bA_sta = 1  ! starting index in full space
-   call mem_alloc(Bvv,nx*nv*bdim,"CPSD3 int Bvv batched")
    BatchA: do iA_bat=1,nA_bat
 
       if (iA_bat==nA_bat) bA_dim = nv - bdim*(nA_bat-1) ! dimension of last batch
@@ -6426,103 +6419,6 @@ subroutine get_G_term_RHS_mult(nx,nx_full,nb,no,nv,Cv,xv,Yinter,vector,lsit,fact
 end subroutine get_G_term_RHS_mult
 
 
-!> Purpose: Get batching information for the calculation of 3 center integrals
-!           when batching over only one standard AO index. Calculate batch size
-!           depending on available and required memory (dependent on job).
-!
-!> Author:  Pablo Baudin
-!> Date:    Jul. 2016
-subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
-      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim, &
-      & intspec,lsit,failed,noRED,nvRED,brdim)
-
-   implicit none
-
-   !> job index to decide how to calculate the memory requirments
-   integer, intent(in) :: job
-   !> orbital dimensions
-   integer, intent(in) :: nx, no, nv, nb
-   !> size of working arrays to be allocated
-   integer(kind=long), intent(inout) :: w1size, w2size
-   !> real maximum batch dimension
-   integer, intent(inout) :: real_max_dim
-   !> Are we batching at all?
-   logical, intent(inout) :: fullRHS
-   !> number of shells in batches or in full Aux/AO dimensions
-   integer, pointer, intent(inout) :: nsx(:), nsb(:), nshells(:)
-   !> batch information
-   integer, intent(inout) :: nbat
-   type(batchtoorb), pointer, intent(inout) :: batch2orb(:)
-   integer, pointer, intent(inout) :: orb2batch(:), batchindex(:), batchdim(:)
-   !> Integral specifications
-   character, intent(in) :: intspec(5)
-   !> LS item with information needed for integrals
-   type(lsitem), intent(inout) :: lsit
-   !> is there enough memory with the current settings
-   logical, intent(out) :: failed
-   !> Reduced number of occupied and virtual orbitals (needed for CIS(Dp)-NTO integrals)
-   integer,intent(in),optional :: noRED,nvRED
-   !> MO batch dimension used in NAFs
-   integer,intent(in),optional :: brdim
-
-   integer :: output, est_max_dim, iCenter
-   real(realk) :: factor, free_mem, mem
-
-
-   failed = .true.
-   output = DECinfo%output
-   factor = 0.8_realk 
-   fullRHS = .false.
-   call get_currently_available_memory(free_mem)
-   call determine_maxBatchOrbitalsize(output,lsit%Setting,est_max_dim,intspec(2))
-   call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED,brdim=brdim)
-
-   ! check that memory can be allocated with minimal batch size
-   if (mem >= factor*free_mem) then
-      write(output,*) "Job type (loop) : ",job
-      write(output,*) "Available memory: ",factor*free_mem," GB"
-      write(output,*) "Required memory : ",mem," GB"
-      failed = .true.
-      return
-   end if
-
-   ! increase batch size as much as posible
-   if(.not. DECinfo%ricc2_minAObatch) then 
-      ! Just keep minimum batch if requested
-
-      do while (mem < factor*free_mem)
-         est_max_dim = est_max_dim + 1
-         call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED,brdim=brdim)
-
-         ! quit loop if the full dim can be allocated
-         if (est_max_dim >= nb) then
-            fullRHS = .true.
-            exit
-         end if
-      end do
-   end if
-
-   ! get total number of shells in the full  auxiliary and standard basis sets
-   call get_nshells_in_full(nx,nb,nsx,nsb,intspec,lsit)
-
-   iCenter = 3
-   call SetBatchInfo(batch2orb,orb2batch,nshells,batchindex,batchdim,&
-      & iCenter,intspec(2),est_max_dim,nb,real_max_dim,nbat,lsit%setting)
-
-   call get_ricc2_mem(nx,no,nv,nb,real_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED,brdim=brdim)
-
-   if (DECinfo%pl>0) then
-      print *, "RI-CC2: beta loop info:"
-      print *, "   Job type (loop)        = ",job
-      print *, "   Max. batch dimension   = ",real_max_dim
-      print *, "   Tot. number of batches = ",nbat
-      print *, "   Tot. Memory required   = ",mem," GB"
-   end if
-   failed = .false.
-
-end subroutine get_beta_loop_batch_info
-
-
 !> Purpose: Get batching information for the calculation of second-order vectors
 !           as in MP3 or CPSD3 calculations
 !> Author:  Pablo Baudin
@@ -6646,6 +6542,103 @@ subroutine get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size
    mem = imem*8.0e-9_realk ! in GB
 
 end subroutine get_2nd_order_doubles_mem
+
+
+!> Purpose: Get batching information for the calculation of 3 center integrals
+!           when batching over only one standard AO index. Calculate batch size
+!           depending on available and required memory (dependent on job).
+!
+!> Author:  Pablo Baudin
+!> Date:    Jul. 2016
+subroutine get_beta_loop_batch_info(job,nx,no,nv,nb,w1size,w2size,real_max_dim, &
+      & fullRHS,nsx,nsb,nshells,nbat,batch2orb,orb2batch,batchindex,batchdim, &
+      & intspec,lsit,failed,noRED,nvRED,brdim)
+
+   implicit none
+
+   !> job index to decide how to calculate the memory requirments
+   integer, intent(in) :: job
+   !> orbital dimensions
+   integer, intent(in) :: nx, no, nv, nb
+   !> size of working arrays to be allocated
+   integer(kind=long), intent(inout) :: w1size, w2size
+   !> real maximum batch dimension
+   integer, intent(inout) :: real_max_dim
+   !> Are we batching at all?
+   logical, intent(inout) :: fullRHS
+   !> number of shells in batches or in full Aux/AO dimensions
+   integer, pointer, intent(inout) :: nsx(:), nsb(:), nshells(:)
+   !> batch information
+   integer, intent(inout) :: nbat
+   type(batchtoorb), pointer, intent(inout) :: batch2orb(:)
+   integer, pointer, intent(inout) :: orb2batch(:), batchindex(:), batchdim(:)
+   !> Integral specifications
+   character, intent(in) :: intspec(5)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+   !> is there enough memory with the current settings
+   logical, intent(out) :: failed
+   !> Reduced number of occupied and virtual orbitals (needed for CIS(Dp)-NTO integrals)
+   integer,intent(in),optional :: noRED,nvRED
+   !> MO batch dimension used in NAFs
+   integer,intent(in),optional :: brdim
+
+   integer :: output, est_max_dim, iCenter
+   real(realk) :: factor, free_mem, mem
+
+
+   failed = .true.
+   output = DECinfo%output
+   factor = 0.8_realk 
+   fullRHS = .false.
+   call get_currently_available_memory(free_mem)
+   call determine_maxBatchOrbitalsize(output,lsit%Setting,est_max_dim,intspec(2))
+   call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED,brdim=brdim)
+
+   ! check that memory can be allocated with minimal batch size
+   if (mem >= factor*free_mem) then
+      write(output,*) "Job type (loop) : ",job
+      write(output,*) "Available memory: ",factor*free_mem," GB"
+      write(output,*) "Required memory : ",mem," GB"
+      failed = .true.
+      return
+   end if
+
+   ! increase batch size as much as posible
+   if(.not. DECinfo%ricc2_minAObatch) then 
+      ! Just keep minimum batch if requested
+
+      do while (mem < factor*free_mem)
+         est_max_dim = est_max_dim + 1
+         call get_ricc2_mem(nx,no,nv,nb,est_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED,brdim=brdim)
+
+         ! quit loop if the full dim can be allocated
+         if (est_max_dim >= nb) then
+            fullRHS = .true.
+            exit
+         end if
+      end do
+   end if
+
+   ! get total number of shells in the full  auxiliary and standard basis sets
+   call get_nshells_in_full(nx,nb,nsx,nsb,intspec,lsit)
+
+   iCenter = 3
+   call SetBatchInfo(batch2orb,orb2batch,nshells,batchindex,batchdim,&
+      & iCenter,intspec(2),est_max_dim,nb,real_max_dim,nbat,lsit%setting)
+
+   call get_ricc2_mem(nx,no,nv,nb,real_max_dim,w1size,w2size,mem,job,noRED=noRED,nvRED=nvRED,brdim=brdim)
+
+   if (DECinfo%pl>0) then
+      print *, "RI-CC2: beta loop info:"
+      print *, "   Job type (loop)        = ",job
+      print *, "   Max. batch dimension   = ",real_max_dim
+      print *, "   Tot. number of batches = ",nbat
+      print *, "   Tot. Memory required   = ",mem," GB"
+   end if
+   failed = .false.
+
+end subroutine get_beta_loop_batch_info
 
 
 !> Purpose: Get batching information for the calculation of RI-CC2 doubles
@@ -6799,6 +6792,11 @@ subroutine get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job,noRED,nvRED,brdi
       w1size = max(nx*bdim*nb, nx*bdim*brdim)
       w2size = nx*bdim*brdim
       imem = w1size + w2size + nx*nm*brdim
+   case(12)
+      ! calculation of Bvv integrals when stored on disk
+      w1size = max(nx*bdim*nb, nx*bdim*nv)
+      w2size = nx*bdim*nv
+      imem = w1size + w2size
    case default
       call lsquit("get_ricc2_mem: unknow job ID",DECinfo%output)
    end select
