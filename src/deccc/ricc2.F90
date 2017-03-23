@@ -74,6 +74,7 @@ module ricc2_module
    public :: riCISDp_nto_from_file
    public :: get_ricc2_nafs
    public :: cpsd2_excitation_energy
+   public :: cpsd3_excitation_energy
    public :: get_RHS_cpsd3_singles_amplitudes
    public :: full_canonical_rimp3
 
@@ -181,7 +182,7 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
    BatchA: do ibat=1,nbat
     
       if (ibat==nbat) bd = nv - bV_dim*(nbat-1) ! dimension of last batch
-
+    
       call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,ibat,bd,bsta, &
          & eocc,evir,Bvo,Boo,BvvA,BvvD,w1,w2,w3,t2_1,X2,mp3_ener,lsit)
     
@@ -905,11 +906,7 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    !  ---------------
    type(tensor) :: Uo, Uv, Co, Cv, Co_l, Cv_l, fock
    type(tensor) :: foo, fov, fvo, fvv
-   ! TESTING MP3
-   !real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
-   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
-   real(realk) :: mp3_ener
-   ! TESTING MP3
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:)
    real(realk), pointer :: Bbar1_vo(:,:,:), Bbar1_ov(:,:,:)
    real(realk), pointer :: Bbar2_vo(:,:,:), Bbar2_ov(:,:,:)
    real(realk), pointer :: xbo(:,:), xbv(:,:), ybo(:,:), ybv(:,:)
@@ -942,16 +939,16 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    ! Move to pseudo-canonical basis and get orbital energies
    ! -------------------------------------------------------
    type1=tensor_get_type(b1)
-   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='cpsd3_rhs_Uo' )
-   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='cpsd3_rhs_Uv' )
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='CPSD2 _Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='CPSD2 _Uv' )
    ! create transformation matrices and get the basis
-   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_Co' )
-   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_Cv' )
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='CPSD2 _Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='CPSD2 _Cv' )
    ! get the fock matrix blocks
-   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_foo' )
-   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_fvv' )
-   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='cpsd3_rhs_fvo' )
-   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='cpsd3_rhs_fov' )
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='CPSD2 _foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='CPSD2 _fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='CPSD2 _fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='CPSD2 _fov' )
 
    call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
    call tensor_deassoc(fock)
@@ -959,8 +956,8 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    call tensor_free(Cv_l)
 
    ! get orbital energies
-   call mem_alloc(eocc,no,'CPSD3 RHS eocc')
-   call mem_alloc(evir,nv,'CPSD3 RHS evir')
+   call mem_alloc(eocc,no,'CPSD2 eocc')
+   call mem_alloc(evir,nv,'CPSD2 evir')
    do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
    do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
    call tensor_free(foo)
@@ -971,10 +968,7 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
-   ! TESTING MP3
-   !call get_ricc2_integrals(nx,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx_naf,right=.false.)
-   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
-   ! TESTING MP3
+   call get_ricc2_integrals(nx,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx_naf,right=.false.)
 
 
    call mem_alloc(interQ,nx_naf,'CPSD2: interQ')
@@ -1088,44 +1082,6 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    end do BatchI
 
 
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
-   ! TESTING MP3
-   print *, "ENTERING MP3 code"
-
-   if (DECinfo%HACK) then
-      bdim = nv/2
-   else
-      bdim = nv
-   end if
-   nbat=(nv-1)/bdim + 1 ! number of batches
-   bd = bdim ! batch dimension
-   bsta = 1  ! starting index in full space
-
-   ! calculate Virtual integrals and put on disk
-   ! -------------------------------------------
-   call store_Bvv_integrals(nb,nv,bdim,cv%p%p,lsit)
-
-   mp3_ener = 0.0_realk
-   call mem_dealloc(r2)
-   call mem_alloc(r2,bdim*no*nv*no)
-
-   BatchA: do ibat=1,nbat
-    
-      if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
-
-      !call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bdim,ibat,bd,bsta,cv%p%p,Bvo,Boo, &
-      !   & eocc,evir,r2,mp3_ener,lsit)
-    
-      bsta = bsta + bd ! starting index for next iteration
-    
-   end do BatchA
-
-   print *, "MP3 energy = ",mp3_ener
-   call mem_dealloc(Boo)
-   ! TESTING MP3
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!11
-
-
    ! deallocate transformed integrals
    ! --------------------------------
    call mem_dealloc(Bbar1_vo)
@@ -1147,6 +1103,340 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    call tensor_free(Uv)
 
 end function cpsd2_excitation_energy
+
+
+!> \brief:  Calculate CPSD3 excitation energy
+!
+!> \author: Pablo Baudin
+!> \date:   Mar. 2017
+function cpsd3_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result(cpsd3_exc)
+   implicit none
+
+   ! orbital dimensions
+   integer, intent(in) :: no, nv, nb
+   ! CCS excitation energies
+   real(realk), intent(in) :: excit
+   ! CCS excitation vectors
+   type(tensor), intent(inout) :: b1
+   ! transformation matrices (potentially non-canonical basis)
+   real(realk), intent(in), target :: Co_f(nb,no), Cv_f(nb,nv)
+   ! AO fock matrix
+   real(realk), intent(in), target :: fock_f(nb,nb)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+   !> CPSD3 correction to excit
+   real(realk) :: cpsd3_exc
+
+   !> Local variables
+   !  ---------------
+   type(tensor) :: Uo, Uv, Co, Cv, Co_l, Cv_l, fock
+   type(tensor) :: foo, fov, fvo, fvv
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
+   real(realk), pointer :: Bbar1_vo(:,:,:), Bbar1_ov(:,:,:)
+   real(realk), pointer :: Bbar2_vo(:,:,:), Bbar2_ov(:,:,:)
+   real(realk), pointer :: xbo(:,:), xbv(:,:), ybo(:,:), ybv(:,:)
+   real(realk), pointer :: eocc(:), evir(:), DCCSv(:,:), DCCSo(:,:)
+   real(realk), pointer :: w1(:), w2(:), w3(:), t2_1(:), BvvA(:), BvvD(:)
+   real(realk), pointer :: b1tmp(:,:), X2(:), bfov(:,:), interQ(:)
+   real(realk) :: mp3_ener, div
+
+   integer(kind=long) :: w1size, w2size, w3size, t2size
+   integer :: ii, aa, posa, a, i, b, j, nx_full, nx, output
+   integer :: bV_dim, bO_dim, bd, bsta, ibat, nbat
+   integer(tensor_standard_int) :: type1
+   logical :: bg, local
+
+
+   ! Background buffering and local argument
+   bg = mem_is_background_buf_init()
+   local = set_default_local_argument()
+   nx_full = lsit%input%molecule%nbastAUX
+   output = DECinfo%output
+
+
+   ! get tensors
+   call tensor_minit(Co_l, [nb,no], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCo' )
+   call tensor_minit(Cv_l, [nb,nv], local=local, Ttype=TT_DenseReplicatedTensor, bg=bg, label='FortWrapperCv' )
+   call tensor_convert(Co_f,  Co_l)
+   call tensor_convert(Cv_f,  Cv_l)
+   call tensor_assoc(fock,fock_f,[nb,nb],label='FortWrapperFock')
+
+   ! Move to pseudo-canonical basis and get orbital energies
+   ! -------------------------------------------------------
+   type1=tensor_get_type(b1)
+   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='CPSD3 _Uo' )
+   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='CPSD3 _Uv' )
+   ! create transformation matrices and get the basis
+   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='CPSD3 _Co' )
+   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='CPSD3 _Cv' )
+   ! get the fock matrix blocks
+   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='CPSD3 _foo' )
+   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='CPSD3 _fvv' )
+   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='CPSD3 _fvo' )
+   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='CPSD3 _fov' )
+
+   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
+   call tensor_deassoc(fock)
+   call tensor_free(Co_l)
+   call tensor_free(Cv_l)
+
+   ! get orbital energies
+   call mem_alloc(eocc,no,'CPSD3 eocc')
+   call mem_alloc(evir,nv,'CPSD3 evir')
+   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
+   call tensor_free(foo)
+   call tensor_free(fvv)
+   call tensor_free(fov)
+   call tensor_free(fvo)
+
+   call mem_alloc(b1tmp,no,nv,'CPSD3: b1tmp')
+   ! b1tmp[i,a] <= b1[a,i] (reordering)
+   call array_reorder_2d(1.0_realk,b1%p%p,nv,no,[2,1],0.0_realk,b1tmp)
+
+   ! get transformation matrices
+   ! ---------------------------
+   call mem_alloc(DCCSv,nv,nv,"CPSD3 DCCSv") ! CCS vir density matrix
+   call dgemm('t','n',nv,nv,no,1.0_realk,b1tmp,no,b1tmp,no,0.0_realk,DCCSv,nv)
+
+   call mem_alloc(ybv,nb,nv,"CPSD3 ybv")
+   call dgemm('n','n',nb,nv,nv,1.0_realk,cv%p%p,nb,DCCSv,nv,0.0_realk,ybv,nb)
+   call mem_dealloc(DCCSv)
+
+   call mem_alloc(DCCSo,no,no,"CPSD3 DCCSo") ! CCS occ density matrix
+   call dgemm('n','t',no,no,nv,1.0_realk,b1tmp,no,b1tmp,no,0.0_realk,DCCSo,no)
+
+   call mem_alloc(xbo,nb,no,"CPSD3 xbo")
+   call dgemm('n','n',nb,no,no,1.0_realk,co%p%p,nb,DCCSo,no,0.0_realk,xbo,nb)
+   call mem_dealloc(DCCSo)
+
+
+   ! Get three center integrals in MO basis 
+   ! --------------------------------------
+   call get_ricc2_integrals(nx_full,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx,Boo=Boo,right=.false.)
+   call get_b1_ricc2_integrals_left(nx_full,nb,no,nv,Bbar1_ov,xbo,cv%p%p,Bbar2_ov,co%p%p,ybv,lsit,nx)
+   call mem_dealloc(xbo)
+   call mem_dealloc(ybv)
+
+
+   ! get b1 transformed fock matrix
+   ! ------------------------------
+   call mem_alloc(bfov,no,nv,'CPSD3 bfov')
+   call mem_alloc(interQ,nx,'CPSD3 interQ')
+   ! interQ[Q] <= Bov[Q,k,c] b1tmp[k,c]
+   call dgemv('n',nx,no*nv,1.0_realk,Bov,nx,b1tmp,1,0.0_realk,interQ,1)
+
+   call get_x1trans_mo_fock(nx,nb,no,nv,b1tmp,interQ,Bov,bfov)
+   call mem_dealloc(interQ)
+
+
+   ! get optimal dimensions of batches
+   ! ---------------------------------
+   call get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,bO_dim,bV_dim,1)
+
+   nbat=(nv-1)/bV_dim + 1 ! number of batches
+   bd = bV_dim ! batch dimension
+   bsta = 1  ! starting index in full space
+
+
+   ! calculate Virtual integrals and put on disk
+   ! -------------------------------------------
+   call store_Bvv_integrals(nb,nv,bV_dim,cv%p%p,lsit)
+
+   call mem_alloc(w1, w1size, 'CPSD3 w1')
+   call mem_alloc(w2, w2size, 'CPSD3 w2')
+   call mem_alloc(w3, w3size, 'CPSD3 w3')
+   call mem_alloc(t2_1, t2size, 'CPSD3 t2_1')
+   call mem_alloc(BvvA, nx*nv*bV_dim, 'CPSD3 BvvA')
+   call mem_alloc(BvvD, nx*nv*bV_dim, 'CPSD3 BvvD')
+   call mem_alloc(X2,bV_dim*no*nv*no, 'CPSD3 X2')
+   mp3_ener = 0.0_realk
+   cpsd3_exc = 0.0_realk
+
+   BatchA: do ibat=1,nbat
+    
+      if (ibat==nbat) bd = nv - bV_dim*(nbat-1) ! dimension of last batch
+
+      ! get X2 vector batched over virtual index
+      ! ----------------------------------------
+      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,ibat,bd,bsta, &
+         & eocc,evir,Bvo,Boo,BvvA,BvvD,w1,w2,w3,t2_1,X2,mp3_ener,lsit)
+    
+      ! get 2 Coulomb - Exchange
+      ! ------------------------
+      call dcopy(bd*no*nv*no,X2,1,w2,1)
+      call array_reorder_4d(-1.0_realk,w2,bd,no,nv,no,[1,4,3,2],2.0_realk,X2)
+
+
+      ! calculate transformed integral 
+      ! ------------------------------
+      ! w3[i,A,j,b] <= sum_P Bov[P;i,A]^T Bov[P;j,b]      | (i,A|j,B)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar1_ov(1,1,bsta),nx,Bov,nx,0.0_realk,w3,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar2_ov(1,1,bsta),nx,Bov,nx,1.0_realk,w3,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar1_ov,nx,1.0_realk,w3,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar2_ov,nx,1.0_realk,w3,no*bd)
+
+      call print_norm(w3,int(no*nv*no*nv,kind=8),"gmod ovov from RI")
+      call print_norm(X2,int(no*nv*no*nv,kind=8),"X2 from RI")
+
+      ! get excitation energy contribution
+      ! ----------------------------------
+      do j=1,no
+         do b=1,nv
+            do i=1,no
+               do a=1,bd
+                  posa = a + bsta - 1
+                  div = eocc(i) - evir(posa) + eocc(j) - evir(b)
+                  aa = a + (i-1)*bd + (b-1)*bd*no + (j-1)*bd*no*nv
+                  ii = i + (a-1)*no + (j-1)*no*bd + (b-1)*no*bd*no
+
+                  cpsd3_exc = cpsd3_exc - X2(aa)*w3(ii)/div
+                  !cpsd3_exc = cpsd3_exc + X2(aa)*(b1tmp(i,posa)*bfov(j,b) + b1tmp(j,b)*bfov(i,posa))/div
+               end do
+            end do
+         end do
+      end do
+      write(6,*) "term 2 = ",cpsd3_exc
+      do j=1,no
+         do b=1,nv
+            do i=1,no
+               do a=1,bd
+                  posa = a + bsta - 1
+                  div = eocc(i) - evir(posa) + eocc(j) - evir(b)
+                  aa = a + (i-1)*bd + (b-1)*bd*no + (j-1)*bd*no*nv
+                  ii = i + (a-1)*no + (j-1)*no*bd + (b-1)*no*bd*no
+
+                  !cpsd3_exc = cpsd3_exc - X2(aa)*w3(ii)/div
+                  cpsd3_exc = cpsd3_exc + X2(aa)*(b1tmp(i,posa)*bfov(j,b) + b1tmp(j,b)*bfov(i,posa))/div
+               end do
+            end do
+         end do
+      end do
+      write(6,*) "term 3 = ",cpsd3_exc
+
+      bsta = bsta + bd ! starting index for next iteration
+    
+   end do BatchA
+
+   call mem_dealloc(bfov)
+   call mem_dealloc(Bov)
+   call mem_dealloc(Bbar1_ov)
+   call mem_dealloc(Bbar2_ov)
+
+   ! print MP3 and CPSD3 energies
+   write(output,'(/,X,a,g20.10)') 'CPSD3: Third-order correlation energy (RIMP3) = ', mp3_ener
+   write(output,'(X,a,g20.10)')   'CPSD3: Third-order excitation energy (CPSD3)  = ', cpsd3_exc
+   write(6,'(/,X,a,g20.10)') 'CPSD3: Third-order correlation energy (RIMP3) = ', mp3_ener
+   write(6,'(X,a,g20.10)')   'CPSD3: Third-order excitation energy (CPSD3)  = ', cpsd3_exc
+
+
+   ! get bar integrals
+   ! -----------------
+   call mem_alloc(xbv,nb,nv,"CPSD3 xbv")
+   call mem_alloc(ybo,nb,no,"CPSD3 ybo")
+   call get_b1_transformation_matrices_right(nb,no,nv,b1%p%p,Co%p%p,Cv%p%p,xbv,ybo)
+   call get_b1_ricc2_integrals_right(nx_full,nb,no,nv,Bbar1_vo,xbv,co%p%p,Bbar2_vo,cv%p%p,ybo,lsit,nx)
+
+
+   ! get excitation X2
+   ! -----------------
+   nbat=(nv-1)/bV_dim + 1 ! number of batches
+   bd = bV_dim ! batch dimension
+   bsta = 1  ! starting index in full space
+
+   BatchA: do ibat=1,nbat
+    
+      if (ibat==nbat) bd = nv - bV_dim*(nbat-1) ! dimension of last batch
+
+      ! get X2 vector batched over virtual index
+      ! ----------------------------------------
+      ! 1st call: use first-order doubles excitation vector
+      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,ibat,bd,bsta, &
+         & eocc,evir,Bvo,Boo,BvvA,BvvD,w1,w2,w3,t2_1,X2,mp3_ener,lsit)
+    
+      ! 2nd call: use first-order amplitudes
+      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,ibat,bd,bsta, &
+         & eocc,evir,Bvo,Boo,BvvA,BvvD,w1,w2,w3,t2_1,X2,mp3_ener,lsit)
+    
+      ! get 2 Coulomb - Exchange
+      ! ------------------------
+      call dcopy(bd*no*nv*no,X2,1,w2,1)
+      call array_reorder_4d(-1.0_realk,w2,bd,no,nv,no,[1,4,3,2],2.0_realk,X2)
+
+
+      ! calculate transformed integral 
+      ! ------------------------------
+      ! w3[i,A,j,b] <= sum_P Bov[P;i,A]^T Bov[P;j,b]      | (i,A|j,B)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar1_ov(1,1,bsta),nx,Bov,nx,0.0_realk,w3,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bbar2_ov(1,1,bsta),nx,Bov,nx,1.0_realk,w3,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar1_ov,nx,1.0_realk,w3,no*bd)
+      call dgemm('t','n',no*bd,no*nv,nx,1.0_realk,Bov(1,1,bsta),nx,Bbar2_ov,nx,1.0_realk,w3,no*bd)
+
+      call print_norm(w3,int(no*nv*no*nv,kind=8),"gmod ovov from RI")
+      call print_norm(X2,int(no*nv*no*nv,kind=8),"X2 from RI")
+
+      ! get excitation energy contribution
+      ! ----------------------------------
+      do j=1,no
+         do b=1,nv
+            do i=1,no
+               do a=1,bd
+                  posa = a + bsta - 1
+                  div = eocc(i) - evir(posa) + eocc(j) - evir(b)
+                  aa = a + (i-1)*bd + (b-1)*bd*no + (j-1)*bd*no*nv
+                  ii = i + (a-1)*no + (j-1)*no*bd + (b-1)*no*bd*no
+
+                  cpsd3_exc = cpsd3_exc - X2(aa)*w3(ii)/div
+                  !cpsd3_exc = cpsd3_exc + X2(aa)*(b1tmp(i,posa)*bfov(j,b) + b1tmp(j,b)*bfov(i,posa))/div
+               end do
+            end do
+         end do
+      end do
+      write(6,*) "term 2 = ",cpsd3_exc
+      do j=1,no
+         do b=1,nv
+            do i=1,no
+               do a=1,bd
+                  posa = a + bsta - 1
+                  div = eocc(i) - evir(posa) + eocc(j) - evir(b)
+                  aa = a + (i-1)*bd + (b-1)*bd*no + (j-1)*bd*no*nv
+                  ii = i + (a-1)*no + (j-1)*no*bd + (b-1)*no*bd*no
+
+                  !cpsd3_exc = cpsd3_exc - X2(aa)*w3(ii)/div
+                  cpsd3_exc = cpsd3_exc + X2(aa)*(b1tmp(i,posa)*bfov(j,b) + b1tmp(j,b)*bfov(i,posa))/div
+               end do
+            end do
+         end do
+      end do
+      write(6,*) "term 3 = ",cpsd3_exc
+
+      bsta = bsta + bd ! starting index for next iteration
+    
+   end do BatchA
+
+
+
+   ! free everything
+   ! ---------------
+   call mem_dealloc(b1tmp)
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+   call mem_dealloc(t2_1)
+   call mem_dealloc(BvvA)
+   call mem_dealloc(BvvD)
+   call mem_dealloc(X2)
+   call mem_dealloc(Boo)
+   call mem_dealloc(Bvo)
+
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call tensor_free(Co)
+   call tensor_free(Cv)
+   call tensor_free(Uo)
+   call tensor_free(Uv)
+
+end function cpsd3_excitation_energy
 
 
 !> \brief:  Get right hand side for CPSD3 ground state second order singles amplitudes 
@@ -1255,7 +1545,6 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,iA_ba
    integer :: nx_out, i, j, a, b, ii, jj, kk, ll
    integer :: bD_dim, bD_sta, bL_dim, bL_sta, nbat, ibat
    real(realk), external :: ddot
-
 
    X2 = 0.0_realk
 
@@ -1381,22 +1670,21 @@ subroutine get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bV_dim,bO_dim,iA_ba
    ! term 5: ( 2.0 * t2_1[A,i,c,k] - t2_1[A,k,c,i] ) * (c,k|b,j)
    ! -----------------------------------------------------------
 
-   ! w2[A,i,c,k] = 2.0 * t2_1[A,i,c,k] - t2_1[A,k,c,i]
-   w2 = 0.0_realk
-   call daxpy(bA_dim*no*nv*no,2.0_realk,t2_1,1,w2,1)
-   call array_reorder_4d(-1.0_realk,t2_1,bA_dim,no,nv,no,[1,4,3,2],1.0_realk,w2)
+   ! t2_1[A,i,c,k] <= 2.0 * t2_1[A,i,c,k] - t2_1[A,k,c,i]
+   call dcopy(bA_dim*no*nv*no,t2_1,1,w2,1)
+   call array_reorder_4d(-1.0_realk,w2,bA_dim,no,nv,no,[1,4,3,2],2.0_realk,t2_1)
 
-   ! w1[A,i;P] <= sum_ck w2[A,i;c,k] Bvo[P;c,k]^T
-   call dgemm('n','t',bA_dim*no,nx,nv*no,1.0_realk,w2,bA_dim*no,Bvo,nx,0.0_realk,w1,bA_dim*no)
+   ! w3[A,i;P] <= sum_ck t2_1[A,i;c,k] Bvo[P;c,k]^T
+   call dgemm('n','t',bA_dim*no,nx,nv*no,1.0_realk,t2_1,bA_dim*no,Bvo,nx,0.0_realk,w3,bA_dim*no)
 
-   ! X2[A,i,b,j] += sum_P w1[A,i;P] Bvo[P;c,k]
-   call dgemm('n','n',bA_dim*no,nv*no,nx,1.0_realk,w1,bA_dim*no,Bvo,nx,1.0_realk,X2,bA_dim*no)
+   ! X2[A,i,b,j] += sum_P w3[A,i;P] Bvo[P;c,k]
+   call dgemm('n','n',bA_dim*no,nv*no,nx,1.0_realk,w3,bA_dim*no,Bvo,nx,1.0_realk,X2,bA_dim*no)
 
 
    ! calculate MP3 energies
    !-----------------------
-   ! MP3 += sum_Aibj w2[A,i,b,j] * X2[A,i,b,j]
-   mp3_ener = mp3_ener + 2.0_realk*ddot(bA_dim*no*nv*no,w2,1,X2,1)
+   ! MP3 += sum_Aibj t2_1[A,i,b,j] * X2[A,i,b,j]
+   mp3_ener = mp3_ener + 2.0_realk*ddot(bA_dim*no*nv*no,t2_1,1,X2,1)
 
 
 end subroutine get_numerator_cpsd3_doubles_ampitudes
@@ -6540,10 +6828,10 @@ subroutine get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size
    select case(job)
    case(1)
       ! Ground state second-order doubles amplitudes (as in MP3)
-      w1size = max(bV_dim*no*nv*no, bV_dim*no*bV_dim*no, no*bO_dim*no*no, bV_dim*no*nx)
+      w1size = max(bV_dim*no*nv*no, bV_dim*no*bV_dim*no, no*bO_dim*no*no)
       w2size = max(bV_dim*no*nv*no, bV_dim*nv*nv*bV_dim, bV_dim*nv*no*bO_dim)
       w3size = max(bV_dim*no*bV_dim*no, bV_dim*no*nv*no, nv*bV_dim*nv*bV_dim, &
-         & no*no*no*bO_dim, bV_dim*no*nv*bO_dim)
+         & no*no*no*bO_dim, bV_dim*no*nv*bO_dim, bV_dim*no*nx)
       t2size = max(bV_dim*no*nv*no, nx*bV_dim*no)
 
       imem = w1size + w2size + w3size ! working arrays

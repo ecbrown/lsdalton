@@ -376,22 +376,46 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
       end do
    end do
 
+   ! DENSITY MATRICES
+
+   ! virtual
+   call mem_alloc(Dvir,nv,nv)
+   Dvir = 0.0_realk
+   do a=1,nv
+      do b=1,nv
+         do i=1,no
+            Dvir(a,b) = Dvir(a,b) + rccs(a,i)*rccs(b,i)
+         end do
+      end do
+   end do
+
+   ! occupied
+   call mem_alloc(Docc,no,no)
+   Docc = 0.0_realk
+   do j=1,no
+      do i=1,no
+         do a=1,nv
+            Docc(i,j) = Docc(i,j) + rccs(a,i)*rccs(a,j)
+         end do
+      end do
+   end do
+
    ! modified with left vector
    axmodo = array2_init([nb,no])
    aymodv = array2_init([nb,nv])
    call array2_zero(axmodo)
    call array2_zero(aymodv)
    do i=1,no
-      do a=1,nv
+      do j=1,no
          do p=1,nb
-            axmodo%val(p,i) = axmodo%val(p,i) + cv(p,a)*rccs(a,i)
+            axmodo%val(p,i) = axmodo%val(p,i) + co(p,j)*Docc(j,i)
          end do
       end do
    end do
-   do i=1,no
+   do b=1,nv
       do a=1,nv
          do p=1,nb
-            aymodv%val(p,a) = aymodv%val(p,a) - co(p,i)*rccs(a,i)
+            aymodv%val(p,a) = aymodv%val(p,a) + cv(p,b)*Dvir(b,a)
          end do
       end do
    end do
@@ -471,6 +495,9 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
    call array_reorder_4d(-1.0_realk,temp,nv,no,nv,no,[1,4,3,2],2.0_realk,t2_2)
    call mem_dealloc(temp)
 
+   call print_norm(gmod_ovov%val,int(no*nv*no*nv,kind=8),"gmod ovov from full")
+   call print_norm(t2_2,int(no*nv*no*nv,kind=8),"X2 from full")
+
    ! transition
    call mem_alloc(r2_1,nv,no,nv,no)
    do j=1,no
@@ -495,7 +522,8 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
       do b=1,nv
          do i=1,no
             do a=1,nv
-               r2_2(a,i,b,j) = r2_2(a,i,b,j) + rccs(a,i)*t1_2(b,j)
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
+               r2_2(a,i,b,j) = r2_2(a,i,b,j)/div + rccs(a,i)*t1_2(b,j)
             end do
          end do
       end do
@@ -508,87 +536,82 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
    call mem_dealloc(temp)
 
 
-   ! DENSITY MATRICES
-
-   ! virtual
-   call mem_alloc(Dvir,nv,nv)
-   Dvir = 0.0_realk
-   do a=1,nv
-      do b=1,nv
-         do i=1,no
-            Dvir(a,b) = Dvir(a,b) + rccs(a,i)*rccs(b,i)
-         end do
-      end do
-   end do
-
-   ! occupied
-   call mem_alloc(Docc,no,no)
-   Docc = 0.0_realk
-   do j=1,no
-      do i=1,no
-         do a=1,nv
-            Docc(i,j) = Docc(i,j) + rccs(a,i)*rccs(a,j)
-         end do
-      end do
-   end do
-
 
    ! CONTRACT AND GET EXCITATION ENERGY
    exc = 0.0_realk
 
-   ! term 1 
-   do j=1,no
-      do b=1,nv
-         do i=1,no
-            do a=1,nv
-               do c=1,nv
-                  exc = exc - t2_2(a,i,b,j) * ( Dvir(a,c)*govov%val(j,b,i,c) + &
-                     Dvir(b,c)*govov%val(i,a,j,c) ) 
-               end do
-            end do
-         end do
-      end do
-   end do
-   if (DECinfo%PL>0) write(DECinfo%output,*) "term 1 = ",exc
+   !! term 1 
+   !do j=1,no
+   !   do b=1,nv
+   !      do i=1,no
+   !         do a=1,nv
+   !            do c=1,nv
+   !               exc = exc - t2_2(a,i,b,j) * ( Dvir(a,c)*govov%val(j,b,i,c) + &
+   !                  Dvir(b,c)*govov%val(i,a,j,c) ) 
+   !            end do
+   !         end do
+   !      end do
+   !   end do
+   !end do
+   !write(DECinfo%output,*) "term 1 = ",exc
+   !write(6,*) "term 1 = ",exc
+     
+   !! term 2
+   !do j=1,no
+   !   do b=1,nv
+   !      do i=1,no
+   !         do a=1,nv
+   !            do k=1,no
+   !               exc = exc - t2_2(a,i,b,j) * ( Docc(i,k)*govov%val(j,b,k,a) + &
+   !                  Docc(j,k)*govov%val(i,a,k,b) )
+   !            end do
+   !         end do
+   !      end do
+   !   end do
+   !end do
+   !write(DECinfo%output,*) "term 2 = ",exc
+   !write(6,*) "term 2 = ",exc
 
    ! term 2
    do j=1,no
       do b=1,nv
          do i=1,no
             do a=1,nv
-               do k=1,no
-                  exc = exc - t2_2(a,i,b,j) * ( Docc(i,k)*govov%val(j,b,k,a) + &
-                     Docc(j,k)*govov%val(i,a,k,b) )
-               end do
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               exc = exc - t2_2(a,i,b,j) * gmod_ovov%val(i,a,j,b) / div
             end do
          end do
       end do
    end do
-   if (DECinfo%PL>0) write(DECinfo%output,*) "term 2 = ",exc
+   write(DECinfo%output,*) "term 2 = ",exc
+   write(6,*) "term 2 = ",exc
 
    ! term 3
    do j=1,no
       do b=1,nv
          do i=1,no
             do a=1,nv
-                  exc = exc + t2_2(a,i,b,j) * ( rccs(a,i)*bfov(j,b) + rccs(b,j)*bfov(i,a) )
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               exc = exc + t2_2(a,i,b,j) * ( rccs(a,i)*bfov(j,b) + rccs(b,j)*bfov(i,a) ) / div
             end do
          end do
       end do
    end do
-   if (DECinfo%PL>0) write(DECinfo%output,*) "term 3 = ",exc
+   write(DECinfo%output,*) "term 3 = ",exc
+   write(6,*) "term 3 = ",exc
 
    ! term 4
    do j=1,no
       do b=1,nv
          do i=1,no
             do a=1,nv
-               exc = exc + r2_2(a,i,b,j) * gmod_ovov%val(i,a,j,b)
+               exc = exc + r2_2(a,i,b,j) * gbar_vovo%val(a,i,b,j)
             end do
          end do
       end do
    end do
-   if (DECinfo%PL>0) write(DECinfo%output,*) "term 4 = ",exc
+   write(DECinfo%output,*) "term 4 = ",exc
+   write(6,*) "term 4 = ",exc
 
 
    ! PRINT
@@ -833,7 +856,7 @@ subroutine get_2nd_order_doubles_amp(nb,no,nv,t2_1,t2_2,co,cv,eocc,evir,symm,lsi
                   mp3_ener = mp3_ener + fac * t2_2(a,i,b,j) * (4.0_realk*t2_1(a,i,b,j) - 2.0_realk*t2_1(a,j,b,i))
                end if
 
-               div = eocc(i) - evir(a) + eocc(j) - evir(b) + exc
+               div = 1.0_realk ! eocc(i) - evir(a) + eocc(j) - evir(b) + exc
                t2_2(a,i,b,j) = t2_2(a,i,b,j)/div
             end do
          end do
@@ -968,7 +991,7 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
          do i=1,no
             do a=1,nv
                
-               div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
+               div = 1.0_realk !eocc(i) - evir(a) + eocc(j) - evir(b) + omega
 
                ! get occupied term
                do k=1,no
