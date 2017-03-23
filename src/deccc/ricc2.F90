@@ -109,12 +109,19 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
    real(realk) :: mp2_ener, mp3_ener
 
    integer(kind=long) :: w1size, w2size, w3size, t2size
-   integer :: ii, aa, nx, nx_naf, no, nv, nb
+   integer :: ii, aa, nx, nx_naf, no, nv, nb, output
    integer :: bV_dim, bO_dim, bd, bsta, ibat, nbat
+   !> Timings
+   real(realk) :: dtw, ttot
+
+   call time_start_phase(PHASE_WORK,twall=ttot)
+   output = DECinfo%output
 
    ! Second-order energy (MP2 energy)
    ! --------------------------------
    call full_canonical_rimp2(mol,lsit,mp2_ener)
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(/,x,a,f10.2,a)') "RIMP3: MP2 (time) : ",dtw/60.0_realk," min."
 
 
    ! Third order-correction to energy
@@ -142,6 +149,8 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
    !FIXME: Bov integral not needed here
    call get_ricc2_integrals(nx,nb,no,nv,co,co,cv,cv,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
    call mem_dealloc(Bov)
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "RIMP3: Bvo, Boo integrals (time) : ",dtw/60.0_realk," min."
 
 
    ! get optimal dimensions of batches
@@ -157,6 +166,8 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
    call store_Bvv_integrals(nb,nv,bV_dim,cv,lsit)
    call mem_dealloc(Co)
    call mem_dealloc(Cv)
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "RIMP3: Bvv integrals to disk (time) : ",dtw/60.0_realk," min."
 
    call mem_alloc(w1, w1size, 'canon. RIMP3 w1')
    call mem_alloc(w2, w2size, 'canon. RIMP3 w2')
@@ -177,6 +188,8 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
       bsta = bsta + bd ! starting index for next iteration
     
    end do BatchA
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "RIMP3: main loop (time) : ",dtw/60.0_realk," min."
 
    ! free everything
    ! ---------------
@@ -195,12 +208,15 @@ subroutine full_canonical_rimp3(mol,lsit,config,E3)
    ! Total third-order correlation energy
    E3 = mp2_ener + mp3_ener
 
-   write(DECinfo%output,'(1X,a,g20.10)') 'RIMP3: Second-order correlation energy (RIMP2)      =', mp2_ener
-   write(DECinfo%output,'(1X,a,g20.10)') 'RIMP3: Third-order energy correction (RIMP3-RIMP2)  =', mp3_ener
-   write(DECinfo%output,'(1X,a,g20.10)') 'RIMP3: Total third-order correlation energy (RIMP3) =', E3
-   write(6,'(1X,a,g20.10)') 'RIMP3: Second-order correlation energy (RIMP2)      =', mp2_ener
-   write(6,'(1X,a,g20.10)') 'RIMP3: Third-order energy correction (RIMP3-RIMP2)  =', mp3_ener
-   write(6,'(1X,a,g20.10)') 'RIMP3: Total third-order correlation energy (RIMP3) =', E3
+   write(output,'(/X,a,g20.10)') 'RIMP3: Second-order correlation energy (RIMP2)      =', mp2_ener
+   write(output,'(X,a,g20.10)') 'RIMP3: Third-order energy correction (RIMP3-RIMP2)  =', mp3_ener
+   write(output,'(X,a,g20.10)') 'RIMP3: Total third-order correlation energy (RIMP3) =', E3
+   write(6,'(/X,a,g20.10)') 'RIMP3: Second-order correlation energy (RIMP2)      =', mp2_ener
+   write(6,'(X,a,g20.10)') 'RIMP3: Third-order energy correction (RIMP3-RIMP2)  =', mp3_ener
+   write(6,'(X,a,g20.10)') 'RIMP3: Total third-order correlation energy (RIMP3) =', E3
+
+   call time_start_phase(PHASE_WORK,ttot=ttot)
+   write(output,'(/,x,a,f10.2,a)')   "RIMP3: total wall time : ",ttot/60.0_realk," min."
 
 end subroutine full_canonical_rimp3
 
