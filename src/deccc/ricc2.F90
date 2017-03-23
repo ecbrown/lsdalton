@@ -51,6 +51,7 @@ module ricc2_module
    use ccintegrals
    use full_molecule
    use lofex_tools
+   use fullrimp2
 
    !temp!!!!
    use ricc2_noddy_module
@@ -74,6 +75,7 @@ module ricc2_module
    public :: get_ricc2_nafs
    public :: cpsd2_excitation_energy
    public :: get_RHS_cpsd3_singles_amplitudes
+   public :: full_canonical_rimp3
 
    public :: hack_calc_diplen, hack_calc_dens
 
@@ -81,6 +83,112 @@ contains
 
 
 !========================= PUBLIC ROUTINES ============================
+
+!> Purpose: Calculate RIMP3 correlation energy
+!> Author:  Pablo Baudin
+!> Date:    Mar. 2017
+subroutine full_canonical_rimp3(mol,lsit,config,E3)
+   implicit none
+   !> Full molecule info
+   type(fullmolecule), intent(inout) :: mol
+   !> Lsitem structure
+   type(lsitem), intent(inout) :: lsit
+   !> Config info
+   type(configItem),intent(inout)  :: config
+   !> Canonical RIMP3 correlation energy (i.e. sum of second and third order energies)
+   real(realk),intent(inout) :: E3
+
+   !> Local variables
+   !  ---------------
+   real(realk), pointer :: Bvo(:,:,:), Bov(:,:,:), Boo(:,:,:)
+   real(realk), pointer :: co(:,:), cv(:,:)
+   real(realk), pointer :: eocc(:), evir(:)
+   real(realk), pointer :: X2(:)
+   real(realk) :: mp2_ener, mp3_ener
+
+   integer :: ii, aa, nx, nx_naf, no, nv, nb
+   integer :: bdim, bd, bsta, ibat, nbat
+
+   ! Second-order energy (MP2 energy)
+   ! --------------------------------
+   call full_canonical_rimp2(mol,lsit,mp2_ener)
+
+
+   ! Third order-correction to energy
+   ! --------------------------------
+   nx = lsit%input%molecule%nbastAUX
+   no = mol%nocc
+   nv = mol%nvirt
+   nb = mol%nbasis
+
+   ! get transformation matrices
+   call mem_alloc(co,nb,no,'canon. RIMP3 co')
+   call mem_alloc(cv,nb,nv,'canon. RIMP3 cv')
+   call tensor_convert(mol%co, Co)
+   call tensor_convert(mol%cv, Cv)
+
+   ! get orbital energies
+   call mem_alloc(eocc,no,'canon. RIMP3 eocc')
+   call mem_alloc(evir,nv,'canon. RIMP3 evir')
+   do ii = 1, no; eocc(ii) = tensor_get_elm(mol%oofock,[ii,ii]); enddo
+   do aa = 1, nv; evir(aa) = tensor_get_elm(mol%vvfock,[aa,aa]); enddo
+
+
+   ! Get three center integrals in MO basis 
+   ! --------------------------------------
+   !FIXME: Bov integral not needed here
+   call get_ricc2_integrals(nx,nb,no,nv,co,co,cv,cv,Bvo,Bov,lsit,nx_naf,Boo=Boo,right=.false.)
+   call mem_dealloc(Bov)
+
+   if (DECinfo%HACK) then
+      bdim = nv/2
+   else
+      bdim = nv
+   end if
+   nbat=(nv-1)/bdim + 1 ! number of batches
+   bd = bdim ! batch dimension
+   bsta = 1  ! starting index in full space
+
+   ! calculate Virtual integrals and put on disk
+   ! -------------------------------------------
+   call store_Bvv_integrals(nb,nv,bdim,cv,lsit)
+
+   mp3_ener = 0.0_realk
+   call mem_alloc(X2,bdim*no*nv*no)
+
+   BatchA: do ibat=1,nbat
+    
+      if (ibat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
+
+      call get_numerator_cpsd3_doubles_ampitudes(no,nv,nb,nx,bdim,ibat,bd,bsta,cv,Bvo,Boo, &
+         & eocc,evir,X2,mp3_ener,lsit)
+    
+      bsta = bsta + bd ! starting index for next iteration
+    
+   end do BatchA
+
+   ! free everything
+   ! ---------------
+   call mem_dealloc(Boo)
+   call mem_dealloc(X2)
+   call mem_dealloc(Bvo)
+   call mem_dealloc(eocc)
+   call mem_dealloc(evir)
+   call mem_dealloc(Co)
+   call mem_dealloc(Cv)
+
+   ! Total third-order correlation energy
+   E3 = mp2_ener + mp3_ener
+
+   write(DECinfo%output,'(1X,a,g20.10)') 'RIMP3: Second-order correlation energy (RIMP2)      =', mp2_ener
+   write(DECinfo%output,'(1X,a,g20.10)') 'RIMP3: Third-order energy correction (RIMP3-RIMP2)  =', mp3_ener
+   write(DECinfo%output,'(1X,a,g20.10)') 'RIMP3: Total third-order correlation energy (RIMP3) =', E3
+   write(6,'(1X,a,g20.10)') 'RIMP3: Second-order correlation energy (RIMP2)      =', mp2_ener
+   write(6,'(1X,a,g20.10)') 'RIMP3: Third-order energy correction (RIMP3-RIMP2)  =', mp3_ener
+   write(6,'(1X,a,g20.10)') 'RIMP3: Total third-order correlation energy (RIMP3) =', E3
+
+end subroutine full_canonical_rimp3
+
 
 !> Purpose: Calculate CCS linear transformed vector assuming canonical orbitals
 !> Author:  Pablo Baudin

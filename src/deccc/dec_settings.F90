@@ -226,6 +226,10 @@ contains
        case('.MP3') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
+       case('.RIMP3') 
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles = .false.  
+          doRI = .TRUE. !we need an Aux basis 
 
        ! CC SOLVER INFO
        ! ==============
@@ -1254,6 +1258,8 @@ contains
        ! MODIFY FOR NEW MODEL
        ! Some models are not compatible with DECNP
        select case(DECinfo%ccmodel) 
+       case (MODEL_RIMP3)
+          call lsquit("RIMP3 model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_RICC2)
           call lsquit("RICC2 model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_CCS)
@@ -1922,6 +1928,19 @@ contains
        end if
     end if
 
+    ! RIMP3 testing
+    if(DECinfo%ccmodel==MODEL_RIMP3) then
+       if(.not.DECinfo%full_molecular_cc) then
+          call lsquit('RIMP3 only implemented for full molecular CC!',-1)
+       end if
+       if(DECinfo%first_order) then
+          call lsquit('No first-order properties for RIMP3!',-1)
+       end if
+       if(.not. DECinfo%use_canonical) then
+          call lsquit('MP3 only implemented for canonical orbitals, insert .CANONICAL!',-1)
+       end if
+    end if
+
     ! RICC2
     if (DECinfo%ccmodel==MODEL_RICC2) then
        if (DECinfo%CCSDpreventcanonical) then
@@ -2259,6 +2278,7 @@ contains
     case('.SOSRIMP2');   modelnumber = MODEL_SOSRIMP2
     case('.LSTHCRIMP2'); modelnumber = MODEL_LSTHCRIMP2
     case('.MP3');     modelnumber = MODEL_MP3
+    case('.RIMP3');     modelnumber = MODEL_RIMP3
     case default
        print *, 'Model not found: ', myword
        write(DECinfo%output,*)'Model not found: ', myword
@@ -2275,6 +2295,7 @@ contains
        write(DECinfo%output,*)'.RIMP2'
        write(DECinfo%output,*)'.LS-THC-RIMP2'       
        write(DECinfo%output,*)'.MP3'       
+       write(DECinfo%output,*)'.RIMP3'       
        call lsquit('Requested model not found!',-1)
     end SELECT
 

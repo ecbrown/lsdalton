@@ -4472,6 +4472,9 @@ end function max_batch_dimension
     case(MODEL_MP3)
        call print_energy('Total MP3 energy', Etotal,lupri)
 
+    case(MODEL_RIMP3)
+       call print_energy('Total RIMP3 energy', Etotal,lupri)
+
     case(MODEL_CC2)
        call print_energy('Total CC2 energy', Etotal,lupri)
 
