@@ -83,9 +83,11 @@ if(ENABLE_OPENRSP)
     set(ENABLE_QCMATRIX ON)
 endif()
 
-# For the Chemshell interface we activate the lslib library bundle generation
 if(ENABLE_CHEMSHELL)
-    set(ENABLE_LSLIB ON)
+    set(ENABLE_LSLIB ON)      # For the Chemshell we activate the lslib library bundle generation
+    set(ENABLE_PELIB OFF)     #Chemshell does not use pelib
+    set(ENABLE_PCMSOLVER OFF) #Chemshell does not use pcm
+    set(ENABLE_DEC OFF)       #Chemshell does not use dec
 endif()
 
 set(EXTERNAL_LIBS)
