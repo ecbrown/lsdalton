@@ -517,23 +517,14 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
    call mem_dealloc(t2_1)
    call mem_dealloc(r2_1)
 
-   ! combine with singles
-   do j=1,no
-      do b=1,nv
-         do i=1,no
-            do a=1,nv
-               div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
-               r2_2(a,i,b,j) = r2_2(a,i,b,j)/div + rccs(a,i)*t1_2(b,j)
-            end do
-         end do
-      end do
-   end do
-
    ! get (2C -E)
    call mem_alloc(temp,nv*no*nv*no)
    call dcopy(nv*no*nv*no,r2_2,1,temp,1)
    call array_reorder_4d(-1.0_realk,temp,nv,no,nv,no,[1,4,3,2],2.0_realk,r2_2)
    call mem_dealloc(temp)
+
+   call print_norm(gbar_vovo%val,int(no*nv*no*nv,kind=8),"gmod ovov from full")
+   call print_norm(r2_2,int(no*nv*no*nv,kind=8),"X2 from full")
 
 
 
@@ -605,7 +596,11 @@ subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc
       do b=1,nv
          do i=1,no
             do a=1,nv
-               exc = exc + r2_2(a,i,b,j) * gbar_vovo%val(a,i,b,j)
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
+               exc = exc + r2_2(a,i,b,j) * gbar_vovo%val(a,i,b,j) / div
+
+               div =  2.0_realk*rccs(a,i)*t1_2(b,j) - rccs(a,j)*t1_2(b,i)
+               exc = exc + gbar_vovo%val(a,i,b,j) * div
             end do
          end do
       end do
@@ -993,41 +988,72 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
                
                div = 1.0_realk !eocc(i) - evir(a) + eocc(j) - evir(b) + omega
 
-               ! get occupied term
-               do k=1,no
-                  do l=1,no
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,k,b,l)*gooo_baro%val(k,i,l,j)/div
-                     !print *, "hacking r2_2 1", r2_2
-                  end do
+               !! get occupied term
+               !do k=1,no
+               !   do l=1,no
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,k,b,l)*gooo_baro%val(k,i,l,j)/div
+               !      !print *, "hacking r2_2 1", r2_2
+               !   end do
+                 
+               !   ! get occupied fock matrix term
+               !   r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,i,b,k)*Fbocc(k,j)/div
+               !      !print *, "hacking r2_2 2", r2_2
+               !end do
+                 
+               !! virtual term
+               !do c=1,nv
+               !   do d=1,nv
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(c,i,d,j)*gbarv_vvv%val(a,c,b,d)/div
+               !      !print *, "hacking r2_2 3", r2_2
+               !   end do
+                 
+               !   ! get virtual fock matrix term
+               !   r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,j)*Fbvir(b,c)/div
+               !      !print *, "hacking r2_2 4", r2_2
+               !end do
+                 
+               !! occ-virt term
+               !do k=1,no
+               !   do c=1,nv
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,k,c,j)*goo_barv_v%val(k,i,b,c)/div
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(b,k,c,j)*gbarv_oov%val(a,i,k,c)/div 
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,k,c,i)*govv_baro%val(k,c,b,j)/div
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,k,c,j)*go_baro_vv%val(k,i,b,c)/div
+               !      !print *, "hacking r2_2 5", r2_2
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*govv_baro%val(k,c,b,j) - go_baro_vv%val(k,j,b,c) )/div
+               !      r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*gbarv_oov%val(b,j,k,c) - goo_barv_v%val(k,j,b,c) )/div
+               !      !print *, "hacking r2_2 6", r2_2
+               !   end do
+               !end do
 
-                  ! get occupied fock matrix term
-                  r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,i,b,k)*Fbocc(k,j)/div
-                     !print *, "hacking r2_2 2", r2_2
-               end do
 
-               ! virtual term
                do c=1,nv
                   do d=1,nv
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(c,i,d,j)*gbarv_vvv%val(a,c,b,d)/div
-                     !print *, "hacking r2_2 3", r2_2
+                     r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(c,i,d,j)*gbarv_vvv%val(b,d,a,c)/div
                   end do
 
                   ! get virtual fock matrix term
                   r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,j)*Fbvir(b,c)/div
-                     !print *, "hacking r2_2 4", r2_2
+               end do
+               do k=1,no
+                  do l=1,no
+                     r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,k,b,l)*gooo_baro%val(k,i,l,j)/div
+                  end do
+
+                  ! get occupied fock matrix term
+                  r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,i,b,k)*Fbocc(k,j)/div
                end do
 
-               ! occ-virt term
                do k=1,no
                   do c=1,nv
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,k,c,j)*goo_barv_v%val(k,i,b,c)/div
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(b,k,c,j)*gbarv_oov%val(a,i,k,c)/div 
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,k,c,i)*govv_baro%val(k,c,b,j)/div
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,k,c,j)*go_baro_vv%val(k,i,b,c)/div
-                     !print *, "hacking r2_2 5", r2_2
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*govv_baro%val(k,c,b,j) - go_baro_vv%val(k,j,b,c) )/div
-                     r2_2(a,i,b,j) = r2_2(a,i,b,j) + t2_1(a,i,c,k)*(2.0_realk*gbarv_oov%val(b,j,k,c) - goo_barv_v%val(k,j,b,c) )/div
-                     !print *, "hacking r2_2 6", r2_2
+                     r2_2(a,i,b,j) = r2_2(a,i,b,j) + (2.0_realk * t2_1(a,i,c,k) - t2_1(a,k,c,i) ) * &
+                        & (gbarv_oov%val(b,j,k,c) + govv_baro%val(k,c,b,j) )
+                  end do
+               end do
+               do k=1,no
+                  do d=1,nv
+                     r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,i,d,k) * ( go_baro_vv%val(k,j,b,d) + goo_barv_v%val(k,j,b,d) )
+                     r2_2(a,i,b,j) = r2_2(a,i,b,j) - t2_1(a,k,d,j) * ( go_baro_vv%val(k,i,b,d) + goo_barv_v%val(k,i,b,d) ) 
                   end do
                end do
 

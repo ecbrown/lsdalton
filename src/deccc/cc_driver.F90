@@ -394,7 +394,6 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          if (DECinfo%ccresp%CPSD3) then
             call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
                & bopt1=x1f,t1=t1f,frag=frag,mol=mol,lofex_data=lofex_data)
-            call tensor_free(t1f)
          else
             call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
                & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
@@ -411,10 +410,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          if (DECinfo%ccresp%CPSD3) then
             call mem_alloc(cpsd3_exc,nexc)
             do i=1,nexc
-               cpsd3_exc(i) = cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),co,cv,fock,lsit)
+               cpsd3_exc(i) = cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),t1f,co,cv,fock,lsit)
             end do
             call print_cc_excit(solver_ccmodel,nexc,cpsd3_exc,string='CPSD3   ')
             call mem_dealloc(cpsd3_exc)
+            call tensor_free(t1f)
          end if
 
          ! for trans. moments calculation we need to keep the optimized vectors
