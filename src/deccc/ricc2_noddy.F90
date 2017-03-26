@@ -905,6 +905,7 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
    ! get first contribution similar to second-order amplitudes
    call get_2nd_order_doubles_amp(nb,no,nv,r2_1,r2_2,co,cv,eocc,evir,.false.,lsit,omega)
 
+      call print_norm(r2_2,int(no*nv*no*nv,kind=8),"X2 1 exc from full")
    ! TRANSFORMATION MATRICES
 
    ! standard
@@ -1070,6 +1071,7 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
          end do
       end do
    end do
+      call print_norm(r2_2,int(no*nv*no*nv,kind=8),"X2 2 exc from full")
 
    ! symmetrize
    if (symm) then
