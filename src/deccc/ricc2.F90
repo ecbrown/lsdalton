@@ -916,6 +916,10 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    integer :: bdim, bd, bsta, ibat, nbat
    integer(tensor_standard_int) :: type1
    logical :: bg, local
+   !> Timings
+   real(realk) :: dtw, ttot
+
+   call time_start_phase(PHASE_WORK,twall=ttot)
 
 
    ! Background buffering and local argument
@@ -1097,6 +1101,9 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    call tensor_free(Uo)
    call tensor_free(Uv)
 
+   call time_start_phase(PHASE_WORK,ttot=ttot)
+   write(DECinfo%output,'(/,x,a,f10.2,a)')   "CPSD2: total wall time : ",ttot/60.0_realk," min."
+
 end function cpsd2_excitation_energy
 
 
@@ -1145,7 +1152,10 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    integer :: bV_dim, bO_dim, bd, bsta, ibat, nbat
    integer(tensor_standard_int) :: type1
    logical :: bg, local
+   !> Timings
+   real(realk) :: dtw, ttot
 
+   call time_start_phase(PHASE_WORK,twall=ttot)
 
    ! Background buffering and local argument
    bg = mem_is_background_buf_init()
@@ -1222,6 +1232,9 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    call mem_alloc(ybo,nb,no,"CPSD3 ybo")
    call get_b1_transformation_matrices_right(nb,no,nv,b1%p%p,Co%p%p,Cv%p%p,xbv,ybo)
 
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(/,x,a,f10.2,a)') "CPSD3: initialization   : ",dtw/60.0_realk," min."
+
 
    ! Get three center integrals in MO basis 
    ! --------------------------------------
@@ -1238,6 +1251,8 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    call mem_alloc(bfvv,nv,nv,'CPSD3 bfvv')
    call get_cpsd3_transformed_fock(nb,no,nv,bfov,bfoo,bfvv,b1%p%p,co%p%p,cv%p%p,lsit)
 
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "CPSD3: integrals + fock : ",dtw/60.0_realk," min."
 
    ! get optimal dimensions of batches
    ! ---------------------------------
@@ -1251,6 +1266,8 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    ! calculate Virtual integrals and put on disk
    ! -------------------------------------------
    call store_Bvv_integrals(nb,nv,bV_dim,lsit,cv%p%p,xbv=xbv)
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "CPSD3: Bvv int to disk : ",dtw/60.0_realk," min."
 
    call mem_alloc(w1, w1size, 'CPSD3 w1')
    call mem_alloc(w2, w2size, 'CPSD3 w2')
@@ -1319,6 +1336,8 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    call mem_dealloc(Bbar1_ov)
    call mem_dealloc(Bbar2_ov)
 
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "CPSD3: main loop 1     : ",dtw/60.0_realk," min."
 
    ! get bar integrals
    ! -----------------
@@ -1328,6 +1347,8 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    call mem_dealloc(ybo)
    call mem_alloc(Bbar1_vvD, nx*nv*bV_dim, 'CPSD3 Bbar1_vvD')
 
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "CPSD3: bar integrals   : ",dtw/60.0_realk," min."
 
    ! get excitation X2
    ! -----------------
@@ -1408,6 +1429,9 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
     
    end do BatchA2
 
+   call time_start_phase(PHASE_WORK,dt=dtw)
+   write(output,'(x,a,f10.2,a)') "CPSD3: main loop 2     : ",dtw/60.0_realk," min."
+
    ! transform back singles vectors
    call ccsolver_trafo_basis(Uo,Uv,b1,.false.)
    call ccsolver_trafo_basis(Uo,Uv,t1_2,.false.)
@@ -1439,6 +1463,9 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    call tensor_free(Cv)
    call tensor_free(Uo)
    call tensor_free(Uv)
+
+   call time_start_phase(PHASE_WORK,ttot=ttot)
+   write(output,'(x,a,f10.2,a)') "CPSD3: total wall time : ",ttot/60.0_realk," min."
 
 end function cpsd3_excitation_energy
 

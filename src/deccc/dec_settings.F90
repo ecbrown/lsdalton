@@ -991,17 +991,7 @@ contains
 
         if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
 
-        if(word(1:2) .eq. '**') then
-           readword=.false.
-           exit
-        endif
-
         if(word(1:1) == '*') then
-           backspace(input)
-           exit
-        end if
-
-        if(word(1:13) == '*END OF INPUT') then
            backspace(input)
            exit
         end if
@@ -1126,12 +1116,7 @@ contains
 
         if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
 
-        if(word(1:2) .eq. '**') then
-           readword=.false.
-           exit
-        endif
-
-        if(word(1:13) == '*END OF INPUT') then
+        if(word(1:1) == '*') then
            backspace(input)
            exit
         end if
