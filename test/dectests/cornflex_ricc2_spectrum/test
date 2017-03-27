@@ -19,6 +19,6 @@ f.add(from_string = 'CorNFLEx excitation energies',
 
 f.add(string = 'Allocated memory (TOTAL)')
 
-test.run(['cornflex_ricc2.dal'], ['h2o_he_chain.mol'], {'out': f})
+test.run(['cornflex_ricc2_spectrum.dal'], ['h2.mol'], {'out': f})
 
 sys.exit(test.return_code)
