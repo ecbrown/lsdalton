@@ -107,9 +107,10 @@ endif()
 
 if(CMAKE_Fortran_COMPILER_ID MATCHES PGI)
     add_definitions(-DVAR_PGI)
-    set(CMAKE_Fortran_FLAGS         "-DVAR_PGF90")
+    set(CMAKE_Fortran_FLAGS "-DVAR_PGF90")
     if(NOT ${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
-       set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -mcmodel=medium")
+        # radovan: Patrick Ettenhuber reported that -mcmodel flag is not available on Mac PGI
+        set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -mcmodel=medium")
     endif()
     set(CMAKE_Fortran_FLAGS_DEBUG   "-g -O0 -Mframe")
 # I would like to add -fast but this makes certain dec tests fails
@@ -175,6 +176,10 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES Cray)
     endif()
 endif()
 
+if(DEFINED EXTRA_Fortran_FLAGS)
+    set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} ${EXTRA_Fortran_FLAGS}")
+endif()
+ 
 if(DEFINED EXTRA_Fortran_FLAGS)
     set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} ${EXTRA_Fortran_FLAGS}")
 endif()

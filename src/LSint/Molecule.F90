@@ -219,15 +219,25 @@ TYPE(MOLECULEINFO),intent(IN) :: MOLECULE
 real(realk),intent(IN)        :: Moleculecharge
 integer,intent(OUT)           :: Nelectrons
 !
-integer :: I,NCHARGE
+integer     :: I
+real(realk) :: charge
+real(realk),parameter :: threshold = 1E-6_realk
 
-NCHARGE = 0
+charge = 0E0_realk
 DO I = 1,MOLECULE%NATOMS
    IF(MOLECULE%ATOM(I)%phantom)CYCLE !no electrons on this  
-   NCHARGE = INT(MOLECULE%ATOM(I)%CHARGE)+NCHARGE
+   charge = charge + MOLECULE%ATOM(I)%CHARGE
 ENDDO
 
-NELECTRONS = NCHARGE - INT(Moleculecharge)
+nelectrons = nint(charge - Moleculecharge)
+
+IF (abs(nelectrons - charge+Moleculecharge).GT.threshold) THEN
+  write(*,*) 'Error in DETERMINE_NELECTRONS: non-integer molecular charge'
+  write(*,*) 'charge         = ',charge
+  write(*,*) 'Moleculecharge = ',Moleculecharge
+  write(*,*) 'nelectrons     = ',nelectrons
+  CALL LSQUIT('Error in DETERMINE_NELECTRONS: non-integer molecular charge',-1)
+ENDIF
 
 END SUBROUTINE DETERMINE_NELECTRONS
 
