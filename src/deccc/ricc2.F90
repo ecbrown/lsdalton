@@ -1388,7 +1388,7 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    ! get bar integrals
    ! -----------------
    call get_b1_ricc2_integrals_right(nx_full,nb,no,nv,Bbar1_vo,xbv,co%p%p,Bbar2_vo, &
-      & cv%p%p,ybo,lsit,nx,Boo=Bbar1_oo,co=co%p%p)
+      & cv%p%p,ybo,lsit,nx,Boo=Bbar1_oo,co=co%p%p,rev=.true.)
    call mem_dealloc(xbv)
    call mem_dealloc(ybo)
    call mem_alloc(Bbar1_vvD, nx*nv*bV_dim, 'CPSD3 Bbar1_vvD')
@@ -1708,8 +1708,7 @@ subroutine get_numerator_cpsd3_doubles(no,nv,nb,nx,bV_dim,bO_dim,iA_bat,bA_dim,b
 
          ! w2[D,k,b,j] <= w1[b,D,j,k]   (reordering)
          call array_reorder_4d(1.0_realk,w1,nv,bD_dim,no,no,[2,4,1,3],0.0_realk,w2)
-         ! DBG 
-         w2 = 0.0_realk
+         ! DBG          w2 = 0.0_realk
       else
          ! w1[b,D,k,j] <= sum_P BvvD[P;b,D]^T Boo[P;k,j]      | (b,D|k,j)
          call dgemm('t','n',nv*bD_dim,no*no,nx,1.0_realk,BvvD,nx,Boo,nx,0.0_realk,w1,bD_dim*nv)
@@ -1789,8 +1788,7 @@ subroutine get_numerator_cpsd3_doubles(no,nv,nb,nx,bV_dim,bO_dim,iA_bat,bA_dim,b
       if (job==3) then
          ! w3[i,k,j,L] <= sum_P Boo[P;i,k]^T Bbar1_oo[P;j,L]      | (i,k|~j,L)
          call dgemm('t','n',no*no,no*bL_dim,nx,1.0_realk,Boo,nx,Bbar1_oo(1,1,bL_sta),nx,0.0_realk,w3,no*no)
-         ! DBG          
-         w3 = 0.0_realk
+         ! DBG           w3 = 0.0_realk
       else
          ! w3[i,k,j,L] <= sum_P Boo[P;i,k]^T Boo[P;j,L]      | (i,k|j,L)
          call dgemm('t','n',no*no,no*bL_dim,nx,1.0_realk,Boo,nx,Boo(1,1,bL_sta),nx,0.0_realk,w3,no*no)
@@ -1833,8 +1831,8 @@ subroutine get_numerator_cpsd3_doubles(no,nv,nb,nx,bV_dim,bO_dim,iA_bat,bA_dim,b
       ! X2[A,i,b,j] += - sum_k t2_1[A,i,b,k] bfoo[k,j]
       call dgemm('n','n',bA_dim*no*nv,no,no,-1.0_realk,t2_1,bA_dim*no*nv,bfoo,no,1.0_realk,X2,bA_dim*no*nv)
 
-      call ls_output(bfoo,1,no,1,no,no,no,1,DECinfo%output)
-      call ls_output(bfvv,1,nv,1,nv,nv,nv,1,DECinfo%output)
+      !call ls_output(bfoo,1,no,1,no,no,no,1,DECinfo%output)
+      !call ls_output(bfvv,1,nv,1,nv,nv,nv,1,DECinfo%output)
    end if
 
 
@@ -5209,11 +5207,11 @@ subroutine get_riCISDp_integrals(nx,nb,no,nv,noRED,nvRED,CoCAN,CvCAN,LoCAN,LvCAN
 !
 ! Bbar1[P;a,i] = xbv[alpha,a]^T C^P_alpha,beta yo[beta,i]
 ! Bbar2[P;a,i] = xv[alpha,a]^T  C^P_alpha,beta ybo[beta,i]
-! Boo[P;i,j]   = co[alpha,i]^T  C^P_alpha,beta ybo[beta,i]
+! Boo[P;i,j]   = co[alpha,i]^T  C^P_alpha,beta ybo[beta,j]
 ! C^P_alpha,beta = VPQ^{-1/2} (Q|alpha,beta)
 !
 ! All integrals are allocated during this routine and needs to be deallocated outside.
-subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,nx_naf,Boo,co)
+subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,lsit,nx_naf,Boo,co,rev)
 
    implicit none
 
@@ -5231,6 +5229,8 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
    real(realk), pointer, intent(inout), optional :: Boo(:,:,:)
    !> transformation matrix
    real(realk), intent(inout), optional :: co(nb,no)
+   !> ordering of Boo on output
+   logical, intent(in), optional :: rev
 
    real(realk), pointer :: VPQ(:), w1(:), w2(:), w3(:)
    real(realk), pointer :: xtrans(:), Bop(:,:,:), temp(:,:,:)
@@ -5242,7 +5242,7 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
    integer :: iCenter, real_max_dim, nbat, oper, output, bsta, bend, ibat, pos, bdim, i, nm
    character :: intspec(5)
    type(DECscreenItem) :: screen_rhs
-   logical :: do_screen_batch, fullRHS, do_boo, failed
+   logical :: do_screen_batch, fullRHS, do_boo, failed, reverse
 
 
    ! Set 3-center integrals specifications
@@ -5258,6 +5258,11 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
    ! should we calculate Boo integral?
    do_boo = .false.
    if (present(Boo)) do_boo = .true.
+   ! Order of Boo integrals on output:
+   ! if reverse: hole-particle 
+   ! else: particle-hole (standard)
+   reverse = .false. 
+   if (present(rev)) reverse = rev
 
    ! Calculate (P|Q)^(-1/2)
    ! ----------------------
@@ -5346,7 +5351,7 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
       call array_reorder_3d(1.0_realk,w1,nx_naf,bdim,no,[1,3,2],0.0_realk,w2)
       
       if (do_boo) then
-         ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,~p]
+         ! Bop[P,~i,~p] <= w2[P,~i,beta] xtrans[beta,p]
          call dgemm('n','n',nx_naf*no,nm,bdim,1.0_realk,w2,nx_naf*no,xtrans,bdim,1.0_realk,Bop,nx_naf*no)
       else
          ! w1[P,~i,a] <= w2[P,~i,beta] xv[beta,a]
@@ -5388,10 +5393,17 @@ subroutine get_b1_ricc2_integrals_right(nx,nb,no,nv,Bbar1,xbv,yo,Bbar2,xv,ybo,ls
       call mem_dealloc(xtrans)
       ! Bop is in the "wrong" order based on T1-transformation 
       ! i.e. hole and particle indices are reversed.
-      call mem_alloc(Boo,nx_naf,no,no,"RICC2 int Boo")
-      temp => Bop(:,:,1:no)
-      call array_reorder_3d(1.0_realk,temp,nx_naf,no,no,[1,3,2],0.0_realk,Boo)
-      nullify(temp)
+      if (reverse) then
+         ! bar on first index
+         call mem_alloc(Boo,nx_naf,no,no,"RICC2 int Boo")
+         call dcopy(nx*no*no,Bop,1,Boo,1)
+      else
+         ! bar on second index (standard ordering)
+         call mem_alloc(Boo,nx_naf,no,no,"RICC2 int Boo")
+         temp => Bop(:,:,1:no)
+         call array_reorder_3d(1.0_realk,temp,nx_naf,no,no,[1,3,2],0.0_realk,Boo)
+         nullify(temp)
+      end if
 
       ! Bvo however should be in the "correct" order on output (always)
       temp => Bop(:,:,no+1:nv)

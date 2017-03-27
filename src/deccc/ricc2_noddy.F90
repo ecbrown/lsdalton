@@ -1071,6 +1071,10 @@ subroutine get_2nd_order_doubles_exc(nb,no,nv,omega,rccs,t2_1,r2_1,r2_2,co,cv,eo
          end do
       end do
    end do
+      call print_norm(Fbocc,int(no*no,kind=8),"bfoo from full")
+      !call ls_output(Fbocc,1,no,1,no,no,no,1,DECinfo%output)
+      call print_norm(Fbvir,int(nv*nv,kind=8),"bfvv from full")
+      !call ls_output(Fbvir,1,nv,1,nv,nv,nv,1,DECinfo%output)
       call print_norm(r2_2,int(no*nv*no*nv,kind=8),"X2 2 exc from full")
 
    ! symmetrize
