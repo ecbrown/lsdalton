@@ -29,7 +29,6 @@ module cc_response_solver_module
    use array2_simple_operations
    use cc_tools_module
    use crop_tools_module
-   use ricc2_noddy_module
    use lofex_tools
 
    public :: cc_response_solver_wrapper, cc_response_solver, print_cc_excit

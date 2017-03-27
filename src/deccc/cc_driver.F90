@@ -274,8 +274,6 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    type(tensor) :: mp2_amp
    logical :: fj, bg, dolosp
    integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc
-   real(realk), pointer :: cpsd2_exc(:)
-   real(realk), pointer :: cpsd3_exc(:)
    real(realk) :: sc
 
    bg = mem_is_background_buf_init()
@@ -394,26 +392,9 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call cc_response_solver_wrapper(solver_ccmodel,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
             & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
 
-         ! Second order correction to CCS excitation energies
+         ! Second (and third) order corrections to CCS excitation energies
          if (DECinfo%ccresp%CPSD2) then
-            call mem_alloc(cpsd2_exc,nexc)
-            do i=1,nexc
-               cpsd2_exc(i) = exc(i) + cpsd2_excitation_energy(no,nv,nb,exc(i),x1f(i),co,cv,fock,lsit)
-            end do
-            call print_cc_excit(solver_ccmodel,nexc,cpsd2_exc,string='CIS(D)  ')
-
-            ! Third order correction to CCS excitation energies
-            if (DECinfo%ccresp%CPSD3) then
-               call mem_alloc(cpsd3_exc,nexc)
-               do i=1,nexc
-                  cpsd3_exc(i) = cpsd2_exc(i) + cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),t1f,co,cv,fock,lsit)
-               end do
-               call print_cc_excit(solver_ccmodel,nexc,cpsd3_exc,string='CPSD3   ')
-               call mem_dealloc(cpsd3_exc)
-               call tensor_free(t1f)
-            end if
-
-            call mem_dealloc(cpsd2_exc)
+            call get_cpsd_corrections(no,nv,nb,nexc,exc,x1f,t1f,co,cv,fock,lsit)
          end if
 
          ! for trans. moments calculation we need to keep the optimized vectors
@@ -586,6 +567,58 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    if (dolosp) DECinfo%ccresp%spectrum = .true.
 
 end subroutine ccsolver_job
+
+
+subroutine get_cpsd_corrections(no,nv,nb,nexc,exc,x1f,t1f,co,cv,fock,lsit)
+   implicit none
+   integer, intent(in) :: no, nv, nb, nexc
+   real(realk), intent(in) :: exc(nexc)
+   type(tensor), intent(inout) :: x1f(nexc)
+   type(tensor), intent(inout) :: t1f
+   real(realk), intent(in) :: co(nb,no), cv(nb,nv), fock(nb,nb)
+   type(lsitem), intent(inout) :: lsit
+
+   real(realk), pointer :: cpsd2_exc(:)
+   real(realk), pointer :: cpsd3_exc(:)
+   integer :: i, output
+
+   output = DECinfo%output
+   write(output,*) ""
+   write(6,*) ""
+
+   call mem_alloc(cpsd2_exc,nexc)
+   do i=1,nexc
+      cpsd2_exc(i) = cpsd2_excitation_energy(no,nv,nb,exc(i),x1f(i),co,cv,fock,lsit)
+
+      ! print CPSD2 energy
+      write(output,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',i,' = ', cpsd2_exc(i)*hartree_to_eV,' eV'
+      write(6,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',i,' = ', cpsd2_exc(i)*hartree_to_eV,' eV'
+
+      ! get total energy
+      cpsd2_exc(i) = cpsd2_exc(i) + exc(i)
+   end do
+   call print_cc_excit(MODEL_CCS,nexc,cpsd2_exc,string='CIS(D)  ')
+
+   ! Third order correction to CCS excitation energies
+   if (DECinfo%ccresp%CPSD3) then
+      call mem_alloc(cpsd3_exc,nexc)
+      do i=1,nexc
+         cpsd3_exc(i) = cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),t1f,co,cv,fock,lsit)
+
+         ! print CPSD3 energy
+         write(output,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',i,' = ', cpsd3_exc(i)*hartree_to_eV,' eV'
+         write(6,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',i,' = ', cpsd3_exc(i)*hartree_to_eV,' eV'
+
+         ! get total energy
+         cpsd3_exc(i) = cpsd3_exc(i) + cpsd2_exc(i)
+      end do
+      call print_cc_excit(MODEL_CCS,nexc,cpsd3_exc,string='CPSD3   ')
+      call mem_dealloc(cpsd3_exc)
+      call tensor_free(t1f)
+   end if
+   call mem_dealloc(cpsd2_exc)
+
+end subroutine get_cpsd_corrections
 
 
 !> \brief get CC ground state energy
@@ -2550,8 +2583,8 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
 
             call mem_alloc(RHS,1)
             call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_CPSD3')
-            ! Get RHS for second order singles in CPSD3 model
-            call get_RHS_cpsd3_singles_amplitudes(no,nv,nb,fock,RHS(1),Co,Cv,mylsitem)
+            ! Get RHS for second order singles in CPSD3 model (use modified RICC2 code)
+            call get_RHS_ricc2_gs_multipliers(no,nv,nb,fock,RHS(1),Co,Cv,mylsitem)
 
          else
             call lsquit("get_RHS_for_model_and_job: inconsistent input for CCS model",DECInfo%output)
@@ -2679,7 +2712,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
          ! get right hand side for ground state ricc2 multipliers
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_ricc2_mult')
-         call get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS(1),Co,Cv,mylsitem)
+         call get_RHS_ricc2_gs_multipliers(no,nv,nb,fock,RHS(1),Co,Cv,mylsitem,t1=t1)
 
       case default
          call lsquit("ERROR(get_RHS_for_model_and_job): model not supported in&

@@ -366,7 +366,7 @@ contains
        ! Read CC response keywords
        ! -------------------------
        case('*CCRESPONSE')
-          call read_cc_response_input(word,input,readword)
+          call read_cc_response_input(word,input,readword,doRI)
 
        ! Read LoFEx keywords
        ! -------------------
@@ -969,7 +969,7 @@ contains
   !> \brief: Read *CCRESPONSE part of LSDALTON.INP file and set type accordingly
   !> \author: Pablo Baudin
   !> \date: Jan. 2016
-  subroutine read_cc_response_input(word,input,readword)
+  subroutine read_cc_response_input(word,input,readword,doRI)
 
      implicit none
      !> Word read from input
@@ -978,6 +978,8 @@ contains
      integer, intent(in) :: input
      !> Logical for keeping track of when to read
      logical, intent(inout) :: readword
+     !> Logical for requirments of RI basis sets
+     logical, intent(inout) :: doRI
 
      do ! loop over input keywords
 
@@ -1066,13 +1068,16 @@ contains
 
         case('.CIS(D)')
            DECinfo%ccresp%CPSD2 = .true. 
+           doRI = .true.
 
         case('.CPSD2')
            DECinfo%ccresp%CPSD2 = .true. 
+           doRI = .true.
 
         case('.CPSD3')
            DECinfo%ccresp%CPSD2 = .true. 
            DECinfo%ccresp%CPSD3 = .true. 
+           doRI = .true.
 
         case('.NO_CCS_START_GUESS')
            DECinfo%ccresp%ccs_start_guess = .false.
@@ -1475,10 +1480,10 @@ contains
        end if
 
        if (DECinfo%ccresp%CPSD2 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
-          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CIS(D)/CPSD2 correction requires the CCS model under **CC or **DEC'
+          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CIS(D)/CPSD2 correction requires the RICCS model under **CC or **DEC'
        end if
        if (DECinfo%ccresp%CPSD3 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
-          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CPSD3 correction requires the CCS model under **CC or **DEC'
+          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CPSD3 correction requires the RICCS model under **CC or **DEC'
        end if
 
        ! no CCS start guess for CCS and P_EOM_MBPT2 model

@@ -53,10 +53,6 @@ module ricc2_module
    use lofex_tools
    use fullrimp2
 
-   !temp!!!!
-   use ricc2_noddy_module
-   !temp!!!!
-
    private
 
    public :: get_ccs_transfo
@@ -75,7 +71,6 @@ module ricc2_module
    public :: get_ricc2_nafs
    public :: cpsd2_excitation_energy
    public :: cpsd3_excitation_energy
-   public :: get_RHS_cpsd3_singles_amplitudes
    public :: full_canonical_rimp3
 
    public :: hack_calc_diplen, hack_calc_dens
@@ -1081,14 +1076,6 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
 
    end do BatchI
 
-   ! print MP2 and CPSD2 energies
-   !write(output,'(/,X,a,g20.10,a)') 'CPSD2: correlation energy (RIMP2) = ', mp2_ener,' a.u.'
-   write(DECinfo%output,'(/,X,a,g20.10,a)')   'CPSD2: excitation energy (CPSD2)  = ', cpsd2_exc,' a.u.'
-   write(DECinfo%output,'(X,a,g20.10,a)')   'CPSD2: excitation energy (CPSD2)  = ', cpsd2_exc*hartree_to_eV,' eV'
-   !write(6,'(/,X,a,g20.10,a)') 'CPSD2: correlation energy (RIMP2) = ', mp2_ener,' a.u.'
-   write(6,'(/,X,a,g20.10,a)')   'CPSD2: excitation energy (CPSD2)  = ', cpsd2_exc,' a.u.'
-   write(6,'(X,a,g20.10,a)')   'CPSD2: excitation energy (CPSD2)  = ', cpsd2_exc*hartree_to_eV,' eV'
-
 
    ! deallocate transformed integrals
    ! --------------------------------
@@ -1254,7 +1241,7 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
 
    ! get optimal dimensions of batches
    ! ---------------------------------
-   call get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,bO_dim,bV_dim,1)
+   call get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,bO_dim,bV_dim,2)
 
    nbat=(nv-1)/bV_dim + 1 ! number of batches
    bd = bV_dim ! batch dimension
@@ -1413,14 +1400,6 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    call ccsolver_trafo_basis(Uo,Uv,b1,.false.)
    call ccsolver_trafo_basis(Uo,Uv,t1_2,.false.)
 
-   ! print MP3 and CPSD3 energies
-   write(output,'(/,X,a,g20.10,a)') 'CPSD3: correlation energy (RIMP3) = ', mp3_ener,' a.u.'
-   write(output,'(X,a,g20.10,a)')   'CPSD3: excitation energy (CPSD3)  = ', cpsd3_exc,' a.u.'
-   write(output,'(X,a,g20.10,a)')   'CPSD3: excitation energy (CPSD3)  = ', cpsd3_exc*hartree_to_eV,' eV'
-   write(6,'(/,X,a,g20.10,a)') 'CPSD3: correlation energy (RIMP3) = ', mp3_ener,' a.u.'
-   write(6,'(X,a,g20.10,a)')   'CPSD3: excitation energy (CPSD3)  = ', cpsd3_exc,' a.u.'
-   write(6,'(X,a,g20.10,a)')   'CPSD3: excitation energy (CPSD3)  = ', cpsd3_exc*hartree_to_eV,' eV'
-
 
    ! free everything
    ! ---------------
@@ -1510,87 +1489,6 @@ subroutine get_cpsd3_transformed_fock(nb,no,nv,bfov,bfoo,bfvv,b1,co,cv,lsit)
    call mem_dealloc(w2)
 
 end subroutine get_cpsd3_transformed_fock
-
-
-!> \brief:  Get right hand side for CPSD3 ground state second order singles amplitudes 
-!
-! RHS = \sum_bck t2[b,i,c,k] (kc|ab) - \sum_jck t2[a,j,c,k] (kc|ji)
-! 
-! where t2 is a symmetrized (2C - E) MP2 amplitude
-!
-!> \author: Pablo Baudin
-!> \date:   Mar. 2017
-subroutine get_RHS_cpsd3_singles_amplitudes(no,nv,nb,fock,RHS,Co_l,Cv_l,lsit)
-   
-   implicit none
-
-   integer, intent(in) :: no, nv, nb
-   type(tensor), intent(in)    :: fock
-   type(tensor), intent(inout) :: RHS
-   type(tensor), intent(in) :: Co_l, Cv_l
-   type(lsitem), intent(inout) :: lsit
-
-   !> Local variables
-   !  ---------------
-   type(tensor) :: Uo, Uv, Co, Cv
-   type(tensor) :: foo, fov, fvo, fvv
-   !real(realk), pointer :: Boo(:,:,:), Bvo(:,:,:), Bov(:,:,:)
-   real(realk), pointer :: eocc(:), evir(:)
-   !real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
-   integer :: ii,aa, nx, nx_naf
-   integer(tensor_standard_int) :: type1
-   logical :: bg, local
-
-
-   ! Background buffering and local argument
-   bg = mem_is_background_buf_init()
-   local = set_default_local_argument()
-   nx = lsit%input%molecule%nbastAUX
-
-   ! Move to pseudo-canonical basis and get orbital energies
-   ! -------------------------------------------------------
-   type1=tensor_get_type(RHS)
-   call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='cpsd3_rhs_Uo' )
-   call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='cpsd3_rhs_Uv' )
-   ! create transformation matrices and get the basis
-   call tensor_minit(Co, [nb,no], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_Co' )
-   call tensor_minit(Cv, [nb,nv], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_Cv' )
-   ! get the fock matrix blocks
-   call tensor_minit(foo, [no,no], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_foo' )
-   call tensor_minit(fvv, [nv,nv], local=local, Ttype=type1, bg=bg, label='cpsd3_rhs_fvv' )
-   call tensor_minit(fvo, [nv,no], local=local, Ttype=type1, label='cpsd3_rhs_fvo' )
-   call tensor_minit(fov, [no,nv], local=local, Ttype=type1, label='cpsd3_rhs_fov' )
-
-   call ccsolver_get_basis(local,.false.,fock,Co_l,Cv_l,Uo,Uv,Co,Cv,foo,fvv,fov,fvo)
-
-   ! get orbital energies
-   call mem_alloc(eocc,no,'CPSD3 RHS eocc')
-   call mem_alloc(evir,nv,'CPSD3 RHS evir')
-   do ii = 1, no; eocc(ii) = tensor_get_elm(foo,[ii,ii]); enddo
-   do aa = 1, nv; evir(aa) = tensor_get_elm(fvv,[aa,aa]); enddo
-   call tensor_free(foo)
-   call tensor_free(fvv)
-   call tensor_free(fov)
-   call tensor_free(fvo)
-
-   ! call debug routine for now
-   call get_rhs_2nd_order_singles_amp(nb,no,nv,co%p%p,cv%p%p,eocc,evir,lsit,RHS%p%p)
-
-
-   ! convert RHS back to original basis
-   ! ----------------------------------
-   call ccsolver_trafo_basis(Uo,Uv,RHS,.false.)
-
-   ! free everything
-   ! ---------------
-   call mem_dealloc(eocc)
-   call mem_dealloc(evir)
-   call tensor_free(Co)
-   call tensor_free(Cv)
-   call tensor_free(Uo)
-   call tensor_free(Uv)
-
-end subroutine get_RHS_cpsd3_singles_amplitudes
 
 
 !> Purpose: Calculate the numertor of the 2nd-order doubles vectors in CPSD3
@@ -2174,19 +2072,25 @@ end subroutine get_Bvv_integrals
 ! RHS = - eta1^eff = - { 2 F_ia + sum_cdk eta2[ck;di] g[ck;da] - sum_ckl eta2[ck;al] g[ck;il] }
 !
 ! eta2 = 2 { 2 g[ia;jb] - g[ib;ja] } / {e_i - e_a + e_j - e_b}
+!
+! Mar. 2017: Generalized by P. Baudin to calculate RHS for 2nd-order singles in CPSD3
+!
+! RHS = - eta1^eff = - sum_cdk eta2[ck;di] g[ck;da] + sum_ckl eta2[ck;al] g[ck;il] }
+!
+! eta2 = { 2 g[ia;jb] - g[ib;ja] } / {e_i - e_a + e_j - e_b}
 !           
 !> \author: Pablo Baudin
 !> \date:   Mar. 2016
-subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
+subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,fock,RHS,Co_l,Cv_l,lsit,t1)
    
    implicit none
 
    integer, intent(in) :: no, nv, nb
-   type(tensor), intent(inout) :: t1
-   type(tensor), intent(in)    :: fock
+   type(tensor), intent(in) :: fock
    type(tensor), intent(inout) :: RHS
    type(tensor), intent(in) :: Co_l, Cv_l
    type(lsitem), intent(inout) :: lsit
+   type(tensor), intent(inout), optional :: t1
 
    !> Local variables
    !  ---------------
@@ -2197,7 +2101,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
    integer :: ii,aa, nx, nx_full
    integer(tensor_standard_int) :: type1
-   logical :: bg, local
+   logical :: bg, local, RICC2_RHS
 
 
    ! Background buffering and local argument
@@ -2207,7 +2111,7 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! Move to pseudo-canonical basis and get orbital energies
    ! -------------------------------------------------------
-   type1=tensor_get_type(t1)
+   type1=TT_DenseReplicatedTensor
    call tensor_minit(Uo, [no,no], local=local, Ttype=type1, label='gs_mult_Uo' )
    call tensor_minit(Uv, [nv,nv], local=local, Ttype=type1, label='gs_mult_Uv' )
    ! create transformation matrices and get the basis
@@ -2231,29 +2135,36 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call tensor_free(fov)
    call tensor_free(fvo)
 
+   ! t1 present means standard RICC2 RHS is calculated (not CPSD3)
+   RICC2_RHS = present(t1)
 
-   ! get T1-transformed quantities
-   ! -----------------------------
-   call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
-   call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_gs_mult')
-   call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_gs_mult')
-   call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.,.false.)
+   if (RICC2_RHS) then
+      ! get T1-transformed quantities
+      ! -----------------------------
+      call ccsolver_trafo_basis(Uo,Uv,t1,.true.)
+      call tensor_minit(xv,[nb,nv],local=local,Ttype=type1,bg=bg,label='xv_gs_mult')
+      call tensor_minit(yo,[nb,no],local=local,Ttype=type1,bg=bg,label='yo_gs_mult')
+      call get_t1_matrices(lsit,t1,Co,Cv,yo,xv,fock,t1fock,.true.,.false.)
+   end if
 
 
    ! get Boo, Bov and Bvo integrals
    ! ------------------------------
-   call get_ricc2_integrals(nx_full,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx,Boo=Boo,right=.false.)
+   if (RICC2_RHS) then
+      call get_ricc2_integrals(nx_full,nb,no,nv,co%p%p,yo%p%p,cv%p%p,xv%p%p,Bvo,Bov,lsit,nx,Boo=Boo,right=.false.)
 
+      ! Get t1-fock matrix contribution F_ia
+      ! ------------------------------------
+      call mem_alloc(interQ,nx,'ricc2 RHS gs mult interQ')
+      call get_sigmaI_left(nx,nb,no,nv,t1%p%p,interQ,Bov,RHS%p%p)
+      call mem_dealloc(interQ)
 
-   ! Get t1-fock matrix contribution F_ia
-   ! ------------------------------------
-   call mem_alloc(interQ,nx,'ricc2 RHS gs mult interQ')
-   call get_sigmaI_left(nx,nb,no,nv,t1%p%p,interQ,Bov,RHS%p%p)
-   call mem_dealloc(interQ)
-
-   ! scale RHS to get -2*F_ia
-   call tensor_scale(RHS,-2.0_realk)
-
+      ! scale RHS to get - F_ia
+      call tensor_scale(RHS,-1.0_realk)
+   else
+      call tensor_zero(RHS)
+      call get_ricc2_integrals(nx_full,nb,no,nv,co%p%p,co%p%p,cv%p%p,cv%p%p,Bvo,Bov,lsit,nx,Boo=Boo,right=.false.)
+   end if
 
    ! get Yinter[Q;ci] = sum_dl eta[ci;dl] Bvo[Q;dl]^T
    ! -------------------------------------------------
@@ -2267,8 +2178,11 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
 
    ! Get G contribution to RHS
    ! -------------------------
-   call get_G_term_RHS_mult(nx,nx_full,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS%p%p,lsit)
-
+   if (RICC2_RHS) then
+      call get_G_term_RHS_mult(nx,nx_full,nb,no,nv,cv%p%p,xv%p%p,Yinter,RHS%p%p,lsit)
+   else
+      call get_G_term_RHS_mult(nx,nx_full,nb,no,nv,cv%p%p,cv%p%p,Yinter,RHS%p%p,lsit)
+   end if
 
    ! Get H contribution
    ! ------------------
@@ -2289,17 +2203,23 @@ subroutine get_RHS_ricc2_gs_multipliers(no,nv,nb,t1,fock,RHS,Co_l,Cv_l,lsit)
    call mem_dealloc(Boo)
    call mem_dealloc(Yinter)
 
-
    ! convert RHS back to original basis
    ! ----------------------------------
-   call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   if (RICC2_RHS) then 
+      ! Factor 2 difference between RICC2 and CPSD3
+      call tensor_scale(RHS,2.0_realk)
+
+      call ccsolver_trafo_basis(Uo,Uv,t1,.false.)
+   end if
    call ccsolver_trafo_basis(Uo,Uv,RHS,.false.)
 
 
    ! free everything
    ! ---------------
-   call tensor_free(yo)
-   call tensor_free(xv)
+   if (RICC2_RHS) then
+      call tensor_free(yo)
+      call tensor_free(xv)
+   end if
    call tensor_free(Co)
    call tensor_free(Cv)
    call tensor_free(Uo)
@@ -6295,11 +6215,10 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
 
    case(6)
       ! Get integral g_iajb = sum_Q B^Q_ia B^Q_jb for ground state multipliers
-      ! the factor two in front of the eta tensor is absorbed here
       temp => Bov(:,bsta:bsta+bd-1,:)
       call array_reorder_3d(1.0_realk,temp,nx,bd,nv,[1,3,2],0.0_realk,w2)
       ! w1[a,I;j,b] <= Bov[Q;a,I]^T Bov[Q;j,b]
-      call dgemm('t','n',nv*bd,no*nv,nx,2.0_realk,w2,nx,Bov,nx,0.0_realk,w1,nv*bd)
+      call dgemm('t','n',nv*bd,no*nv,nx,1.0_realk,w2,nx,Bov,nx,0.0_realk,w1,nv*bd)
 
    case(7)
       ! Calculate full tbar2, this is a combination of case 5 and 6
@@ -7059,6 +6978,20 @@ subroutine get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size
       imem = imem + t2size ! first order doubles
       imem = imem + bV_dim*no*nv*no ! second order doubles
       imem = imem + nx*nv*bV_dim + nx*nv*bV_dim ! Virtual 3-center ints
+
+   case(2)
+      ! CPSD3 excitation energies (same as job 1 + Bbar1_vvD + Bbar1_oo)
+      w1size = max(bV_dim*no*nv*no, bV_dim*no*bV_dim*no, no*bO_dim*no*no)
+      w2size = max(bV_dim*no*nv*no, bV_dim*nv*nv*bV_dim, bV_dim*nv*no*bO_dim)
+      w3size = max(bV_dim*no*bV_dim*no, bV_dim*no*nv*no, nv*bV_dim*nv*bV_dim, &
+         & no*no*no*bO_dim, bV_dim*no*nv*bO_dim, bV_dim*no*nx)
+      t2size = max(bV_dim*no*nv*no, nx*bV_dim*no)
+
+      imem = w1size + w2size + w3size ! working arrays
+      imem = imem + t2size ! first order doubles
+      imem = imem + bV_dim*no*nv*no ! second order doubles
+      imem = imem + nx*nv*bV_dim + nx*nv*bV_dim ! Virtual 3-center ints
+      imem = imem + nx*nv*bV_dim + nx*no*no ! extra Bbar1_vvD + Bbar1_oo
 
    case default
       call lsquit("Unknown job ID in get_2nd_order_doubles_mem!",DECinfo%output)
