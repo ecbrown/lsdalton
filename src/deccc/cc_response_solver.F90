@@ -236,7 +236,6 @@ contains
          non_linear = .false.
          use_doubles = .false.
          use_t1 = .false.
-         if (DECinfo%ccresp%CPSD3) use_t1 = .true.
          use_t1fock = .false.
       case(MODEL_RICC2)
          non_linear = .true.
@@ -432,14 +431,6 @@ contains
       end if
       excit = eival(1:nexc)
 
-
-      if ( DECinfo%ccresp%CPSD3 ) then
-         ! calculate third order doubles correction to CIS excitation energies
-         do i =1,nexc
-            write(DECinfo%output,*)" Calculating third-order doubles correction to CIS excitation energies",i,excit(i)
-            call get_cps_d_3order_exc_energy(nb,no,nv,i,excit(i),bopt1(i)%p%p,t1%p%p,co%p%p,cv%p%p,eocc,evir,mylsitem)
-         end do
-      end if
 
       ! LOFEX ONLY (finalization)
       ! -------------------------
