@@ -1288,6 +1288,10 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
 
       ! get excitation energy contribution
       ! ----------------------------------
+      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,aa,posa,div) &
+      !$OMP SHARED(no,nv,bd,bsta,eocc,evir,X2,w3,bfov,b1tmp) &
+      !$OMP REDUCTION(+:cpsd3_exc)
+      !$OMP DO COLLAPSE(3)
       do j=1,no
          do b=1,nv
             do i=1,no
@@ -1303,6 +1307,8 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
             end do
          end do
       end do
+      !$OMP END DO
+      !$OMP END PARALLEL
 
       bsta = bsta + bd ! starting index for next iteration
     
@@ -1374,6 +1380,10 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
 
       ! get excitation energy contribution
       ! ----------------------------------
+      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,aa,posa,div) &
+      !$OMP SHARED(no,nv,bd,bsta,eocc,evir,X2,w2,t1tmp,b1tmp,excit) &
+      !$OMP REDUCTION(+:cpsd3_exc)
+      !$OMP DO COLLAPSE(3)
       do j=1,no
          do b=1,nv
             do i=1,no
@@ -1391,6 +1401,8 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
             end do
          end do
       end do
+      !$OMP END DO
+      !$OMP END PARALLEL
 
       bsta = bsta + bd ! starting index for next iteration
     
