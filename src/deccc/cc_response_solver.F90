@@ -1570,7 +1570,7 @@ contains
    !              - or from lower level, CCS or TDHF
    !              - else it will start from orbital energies
    !
-   !           2- lofex or snoflex
+   !           2- lofex or cornflex
    !              - read from lower level, CCS or TDHF
    !
    !> \author: Pablo Baudin

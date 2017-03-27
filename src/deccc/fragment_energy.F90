@@ -5018,7 +5018,7 @@ end subroutine AddF12CcouplingCorrection
         ! -----------------
         lofex_data%conv(iexc)=.false.
 
-        ! Always converged after one-shot calculation with SNOFLEx
+        ! Always converged after one-shot calculation with CorNFLEx
         if(DECinfo%lofex%nto_CISDp) lofex_data%conv(iexc)= .true.
         if(DECinfo%lofex%nto_cc2) lofex_data%conv(iexc)= .true.
         call time_start_phase(PHASE_WORK,twall=tw2)
@@ -5091,7 +5091,7 @@ end subroutine AddF12CcouplingCorrection
         ! the orbital space is not adapted anymore and we recalculate NTOs from
         ! the last state.
         if (lofex_data%overlap(iexc) < DECinfo%lofex%overlap_thr) then 
-           ! never executed in a SNOFLEx calculation
+           ! never executed in a CornFLEx calculation
            write(output,'(x,a)')    "LOFEX: WARNING: Overlap with starting guess too small!!"
            lofex_data%conv(iexc)= .false.
            write(output,'(x,a)')    "LOFEX: This is bad, you can try to recalculate CC2 NTOs"

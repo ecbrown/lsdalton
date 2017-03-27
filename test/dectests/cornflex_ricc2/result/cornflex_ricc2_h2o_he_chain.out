@@ -1,4 +1,3 @@
-     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -89,37 +88,29 @@
      for further information.
   
   
-     Who compiled             | pablo
-     Host                     | pablo-AU
-     System                   | Linux-4.6.5-040605-generic
+     Who compiled             | kk
+     Host                     | kaspers-mbp-2.st.client.au.dk
+     System                   | Darwin-15.6.0
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /usr/bin/gfortran
-     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     C compiler               | /usr/bin/gcc
-     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     C++ compiler             | /usr/bin/g++
-     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                              | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
-                              | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
-                              | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
-                              | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
-                              | ib/x86_64-linux-gnu/libm.so
-     LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                              | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
-                              | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
+     Fortran compiler         | /usr/local/bin/gfortran
+     Fortran compiler version | GNU Fortran (Homebrew gcc 5.3.0) 5.3.0
+     C compiler               | /Applications/Xcode.app/Contents/Developer/usr/bin
+                              | /gcc
+     C compiler version       | Apple LLVM version 8.0.0 (clang-800.0.38)
+     C++ compiler             | /Applications/Xcode.app/Contents/Developer/usr/bin
+                              | /g++
+     C++ compiler version     | Apple LLVM version 8.0.0 (clang-800.0.38)
+     Explicit libs            | -framework Accelerate
      Static linking           | OFF
-     Last Git revision        | 49a633b8c01a4891ad0ef42113caa7458b4979ed
+     Last Git revision        | 6e3de76a707736f178656a34e781be9a515ded15
      Git branch               | pablo/lofex
-     Configuration time       | 2017-03-14 10:56:46.373562
+     Configuration time       | 2017-03-27 11:09:12.692108
   
 
          Start simulation
-     Date and time (Linux)  : Tue Mar 14 11:05:30 2017
-     Host name              : pablo-AU                                
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -167,9 +158,7 @@
     1.0e-5
     .NEXCIT
     1
-    .NO_PLOT_NTOS
-    *LOFEX
-    .NTO_CIS(Dp)
+    *CORNFLEX
     .NTO_THR
     -1.0
     *END OF INPUT
@@ -330,8 +319,8 @@
       6    -86.9272238380   -0.00000000743    0.00      0.00000   -0.00    1.705E-05 ###
       7    -86.9272238383   -0.00000000024    0.00      0.00000   -0.00    3.410E-06 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.29 seconds
-    >>> wall Time used in SCF iterations is   0.29 seconds
+    >>>  CPU Time used in SCF iterations is   0.09 seconds
+    >>> wall Time used in SCF iterations is   0.09 seconds
 
     Total no. of matmuls in SCF optimization:        555
 
@@ -370,19 +359,19 @@
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -86.87447224968110504051      0.354415469909663D+00
-        2           -86.91649217139672600752      0.192357308418558D+00
-        3           -86.92682071489275585918      0.287607627121020D-01
-        4           -86.92721873912162777742      0.261722560353705D-02
-        5           -86.92722383060635138463      0.122744587878239D-03
-        6           -86.92722383803140928649      0.170463884604111D-04
-        7           -86.92722383827046428451      0.341010801695338D-05
+        1           -86.87447224968111925136      0.354415469909661D+00
+        2           -86.91649217139672600752      0.192357308418545D+00
+        3           -86.92682071489284112431      0.287607627121104D-01
+        4           -86.92721873912159935571      0.261722560353696D-02
+        5           -86.92722383060636559549      0.122744587876657D-03
+        6           -86.92722383803149455161      0.170463884648775D-04
+        7           -86.92722383827056376049      0.341010802078936D-05
 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
 
 
-          Final HF energy:                       -86.927223838270
+          Final HF energy:                       -86.927223838271
           Nuclear repulsion:                      20.739517236634
           Electronic energy:                    -107.666741074904
 
@@ -399,8 +388,8 @@
     FULL: Number of core orbitals       :      1
     FULL: Number of valence orbitals    :      8
     FULL: Number of occ. orbitals       :      9
-    FULL: Number of occ. alpha orbitals : ******
-    FULL: Number of occ. beta  orbitals :  32764
+    FULL: Number of occ. alpha orbitals :     -3
+    FULL: Number of occ. beta  orbitals :      0
     FULL: Number of virt. orbitals      :     12
     FULL: Local memory use type full    :  0.82E-05
     FULL: Distribute matrices           : F
@@ -408,9 +397,9 @@
 
  Allocate space for molecule%Co on Master use_bg= F
  Allocate space for molecule%Cv on Master use_bg= F
- get_available_memory: System identified to be LINUX!
- Available Memory (GB) =       9.6879    
-    Memory found by system call to be:    9.688     GB
+ get_available_memory: System identified to be MAC!
+ Available Memory (GB) =       2.7330    
+    Memory found by system call to be:    2.733     GB
 
 
     =============================================================================
@@ -459,6 +448,7 @@
 
             Exci.    Hartree           eV            cm-1         
               1      0.3252229       8.849770       71378.17    
+ Reading file: CCS_R1_001.restart                      
 
 
 
@@ -492,13 +482,13 @@
 
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :        0.136000     s
-    Total Wall time used in CC           :        0.135000     s
+    Total CPU  time used in CC           :        0.625889     s
+    Total Wall time used in CC           :        0.761000     s
     ------------------------------------------------------
 
 
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 14/03/2017   Time: 11:05:30
+    Hostname       : kaspers-mbp-2.st.client.au.dk                     
+    Job finished   : Date: 27/03/2017   Time: 11:09:32
 
 
 
@@ -521,8 +511,8 @@
     FULL: Number of core orbitals       :      1
     FULL: Number of valence orbitals    :      8
     FULL: Number of occ. orbitals       :      9
-    FULL: Number of occ. alpha orbitals :      1
-    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of occ. alpha orbitals :     21
+    FULL: Number of occ. beta  orbitals :      1
     FULL: Number of virt. orbitals      :     12
     FULL: Local memory use type full    :  0.82E-05
     FULL: Distribute matrices           : F
@@ -545,19 +535,16 @@
       %LOC%  
       %LOC% *******  LOCALIZE     7 VIRTUAL ORBITALS ******
       %LOC%  
-      %LOC%   1 sigma_2 =  8.28 mu =  0.0E+00 grd =  4.0E+03 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  6.82 mu = -1.3E+05 grd =  3.0E+03 it =  6 TR =  0.50 step = 1.00
-      %LOC%   3 sigma_2 =  4.87 mu = -2.9E+04 grd =  6.1E+02 it =  7 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  3.33 mu = -1.1E+04 grd =  3.0E+02 it =  7 TR =  0.50 step = 1.00
-      %LOC%   5 sigma_2 =  2.34 mu = -1.8E+03 grd =  9.4E+01 it =  9 TR =  0.50 step = 1.00
-      %LOC%   6 sigma_2 =  1.73 mu =  0.0E+00 grd =  2.0E+01 it =  6 TR =  0.50 step = 1.32
-      %LOC%   7 sigma_2 =  1.73 mu = -2.1E+01 grd =  5.5E+00 it =  7 TR =  0.50 step = 1.00
-      %LOC%   8 sigma_2 =  1.73 mu =  0.0E+00 grd =  8.0E-01 it =  5 TR =  0.50 step = 0.27
-      %LOC%   9 sigma_2 =  1.53 mu = -5.5E+01 grd =  2.7E+00 it =  6 TR =  0.50 step = 1.50
-      %LOC%  10 sigma_2 =  1.34 mu = -1.2E+01 grd =  4.0E-01 it =  5 TR =  0.50 step = 1.00
-   9948.0260585800152     
-      %LOC%  11 sigma_2 =  1.32 mu =  0.0E+00 grd =  9.1E-04 it =  6 TR =  0.50 step = 0.15
-      %LOC%  12 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.5E-06 it =  6 TR =  0.50 step = 0.00
+      %LOC%   1 sigma_2 =  4.12 mu =  0.0E+00 grd =  5.7E+02 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  2.82 mu = -4.7E+03 grd =  1.3E+02 it =  7 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  1.89 mu = -9.9E+02 grd =  4.7E+01 it =  6 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  1.73 mu =  0.0E+00 grd =  1.4E+01 it =  6 TR =  0.50 step = 0.70
+      %LOC%   5 sigma_2 =  1.73 mu =  0.0E+00 grd =  3.6E+00 it =  5 TR =  0.50 step = 0.33
+      %LOC%   6 sigma_2 =  1.73 mu =  0.0E+00 grd =  2.9E-01 it =  5 TR =  0.50 step = 0.16
+      %LOC%   7 sigma_2 =  1.43 mu = -5.5E+01 grd =  2.5E+00 it =  6 TR =  0.50 step = 2.01
+      %LOC%   8 sigma_2 =  1.33 mu = -1.0E+01 grd =  2.2E-01 it =  5 TR =  0.50 step = 1.00
+      %LOC%   9 sigma_2 =  1.32 mu =  0.0E+00 grd =  2.9E-03 it =  5 TR =  0.50 step = 0.10
+      %LOC%  10 sigma_2 =  1.32 mu =  0.0E+00 grd =  5.6E-07 it =  6 TR =  0.50 step = 0.00
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -570,59 +557,41 @@
       %LOC% 
 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.32    7
-      %LOC%   Max. sigma_4 and orb.number:    1.66    7
-      %LOC%   Min. sigma_2 and orb.number:    1.06    5
-      %LOC%   Min. sigma_4 and orb.number:    1.32    5
+      %LOC%   Max. sigma_2 and orb.number:    1.32    3
+      %LOC%   Max. sigma_4 and orb.number:    1.66    3
+      %LOC%   Min. sigma_2 and orb.number:    1.06    2
+      %LOC%   Min. sigma_4 and orb.number:    1.32    2
 
-    >>>  CPU Time used in Orbital Localization is   0.28 seconds
-    >>> wall Time used in Orbital Localization is   0.28 seconds
+    >>>  CPU Time used in Orbital Localization is   0.11 seconds
+    >>> wall Time used in Orbital Localization is   0.11 seconds
  RED. DIMENSIONS OCC CCS/TOT       1      4
  RED. DIMENSIONS VIR CCS/TOT       1      6
- LOFEX NTO generation: occ/vir          4         6
  CCS eival:        1       1        0.99993705
  CCS eival:        1       2        0.00006295
  CCS eival:        1       3        0.00000000
  CCS eival:        1       4        0.00000000
  CCS eival:        1       5        0.00000000
- CCS eival:        1       6       -0.00000000
+ CCS eival:        1       6        0.00000000
  CCS eival:        1       7       -0.00000000
  CCS eival:        1       8       -0.00000000
- LOFEX: CIS(Dp)-NTO init (min.) =        0.00475
- LOFEX: CIS(Dp)-NTO integrals (min.) =        0.00042
+ LOFEX: CIS(Dp)-NTO init (min.) =        0.00187
+ LOFEX: CIS(Dp)-NTO integrals (min.) =        0.00245
  LOFEX: CIS(Dp)-NTO occocc (min.) =        0.00000
- LOFEX: CIS(Dp)-NTO virvir (min.) =        0.00002
+ LOFEX: CIS(Dp)-NTO virvir (min.) =        0.00000
 
- Occupied NTO eigenvalues for state      1
- ******************************************************
+ Plot      1 occupied NTO eigenvalues > 0.1 for state     1
+ **************************************************************************
  OccNTO       1    0.9927877028    
- OccNTO       2    0.4030536922E-02
- OccNTO       3    0.2786064403E-02
- OccNTO       4    0.3953511009E-03
- OccNTO       5    0.3447905161E-06
- OccNTO       6    0.7935674451E-11
- OccNTO       7    0.6111222248E-15
- OccNTO       8    0.2614031778E-16
 
- Virtual NTO eigenvalues for state      1
- ******************************************************
- VirNTO       1    0.9906551356    
- VirNTO       2    0.5315809758E-02
- VirNTO       3    0.1647833253E-02
- VirNTO       4    0.1150138344E-02
- VirNTO       5    0.5982984339E-03
- VirNTO       6    0.3531146841E-03
- VirNTO       7    0.1881053029E-03
- VirNTO       8    0.9140744919E-04
- VirNTO       9    0.1572135507E-06
- VirNTO      10    0.1155127680E-10
- VirNTO      11    0.2191331182E-14
- VirNTO      12    0.4462332583E-19
 
- LOFEX: CIS(Dp)-NTO total (min.) =        0.00518
- get_available_memory: System identified to be LINUX!
- Available Memory (GB) =       9.6867    
-    Memory found by system call to be:    9.687     GB
+ Plot      1 virtual NTO eigenvalues > 0.1 for state     1
+ **************************************************************************
+ VirNTO       1    0.9906551355    
+
+ LOFEX: CIS(Dp)-NTO total (min.) =        0.01395
+ get_available_memory: System identified to be MAC!
+ Available Memory (GB) =       2.7260    
+    Memory found by system call to be:    2.726     GB
 
 
     =============================================================================
@@ -678,7 +647,7 @@
     Precond. B                   =            TRUE
     Debug mode                   =           FALSE
     CC Solver distributes Memory =           FALSE
-    Memory Usage Allowed(GB)     =            9.69
+    Memory Usage Allowed(GB)     =            2.73
     Backup Time Interval(s)      =          300.00
     Use F12 correction           =           FALSE
      
@@ -702,8 +671,8 @@
 
 
  WARNING: LoFEx fragment include full molecule!!
- CCSOL: MAIN LOOP      : 0.353    s
- CCSOLVER - tot time (min.)            0.00590
+ CCSOL: MAIN LOOP      :  2.90    s
+ CCSOLVER - tot time (min.)            0.05055
  Reading file: CCS_R1_001.restart                      
 
 
@@ -731,7 +700,7 @@
  LOFEX: excitation energy =  0.286811
  LOFEX: energy difference =  0.286811
  LOFEX: overlap with guess  =  0.998184
- LOFEX: wall-time (min.)    =      0.02
+ LOFEX: wall-time (min.)    =      0.14
  LOFEX: full orbital space has been included (quiting)
 
     CC Memory summary
@@ -743,13 +712,13 @@
 
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         1.03600     s
-    Total Wall time used in DEC          :         1.03900     s
+    Total CPU  time used in DEC          :        0.519648     s
+    Total Wall time used in DEC          :         8.68100     s
     ------------------------------------------------------
 
 
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 14/03/2017   Time: 11:05:32
+    Hostname       : kaspers-mbp-2.st.client.au.dk                     
+    Job finished   : Date: 27/03/2017   Time: 11:09:42
 
 
 
@@ -782,16 +751,16 @@
 
 
       *******************************************************************************
-      *                      RICC2   SNOFLEx excitation energies                    *
+      *                      RICC2   CorNFLEx excitation energies                   *
       *******************************************************************************
 
             Exci.    Hartree           eV            cm-1       Overlap w. guess   
               1      0.2868105       7.804515       62947.63      0.9981840    
 
-    Total wall-time in LoFEx (includes restarts):       0.02 min.
+    Total wall-time in LoFEx (includes restarts):       0.17 min.
 
 
-    Total no. of matmuls used:                      1769
+    Total no. of matmuls used:                       988
     Total no. of Fock/KS matrix evaluations:           8
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
@@ -799,7 +768,7 @@
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
       Max allocated memory, TOTAL                          4.447 MB
-      Max allocated memory, type(matrix)                 130.536 kB
+      Max allocated memory, type(matrix)                 146.384 kB
       Max allocated memory, real(realk)                    4.444 MB
       Max allocated memory, integer                       37.396 kB
       Max allocated memory, logical                        1.804 kB
@@ -826,9 +795,7 @@
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   1.94 seconds
-    >>> wall Time used in LSDALTON is   1.94 seconds
+    >>>  CPU Time used in LSDALTON is   2.20 seconds
+    >>> wall Time used in LSDALTON is  10.80 seconds
 
     End simulation
-     Date and time (Linux)  : Tue Mar 14 11:05:32 2017
-     Host name              : pablo-AU                                

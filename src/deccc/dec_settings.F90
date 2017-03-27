@@ -368,8 +368,10 @@ contains
        ! -------------------
        case('*LOFEX')
           call read_lofex_input(word,input,readword,doRI)
-
-
+       case('*CORNFLEX')
+          DECinfo%lofex%nto_ccs = .true.
+          DECinfo%lofex%nto_CISDp = .true.
+          call read_lofex_input(word,input,readword,doRI)
 
        ! CHOICE OF ORBITALS
        ! ==================
@@ -1136,9 +1138,6 @@ contains
         case('.NTO_CC2') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_cc2 = .true.
-        case('.NTO_CIS(DP)') 
-           DECinfo%lofex%nto_ccs = .true.
-           DECinfo%lofex%nto_CISDp = .true.
         case('.NTO_CIS(D)') 
            ! Note: We use the same strategy and files as for CIS(D').
            DECinfo%lofex%nto_ccs = .true.
@@ -1531,19 +1530,19 @@ contains
        if (DECinfo%lofex%nto_cc2) then
           write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
           DECinfo%lofex%list = 7
-          ! use force spectrum for snoflex
+          ! use force spectrum for cornflex
           if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
        end if
        if (DECinfo%lofex%nto_CISDp) then
           DECinfo%lofex%list = 8
-          ! use force spectrum for snoflex
+          ! use force spectrum for cornflex
           if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
        end if
 
        if (DECinfo%lofex%nto_thr<-10.0_realk) then
           !threshold not specify by user get default depending on input
           if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
-             ! Threshold used for snoflex
+             ! Threshold used for cornflex
              DECinfo%lofex%nto_thr = 1.0e-4_realk
           else
              ! Threshold used for lofex

@@ -13,12 +13,12 @@ f.add(from_string = 'CCS excitation energies',
       num_lines   = 5,
       rel_tolerance = 1.0e-4)
 
-f.add(from_string = 'RICC2   SNOFLEx excitation energies',
+f.add(from_string = 'CorNFLEx excitation energies',
       num_lines   = 5,
       rel_tolerance = 1.0e-3)
 
 f.add(string = 'Allocated memory (TOTAL)')
 
-test.run(['lofex_snoflex_ricc2.dal'], ['h2o_he_chain.mol'], {'out': f})
+test.run(['cornflex_ricc2.dal'], ['h2o_he_chain.mol'], {'out': f})
 
 sys.exit(test.return_code)
