@@ -103,11 +103,16 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_CCSDF12iterA = 35 ! RI-CCSD[F12] energy correction
 
   type ccresponse
-     !> Number of Jacobian eigenvalues to determine
+     !> Number of CC Jacobian eigenvalues to determine
      integer :: nexcit
+     !> Possible to determine more CCS eigenvalues than CC eigenvalues for target model
+     integer :: nexcitCCS
      !> Compute electronic spectrum (excitation energies,
      ! transition moments and oscillator strength)
      logical :: spectrum
+     !> String corresponding to a specific operator for the 
+     !  calculation of transition moments (default = dipole length DIPLEN)
+     character(len=7) :: oper
      !> Use Jacobian left-transformations when determining CC eigenvalues 
      !> (false by default such that we use right-transformations)
      logical :: LHTR
@@ -136,12 +141,14 @@ module dec_typedef_module
      logical :: LW1
      !> Use P-EOM-MBPT2 model for excitation energies (Chem Phys Lett 248, 189 (1996))
      logical :: P_EOM_MBPT2
-     !> print optimized eigenvectors 
-     logical :: save_vectors
      !> Use DIIS or CROP for (RICC2) excitation energies
      logical :: use_diis
      !> get CCS results by setting doubles to zero in the RICC2 code
      logical :: ccs_hack
+     !> use CCS model as starting guess 
+     logical :: ccs_start_guess
+     !> Plot NTOs 
+     logical :: plot_ntos
   end type ccresponse
 
   type lofextype
@@ -157,20 +164,38 @@ module dec_typedef_module
      !> parameters to select orbitals to put in the MOS
      real(realk) :: list_thres
      real(realk) :: list_step
+     !> Use CC2 information to generate NTOs (default is to use TDHF)
+     !  JUST FOR ANALYSIS PURPOSES
+     logical :: nto_cc2
+     !> Use CIS(D') approximation to generate NTOs (CornFLEx)
+     logical :: nto_CISDp
+     !> Use CIS(D) method to generate NTOs
+     logical :: nto_CISD
      !> Use CCS information to generate NTOs (default is to use TDHF)
-     logical :: use_ccs
-     !> Plot NTOs generated
-     logical :: plot_ntos
+     logical :: nto_ccs
+     !> Add CCS contribution from outside the XOS (dirty)
+     logical :: add_ccs_contrib
      !> number of macroiteration in lofex
      integer :: nmacroit
      !> should we track the roots in the Davidson subspace based on starting guess
      logical :: track_roots
      !> force the trans. strength calc in each lofex iteration
      logical :: force_spectrum
-     !> Save singles excitation vectors in AO basis
-     logical :: save_ao_vectors
      !> Model to use for optimization of local excitation orbital space (XOS)
      integer :: xos_opt_model
+     !> Threshold use to find out if a previous root needs to be projected out
+     !from the current space, see cc_response_solver for usage
+     real(realk) :: proj_thres
+     !> threshold to check overlap with starting guess
+     real(realk) :: overlap_thr
+     !> Threshold tau' for XOS based on eigenvalues of CIS(D') natural transition orbitals
+     real(realk) :: nto_thr
+     !> Threshold for XOS based on eigenvalues of CCS natural transition orbitals
+     real(realk) :: ccs_nto_thr
+     !> Threshold for checking diagonal Fock elements in CIS-NTO basis
+     real(realk) :: Fd_thr
+     !> Call debug routines in LoFEx calculation
+     logical :: debug
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -230,6 +255,8 @@ module dec_typedef_module
 
      !> Run DEC calculation at all?
      logical :: doDEC
+     !> Use RI approximation (also for fock matrix builds)
+     logical :: doRI
      !> Frozen core calculation?
      logical :: frozencore
      !> Full molecular job
@@ -301,6 +328,8 @@ module dec_typedef_module
      logical     :: AllocFullInfoTensorOnBG
      !> GB NOT to allocate in background buffer 
      real(realk) :: MemNotInBackgroundBuffer 
+     !> Use minimal atomic orbital bath size in LoFEx integral calculation (memory conservative)
+     logical :: ricc2_minAObatch
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -1702,20 +1731,28 @@ module dec_typedef_module
   ! see setup_lofex_data routine in lofex_tools.F90 for details
   ! about each element of the structure
   type lofex_item
-     integer :: nNTO_pairs
+     integer :: nnto
      integer :: nocc
      integer :: nvir
      integer :: nexc
      integer :: iexc
+     integer :: imacro  ! current macroiteration
      real(realk) :: chk_time
      real(realk) :: tot_time
+     real(realk) :: oldx
      integer, pointer :: iter(:)
      logical, pointer :: conv(:)
      logical, pointer :: last_step_done(:)
      real(realk), pointer :: excit(:)
      real(realk), pointer :: exc_guess(:)
+     real(realk), pointer :: exc_hf(:)  ! excitation energies at HF or CCS level
+     real(realk), pointer :: osc_guess(:)
      real(realk), pointer :: osc_str(:)
      real(realk), pointer :: overlap(:)
+     ! Coefficients when expanding CC state in terms of reference states
+     ! For example, CC2 state expanded in terms of CIS states,
+     ! in which case element (i,j) is coefficient of CIS state "i" for CC2 state "j"
+     real(realk), pointer :: coeff(:,:)
   end type lofex_item
 
 !MODIFY FOR NEW MODEL (add FRAGMODEL to public list)
@@ -1783,7 +1820,9 @@ CONTAINS
     ! CC response
     DECinfo%CCexci = .false.
     DECinfo%ccresp%spectrum = .false.
+    DECinfo%ccresp%Oper = 'DIPLEN '
     DECinfo%ccresp%nexcit = 1
+    DECinfo%ccresp%nexcitCCS = 1
     DECinfo%ccresp%LHTR = .false.
     DECinfo%ccresp%Thres = 1.0e-4
     DECinfo%ccresp%MaxSubspace = 200
@@ -1795,27 +1834,38 @@ CONTAINS
     DECinfo%ccresp%SinglesEW1 = .false.
     DECinfo%ccresp%LW1 = .false.
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
-    DECinfo%ccresp%save_vectors = .false.
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
+    DECinfo%ccresp%ccs_start_guess = .true.
+    DECinfo%ccresp%plot_ntos = .true.
 
     ! local CC response (lofex)
     DECinfo%do_lofex = .false.
-    DECinfo%lofex%xos_opt_model = MODEL_RICC2
     DECinfo%lofex%thres = 7.35E-4_realk ! i.e. 0.02 eV
     DECinfo%lofex%maxit = 15
     DECinfo%lofex%navat = 10
     DECinfo%lofex%list = 3 ! lowdist
     DECinfo%lofex%list_thres = 10.0_realk
     DECinfo%lofex%list_step = 5.0_realk
-    DECinfo%lofex%use_ccs = .false.
-    DECinfo%lofex%plot_ntos = .true.
+    DECinfo%lofex%nto_ccs = .false.
+    DECinfo%lofex%nto_cc2 = .false.
+    DECinfo%lofex%nto_CISDp = .false.
+    DECinfo%lofex%nto_CISD = .false.
+    DECinfo%lofex%add_ccs_contrib = .false.
     DECinfo%lofex%nmacroit = 1
-    DECinfo%lofex%track_roots = .false.
+    DECinfo%lofex%track_roots = .true.
     DECinfo%lofex%force_spectrum = .false.
-    DECinfo%lofex%save_ao_vectors = .false.
+    DECinfo%lofex%xos_opt_model = MODEL_RICC2
+    DECinfo%lofex%proj_thres = 1.0e-2_realk
+    DECinfo%lofex%overlap_thr = 0.5_realk
+    DECinfo%lofex%Fd_thr = 1.83747_realk
+    DECinfo%lofex%nto_thr = -100.0_realk
+    DECinfo%lofex%ccs_nto_thr = 1.0e-3_realk
+    DECinfo%lofex%debug = .false.
+    DECinfo%ricc2_minAObatch = .false.
 
     DECinfo%doDEC                  = .false.
+    DECinfo%doRI                   = .false.
 
     ! Orbital-based DEC scheme 
     DECinfo%DECCO = .false.
@@ -2124,18 +2174,18 @@ CONTAINS
     !> The DEC item
     type(decsettings),intent(inout) :: DECitem
     ! MODIFY FOR NEW MODEL
-    DECitem%cc_models(MODEL_MP2)        = 'MP2     '
-    DECitem%cc_models(MODEL_CC2)        = 'CC2     '
-    DECitem%cc_models(MODEL_CCS)        = 'CCS   '
-    DECitem%cc_models(MODEL_RICC2)      = 'RICC2   '
-    DECitem%cc_models(MODEL_CCSD)       = 'CCSD    '
-    DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T) '
-    DECitem%cc_models(MODEL_RPA)        = 'RPA     '
-    DECitem%cc_models(MODEL_SOSEX)      = 'SOSEX   '
-    DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2   '
+    DECitem%cc_models(MODEL_MP2)        = 'MP2'
+    DECitem%cc_models(MODEL_CC2)        = 'CC2'
+    DECitem%cc_models(MODEL_CCS)        = 'CCS'
+    DECitem%cc_models(MODEL_RICC2)      = 'RICC2'
+    DECitem%cc_models(MODEL_CCSD)       = 'CCSD'
+    DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T)'
+    DECitem%cc_models(MODEL_RPA)        = 'RPA'
+    DECitem%cc_models(MODEL_SOSEX)      = 'SOSEX'
+    DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2'
     DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
     DECitem%cc_models(MODEL_MP3)        = 'MP3'
-    DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2  '
+    DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2'
     DECitem%cc_models(MODEL_SOSRIMP2)   = 'SOSRIMP2'
   end subroutine dec_set_model_names
 

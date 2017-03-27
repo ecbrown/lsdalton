@@ -113,10 +113,10 @@ Level 4
 full_mp3, ricc2
 
 Level 3
-full_mp2, ccsd_left_trans, ricc2_noddy, f12ri_energycontraction
+full_mp2, ccsd_left_trans, ricc2_noddy,lofex_tools, f12ri_energycontraction
 
 Level 2 
-fullmolecule, mp2, cc_integrals, crop_tools, rimp2, ri_util, lofex_tools
+fullmolecule, mp2, cc_integrals, crop_tools, rimp2, ri_util
 
 Level 1
 ccorbital, ccarray2_simple, ccarray3_simple, ccarray4_simple,  decmpi, dec_utils

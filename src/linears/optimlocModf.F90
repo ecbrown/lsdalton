@@ -42,7 +42,11 @@ CONTAINS
     CALL LSTIMER('START ',TIMSTR,TIMEND,ls%lupri)
 
     !initializations
-    ncore = count_ncore(ls)
+    if(nocc==0) then  ! Make it possible to localize all orbitals in CMO together
+       ncore=0
+    else
+       ncore = count_ncore(ls)
+    end if
     nval = nocc - ncore
     nvirt=CMO%ncol - nocc
     nbas =CMO%nrow

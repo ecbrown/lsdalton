@@ -29,7 +29,7 @@ module orbital_operations
   public :: GenerateOrbitals_driver,copy_orbital,&
        & get_number_of_orbitals_per_atom, which_fragments_to_consider,&
        & check_lcm_against_canonical, force_occupied_subsystemlocality,&
-       & check_occupied_subsystemlocality, Get_matrix_for_lowdin_analysisFull
+       & check_occupied_subsystemlocality, Get_matrix_for_lowdin_analysisFull,GetLowdinVector
 
 contains
 
@@ -47,7 +47,7 @@ contains
     type(lsitem), intent(inout) :: mylsitem
     !> Number of occupied orbitals
     integer,intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer,intent(in) :: nvirt
     !> Number of atoms in the molecule
     integer,intent(in) :: natoms
@@ -137,7 +137,7 @@ contains
     integer,intent(in) :: natoms
     !> Number of occupied orbitals
     integer,intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer,intent(in) :: nvirt
     !> Full molecule structure ( Note: MyMolecule is only changed if modbasis=.true.!)
     type(fullmolecule), intent(in) :: MyMolecule
@@ -214,7 +214,7 @@ contains
        end if
     end do
 
-    ! Reassign virtupied orbitals
+    ! Reassign virtual orbitals
     do i=1,nvirt
        central = UnoccOrbitals(i)%centralatom
        if(reset_secondary_atom(central)) then
@@ -392,7 +392,7 @@ contains
     implicit none
     !> Number of occupied orbitals
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer, intent(in) :: nvirt
     !> Number of atoms in the molecule
     integer,intent(in) :: natoms
@@ -654,7 +654,7 @@ contains
        if(i<=nocc) then   ! Occupied orbital
           OccOrbitals(i) = orbital_init(i,central_atom, &
                norbital_extent,list_of_aos_to_consider)
-       else  ! virtupied orbital
+       else  ! virtual orbital
           UnoccOrbitals(i-nocc) = orbital_init(i,central_atom, &
                norbital_extent,list_of_aos_to_consider)
        end if
@@ -718,7 +718,7 @@ contains
     call mem_dealloc(basis_idx1)
 
     ! ****************************************************************************************
-    ! * Reassign: Ensure that all atoms have both occupied and virtupied orbitals assigned  *
+    ! * Reassign: Ensure that all atoms have both occupied and virtual orbitals assigned  *
     ! ****************************************************************************************
 
     REASSIGNING: if( .not. decinfo%PureHydrogendebug ) then
@@ -743,7 +743,7 @@ contains
           if( countocc(i)/=0 .or. countvirt(i)/=0 ) dofrag(i)=.true.
        end do
 
-       ! Now reassign to ensure that all atomic fragment have both occupied and virtupied orbitals
+       ! Now reassign to ensure that all atomic fragment have both occupied and virtual orbitals
        keepon = .true.
        nreass=0  ! number of reassigment steps
        ContinueReassign: do while(keepon)
@@ -789,7 +789,7 @@ contains
              end if OccReassign
 
 
-             ! Reassign virtupied orbitals (same procedure as for occ space)
+             ! Reassign virtual orbitals (same procedure as for occ space)
              ! Never reassign virtual orbitals for only virtual partitioning
              UnoccReassign: If(dofrag(atom) .and. countvirt(atom)==0 &
                   & .and. (.not. DECinfo%onlyvirtpart) ) then
@@ -800,7 +800,7 @@ contains
                 do j=nocc+1,nMO
                    if(atomic_idx2(j)==atom .and. lowdin_charge2(j) > maxlowdin ) then
                       maxlowdin = lowdin_charge2(j)
-                      maxidx = j-nocc   ! virtupied index in list of virtupied orbitals
+                      maxidx = j-nocc   ! virtual index in list of virtual orbitals
                       changedatom=UnoccOrbitals(j-nocc)%centralatom
                    end if
                 end do
@@ -818,7 +818,7 @@ contains
 
 
              ! Check that all atoms have either have
-             ! (i) both occupied AND virtupied orbitals assigned   OR
+             ! (i) both occupied AND virtual orbitals assigned   OR
              ! (ii) zero orbitals assigned
              keepon=.false.
              CheckAssignment: do i=1,natoms
@@ -905,7 +905,7 @@ contains
     implicit none
     !> Number of occupied orbitals
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer, intent(in) :: nvirt
     !> Number of atoms in the molecule
     integer,intent(in) :: natoms
@@ -925,7 +925,7 @@ contains
     real(realk), pointer :: ShalfC(:,:)
     real(realk), pointer :: lowdin_charge(:,:)
     integer, pointer :: basis_idx(:,:),basToatom(:)
-    integer :: offset,II,IDX,k,nu,nMO
+    integer :: offset,II,IDX,k,nu,nMO,nval
     real(realk),pointer :: DistoccUnocc(:,:),DistOccOcc(:,:),sorted_dists(:)
     integer :: sorted_orbitals(nocc)
     logical,pointer :: WhichAOs(:)
@@ -935,8 +935,8 @@ contains
     ! Init stuff
     nbasis = MyMolecule%nbasis
     nMO = MyMolecule%nMO
-
     offset = MyMolecule%ncore  
+    nval = nocc-offset
 
     call mem_alloc(lowdin_charge,nbasis,nMO)
     call mem_alloc(ShalfC,nbasis,nMO)
@@ -1054,32 +1054,47 @@ contains
           OccOrbitals(i) = orbital_init(i,central_orbital, &
                norbital_extent,list_of_aos_to_consider)
 
-       else  ! virtupied orbital or core orbital
+       else  ! virtual orbital or core orbital
 
-          ! Sort occ orbitals according to distance to orbital "i"
-          if(i.le.offset) then  ! core orbital
-             sorted_dists = DistOccOcc(:,i)
-          else ! virt orbital
-             sorted_dists = DistOccUnocc(:,i-nocc)
-          end if
-          call real_inv_sort_with_tracking(sorted_dists,sorted_orbitals,nocc)
-
-          ! Assign to nearest valence orbital (ensure that we do not assign to core orbitals)
-          Assigning: do n=nocc,1,-1
-             if(sorted_orbitals(n)>offset) then
-                central_orbital = sorted_orbitals(n)
-                exit Assigning
+          ! For LOFEX we have a NTO/LMO hybrid space and we 
+          ! do not want to assign the core and virtual orbitals to valence orbitals.
+          ! Instead we assign the most important virtual NTO to the occupied NTO, while
+          ! the remaining core and virtual orbitals are just assigned to the next valence orbital.
+          LOFEX: if(DECinfo%do_lofex) then
+             if(i==nocc+1) then
+                central_orbital=offset+1
+             else
+                central_orbital=offset+min(2,nval)
              end if
-          end do Assigning
 
-          if(DECinfo%PL>1) then
-             write(DECinfo%output,'(1X,a,i10)') 'Sorted (occ orbs,dist) for orbital: ', i
-             write(DECinfo%output,*) '--------------------------------------------------------'
-             do j=1,nocc
-                write(DECinfo%output,*) sorted_orbitals(j), sorted_dists(j)
-             end do
-             write(DECinfo%output,*) 'Central orbital: ', central_orbital
-          end if
+          else
+
+             ! Sort occ orbitals according to distance to orbital "i"
+             if(i.le.offset) then  ! core orbital
+                sorted_dists = DistOccOcc(:,i)
+             else ! virt orbital
+                sorted_dists = DistOccUnocc(:,i-nocc)
+             end if
+             call real_inv_sort_with_tracking(sorted_dists,sorted_orbitals,nocc)
+
+             ! Assign to nearest valence orbital (ensure that we do not assign to core orbitals)
+             Assigning: do n=nocc,1,-1
+                if(sorted_orbitals(n)>offset) then
+                   central_orbital = sorted_orbitals(n)
+                   exit Assigning
+                end if
+             end do Assigning
+
+             if(DECinfo%PL>1) then
+                write(DECinfo%output,'(1X,a,i10)') 'Sorted (occ orbs,dist) for orbital: ', i
+                write(DECinfo%output,*) '--------------------------------------------------------'
+                do j=1,nocc
+                   write(DECinfo%output,*) sorted_orbitals(j), sorted_dists(j)
+                end do
+                write(DECinfo%output,*) 'Central orbital: ', central_orbital
+             end if
+
+          end if LOFEX
 
           if(i.le.offset) then  ! core orbital
              OccOrbitals(i) = orbital_init(i,central_orbital, &
@@ -1095,8 +1110,10 @@ contains
 
     end do OrbitalLoop
 
-    ! Sanity check
-    call DECCO_assignment_sanity_check(MyMolecule,DistOccUnocc,OccOrbitals,UnoccOrbitals)
+    if(.not. DECinfo%do_lofex) then
+       ! Sanity check
+       call DECCO_assignment_sanity_check(MyMolecule,DistOccUnocc,OccOrbitals,UnoccOrbitals)
+    end if
 
     ! Print orbital info
     call print_orbital_info_DECCO(nocc,nvirt,OccOrbitals,&
@@ -1188,7 +1205,7 @@ contains
           end do ReAssign
 
           if(did_reassign) then
-             write(DECinfo%output,*) 'WARNING: Reassigning virtupied orbital ', ax, &
+             write(DECinfo%output,*) 'WARNING: Reassigning virtual orbital ', ax, &
                   & ' from occ orbital ', idx, ' to occ orbital ',i
           else
              print *, 'Error for orbital: ',i
@@ -1200,7 +1217,7 @@ contains
              call print_orbital_info_DECCO(MyMolecule%nocc,MyMolecule%nvirt,OccOrbitals,&
                   & UnoccOrbitals,MyMolecule%ncore)
              call lsquit('DECCO_assignment_sanity_check: &
-                  &Valence orbital has no virtupied orbital(s) assigned!',-1)
+                  &Valence orbital has no virtual orbital(s) assigned!',-1)
           end if
 
        end if ValenceProblem
@@ -1221,7 +1238,7 @@ contains
           call print_orbital_info_DECCO(MyMolecule%nocc,MyMolecule%nvirt,OccOrbitals,&
                & UnoccOrbitals,MyMolecule%ncore)
           call lsquit('DECCO_assignment_sanity_check: &
-               &Core orbital has virtupied orbital(s) assigned!',-1)
+               &Core orbital has virtual orbital(s) assigned!',-1)
        end if
     end do
 
@@ -1873,16 +1890,16 @@ contains
     call mat_free(UnitMatrix)
 
 
-    ! Create occupied and virtupied vectors
+    ! Create occupied and virtual vectors
     ! **************************************
 
     ! The occupied vector contains each occupied canonical orbital projected
     ! against the full set of occupied LCM orbitals:
     ! occupied_vector(i) = sum_j SCLocc(i,j)**2
     ! and similarly for the virtual vector.
-    ! Thus, each element in the occupied_vector and the virtupied_vector
+    ! Thus, each element in the occupied_vector and the virtual_vector
     ! has to equal one. And the sum of elements equals no/nv for
-    ! occupied/virtupied vectors.
+    ! occupied/virtual vectors.
 
     call mem_alloc(occ_vector,no)
     call mem_alloc(virt_vector,nv)
@@ -2259,7 +2276,7 @@ contains
   end subroutine ZeroSubsystemCMO
 
   !> \brief Write all orbitals to file "DECorbitals.restart"
-  !> with occupied orbitals before virtupied orbitals.
+  !> with occupied orbitals before virtual orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
   subroutine write_DECorbitals_to_file(nocc,nvirt,&
@@ -2268,7 +2285,7 @@ contains
     implicit none
     !> Number of occupied orbitals in full molecule
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals in full molecule
+    !> Number of virtual orbitals in full molecule
     integer, intent(in) :: nvirt
     !> Occupied orbital info for full molecule
     type(decorbital), dimension(nocc), intent(in) :: OccOrbitals
@@ -2293,7 +2310,7 @@ contains
     end do
 
 
-    ! Write virtupied orbitals to file
+    ! Write virtual orbitals to file
     ! *********************************
     do i=1,nvirt
        call orbital_write(UnoccOrbitals(i),funit)
@@ -2310,7 +2327,7 @@ contains
 
 
   !> \brief Read all orbitals from file "DECorbitals.restart"
-  !> with occupied orbitals before virtupied orbitals.
+  !> with occupied orbitals before virtual orbitals.
   !> \author Kasper Kristensen
   !> \date January 2011
   subroutine read_DECorbitals_from_file(nocc,nvirt,&
@@ -2319,7 +2336,7 @@ contains
     implicit none
     !> Number of occupied orbitals in full molecule
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals in full molecule
+    !> Number of virtual orbitals in full molecule
     integer, intent(in) :: nvirt
     !> Occupied orbital info for full molecule
     type(decorbital), dimension(nocc), intent(inout) :: OccOrbitals
@@ -2357,7 +2374,7 @@ contains
        end do
 
 
-       ! Read virtupied orbitals from file
+       ! Read virtual orbitals from file
        ! **********************************
        do i=1,nvirt
           UnoccOrbitals(i) = orbital_read(funit)
@@ -2603,7 +2620,7 @@ contains
     implicit none
     !> Number of occupied orbitals in full molecule
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals in full molecule
+    !> Number of virtual orbitals in full molecule
     integer, intent(in) :: nvirt
     !> Number of basis functions in full molecule
     integer,intent(in) :: nbasis
@@ -2773,7 +2790,7 @@ contains
   end function which_orbitals_are_target_orbitals
 
 
-  !> \brief Print number of occupied and virtupied orbitals assigned to each atom for
+  !> \brief Print number of occupied and virtual orbitals assigned to each atom for
   !> all atoms in the molecule.
   !> \author Kasper Kristensen
   subroutine print_orbital_info(mylsitem,nocc,natoms,nvirt,OccOrbitals,&
@@ -2786,7 +2803,7 @@ contains
     integer, intent(in) :: natoms
     !> Number of occupied orbitals
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer, intent(in) :: nvirt
     !> Occupied orbitals
     type(decorbital), intent(in) :: OccOrbitals(nocc)
@@ -2909,7 +2926,7 @@ contains
 
 
 
-  !> \brief Print number of occupied and virtupied orbitals assigned to each atom for
+  !> \brief Print number of occupied and virtual orbitals assigned to each atom for
   !> all atoms in the molecule.
   !> \author Kasper Kristensen
   subroutine print_orbital_info_DECCO(nocc,nvirt,OccOrbitals,&
@@ -2918,7 +2935,7 @@ contains
     implicit none
     !> Number of occupied orbitals
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer, intent(in) :: nvirt
     !> Occupied orbitals
     type(decorbital), intent(in) :: OccOrbitals(nocc)
@@ -2932,6 +2949,7 @@ contains
     real(realk) :: occ_av_orbital_extent, virt_av_orbital_extent
 
 
+
     ! Find average and maximum orbital extent
     ! ***************************************
     ! Occupied
@@ -2942,37 +2960,39 @@ contains
     call get_orbital_extent_info(nvirt,UnoccOrbitals,virt_max_orbital_extent,&
          & virt_av_orbital_extent, virt_idx)
 
-    ! Number of virtupied orbitals assigned to each occupied orbital
+    ! Number of virtual orbitals assigned to each occupied orbital
     call DECCO_get_nvirt_per_occ_orbital(nocc,nvirt,UnoccOrbitals,nvirt_per_occ)
 
 
     ! Print out number of orbitals
     ! ****************************
-    write(DECinfo%output,*)
-    write(DECinfo%output,*)
-    write(DECinfo%output,*) '**************************************'
-    write(DECinfo%output,*) 'DECCO ORBITAL DISTRIBUTION INFORMATION'
-    write(DECinfo%output,*) '**************************************'
-    write(DECinfo%output,*)
-    if(DECinfo%frozencore) then
-       write(DECinfo%output,*) '--- one fragment per valence orbital!'
-       write(DECinfo%output,*) '--- core orbitals are absorbed into valence fragments.'
+    if(.not. DECinfo%do_lofex) then ! this printout does not make sense for LoFEx
+       write(DECinfo%output,*)
+       write(DECinfo%output,*)
+       write(DECinfo%output,*) '**************************************'
+       write(DECinfo%output,*) 'DECCO ORBITAL DISTRIBUTION INFORMATION'
+       write(DECinfo%output,*) '**************************************'
+       write(DECinfo%output,*)
+       if(DECinfo%frozencore) then
+          write(DECinfo%output,*) '--- one fragment per valence orbital!'
+          write(DECinfo%output,*) '--- core orbitals are absorbed into valence fragments.'
+          write(DECinfo%output,*)
+       end if
+       write(DECinfo%output,*) '   Occ index     #Unocc Orbitals'
+       do i=ncore+1,nocc
+          write(DECinfo%output,'(1X,I5,12X,I10)') i,nvirt_per_occ(i)
+       end do
+       write(DECinfo%output,'(1X,A,11X,I6,11X,I6)') 'Total:', nocc-ncore, nvirt
        write(DECinfo%output,*)
     end if
-    write(DECinfo%output,*) '   Occ index     #Unocc Orbitals'
-    do i=ncore+1,nocc
-       write(DECinfo%output,'(1X,I5,12X,I10)') i,nvirt_per_occ(i)
-    end do
-    write(DECinfo%output,'(1X,A,11X,I6,11X,I6)') 'Total:', nocc-ncore, nvirt
-    write(DECinfo%output,*)
 
 
     ! Print out orbital extent summary
     ! ********************************
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) 'ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)'
-    write(DECinfo%output,*) '**********************************************************************'
+    write(DECinfo%output,*) 'ORBITAL EXTENT INFORMATION'
+    write(DECinfo%output,*) '**************************'
     write(DECinfo%output,*)
     write(DECinfo%output,'(1X,a,i6,a,i6)') 'Maximum occ orbital extent (#AOs) = ', occ_max_orbital_extent, &
          & '   -- Orbital index', occ_idx
@@ -3023,11 +3043,11 @@ contains
     implicit none
     !> Number of occupied orbitals
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer, intent(in) :: nvirt
     !> Unoccupied orbitals
     type(decorbital), intent(in) :: UnoccOrbitals(nvirt)
-    !> Number of virtupied orbitals assigned to each occupied orbital
+    !> Number of virtual orbitals assigned to each occupied orbital
     integer, intent(inout) :: nvirt_per_occ(nocc)
     integer :: i,j
 
@@ -3053,7 +3073,7 @@ contains
     integer, intent(in) :: natoms
     !> Number of occupied orbitals
     integer, intent(in) :: nocc
-    !> Number of virtupied orbitals
+    !> Number of virtual orbitals
     integer, intent(in) :: nvirt
     !> Occupied orbitals
     type(decorbital), intent(in) :: OccOrbitals(nocc)
@@ -3094,7 +3114,7 @@ contains
           if(something_wrong) then
              write(DECinfo%output,*) 'Atom = ',i
              write(DECinfo%output,*) 'Number of occupied orbitals   assigned = ', nocc_per_atom(i)
-             write(DECinfo%output,*) 'Number of virtupied orbitals assigned = ', nvirt_per_atom(i)
+             write(DECinfo%output,*) 'Number of virtual orbitals assigned = ', nvirt_per_atom(i)
              call lsquit('Orbital assigment is inconsistent &
                   & with DEC scheme',DECinfo%output)
           end if
@@ -3119,7 +3139,7 @@ contains
        if(something_wrong) then
           write(DECinfo%output,*) 'Atom = ',i
           write(DECinfo%output,*) 'Number of occupied orbitals   assigned = ', nocc_per_atom(i)
-          write(DECinfo%output,*) 'Number of virtupied orbitals assigned = ', nvirt_per_atom(i)
+          write(DECinfo%output,*) 'Number of virtual orbitals assigned = ', nvirt_per_atom(i)
           call lsquit('Secondary orbital assigment is inconsistent &
                & with DEC scheme',DECinfo%output)
        end if
@@ -3186,7 +3206,7 @@ contains
     integer,intent(in) :: ncore
     !> Number of occupied orbitals in full molecule
     integer,intent(in) :: nocc
-    !> Number of virtupied orbitals in full molecule
+    !> Number of virtual orbitals in full molecule
     integer,intent(in) :: nvirt
     !> Number of atoms in full molecule
     integer,intent(in) :: nAtoms
@@ -3222,7 +3242,7 @@ contains
     integer,intent(in) :: ncore
     !> Number of occupied orbitals in full molecule
     integer,intent(in) :: nocc
-    !> Number of virtupied orbitals in full molecule
+    !> Number of virtual orbitals in full molecule
     integer,intent(in) :: nvirt
     !> Number of atoms in full molecule
     integer,intent(in) :: nAtoms
@@ -3271,7 +3291,7 @@ contains
           endif
 
        else
-          ! Consider occupied as well as virtupied orbitals
+          ! Consider occupied as well as virtual orbitals
           if( (nocc_per_atom(i)==0) .and. (nvirt_per_atom(i)==0) )then
              dofrag(i)=.false.
           end if

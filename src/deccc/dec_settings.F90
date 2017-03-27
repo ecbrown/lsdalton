@@ -196,6 +196,10 @@ contains
        case('.CCS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
+       case('.RICCS')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .TRUE. !we need an Aux basis 
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
@@ -363,9 +367,11 @@ contains
        ! Read LoFEx keywords
        ! -------------------
        case('*LOFEX')
-          call read_lofex_input(word,input,readword)
-
-
+          call read_lofex_input(word,input,readword,doRI)
+       case('*CORNFLEX')
+          DECinfo%lofex%nto_ccs = .true.
+          DECinfo%lofex%nto_CISDp = .true.
+          call read_lofex_input(word,input,readword,doRI)
 
        ! CHOICE OF ORBITALS
        ! ==================
@@ -403,6 +409,8 @@ contains
        case('.CHECKLCM'); DECinfo%check_lcm_orbitals=.true.
        case('.CHECKSUBSYSTEMLOC'); DECinfo%check_Occ_SubSystemLocality=.true.
        case('.FORCESUBSYSTEMLOC'); DECinfo%force_Occ_SubSystemLocality=.true.
+       case('.RICC2_MINAOBATCH')
+          DECinfo%ricc2_minAObatch=.true.
 
 
     
@@ -557,7 +565,7 @@ contains
           !Include all atomic orbitals on all atoms in the molecule 
           DECinfo%FullAuxAtomicExtent  = .true.
        case('.NAF')
-          DECinfo%NAF                      = .true.
+          DECinfo%NAF                  = .true.
        case('.NAFTHRESHOLD')
           read(input,*) DECinfo%NAFthreshold
        case('.RIMP2SUBGROUPSIZE')
@@ -942,6 +950,9 @@ contains
 
     ENDDO
 
+    ! use RI approx also for fock build in the CC part
+    DECinfo%doRI = doRI
+
 #ifdef VAR_MPI
     ! Number of workers = Number of nodes minus master itself
     nworkers = infpar%nodtot -1
@@ -996,9 +1007,16 @@ contains
            DECinfo%CCexci = .true.
            read(input,*) DECinfo%ccresp%nexcit
 
+        case('.NEXCITCCS')
+           DECinfo%CCexci = .true.
+           read(input,*) DECinfo%ccresp%nexcitCCS
+
         case('.SPECTRUM')
            DECinfo%ccresp%spectrum = .true.
            DECinfo%CCmultipliers = .true.
+
+        case('.OPERATOR')
+           read(input,*) DECinfo%ccresp%oper
 
         case('.USE_LEFT_TRANSFO')
            DECinfo%ccresp%LHTR = .true.
@@ -1033,9 +1051,6 @@ contains
         case('.MACRO_MAXIT')
            read(input,*) DECinfo%ccresp%macro_maxit
 
-        case('.SAVE_VECTORS')
-           DECinfo%ccresp%save_vectors = .true.
-
         case('.USE_DIIS')
            DECinfo%ccresp%use_diis = .true.
            DECinfo%use_crop = .false.
@@ -1046,6 +1061,12 @@ contains
 
         case('.CCS_HACK')
            DECinfo%ccresp%ccs_hack = .true.
+
+        case('.NO_CCS_START_GUESS')
+           DECinfo%ccresp%ccs_start_guess = .false.
+
+        case('.NO_PLOT_NTOS') 
+           DECinfo%ccresp%plot_ntos = .false.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *CCRESPONSE input: ",word
@@ -1060,7 +1081,7 @@ contains
   !> \brief: Read *LOFEX part of LSDALTON.INP file and set type accordingly
   !> \author: Pablo Baudin
   !> \date: Feb. 2016
-  subroutine read_lofex_input(word,input,readword)
+  subroutine read_lofex_input(word,input,readword,doRI)
 
      implicit none
      !> Word read from input
@@ -1069,6 +1090,8 @@ contains
      integer, intent(in) :: input
      !> Logical for keeping track of when to read
      logical, intent(inout) :: readword
+     !> Logical for requirments of RI basis sets
+     logical, intent(inout) :: doRI
      character(len=80) :: myword
 
      ! If we are here it's because a LoFEx 
@@ -1110,19 +1133,40 @@ contains
            read(input,*) DECinfo%lofex%list_thres 
         case('.LIST_STEP')
            read(input,*) DECinfo%lofex%list_step
-        case('.USE_CCS') 
-           DECinfo%lofex%use_ccs = .true.
-        case('.NO_PLOT_NTOS') 
-           DECinfo%lofex%plot_ntos = .false.
+        case('.NTO_CCS') 
+           DECinfo%lofex%nto_ccs = .true.
+        case('.NTO_CC2') 
+           DECinfo%lofex%nto_ccs = .true.
+           DECinfo%lofex%nto_cc2 = .true.
+        case('.NTO_CIS(D)') 
+           ! Note: We use the same strategy and files as for CIS(D').
+           DECinfo%lofex%nto_ccs = .true.
+           DECinfo%lofex%nto_CISDp = .true.
+           DECinfo%lofex%nto_CISD = .true.
         case('.NMACROIT')
            read(input,*) DECinfo%lofex%nmacroit
-        case('.TRACK_ROOTS')
-           DECinfo%lofex%track_roots = .true.
+        case('.NOT_TRACK_ROOTS')
+           DECinfo%lofex%track_roots = .false.
         case('.FORCE_SPECTRUM')
            DECinfo%lofex%force_spectrum = .true.
        case('.XOS_OPT_MODEL') 
           read(input,*) myword
           call find_model_number_from_input(myword,DECinfo%lofex%xos_opt_model)
+       case('.PROJECTION_THRES') 
+          read(input,*) DECinfo%lofex%proj_thres
+       case('.ADD_CCS_CONTRIB') 
+           DECinfo%lofex%add_ccs_contrib = .true.
+           DECinfo%lofex%nto_ccs = .true.
+       case('.OVERLAP_THR')
+           read(input,*) DECinfo%lofex%overlap_thr
+       case('.NTO_THR')
+           read(input,*) DECinfo%lofex%nto_thr
+       case('.CCS_NTO_THR')
+           read(input,*) DECinfo%lofex%ccs_nto_thr
+       case('.FD_THR')
+           read(input,*) DECinfo%lofex%Fd_thr
+       case('.DEBUG')
+          DECinfo%lofex%debug = .true.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1130,6 +1174,23 @@ contains
         end select
 
      end do
+
+     ! depending on XOS optimization model, RI basis sets might be required
+     ! MODIFY FOR NEW MODEL
+     select case(DECinfo%lofex%xos_opt_model)
+     case(MODEL_RICC2) ! default
+        doRI = .true.
+     case(MODEL_CCSD)
+        ! no need for RI 
+     case default
+        write(DECinfo%output,*) 'Invalid XOS optimization model in LoFEx'
+        write(DECinfo%output,*) '   Default model is RICC2'
+        write(DECinfo%output,*) '   Other valid model is CCSD'
+        print *, 'Invalid XOS optimization model in LoFEx'
+        print *, '   Default model is RICC2'
+        print *, '   Other valid model is CCSD'
+        call lsquit('Invalid XOS optimization model in LoFEx',DECinfo%output)
+     end select
 
   end subroutine read_lofex_input
 
@@ -1354,8 +1415,15 @@ contains
              call lsquit('P_EOM_MBPT2 only for Jacobian right transformation!',-1)
           end if
        end if
-       if (DECinfo%ccresp%spectrum.and.DECinfo%ccmodel/=MODEL_RICC2) then
-          call lsquit('Spectrum feature only implemented with RICC2 model',DECinfo%output) 
+       if (DECinfo%ccresp%spectrum) then
+          select case(DECinfo%ccmodel)
+          case(MODEL_CCS,MODEL_RICC2)
+             ! everything is fine
+          case default
+             write(DECinfo%output,'(4X,A)') 'WARNING: Spectrum feature not implemented for ',&
+                & DECinfo%cc_models(DECinfo%ccmodel)
+             call lsquit('Spectrum feature not implemented for this model',DECinfo%output) 
+          end select
        end if
        if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
           write(DECinfo%output,'(4X,A)') "WARNING: the .CCS_HACK keyword will have no effect"
@@ -1381,6 +1449,17 @@ contains
 
 
        end if RightTransfo
+
+       ! Number of excited states for CCS should be at least the same as for the target CC model
+       if(DECinfo%ccresp%nexcitCCS < DECinfo%ccresp%nexcit) then
+          DECinfo%ccresp%nexcitCCS = DECinfo%ccresp%nexcit
+          write(DECinfo%output,'(4X,A,i8)') 'WARNING: Setting number of CCS excitation energies to ', &
+               & DECinfo%ccresp%nexcitCCS
+       end if
+
+       ! no CCS start guess for CCS model
+       if (DECinfo%ccmodel == MODEL_CCS) DECinfo%ccresp%ccs_start_guess = .false.
+       if (DECinfo%ccresp%P_EOM_MBPT2) DECinfo%ccresp%ccs_start_guess = .false.
 
     end if CCresponse
 
@@ -1426,12 +1505,9 @@ contains
        DECinfo%force_distribution      = .true.
        DECinfo%distribute_fullmolecule = .false.
 
-       if (DECinfo%lofex%nmacroit>1) DECinfo%lofex%save_ao_vectors = .true.
        if (DECinfo%lofex%nmacroit<1) then
           call lsquit('*LOFEX requires .NMACROIT > 0 !!',DECinfo%output)
        end if
-
-       if (.not.DECinfo%lofex%track_roots) DECinfo%lofex%save_ao_vectors = .true.
 
        ! frozen core is required
        if (.not.DECinfo%frozencore) then
@@ -1439,6 +1515,41 @@ contains
           print *, "WARNING: LoFEx turns on the frozencore approximation by default"
           DECinfo%frozencore = .true.
        end if
+
+       ! force spectrum option
+       if (DECinfo%lofex%force_spectrum) then
+          if (.not.DECinfo%ccresp%spectrum) then
+             call lsquit('.FORCE_SPECTRUM option requires the .SPECTRUM keyword under *CCRESPONSE',DECinfo%output)
+          end if
+          write(DECinfo%output,'(4X,A)') "WARNING: The force spectrum option in lofex checks only"
+          write(DECinfo%output,'(4X,A)') "   the oscillator strength, not the excitation energies."
+          write(DECinfo%output,'(4X,A)') "   It is highly experimental and it uses the track root"
+          write(DECinfo%output,'(4X,A)') "   option instead of projection of previous roots."
+       end if
+
+       if (DECinfo%lofex%nto_cc2) then
+          write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
+          DECinfo%lofex%list = 7
+          ! use force spectrum for cornflex
+          if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
+       end if
+       if (DECinfo%lofex%nto_CISDp) then
+          DECinfo%lofex%list = 8
+          ! use force spectrum for cornflex
+          if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
+       end if
+
+       if (DECinfo%lofex%nto_thr<-10.0_realk) then
+          !threshold not specify by user get default depending on input
+          if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+             ! Threshold used for cornflex
+             DECinfo%lofex%nto_thr = 1.0e-4_realk
+          else
+             ! Threshold used for lofex
+             DECinfo%lofex%nto_thr = 1.0e-1_realk
+          end if
+       end if
+
     end if LoFEx
 
 
@@ -1803,8 +1914,8 @@ contains
 
     ! CCS
     if (DECinfo%ccmodel==MODEL_CCS) then
-       if (.not.DECinfo%full_molecular_cc .and. .not. DECinfo%do_lofex) then
-          call lsquit('RICC2 doesnot work with DEC (unless you use *LOFEX)!',-1)
+       if (.not.DECinfo%full_molecular_cc) then
+          call lsquit('CCS doesnot work with DEC!',-1)
        end if
        if (DECinfo%CCSDpreventcanonical) then
           call lsquit('CCS requires (pseudo)-canonical orbitals remove&
@@ -1918,7 +2029,9 @@ contains
 
     write(lupri,*) 'CCexci ', DECinfo%CCexci
     write(lupri,*) 'CCresp%Nexcit ',           DECinfo%ccresp%nexcit
+    write(lupri,*) 'CCresp%NexcitCCS',         DECinfo%ccresp%nexcitCCS
     write(lupri,*) 'CCresp%spectrum ',         DECinfo%ccresp%spectrum
+    write(lupri,*) 'CCresp%Oper ',             DECinfo%ccresp%Oper
     write(lupri,*) 'CCresp%LHTR ',             DECinfo%ccresp%LHTR
     write(lupri,*) 'CCresp%Thres ',            DECinfo%ccresp%Thres
     write(lupri,*) 'CCresp%MaxSubspace ',      DECinfo%ccresp%MaxSubspace
@@ -1930,7 +2043,7 @@ contains
     write(lupri,*) 'CCResp%P_EOM_MBPT2 ',      DECinfo%ccresp%P_EOM_MBPT2
     write(lupri,*) 'CCresp%MacroThr ',         DECinfo%ccresp%MacroThr
     write(lupri,*) 'CCresp%Macro_maxit ',      DECinfo%ccresp%Macro_maxit
-    write(lupri,*) 'CCresp%save_vectors ',     DECinfo%ccresp%save_vectors
+    write(lupri,*) 'ccresp%plot_ntos',         DECinfo%ccresp%plot_ntos
 
     write(lupri,*) 'do_LoFEx',    DECinfo%do_lofex
     write(lupri,*) 'lofex%thres', DECinfo%lofex%thres
@@ -1939,12 +2052,22 @@ contains
     write(lupri,*) 'lofex%list',  DECinfo%lofex%list
     write(lupri,*) 'lofex%list_thres',  DECinfo%lofex%list_thres
     write(lupri,*) 'lofex%list_step',  DECinfo%lofex%list_step
-    write(lupri,*) 'lofex%use_ccs',  DECinfo%lofex%use_ccs
-    write(lupri,*) 'lofex%plot_ntos',  DECinfo%lofex%plot_ntos
+    write(lupri,*) 'lofex%nto_ccs',  DECinfo%lofex%nto_ccs
+    write(lupri,*) 'lofex%nto_cc2',  DECinfo%lofex%nto_cc2
+    write(lupri,*) 'lofex%nto_CISDp',  DECinfo%lofex%nto_CISDp
+    write(lupri,*) 'lofex%nto_CISD',  DECinfo%lofex%nto_CISD
+    write(lupri,*) 'lofex%add_ccs_contrib',  DECinfo%lofex%add_ccs_contrib
     write(lupri,*) 'lofex%nmacroit',  DECinfo%lofex%nmacroit
     write(lupri,*) 'lofex%track_roots',  DECinfo%lofex%track_roots
     write(lupri,*) 'lofex%force_spectrum',  DECinfo%lofex%force_spectrum
     write(lupri,*) 'lofex%xos_opt_model',  DECinfo%lofex%xos_opt_model
+    write(lupri,*) 'lofex%proj_thres',  DECinfo%lofex%proj_thres
+    write(lupri,*) 'lofex%overlap_thr',  DECinfo%lofex%overlap_thr
+    write(lupri,*) 'lofex%nto_thr',  DECinfo%lofex%nto_thr
+    write(lupri,*) 'lofex%ccs_nto_thr',  DECinfo%lofex%ccs_nto_thr
+    write(lupri,*) 'lofex%Fd_thr',  DECinfo%lofex%Fd_thr
+    write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
+    write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
@@ -2107,6 +2230,7 @@ contains
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
     case('.CCS');     modelnumber = MODEL_CCS
+    case('.RICCS');   modelnumber = MODEL_CCS ! RICCS is just like CCS except it uses DENSFIT in the fock build
     case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed

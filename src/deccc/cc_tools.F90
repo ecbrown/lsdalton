@@ -21,6 +21,7 @@ module cc_tools_module
    use reorder_frontend_module
    use tensor_interface_module
    use gpu_interfaces
+   use files
 #ifdef VAR_OPENACC
    use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
 #endif
@@ -77,8 +78,9 @@ contains
       type(lofex_item), intent(inout), optional :: lofex_data
 
       real(realk) :: strength(nexc,3), osc
-      integer :: i, j
+      integer :: i, j, funit
       logical :: prt
+      character(40) :: filename
 
       prt = (DECinfo%PL>0)
       prt = .true. !temp
@@ -94,7 +96,14 @@ contains
       if (prt) then
          ! print right transition moments
          ! ------------------------------
-         write(DECinfo%output,'(//,x,a)') "Length gauge was used for the dipole moments integrals"
+         select case(DECinfo%ccresp%Oper)
+         case('DIPLEN ')
+            write(DECinfo%output,'(//,x,a)') "Length gauge was used for the dipole moments integrals"
+         case('DIPVEL ')
+            write(DECinfo%output,'(//,x,a)') "Velocity gauge was used for the dipole moments integrals"
+         case default
+            write(DECinfo%output,'(//,x,3a)') "Operator used: ",DECinfo%ccresp%Oper," => unkown results !!"
+         end select
          write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Right transition dipole moments (a.u.):"
          write(DECinfo%output,'(x,a)') "------------------------------------------------"
          write(DECinfo%output,'(/,x,a)') "State            X               Y               Z             Freq."
@@ -123,18 +132,76 @@ contains
 
       ! calculate and print oscillator strengths
       ! ----------------------------------------
-      write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (length gauge):"
-      write(DECinfo%output,'(x,a)') "============================================="
-      write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
-      do i=1,nexc
-         osc = 0.0_realk
-         do j=1,3
-            osc = osc + strength(i,j)
+      select case(DECinfo%ccresp%Oper)
+      case('DIPLEN ')
+         write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (length gauge):"
+         write(DECinfo%output,'(x,a)') "============================================="
+         write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
+         do i=1,nexc
+            osc = 0.0_realk
+            do j=1,3
+               osc = osc + strength(i,j)
+            end do
+            osc = 2.0_realk*excit(i)*osc/3.0_realk
+            if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
+            write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
          end do
-         osc = 2.0_realk*excit(i)*osc/3.0_realk
-         if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
-         write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
-      end do
+      case('DIPVEL ')
+         write(DECinfo%output,'(//,x,a,a)') DECinfo%cc_models(ccmodel), " Oscillator strengths (Velocity gauge):"
+         write(DECinfo%output,'(x,a)') "==============================================="
+         write(DECinfo%output,'(/,x,a)') "State        Osc. str.     Freq. (a.u.)         (eV)          (cm-1) "
+         do i=1,nexc
+            osc = 0.0_realk
+            do j=1,3
+               osc = osc + strength(i,j)
+            end do
+            osc = 2.0_realk*osc/(3.0_realk*excit(i))
+            if (DECinfo%do_lofex) lofex_data%osc_str(lofex_data%iexc) = osc
+            write(DECinfo%output,'(i5,2x,3f16.8,4x,f12.4)') i, osc, excit(i), excit(i)*hartree_to_eV, excit(i)*hartree_to_cm1
+         end do
+      case default
+         ! no strength defined
+      end select
+
+      ! hacky stuff :/
+      if (DECinfo%lofex%add_ccs_contrib .and. DECinfo%ccmodel==MODEL_CCS .and. DECinfo%full_molecular_cc) then
+         ! We should be in here only when performing the full CCS calculation to get the starting guess
+         ! before a lofex calculation is done at a higher level (eg CC2 or CCSD).
+         ! to evaluate long-range corrections, the osc-str on the full system is saved to file 
+         ! and hopefully deleted later on.
+
+         funit = -1
+         filename = "oscillator_strengths.ccs"
+         call lsopen(funit,filename,'unknown','unformatted')
+
+         rewind(funit)
+         write(funit) int(nexc, kind=long)
+         select case(DECinfo%ccresp%Oper)
+         case('DIPLEN ')
+            do i=1,nexc
+               osc = 0.0_realk
+               do j=1,3
+                  osc = osc + strength(i,j)
+               end do
+               osc = 2.0_realk*excit(i)*osc/3.0_realk
+               write(funit) int(i, kind=long), osc
+            end do
+         case('DIPVEL ')
+            do i=1,nexc
+               osc = 0.0_realk
+               do j=1,3
+                  osc = osc + strength(i,j)
+               end do
+               osc = 2.0_realk*osc/(3.0_realk*excit(i))
+               write(funit) int(i, kind=long), osc
+            end do
+         case default
+            call lsquit("This is bad!!!", DECinfo%output)
+         end select
+         call lsclose(funit,'KEEP')
+      end if
+
+
  
    end subroutine print_spectrum_info
 
@@ -3991,7 +4058,7 @@ contains
    end subroutine ccsdpt_decnp_e5_full
 
 
-   subroutine get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,sync)
+   subroutine get_t1_matrices(MyLsitem,t1,Co,Cv,yo,xv,fock,t1fock,sync,use_t1fock)
      implicit none
      type(lsitem),intent(inout) :: MyLsItem
      type(tensor), intent(inout) :: t1, Co, Cv
@@ -4000,6 +4067,7 @@ contains
      type(tensor), intent(inout) :: t1fock
      type(tensor) :: tmp,t1Dens
      logical, intent(in) :: sync
+     logical, intent(in) :: use_t1fock
      integer :: nb,no,nv
      real(realk), pointer :: w1(:), w2(:)
 
@@ -4019,26 +4087,32 @@ contains
      call tensor_cp_data(Co,yo)
      call tensor_contract(yo,'yo(Mi)+=Cv(Ma)t1(ai)',Cv,t1)
 
-     !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
-     call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
-     call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
-     call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',Cv,t1)
-     call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,Co)
-     call tensor_free(tmp)
+     if (use_t1fock) then
+        !ONLY USE T1 PART OF THE DENSITY MATRIX AND THE FOCK 
+        call tensor_init(t1Dens,[nb,nb],bg=mem_is_background_buf_init())
+        call tensor_init(tmp,[nb,no],bg=mem_is_background_buf_init())
+        call tensor_contract(tmp, 'tmp(Mi) = Cv(Ma) t1(ai)',Cv,t1)
+        call tensor_contract(t1Dens,'D(MN) = tmp(Mi)Co(Ni)',tmp,Co)
+        call tensor_free(tmp)
 
-     w1 => tensor_get_data_ptr(t1Dens)
-     w2 => tensor_get_data_ptr(t1fock)
-     call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,w2)
-     call tensor_free(t1Dens)
+        w1 => tensor_get_data_ptr(t1Dens)
+        w2 => tensor_get_data_ptr(t1fock)
+        call II_get_fock_mat_full(DECinfo%output,DECinfo%output,MyLsItem%setting,nb,w1,.false.,w2)
+        call tensor_free(t1Dens)
 
-     call tensor_add(t1fock,1.0E0_realk,fock)
+        call tensor_add(t1fock,1.0E0_realk,fock)
 
-     ! synchronize singles data on slaves
+        ! synchronize singles data on slaves
+#ifdef VAR_MPI
+        if( sync .and. tensor_is_DenseReplicated(t1fock) ) call tensor_sync_replicated(t1fock)
+#endif
+     end if
+
 #ifdef VAR_MPI
      if( sync .and. tensor_is_DenseReplicated(xv) )     call tensor_sync_replicated(xv)
      if( sync .and. tensor_is_DenseReplicated(yo) )     call tensor_sync_replicated(yo)
-     if( sync .and. tensor_is_DenseReplicated(t1fock) ) call tensor_sync_replicated(t1fock)
 #endif
+
    end subroutine get_t1_matrices
 
 

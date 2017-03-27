@@ -48,8 +48,60 @@ module ricc2_noddy_module
    public :: get_f2_matrix_dbg, get_f2_matrix_dbg_bis
    public :: get_ricc2_eta_density_matrix_dbg
    public :: get_ricc2_right_transfo_dbg
+   public :: get_ccs_mult_RHS
 
 contains
+
+subroutine get_ccs_mult_RHS(nb,no,nv,sigma1,b1,co,cv,lsit)
+
+   implicit none
+
+   !> Number of basis functions
+   integer, intent(in) :: nb
+   !> Number of occupied orbitals
+   integer, intent(in) :: no
+   !> Number of virtual orbitals
+   integer, intent(in) :: nv
+   !> the linear transformed vector
+   real(realk), intent(inout) :: sigma1(nv,no)
+   !> the singles trial excitation vector
+   real(realk), intent(in) :: b1(nv,no)
+   !> canonical MO coefficients 
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   !> LS item with information needed for integrals
+   type(lsitem), intent(inout) :: lsit
+
+   !> Local variables
+   type(array2) :: aCo, aCv
+   type(array4) :: gao, Lovov
+   integer :: a,b,c,d,i,j,k,l,p
+
+   ! get AO integrals 
+   call get_full_eri(lsit,nb,gao)
+
+   aCo = array2_init([nb,no],Co)
+   aCv = array2_init([nb,nv],Cv)
+
+   Lovov = getL(gao,aco,acv,aco,acv)
+
+   sigma1 = 0.0_realk
+   do i=1,no
+      do a=1,nv
+         do j=1,no
+            do b=1,nv
+               sigma1(a,i) = sigma1(a,i) - 2.0_realk*Lovov%val(i,a,j,b)*b1(b,j)
+            end do
+         end do
+      end do
+   end do
+
+   call array4_free(gao)
+   call array4_free(Lovov)
+
+   call array2_free(aco)
+   call array2_free(acv)
+
+end subroutine get_ccs_mult_RHS
 
 subroutine get_ricc2_right_transfo_dbg(nb,no,nv,t1,r1,s1,exc,eocc,evir,co,cv,xv,yo,lsit)
    implicit none
@@ -1717,7 +1769,7 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (pb) then
       write(DECinfo%output,'(/,a)') "ricc2 dbg problem in integral check oooo"
-      write(DECinfo%output,'(a,2i4)') "Number of wrong elmts", ipb,no*no*no*no
+      write(DECinfo%output,'(a,2i6)') "Number of wrong elmts", ipb,no*no*no*no
       write(DECinfo%output,'(a,E10.1)') "Threshold used", thres
       if (dbg) then
          write(DECinfo%output,'(/,a)') "print correct matrix"
@@ -1762,7 +1814,7 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (pb) then
       write(DECinfo%output,'(/,a)') "ricc2 dbg problem in integral check ovov"
-      write(DECinfo%output,'(a,2i4)') "Number of wrong elmts", ipb,no*nv*no*nv
+      write(DECinfo%output,'(a,2i6)') "Number of wrong elmts", ipb,no*nv*no*nv
       write(DECinfo%output,'(a,E10.1)') "Threshold used", thres
       if (dbg) then
          write(DECinfo%output,'(/,a)') "print correct matrix"
@@ -1808,7 +1860,7 @@ subroutine ricc2_dbg_check_integrals(nx,nb,no,nv,Boo,Bvo,Bov,Co,xv,yo,Cv,lsit)
 
    if (pb) then
       write(DECinfo%output,'(/,a)') "ricc2 dbg problem in integral check vovo"
-      write(DECinfo%output,'(a,2i4)') "Number of wrong elmts", ipb,no*nv*no*nv
+      write(DECinfo%output,'(a,2i6)') "Number of wrong elmts", ipb,no*nv*no*nv
       write(DECinfo%output,'(a,E10.1)') "Threshold used", thres
       if (dbg) then
          write(DECinfo%output,'(/,a)') "print correct matrix"

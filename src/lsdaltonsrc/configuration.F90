@@ -1110,10 +1110,10 @@ subroutine DEC_meaningful_input(config)
 
      ! Check consistency of lofex input
      if (DECinfo%do_Lofex) then
-        if (DECinfo%lofex%use_ccs) then
+        if (DECinfo%lofex%nto_ccs) then
            if (config%response%tasks%doResponse) then
               write(DECinfo%output,*) "   "
-              write(DECinfo%output,*) "WARNING: Because of .USE_CCS keyword, the SCF response&
+              write(DECinfo%output,*) "WARNING: Because of .NTO_CCS keyword, the SCF response&
                  & calculation will be ignored by LoFEx" 
            end if
         else 
@@ -2290,12 +2290,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                 exit
              end if
              select case(word)
-             case('.STORE')
-                config%response%NTOinput%store = .true.
-             case('.PRINT')
-                read(LUCMD,*) config%response%NTOinput%PL
-             case('.PLT')
-                config%response%NTOinput%plt = .true.
              case('.THRES')
                 read(LUCMD,*) config%response%NTOinput%thres
              case default
@@ -3906,6 +3900,18 @@ config%av%ediis_history_size = config%av%diis_history_size
            &     'Warning: You have specified .RIMP2 in the dalton input but not supplied a fitting basis set'
       CALL lsQUIT('Density fitting input inconsitensy: add fitting basis set',config%lupri)
    endif
+   if(config%doRIMP2 .AND. (.NOT. config%integral%densfit))then
+      !HF was done without RI while CC is done with RI
+      !this may not be a problem
+      IF(DECinfo%gradient.OR.DECinfo%first_order)THEN
+         !Gradient are made assuming HF is done without RI
+         DECinfo%doRI = .FALSE.
+         WRITE(config%LUPRI,'(/A)') &
+              & 'Warning: DECRIMP2 gradient assume HF was done without densfit'
+         WRITE(config%LUPRI,'(/A)') &
+              & 'Warning: Deactivated the use of densfit in Fock build in CC'
+      ENDIF
+   endif   
 
    CABS_BASIS_PRESENT = config%integral%basis(CABBasParam)
 
