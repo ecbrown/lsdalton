@@ -112,13 +112,13 @@
                               | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
                               | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
      Static linking           | OFF
-     Last Git revision        | da2bd4869a1766afea677b335bae80228455a3c5
+     Last Git revision        | 7e6cb945cc4e6f3c00bba7d8d8cbcad5aecb8cc5
      Git branch               | pablo/cpt
-     Configuration time       | 2017-03-06 17:27:05.169336
+     Configuration time       | 2017-03-27 16:08:33.449824
   
 
          Start simulation
-     Date and time (Linux)  : Tue Mar  7 09:35:24 2017
+     Date and time (Linux)  : Mon Mar 27 16:12:10 2017
      Host name              : pablo-AU                                
                       
     ---------------------------------------------------
@@ -151,14 +151,14 @@
     .MAXIT
     1000
     **CC
-    .CCS
+    .RICCS
     .CANONICAL
     .MEMORY
     1.0
     *CCRESPONSE
     .NEXCIT
-    3
-    .CPSD2
+    2
+    .CPSD3
     *END OF INPUT
  
  
@@ -261,7 +261,7 @@
     The Screening threshold used for Exchange              :  1.0000E-08
     The Screening threshold used for One-electron operators:  1.0000E-15
     The SCF Convergence Criteria is applied to the gradnorm in AO basis
-    WARNING: Setting number of CCS excitation energies to        3
+    WARNING: Setting number of CCS excitation energies to        2
 
     End of configuration!
 
@@ -323,7 +323,7 @@
       6    -75.9845231992   -0.00000011701   -1.00      0.00000    0.00    0.0000000    1.099E-04 ###
       7    -75.9845231996   -0.00000000046   -1.00      0.00000    0.00    0.0000000    1.980E-05 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.38 seconds
+    >>>  CPU Time used in SCF iterations is   0.37 seconds
     >>> wall Time used in SCF iterations is   0.37 seconds
 
     Total no. of matmuls in SCF optimization:         59
@@ -401,8 +401,8 @@
     FULL: Number of core orbitals       :      1
     FULL: Number of valence orbitals    :      4
     FULL: Number of occ. orbitals       :      5
-    FULL: Number of occ. alpha orbitals :      0
-    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of occ. alpha orbitals :     -1
+    FULL: Number of occ. beta  orbitals :     -1
     FULL: Number of virt. orbitals      :      8
     FULL: Local memory use type full    :  0.32E-05
     FULL: Distribute matrices           : F
@@ -425,6 +425,53 @@
               Full molecular driver               
  ================================================ 
 
+
+--------------------------
+  Coupled-cluster energy  
+--------------------------
+
+Wave function    = CCS     
+MaxIter          =  100
+Num. b.f.        =   13
+Num. occ. orb.   =    5
+Num. unocc. orb. =    8
+Convergence      =  0.1E-08
+Debug mode       =    F
+Print level      =    2
+Use CROP         =    T
+CROP subspace    =    3
+Preconditioner   =    T
+Precond. B       =    T
+Singles          =    T
+
+ ### Starting CC iterations
+ ### ----------------------
+ ###  Iteration     Residual norm          CC energy
+ ###      1         0.548144430E-02         0.00000000    
+ ###      2         0.129603417E-02         0.00000000    
+ ###      3         0.207318021E-03         0.00000000    
+ ###      4         0.608208326E-04         0.00000000    
+ ###      5         0.797346346E-05         0.00000000    
+ ###      6         0.539373934E-06         0.00000000    
+ ###      7         0.458206399E-07         0.00000000    
+ ###      8         0.614759376E-08         0.00000000    
+ ###      9         0.317465669E-09         0.00000000    
+ CCSOL: MAIN LOOP      : 0.385    s
+
+
+-------------------------------
+  Coupled-cluster job summary  
+-------------------------------
+
+Hooray! CC equation is solved!
+CCSOL: Total cpu time    =  0.384     s
+CCSOL: Total wall time   =  0.386     s
+Singles amplitudes norm  =  0.1880411E-01
+Total amplitudes norm    =  0.1880411E-01
+Corr. energy             =      0.0000000000
+Number of CC iterations  =    9
+ CCSOLVER - tot time (min.)            0.00645
+
  JAC: Starting guess from orbital energies
 
 
@@ -432,39 +479,32 @@
  JAC        Information for Jacobian eigenvalue solver       
  JAC        ------------------------------------------       
  JAC 
- JAC Number of eigenvalues                 3
- JAC Initial subspace dimension            3
+ JAC Number of eigenvalues                 2
+ JAC Initial subspace dimension            2
  JAC Maximum subspace dimension           40
  JAC 
  JAC Start guess for eigenvalues
  JAC ---------------------------
  JAC       1    0.6997303087    
  JAC       2    0.7508053349    
- JAC       3    0.7954661590    
  JAC 
  JAC ********************************************************
  JAC
  JAC Jacobian eigenvalue solver
  JAC
  JAC Which   Subspace     Eigenvalue           Residual       Conv?  
- JAC     1       3        0.35469444         0.11595923        F
- JAC     2       4        0.43568718         0.13942446        F
- JAC     3       5        0.44211849         0.15255397        F
- JAC     1       6        0.34045517         0.11490908E-01    F
- JAC     2       7        0.41202592         0.71682942E-03    F
- JAC     3       8        0.42336299         0.45500604E-01    F
- JAC     1       9        0.34033748         0.16088013E-02    F
- JAC     2      10        0.41202538         0.37549197E-06    T
- JAC     3      10        0.42146864         0.73926635E-02    F
- JAC     1      11        0.34033688         0.36743512E-03    F
- JAC     2      12        0.41202538         0.37562282E-06    T
- JAC     3      12        0.42139270         0.22005080E-02    F
- JAC     1      13        0.34033687         0.71279374E-05    T
- JAC     2      13        0.41202538         0.37476577E-06    T
- JAC     3      13        0.42139079         0.85644345E-03    F
- JAC     1      14        0.34033687         0.71279374E-05    T
- JAC     2      14        0.41202538         0.37476577E-06    T
- JAC     3      14        0.42139071         0.90698182E-04    T
+ JAC     1       2        0.35404606         0.11547526        F
+ JAC     2       3        0.44183831         0.15245171        F
+ JAC     1       4        0.33992779         0.11452932E-01    F
+ JAC     2       5        0.42309994         0.45492748E-01    F
+ JAC     1       6        0.33981122         0.16106039E-02    F
+ JAC     2       7        0.42120408         0.74135979E-02    F
+ JAC     1       8        0.33981063         0.36723022E-03    F
+ JAC     2       9        0.42112790         0.22039612E-02    F
+ JAC     1      10        0.33981062         0.70960011E-05    T
+ JAC     2      10        0.42112597         0.85451679E-03    F
+ JAC     1      11        0.33981062         0.70960011E-05    T
+ JAC     2      11        0.42112590         0.91234277E-04    T
 
 
       ************************************************************
@@ -472,9 +512,11 @@
       ************************************************************
 
             Exci.    Hartree           eV            cm-1         
-              1      0.3403369       9.261042       74695.31    
-              2      0.4120254       11.21179       90429.12    
-              3      0.4213907       11.46663       92484.57    
+              1      0.3398106       9.246722       74579.81    
+              2      0.4211259       11.45942       92426.45    
+ 
+ CPSD2: Second order correction, state    1 =   -1.033679     eV
+ CPSD2: Second order correction, state    2 =  -0.9897088     eV
 
 
       ************************************************************
@@ -482,9 +524,39 @@
       ************************************************************
 
             Exci.    Hartree           eV            cm-1         
-              1      0.3023848       8.228313       66365.79    
-              2      0.3881776       10.56285       85195.13    
-              3      0.3850141       10.47677       84500.83    
+              1      0.3018236       8.213043       66242.63    
+              2      0.3847548       10.46972       84443.91    
+ 
+ 2nd-order doubles: loop info:
+    Max. Vir batch dimension   =            8
+    Tot. number of Vir batches =            1
+    Max. Occ batch dimension   =            5
+    Tot. number of Occ batches =            1
+    Tot. Memory required       =    2.6383999999999999E-004  GB
+    Job type                   =            2
+
+ CPSD3: Third order correction, state    1 =   0.6572907E-01 eV
+ 
+ 2nd-order doubles: loop info:
+    Max. Vir batch dimension   =            8
+    Tot. number of Vir batches =            1
+    Max. Occ batch dimension   =            5
+    Tot. number of Occ batches =            1
+    Tot. Memory required       =    2.6383999999999999E-004  GB
+    Job type                   =            2
+
+ CPSD3: Third order correction, state    2 =   0.1345266     eV
+
+
+      ************************************************************
+      *               CPSD3    excitation energies               *
+      ************************************************************
+
+            Exci.    Hartree           eV            cm-1         
+              1      0.3042391       8.278773       66772.77    
+              2      0.3896985       10.60424       85528.94    
+ Reading file: CCS_R1_001.restart                      
+ Reading file: CCS_R1_002.restart                      
 
 
 
@@ -518,13 +590,13 @@
 
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :        0.928000     s
-    Total Wall time used in CC           :        0.942000     s
+    Total CPU  time used in CC           :         4.16000     s
+    Total Wall time used in CC           :         4.19200     s
     ------------------------------------------------------
 
 
     Hostname       : pablo-AU                                          
-    Job finished   : Date: 07/03/2017   Time: 09:35:26
+    Job finished   : Date: 27/03/2017   Time: 16:12:15
 
 
 
@@ -541,36 +613,36 @@
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          6.719 MB
-      Max allocated memory, type(matrix)                  46.024 kB
-      Max allocated memory, real(realk)                    6.616 MB
+      Max allocated memory, TOTAL                          8.786 MB
+      Max allocated memory, type(matrix)                 132.488 kB
+      Max allocated memory, real(realk)                    8.683 MB
       Max allocated memory, integer                      103.508 kB
       Max allocated memory, logical                        1.092 kB
       Max allocated memory, character                      2.640 kB
       Max allocated memory, AOBATCH                       77.824 kB
       Max allocated memory, BATCHTOORB                     0.112 kB
-      Max allocated memory, ARRAY                          1.992 kB
+      Max allocated memory, ARRAY                          4.848 kB
       Max allocated memory, ODBATCH                        3.520 kB
       Max allocated memory, LSAOTENSOR                     5.472 kB
-      Max allocated memory, SLSAOTENSOR                    6.072 kB
+      Max allocated memory, SLSAOTENSOR                    6.624 kB
       Max allocated memory, ATOMTYPEITEM                 229.584 kB
       Max allocated memory, ATOMITEM                       2.112 kB
       Max allocated memory, LSMATRIX                      11.536 kB
-      Max allocated memory, OverlapT                      68.160 kB
+      Max allocated memory, OverlapT                      97.696 kB
       Max allocated memory, linkshell                      0.432 kB
       Max allocated memory, integrand                    716.800 kB
       Max allocated memory, integralitem                   1.280 MB
       Max allocated memory, IntWork                      161.608 kB
-      Max allocated memory, Overlap                        4.308 MB
+      Max allocated memory, Overlap                        6.459 MB
       Max allocated memory, ODitem                         2.560 kB
-      Max allocated memory, LStensor                      64.714 kB
+      Max allocated memory, LStensor                      66.556 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   1.55 seconds
-    >>> wall Time used in LSDALTON is   1.72 seconds
+    >>>  CPU Time used in LSDALTON is   4.76 seconds
+    >>> wall Time used in LSDALTON is   4.79 seconds
 
     End simulation
-     Date and time (Linux)  : Tue Mar  7 09:35:26 2017
+     Date and time (Linux)  : Mon Mar 27 16:12:15 2017
      Host name              : pablo-AU                                
