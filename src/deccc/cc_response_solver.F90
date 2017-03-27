@@ -1691,7 +1691,7 @@ contains
                & startguess_model,vector,eival(1))
 
             ! project out previous roots
-            call project_out_previous_states_full(lofex_data%iexc,nbf,nof,nvf,S,C,vector)
+            if (ccmodel/=MODEL_CCS) call project_out_previous_states_full(lofex_data%iexc,nbf,nof,nvf,S,C,vector)
             call mem_dealloc(C)
             call mem_dealloc(S)
 

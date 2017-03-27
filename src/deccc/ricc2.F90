@@ -3826,8 +3826,14 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   ! *********************************************************************
   call mem_alloc(r1,nv,no)
   call lofex_get_MO_excitation_vector(nb,nm,no,nv,S,C,iexc,MODEL_CCS,R1,exc)
-  ! Project out previously determined CC singles vector from CCS vector
-  call project_out_previous_states_full(iexc,nb,no,nv,S,C,R1)
+  select case (DECinfo%ccmodel) 
+  case(MODEL_CCS,MODEL_CPSD2,MODEL_CPSD3)
+     ! nothing to project out
+  case default
+     ! Project out previously determined CC singles vector from CCS vector
+     call project_out_previous_states_full(iexc,nb,no,nv,S,C,R1)
+  end select
+
   call mem_dealloc(S)
   call mem_dealloc(C)
 
@@ -6978,7 +6984,7 @@ subroutine get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,
    print *, "   Tot. number of Vir batches = ",(nv-1)/bV_dim + 1 ! number of batches
    print *, "   Max. Occ batch dimension   = ",bO_dim
    print *, "   Tot. number of Occ batches = ",(no-1)/bO_dim + 1 ! number of batches
-   print *, "   Tot. Memory required       = ",mem," GB"
+   print '(x,a,g15.7,a)', "   Tot. Memory required       = ",mem," GB"
    print *, "   Job type                   = ",job
 
    write(DECinfo%output,*) ""
@@ -6987,7 +6993,7 @@ subroutine get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,
    write(DECinfo%output,*) "   Tot. number of Vir batches = ",(nv-1)/bV_dim + 1 ! number of batches
    write(DECinfo%output,*) "   Max. Occ batch dimension   = ",bO_dim
    write(DECinfo%output,*) "   Tot. number of Occ batches = ",(no-1)/bO_dim + 1 ! number of batches
-   write(DECinfo%output,*) "   Tot. Memory required       = ",mem," GB"
+   write(DECinfo%output,'(x,a,g15.7,a)') "   Tot. Memory required       = ",mem," GB"
    write(DECinfo%output,*) "   Job type                   = ",job
 
 end subroutine get_2nd_order_doubles_batch_dim

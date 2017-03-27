@@ -4481,9 +4481,6 @@ end function max_batch_dimension
     case(MODEL_RICC2)
        call print_energy('Total RI-CC2 energy', Etotal,lupri)
 
-    case(MODEL_CCS)
-       call print_energy('Total CCS energy', Etotal,lupri)
-
     case(MODEL_CCSD)
 
        if (DECinfo%F12) then
@@ -4525,6 +4522,9 @@ end function max_batch_dimension
              call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
           endif
        endif
+    case(MODEL_CCS, MODEL_CPSD2, MODEL_CPSD3)
+       ! model with no correlation energy
+
     case default
        print *, 'ERROR(print_total_energy) Unknown Energy DECinfo%ccmodel', &
           & DECinfo%cc_models(DECinfo%ccmodel)

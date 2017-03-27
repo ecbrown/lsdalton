@@ -193,13 +193,21 @@ contains
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-       case('.CCS')
+       case('.CCS','.CIS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-       case('.RICCS')
+       case('.RICCS','RICIS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
           doRI = .TRUE. !we need an Aux basis 
+       case('.CIS(D)','.CPSD2')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .true.
+       case('.CPSD3')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .true.
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
@@ -1056,19 +1064,6 @@ contains
         case('.CCS_HACK')
            DECinfo%ccresp%ccs_hack = .true.
 
-        case('.CIS(D)')
-           DECinfo%ccresp%CPSD2 = .true. 
-           doRI = .true.
-
-        case('.CPSD2')
-           DECinfo%ccresp%CPSD2 = .true. 
-           doRI = .true.
-
-        case('.CPSD3')
-           DECinfo%ccresp%CPSD2 = .true. 
-           DECinfo%ccresp%CPSD3 = .true. 
-           doRI = .true.
-
         case('.NO_CCS_START_GUESS')
            DECinfo%ccresp%ccs_start_guess = .false.
 
@@ -1464,16 +1459,11 @@ contains
              & DECinfo%ccresp%nexcitCCS
        end if
 
-       if (DECinfo%ccresp%CPSD2 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
-          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CIS(D)/CPSD2 correction requires the RICCS model under **CC or **DEC'
-       end if
-       if (DECinfo%ccresp%CPSD3 .and. (DECinfo%ccmodel/=MODEL_CCS)) then
-          write(DECinfo%output,'(4X,A,i8)') 'WARNING: CPSD3 correction requires the RICCS model under **CC or **DEC'
-       end if
-
        ! no CCS start guess for CCS and P_EOM_MBPT2 model
-       if (DECinfo%ccmodel == MODEL_CCS) DECinfo%ccresp%ccs_start_guess = .false.
-       if (DECinfo%ccresp%P_EOM_MBPT2) DECinfo%ccresp%ccs_start_guess = .false.
+       select case(DECinfo%ccmodel)
+       case(MODEL_CCS, MODEL_MP2, MODEL_CPSD2, MODEL_CPSD3);
+          DECinfo%ccresp%ccs_start_guess = .false.
+       end select
 
     end if CCresponse
 
@@ -1499,6 +1489,9 @@ contains
        select case(DECinfo%ccmodel)
        case(MODEL_RICC2,MODEL_CCSD)
           !everything is fine
+       case(MODEL_CPSD2, MODEL_CPSD3)
+          ! optimization model set to input model
+          DECinfo%lofex%xos_opt_model = DECinfo%ccmodel
        case(MODEL_CCS)
           ! print warning for developer choice only
           write(DECinfo%output,'(4X,A)') "WARNING: This choice of model for LoFEx can only&
@@ -1549,17 +1542,19 @@ contains
        end if
        if (DECinfo%lofex%nto_CISDp) then
           DECinfo%lofex%list = 8
-          ! use force spectrum for snoflex
+          ! use force spectrum for cornflex
           if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
+          ! optimization model set to input model for cornflex
+          DECinfo%lofex%xos_opt_model = DECinfo%ccmodel
        end if
 
        if (DECinfo%lofex%nto_thr<-10.0_realk) then
           !threshold not specify by user get default depending on input
           if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
-             ! Threshold used for snoflex
+             ! Threshold used for cornflex
              DECinfo%lofex%nto_thr = 1.0e-4_realk
           else
-             ! Threshold used for lofex
+             ! Threshold used for cornflex
              DECinfo%lofex%nto_thr = 1.0e-1_realk
           end if
        end if
@@ -2256,8 +2251,9 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
-    case('.CCS');     modelnumber = MODEL_CCS
-    case('.RICCS');   modelnumber = MODEL_CCS ! RICCS is just like CCS except it uses DENSFIT in the fock build
+    case('.CCS','RICCS','.CIS','.RICIS');     modelnumber = MODEL_CCS
+    case('.CPSD2','.CIS(D)'); modelnumber = MODEL_CPSD2
+    case('.CPSD3');   modelnumber = MODEL_CPSD3
     case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed
@@ -2276,6 +2272,12 @@ contains
        write(DECinfo%output,*)'.MP2'
        write(DECinfo%output,*)'.CC2'
        write(DECinfo%output,*)'.CCS'
+       write(DECinfo%output,*)'.RICCS'
+       write(DECinfo%output,*)'.CIS'
+       write(DECinfo%output,*)'.RICIS'
+       write(DECinfo%output,*)'.CIS(D)'
+       write(DECinfo%output,*)'.CPSD2'
+       write(DECinfo%output,*)'.CPSD3'
        write(DECinfo%output,*)'.RICC2'
        write(DECinfo%output,*)'.CCSD'
        write(DECinfo%output,*)'.CCD'

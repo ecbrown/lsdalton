@@ -12,9 +12,6 @@ f = Filter()
 f.add(string = 'Hartree-Fock energy',
       rel_tolerance = 1.0e-8)
 
-f.add(string = 'Correlation energy',
-      abs_tolerance = 1.0e-8)
-
 f.add(from_string = 'CCS      excitation energies',
       num_lines   = 6,
       rel_tolerance = 1.0e-4)

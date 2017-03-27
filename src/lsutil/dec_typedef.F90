@@ -33,7 +33,7 @@ module dec_typedef_module
   ! Overall CC model: MODIFY FOR NEW MODEL!
   ! ---------------------------------------
   !> how many real models in total are there, disregard MODEL_NONE
-  integer,parameter :: ndecmodels   = 14
+  integer,parameter :: ndecmodels   = 16
   !> Number of different fragment energies
   integer,parameter :: MODEL_NONE       = 0
   integer,parameter :: MODEL_MP2        = 1
@@ -50,6 +50,8 @@ module dec_typedef_module
   integer,parameter :: MODEL_RICC2      = 12
   integer,parameter :: MODEL_SOSRIMP2   = 13
   integer,parameter :: MODEL_RIMP3      = 14
+  integer,parameter :: MODEL_CPSD2      = 15
+  integer,parameter :: MODEL_CPSD3      = 16
 
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
@@ -146,10 +148,6 @@ module dec_typedef_module
      logical :: use_diis
      !> get CCS results by setting doubles to zero in the RICC2 code
      logical :: ccs_hack
-     !> calculate second order correction to CCS excitation energies i.e. CIS(D)
-     logical :: CPSD2
-     !> calculate third order correction to CCS excitation energies i.e. CPSD3
-     logical :: CPSD3
      !> use CCS model as starting guess 
      logical :: ccs_start_guess
      !> Plot NTOs 
@@ -1764,7 +1762,8 @@ module dec_typedef_module
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
-     & MODEL_CCS,MODEL_RICC2,MODEL_RIMP3,FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
+     & MODEL_CCS,MODEL_RICC2,MODEL_RIMP3,MODEL_CPSD2,MODEL_CPSD3, &
+     & FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -1841,8 +1840,6 @@ CONTAINS
     DECinfo%ccresp%P_EOM_MBPT2 = .false.
     DECinfo%ccresp%use_diis = .false.
     DECinfo%ccresp%ccs_hack = .false.
-    DECinfo%ccresp%CPSD2 = .false.
-    DECinfo%ccresp%CPSD3 = .false.
     DECinfo%ccresp%ccs_start_guess = .true.
     DECinfo%ccresp%plot_ntos = .true.
 
@@ -2184,6 +2181,8 @@ CONTAINS
     DECitem%cc_models(MODEL_MP2)        = 'MP2'
     DECitem%cc_models(MODEL_CC2)        = 'CC2'
     DECitem%cc_models(MODEL_CCS)        = 'CCS'
+    DECitem%cc_models(MODEL_CPSD2)      = 'CPSD2'
+    DECitem%cc_models(MODEL_CPSD3)      = 'CPSD3'
     DECitem%cc_models(MODEL_RICC2)      = 'RICC2'
     DECitem%cc_models(MODEL_CCSD)       = 'CCSD'
     DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T)'
@@ -2192,7 +2191,7 @@ CONTAINS
     DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2'
     DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
     DECitem%cc_models(MODEL_MP3)        = 'MP3'
-    DECitem%cc_models(MODEL_RIMP3)        = 'RIMP3'
+    DECitem%cc_models(MODEL_RIMP3)      = 'RIMP3'
     DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2'
     DECitem%cc_models(MODEL_SOSRIMP2)   = 'SOSRIMP2'
   end subroutine dec_set_model_names
