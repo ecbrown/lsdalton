@@ -48,7 +48,7 @@ module ricc2_module
    use cc_tools_module
    use dec_tools_module
    use crop_tools_module
-   use ccintegrals
+   !use ccintegrals
    use full_molecule
    use lofex_tools
    use fullrimp2
@@ -322,8 +322,8 @@ subroutine get_ccs_b1_transfo_fock(nb,no,nv,sigma1,b1,co,cv,lsit,trans)
 
    ! get AO b1-transformed fock matrix in w1 (w2 contains the density matrix)
    ! ------------------------------------------------------------------------
-   call ls_dzero(w1,nb*nb)
-   call dec_fock_transformation_fortran_array(nb,w1,w2,lsit,.false.,.false.)
+   w1 = 0.0_realk
+   call II_get_fock_mat_full(DECinfo%output,DECinfo%output,lsit%setting,nb,w2,.false.,w1)
    
    ! Calculate MO b1-transformed Fock matrix
    ! ---------------------------------------
@@ -2388,7 +2388,7 @@ subroutine get_RHS_ricc2_ex_multipliers(no,nv,nb,t1,tbar1,r1,fock,RHS,Co_l,Cv_l,
 
    ! dens[alpha,beta] = sum_i ybo[alpha,i] co[beta,i]^T
    call dgemm('n','t',nb,nb,no,1.0_realk,ybo,nb,co%p%p,nb,0.0_realk,dens,nb)
-   call dec_fock_transformation_fortran_array(nb,r1fock,dens,lsit,.false.,.false.)
+   call II_get_fock_mat_full(DECinfo%output,DECinfo%output,lsit%setting,nb,dens,.false.,r1fock)
    call mem_dealloc(dens)
 
    call mem_alloc(Eab,nv,nv,"ricc2 RHS ex mult Eab")
