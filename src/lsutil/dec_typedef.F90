@@ -331,8 +331,10 @@ module dec_typedef_module
      logical     :: AllocFullInfoTensorOnBG
      !> GB NOT to allocate in background buffer 
      real(realk) :: MemNotInBackgroundBuffer 
-     !> Use minimal atomic orbital bath size in LoFEx integral calculation (memory conservative)
+     !> Use minimal atomic orbital bath size in ricc2 module (integral calculations)
      logical :: ricc2_minAObatch
+     !> Use minimal molecular orbital bath size in ricc2 module (potentially lots of recalculations)
+     logical :: ricc2_minMObatch
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -1867,6 +1869,7 @@ CONTAINS
     DECinfo%lofex%ccs_nto_thr = 1.0e-3_realk
     DECinfo%lofex%debug = .false.
     DECinfo%ricc2_minAObatch = .false.
+    DECinfo%ricc2_minMObatch = .false.
 
     DECinfo%doDEC                  = .false.
     DECinfo%doRI                   = .false.

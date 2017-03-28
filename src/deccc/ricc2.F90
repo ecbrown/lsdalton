@@ -908,7 +908,7 @@ function cpsd2_excitation_energy(no,nv,nb,excit,b1,co_f,cv_f,fock_f,lsit) result
    real(realk), pointer :: eocc(:), evir(:), Dvir(:,:), Docc(:,:)
    real(realk), pointer :: interQ(:), w1(:), w2(:), Yinter(:,:,:)
    real(realk), pointer :: b1tmp(:,:), bfov(:,:), sigma1(:,:)
-   real(realk), pointer :: r2(:), l2(:), temp(:,:,:)
+   real(realk), pointer :: r2(:), l2(:)
    real(realk), external :: ddot
 
    integer(kind=long) :: w1size, w2size
@@ -6937,18 +6937,20 @@ subroutine get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,
    end if
    
 
-   ! increase bV_dim as much as possible
-   ! -----------------------------------
-   do while (mem < factor*free_mem)
-      bV_dim = bV_dim + 1
-      call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+   if (.not. DECinfo%ricc2_minMObatch) then
+      ! increase bV_dim as much as possible
+      ! -----------------------------------
+      do while (mem < factor*free_mem)
+         bV_dim = bV_dim + 1
+         call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
 
-      ! quit loop if the full dim can be allocated
-      if (bV_dim >= nv) then
-         bV_dim = nv
-         exit
-      end if
-   end do
+         ! quit loop if the full dim can be allocated
+         if (bV_dim >= nv) then
+            bV_dim = nv
+            exit
+         end if
+      end do
+   end if
 
    if (mem >= factor*free_mem) then
       ! go back one step for safety
@@ -6957,18 +6959,20 @@ subroutine get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,
    end if
 
    
-   ! increase bO_dim as much as possible
-   ! -----------------------------------
-   do while (mem < factor*free_mem)
-      bO_dim = bO_dim + 1
-      call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
+   if (.not. DECinfo%ricc2_minMObatch) then
+      ! increase bO_dim as much as possible
+      ! -----------------------------------
+      do while (mem < factor*free_mem)
+         bO_dim = bO_dim + 1
+         call get_2nd_order_doubles_mem(nx,no,nv,bV_dim,bO_dim,w1size,w2size,w3size,t2size,mem,job)
 
-      ! quit loop if the full dim can be allocated
-      if (bO_dim >= no) then
-         bO_dim = no
-         exit
-      end if
-   end do
+         ! quit loop if the full dim can be allocated
+         if (bO_dim >= no) then
+            bO_dim = no
+            exit
+         end if
+      end do
+   end if
 
    if (mem >= factor*free_mem) then
       ! go back one step for safety
@@ -6982,7 +6986,7 @@ subroutine get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,
    print *, "   Tot. number of Vir batches = ",(nv-1)/bV_dim + 1 ! number of batches
    print *, "   Max. Occ batch dimension   = ",bO_dim
    print *, "   Tot. number of Occ batches = ",(no-1)/bO_dim + 1 ! number of batches
-   print '(x,a,g15.7,a)', "   Tot. Memory required       = ",mem," GB"
+   print '(x,a,f12.4,a)', "   Tot. Memory required       = ",mem," GB"
    print *, "   Job type                   = ",job
 
    write(DECinfo%output,*) ""
@@ -6991,7 +6995,7 @@ subroutine get_2nd_order_doubles_batch_dim(nx,no,nv,w1size,w2size,w3size,t2size,
    write(DECinfo%output,*) "   Tot. number of Vir batches = ",(nv-1)/bV_dim + 1 ! number of batches
    write(DECinfo%output,*) "   Max. Occ batch dimension   = ",bO_dim
    write(DECinfo%output,*) "   Tot. number of Occ batches = ",(no-1)/bO_dim + 1 ! number of batches
-   write(DECinfo%output,'(x,a,g15.7,a)') "   Tot. Memory required       = ",mem," GB"
+   write(DECinfo%output,'(x,a,f12.4,a)') "   Tot. Memory required       = ",mem," GB"
    write(DECinfo%output,*) "   Job type                   = ",job
 
 end subroutine get_2nd_order_doubles_batch_dim
@@ -7170,16 +7174,18 @@ subroutine get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,bmax,job)
       call lsquit("get_ricc2_doubles_batch_dim: Not enough memory in residual",DECinfo%output)
    end if
    
-   do while (mem < factor*free_mem)
-      bdim = bdim + 1
-      call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
+   if (.not. DECinfo%ricc2_minMObatch) then
+      do while (mem < factor*free_mem)
+         bdim = bdim + 1
+         call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,job)
 
-      ! quit loop if the full dim can be allocated
-      if (bdim >= bmax) then
-         bdim = bmax
-         exit
-      end if
-   end do
+         ! quit loop if the full dim can be allocated
+         if (bdim >= bmax) then
+            bdim = bmax
+            exit
+         end if
+      end do
+   end if
 
    if (DECinfo%pl>0) then
       print *, "RI-CC2: doubles loop info:"

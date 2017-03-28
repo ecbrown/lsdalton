@@ -423,6 +423,8 @@ contains
        case('.FORCESUBSYSTEMLOC'); DECinfo%force_Occ_SubSystemLocality=.true.
        case('.RICC2_MINAOBATCH')
           DECinfo%ricc2_minAObatch=.true.
+       case('.RICC2_MINMOBATCH')
+          DECinfo%ricc2_minMObatch=.true.
 
 
     
@@ -2087,6 +2089,7 @@ contains
     write(lupri,*) 'lofex%Fd_thr',  DECinfo%lofex%Fd_thr
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
     write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
+    write(lupri,*) 'ricc2_minMObatch',  DECinfo%ricc2_minMObatch
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
