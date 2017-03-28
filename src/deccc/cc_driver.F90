@@ -406,7 +406,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
 
          ! get and print second order corrections to CCS excitation energies
          call mem_alloc(cpsd_exc,nexc)
-         call get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit)
+         call get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit,lofex_data=lofex_data)
          if (DECinfo%do_lofex) lofex_data%excit(lofex_data%iexc) = cpsd_exc(1)
 
          do i=1,nexc
@@ -424,10 +424,10 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
 
          ! get and print second order corrections to CCS excitation energies
          call mem_alloc(cpsd_exc,nexc)
-         call get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit)
+         call get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit,lofex_data=lofex_data)
 
          ! get and print third order corrections to CCS excitation energies
-         call get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,lsit)
+         call get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,lsit,lofex_data=lofex_data)
          if (DECinfo%do_lofex) lofex_data%excit(lofex_data%iexc) = cpsd_exc(1)
 
          call tensor_free(t1f)
@@ -599,7 +599,7 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
 end subroutine ccsolver_job
 
 
-subroutine get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit)
+subroutine get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit,lofex_data)
    implicit none
    integer, intent(in) :: no, nv, nb, nexc
    real(realk), intent(in) :: exc(nexc)
@@ -607,8 +607,10 @@ subroutine get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit)
    type(tensor), intent(inout) :: x1f(nexc)
    real(realk), intent(in) :: co(nb,no), cv(nb,nv), fock(nb,nb)
    type(lsitem), intent(inout) :: lsit
+   !> lofex information
+   type(lofex_item), intent(inout), optional :: lofex_data
 
-   integer :: i, output
+   integer :: i, output,ix
 
    output = DECinfo%output
    write(output,*) ""
@@ -618,16 +620,19 @@ subroutine get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit)
       cpsd_exc(i) = cpsd2_excitation_energy(no,nv,nb,exc(i),x1f(i),co,cv,fock,lsit)
 
       ! print CPSD2 energy
-      write(output,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',i,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
-      write(6,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',i,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      ix=i
+      if(DECinfo%do_lofex) ix=lofex_data%iexc
+         
+      write(output,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(6,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
 
       ! get total energy: CCS + CPSD2
       cpsd_exc(i) = exc(i) + cpsd_exc(i)
    end do
-   call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CIS(D)  ')
+   if(.not. DECinfo%do_lofex) call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CIS(D)  ')
 
 end subroutine get_cpsd2_corrections
-subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,lsit)
+subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,lsit,lofex_data)
    implicit none
    integer, intent(in) :: no, nv, nb, nexc
    real(realk), intent(in) :: exc(nexc)
@@ -636,9 +641,12 @@ subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,l
    type(tensor), intent(inout) :: t1f
    real(realk), intent(in) :: co(nb,no), cv(nb,nv), fock(nb,nb)
    type(lsitem), intent(inout) :: lsit
+   !> lofex information
+   type(lofex_item), intent(inout), optional :: lofex_data
+
 
    real(realk) :: E
-   integer :: i, output
+   integer :: i, output,ix
 
    output = DECinfo%output
    write(output,*) ""
@@ -648,13 +656,15 @@ subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,l
       E = cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),t1f,co,cv,fock,lsit)
 
       ! print CPSD3 energy
-      write(output,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',i,' = ', E*hartree_to_eV,' eV'
-      write(6,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',i,' = ', E*hartree_to_eV,' eV'
+      ix=i
+      if(DECinfo%do_lofex) ix=lofex_data%iexc
+      write(output,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',ix,' = ', E*hartree_to_eV,' eV'
+      write(6,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',ix,' = ', E*hartree_to_eV,' eV'
 
       ! get total energy: CPSD2(including CCS) + CPSD3
       cpsd_exc(i) = cpsd_exc(i) + E 
    end do
-   call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CPSD3   ')
+   if(.not. DECinfo%do_lofex) call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CPSD3   ')
 
 end subroutine get_cpsd3_corrections
 
