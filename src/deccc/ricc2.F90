@@ -48,7 +48,6 @@ module ricc2_module
    use cc_tools_module
    use dec_tools_module
    use crop_tools_module
-   !use ccintegrals
    use full_molecule
    use lofex_tools
    use fullrimp2
@@ -72,8 +71,6 @@ module ricc2_module
    public :: cpsd2_excitation_energy
    public :: cpsd3_excitation_energy
    public :: full_canonical_rimp3
-
-   public :: hack_calc_diplen, hack_calc_dens
 
 contains
 
@@ -2931,129 +2928,6 @@ subroutine get_MO_prop_integrals(no,nv,nm,nb,co,cv,yo,xv,array,lsit)
 
 end subroutine get_MO_prop_integrals
 
-subroutine hack_calc_diplen(iexc,mol,lsit)
-   implicit none
-   integer, intent(in) :: iexc
-   !> Full molecule info
-   type(fullmolecule), intent(inout) :: mol
-   !> Integral info
-   type(lsitem), intent(inout) :: lsit
-
-   integer :: no, nv, nm, nc, nb
-   integer :: output, i, p, q, funit
-   real(realk), pointer :: diplen_mo(:,:,:), diplen_ao(:,:,:)
-   real(realk), pointer :: dist_orb(:,:), w1(:)
-   character(40) :: filename
-
-
-   no = mol%nocc
-   nv = mol%nvirt
-   nm = mol%nMO
-   nc = mol%ncore
-   nb = mol%nbasis
-   output = DECinfo%output
-
-   ! get length integrals in MO-basis
-   ! ---------------------------------------
-   call mem_alloc(diplen_ao,nb,nb,3)
-   call mem_alloc(diplen_mo,nm,nm,3)
-   call mem_alloc(w1,nb*nb)
-   diplen_ao = 0.0_realk
-   call II_get_prop_full(output,output,lsit%setting,diplen_ao,nb,3,DECinfo%ccresp%Oper)
-   do i=1,3
-      ! transform to MO basis
-      !
-      ! oo part
-      call dgemm('t','n',no,nb,nb,1.0_realk,mol%co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
-      call dgemm('n','n',no,no,nb,1.0_realk,w1,no,mol%co%p%p,nb,0.0_realk,diplen_mo(1:no,1:no,i),no)
-      !
-      ! ov part
-      call dgemm('t','n',no,nb,nb,1.0_realk,mol%co%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,no)
-      call dgemm('n','n',no,nv,nb,1.0_realk,w1,no,mol%cv%p%p,nb,0.0_realk,diplen_mo(1:no,no+1:nm,i),no)
-      !
-      ! vo part
-      call dgemm('t','n',nv,nb,nb,1.0_realk,mol%cv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
-      call dgemm('n','n',nv,no,nb,1.0_realk,w1,nv,mol%co%p%p,nb,0.0_realk,diplen_mo(no+1:nm,1:no,i),nv)
-      !
-      ! vv part 
-      call dgemm('t','n',nv,nb,nb,1.0_realk,mol%cv%p%p,nb,diplen_ao(:,:,i),nb,0.0_realk,w1,nv)
-      call dgemm('n','n',nv,nv,nb,1.0_realk,w1,nv,mol%cv%p%p,nb,0.0_realk,diplen_mo(no+1:nm,no+1:nm,i),nv)
-   end do
-   call mem_dealloc(diplen_ao)
-   call mem_dealloc(w1)
-
-   call mem_alloc(dist_orb,nb,nb)
-   call general_distance_table(no,no,mol%carmomocc,mol%carmomocc,dist_orb(1:no,1:no))
-   call general_distance_table(nv,no,mol%carmomvirt,mol%carmomocc,dist_orb(1+no:nm,1:no))
-   call general_distance_table(no,nv,mol%carmomocc,mol%carmomvirt,dist_orb(1:no,1+no:nm))
-   call general_distance_table(nv,nv,mol%carmomvirt,mol%carmomvirt,dist_orb(1+no:nm,1+no:nm))
-
-   ! write it to disk
-   write(filename,'(a,i3.3,a)') "hack_diplen_",iexc,".plt"
-   funit =-1
-   call lsopen(funit,filename,'replace','formatted')
-
-   write(funit,*) "ncor, nval, nvir, ntot", nc, (no-nc), nv, nm
-   write(funit,*) "                                diplen (x,y,z)                                &
-      &          p           q        distance"
-   do p=1,nm
-      do q=1,nm
-         write(funit,*) diplen_mo(p,q,1), diplen_mo(p,q,2),diplen_mo(p,q,3), p,q, dist_orb(p,q)
-      end do
-   end do
-
-   call lsclose(funit,'KEEP')
-
-   call mem_dealloc(dist_orb)
-   call mem_dealloc(diplen_mo)
-
-end subroutine hack_calc_diplen
-
-subroutine hack_calc_dens(iexc,frag,mol,lsit,no,nv,x1,m1)
-   implicit none
-   integer, intent(in) :: iexc, no, nv
-   type(decfrag), intent(in) :: frag
-   !> Full molecule info
-   type(fullmolecule), intent(in) :: mol
-   !> Integral info
-   type(lsitem), intent(inout) :: lsit
-   real(realk), intent(in) :: x1(nv,no), m1(nv,no)
-
-   integer :: i, a, funit, io, iv
-   real(realk), pointer :: dist_orb(:,:), dens_r(:,:), dens_l(:,:)
-   character(40) :: filename
-
-   call mem_alloc(dens_r,nv,no)
-   call mem_alloc(dens_l,nv,no)
-
-   call mem_alloc(dist_orb,nv,no)
-   call general_distance_table(nv,no,mol%carmomvirt,mol%carmomocc,dist_orb)
-
-   ! write it to diskA
-   write(filename,'(a,i3.3,a)') "hack_dens_",iexc,".plt"
-   funit =-1
-   call lsopen(funit,filename,'replace','formatted')
-
-   write(funit,*) "nocc, nvir", no,nv
-   write(funit,*) "          dens_r                   dens_l                     a           i        distance"
-
-   do a=1,nv
-      do i=1,no
-         dens_r(a,i) = 2*x1(a,i) + m1(a,i)
-         dens_l(a,i) = x1(a,i)
-         io = frag%occAOSidx(i)
-         iv = frag%virtAOSidx(a)
-         write(funit,*) dens_r(a,i), dens_l(a,i), iv, io, dist_orb(iv,io)
-      end do
-   end do
-
-   call lsclose(funit,'KEEP')
-
-   call mem_dealloc(dist_orb)
-   call mem_dealloc(dens_r)
-   call mem_dealloc(dens_l)
-
-end subroutine hack_calc_dens
 
 !> \brief  Calculate doubles amplitudes and energy integrals for DEC-RI-CC2 model
 !> \Author Pablo Baudin
