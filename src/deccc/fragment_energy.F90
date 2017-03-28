@@ -1990,11 +1990,12 @@ end subroutine AddF12CcouplingCorrection
      real(realk) :: tcpu,twall,tcpu1,tcpu2,twall1,twall2
      real(realk) :: pairdist,tmp,multaibj,prefac_coul,prefac_k
      real(realk) :: Eocc,lag_occ,Evirt,lag_virt,EoccCOS,EoccCSS,tmpJ,tmpK
-     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:),Amat(:,:), h(:)
+     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:),Tmat(:,:),Gmat(:,:),h(:)
      logical,pointer :: dopair_occ(:,:), dopair_virt(:,:)
      logical :: something_wrong, do_non_pdm,SOS,PerformLag
      integer :: noccEOS,nvirtEOS,noccAOS,nvirtAOS
      integer :: i,j,k,a,b,c
+     real(realk), external :: ddot
 
      PerformLag = pairfragment%ccmodel==MODEL_MP2 .OR. pairfragment%ccmodel==MODEL_RIMP2
      ! Pair interaction Lagrangian energy can be split into four contributions:
@@ -2160,11 +2161,12 @@ end subroutine AddF12CcouplingCorrection
            f => PairFragment%qqfock
 
            call mem_TurnONThread_Memory()
-           !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,tmpJ,tmpK,j,b,i,a,c,Amat) &
+           !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,tmpJ,tmpK,j,b,i,a,c,Tmat,Gmat) &
            !$OMP SHARED(t,g,f,nvirtAOS,noccEOS,prefac_coul,prefac_k,pairfragment, &
            !$OMP PerformLag,dopair_occ) REDUCTION(+:Eocc,EoccCOS,EoccCSS,lag_occ)
            call init_threadmemvar()
-           call mem_alloc(Amat,nvirtAOS,nvirtAOS,'GPFE:Amat')
+           call mem_alloc(Gmat,nvirtAOS,nvirtAOS,'GPFE:Gmat')
+           call mem_alloc(Tmat,nvirtAOS,nvirtAOS,'GPFE:Tmat')
 
            if(PerformLag) then
               !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(2)
@@ -2173,18 +2175,16 @@ end subroutine AddF12CcouplingCorrection
                     ! Only update for "interaction orbital pairs" - see which_pairs_occ
                     if( dopair_occ(i,j) ) then  !DoPair1and2
                        do b=1,nvirtAOS
-                          do a=1,nvirtAOS
-                             Amat(a,b) = g(a,i,b,j)
-                          end do
-                       end do
+                          CALL DCOPY(nvirtAOS,g(1,i,b,j),1,Gmat(1,b),1)
+                       enddo
+                       do b=1,nvirtAOS
+                          CALL DCOPY(nvirtAOS,t(1,i,b,j),1,Tmat(1,b),1)
+                       enddo                         
                        ! Update pair interaction energy contribution 1
-                       tmpJ = 0.0E0_realk
+                       tmpJ = ddot(nvirtAOS*nvirtAOS,Tmat,1,Gmat,1)
                        tmpK = 0.0E0_realk
                        do b=1,nvirtAOS
-                          do a=1,nvirtAOS
-                             tmpJ = tmpJ + t(a,i,b,j)*Amat(a,b)
-                             tmpK = tmpK + t(a,i,b,j)*Amat(b,a)
-                          enddo
+                          tmpK = tmpK + ddot(nvirtAOS,Tmat(1,b),1,Gmat(b,1),nvirtAOS)
                        enddo
                        Eocc = Eocc + prefac_coul*tmpJ - prefac_k*tmpK
                        EoccCOS = EoccCOS + prefac_coul*tmpJ
@@ -2192,16 +2192,9 @@ end subroutine AddF12CcouplingCorrection
                        ! Multiplier (multiplied by one half)
                        do b=1,nvirtAOS
                           do a=1,nvirtAOS
-                             Amat(a,b) = t(a,i,b,j)
-                          end do
-                       end do
-                       do b=1,nvirtAOS
-                          do a=1,nvirtAOS
-                             multaibj = prefac_coul*Amat(a,b) - prefac_k*Amat(b,a)
-                             tmp = 0E0_realk
-                             do c=1,nvirtAOS
-                                tmp = tmp + Amat(c,b)*f(c,a) + Amat(a,c)*f(c,b)
-                             end do
+                             multaibj = prefac_coul*Tmat(a,b) - prefac_k*Tmat(b,a)
+                             tmp = ddot(nvirtAOS,Tmat(1,b),1,F(1,a),1)
+                             tmp = tmp + ddot(nvirtAOS,Tmat(a,1),nvirtAOS,F(1,b),1)
                              ! Update pair interaction energy contribution 2
                              lag_occ = lag_occ + multaibj*tmp
                           end do
@@ -2216,19 +2209,17 @@ end subroutine AddF12CcouplingCorrection
                  do i=1,noccEOS
                     ! Only update for "interaction orbital pairs" - see which_pairs_occ
                     if( dopair_occ(i,j) ) then  !DoPair1and2
+                      do b=1,nvirtAOS
+                          CALL DCOPY(nvirtAOS,g(1,i,b,j),1,Gmat(1,b),1)
+                       enddo
                        do b=1,nvirtAOS
-                          do a=1,nvirtAOS
-                             Amat(a,b) = g(a,i,b,j)
-                          end do
-                       end do
+                          CALL DCOPY(nvirtAOS,t(1,i,b,j),1,Tmat(1,b),1)
+                       enddo
                        ! Update pair interaction energy contribution 1
-                       tmpJ = 0.0E0_realk
+                       tmpJ = ddot(nvirtAOS*nvirtAOS,Tmat,1,Gmat,1)
                        tmpK = 0.0E0_realk
                        do b=1,nvirtAOS
-                          do a=1,nvirtAOS
-                             tmpJ = tmpJ + t(a,i,b,j)*Amat(a,b)
-                             tmpK = tmpK + t(a,i,b,j)*Amat(b,a)
-                          enddo
+                          tmpK = tmpK + ddot(nvirtAOS,Tmat(1,b),1,Gmat(b,1),nvirtAOS)
                        enddo
                        Eocc = Eocc + prefac_coul*tmpJ - prefac_k*tmpK
                        EoccCOS = EoccCOS + prefac_coul*tmpJ
@@ -2238,7 +2229,8 @@ end subroutine AddF12CcouplingCorrection
               end do
               !$OMP END DO NOWAIT
            endif
-           call mem_dealloc(Amat)
+           call mem_dealloc(Gmat)
+           call mem_dealloc(Tmat)
            call collect_thread_memory()
            !$OMP END PARALLEL
            call mem_TurnOffThread_Memory()
