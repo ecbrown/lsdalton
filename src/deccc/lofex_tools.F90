@@ -931,14 +931,13 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    write(funit,*)
    write(funit,*)
    if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
-      write(funit,*) "                                  /\                                  "
-      write(funit,*) "               _____ _   _   __   \/   __   ______ _      ______      "
-      write(funit,*) "              / ____| \ | |  \_\_\/\/_/_/  |  ____| |    |  ____|     "
-      write(funit,*) "             | (___ |  \| |    _\_\/_/_    | |__  | |    | |__  __  __"
-      write(funit,*) "              \___ \| . ` |   __/_/\_\__   |  __| | |    |  __| \ \/ /"
-      write(funit,*) "              ____) | |\  |  /_/ /\/\ \_\  | |    | |____| |____ >  < "
-      write(funit,*) "             |_____/|_| \_|       /\       |_|    |______|______/_/\_\"
-      write(funit,*) "                                  \/                                  "
+      write(funit,*) "                 _____            _   _ ______ _      _____       "
+      write(funit,*) "                /  __ \          | \ | ||  ___| |    |  ___|      "
+      write(funit,*) "                | /  \/ ___  _ __|  \| || |_  | |    | |____  __  "
+      write(funit,*) "                | |    / _ \| '__| . ` ||  _| | |    |  __\ \/ /  "
+      write(funit,*) "                | \__/\ (_) | |  | |\  || |   | |____| |___>  <   "
+      write(funit,*) "                 \____/\___/|_|  \_| \_/\_|   \_____/\____/_/\_\  "
+      write(funit,*) "                                                                  "
    else 
       write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
       write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
