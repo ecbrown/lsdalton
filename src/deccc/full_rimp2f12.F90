@@ -2310,6 +2310,7 @@ contains
           !Write the EF12singles to restart file
           inquire(file='F12MAT.restart',exist=file_exist)
           IF(file_exist)THEN
+             funit = -1
              call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
              WRITE(funit) EV1
              call lsclose(funit,'KEEP')
@@ -2353,6 +2354,7 @@ contains
           !Write the EF12singles to restart file
           inquire(file='F12MAT.restart',exist=file_exist)
           IF(file_exist)THEN
+             funit = -1
              call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
              WRITE(funit) EX1
              call lsclose(funit,'KEEP')
@@ -2377,6 +2379,7 @@ contains
           !Write the EB1 to restart file
           inquire(file='F12MAT.restart',exist=file_exist)
           IF(file_exist)THEN
+             funit = -1
              call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
              WRITE(funit) EB1
              call lsclose(funit,'KEEP')
