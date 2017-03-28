@@ -3994,7 +3994,6 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
      ! --> the first noRED/nvRED columns of CoCCS/CvCCS now contains 
      !     the MO coefficients for the reduced set of occ/virt orbitals in the CCS/LMO basis
   end if
-  write(output,'(1X,a,2i10)') 'LOFEX NTO generation: occ/vir ', noRED,nvRED
   do i=no,1,-1
      write(output,'(1X,a,2i8,F18.8)') 'CCS eival: ',ix,no-i+1,eivalo(i)
   end do
@@ -4478,21 +4477,6 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
    write(funit) Tv
    call lsclose(funit,'KEEP')
 
-   write(DECinfo%output,*) 
-   write(DECinfo%output,'(1X,a,i7)') 'Occupied NTO eigenvalues for state',iexc
-   write(DECinfo%output,*) '******************************************************'
-   do i=1,no
-      write(DECinfo%output,'(1X,a,i8,g20.10)') 'OccNTO',i,oval(i)
-   end do
-
-   write(DECinfo%output,*) 
-   write(DECinfo%output,'(1X,a,i7)') 'Virtual NTO eigenvalues for state',iexc
-   write(DECinfo%output,*) '******************************************************'
-   do i=1,nv
-      write(DECinfo%output,'(1X,a,i8,g20.10)') 'VirNTO',i,vval(i)
-   end do
-   write(DECinfo%output,*) 
-
 
    if (DECinfo%ccresp%plot_ntos) then
       ! Generate PLT files for NTOs with eigenvalues above 0.1
@@ -4508,7 +4492,6 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
       end do
       nplt=count(include_orb)
       if(nplt>0) then
-         write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' occupied NTOs with eigenvalues above ', thr
          call mem_alloc(full_idx,nplt)
          j=0
          do i=1,no
@@ -4520,8 +4503,15 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
          call generate_NTO_plt_files(nb,no,no,iexc,nplt,full_idx,To,model_str,lsit)
          call mem_dealloc(full_idx)
       end if
-      call mem_dealloc(include_orb)
 
+      write(DECinfo%output,*) 
+      write(DECinfo%output,'(1X,a,i6,a,i6)') 'Plot ', nplt,  ' occupied NTO eigenvalues > 0.1 for state',iexc
+      write(DECinfo%output,*) '**************************************************************************'
+      do i=1,no
+         if(include_orb(i)) write(DECinfo%output,'(1X,a,i8,g20.10)') 'OccNTO',i,oval(i)
+      end do
+      write(DECinfo%output,*) 
+      call mem_dealloc(include_orb)
 
       ! Virtual
       call mem_alloc(include_orb,nv)
@@ -4531,7 +4521,6 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
       end do
       nplt=count(include_orb)
       if(nplt>0) then
-         write(DECinfo%output,'(1X,a,i7,a,F10.3)') 'Plotting ', nplt, ' virtual NTOs with eigenvalues above ', thr
          call mem_alloc(full_idx,nplt)
          j=0
          do i=1,nv
@@ -4544,6 +4533,15 @@ subroutine get_and_store_cc_ntos(iexc,no,nv,nb,denso,densv,Co,Cv,model_str,lsit)
          call generate_NTO_plt_files(nb,nv,dummy,iexc,nplt,full_idx,Tv,model_str,lsit)
          call mem_dealloc(full_idx)
       end if
+
+      write(DECinfo%output,*) 
+      write(DECinfo%output,'(1X,a,i6,a,i6)') 'Plot ', nplt,  ' virtual NTO eigenvalues > 0.1 for state',iexc
+      write(DECinfo%output,*) '**************************************************************************'
+      do i=1,nv
+         if(include_orb(i)) write(DECinfo%output,'(1X,a,i8,g20.10)') 'VirNTO',i,vval(i)
+      end do
+      write(DECinfo%output,*) 
+
       call mem_dealloc(include_orb)
    end if
 

@@ -352,6 +352,8 @@ contains
     fragment%DsdvAOS = 0.0E0_realk
     Dcntr = 0
     Rcntr = 0
+    ! Not meaningful to do this for DECCO
+NotDECCO: if(.not. DECinfo%decco) then
     if(.not.fragment%pairfrag)then
       do i=1,natoms
         if( all_atoms(i) )then
@@ -382,6 +384,7 @@ contains
       if( Rcntr > 1 )fragment%RsdvAOS = ( fragment%RsdvAOS / float( Rcntr - 1 ) )**(0.5E0_realk)
       if( Dcntr > 1 )fragment%DsdvAOS = ( fragment%DsdvAOS / float( Dcntr - 1 ) )**(0.5E0_realk)
     endif
+end if NotDECCO
     call mem_dealloc( all_atoms )
 
 
@@ -4078,7 +4081,7 @@ contains
           idx=idx+1
           fragment%atoms_idx(idx)=i
 
-          if(.not.fragment%pairfrag)then
+          if(.not.fragment%pairfrag .and. (.not. DECinfo%DECCO) )then
             fragment%RmaxAE = max(fragment%RmaxAE,MyMolecule%DistanceTable(i,MyAtom))
             fragment%RaveAE = fragment%RaveAE + MyMolecule%DistanceTable(i,MyAtom)
 
@@ -4095,7 +4098,7 @@ contains
        end if
     end do
 
-    if(.not.fragment%pairfrag)then
+    if(.not.fragment%pairfrag .and. (.not. DECinfo%DECCO))then
       if( idx > 0 )  fragment%RaveAE = fragment%RaveAE / float( idx )
       if( cntr > 0 ) fragment%DaveAE = fragment%DaveAE / float( cntr )
       do i=1,MyMolecule%natoms
@@ -5888,8 +5891,8 @@ contains
     type(decorbital), intent(in) :: OccOrbitals(nocc),VirtOrbitals(nvirt)
     !> Fragment where core information is to be set
     type(decfrag),intent(inout) :: MyFragment
-    integer :: i,idx,atom
-    logical,pointer :: which_atoms(:), which_core_orbitals(:)
+    integer :: i,idx,atom,j,nu
+    logical,pointer :: which_atoms(:), which_core_orbitals(:),which_AO(:)
 
 
     ! Sanity check
@@ -5901,26 +5904,10 @@ contains
 
     ! Find list of atoms where one or more occupied/virtual AOS orbitals are assigned
     ! *******************************************************************************
-    call mem_alloc(which_atoms,MyMolecule%nfrags)
+    call mem_alloc(which_atoms,MyMolecule%natoms)
     which_atoms=.false.
 
-    ! Occupied
-    do i=1,MyFragment%noccAOS
-       idx = MyFragment%occAOSidx(i)  ! orbital index in full list
-       ! central atom for orbital "i" in AOS list (which is orbital "idx" in full list)
-       atom = OccOrbitals(idx)%centralatom
-       which_atoms(atom)=.true.
-    end do
-
-    ! Virtual
-    do i=1,MyFragment%nvirtAOS
-       idx = MyFragment%virtAOSidx(i)  ! orbital index in full list
-       ! central atom for orbital "i" in AOS list (which is orbital "idx" in full list)
-       atom = VirtOrbitals(idx)%centralatom
-       which_atoms(atom)=.true.
-    end do
-
-    ! Also include any atoms included in the atomic fragment extent
+    ! Include all atoms in the atomic fragment extent
     do i=1,MyFragment%natoms
        atom = MyFragment%atoms_idx(i)
        which_atoms(atom) = .true.
@@ -5931,12 +5918,47 @@ contains
     ! *******************************************
     call mem_alloc(which_core_orbitals,MyMolecule%ncore)
     which_core_orbitals=.false.
-    do i=1,MyMolecule%ncore   ! loop over core orbitals
-       idx = OccOrbitals(i)%centralatom
-       if(which_atoms(idx)) then   ! atom "idx" is already included in occupied valence AOS
-          which_core_orbitals(i)=.true.
-       end if
-    end do
+    ! Fix for DECCO where "centralatom" is actually central orbital
+    if(DECinfo%DECCO) then
+
+       ! List of AOs corresponding to which_atoms
+       call mem_alloc(which_AO,MyMolecule%nbasis)
+       which_AO=.false.
+       do atom=1,MyMolecule%natoms
+          do nu=MyMolecule%atom_start(atom),MyMolecule%atom_end(atom)
+             if(which_atoms(atom)) which_AO(nu) = .true.
+          enddo
+       enddo
+
+       do i=1,MyMolecule%ncore   ! loop over core orbitals
+          do j=1,OccOrbitals(i)%numberofaos ! loop over AOs for each core orbital
+ 
+             ! Atomic orbital "idx" is included in orbital extent for core orbital "i"
+             idx = OccOrbitals(i)%AOs(j)
+
+             if( which_AO(idx) ) then   ! Include core orbital "i" because AO "idx" is already included
+                which_core_orbitals(i)=.true. 
+             end if
+             
+          end do
+       end do
+       call mem_dealloc(which_AO)
+
+    else
+
+       do i=1,MyMolecule%ncore   ! loop over core orbitals
+          idx = OccOrbitals(i)%centralatom
+          if(which_atoms(idx)) then   ! atom "idx" is already included in occupied valence AOS
+             which_core_orbitals(i)=.true.
+          end if
+       end do
+
+    end if
+
+    ! Special case - for LoFEx/CornFLEx and frozen core, never include any core orbitals
+    if(DECinfo%do_lofex .and. DECinfo%frozencore) then
+       which_core_orbitals=.false.
+    end if
 
 
     ! Set number of core orbitals for fragment

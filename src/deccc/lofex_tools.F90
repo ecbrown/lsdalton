@@ -855,17 +855,17 @@ subroutine lofex_get_orbitals_filename(iexc,filename,mixed_space)
    logical, intent(out) :: mixed_space
  
    if (DECinfo%lofex%nto_CISD) then
-      ! Using snoflex with full CIS(D) NTOs
+      ! Using CorNFLEx with full CIS(D) NTOs
       write(filename,'(a,i3.3,a)') "CISpD_NTOs_",iexc,".restart"
       mixed_space = .false.
 
    else if (DECinfo%lofex%nto_CISDp) then
-      ! Using default snoflex with CIS(D') NTOs
+      ! Using default CorNFLEx with CIS(D') NTOs
       write(filename,'(a,i3.3,a)') "CISpDp_NTOs_",iexc,".restart"
       mixed_space = .false.
 
    else if (DECinfo%lofex%nto_cc2) then
-      ! Using snoflex with full CC2 NTOs
+      ! Using CorNFLEx with full CC2 NTOs
       write(filename,'(a,i3.3,a)') "CC2_NTOs_",iexc,".restart"
       mixed_space = .false.
 
@@ -931,14 +931,13 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    write(funit,*)
    write(funit,*)
    if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
-      write(funit,*) "                                  /\                                  "
-      write(funit,*) "               _____ _   _   __   \/   __   ______ _      ______      "
-      write(funit,*) "              / ____| \ | |  \_\_\/\/_/_/  |  ____| |    |  ____|     "
-      write(funit,*) "             | (___ |  \| |    _\_\/_/_    | |__  | |    | |__  __  __"
-      write(funit,*) "              \___ \| . ` |   __/_/\_\__   |  __| | |    |  __| \ \/ /"
-      write(funit,*) "              ____) | |\  |  /_/ /\/\ \_\  | |    | |____| |____ >  < "
-      write(funit,*) "             |_____/|_| \_|       /\       |_|    |______|______/_/\_\"
-      write(funit,*) "                                  \/                                  "
+      write(funit,*) "                 _____            _   _ ______ _      _____       "
+      write(funit,*) "                /  __ \          | \ | ||  ___| |    |  ___|      "
+      write(funit,*) "                | /  \/ ___  _ __|  \| || |_  | |    | |____  __  "
+      write(funit,*) "                | |    / _ \| '__| . ` ||  _| | |    |  __\ \/ /  "
+      write(funit,*) "                | \__/\ (_) | |  | |\  || |   | |____| |___>  <   "
+      write(funit,*) "                 \____/\___/|_|  \_| \_/\_|   \_____/\____/_/\_\  "
+      write(funit,*) "                                                                  "
    else 
       write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
       write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
@@ -969,7 +968,7 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    end do
    write(funit,'(//6x,a)') '*******************************************************************************'
    if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
-      write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'SNOFLEx excitation energies','*'
+      write(funit,'(6x,a,22x,2a,19x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'CorNFLEx excitation energies','*'
    else
       write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx   excitation energies','*'
    end if
@@ -1031,7 +1030,7 @@ subroutine lofex_get_ntos(nb,nm,nc,no,nv,NTO,ix,nto_ccs,iter,lofex_data,lsit)
    output = DECinfo%output
 
    if (iter==1) then
-      ! in the first LOFEX/SNOFLEX macroiteration the NTOs are provided
+      ! in the first LOFEX/CorNFLEx macroiteration the NTOs are provided
       ! by the TDHF or CCS models depending on the user input
       if (nto_ccs) then
          ccmodel = MODEL_CCS
@@ -1395,9 +1394,9 @@ subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
 end subroutine lofex_read_previous_roots_ao_to_mo
 
 
-!> \brief:  read NTOs from file to be used as orbital space in SNOFLEx
+!> \brief:  read NTOs from file to be used as orbital space in CorNFLEx
 !> \author: Kasper Kristensen
-!> \date:   ?? 2017
+!> \date:   2017
 subroutine read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO,filename)
    implicit none
    integer, intent(in) :: nb,nm,nc,no,nv,iexc

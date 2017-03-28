@@ -380,8 +380,10 @@ contains
        ! -------------------
        case('*LOFEX')
           call read_lofex_input(word,input,readword,doRI)
-
-
+       case('*CORNFLEX')
+          DECinfo%lofex%nto_ccs = .true.
+          DECinfo%lofex%nto_CISDp = .true.
+          call read_lofex_input(word,input,readword,doRI)
 
        ! CHOICE OF ORBITALS
        ! ==================
@@ -1135,9 +1137,6 @@ contains
         case('.NTO_CC2') 
            DECinfo%lofex%nto_ccs = .true.
            DECinfo%lofex%nto_cc2 = .true.
-        case('.NTO_CIS(DP)') 
-           DECinfo%lofex%nto_ccs = .true.
-           DECinfo%lofex%nto_CISDp = .true.
         case('.NTO_CIS(D)') 
            ! Note: We use the same strategy and files as for CIS(D').
            DECinfo%lofex%nto_ccs = .true.
@@ -1455,8 +1454,6 @@ contains
        ! Number of excited states for CCS should be at least the same as for the target CC model
        if(DECinfo%ccresp%nexcitCCS < DECinfo%ccresp%nexcit) then
           DECinfo%ccresp%nexcitCCS = DECinfo%ccresp%nexcit
-          write(DECinfo%output,'(4X,A,i8)') 'WARNING: Setting number of CCS excitation energies to ', &
-             & DECinfo%ccresp%nexcitCCS
        end if
 
        ! no CCS start guess for CCS and P_EOM_MBPT2 model
@@ -1537,7 +1534,7 @@ contains
        if (DECinfo%lofex%nto_cc2) then
           write(DECinfo%output,'(4X,A)') "WARNING: Overwriting LoFEx orbital list for CC2 hack!"
           DECinfo%lofex%list = 7
-          ! use force spectrum for snoflex
+          ! use force spectrum for cornflex
           if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
        end if
        if (DECinfo%lofex%nto_CISDp) then

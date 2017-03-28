@@ -170,7 +170,7 @@ module dec_typedef_module
      !> Use CC2 information to generate NTOs (default is to use TDHF)
      !  JUST FOR ANALYSIS PURPOSES
      logical :: nto_cc2
-     !> Use CIS(D') appproximation to generate NTOs
+     !> Use CIS(D') approximation to generate NTOs (CornFLEx)
      logical :: nto_CISDp
      !> Use CIS(D) method to generate NTOs
      logical :: nto_CISD

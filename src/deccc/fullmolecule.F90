@@ -1518,6 +1518,7 @@ contains
            WRITE(DECinfo%output,'(4X,A)')'Warning F12MAT.restart not present'
         ELSE
            !overwrite (Delete) file
+           funit = -1
            call lsopen(funit,'F12MAT.restart','UNKNOWN','UNFORMATTED')
            call lsclose(funit,'DELETE')
         ENDIF

@@ -2224,6 +2224,7 @@ print*,'MyMolecule%EF12singlesDone',MyMolecule%EF12singlesDone
        !Write the EF12singles to restart file
        inquire(file='F12MAT.restart',exist=file_exist)
        IF(file_exist)THEN
+          funit = -1
           call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
           WRITE(funit) MyMolecule%EF12singles
           call lsclose(funit,'KEEP')

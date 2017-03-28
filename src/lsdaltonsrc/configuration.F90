@@ -3900,6 +3900,18 @@ config%av%ediis_history_size = config%av%diis_history_size
            &     'Warning: You have specified .RIMP2 in the dalton input but not supplied a fitting basis set'
       CALL lsQUIT('Density fitting input inconsitensy: add fitting basis set',config%lupri)
    endif
+   if(config%doRIMP2 .AND. (.NOT. config%integral%densfit))then
+      !HF was done without RI while CC is done with RI
+      !this may not be a problem
+      IF(DECinfo%gradient.OR.DECinfo%first_order)THEN
+         !Gradient are made assuming HF is done without RI
+         DECinfo%doRI = .FALSE.
+         WRITE(config%LUPRI,'(/A)') &
+              & 'Warning: DECRIMP2 gradient assume HF was done without densfit'
+         WRITE(config%LUPRI,'(/A)') &
+              & 'Warning: Deactivated the use of densfit in Fock build in CC'
+      ENDIF
+   endif   
 
    CABS_BASIS_PRESENT = config%integral%basis(CABBasParam)
 
