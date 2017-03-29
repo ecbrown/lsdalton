@@ -271,9 +271,11 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    type(tensor), pointer :: x1f(:), x2f(:), lx1f(:), lx2f(:)
    !> transition multipliers
    type(tensor), pointer :: mb1f(:), mb2f(:)
+   !> second order singles excitation vectors (CPSD3)
+   type(tensor), pointer :: x1_2(:)
    type(tensor) :: mp2_amp
    logical :: fj, bg, dolosp
-   integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc
+   integer :: os,vs, solver_job, solver_ccmodel,nnod,i, nexc, funit
    real(realk) :: sc
 
    bg = mem_is_background_buf_init()
@@ -406,13 +408,19 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
 
          ! get and print second order corrections to CCS excitation energies
          call mem_alloc(cpsd_exc,nexc)
-         call get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit,lofex_data=lofex_data)
-         if (DECinfo%do_lofex) lofex_data%excit(lofex_data%iexc) = cpsd_exc(1)
+         call mem_alloc(x1_2,nexc)
+         do i=1,nexc
+            call ccsolver_fort_interface(MODEL_CPSD2,Co,Cv,fock,nb,no,nv,lsit,ccPr,cpsd_exc(i),&
+               & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=x1_2(i),p6=x1f(i),frag=frag,excit=exc(i))
+         end do
+         call get_cpsd2_corrections(nexc,exc,cpsd_exc,x1f,x1_2,lofex_data=lofex_data)
 
          do i=1,nexc
             call tensor_free(x1f(i))
+            call tensor_free(x1_2(i))
          end do
          call mem_dealloc(x1f)
+         call mem_dealloc(x1_2)
          call mem_dealloc(exc)
          call mem_dealloc(cpsd_exc)
 
@@ -422,19 +430,25 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
          call cc_response_solver_wrapper(MODEL_CCS,nb,no,nv,fock,Co,Cv,lsit,nexc,exc, &
             & bopt1=x1f,frag=frag,mol=mol,lofex_data=lofex_data)
 
-         ! get and print second order corrections to CCS excitation energies
+         ! get second order energy and singles excitation vector (for diagnostic)
          call mem_alloc(cpsd_exc,nexc)
-         call get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit,lofex_data=lofex_data)
+         call mem_alloc(x1_2,nexc)
+         do i=1,nexc
+            call ccsolver_fort_interface(MODEL_CPSD2,Co,Cv,fock,nb,no,nv,lsit,ccPr,cpsd_exc(i),&
+               & vovo,lrt1,loc,SOLVE_EX_AMPLITUDES,p2=x1_2(i),p6=x1f(i),frag=frag,excit=exc(i))
+         end do
 
          ! get and print third order corrections to CCS excitation energies
-         call get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,lsit,lofex_data=lofex_data)
-         if (DECinfo%do_lofex) lofex_data%excit(lofex_data%iexc) = cpsd_exc(1)
+         call get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,x1_2, &
+            & t1f,co,cv,fock,lsit,lofex_data=lofex_data)
 
          call tensor_free(t1f)
          do i=1,nexc
             call tensor_free(x1f(i))
+            call tensor_free(x1_2(i))
          end do
          call mem_dealloc(x1f)
+         call mem_dealloc(x1_2)
          call mem_dealloc(exc)
          call mem_dealloc(cpsd_exc)
 
@@ -596,20 +610,27 @@ subroutine ccsolver_job(ccmodel,Co,Cv,fock,nb,no,nv,lsit,ccPr,oof,vvf,ecorr, &
    ! in case spectrum spectrum was turned off, we put it back on now
    if (dolosp) DECinfo%ccresp%spectrum = .true.
 
+   ! delete NAF's file
+   if (DECinfo%NAF .and. (solver_ccmodel == MODEL_RICC2)) then
+      funit = -1
+      call lsopen(funit,'NAF_transfo.mat','replace','unformatted')
+      call lsclose(funit,'DELETE')
+   end if
+
+
 end subroutine ccsolver_job
 
 
-subroutine get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit,lofex_data)
+subroutine get_cpsd2_corrections(nexc,exc,cpsd_exc,x1f,x1_2,lofex_data)
    implicit none
-   integer, intent(in) :: no, nv, nb, nexc
+   integer, intent(in) :: nexc
    real(realk), intent(in) :: exc(nexc)
-   real(realk), intent(out) :: cpsd_exc(nexc)
-   type(tensor), intent(inout) :: x1f(nexc)
-   real(realk), intent(in) :: co(nb,no), cv(nb,nv), fock(nb,nb)
-   type(lsitem), intent(inout) :: lsit
+   real(realk), intent(inout) :: cpsd_exc(nexc)
+   type(tensor), intent(in) :: x1f(nexc), x1_2(nexc)
    !> lofex information
    type(lofex_item), intent(inout), optional :: lofex_data
 
+   real(realk) :: x1_1_norm, x1_2_norm, diag
    integer :: i, output,ix
 
    output = DECinfo%output
@@ -617,35 +638,43 @@ subroutine get_cpsd2_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,co,cv,fock,lsit,
    write(6,*) ""
 
    do i=1,nexc
-      cpsd_exc(i) = cpsd2_excitation_energy(no,nv,nb,exc(i),x1f(i),co,cv,fock,lsit)
+      ! calculate diagnostic
+      ! ||x1_2|| / ||x1f + x1_2||
+      x1_1_norm = tensor_norm(x1f(i))
+      x1_2_norm = tensor_norm(x1_2(i))
+      diag = x1_2_norm / (x1_1_norm + x1_2_norm)
 
       ! print CPSD2 energy
       ix=i
       if(DECinfo%do_lofex) ix=lofex_data%iexc
-         
-      write(output,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
-      write(6,'(X,a,i4,a,g15.7,a)') 'CPSD2: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(output,'(/,X,a,i4,a,f15.7,a)') 'CPSD2: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(output,'(X,a,i4,a,f15.7)')     'CPSD2: Second order diagnostic, state ',ix,' = ', diag
+      write(6,'(/,X,a,i4,a,f15.7,a)') 'CPSD2: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(6,'(X,a,i4,a,f15.7)')     'CPSD2: Second order diagnostic, state ',ix,' = ', diag
 
       ! get total energy: CCS + CPSD2
       cpsd_exc(i) = exc(i) + cpsd_exc(i)
    end do
-   if(.not. DECinfo%do_lofex) call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CIS(D)  ')
+   if (DECinfo%do_lofex) then
+      lofex_data%excit(lofex_data%iexc) = cpsd_exc(1)
+   else
+      call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CIS(D)  ')
+   end if
 
 end subroutine get_cpsd2_corrections
-subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,lsit,lofex_data)
+subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,x1_2,t1f,co,cv,fock,lsit,lofex_data)
    implicit none
    integer, intent(in) :: no, nv, nb, nexc
    real(realk), intent(in) :: exc(nexc)
    real(realk), intent(inout) :: cpsd_exc(nexc)
-   type(tensor), intent(inout) :: x1f(nexc)
+   type(tensor), intent(inout) :: x1f(nexc), x1_2(nexc)
    type(tensor), intent(inout) :: t1f
    real(realk), intent(in) :: co(nb,no), cv(nb,nv), fock(nb,nb)
    type(lsitem), intent(inout) :: lsit
    !> lofex information
    type(lofex_item), intent(inout), optional :: lofex_data
 
-
-   real(realk) :: E
+   real(realk) :: E, x1_1_norm, x1_2_norm, diag
    integer :: i, output,ix
 
    output = DECinfo%output
@@ -655,16 +684,30 @@ subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,t1f,co,cv,fock,l
    do i=1,nexc
       E = cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),t1f,co,cv,fock,lsit)
 
+      ! calculate diagnostic
+      ! ||x1_2|| / ||x1f + x1_2||
+      x1_1_norm = tensor_norm(x1f(i))
+      x1_2_norm = tensor_norm(x1_2(i))
+      diag = x1_2_norm / (x1_1_norm + x1_2_norm)
+
       ! print CPSD3 energy
       ix=i
       if(DECinfo%do_lofex) ix=lofex_data%iexc
-      write(output,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',ix,' = ', E*hartree_to_eV,' eV'
-      write(6,'(/,X,a,i4,a,g15.7,a)')   'CPSD3: Third order correction, state ',ix,' = ', E*hartree_to_eV,' eV'
+      write(output,'(/,X,a,i4,a,f15.7,a)') 'CPSD3: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(output,'(X,a,i4,a,f15.7,a)')   'CPSD3: Third order correction,  state ',ix,' = ', E*hartree_to_eV,' eV'
+      write(output,'(X,a,i4,a,f15.7)')     'CPSD3: Second order diagnostic, state ',ix,' = ', diag
+      write(6,'(/,X,a,i4,a,f15.7,a)') 'CPSD3: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(6,'(X,a,i4,a,f15.7,a)')   'CPSD3: Third order correction,  state ',ix,' = ', E*hartree_to_eV,' eV'
+      write(6,'(X,a,i4,a,f15.7)')     'CPSD3: Second order diagnostic, state ',ix,' = ', diag
 
-      ! get total energy: CPSD2(including CCS) + CPSD3
-      cpsd_exc(i) = cpsd_exc(i) + E 
+      ! get total energy: CCS + CPSD2 + CPSD3
+      cpsd_exc(i) = exc(i) + cpsd_exc(i) + E 
    end do
-   if(.not. DECinfo%do_lofex) call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CPSD3   ')
+   if (DECinfo%do_lofex) then
+      lofex_data%excit(lofex_data%iexc) = cpsd_exc(1)
+   else
+      call print_cc_excit(MODEL_CCS,nexc,cpsd_exc,string='CPSD3   ')
+   end if
 
 end subroutine get_cpsd3_corrections
 
@@ -2488,7 +2531,8 @@ subroutine ccsolver_fort_interface(ccmodel,Co_f,Cv_f,fock_f,nb,no,nv, &
    case(SOLVE_AMPLITUDES,SOLVE_AMPLITUDES_PNO,SOLVE_EX_AMPLITUDES)
 
       ! construct the RHS for simple models
-      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,frag)
+      call get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local,frag, &
+         & r1=p6,excit=excit,corr=ccenergy)
 
    case(SOLVE_GS_MULTIPLIERS)
 
@@ -2579,11 +2623,12 @@ end subroutine ccsolver_fort_interface
 !      - tbar1: optimized singles ground state multipliers
 !      - r1: optimized singles right excitation vector
 !      - excit: optimized excitation energy
+!      - corr: second-order correction to excitation energies
 !
 ! Output:
 !      - RHS: will contain the appropriate right hand side on output
 subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, &
-      & Myfragment,t1,tbar1,r1,excit)
+      & Myfragment,t1,tbar1,r1,excit,corr)
    implicit none
    integer, intent(in) :: job, ccmodel
    type(tensor), pointer, intent(inout) :: RHS(:)
@@ -2594,9 +2639,11 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
    type(decfrag),intent(inout) :: Myfragment
    type(tensor), intent(inout), optional :: t1, tbar1, r1
    real(realk), intent(in), optional :: excit
+   real(realk), intent(inout), optional :: corr
    real(realk), pointer :: t2p(:,:,:,:),t1p(:,:),h(:)
 
    type(tensor) :: tmp, t1fock, yo, xv
+   real(realk) :: proj
    integer(kind=ls_mpik) :: nnod
    integer :: nv, no, nb, vs, os
    logical :: bg
@@ -2625,12 +2672,32 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
       !MODIFY FOR NEW MODEL, make sure the model is supported in the solver!
       select case(ccmodel)
 
+      case(MODEL_CPSD2) 
+         
+         ! singles RHS for second order singles excitation vectors (for diagnostic)
+         call mem_alloc(RHS,1)
+         call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_CPSD2')
+
+         ! first get cpsd intermediate:
+         call cpsd_second_order_intermediate(no,nv,nb,excit,r1,co,cv,fock,mylsitem,RHS(1))
+
+         ! get second order energy:
+         corr = tensor_ddot(r1,RHS(1))
+         print*, "second order energy from RHS",corr*hartree_to_eV
+
+         ! get final RHS
+         call tensor_scale(RHS(1),-1.0_realk)
+         call tensor_add(RHS(1),corr,r1)
+
+         ! project out CCS vector from trial vector to avoid numerical instabilities
+         proj = -tensor_ddot(RHS(1),r1)
+         call tensor_add(RHS(1),proj,r1)
+
       case(MODEL_CPSD3) 
          
-         ! singles RHS for second order singles in CPSD3 model
+         ! Get RHS for second order ground state singles in CPSD3 model (use modified RICC2 code)
          call mem_alloc(RHS,1)
          call tensor_minit(RHS(1), [nv,no], local=local, Ttype=TT_DenseReplicatedTensor, label='RHS_CPSD3')
-         ! Get RHS for second order singles in CPSD3 model (use modified RICC2 code)
          call get_RHS_ricc2_gs_multipliers(no,nv,nb,fock,RHS(1),Co,Cv,mylsitem)
 
       case(MODEL_RICC2) ! ONLY SINGLES RESIDUAL
@@ -2914,7 +2981,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    type(tensor)            :: tmp1,tmp2,tmp3
    character(tensor_MSG_LEN) :: msg
    integer(kind=8)        :: o2v2
-   real(realk)            :: mem_o2v2, MemFree
+   real(realk)            :: mem_o2v2, MemFree, proj
    integer                :: ii, jj, aa, bb, cc, old_iter, nspaces, os, vs, counter
    logical                :: restart, restart_from_converged,collective,use_singles,use_doubles
    logical                :: vovo_avail, bg_was_init, bg
@@ -3084,13 +3151,14 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       use_doubles = .false.
       use_t1fock = .true.
       if (JOB==SOLVE_AMPLITUDES) use_t1fock = .false.
+      if (job==SOLVE_EX_AMPLITUDES) trafo_p2_in = .true.
       atype = TT_DenseReplicatedTensor
       trafo_p2_out = .true.
       RHSsingles_idx = 1
       decricc2 = (.not.DECinfo%full_molecular_cc).and.(.not.DECinfo%do_lofex)
       if (decricc2) trafo_p4_out = .true.
 
-   case( MODEL_CCS, MODEL_CPSD3 )
+   case( MODEL_CCS )
 
       use_singles = .true.
       use_doubles = .false.
@@ -3099,6 +3167,28 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
       trafo_p2_out = .true.
       RHSsingles_idx = 1
       not_ccs = .false.
+
+   case( MODEL_CPSD2 )
+
+      ! optimization of second order singles excitation vectors
+      use_singles = .true.
+      use_doubles = .false.
+      use_t1fock = .false.
+      atype = TT_DenseReplicatedTensor
+      trafo_p2_out = .true.
+      RHSsingles_idx = 1
+      trafo_p6_in  = .true.
+      trafo_p6_out = .true.
+
+   case( MODEL_CPSD3 )
+
+      ! optimization of second order singles ground state amplitudes
+      use_singles = .true.
+      use_doubles = .false.
+      use_t1fock = .false.
+      atype = TT_DenseReplicatedTensor
+      trafo_p2_out = .true.
+      RHSsingles_idx = 1
 
    case(MODEL_RPA,MODEL_SOSEX)
 
@@ -3193,7 +3283,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          trafo_p6_in  = .true.
          trafo_p6_out = .true.
       endif
-      if (job==SOLVE_EX_AMPLITUDES) trafo_p2_in = .true.
 
    case default
       call lsquit("ERROR(ccsolver_par):unknown jobid",-1)
@@ -3275,7 +3364,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    ! Use diagonal fock matrix elements for RICC2 and CCS
    ! MODIFY FOR NEW MODEL
    select case(ccmodel)
-   case(MODEL_RICC2, MODEL_CCS, MODEL_CPSD3)
+   case(MODEL_RICC2, MODEL_CCS, MODEL_CPSD2, MODEL_CPSD3)
       call mem_alloc( focc,  no )
       call mem_alloc( fvirt, nv )
       do ii = 1, no; focc(ii)  = tensor_get_elm(oof,[ii,ii]); enddo
@@ -3382,7 +3471,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
       call get_guess_vectors_singles(ccmodel,JOB,prec,Uo,Uv,oof,vvf, &
          & RHS(RHSsingles_idx),t1(1),s_norm,ccenergy,restart,old_iter,mylsitem)
-      if (job==SOLVE_EX_AMPLITUDES) call tensor_cp_data(p2,t1(1))
+      if (job==SOLVE_EX_AMPLITUDES.and.ccmodel==MODEL_RICC2) call tensor_cp_data(p2,t1(1))
 
    else
       s_norm = 0.0E0_realk
@@ -3469,8 +3558,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             case( SOLVE_GS_MULTIPLIERS, SOLVE_EX_MULTIPLIERS, SOLVE_EX_AMPLITUDES )
                ! Do nothing, the t1fock matrix and the yo and xv have been initialized
             end select
-         !else
-         !   call tensor_cp_data(fock,t1fock)
          end if
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_t1_trafo, &
@@ -3485,6 +3572,12 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
          if(use_singles) call tensor_add(omega1(iter_idx),-1.0E0_realk,RHS(RHSsingles_idx))
          if(use_doubles) call tensor_add(omega2(iter_idx),-1.0E0_realk,RHS(RHSdoubles_idx))
+
+         if (ccmodel==MODEL_CPSD2) then
+            ! project out CCS vector from residual to avoid numerical instabilities
+            proj = -tensor_ddot(omega1(iter_idx),p6)
+            call tensor_add(omega1(iter_idx),proj,p6)
+         end if
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
             &labelttot= 'CCIT: RESIDUAL        :', output = DECinfo%output, twall = time_crop_mat ) 
@@ -3596,10 +3689,12 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
 
                ccenergy = get_mp2_energy(t2(iter_idx),iajb)
 
-            case( MODEL_RICC2, MODEL_CPSD3)
+            case( MODEL_RICC2, MODEL_CPSD2, MODEL_CPSD3)
 
-               ! Do nothing, for ricc2 the energy is calculated in the residual routine
-               ! for CPSD3 we are calculating second-order singles and no ground state energy is calculated
+               ! Do nothing, for ricc2 the energy is calculated in the residual routine.
+               ! For CPSD2, ccenergy is the second-order correction to CIS excitation energies
+               ! and it has been calculated together with the right-hand-side before entering the solver.
+               ! For CPSD3 we are calculating second-order singles and no ground state energy is calculated.
 
             case( MODEL_CC2, MODEL_CCSD )
 
@@ -3660,6 +3755,12 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
                   call tensor_cp_data(t1_opt,t1(next))
                   call tensor_add(t1(next),1.0E0_realk,omega1_prec, force_sync=.true.)
                   call tensor_free(omega1_prec)
+
+                  if (ccmodel==MODEL_CPSD2) then
+                     ! project out CCS vector from trial vector to avoid numerical instabilities
+                     proj = -tensor_ddot(t1(next),p6)
+                     call tensor_add(t1(next),proj,p6)
+                  end if
 
                end if
                if(use_doubles) then
@@ -3781,7 +3882,7 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
    call tensor_free(Co)
 
    select case(ccmodel)
-   case(MODEL_RICC2, MODEL_CCS, MODEL_CPSD3)
+   case(MODEL_RICC2, MODEL_CCS, MODEL_CPSD2, MODEL_CPSD3)
       call mem_dealloc( focc  )
       call mem_dealloc( fvirt )
    end select
@@ -4268,6 +4369,20 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for CCS",DECinfo%output)
       end select
 
+   case( MODEL_CPSD2 )
+
+      select case(JOB)
+      case(SOLVE_EX_AMPLITUDES)
+         ! linear transformation Jacobian * singles
+         call get_ccs_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p,co%p%p,cv%p%p,mylsitem)
+
+         ! get residual = Jacobian * singles - excit * singles
+         exc = -excit
+         call tensor_add(omega1(use_i),exc,t1(use_i))
+      case default
+         call lsquit("ERROR(ccsolver_get_residual): job not implemented for CPSD2",DECinfo%output)
+      end select
+
    case( MODEL_CPSD3 )
 
       select case(JOB)
@@ -4275,6 +4390,7 @@ subroutine ccsolver_get_residual(ccmodel,JOB,omega2,t2,fock,t1fock,iajb,no,nv,&
          ! linear transformation Jacobian * singles
          call get_ccs_transfo(nb,no,nv,eocc,evir,omega1(use_i)%p%p,t1(use_i)%p%p,co%p%p,cv%p%p,mylsitem)
          ec = 0.0_realk ! zero correlation energy
+
       case default
          call lsquit("ERROR(ccsolver_get_residual): job not implemented for CPSD3",DECinfo%output)
       end select
@@ -4351,7 +4467,7 @@ subroutine ccsolver_calculate_crop_matrix(B,nSS,omega2,omega1,ppfock_prec,qqfock
          end do
       end do
 
-   case( MODEL_RICC2, MODEL_CCS, MODEL_CPSD3 ) 
+   case( MODEL_RICC2, MODEL_CCS, MODEL_CPSD2, MODEL_CPSD3 ) 
 
       do i=1,nSS
          do j=1,i
