@@ -1948,16 +1948,18 @@ contains
       end do
 
       ! Eigenvalues also present in subspace but which are not a target of calculation
-      do i=k+1,M
-         if( abs(lambdaIMAG(i))>eivalthr) then
-            write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
-            write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
-            write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
-            write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
-            write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
-               & lambdaREAL(i),lambdaIMAG(i)
-         end if
-      end do
+      if(DECinfo%PL > 1) then
+         do i=k+1,M
+            if( abs(lambdaIMAG(i))>eivalthr) then
+               write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
+               write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
+               write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
+               write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
+               write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
+                    & lambdaREAL(i),lambdaIMAG(i)
+            end if
+         end do
+      end if
 
    end subroutine cc_eigenvalue_check
 
