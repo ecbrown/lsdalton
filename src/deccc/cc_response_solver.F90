@@ -203,7 +203,7 @@ contains
       type(tensor) :: t1fock, foo, fvv, fov, fvo
 
       real(realk), pointer :: eocc(:),evir(:)
-      real(realk) :: overlap
+      real(realk) :: overlap,sc
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
@@ -437,6 +437,8 @@ contains
          ! compute overlap of optimized vector with CCS/TDHF vector for lofex
          lofex_data%excit(lofex_data%iexc) = excit(1)
          overlap = dabs(tensor_ddot(bopt1(1),btrack1))
+         sc = 1.0_realk/tensor_norm(bopt1(1))  ! scaling factor to normalize bopt1(1) in singles space
+         overlap = sc*overlap
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
          call tensor_free(btrack1)
 
