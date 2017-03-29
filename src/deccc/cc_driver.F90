@@ -2693,7 +2693,7 @@ subroutine get_RHS_for_model_and_job(job,ccmodel,RHS,fock,Co,Cv,mylsitem,local, 
 !         h => tensor_get_data_ptr(RHS(1))
 !         t1p(1:nv,1:no) => h
 
-         print *, "MODIFY RHS FOR F12 HERE !!!!!!!!"
+!         print *, "MODIFY RHS FOR F12 HERE !!!!!!!!"
          if(DECinfo%IterF12A) then
             call get_f12_singles_and_doubles(RHS(1),RHS(2),MyFragment)
 

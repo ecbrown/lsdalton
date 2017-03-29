@@ -1011,12 +1011,18 @@ contains
                end do
 
                ! calculate overlap with target vector to check for root flipping
+               sc = 1.0_realk/tensor_norm(btmp)  ! scaling factor normalize
+
                if (.not.use_doubles) then
                   ! Normalize bopt1
-                  sc = 1.0_realk/tensor_norm(btmp)
                   call tensor_scale(btmp,sc)
+                  overtmp = dabs(tensor_ddot(btmp,btrack1))
+               else
+                  ! Calculate overlap corresponding to normalized singles vector
+                  ! but without actually scaling the singles part because we 
+                  ! need to add the doubles component below.
+                  overtmp = sc*dabs(tensor_ddot(btmp,btrack1))
                end if
-               overtmp = dabs(tensor_ddot(btmp,btrack1))
                overtmp = overtmp*overtmp
 
                if (overtmp > overlap) then
@@ -1034,12 +1040,10 @@ contains
             end if
 
             if (use_doubles) then
-               do p=1,nexc
-                  call tensor_zero(bopt2(p))
-                  ! bopt = sum_i^M alpha(i,p) b(i) 
-                  do i=1,Mold
-                     call tensor_add(bopt2(p),alpha(i,p),b2(i))
-                  end do
+               call tensor_zero(bopt2(1))
+               ! bopt = sum_i^M alpha(i,newtarg) b(i) 
+               do i=1,Mold
+                  call tensor_add(bopt2(1),alpha(i,newtarg),b2(i))
                end do
             end if
          else
