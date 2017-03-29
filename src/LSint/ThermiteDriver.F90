@@ -1364,7 +1364,7 @@ call mem_alloc(Q,OD_RHS%nbatches)
 !we need room for a Contraction Matrix
 WORKLENGTH = Allocations%maxprimRHS*Allocations%maxContRHS
 !we need room for a contraction matrix
-WORKLENGTH = Allocations%maxprimRHS*Allocations%maxijkRHS*INPUT%NDMAT_RHS
+WORKLENGTH = WORKLENGTH + Allocations%maxprimRHS*Allocations%maxijkRHS*INPUT%NDMAT_RHS
 !When we do a spherical transformation on Etuv we need 2 Etuvs and a spherical transform
 WORKLENGTH = WORKLENGTH+2*Allocations%maxETUVlenRHS+Allocations%maxijkRHS*Allocations%maxijkRHS
 !for an intermediate
