@@ -1,4 +1,3 @@
-     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -89,37 +88,43 @@
      for further information.
   
   
-     Who compiled             | pablo
-     Host                     | pablo-AU
-     System                   | Linux-4.6.5-040605-generic
+     Who compiled             | kasperk
+     Host                     | fe2
+     System                   | Linux-2.6.32-504.16.2.el6.x86_64
      CMake generator          | Unix Makefiles
      Processor                | x86_64
-     64-bit integers          | OFF
+     64-bit integers          | ON
      MPI                      | OFF
-     Fortran compiler         | /usr/bin/gfortran
-     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     C compiler               | /usr/bin/gcc
-     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     C++ compiler             | /usr/bin/g++
-     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                              | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
-                              | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
-                              | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
-                              | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
-                              | ib/x86_64-linux-gnu/libm.so
-     LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
-                              | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
-                              | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
+     Fortran compiler         | /com/intel/compilers_and_libraries_2017.1.132/linu
+                              | x/bin/intel64/ifort
+     Fortran compiler version | ifort (IFORT) 17.0.1 20161005
+     C compiler               | /com/intel/compilers_and_libraries_2017.1.132/linu
+                              | x/bin/intel64/icc
+     C compiler version       | icc (ICC) 17.0.1 20161005
+     C++ compiler             | /com/intel/compilers_and_libraries_2017.1.132/linu
+                              | x/bin/intel64/icpc
+     C++ compiler version     | icpc (ICC) 17.0.1 20161005
+     BLAS                     | -Wl,--start-group;/com/intel/compilers_and_librari
+                              | es_2017.1.132/linux/mkl/lib/intel64/libmkl_intel_i
+                              | lp64.so;/com/intel/compilers_and_libraries_2017.1.
+                              | 132/linux/mkl/lib/intel64/libmkl_intel_thread.so;/
+                              | com/intel/compilers_and_libraries_2017.1.132/linux
+                              | /mkl/lib/intel64/libmkl_core.so;/usr/lib64/libpthr
+                              | ead.so;/usr/lib64/libm.so;-openmp;-Wl,--end-group
+     LAPACK                   | -Wl,--start-group;/com/intel/compilers_and_librari
+                              | es_2017.1.132/linux/mkl/lib/intel64/libmkl_lapack9
+                              | 5_ilp64.a;/com/intel/compilers_and_libraries_2017.
+                              | 1.132/linux/mkl/lib/intel64/libmkl_intel_ilp64.so;
+                              | -openmp;-Wl,--end-group
      Static linking           | OFF
-     Last Git revision        | 49a633b8c01a4891ad0ef42113caa7458b4979ed
-     Git branch               | pablo/lofex
-     Configuration time       | 2017-03-10 11:38:29.776249
+     Last Git revision        | 6081def97a2a4f2a4732864794a2538ef1abe767
+     Git branch               | pablo/cpt
+     Configuration time       | 2017-03-29 12:53:39.695483
   
 
          Start simulation
-     Date and time (Linux)  : Fri Mar 10 11:40:31 2017
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Wed Mar 29 12:55:33 2017
+     Host name              : fe2                                     
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -230,17 +235,17 @@
                       
     Configuration:
     ==============
-    This is a Single core calculation. (no OpenMP)
+    This is an OpenMP calculation using  16 threads.
     This is a serial calculation (no MPI)
-
+ 
     Density subspace min. method    : DIIS                    
     Density optimization            : Diagonalization                    
-
+ 
     Maximum size of Fock/density queue in averaging:   10
  
     Due to the tightend SCF convergence threshold we also tighten the integral Threshold
     with a factor:      0.100000
-
+ 
     Dynamic convergence threshold for gradient:   0.42E-05
      
     We perform the calculation in the Grand Canonical basis
@@ -262,9 +267,10 @@
     WARNING: Background buffer memory is only used in connection with
              MPI builds. We turn it off now!
     
-
+ 
     End of configuration!
-
+ 
+ Using 64-bit integers!
  
     Matrix type: mtype_dense
  
@@ -278,7 +284,7 @@
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
-
+ 
     Level 1 atomic calculation on 3-21G Charge   2
     ================================================
   
@@ -288,7 +294,7 @@
       1     -2.7351099045    0.00000000000    0.00      0.00000    0.00    0.0000000    1.683E+00 ###
       2     -2.8352629695   -0.10015306504    0.00      0.00000    0.00    0.0000000    1.096E-01 ###
       3     -2.8356798733   -0.00041690379   -1.00      0.00000    0.00    0.0000000    9.905E-05 ###
-
+ 
     Level 1 atomic calculation on 3-21G Charge   8
     ================================================
   
@@ -300,7 +306,7 @@
       3    -73.8637832343   -0.48103998935   -1.00      0.00000    0.00    0.0000000    1.913E-01 ###
       4    -73.8653859895   -0.00160275526   -1.00      0.00000    0.00    0.0000000    3.255E-02 ###
       5    -73.8654283554   -0.00004236591   -1.00      0.00000    0.00    0.0000000    7.330E-04 ###
-
+ 
     Level 1 atomic calculation on 3-21G Charge   1
     ================================================
   
@@ -312,9 +318,9 @@
       3     -0.3429945468   -0.00002992637   -1.00      0.00000    0.00    0.0000000    3.649E-05 ###
  
     Matrix type: mtype_dense
-
+ 
     First density: Atoms in molecule guess
-
+ 
     Iteration 0 energy:      -86.874821636297
  
     Preparing to do S^1/2 decomposition...
@@ -334,12 +340,12 @@
       8    -86.9272238383   -0.00000000016   -1.00      0.00000    0.00    0.0000000    4.308E-06 ###
       9    -86.9272238383   -0.00000000000   -1.00      0.00000    0.00    0.0000000    3.224E-07 ###
     SCF converged in      9 iterations
-    >>>  CPU Time used in SCF iterations is   0.37 seconds
-    >>> wall Time used in SCF iterations is   0.37 seconds
-
+    >>>  CPU Time used in SCF iterations is   0.49 seconds
+    >>> wall Time used in SCF iterations is   0.03 seconds
+ 
     Total no. of matmuls in SCF optimization:         73
  Postponing calculation of HOMO-LUMO gap to response part...
-
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
@@ -352,29 +358,29 @@
       7   -0.00000000170   -1.0000    0.0000    0.0000000
       8   -0.00000000016   -1.0000    0.0000    0.0000000
       9   -0.00000000000   -1.0000    0.0000    0.0000000
-
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 AO Gradient norm
     ======================================================================
-        1           -86.87447224968110504051      0.166947662498446D+01
-        2           -86.91691723932805757613      0.865882349836991D+00
-        3           -86.92697894837954208924      0.740142633076977D-01
-        4           -86.92721687045411727013      0.137366620901525D-01
-        5           -86.92722378752560530302      0.106497957390620D-02
-        6           -86.92722383642140471238      0.144413372234224D-03
-        7           -86.92722383812517250590      0.465328061395038D-04
-        8           -86.92722383828714782794      0.430799347798113D-05
-        9           -86.92722383828817100948      0.322440396757388D-06
-
+        1           -86.87447224968113346222      0.166947662498439D+01
+        2           -86.91691723932797231100      0.865882349836942D+00
+        3           -86.92697894837957051095      0.740142633076802D-01
+        4           -86.92721687045408884842      0.137366620901637D-01
+        5           -86.92722378752563372473      0.106497957391426D-02
+        6           -86.92722383642140471238      0.144413372231917D-03
+        7           -86.92722383812517250590      0.465328061792316D-04
+        8           -86.92722383828717624965      0.430799347953812D-05
+        9           -86.92722383828822785290      0.322440388357078D-06
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
+ 
+ 
           Final HF energy:                       -86.927223838288
           Nuclear repulsion:                      20.739517236634
           Electronic energy:                    -107.666741074922
-
+ 
 
 
 
@@ -382,70 +388,48 @@
 
 
  Use MO orbital energy differences to find  first guess for eigenvectors/values
-  ** RSP_SOLVER MICROITERATION NUMBER           1
-  * Start calculation of PCM contributions to Linear Response
-  * Done calculation of PCM contributions to Linear Response
- Response convergence threshold is   1.0000000000000000E-004
+  ** RSP_SOLVER MICROITERATION NUMBER                     1
+ Response convergence threshold is  1.000000000000000E-004
 Residual norm for vector   1 is:   0.202937E+00    and eigenvalue =   0.35185953   It =   1 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER           2
-  * Start calculation of PCM contributions to Linear Response
-  * Done calculation of PCM contributions to Linear Response
+  ** RSP_SOLVER MICROITERATION NUMBER                     2
 Residual norm for vector   1 is:   0.816917E-01    and eigenvalue =   0.33959833   It =   2 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER           3
-  * Start calculation of PCM contributions to Linear Response
-  * Done calculation of PCM contributions to Linear Response
+  ** RSP_SOLVER MICROITERATION NUMBER                     3
 Residual norm for vector   1 is:   0.144032E-01    and eigenvalue =   0.33834287   It =   3 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER           4
-  * Start calculation of PCM contributions to Linear Response
-  * Done calculation of PCM contributions to Linear Response
+  ** RSP_SOLVER MICROITERATION NUMBER                     4
 Residual norm for vector   1 is:   0.230488E-02    and eigenvalue =   0.33828450   It =   4 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER           5
-  * Start calculation of PCM contributions to Linear Response
-  * Done calculation of PCM contributions to Linear Response
+  ** RSP_SOLVER MICROITERATION NUMBER                     5
 Residual norm for vector   1 is:   0.176172E-03    and eigenvalue =   0.33828358   It =   5 CONV = F
  MO preconditioning
-  ** RSP_SOLVER MICROITERATION NUMBER           6
-  * Start calculation of PCM contributions to Linear Response
-  * Done calculation of PCM contributions to Linear Response
+  ** RSP_SOLVER MICROITERATION NUMBER                     6
 Residual norm for vector   1 is:   0.460282E-04    and eigenvalue =   0.33828357   It =   6 CONV = T
 
  *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
 Write     1 excitation vectors to disk
-
- The following excitation energies are used for the response calculation:
-
-           1  0.33828357294064515     
- Starting linear response function calculation for: << EL  ; EXCI>>
-
-
-
-
-
+ 
+ 
   ******************************************************************************
   *                   ONE-PHOTON ABSORPTION RESULTS (in a.u.)                  *
   ******************************************************************************
-
-
-
+ 
+ 
+ 
       Excitation              Transition Dipole Moments               Oscillator
        Energies            x               y               z           Strengths
  ===============================================================================
-      0.33828357     -0.00000000     -0.14876679     -0.00000000      0.00499116
-
-
-
-
+      0.33828357     -0.00000000      0.14876679      0.00000000      0.00499116
+ 
+ 
   End of excitation energy calculation
-    >>>  CPU Time used in LSDALTON RSP is   0.17 seconds
-    >>> wall Time used in LSDALTON RSP is   0.17 seconds
+    >>>  CPU Time used in LSDALTON RSP is   0.40 seconds
+    >>> wall Time used in LSDALTON RSP is   0.03 seconds
  *****************************************************
- **     CPU-TIME USED IN LSDALTON RESPONSE:   0.17200000000000004         **
+ **     CPU-TIME USED IN LSDALTON RESPONSE:   0.400939000000000         **
  *****************************************************
-
+ 
 
     -- Full molecular info --
 
@@ -462,9 +446,9 @@ Write     1 excitation vectors to disk
     FULL: Number of occ. beta  orbitals :      0
     FULL: Number of virt. orbitals      :     12
     FULL: Local memory use type full    :  0.82E-05
-    FULL: Distribute matrices           : F
-    FULL: Using frozen-core approx.     : T
-
+    FULL: Distribute matrices           :  F
+    FULL: Using frozen-core approx.     :  T
+ 
  ==================================================================
    LOFEX: Starting MACRO-ITERATION   1 for state   1
  ==================================================================
@@ -479,13 +463,12 @@ Write     1 excitation vectors to disk
       %LOC%  
       %LOC% *******  LOCALIZE     7 VALENCE ORBITALS ******
       %LOC%  
-      %LOC%   1 sigma_2 =  2.63 mu =  0.0E+00 grd =  2.0E+02 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  1.73 mu = -5.1E+01 grd =  4.8E+01 it =  8 TR =  0.50 step = 1.51
-      %LOC%   3 sigma_2 =  1.33 mu = -1.1E+01 grd =  1.4E+01 it =  6 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  1.32 mu =  0.0E+00 grd =  3.7E+00 it =  6 TR =  0.50 step = 0.25
-      %LOC%   5 sigma_2 =  1.32 mu =  0.0E+00 grd =  2.6E-01 it =  5 TR =  0.50 step = 0.07
-      %LOC%   6 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.3E-04 it =  4 TR =  0.50 step = 0.01
-      %LOC%   7 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.7E-08 it =  6 TR =  0.50 step = 0.00
+      %LOC%   1 sigma_2 =  2.60 mu =  0.0E+00 grd =  2.0E+02 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  1.60 mu = -5.5E+01 grd =  4.2E+01 it =  8 TR =  0.50 step = 1.50
+      %LOC%   3 sigma_2 =  1.34 mu = -1.5E+01 grd =  1.3E+01 it =  6 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  1.32 mu =  0.0E+00 grd =  3.1E+00 it =  6 TR =  0.50 step = 0.33
+      %LOC%   5 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.6E-01 it =  6 TR =  0.50 step = 0.06
+      %LOC%   6 sigma_2 =  1.32 mu =  0.0E+00 grd =  3.0E-05 it =  4 TR =  0.50 step = 0.00
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -499,19 +482,22 @@ Write     1 excitation vectors to disk
       %LOC%  
       %LOC% *******  LOCALIZE    11 VIRTUAL ORBITALS ******
       %LOC%  
-      %LOC%   1 sigma_2 =  8.74 mu =  0.0E+00 grd =  3.8E+03 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  6.06 mu = -1.7E+05 grd =  1.8E+03 it =  6 TR =  0.50 step = 1.00
-      %LOC%   3 sigma_2 =  4.67 mu = -2.5E+04 grd =  3.9E+02 it =  6 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  2.95 mu = -1.4E+04 grd =  1.5E+02 it =  7 TR =  0.50 step = 1.50
-      %LOC%   5 sigma_2 =  2.63 mu = -2.9E+02 grd =  3.6E+01 it =  8 TR =  0.50 step = 1.00
-      %LOC%   6 sigma_2 =  2.40 mu = -3.4E+02 grd =  1.4E+01 it =  7 TR =  0.50 step = 1.00
-      %LOC%   7 sigma_2 =  2.16 mu = -7.8E+01 grd =  3.1E+00 it =  9 TR =  0.50 step = 1.00
-      %LOC%   8 sigma_2 =  2.03 mu = -6.2E+01 grd =  1.9E+00 it =  8 TR =  0.50 step = 1.00
-      %LOC%   9 sigma_2 =  2.02 mu = -4.0E+01 grd =  9.5E-01 it =  7 TR =  0.50 step = 1.00
-      %LOC%  10 sigma_2 =  2.01 mu = -4.2E+00 grd =  2.4E-01 it =  7 TR =  0.50 step = 1.00
-   15808.459688412369     
-      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.0E-02 it =  8 TR =  0.50 step = 0.11
-      %LOC%  12 sigma_2 =  2.01 mu =  0.0E+00 grd =  2.9E-05 it =  9 TR =  0.50 step = 0.01
+      %LOC%   1 sigma_2 =  8.42 mu =  0.0E+00 grd =  2.1E+03 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  6.34 mu = -1.3E+05 grd =  2.5E+03 it =  6 TR =  0.50 step = 1.50
+      %LOC%   3 sigma_2 =  4.66 mu = -2.7E+04 grd =  6.0E+02 it =  8 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  2.75 mu = -1.4E+04 grd =  1.0E+02 it =  7 TR =  0.50 step = 1.50
+      %LOC%   5 sigma_2 =  2.42 mu = -2.2E+02 grd =  7.9E+01 it =  9 TR =  0.50 step = 1.50
+      %LOC%   6 sigma_2 =  2.08 mu = -1.6E+02 grd =  2.1E+01 it =  9 TR =  0.50 step = 1.00
+      %LOC%   7 sigma_2 =  2.04 mu = -8.7E+01 grd =  4.2E+00 it =  9 TR =  0.50 step = 1.00
+      %LOC%   8 sigma_2 =  2.03 mu = -3.5E+01 grd =  1.3E+00 it =  7 TR =  0.50 step = 1.00
+      %LOC%   9 sigma_2 =  2.01 mu = -1.0E+01 grd =  4.7E-01 it =  8 TR =  0.50 step = 1.00
+      %LOC%  10 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.5E-02 it =  7 TR =  0.50 step = 0.31
+   59114.5950960123     
+      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  2.1E-04 it =  8 TR =  0.50 step = 0.02
+      %LOC%  12 sigma_2 =  2.01 mu = -6.3E+00 grd =  1.4E-01 it = 16 TR =  0.50 step = 1.00
+      %LOC%  13 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-02 it =  7 TR =  0.50 step = 0.13
+      %LOC%  14 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.3E-04 it =  7 TR =  0.50 step = 0.02
+      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  6.3E-06 it =  6 TR =  0.50 step = 0.00
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -522,36 +508,36 @@ Write     1 excitation vectors to disk
       %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
-
+ 
       %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    0.23    1
       %LOC%   Max. sigma_4 and orb.number:    0.35    1
       %LOC%   Min. sigma_2 and orb.number:    0.23    1
       %LOC%   Min. sigma_4 and orb.number:    0.35    1
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    1.32    3
-      %LOC%   Max. sigma_4 and orb.number:    1.66    3
+      %LOC%   Max. sigma_2 and orb.number:    1.32    2
+      %LOC%   Max. sigma_4 and orb.number:    1.66    2
       %LOC%   Min. sigma_2 and orb.number:    1.06    8
       %LOC%   Min. sigma_4 and orb.number:    1.32    8
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    2.01   18
-      %LOC%   Max. sigma_4 and orb.number:    2.54   18
-      %LOC%   Min. sigma_2 and orb.number:    1.32   16
-      %LOC%   Min. sigma_4 and orb.number:    1.61   16
-
-    >>>  CPU Time used in Orbital Localization is   0.78 seconds
-    >>> wall Time used in Orbital Localization is   0.78 seconds
+      %LOC%   Max. sigma_2 and orb.number:    2.01   12
+      %LOC%   Max. sigma_4 and orb.number:    2.54   12
+      %LOC%   Min. sigma_2 and orb.number:    1.32   14
+      %LOC%   Min. sigma_4 and orb.number:    1.61   14
+ 
+    >>>  CPU Time used in Orbital Localization is   1.81 seconds
+    >>> wall Time used in Orbital Localization is   0.13 seconds
     Memory set in input to be:    2.000     GB
-
-
+ 
+ 
     =============================================================================
          -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
-
+ 
 
      ================================================ 
                       DEC-CC driver                   
@@ -586,7 +572,7 @@ Write     1 excitation vectors to disk
     This wave function model can be changed using the .FRAGREDMODEL keyword
     .FRAGREDMODEL
     .CCSD    
-
+ 
 
     --------------------------
       Coupled-cluster input   
@@ -605,23 +591,23 @@ Write     1 excitation vectors to disk
     Backup Time Interval(s)      =          300.00
     Use F12 correction           =           FALSE
      
-
-
+ 
+ 
  ORBITAL EXTENT INFORMATION
  **************************
-
+ 
  Maximum occ orbital extent (#AOs) =     13   -- Orbital index     3
  Maximum virt orbital extent (#AOs) =     13   -- Orbital index     3
  Average occ orbital extent (#AOs) =       5.6667
- Average virt orbital extent (#AOs) =       7.4167
+ Average virt orbital extent (#AOs) =       7.6667
+ 
+ 
 
-
-
- LOFEX: fragment nocc:      5
- LOFEX: fragment nvir:      8
+ LOFEX: fragment nocc:      4
+ LOFEX: fragment nvir:      9
  LOFEX: fragment nMO :     13
- LOFEX: fragment nbas:     15
- LOFEX: fragment naux:     15
+ LOFEX: fragment nbas:     17
+ LOFEX: fragment naux:     17
 
 Using memory intensive scheme (NON-PDM)
  Since the full 4 dim is used we call the more efficient
@@ -659,10 +645,8 @@ Using memory intensive scheme (NON-PDM)
 Using memory intensive scheme (NON-PDM)
  Since the full 4 dim is used we call the more efficient
  II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
-Using memory intensive scheme (NON-PDM)
- Since the full 4 dim is used we call the more efficient
- II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
- CCSOL: MAIN LOOP      :  1.38    s
+ CCSOL: MAIN LOOP      : 0.339    s
+ CCSOLVER - tot time (min.)            0.00580
  Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
@@ -670,9 +654,9 @@ Using memory intensive scheme (NON-PDM)
  JAC        Information for Jacobian eigenvalue solver       
  JAC        ------------------------------------------       
  JAC 
- JAC Number of eigenvalues                 1
- JAC Initial subspace dimension            1
- JAC Maximum subspace dimension          200
+ JAC Number of eigenvalues                           1
+ JAC Initial subspace dimension                      1
+ JAC Maximum subspace dimension                    200
  JAC 
  JAC Start guess for eigenvalues
  JAC ---------------------------
@@ -683,20 +667,22 @@ Using memory intensive scheme (NON-PDM)
  JAC Jacobian eigenvalue solver
  JAC
  JAC Which   Subspace     Eigenvalue           Residual       Conv?  
- JAC     1       1        0.38857440         0.84869148        F
- JAC     1       2        0.31405899         0.10725207        F
- JAC     1       3        0.30747484         0.25912029E-01    F
- JAC     1       4        0.30709032         0.82471361E-02    F
- JAC     1       5        0.30690775         0.17850086E-02    F
- JAC     1       6        0.30689422         0.33772196E-03    F
- JAC     1       7        0.30689559         0.57371513E-04    T
+ JAC     1       1        0.37321510         0.68425586        F
+ JAC     1       2        0.32211438         0.89362290E-01    F
+ JAC     1       3        0.31837997         0.26817990E-01    F
+ JAC     1       4        0.31774769         0.12456609E-01    F
+ JAC     1       5        0.31730236         0.17161815E-01    F
+ JAC     1       6        0.31731161         0.33204532E-02    F
+ JAC     1       7        0.31733052         0.85458729E-03    F
+ JAC     1       8        0.31733015         0.24030831E-03    F
+ JAC     1       9        0.31733213         0.61808814E-04    T
 
  LOFEX: excitation energy NOT converged yet:   1
  LOFEX: state index       =   1
- LOFEX: excitation energy =  0.306896
- LOFEX: energy difference =  0.306896
- LOFEX: overlap with guess  =  0.846008
- LOFEX: wall-time (min.)    =      0.11
+ LOFEX: excitation energy =  0.317332
+ LOFEX: energy difference =  0.317332
+ LOFEX: overlap with guess  =  0.990813
+ LOFEX: wall-time (min.)    =      0.05
 
  LOFEX: fragment nocc:      8
  LOFEX: fragment nvir:     12
@@ -748,7 +734,8 @@ Using memory intensive scheme (NON-PDM)
 Using memory intensive scheme (NON-PDM)
  Since the full 4 dim is used we call the more efficient
  II_GET_DECPACKED4CENTER_J_ERI to calc the full 4 dim int
- CCSOL: MAIN LOOP      :  2.39    s
+ CCSOL: MAIN LOOP      : 0.488    s
+ CCSOLVER - tot time (min.)            0.00832
  Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
@@ -756,9 +743,9 @@ Using memory intensive scheme (NON-PDM)
  JAC        Information for Jacobian eigenvalue solver       
  JAC        ------------------------------------------       
  JAC 
- JAC Number of eigenvalues                 1
- JAC Initial subspace dimension            1
- JAC Maximum subspace dimension          200
+ JAC Number of eigenvalues                           1
+ JAC Initial subspace dimension                      1
+ JAC Maximum subspace dimension                    200
  JAC 
  JAC Start guess for eigenvalues
  JAC ---------------------------
@@ -769,51 +756,50 @@ Using memory intensive scheme (NON-PDM)
  JAC Jacobian eigenvalue solver
  JAC
  JAC Which   Subspace     Eigenvalue           Residual       Conv?  
- JAC     1       1        0.38869033         0.84921242        F
+ JAC     1       1        0.38869033         0.84921241        F
  JAC     1       2        0.31407444         0.10729400        F
- JAC     1       3        0.30748289         0.26258857E-01    F
- JAC     1       4        0.30709580         0.85704416E-02    F
+ JAC     1       3        0.30748289         0.26258859E-01    F
+ JAC     1       4        0.30709580         0.85704421E-02    F
  JAC     1       5        0.30691385         0.18887688E-02    F
- JAC     1       6        0.30689652         0.43307449E-03    F
+ JAC     1       6        0.30689652         0.43307451E-03    F
  JAC     1       7        0.30689840         0.10897737E-03    F
- JAC     1       8        0.30689834         0.30004353E-04    T
+ JAC     1       8        0.30689834         0.30004355E-04    T
 
- LOFEX: excitation energy converged in iter:   2
+ LOFEX: excitation energy NOT converged yet:   2
  LOFEX: state index       =   1
  LOFEX: excitation energy =  0.306898
- LOFEX: energy difference =  0.000003
- LOFEX: overlap with guess  =  0.845854
- LOFEX: wall-time (min.)    =      0.20
+ LOFEX: energy difference =  0.010434
+ LOFEX: overlap with guess  =  0.997354
+ LOFEX: wall-time (min.)    =      0.05
  LOFEX: full orbital space has been included (quiting)
-
+ 
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
-
+ 
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         18.3560     s
-    Total Wall time used in DEC          :         18.3550     s
+    Total CPU  time used in DEC          :         77.9871     s
+    Total Wall time used in DEC          :         5.51800     s
     ------------------------------------------------------
 
-
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 10/03/2017   Time: 11:40:51
-
-
+ 
+    Job finished   : Date: 29/03/2017   Time: 12:55:39
+ 
+ 
 
     =============================================================================
                               -- end of DEC program --
     =============================================================================
 
-
-
-
-
-
+ 
+ 
+ 
+ 
+ 
                   $$\                $$$$$$$$\ $$$$$$$$\           
                   $$ |               $$  _____|$$  _____|          
                   $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ 
@@ -822,9 +808,9 @@ Using memory intensive scheme (NON-PDM)
                   $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  
                   $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ 
                   \________|\______/ \__|      \________|\__/  \__|
-
-
-
+ 
+ 
+ 
       *******************************************************************************
       *                           TDHF excitation energies                          *
       *******************************************************************************
@@ -838,49 +824,49 @@ Using memory intensive scheme (NON-PDM)
       *******************************************************************************
 
             Exci.    Hartree           eV            cm-1       Overlap w. guess   
-              1      0.3068983       8.351133       67356.40      0.8458543    
-
-    Total wall-time in LoFEx (includes restarts):       0.32 min.
-
-
-    Total no. of matmuls used:                      2192
+              1      0.3068983       8.351133       67356.40      0.9973537    
+ 
+    Total wall-time in LoFEx (includes restarts):       0.09 min.
+ 
+ 
+    Total no. of matmuls used:                      1156
     Total no. of Fock/KS matrix evaluations:          10
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          7.081 MB
-      Max allocated memory, type(matrix)                 138.792 kB
-      Max allocated memory, real(realk)                    5.287 MB
-      Max allocated memory, integer                       37.396 kB
-      Max allocated memory, logical                        1.800 kB
+      Max allocated memory, TOTAL                         38.880 MB
+      Max allocated memory, type(matrix)                 148.352 kB
+      Max allocated memory, real(realk)                   37.685 MB
+      Max allocated memory, integer                        1.196 MB
+      Max allocated memory, logical                        5.120 kB
       Max allocated memory, character                      4.160 kB
-      Max allocated memory, AOBATCH                       29.696 kB
-      Max allocated memory, DECORBITAL                     2.624 kB
-      Max allocated memory, BATCHTOORB                     0.112 kB
-      Max allocated memory, ARRAY                         19.248 kB
-      Max allocated memory, ODBATCH                        5.368 kB
-      Max allocated memory, LSAOTENSOR                    29.792 kB
-      Max allocated memory, SLSAOTENSOR                   44.344 kB
-      Max allocated memory, ATOMTYPEITEM                 688.752 kB
-      Max allocated memory, ATOMITEM                       7.392 kB
-      Max allocated memory, LSMATRIX                       4.928 kB
-      Max allocated memory, OverlapT                     102.240 kB
-      Max allocated memory, linkshell                      1.344 kB
-      Max allocated memory, integrand                    290.304 kB
-      Max allocated memory, integralitem                   4.410 MB
-      Max allocated memory, IntWork                       59.688 kB
-      Max allocated memory, Overlap                        1.551 MB
-      Max allocated memory, ODitem                         3.904 kB
-      Max allocated memory, LStensor                      28.872 kB
+      Max allocated memory, AOBATCH                       51.040 kB
+      Max allocated memory, DECORBITAL                     4.264 kB
+      Max allocated memory, BATCHTOORB                     0.160 kB
+      Max allocated memory, ARRAY                        109.072 kB
+      Max allocated memory, ODBATCH                        7.320 kB
+      Max allocated memory, LSAOTENSOR                    47.040 kB
+      Max allocated memory, SLSAOTENSOR                   67.480 kB
+      Max allocated memory, ATOMTYPEITEM                   1.050 MB
+      Max allocated memory, ATOMITEM                      10.976 kB
+      Max allocated memory, LSMATRIX                       7.744 kB
+      Max allocated memory, OverlapT                       1.729 MB
+      Max allocated memory, linkshell                      2.688 kB
+      Max allocated memory, integrand                      4.129 MB
+      Max allocated memory, integralitem                  24.255 MB
+      Max allocated memory, IntWork                      955.008 kB
+      Max allocated memory, Overlap                       25.416 MB
+      Max allocated memory, ODitem                         5.124 kB
+      Max allocated memory, LStensor                      41.104 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
+ 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  19.77 seconds
-    >>> wall Time used in LSDALTON is  19.77 seconds
+    >>>  CPU Time used in LSDALTON is  1 minute  22 seconds
+    >>> wall Time used in LSDALTON is   5.81 seconds
 
     End simulation
-     Date and time (Linux)  : Fri Mar 10 11:40:51 2017
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Wed Mar 29 12:55:39 2017
+     Host name              : fe2                                     

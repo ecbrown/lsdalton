@@ -203,7 +203,7 @@ contains
       type(tensor) :: t1fock, foo, fvv, fov, fvo
 
       real(realk), pointer :: eocc(:),evir(:)
-      real(realk) :: overlap
+      real(realk) :: overlap,sc
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
@@ -437,6 +437,8 @@ contains
          ! compute overlap of optimized vector with CCS/TDHF vector for lofex
          lofex_data%excit(lofex_data%iexc) = excit(1)
          overlap = dabs(tensor_ddot(bopt1(1),btrack1))
+         sc = 1.0_realk/tensor_norm(bopt1(1))  ! scaling factor to normalize bopt1(1) in singles space
+         overlap = sc*overlap
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
          call tensor_free(btrack1)
 
@@ -1011,12 +1013,18 @@ contains
                end do
 
                ! calculate overlap with target vector to check for root flipping
+               sc = 1.0_realk/tensor_norm(btmp)  ! scaling factor normalize
+
                if (.not.use_doubles) then
                   ! Normalize bopt1
-                  sc = 1.0_realk/tensor_norm(btmp)
                   call tensor_scale(btmp,sc)
+                  overtmp = dabs(tensor_ddot(btmp,btrack1))
+               else
+                  ! Calculate overlap corresponding to normalized singles vector
+                  ! but without actually scaling the singles part because we 
+                  ! need to add the doubles component below.
+                  overtmp = sc*dabs(tensor_ddot(btmp,btrack1))
                end if
-               overtmp = dabs(tensor_ddot(btmp,btrack1))
                overtmp = overtmp*overtmp
 
                if (overtmp > overlap) then
@@ -1034,12 +1042,10 @@ contains
             end if
 
             if (use_doubles) then
-               do p=1,nexc
-                  call tensor_zero(bopt2(p))
-                  ! bopt = sum_i^M alpha(i,p) b(i) 
-                  do i=1,Mold
-                     call tensor_add(bopt2(p),alpha(i,p),b2(i))
-                  end do
+               call tensor_zero(bopt2(1))
+               ! bopt = sum_i^M alpha(i,newtarg) b(i) 
+               do i=1,Mold
+                  call tensor_add(bopt2(1),alpha(i,newtarg),b2(i))
                end do
             end if
          else
@@ -1948,16 +1954,18 @@ contains
       end do
 
       ! Eigenvalues also present in subspace but which are not a target of calculation
-      do i=k+1,M
-         if( abs(lambdaIMAG(i))>eivalthr) then
-            write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
-            write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
-            write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
-            write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
-            write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
-               & lambdaREAL(i),lambdaIMAG(i)
-         end if
-      end do
+      if(DECinfo%PL > 1) then
+         do i=k+1,M
+            if( abs(lambdaIMAG(i))>eivalthr) then
+               write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
+               write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
+               write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
+               write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
+               write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
+                    & lambdaREAL(i),lambdaIMAG(i)
+            end if
+         end do
+      end if
 
    end subroutine cc_eigenvalue_check
 
