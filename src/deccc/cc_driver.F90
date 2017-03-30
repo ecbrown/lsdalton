@@ -640,9 +640,10 @@ subroutine get_cpsd2_corrections(nexc,exc,cpsd_exc,x1f,x1_2,lofex_data)
    do i=1,nexc
       ! calculate diagnostic
       ! ||x1_2|| / ||x1f + x1_2||
-      x1_1_norm = tensor_norm(x1f(i))
-      x1_2_norm = tensor_norm(x1_2(i))
-      diag = x1_2_norm / (x1_1_norm + x1_2_norm)
+      !x1_1_norm = tensor_norm(x1f(i))
+      !x1_2_norm = tensor_norm(x1_2(i))
+      !diag = x1_2_norm / (x1_1_norm + x1_2_norm)
+      diag = tensor_norm(x1_2(i))
 
       ! print CPSD2 energy
       ix=i
@@ -667,14 +668,15 @@ subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,x1_2,t1f,co,cv,f
    integer, intent(in) :: no, nv, nb, nexc
    real(realk), intent(in) :: exc(nexc)
    real(realk), intent(inout) :: cpsd_exc(nexc)
-   type(tensor), intent(inout) :: x1f(nexc), x1_2(nexc)
+   type(tensor), intent(inout) :: x1f(nexc)
+   type(tensor), intent(in) :: x1_2(nexc)
    type(tensor), intent(inout) :: t1f
    real(realk), intent(in) :: co(nb,no), cv(nb,nv), fock(nb,nb)
    type(lsitem), intent(inout) :: lsit
    !> lofex information
    type(lofex_item), intent(inout), optional :: lofex_data
 
-   real(realk) :: E, x1_1_norm, x1_2_norm, diag
+   real(realk) :: diag1_2, diag2_1, diag2_2, E, Etot
    integer :: i, output,ix
 
    output = DECinfo%output
@@ -682,26 +684,43 @@ subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,x1_2,t1f,co,cv,f
    write(6,*) ""
 
    do i=1,nexc
-      E = cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),t1f,co,cv,fock,lsit)
+      call cpsd3_excitation_energy(no,nv,nb,exc(i),x1f(i),t1f,co,cv,fock,lsit,E,diag2_1,diag2_2)
 
-      ! calculate diagnostic
-      ! ||x1_2|| / ||x1f + x1_2||
-      x1_1_norm = tensor_norm(x1f(i))
-      x1_2_norm = tensor_norm(x1_2(i))
-      diag = x1_2_norm / (x1_1_norm + x1_2_norm)
+      ! calculate second order singles diagnostic = < R_1^(2) | R_1^(2) >
+      diag1_2 = tensor_norm(x1_2(i))
+      diag1_2 = diag1_2*diag1_2
+
+      ! get total energy: CCS + CPSD2 + CPSD3
+      Etot = exc(i) + cpsd_exc(i) + E
 
       ! print CPSD3 energy
       ix=i
       if(DECinfo%do_lofex) ix=lofex_data%iexc
-      write(output,'(/,X,a,i4,a,f15.7,a)') 'CPSD3: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
-      write(output,'(X,a,i4,a,f15.7,a)')   'CPSD3: Third order correction,  state ',ix,' = ', E*hartree_to_eV,' eV'
-      write(output,'(X,a,i4,a,f15.7)')     'CPSD3: Second order diagnostic, state ',ix,' = ', diag
-      write(6,'(/,X,a,i4,a,f15.7,a)') 'CPSD3: Second order correction, state ',ix,' = ', cpsd_exc(i)*hartree_to_eV,' eV'
-      write(6,'(X,a,i4,a,f15.7,a)')   'CPSD3: Third order correction,  state ',ix,' = ', E*hartree_to_eV,' eV'
-      write(6,'(X,a,i4,a,f15.7)')     'CPSD3: Second order diagnostic, state ',ix,' = ', diag
+      write(output,'(/,X,a,i4)')    'CPSD3: Analysis for state no. ', ix
+      write(output,'(X,a)')         'CPSD3: ----------------------------'
+      write(output,'(X,a,f15.7,a)') 'CPSD3:    Zero-th order energy, CIS/CCS         = ', exc(i)*hartree_to_eV,' eV'
+      write(output,'(X,a,f15.7,a)') 'CPSD3:    Second order correction, CIS(D)/CPSD2 = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(output,'(X,a,f15.7,a)') 'CPSD3:    Third order correction, CPSD3         = ', E*hartree_to_eV,' eV'
+      write(output,'(X,a,f15.7,a)') 'CPSD3:    Total third order excitation energy   = ', Etot*hartree_to_eV,' eV'
+      write(output,'(X,a)')         'CPSD3:'
+      write(output,'(X,a)')         'CPSD3: Diagnostics, (the smaller the better):'
+      write(output,'(X,a,f15.7)')   'CPSD3:    < R_1^(2)   | R_1^(2)   >  = ', diag1_2
+      write(output,'(X,a,f15.7)')   'CPSD3:    < R_2^(1)   | R_2^(1)   >  = ', diag2_1
+      write(output,'(X,a,f15.7)')   'CPSD3:    < R_2^(1,2) | R_2^(1,2) >  = ', diag2_1 + diag2_2
 
-      ! get total energy: CCS + CPSD2 + CPSD3
-      cpsd_exc(i) = exc(i) + cpsd_exc(i) + E 
+      write(6,'(/,X,a,i4)')    'CPSD3: Analysis for state no. ', ix
+      write(6,'(X,a)')         'CPSD3: ----------------------------'
+      write(6,'(X,a,f15.7,a)') 'CPSD3:    Zero-th order energy, CIS/CCS         = ', exc(i)*hartree_to_eV,' eV'
+      write(6,'(X,a,f15.7,a)') 'CPSD3:    Second order correction, CIS(D)/CPSD2 = ', cpsd_exc(i)*hartree_to_eV,' eV'
+      write(6,'(X,a,f15.7,a)') 'CPSD3:    Third order correction, CPSD3         = ', E*hartree_to_eV,' eV'
+      write(6,'(X,a,f15.7,a)') 'CPSD3:    Total third order excitation energy   = ', Etot*hartree_to_eV,' eV'
+      write(6,'(X,a)')         'CPSD3:'
+      write(6,'(X,a)')         'CPSD3: Diagnostics, (the smaller the better):'
+      write(6,'(X,a,f15.7)')   'CPSD3:    < R_1^(2)   | R_1^(2)   >  = ', diag1_2
+      write(6,'(X,a,f15.7)')   'CPSD3:    < R_2^(1)   | R_2^(1)   >  = ', diag2_1
+      write(6,'(X,a,f15.7)')   'CPSD3:    < R_2^(1,2) | R_2^(1,2) >  = ', diag2_1 + diag2_2
+
+      cpsd_exc(i) = Etot
    end do
    if (DECinfo%do_lofex) then
       lofex_data%excit(lofex_data%iexc) = cpsd_exc(1)
