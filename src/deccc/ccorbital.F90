@@ -948,7 +948,7 @@ contains
     ! ***********************************
     ! Get Lowdin charges for all orbitals
     ! ***********************************
-    GetLowdinCharges: do i=1,nbasis
+    GetLowdinCharges: do i=1,nMO
 
        ! Get vector with Lowdin charges for all atoms for orbital "i"
        call GetLowdinVector(i,nbasis,nMO,ShalfC,lowdin_charge(:,i) )

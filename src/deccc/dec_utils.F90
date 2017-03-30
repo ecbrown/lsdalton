@@ -6785,30 +6785,32 @@ end function max_batch_dimension
     implicit none
     ! Number of core, occupied, virtual orbitals, and basis functions, such that
     ! nocc = valence orbitals for frozen core
-    ! nocc = total number of occupied orbitals withut frozen core
+    ! nocc = total number of occupied orbitals without frozen core
     integer,intent(in) :: ncore,nocc,nvir,nbas
     ! MO coefficients
     real(realk),intent(inout) :: C(nbas,nocc+nvir)
-    integer :: offset, funit,nrow,ncol,i
+    integer :: offset, funit,nrow,ncol,i,nmo
     real(realk),pointer :: Ctmp(:,:)
 
     if(DECinfo%frozencore) then
        offset = ncore
+       nmo = ncore+nocc+nvir  ! total number of MOs
     else
        offset=0
+       nmo=nocc+nvir   ! total number of MOs
     end if
 
     ! Read canonical MO coefficients
-    call mem_alloc(Ctmp,nbas,nbas)
+    call mem_alloc(Ctmp,nbas,nmo)
     funit = -1
     call lsopen(funit,'cmo_orbitals.u','old','unformatted')
     call read_64bit_to_int(funit,nrow)
     call read_64bit_to_int(funit,ncol)
 
-    if (nrow==nbas .and. ncol==nbas ) then
+    if (nrow==nbas .and. ncol==nmo ) then
        read(funit) Ctmp
     else
-       print *, 'nbas,nrow,ncol',nbas,nrow,ncol
+       print '(1X,a,4i7)', 'nbas,nmo,nrow,ncol ',nbas,nmo,nrow,ncol
        call lsquit('get_canonical_orbitals_from_file_real: C dimension mismatch!',-1)
     end if
     call lsclose(funit,'KEEP')
