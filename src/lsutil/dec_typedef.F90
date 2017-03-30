@@ -50,6 +50,15 @@ module dec_typedef_module
   integer,parameter :: MODEL_RICC2      = 12
   integer,parameter :: MODEL_SOSRIMP2   = 13
 
+  !> Reduction Schemes values for (DECinfo%Frag_RedOcc_Scheme)
+  integer,parameter :: FragExpRedSchemeEnergyContrib = 1
+  integer,parameter :: FragExpRedSchemeFock = 2 
+  integer,parameter :: FragExpRedSchemeDistance = 3
+  integer,parameter :: FragExpRedSchemeCommon = 4
+  integer,parameter :: FragExpRedSchemeAbsOverlap = 5
+
+
+  
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
 

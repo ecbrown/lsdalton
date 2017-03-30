@@ -459,6 +459,7 @@ contains
        case('.FRAG_REDOCC_SCHEME')
           ! Occupied orbital list used in the expanion: (see define_frag_reduction for details)
           read(input,*) DECinfo%Frag_RedOcc_Scheme
+          !See options in dec_typedef: Reduction Schemes FragExpRedSchemeEnergyContrib,...
 
        case('.FRAG_REDVIR_SCHEME')
           ! Virtual orbital list used in the expanion: (see define_frag_reduction for details)
@@ -1849,18 +1850,39 @@ contains
        ENDIF
     endif
 
-    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
-       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
-          !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
-          print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
-          print*,'.FRAG_REDOCC_SCHEME'
-          print*,'2'
-          print*,'.FRAG_REDVIR_SCHEME'
-          print*,'2'
-          call lsquit('SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions',-1)
-       ENDIF
-    endif
+!    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+!       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
+!          !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
+!          print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
+!          print*,'.FRAG_REDOCC_SCHEME'
+!          print*,'3'
+!          print*,'.FRAG_REDVIR_SCHEME'
+!          print*,'3'
+!          call lsquit('SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions',-1)
+!       ENDIF
+!    endif
 
+    IF(DECinfo%fragopt_red_model==MODEL_RIMP2.OR.DECinfo%fragopt_red_model==MODEL_SOSRIMP2)THEN
+       !DEC-RIMP2 do not produce OccContribs if OnlyOccPart=True and will not produce
+       !VirtContribs if OnlyVirtPart=True so 
+       !scheme FragExpRedSchemeEnergyContrib will not work
+       !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so
+       !scheme FragExpRedSchemeEnergyContrib will not work
+       IF(DECinfo%OnlyOccPart)THEN
+          IF(DECinfo%Frag_RedOcc_Scheme.EQ.FragExpRedSchemeEnergyContrib)THEN
+             write(DECinfo%output,'(4X,A)') 'WARNING: Reduction Scheme require Virtual partitioning:'
+             write(DECinfo%output,'(4X,A)') '         Choosing Distance based Reduction Scheme'
+             DECinfo%Frag_RedOcc_Scheme = FragExpRedSchemeDistance
+          ENDIF
+       ENDIF
+       IF(DECinfo%OnlyVirtPart)THEN
+          IF(DECinfo%Frag_RedOcc_Scheme.EQ.FragExpRedSchemeEnergyContrib)THEN
+             write(DECinfo%output,'(4X,A)') 'WARNING: Reduction Scheme require Occupied partitioning:'
+             write(DECinfo%output,'(4X,A)') '         Choosing Distance based Reduction Scheme'
+             DECinfo%Frag_RedVir_Scheme = FragExpRedSchemeDistance
+          ENDIF
+       ENDIF
+    ENDIF
 
     ! Set FOTs for geometry opt.
     call set_geoopt_FOTs(DECinfo%FOT)

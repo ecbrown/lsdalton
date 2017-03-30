@@ -1253,7 +1253,7 @@ end if NotDECCO
      nexp_vir = ceiling(DECinfo%Frag_Exp_Size*nv_full*1.0E0_realk/natoms)
 
      ! SCHEME 1:
-     if (DECinfo%Frag_Exp_Scheme == 1) then
+     if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeDistance) then
         ! The priority list for scheme one is based on distance:
         if (DECinfo%decco) then 
            ! Distances between occ and virt orbitals
@@ -1306,7 +1306,7 @@ end if NotDECCO
         end if
 
      ! SCHEME 2:
-     else if (DECinfo%Frag_Exp_Scheme == 2) then
+     else if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeFock) then
         ! The priority list for scheme 2 is based on contribution to the fock matrix:
         ! Get contribution from local occupied orbitals:
         call mem_alloc(occ_priority_list,no_full)
@@ -1321,11 +1321,11 @@ end if NotDECCO
         call mem_dealloc(vir_priority_list)
 
      ! SCHEME 3:
-     else if (DECinfo%Frag_Exp_Scheme == 3) then
+     else if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeAbsOverlap) then
         call get_abs_overlap_priority_list(MyMolecule,MyFragment,&
            &track_occ_priority_list,track_vir_priority_list)
      ! SCHEME 4:
-     else if (DECinfo%Frag_Exp_Scheme == 4) then
+     else if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeCommon) then
         ! The priority list for scheme 4 is based on a common distance list 
         ! for occupied and virtual orbitals, it is set here:
         if (DECinfo%decco) then 
@@ -1418,7 +1418,7 @@ end if NotDECCO
      ! ======================================
      ! WARNING if you change this you have to change dec_settings accordingly
      ! SCHEME 1:
-     if (DECinfo%Frag_RedOcc_Scheme == 1) then
+     if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeEnergyContrib) then
         ! The priority list for scheme one is based on energy contribution:
         ! Get contribution from local occupied orbitals:
         call mem_alloc(occ_priority_list,no_full)
@@ -1427,7 +1427,7 @@ end if NotDECCO
         call mem_dealloc(occ_priority_list)
 
      ! SCHEME 2:
-     else if (DECinfo%Frag_RedOcc_Scheme == 2) then
+     else if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeFock) then
         ! The priority list for scheme 2 is based on contribution to the fock matrix:
         ! Get contribution from local occupied orbitals:
         call mem_alloc(occ_priority_list,no_full)
@@ -1436,7 +1436,7 @@ end if NotDECCO
         call mem_dealloc(occ_priority_list)
 
      ! SCHEME 3:
-     else if (DECinfo%Frag_RedOcc_Scheme == 3) then
+     else if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeDistance) then
         ! The priority list for scheme 3 is based on distance:
         if (DECinfo%decco) then 
            ! Distance between occ and occ orbitals
@@ -1464,7 +1464,7 @@ end if NotDECCO
            call mem_dealloc(DistOccAtom)
         end if
      ! SCHEME 4:
-     else if (DECinfo%Frag_RedOcc_Scheme == 4) then
+     else if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeCommon) then
         ! The priority list for scheme 4 is based on a common distance list 
         ! for occupied and virtual orbitals, it is set in the virtual part:
      else
