@@ -1972,6 +1972,10 @@ contains
        if(matrix_type/=mtype_dense) then
           call lsquit('Removing linear dep. is only implemented for dense matrices!',-1)
        end if
+       ! Only for canonical or LoFEx (which also uses the canonical MO file)
+       if( (.not. DECinfo%use_canonical) .and. (.not. DECinfo%do_lofex) ) then
+          call lsquit('Removing linear dep. is only implemented for canonical orbitals or LoFEx!',-1)
+       end if
     end if
 
   end subroutine check_dec_input

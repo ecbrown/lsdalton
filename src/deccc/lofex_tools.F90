@@ -830,7 +830,6 @@ subroutine lofex_read_orbitals_from_file(mol,nb,nm,iexc,C)
          call lsquit("LOFEX: requires "//filename//" file to be on disk",DECinfo%output)
       end if
    else
-
       call read_lofex_cc_nto(nb,nm_nofc,nc,no,nv,iexc,Ctmp,filename)
    end if
 
@@ -1434,12 +1433,15 @@ subroutine read_lofex_cc_nto(nb,nm,nc,no,nv,iexc,NTLMO,filename)
 
    nval = no - nc
    if (dimb /= nb) then
+      print *, 'dimb, nb',dimb,nb
       call lsquit("read_lofex_cc_nto dim mismatch 1",output)
    end if
    if (dimv /= nv) then
+      print *, 'dimv, nv',dimv,nv
       call lsquit("read_lofex_cc_nto dim mismatch 2",output)
    end if
    if ((dimo /= no) .and. (dimo /= nval))  then
+      print *, 'dimo, no,nval',dimo,no,nval
       call lsquit("read_lofex_cc_nto dim mismatch 3",output)
    end if
 

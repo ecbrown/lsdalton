@@ -3821,7 +3821,7 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
   !> General configuration settings 
   type(configItem), intent(inout) :: config
 
-  integer :: no,nv,nel,nm,nb,nc,notot,funit,nrow,ncol,i
+  integer :: no,nv,nel,nm,nb,nc,notot,funit,nrow,ncol,i,nmtot
   real(realk),pointer :: S(:,:),C(:,:),Co(:,:),Cv(:,:),fock(:,:), r1(:,:)
   real(realk) :: exc
   logical :: local,bg, file_exists, mixed_space
@@ -3832,7 +3832,6 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
 
   ! Check if file already exists for the requested transition
   ! *********************************************************
-  funit = -1
   call lofex_get_orbitals_filename(iexc,filename,mixed_space)
   if (mixed_space) call lsquit("riCISDp_nto_from_file: something is wrong",DECinfo%output)
   inquire(file=filename,exist=file_exists)
@@ -3844,13 +3843,20 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
      write(DECinfo%output,'(1X,a,i8,a)') 'Calculating CIS(D)-NTO ', iexc, ' from scratch...'
   end if
 
+  ! Get number of AOs and MOs from file
+  funit = -1
+  call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+  call read_64bit_to_int(funit,nb)
+  call read_64bit_to_int(funit,nmtot)
+  rewind(funit)
+  call lsclose(funit,'KEEP')
+
 
   ! Init remaining dimenions etc.
   ! *****************************
-  nb = get_num_basis_functions(mylsitem) ! basis functions
   nel= get_num_electrons(mylsitem) ! electrons
   notot = nel / 2  ! total occupied orbitals (assumes closed-shell!!!)
-  nv = nb - notot ! virtual orbitals
+  nv = nmtot - notot ! virtual orbitals
   nc = count_ncore(mylsitem) ! core orbitals
   if(DECinfo%frozencore) then    
      ! Occupied --> only valence
@@ -3859,7 +3865,7 @@ subroutine riCISDp_nto_from_file(mylsitem,iexc,config)
      ! All occupied
      no = notot
   end if
-  nm = no + nv  ! molecular orbitals
+  nm = no + nv  ! molecular orbitals that are actually used (no core orbitals for frozen core)
 
   ! Tensor stuff
   bg = mem_is_background_buf_init()
