@@ -16,8 +16,9 @@ f.add(from_string = 'CCS      excitation energies',
       num_lines   = 6,
       rel_tolerance = 1.0e-4)
 
-f.add(string = 'CPSD2: Second order correction',abs_tolerance = 1.0e-5)
+f.add(string = 'CPSD3: Second order correction',abs_tolerance = 1.0e-5)
 f.add(string = 'CPSD3: Third order correction',abs_tolerance = 1.0e-5)
+f.add(string = 'CPSD3: Second order diagnostic',abs_tolerance = 1.0e-5)
 
 f.add(from_string = 'CPSD3    excitation energies',
       num_lines   = 6,

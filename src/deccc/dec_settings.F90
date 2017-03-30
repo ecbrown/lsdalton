@@ -196,7 +196,7 @@ contains
        case('.CCS','.CIS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-       case('.RICCS','RICIS')
+       case('.RICCS','.RICIS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
           doRI = .TRUE. !we need an Aux basis 
@@ -2255,7 +2255,7 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
-    case('.CCS','RICCS','.CIS','.RICIS');     modelnumber = MODEL_CCS
+    case('.CCS','.RICCS','.CIS','.RICIS');     modelnumber = MODEL_CCS
     case('.CPSD2','.CIS(D)'); modelnumber = MODEL_CPSD2
     case('.CPSD3');   modelnumber = MODEL_CPSD3
     case('.RICC2');   modelnumber = MODEL_RICC2

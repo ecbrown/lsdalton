@@ -53,6 +53,7 @@ module ricc2_noddy_module
    public :: get_cps_d_2order_exc_energy
    public :: get_cps_d_3order_exc_energy
    public :: get_rhs_2nd_order_singles_amp
+   public :: get_RHS_2nd_order_singles_ex_dbg
 
    logical, parameter :: scal = .true.
    real(realk), parameter :: diag_fac = 1.0_realk
@@ -325,6 +326,169 @@ subroutine get_cps_d_2order_exc_energy(nb,no,nv,state,omega,rccs,co,cv,eocc,evir
    call array4_free(gbar_vovo) 
 
 end subroutine get_cps_d_2order_exc_energy
+
+subroutine get_RHS_2nd_order_singles_ex_dbg(nb,no,nv,omega,cpsd2_corr,rccs,RHS,co,cv,eocc,evir,lsit)
+
+   implicit none
+
+   integer, intent(in) :: nb, no, nv
+   real(realk), intent(in) :: omega, cpsd2_corr
+   real(realk), intent(in) :: rccs(nv,no)
+   real(realk), intent(inout) :: RHS(nv,no)
+   real(realk), intent(in) :: Co(nb,no), Cv(nb,nv)
+   real(realk), intent(in) :: eocc(no), evir(nv)
+   type(lsitem), intent(inout) :: lsit 
+
+   type(array2) :: aco, acv, axbarv, aybaro
+   type(array4) :: gao, gvovo, govov, govvv, govoo, gbar_vovo, atmp
+   real(realk), pointer :: t2_1(:,:,:,:), r2_1(:,:,:,:), bfov(:,:)
+   real(realk), pointer :: tmp(:,:,:,:)
+   real(realk) :: div, exc, dum
+   integer :: i,a,j,b,c,k,l,d,p,q
+
+
+   ! TRANSFORMATION MATRICES
+
+   ! standard
+   aco = array2_init([nb,no],Co)
+   acv = array2_init([nb,nv],Cv)
+   call get_full_eri(lsit,nb,gao)
+
+
+   ! modified with right vector
+   axbarv = array2_init([nb,nv])
+   aybaro = array2_init([nb,no])
+   call array2_zero(axbarv)
+   call array2_zero(aybaro)
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            axbarv%val(p,a) = axbarv%val(p,a) - co(p,i)*rccs(a,i)
+         end do
+      end do
+   end do
+   do i=1,no
+      do a=1,nv
+         do p=1,nb
+            aybaro%val(p,i) = aybaro%val(p,i) + cv(p,a)*rccs(a,i)
+         end do
+      end do
+   end do
+
+
+   ! INTEGRALS AND FOCK MATRIX
+
+   ! standard
+   gvovo = get_gmo_simple(gao,acv,aco,acv,aco)
+   govov = get_gmo_simple(gao,aco,acv,aco,acv)
+   govvv = get_gmo_simple(gao,aco,acv,acv,acv)
+   govoo = get_gmo_simple(gao,aco,acv,aco,aco)
+
+
+   ! (vo|vo) barred integrals
+   gbar_vovo = get_gmo_simple(gao,axbarv,aco,acv,aco)
+   atmp = get_gmo_simple(gao,acv,aybaro,acv,aco)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,acv,aco,axbarv,aco)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   atmp = get_gmo_simple(gao,acv,aco,acv,aybaro)
+   call array4_add_to(gbar_vovo, 1.0_realk, atmp)
+   call array4_free(atmp)
+   call array2_free(axbarv)
+   call array2_free(aybaro)
+
+
+   ! barred ov fock matrix
+   call mem_alloc(bfov,no,nv)
+   bfov = 0.0_realk
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               bfov(i,a) = bfov(i,a) + (2.0_realk*govov%val(i,a,j,b) - govov%val(i,b,j,a))*rccs(b,j)
+            end do
+         end do
+      end do
+   end do
+
+
+   ! DOUBLES VECTOR (2C-E)
+
+   ! ground state (mp2)
+   call mem_alloc(t2_1,nv,no,nv,no)
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b)
+               t2_1(a,i,b,j) = (2.0_realk*gvovo%val(a,i,b,j) - gvovo%val(a,j,b,i))/div
+            end do
+         end do
+      end do
+   end do
+
+   ! transition
+   call mem_alloc(r2_1,nv,no,nv,no)
+   do j=1,no
+      do b=1,nv
+         do i=1,no
+            do a=1,nv
+               div = eocc(i) - evir(a) + eocc(j) - evir(b) + omega
+               r2_1(a,i,b,j) = (2.0_realk*gbar_vovo%val(a,i,b,j) - gbar_vovo%val(a,j,b,i))/div
+            end do
+         end do
+      end do
+   end do
+
+
+   ! CONTRACT AND GET RHS
+   do i=1,no
+      do a=1,nv
+         !term 1
+         RHS(a,i) = cpsd2_corr*rccs(a,i)
+
+         do j=1,no
+            do b=1,nv
+               ! term 2
+               RHS(a,i) = RHS(a,i) - t2_1(a,i,b,j) * bfov(j,b)
+
+               ! term 3 and 4
+               do k=1,no
+                  do c=1,nv
+                     RHS(a,i) = RHS(a,i) + rccs(a,k) * t2_1(c,i,b,j) * govov%val(j,b,k,c)
+                     RHS(a,i) = RHS(a,i) + rccs(c,i) * t2_1(a,k,b,j) * govov%val(j,b,k,c)
+                  end do
+               end do
+
+               ! term 5
+               do k=1,no
+                  RHS(a,i) = RHS(a,i) + r2_1(a,k,b,j) * govoo%val(j,b,k,i)
+               end do
+
+               ! term 6
+               do c=1,nv
+                  RHS(a,i) = RHS(a,i) - r2_1(c,i,b,j) * govvv%val(j,b,a,c)
+               end do
+            end do
+         end do
+
+      end do
+   end do
+
+   ! DE-ALLOC
+   call mem_dealloc(r2_1)
+   call mem_dealloc(t2_1)
+   call mem_dealloc(bfov)
+   call array4_free(gao) 
+   call array4_free(gvovo) 
+   call array4_free(govov) 
+   call array4_free(govvv) 
+   call array4_free(govoo) 
+   call array4_free(gbar_vovo) 
+
+end subroutine get_RHS_2nd_order_singles_ex_dbg
 
 
 subroutine get_cps_d_3order_exc_energy(nb,no,nv,state,omega,rccs,t1_2,co,cv,eocc,evir,lsit)
