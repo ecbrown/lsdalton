@@ -79,6 +79,8 @@ use LSparameters
 use iidftksmwork, only: dft_dogga_dometa
 use wannier_settings, only: wanniertypes_set_default, wannier_read_dalton_input
 use basis_typetype
+use Densitypurificationmod
+use purificationtype
 private
 public :: config_set_default_config, config_read_input, config_shutdown,&
      & config_free, set_final_config_and_print
@@ -187,6 +189,7 @@ implicit none
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
   config%GIMIC = .FALSE.
+  call set_default_purificationinfo(config%purifyItem)
 end subroutine config_set_default_config
 
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
@@ -312,6 +315,10 @@ DO
    IF (WORD(1:10) == '**GENERAL') THEN
       READWORD = .TRUE.
       CALL GENERAL_INPUT(config,readword,word,lucmd,lupri)
+   ENDIF
+   IF (WORD(1:25) == '**IDEMPOTENCYPURIFICATION') THEN
+      READWORD = .TRUE. 
+      CALL IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
    ENDIF
    IF (WORD(1:10) == '**PROFILE') THEN
       READWORD = .TRUE.
@@ -592,9 +599,9 @@ DO
             CASE('.DENSELEVEL2');
                !Use Dense Matrix type in level 2 of Trilevel
                config%opt%DENSELEVEL2=.TRUE.
-            CASE('.MWPURIFYATOMSTART');               
+            CASE('.MWPURIFYSTART');               
                !Perform McWeeny purification on the non idempotent Atoms Density
-               config%opt%MWPURIFYATOMSTART=.TRUE.
+               config%opt%MWPURIFYSTART=.TRUE.
             CASE('.UNREST');     config%decomp%cfg_unres=.true.
                                  config%integral%unres=.true.
                                  config%diag%cfg_unres=.true.
@@ -1260,6 +1267,81 @@ subroutine PROFILE_INPUT(profinput,readword,word,lucmd,lupri)
   ENDDO
 END subroutine PROFILE_INPUT
 
+subroutine IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
+  implicit none
+  LOGICAL,intent(inout)                :: READWORD
+  type(ConfigItem), intent(inout) :: config
+  character(len=80)  :: WORD
+  INTEGER,intent(in) :: LUCMD !Logical unit number for the daltoninput
+  INTEGER,intent(in) :: LUPRI !Logical unit number for the daltonoutput file
+  real(realk)        :: zero
+  INTEGER            :: IDUMMY
+  character(len=2)   :: PROMPT
+  DO   
+     IF(READWORD) THEN
+        READ (LUCMD, '(A40)') WORD
+        READWORD=.TRUE.
+     ENDIF
+     PROMPT = WORD(1:2)
+     IF ((PROMPT(1:1) .EQ. '!') .OR. (PROMPT(1:1) .EQ. '#')) CYCLE
+     IF(PROMPT .EQ. '**') THEN
+        READWORD=.FALSE.
+        EXIT
+     ENDIF
+     IF(PROMPT(1:1) .EQ. '.') THEN
+        SELECT CASE(WORD) 
+        CASE ('.PRINT')
+           CONFIG%purifyitem%printInfo = .TRUE. 
+!        CASE ('.PREOPT')
+!           CONFIG%purifyitem%preopt = .TRUE.
+        CASE ('.PM')
+           !Use the Trace Conserving Palser-Manolopoulos (PM)
+           !purification method Phys. Rev. B 58, 12704 (1998)
+           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart
+           CONFIG%purifyItem%purifyAlgo = IdemPuTraceConserving
+! This never works and should not be used.            
+!        CASE ('.MCWEENY')
+!           !Standard McWeeny Purification
+!           !Reviews of Modern Physics, 32, 335 (1960)
+!           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart
+!           CONFIG%purifyItem%purifyAlgo = IdemPuBasicMcWeeny
+        CASE ('.TRACERESETTING')
+           !Default
+           !Trace Resetting purification method
+           !JCP 118, 8611 (2003)   
+           CONFIG%purifyitem%purifyStart = IdemPuGershgorin
+           CONFIG%purifyItem%purifyAlgo = IdemPuTraceResetting
+        CASE ('.GENMCWEENY')
+           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart           
+           CONFIG%purifyItem%purifyAlgo = IdemPuGenMcWeeny
+        CASE ('.PURIFYTHRESH')
+           READ(LUCMD,*) CONFIG%purifyItem%CONVTHR
+        CASE ('.AO')
+           !Use a Non-Orthogonal Method
+           !Default is to change into OAO basis and use standard
+           !methods
+           CONFIG%purifyItem%OAO = .FALSE.
+           call lsquit('not implemented yet. TK',-1)
+        CASE DEFAULT
+           WRITE (LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
+                & '" not recognized in **IDEMPOTENCYPURIFICATION readin.'
+           print*,'Keyword ',WORD
+           CALL lsQUIT('Illegal keyword in **IDEMPOTENCYPURIFICATION.',lupri)
+        END SELECT
+     ENDIF
+
+     IF (WORD(1:2) == '**') THEN
+        READWORD=.FALSE.
+        EXIT
+     ENDIF
+     IF (WORD(1:7) == '*END OF') THEN
+           READWORD=.FALSE.
+           EXIT
+     ENDIF
+
+  ENDDO
+END subroutine IDEMPOTENCYPURIFICATION_INPUT
+  
 subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
   implicit none
   LOGICAL,intent(inout)                :: READWORD
@@ -3593,7 +3675,6 @@ config%av%ediis_history_size = config%av%diis_history_size
 
 !Settings for unrestricted:
 !==========================
-
    IF(MOD(config%integral%nelectrons,2) == 0)THEN
       !Even number of electrons
 !      config%decomp%nocc = (config%integral%nelectrons - config%integral%molcharge)/2
@@ -3611,6 +3692,10 @@ config%av%ediis_history_size = config%av%diis_history_size
       !Cecilie change 07/07 2010: Same here
       config%decomp%nocc = config%integral%nelectrons/2
       config%decomp%nactive = 1
+
+      IF(config%opt%MWPURIFYSTART)THEN
+         call lsquit('.MWPURIFYSTART not tested with unrestricted.',-1)
+      ENDIF
    ENDIF
    config%diag%nocc = config%decomp%nocc
 

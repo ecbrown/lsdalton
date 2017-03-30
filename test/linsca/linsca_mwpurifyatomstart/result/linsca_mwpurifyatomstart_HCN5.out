@@ -89,31 +89,38 @@
      for further information.
   
   
-   This is an MPI run using       1 processes.
- 
-     Who compiled             | tkjaer
+     Who compiled             | tkjaergaard
      Host                     | localhost.localdomain
-     System                   | Linux-3.16.6-200.fc20.x86_64
+     System                   | Linux-4.7.6-200.fc24.x86_64
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
-     MPI                      | ON
-     Fortran compiler         | /usr/lib64/mpich/bin/mpif90
-     Fortran compiler version | GNU Fortran (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
-     C compiler               | /usr/lib64/mpich/bin/mpicc
-     C compiler version       | cc (GCC) 4.8.3 20140911 (Red Hat 4.8.3-7)
-     C++ compiler             | /usr/lib64/mpich/bin/mpic++
-     C++ compiler version     | unknown
+     MPI                      | OFF
+     Fortran compiler         | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/ifort
+     Fortran compiler version | ifort (IFORT) 17.0.0 20160721
+     C compiler               | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icc
+     C compiler version       | icc (ICC) 17.0.0 20160721
+     C++ compiler             | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icpc
+     C++ compiler version     | icpc (ICC) 17.0.0 20160721
+     BLAS                     | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so;/o
+                              | pt/intel/mkl/lib/intel64/libmkl_sequential.so;/opt
+                              | /intel/mkl/lib/intel64/libmkl_core.so;/usr/lib64/l
+                              | ibpthread.so;/usr/lib64/libm.so
+     LAPACK                   | /opt/intel/mkl/lib/intel64/libmkl_lapack95_lp64.a;
+                              | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so
      Static linking           | OFF
-     Last Git revision        | 649395e80342a2a8696454c20daa8bdabc289ce5
-     Git branch               | ThomasK/PrintOut
-     Configuration time       | 2015-12-20 15:12:23.375977
+     Last Git revision        | 4489fc242cb6dd5a5f53452ed1eadd93b9dd1036
+     Git branch               | ThomasK/RobustMcWeenyIDA
+     Configuration time       | 2017-03-23 18:03:32.682097
   
     The Functional chosen is a LDA type functional
     The Functional chosen contains no exact exchange contribution
 
          Start simulation
-     Date and time (Linux)  : Sun Dec 20 16:34:20 2015
+     Date and time (Linux)  : Thu Mar 23 18:05:09 2017
      Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
@@ -124,35 +131,38 @@
     STO-2G                                  
     5 HCN molecules placed 20 atomic units a
     STRUCTURE IS NOT OPTIMIZED. STO-2G basis
-    Atomtypes=3 Nosymmetry SubSystems                           
-    Charge=1. Atoms=5 SubSystem=FullMolecule                    
-    H   0.0   0.0    -1.0                                       
-    H   0.0  20.0    -1.0                                       
-    H   0.0  40.0    -1.0                                       
-    H   0.0  60.0    -1.0                                       
-    H   0.0  80.0    -1.0                                       
-    Charge=7. Atoms=5 SubSystem=FullMolecule                    
-    N   0.0   0.0     1.5                                       
-    N   0.0  20.0     1.5                                       
-    N   0.0  40.0     1.5                                       
-    N   0.0  60.0     1.5                                       
-    N   0.0  80.0     1.5                                       
-    Charge=6. Atoms=5 SubSystem=FullMolecule                    
-    C   0.0   0.0     0.0                                       
-    C   0.0  20.0     0.0                                       
-    C   0.0  40.0     0.0                                       
-    C   0.0  60.0     0.0                                       
-    C   0.0  80.0     0.0                                       
+    Atomtypes=3 Nosymmetry SubSystems                                                                                       
+    Charge=1. Atoms=5 SubSystem=FullMolecule                                                                                
+    H   0.0   0.0    -1.0                                                                                                   
+    H   0.0  20.0    -1.0                                                                                                   
+    H   0.0  40.0    -1.0                                                                                                   
+    H   0.0  60.0    -1.0                                                                                                   
+    H   0.0  80.0    -1.0                                                                                                   
+    Charge=7. Atoms=5 SubSystem=FullMolecule                                                                                
+    N   0.0   0.0     1.5                                                                                                   
+    N   0.0  20.0     1.5                                                                                                   
+    N   0.0  40.0     1.5                                                                                                   
+    N   0.0  60.0     1.5                                                                                                   
+    N   0.0  80.0     1.5                                                                                                   
+    Charge=6. Atoms=5 SubSystem=FullMolecule                                                                                
+    C   0.0   0.0     0.0                                                                                                   
+    C   0.0  20.0     0.0                                                                                                   
+    C   0.0  40.0     0.0                                                                                                   
+    C   0.0  60.0     0.0                                                                                                   
+    C   0.0  80.0     0.0                                                                                                   
                       
     ---------------------------------------------------
              PRINTING THE LSDALTON.INP FILE 
     ---------------------------------------------------
                       
+    **IDEMPOTENCYPURIFICATION
+    .PM
+    .PRINT
     **WAVE FUNCTIONS
     .DFT
     SLATER
     *DENSOPT
-    .MWPURIFYATOMSTART
+    .MWPURIFYSTART
     .START
     ATOMS
     .CONVTHR
@@ -165,6 +175,32 @@ WARNING: If not intentional, maybe your coordinates were in Angstrom,
 WARNING: but "Angstrom" was not specified in .mol file
  
                       
+    Atoms and basis sets
+      Total number of atoms        :     15
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 H      1.000 STO-2G                     2        1 [2s|1s]                                      
+          2 H      1.000 STO-2G                     2        1 [2s|1s]                                      
+          3 H      1.000 STO-2G                     2        1 [2s|1s]                                      
+          4 H      1.000 STO-2G                     2        1 [2s|1s]                                      
+          5 H      1.000 STO-2G                     2        1 [2s|1s]                                      
+          6 N      7.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+          7 N      7.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+          8 N      7.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+          9 N      7.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+         10 N      7.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+         11 C      6.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+         12 C      6.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+         13 C      6.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+         14 C      6.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+         15 C      6.000 STO-2G                    10        5 [4s2p|2s1p]                                  
+    ---------------------------------------------------------------------
+    total         70                              110       55
+    ---------------------------------------------------------------------
+                      
+                      
     Basic Molecule/Basis information
     --------------------------------------------------------------------
       Molecular Charge                   :    0.0000
@@ -174,8 +210,8 @@ WARNING: but "Angstrom" was not specified in .mol file
                       
     Configuration:
     ==============
-    This is an OpenMP calculation using   4 threads.
-    This is an MPI calculation using   1 processes
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
     The Functional chosen is a LDA type functional
     The Functional chosen contains no exact exchange contribution
      
@@ -188,9 +224,9 @@ WARNING: but "Angstrom" was not specified in .mol file
                         Combined with a blockwise handling of grid points
                         J. Chem. Phys. (2004) vol 121, page 2915.
                         Useful for large molecules.
-
+ 
     We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
-
+ 
      DFT LSint Radial integration threshold:   0.5012D-13
      DFT LSint integration order range     :   [  5:  35]
      Hardness of the partioning function   :   3
@@ -200,19 +236,19 @@ WARNING: but "Angstrom" was not specified in .mol file
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
-
+ 
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
-
+ 
     Maximum size of subspace in ARH linear equations:       2
-
+ 
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
-
+ 
     Maximum size of Fock/density queue in averaging:    7
-
+ 
     Convergence threshold for gradient        :   0.50E-03
      
     We perform the calculation in the Grand Canonical basis
@@ -232,9 +268,11 @@ WARNING: but "Angstrom" was not specified in .mol file
     The Screening threshold used for Exchange              :  1.0000E-08
     The Screening threshold used for One-electron operators:  1.0000E-15
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
-
+ 
     End of configuration!
-
+ 
+    >>>  CPU Time used in *INPUT is   0.00 seconds
+    >>> wall Time used in *INPUT is   0.00 seconds
  
     Matrix type: mtype_dense
  
@@ -248,169 +286,501 @@ WARNING: but "Angstrom" was not specified in .mol file
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
-
+ 
     Level 1 atomic calculation on STO-2G Charge   1
     ================================================
   
-    This is an OpenMP Gridgeneration calculation using  4 threads.
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
     Total Number of grid points:       10026
-
-    Max allocated memory, Grid                  849.496 kB
-
+    >>>  CPU Time used in Boxify is   0.00 seconds
+    >>> wall Time used in Boxify is   0.00 seconds
+ 
+    Max allocated memory, Grid                  753.473 kB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.01 seconds
+    >>> wall Time used in gridgeneration2 is   0.00 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.01 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.01 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
       1     -0.3308095648    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
-
+ 
     Level 1 atomic calculation on STO-2G Charge   7
     ================================================
   
-    This is an OpenMP Gridgeneration calculation using  4 threads.
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
     Total Number of grid points:       14224
-
-    Max allocated memory, Grid                    1.122 MB
-
+    >>>  CPU Time used in Boxify is   0.01 seconds
+    >>> wall Time used in Boxify is   0.01 seconds
+ 
+    Max allocated memory, Grid                    1.028 MB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.01 seconds
+    >>> wall Time used in gridgeneration2 is   0.01 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.03 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.03 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
-      1    -51.1834380241    0.00000000000    0.00      0.00000    0.00    2.023E-14 ###
-
+      1    -51.1834380241    0.00000000000    0.00      0.00000    0.00    1.964E-14 ###
+ 
     Level 1 atomic calculation on STO-2G Charge   6
     ================================================
   
-    This is an OpenMP Gridgeneration calculation using  4 threads.
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
     Total Number of grid points:       14524
-
-    Max allocated memory, Grid                    1.143 MB
-
+    >>>  CPU Time used in Boxify is   0.01 seconds
+    >>> wall Time used in Boxify is   0.01 seconds
+ 
+    Max allocated memory, Grid                    1.049 MB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.01 seconds
+    >>> wall Time used in gridgeneration2 is   0.01 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.03 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.03 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
-      1    -35.3751091930    0.00000000000    0.00      0.00000    0.00    1.199E-13 ###
+      1    -35.3751091930    0.00000000000    0.00      0.00000    0.00    1.197E-13 ###
  
     Matrix type: mtype_dense
-
-    First density: Atoms in molecule guess
-
-    Perform McWeeny purification on the non idempotent Atoms Density  1
+    >>>  CPU Time used in *ATOM is   0.08 seconds
+    >>> wall Time used in *ATOM is   0.08 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.03 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.03 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in *S is   0.00 seconds
+    >>> wall Time used in *S is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.02 seconds
+    >>> wall Time used in NucElec is   0.02 seconds
+    >>>  CPU Time used in Kinetic is   0.01 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in *H1 is   0.03 seconds
+    >>> wall Time used in *H1 is   0.03 seconds
     Preparing to do S^1/2 decomposition...
+    >>>  CPU Time used in LWDIAG is   0.00 seconds
+    >>> wall Time used in LWDIAG is   0.00 seconds
   
+ 
+    First density: Atoms in molecule guess
+ 
+    >>>  CPU Time used in reg-Jengine is   0.03 seconds
+    >>> wall Time used in reg-Jengine is   0.03 seconds
+    Total Number of grid points:      193870
+    >>>  CPU Time used in Boxify is   0.10 seconds
+    >>> wall Time used in Boxify is   0.10 seconds
+ 
+    Max allocated memory, Grid                    9.301 MB
+ 
+    >>>  CPU Time used in gridgeneration2 is   0.31 seconds
+    >>> wall Time used in gridgeneration2 is   0.31 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.79 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.80 seconds
+    Iteration 0 energy:     -441.436657456585
+ 
+    Perform purification to avoid Fock Matrix diagonalization
+    Build Initial Density From Fock/H1 matrix alpha*(mu*I - F) + beta*I
+    Trace Conserving Purification Algorithm Phys. Rev. B. 58, 12704 (1998)
+            McW:     2*Trace(DS)   Tr((DSDS-DS)(DSDS-DS)) Sym
+    initial McW:  70.00000000000            1.39082409215   1
+     cons   McW:  70.00000000000            1.39082409215   1
+     cons   McW:  70.00000000000            1.36995082206   1
+     cons   McW:  70.00000000000            1.35013479696   1
+     cons   McW:  70.00000000000            1.32661467750   1
+     cons   McW:  70.00000000000            1.28525842633   1
+     cons   McW:  70.00000000000            1.20686380439   1
+     cons   McW:  70.00000000000            1.08077843352   1
+     cons   McW:  70.00000000000            0.92291845844   1
+     cons   McW:  70.00000000000            0.75873065680   1
+     cons   McW:  70.00000000000            0.59500947152   1
+     cons   McW:  70.00000000000            0.43969199151   1
+     cons   McW:  70.00000000000            0.27219871580   1
+     cons   McW:  70.00000000000            0.10893350887   1
+     cons   McW:  70.00000000000            0.01779806031   1
+     cons   McW:  70.00000000000            0.00046422568   1
+     cons   McW:  70.00000000000            0.00000047655   1
+     cons   McW:  70.00000000000            0.00000000000   1
+     cons   McW:  70.00000000000            0.00000000000   1
+    Change in purification =   1.18895470E-12
+    Purification converged in  18 iterations
+    >>>  CPU Time used in TRACE_CONS is   0.00 seconds
+    >>> wall Time used in TRACE_CONS is   0.00 seconds
+    >>>  CPU Time used in ATOMS: Purify is   0.00 seconds
+    >>> wall Time used in ATOMS: Purify is   0.00 seconds
+    >>>  CPU Time used in *START is   0.83 seconds
+    >>> wall Time used in *START is   0.83 seconds
     Relative convergence threshold for solver:  1.00000000E-02
     SCF Convergence criteria for gradient norm:  5.00000000E-04
-    This is an OpenMP Gridgeneration calculation using  4 threads.
-    Total Number of grid points:      193870
-
-    Max allocated memory, Grid                   10.837 MB
-
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.60 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.60 seconds
+    >>>  CPU Time used in FCK_FO is   0.65 seconds
+    >>> wall Time used in FCK_FO is   0.65 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
-      1   -399.4483231016    0.00000000000    0.00      0.00000    0.00    7.790E+00 ###
-Newton equations converged in  4 iterations!
-- but scale solution since it is too large...
-      2   -412.2253062008  -12.77698309924    0.00      0.00000    1.19    2.703E+00 ###
-Newton equations converged in  4 iterations!
-- but scale solution since it is too large...
-      3   -416.1974129226   -3.97210672175    0.00      0.00000    1.15    2.496E+00 ###
-      4   -423.3609376756   -7.16352475302    0.00      0.00000    2.01    2.334E+00 ###
-      5   -428.3815572568   -5.02061958117    0.00      0.00000    1.41    1.211E+00 ###
-      6   -429.4835212690   -1.10196401222    0.00      0.00000   -0.00    1.864E-01 ###
-      7   -429.5036252588   -0.02010398978    0.00      0.00000   -0.00    5.721E-02 ###
-      8   -429.5052924901   -0.00166723136    0.00      0.00000   -0.00    3.929E-03 ###
-      9   -429.5053000665   -0.00000757636    0.00      0.00000   -0.00    1.118E-04 ###
+      1   -429.4795667052    0.00000000000    0.00      0.00000    0.00    2.235E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.65 seconds
+    >>> wall Time used in SCF iteration is   0.65 seconds
+    >>>  CPU Time used in reg-Jengine is   0.04 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.58 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.58 seconds
+    >>>  CPU Time used in FCK_FO is   0.63 seconds
+    >>> wall Time used in FCK_FO is   0.63 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2   -429.4795667052    0.00000000000    0.00      0.00000    0.00    2.748E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.63 seconds
+    >>> wall Time used in SCF iteration is   0.63 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.59 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.59 seconds
+    >>>  CPU Time used in FCK_FO is   0.63 seconds
+    >>> wall Time used in FCK_FO is   0.63 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3   -429.4795667052    0.00000000000    0.00      0.00000    0.10    2.919E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.64 seconds
+    >>> wall Time used in SCF iteration is   0.64 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.58 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.58 seconds
+    >>>  CPU Time used in FCK_FO is   0.63 seconds
+    >>> wall Time used in FCK_FO is   0.63 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      4   -429.4795667052    0.00000000000    0.00      0.00000    0.20    2.473E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.63 seconds
+    >>> wall Time used in SCF iteration is   0.63 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.71 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.71 seconds
+    >>>  CPU Time used in FCK_FO is   0.76 seconds
+    >>> wall Time used in FCK_FO is   0.76 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      5   -429.4966325991   -0.01706589390    0.00      0.00000    0.40    1.361E-01 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.76 seconds
+    >>> wall Time used in SCF iteration is   0.76 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.58 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.58 seconds
+    >>>  CPU Time used in FCK_FO is   0.63 seconds
+    >>> wall Time used in FCK_FO is   0.62 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      6   -429.5039741778   -0.00734157867    0.00      0.00000    0.00    5.103E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.63 seconds
+    >>> wall Time used in SCF iteration is   0.63 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.60 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.60 seconds
+    >>>  CPU Time used in FCK_FO is   0.65 seconds
+    >>> wall Time used in FCK_FO is   0.65 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      7   -429.5052996197   -0.00132544188    0.00      0.00000    0.00    9.863E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.66 seconds
+    >>> wall Time used in SCF iteration is   0.66 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.59 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.59 seconds
+    >>>  CPU Time used in FCK_FO is   0.64 seconds
+    >>> wall Time used in FCK_FO is   0.64 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      8   -429.5052998675   -0.00000024785    0.00      0.00000    0.00    6.339E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.01 seconds
+    >>> wall Time used in CROP solver is   0.01 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.01 seconds
+    >>> wall Time used in G_DENS is   0.01 seconds
+    >>>  CPU Time used in SCF iteration is   0.65 seconds
+    >>> wall Time used in SCF iteration is   0.65 seconds
+    >>>  CPU Time used in reg-Jengine is   0.05 seconds
+    >>> wall Time used in reg-Jengine is   0.05 seconds
+    >>>  CPU Time used in II_get_xc_Fock_mat is   0.57 seconds
+    >>> wall Time used in II_get_xc_Fock_mat is   0.57 seconds
+    >>>  CPU Time used in FCK_FO is   0.62 seconds
+    >>> wall Time used in FCK_FO is   0.62 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      9   -429.5053000721   -0.00000020460    0.00      0.00000    0.00    3.635E-05 ###
     SCF converged in      9 iterations
-    >>>  CPU Time used in SCF iterations is  20.90 seconds
-    >>> wall Time used in SCF iterations is   9.13 seconds
-
-    Total no. of matmuls in SCF optimization:       1496
-
+    >>>  CPU Time used in SCF iterations is   5.88 seconds
+    >>> wall Time used in SCF iterations is   5.88 seconds
+ 
+    Total no. of matmuls in SCF optimization:        792
+ 
     Number of occupied orbitals:      35
     Number of virtual orbitals:       20
-
+ 
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
-
-
+ 
+ 
     Calculation of HOMO-LUMO gap
     ============================
-
+ 
     Calculation of occupied orbital energies converged in     5 iterations!
-
+ 
     Calculation of virtual orbital energies converged in     3 iterations!
-
-     E(LUMO):                         0.302707 au
-    -E(HOMO):                        -0.158340 au
+ 
+     E(LUMO):                         0.302704 au
+    -E(HOMO):                        -0.158320 au
     -------------------------------------------------
-     HOMO-LUMO Gap (iteratively):     0.461047 au
-
-
+     HOMO-LUMO Gap (iteratively):     0.461025 au
+ 
+    >>>  CPU Time used in HL GAP is   0.38 seconds
+    >>> wall Time used in HL GAP is   0.38 seconds
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2  -12.77698309924    0.0000    1.1884    0.0000000
-      3   -3.97210672175    0.0000    1.1474    0.0000000
-      4   -7.16352475302    0.0000    2.0086    0.0000000
-      5   -5.02061958117    0.0000    1.4090    0.0000000
-      6   -1.10196401222    0.0000   -0.0000    0.0000000
-      7   -0.02010398978    0.0000   -0.0000    0.0000000
-      8   -0.00166723136    0.0000   -0.0000    0.0000000
-      9   -0.00000757636    0.0000   -0.0000    0.0000000
-
+      2    0.00000000000    0.0000    0.0000    0.0000000
+      3    0.00000000000    0.0000    0.1000    0.0000000
+      4    0.00000000000    0.0000    0.2000    0.0000000
+      5   -0.01706589390    0.0000    0.4000    0.0000000
+      6   -0.00734157867    0.0000    0.0000    0.0000000
+      7   -0.00132544188    0.0000    0.0000    0.0000000
+      8   -0.00000024785    0.0000    0.0000    0.0000000
+      9   -0.00000020460    0.0000    0.0000    0.0000000
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1          -399.44832310159398502947      0.778951236286318D+01
-        2          -412.22530620083227859141      0.270252443756670D+01
-        3          -416.19741292258572684659      0.249559546721143D+01
-        4          -423.36093767560555534146      0.233355914959452D+01
-        5          -428.38155725677790996997      0.121101918865479D+01
-        6          -429.48352126900061875858      0.186391197413696D+00
-        7          -429.50362525878398400891      0.572111136058385D-01
-        8          -429.50529249014607557910      0.392881977017100D-02
-        9          -429.50530006650330960838      0.111785287537829D-03
-
+        1          -429.47956670521620026193      0.223481114529374D+00
+        2          -429.47956670521620026193      0.274771303323626D+00
+        3          -429.47956670521620026193      0.291880028756723D+00
+        4          -429.47956670521620026193      0.247269090668062D+00
+        5          -429.49663259911562818161      0.136112334907660D+00
+        6          -429.50397417779004172189      0.510330101604365D-01
+        7          -429.50529961966594783007      0.986254447122752D-03
+        8          -429.50529986751979549808      0.633865436916095D-03
+        9          -429.50530007211682459456      0.363505081879406D-04
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
-          Final DFT energy:                     -429.505300066503
+ 
+ 
+          Final DFT energy:                     -429.505300072117
           Nuclear repulsion:                     246.803298150053
-          Electronic energy:                    -676.308598216556
-
-    Total no. of matmuls used:                      1512
-    Total no. of Fock/KS matrix evaluations:           9
+          Electronic energy:                    -676.308598222169
+ 
+    Total no. of matmuls used:                       808
+    Total no. of Fock/KS matrix evaluations:          10
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          8.993 MB
-      Max allocated memory, type(matrix)                 943.800 kB
+      Max allocated memory, TOTAL                          9.118 MB
+      Max allocated memory, type(matrix)                 895.400 kB
       Max allocated memory, real(realk)                    6.737 MB
-      Max allocated memory, integer                        1.422 MB
+      Max allocated memory, integer                        1.396 MB
       Max allocated memory, logical                      776.120 kB
-      Max allocated memory, character                    291.552 kB
-      Max allocated memory, AOBATCH                       96.768 kB
-      Max allocated memory, ODBATCH                       17.600 kB
-      Max allocated memory, LSAOTENSOR                   224.640 kB
-      Max allocated memory, SLSAOTENSOR                   44.160 kB
-      Max allocated memory, ATOMTYPEITEM                 229.584 kB
-      Max allocated memory, ATOMITEM                       8.192 kB
-      Max allocated memory, LSMATRIX                       4.704 kB
-      Max allocated memory, OverlapT                     284.000 kB
-      Max allocated memory, integrand                    114.688 kB
-      Max allocated memory, integralitem                   2.621 MB
-      Max allocated memory, IntWork                      120.864 kB
-      Max allocated memory, Overlap                      691.664 kB
-      Max allocated memory, ODitem                        12.800 kB
-      Max allocated memory, LStensor                     195.912 kB
+      Max allocated memory, character                      2.832 kB
+      Max allocated memory, AOBATCH                       80.896 kB
+      Max allocated memory, ODBATCH                       13.200 kB
+      Max allocated memory, LSAOTENSOR                   114.480 kB
+      Max allocated memory, SLSAOTENSOR                   38.400 kB
+      Max allocated memory, ATOMTYPEITEM                 337.584 kB
+      Max allocated memory, ATOMITEM                       8.448 kB
+      Max allocated memory, LSMATRIX                       6.240 kB
+      Max allocated memory, OverlapT                     263.424 kB
+      Max allocated memory, integrand                     28.672 kB
+      Max allocated memory, integralitem                 655.360 kB
+      Max allocated memory, IntWork                       30.216 kB
+      Max allocated memory, Overlap                      172.916 kB
+      Max allocated memory, ODitem                         9.600 kB
+      Max allocated memory, LStensor                      99.769 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
-    >>>  CPU Time used in LSDALTON is  22.29 seconds
-    >>> wall Time used in LSDALTON is  10.23 seconds
+ 
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 1 The Atomic Calculation                     
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L1 mat_set_from_full        3            0.0000            0.0000
+   L1 mat_to_full              3            0.0000            0.0000
+   L1 mat_trans                6            0.0000            0.0000
+   L1 mat_assign               3            0.0000            0.0000
+   L1 mat_mul                  9            0.0000            0.0000
+   L1 mat_add                  9            0.0001            0.0000
+   L1 mat_daxpy               12            0.0000            0.0000
+   L1 mat_dotproduct           6            0.0000            0.0000
+   L1 mat_sqnorm2              9            0.0000            0.0000
+   L1 mat_add_block           25            0.0000            0.0000
+   L1 mat_zero                13            0.0000            0.0000
+   L1  mat_inv                 1            0.0002            0.0000
+   L1 mat_write_to_disk        1            0.0001            0.0000
+      ==============================================================
+   L1 TOTAL MAT                             0.0004            0.0000
+      ==============================================================
+   L1     II_get_overlap       3            0.0019            0.0030
+   L1     II_get_kinetic       3            0.0013            0.0010
+   L1   II_get_nucel_mat       3            0.0031            0.0030
+   L1 II_get_coulomb_mat       3            0.0040            0.0040
+   L1 II_get_xc_Fock_mat       3            0.0695            0.0700
+      ==============================================================
+   L1 TOTAL INTEGRAL                        0.0799            0.0810
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_set_from_full       10            0.0001            0.0000
+   L3 mat_to_full             15            0.0004            0.0010
+   L3 mat_trans              281            0.0063            0.0010
+   L3 mat_assign             454            0.0009            0.0030
+   L3 mat_tr                  58            0.0001            0.0000
+   L3 mat_trAB                19            0.0001            0.0000
+   L3 mat_mul                799            0.0133            0.0170
+   L3 mat_add                796            0.0028            0.0040
+   L3 mat_daxpy              808            0.0016            0.0000
+   L3 mat_dotproduct         603            0.0013            0.0020
+   L3 mat_sqnorm2            230            0.0004            0.0000
+   L3 mat_scal               312            0.0005            0.0010
+   L3 mat_zero                54            0.0009            0.0010
+   L3 mat_scal_dia_vec         2            0.0000            0.0000
+   L3 mat_dsyev                1            0.0008            0.0010
+   L3 mat_dsyevx              16            0.0015            0.0010
+   L3 mat_identity            11            0.0003            0.0000
+   L3 mat_write_to_disk       10            0.0012            0.0000
+      ==============================================================
+   L3 TOTAL MAT                             0.0299            0.0300
+      ==============================================================
+   L3     II_get_overlap       1            0.0049            0.0050
+   L3     II_get_kinetic       1            0.0056            0.0050
+   L3   II_get_nucel_mat       1            0.0205            0.0210
+   L3 II_precalc_ScreenM       1            0.0296            0.0300
+   L3      II_get_nucpot       1            0.0000            0.0000
+   L3 II_get_coulomb_mat      10            0.4554            0.4550
+   L3 II_get_xc_Fock_mat      10            6.1943            6.1950
+   L3           homolumo       1            0.3844            0.3850
+      ==============================================================
+   L3 TOTAL INTEGRAL                        7.0979            7.0980
+      ==============================================================
+    >>>  CPU Time used in LSDALTON is   7.24 seconds
+    >>> wall Time used in LSDALTON is   7.24 seconds
 
     End simulation
-     Date and time (Linux)  : Sun Dec 20 16:34:31 2015
+     Date and time (Linux)  : Thu Mar 23 18:05:17 2017
      Host name              : localhost.localdomain                   

@@ -18,7 +18,8 @@ public :: init_AO2GCAO_GCAO2AO, free_AO2GCAO_GCAO2AO, &
      & GCAO2AO_transform_matrixD2, AO2GCAO_transform_matrixD, &
      & AO2GCAO_transform_fullF, GCAO2AO_transform_fullD, &
 !     & GCAO2AO_transform_fullF, AO2GCAO_transform_fullD, &
-     & write_GCtransformationmatrix, GCAO2AO_half_transform_matrixfull
+     & write_GCtransformationmatrix, GCAO2AO_half_transform_matrixfull!,&
+!     & GCAO2AO_transform_matrixF
 type(matrix),save :: GCAOtrans
 type(matrix),save :: GCAOtrans_inv
 logical :: GCbuild
@@ -395,6 +396,39 @@ call MAT_free(wrk)
 call MAT_free(CC)
 
 end subroutine GCAO2AO_half_transform_matrix
+
+!!$!> \brief Transform GCAO Fock matrix to AO Fock matrix
+!!$!> \author T. Kjaergaard
+!!$!> \date 2010
+!!$!> \param MAT Matrix to be transformed
+!!$!> \param setting the setting structure
+!!$!> \param lupri the logical unit number for output
+!!$subroutine GCAO2AO_transform_matrixF(FMATGCAO,FMATAO,setting,lupri)
+!!$implicit none
+!!$integer,intent(in) :: lupri
+!!$type(matrix) :: FMATGCAO,FMATAO
+!!$TYPE(LSSETTING) :: setting
+!!$!
+!!$type(matrix) :: wrk,CC_inv
+!!$integer :: nfmat,nbast
+!!$nbast=FMATAO%nrow
+!!$
+!!$IF(GCbuild)THEN
+!!$   call MAT_INIT(wrk,GCAOtrans_inv%nrow,FMATGCAO%ncol)
+!!$   call mat_mul(GCAOtrans_inv,FMATGCAO,'t','n',1E0_realk,0E0_realk,wrk)
+!!$   call mat_mul(wrk,GCAOtrans_inv,'n','n',1E0_realk,0E0_realk,FMATAO)
+!!$   call MAT_free(wrk)
+!!$ELSE
+!!$   call MAT_INIT(CC_inv,FMATGCAO%ncol,FMATGCAO%nrow)
+!!$   call read_GCtransInvformationmatrix(CC_inv,nbast,setting,lupri)
+!!$   call MAT_INIT(wrk,CC_inv%nrow,FMATGCAO%ncol)
+!!$   call mat_mul(CC_inv,FMATGCAO,'t','n',1E0_realk,0E0_realk,wrk)
+!!$   call mat_mul(wrk,CC_inv,'n','n',1E0_realk,0E0_realk,FMATAO)
+!!$   call MAT_free(wrk)
+!!$   call MAT_free(CC_inv)
+!!$ENDIF
+!!$
+!!$end subroutine GCAO2AO_transform_matrixF
 
 !!$!> \brief Transform GCAO Density matrix to AO Density matrix
 !!$!> \author T. Kjaergaard

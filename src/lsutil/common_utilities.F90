@@ -1525,7 +1525,112 @@ use precision
 
       end subroutine ls_transpose
 
+      !***************************************************************
+      !*          Sorting an array with the Heapsort method          *
+      !* ----------------------------------------------------------- *
+      !* REFERENCE:                                                  *
+      !*      "NUMERICAL RECIPES By W.H. Press, B.P. Flannery,       *
+      !*       S.A. Teukolsky and W.T. Vetterling, Cambridge         *
+      !*       University Press, 1986" [BIBLI 08].                   *
+      !* ----------------------------------------------------------- *
+      !* SAMPLE RUN:                                                 *
+      !*                                                             *
+      !* Table to be sorted:                                         *
+      !*                                                             *
+      !* 102.2 837.1 270.3 484.0 164.8 236.6 805.3 142.6 988.2  23.2 *
+      !* 352.8   7.4 745.3 691.9 907.8 674.6 918.7 854.5 894.6 845.9 *
+      !* 207.4 116.6 992.9 291.4 974.7 494.5 115.0 262.6 831.1 554.4 *
+      !* 135.3 937.0 383.4 567.8 640.7 894.0 147.0 754.9 266.1 673.7 *
+      !* 579.2 271.0 345.8 927.9 229.9  31.0 663.1 295.8 823.6  30.0 *
+      !*  82.1 987.1   1.7 661.4 580.2 415.0 553.6 577.1 593.7 334.0 *
+      !* 853.8 183.1 255.2 793.3 692.3 137.7 820.9 871.2 224.9 814.9 *
+      !* 335.0 509.0  53.5 141.2 725.4 462.4 805.6 652.7 641.2 609.3 *
+      !*                                                             *
+      !* Sorted table (Heapsort method):                             * 
+      !*                                                             *
+      !*   1.7   7.4  23.2  30.0  31.0  53.5  82.1 102.2 115.0 116.6 *
+      !* 135.3 137.7 141.2 142.6 147.0 164.8 183.1 207.4 224.9 229.9 *
+      !* 236.6 255.2 262.6 266.1 270.3 271.0 291.4 295.8 334.0 335.0 *
+      !* 345.8 352.8 383.4 415.0 462.4 484.0 494.5 509.0 553.6 554.4 *
+      !* 567.8 577.1 579.2 580.2 593.7 609.3 640.7 641.2 652.7 661.4 *
+      !* 663.1 673.7 674.6 691.9 692.3 725.4 745.3 754.9 793.3 805.3 *
+      !* 805.6 814.9 820.9 823.6 831.1 837.1 845.9 853.8 854.5 871.2 *
+      !* 894.0 894.6 907.8 918.7 927.9 937.0 974.7 987.1 988.2 992.9 *
+      !*                                                             *
+      !*                                                             *
+      !***************************************************************
 
+      !*****************************************************
+      !*  Sorts an array RA of length N in ascending order *
+      !*                by the Heapsort method             *
+      !* ------------------------------------------------- *
+      !* INPUTS:                                           *
+      !*	    N	  size of table RA                   *
+      !*          RA	  table to be sorted                 *
+      !* OUTPUT:                                           *
+      !*	    RA    table sorted in ascending order    *
+      !*                                                   *
+      !* NOTE: The Heapsort method is a N Log2 N routine,  *
+      !*       and can be used for very large arrays.      *
+      !*****************************************************
+      !modified to include tracking
+      SUBROUTINE HPSORT(N,RA,track)
+use precision
+        implicit none
+        integer,intent(in) :: N
+        integer,intent(inout) :: track(N)
+        real(realk),intent(inout) :: RA(N)
+        !
+        integer :: L,IR,I,J,TRA
+        real(realk) :: RRA
+        
+        !track initially (1,2,3,4,5) etc
+        do I=1,N
+           track(I) = I
+        enddo
+        L=N/2+1
+        IR=N
+        !The index L will be decremented from its initial value during the
+        !"hiring" (heap creation) phase. Once it reaches 1, the index IR 
+        !will be decremented from its initial value down to 1 during the
+        !"retirement-and-promotion" (heap selection) phase.
+10      continue
+        if(L > 1)then
+           L=L-1
+           RRA=RA(L)
+           TRA=track(L)
+        else
+           RRA=RA(IR)
+           TRA=track(IR)           
+           RA(IR)=RA(1)
+           track(IR)=track(1)
+           IR=IR-1
+           if(IR.eq.1)then
+              RA(1)=RRA
+              track(1)=TRA
+              return
+           end if
+        end if
+        I=L
+        J=L+L
+20      if(J.le.IR)then
+           if(J < IR)then
+              if(RA(J) < RA(J+1))  J=J+1
+           end if
+           if(RRA < RA(J))then
+              RA(I)=RA(J)
+              track(I)=track(J)
+              I=J; J=J+J
+           else
+              J=IR+1
+           end if
+           goto 20
+        end if
+        RA(I)=RRA
+        track(I)=TRA
+        goto 10
+      END SUBROUTINE HPSORT
+      
   module ls_env
     use precision
 

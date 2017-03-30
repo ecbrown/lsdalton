@@ -108,8 +108,8 @@ type OptItem
       logical     :: debug_diag_hessian
       !whteher calling lsquit if convergence is not reached
       logical     :: opt_quit
-      !Perform McWeeny purification on the non idempotent Atoms Density
-      logical     :: MWPURIFYATOMSTART
+      !Perform McWeeny purification on the non idempotent starting Density
+      logical     :: MWPURIFYSTART
       !Dense Matrix Type in Level 2 of Trilevel (requires .START = TRILEVEL)
       logical     :: DENSELEVEL2
 end type OptItem
@@ -172,7 +172,7 @@ implicit none
    opt%debug_convert             = .false.
    opt%debug_diag_hessian        = .false.
    opt%opt_quit                  = .true.
-   opt%MWPURIFYATOMSTART         = .false.
+   opt%MWPURIFYSTART             = .false.
    opt%DENSELEVEL2               = .false.
 
 end subroutine opt_set_default_config

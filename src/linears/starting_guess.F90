@@ -27,6 +27,8 @@ MODULE initial_guess
   use precision
   use GCtransMod
   use infpar_module
+  use purificationtype
+  use Densitypurificationmod
   implicit none
   private
   public :: starting_guess_entry, get_initial_dens!, asymmetrize_starting_guess
@@ -57,6 +59,8 @@ subroutine get_initial_dens(H1,S,D,ls,config)
    logical lcv_exsist,lcv_on_file,OnMaster, DoMPIIO
    real(realk),parameter :: THRNEL = 1E-3_realk
    character(len=30) :: filename
+   type(purificationInfo) :: purifyItem
+   integer :: NelectronsI
    data lcv_on_file /.false./
 #ifdef VAR_MPI
    DoMPIIO = infpar%ScalapackMPIIO
@@ -208,11 +212,16 @@ subroutine get_initial_dens(H1,S,D,ls,config)
         !convergence (or to a loss of electrons), because the overlap matrix has
         !changed substantially and, therefore, the trace and idempotency conditions are 
         !not satisfied.  
-        !Below this problem is solved by McWeeny purification. 
+        !Below this problem is solved by purification. 
         !FIXME:It might require some changes for the open-shell systems!!!
         write(config%lupri,*)'Performing McWeeny purification for molecular gradient run.'
-
-        call McWeeney_purify(S,D(1),purify_failed)
+        call set_default_purificationinfo(purifyItem)
+        purifyItem%purifyStart = IdemPuInputDensity  !Use the input density as starting guess
+        purifyItem%purifyAlgo = IdemPuTraceResetting !Use Trace Resetting algorithm to converge to correct
+                                                     !number of electrons
+        purifyItem%printinfo = config%purifyItem%printinfo
+        NelectronsI = 2*config%decomp%nocc + config%decomp%nactive
+        call DensityPurification(D(1),S,h1,purify_failed,NelectronsI,purifyItem,config%lupri)
         !If purification failed, fall back to a default initial guess!
         if (purify_failed) then
          write(config%lupri,*) 'Warning:McWeeny purification failed. We fall back to an initial guess!'
@@ -411,21 +420,44 @@ end subroutine get_initial_dens
     type(configItem),intent(in) :: config
     type(matrix), intent(in)    :: H1,S
     type(matrix),intent(inout)  :: D
-    type(Matrix)                :: Cmo
+    type(Matrix)                :: Cmo,Dpure
     real(realk), pointer    :: eival(:)
-    integer :: cycles
+    integer :: cycles,Nelectrons
+    logical :: DiagFmat,purify_failed
 
-    call mem_alloc(eival,S%nrow*2) ! allow for unrestricted.
-    call mat_init(Cmo,S%nrow,S%nrow)
-    call mat_diag_f(H1,S,eival,Cmo)
+    DiagFmat = .FALSE.
+    IF(config%opt%MWPURIFYSTART)THEN
+       write(config%lupri,'(4X,A)')'Perform McWeeny purification to avoid H1 Matrix diagonalization'
+       Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
+       call mat_init(Dpure,D%nrow,D%ncol)
+       call mat_assign(Dpure,D)
+       call DensityPurification(Dpure,S,H1,purify_failed,Nelectrons,config%purifyItem,config%lupri)
+       if (purify_failed) then
+          write(config%lupri,'(4X,A)')'McWeeny purification of starting density failed. We fall back to a diagonalization'
+          !revert to diagonalization
+          DiagFmat = .TRUE.
+       else
+          call mat_assign(D,Dpure)
+          DiagFmat = .FALSE.  !Option 2
+       endif
+       call mat_free(Dpure)        
+    ELSE
+       DiagFmat = .TRUE.
+    ENDIF
+    IF(DiagFmat)THEN
+       call mem_alloc(eival,S%nrow*2) ! allow for unrestricted.
+       call mat_init(Cmo,S%nrow,S%nrow)
+       call mat_diag_f(H1,S,eival,Cmo)
 
-!    if (config%decomp%cfg_unres .and. config%opt%cfg_asym) then
-!      call asymmetrize_starting_guess (Cmo, config%decomp)
-!    endif
-
-    call mat_density_from_orbs(Cmo,D,config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
-    call mem_dealloc(eival)
-    call mat_free(Cmo)
+       !    if (config%decomp%cfg_unres .and. config%opt%cfg_asym) then
+       !      call asymmetrize_starting_guess (Cmo, config%decomp)
+       !    endif
+       
+       call mat_density_from_orbs(Cmo,D,config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
+       call mem_dealloc(eival)
+       call mat_free(Cmo)
+    ENDIF
+    
   end subroutine starting_guess_h1
 
 !!$  !> \brief Obtain initial guess from the fitted density.
