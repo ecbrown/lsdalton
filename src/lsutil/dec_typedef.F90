@@ -1996,7 +1996,7 @@ CONTAINS
     DECinfo%InclFullMolecule       = .false.
     DECinfo%PurifyMOs              = .false.
     DECinfo%precondition_with_full = .false.
-    DECinfo%Frag_Exp_Scheme        = 1
+    DECinfo%Frag_Exp_Scheme        = FragExpRedSchemeDistance
     DECinfo%Frag_RedOcc_Scheme     = FragExpRedSchemeDistance
     DECinfo%Frag_RedVir_Scheme     = FragExpRedSchemeDistance
     DECinfo%Frag_Init_Size         = 4
