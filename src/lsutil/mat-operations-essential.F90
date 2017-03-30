@@ -98,7 +98,7 @@ MODULE matrix_operations
         & no_of_matmuls, mat_tr, mat_trab, mat_dotproduct, mat_sqnorm2, &
         & mat_outdia_sqnorm2, info_memory, max_no_of_matrices, no_of_matrices,&
         & mat_to_full3D, string11_mtype,mat_add_to_fullunres,&
-        & mat_is_scalapack_type,mat_set_magic_tag
+        & mat_is_scalapack_type,mat_set_magic_tag, mat_add_to_diagonal
 
    contains
      subroutine string11_mtype(matrix_type_val,String)

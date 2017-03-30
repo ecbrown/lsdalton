@@ -35,7 +35,7 @@ MODULE IntegralInterfaceMOD
        & mat_scal, mat_mul, mat_assign, mat_trans, mat_copy, mat_add, mat_trAB,&
        & mat_sqnorm2,mat_tr,mat_max_elm, mat_to_full, mat_set_from_full,mat_inv,&
        & mat_is_scalapack_type, mat_section, mat_insert_section
-  use matrix_util, only: mat_get_isym, util_get_symm_part,util_get_antisymm_part, matfull_get_isym, mcweeney_purify, &
+  use matrix_util, only: mat_get_isym, util_get_symm_part,util_get_antisymm_part, matfull_get_isym, &
                          util_get_symm_and_antisymm_part_full
   use memory_handling, only: mem_alloc, mem_dealloc
 #ifdef VAR_MPI
@@ -64,6 +64,8 @@ MODULE IntegralInterfaceMOD
        & GCAO2AO_transform_matrixD2
   use dft_typetype
   use ls_util, only: ls_print_gradient
+  use purificationtype
+  use Densitypurificationmod
   public::  II_get_overlap, II_get_mixed_overlap,II_get_mixed_overlap_full,&
        & II_get_h1,II_get_h1_mixed,II_get_h1_mixed_full,II_get_kinetic,&
        & II_get_kinetic_mixed,II_get_kinetic_mixed_Full,II_get_nucel_mat,&
@@ -8771,7 +8773,8 @@ SUBROUTINE transform_D3_to_D2(D,D2,setting,lupri,luerr,n2,n3,AO2,AO3,&
   !
   TYPE(MATRIX)       :: S22,tmp23,T23
   Logical            :: purify_failed
-
+  type(purificationInfo) :: purifyItem
+  integer :: Nelectrons
   CALL mat_init(T23,n2,n3)
   CALL mat_init(tmp23,n2,n3)
 
@@ -8784,7 +8787,14 @@ SUBROUTINE transform_D3_to_D2(D,D2,setting,lupri,luerr,n2,n3,AO2,AO3,&
   IF (McWeeny) THEN
     CALL mat_init(S22,n2,n2)
     CALL get_S22(S22,AO2,GCAO2,setting,lupri,luerr)
-    CALL McWeeney_purify(S22,D2,purify_failed)
+    !
+    call set_default_purificationinfo(purifyItem)
+    purifyItem%purifyStart = IdemPuInputDensity 
+    purifyItem%purifyAlgo = IdemPuTraceResetting
+    Nelectrons = setting%molecule(1)%p%nelectrons
+    !tmp23 is not used since IdemPuInputDensity  do not use Fock to make
+    call DensityPurification(D2,S22,tmp23,purify_failed,Nelectrons,purifyItem,lupri)
+!    CALL McWeeney_purify(S22,D2,purify_failed)
     IF (purify_failed) THEN
       write(lupri,'(1X,A)') 'McWeeny purification failed for ADMM D2 matrix- reverting to the non-purified D2'
     ELSE

@@ -43,7 +43,7 @@ MODULE matrix_operations_aux
         & mat_hmul, mat_hdiv, mat_dger, mat_dhmul, mat_zero_cutoff,&
         & mat_dE_dmu, mat_column_norm, mat_sum, mat_Condition_Number,&
         & mat_plugin_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd, mat_vecmul,&
-        & mat_diagAB
+        & mat_diagAB, mat_random
    contains
 
 SUBROUTINE Mat_Condition_Number(A,ConditionNumber)
@@ -1739,6 +1739,35 @@ call time_mat_operations2(JOB_mat_dhmul)
 end subroutine mat_dhmul
 
 
+!> \brief Read a type(matrix) from disk in formatted form.
+!> \author S. Host
+!> \date 2007
+!> \param iunit Logical unit number of file from which matrix should be read
+!> \param A Output matrix which should be read from disk
+!>
+!>  DEBUG ROUTINE (see debug_convert_density in debug.f90).
+!>
+subroutine mat_random(A)
+  implicit none
+  type(Matrix), intent(inout) :: A  !output
+  real(realk),pointer :: afull(:,:)
+  select case(matrix_type)
+  case(mtype_dense)
+     call mat_random_full(A%elms,A%nrow,A%ncol)
+  case default
+     allocate(afull(a%nrow, a%ncol))
+     call mat_random_full(Afull,A%nrow,A%ncol)
+     call mat_set_from_full(afull,1E0_realk,A)     
+     deallocate(afull)
+  end select
+CONTAINS
+  subroutine mat_random_full(afull,n,m)
+    implicit none
+    integer :: n,m
+    real(realk) :: afull(n,m)
+    call random_number(afull)
+  end subroutine mat_random_full
+end subroutine mat_random
 
 
 

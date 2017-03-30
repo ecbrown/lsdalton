@@ -24,7 +24,7 @@ MODULE ARHmodule
    use IntegralInterfaceMOD
    use matrix_util
    use levelshift_mod
-
+   use Densitypurificationmod
 contains
 
    !> \brief This routine calls the appropriate ARH solver 
