@@ -1299,7 +1299,7 @@ end subroutine cpsd_second_order_intermediate
 !
 !> \author: Pablo Baudin
 !> \date:   Mar. 2017
-function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) result(cpsd3_exc)
+subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,cpsd3_exc,diag2_1,diag2_2)
    implicit none
 
    ! orbital dimensions
@@ -1317,7 +1317,9 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    !> LS item with information needed for integrals
    type(lsitem), intent(inout) :: lsit
    !> CPSD3 correction to excit
-   real(realk) :: cpsd3_exc
+   real(realk), intent(inout) :: cpsd3_exc
+   !> First and Second order doubles diagnostic
+   real(realk), intent(inout) :: diag2_1, diag2_2
 
    !> Local variables
    !  ---------------
@@ -1339,6 +1341,7 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    integer :: bV_dim, bO_dim, bd, bsta, ibat, nbat
    integer(tensor_standard_int) :: type1
    logical :: bg, local
+   real(realk), external :: ddot
    !> Timings
    real(realk) :: dtw, ttot
 
@@ -1542,6 +1545,8 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    nbat=(nv-1)/bV_dim + 1 ! number of batches
    bd = bV_dim ! batch dimension
    bsta = 1  ! starting index in full space
+   diag2_1 = 0.0_realk
+   diag2_2 = 0.0_realk
 
    BatchA2: do ibat=1,nbat
     
@@ -1606,6 +1611,19 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
       !$OMP END DO
       !$OMP END PARALLEL
 
+      
+      ! Calculate norm of first and second order excitation vectors for diagnostic
+      ! --------------------------------------------------------------------------
+      ! get R_2^(1)
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=t2_1, &
+         & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+      ! diag2_1 += < R_2^(1) | R_2^(1) >
+      diag2_1 = diag2_1 + 0.5_realk*ddot(bd*no*nv*no,t2_1,1,t2_1,1)
+      ! diag2_2 += 2 < R_2^(1) | R_2^(2) >
+      diag2_2 = diag2_2 + ddot(bd*no*nv*no,t2_1,1,X2,1)
+      ! diag2_2 += < R_2^(2) | R_2^(2) >
+      diag2_2 = diag2_2 + 0.5_realk*ddot(bd*no*nv*no,X2,1,X2,1)
+
       bsta = bsta + bd ! starting index for next iteration
     
    end do BatchA2
@@ -1648,7 +1666,7 @@ function cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit) r
    call time_start_phase(PHASE_WORK,ttot=ttot)
    write(output,'(x,a,f10.2,a)') "CPSD3: total wall time : ",ttot/60.0_realk," min."
 
-end function cpsd3_excitation_energy
+end subroutine cpsd3_excitation_energy
 
 
 subroutine get_cpsd3_transformed_fock(nb,no,nv,bfov,bfoo,bfvv,b1,co,cv,lsit)
