@@ -164,7 +164,7 @@ contains
     real(realk), pointer    :: eival(:)
     integer :: nbasis,ndmatalloc,nocc,nocca,noccb
 
-    if(config%opt%MWPURIFYATOMSTART) then
+    if(config%opt%MWPURIFYSTART) then
        call lsquit('atoms_start_snoop_wrapper: Fails with McWeeny purification!',-1)
     end if
 
