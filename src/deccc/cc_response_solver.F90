@@ -203,7 +203,7 @@ contains
       type(tensor) :: t1fock, foo, fvv, fov, fvo
 
       real(realk), pointer :: eocc(:),evir(:)
-      real(realk) :: overlap,sc
+      real(realk) :: overlap,sc,k,SS,DD,dSdS,dDdD
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
@@ -437,10 +437,33 @@ contains
          ! compute overlap of optimized vector with CCS/TDHF vector for lofex
          lofex_data%excit(lofex_data%iexc) = excit(1)
          overlap = dabs(tensor_ddot(bopt1(1),btrack1))
+         ! This is component of CIS in CC singles vector (store in k)
+         k = overlap
          sc = 1.0_realk/tensor_norm(bopt1(1))  ! scaling factor to normalize bopt1(1) in singles space
          overlap = sc*overlap
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
          call tensor_free(btrack1)
+         
+         ! Extra diagostics for CCSD:
+         ! | CCSD > = | CIS > + | dS > + | dD >
+         if(DECinfo%ccmodel==MODEL_CCSD) then
+            ! Overlap of singles-singles block of excitation vector
+            SS = tensor_ddot(bopt1(1),bopt1(1))
+            ! <dS|dS> = norm squared of CCSD singles vector orthogonal to CIS state,
+            ! provided that <CIS|CIS> = 1
+            dSdS = SS/k**2 - 1.0_realk
+
+            ! Overlap of doubles-doubles block of excitation vector
+            DD = 0.5_realk*tensor_ddot(bopt2(1),bopt2(1))
+            ! <dD|dD> = norm squared of CCSD doubles vector,
+            ! provided that <CIS|CIS> = 1
+            dDdD = DD/k**2 
+
+            write(DECinfo%output,'(1X,a,i7,a,F15.5)') 'CCSD state ', lofex_data%iexc,  ' singles norm orth. to CIS ', dSdS
+            write(DECinfo%output,'(1X,a,i7,a,F15.5)') 'CCSD state ', lofex_data%iexc,  ' doubles norm orth. to CIS ', dDdD
+
+         end if
+         
 
       else
 

@@ -1977,8 +1977,12 @@ contains
      ! (but don't store MO coeffiecients, they are defined later for each state instead)
      if(DECinfo%lindep) then
         call remove_linear_dependencies(ls,molecule)
-        call tensor_free(molecule%Co)
-        call tensor_free(molecule%Cv)
+        if(tensor_is_initialized(molecule%Co)) then
+           call tensor_free(molecule%Co)
+        end if
+        if(tensor_is_initialized(molecule%Cv)) then
+           call tensor_free(molecule%Cv)
+        end if
      end if
 
      ! Do not store AO Fock matrix if requested
