@@ -1994,8 +1994,8 @@ CONTAINS
     DECinfo%PurifyMOs              = .false.
     DECinfo%precondition_with_full = .false.
     DECinfo%Frag_Exp_Scheme        = 1
-    DECinfo%Frag_RedOcc_Scheme        = 1
-    DECinfo%Frag_RedVir_Scheme        = 1
+    DECinfo%Frag_RedOcc_Scheme     = FragExpRedSchemeDistance
+    DECinfo%Frag_RedVir_Scheme     = FragExpRedSchemeDistance
     DECinfo%Frag_Init_Size         = 4
     DECinfo%Frag_Exp_Size          = 5
     DECinfo%frag_red1_thr          = 0.9  ! times FOT
