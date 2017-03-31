@@ -1084,7 +1084,7 @@ contains
   end subroutine read_cc_response_input
 
 
-  !> \brief: Read *LOFEX part of LSDALTON.INP file and set type accordingly
+  !> \brief: Read *LOFEX or *CORNFLEX part of LSDALTON.INP file and set type accordingly
   !> \author: Pablo Baudin
   !> \date: Feb. 2016
   subroutine read_lofex_input(word,input,readword,doRI)
@@ -1168,6 +1168,22 @@ contains
            read(input,*) DECinfo%lofex%Fd_thr
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
+       case('.NEXCI_SPEC')
+          ! Specific excitation energies to calculate (based on CIS indices). Input format:
+          ! < number of excitation energies >
+          ! < list of excitation energies>
+          ! Example (calculate excitation energies number 1,2, and 5): 
+          ! .NEXCI_SPEC
+          ! 3
+          ! 1 2 5
+          read(input,*) DECinfo%lofex%nexci_spec
+          if(DECinfo%lofex%nexci_spec > CORNFLEX_NEXCI_SPEC) then
+             write(DECinfo%output,*) 'The number of requested specific excitation energies is too high.'
+             write(DECinfo%output,*) 'Please increase CORNFLEX_NEXCI_SPEC and recompile'
+             write(DECinfo%output,*) 'Current value CORNFLEX_NEXCI_SPEC = ',CORNFLEX_NEXCI_SPEC
+             call lsquit('The number of requested specific excitation energies is too high.',-1)
+          end if
+          read(input,*) DECinfo%lofex%exci_spec_list(1:DECinfo%lofex%nexci_spec)
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word

@@ -105,6 +105,9 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 34 !SOS-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_CCSDF12iterA = 35 ! RI-CCSD[F12] energy correction
 
+  ! Number of allowed CorNFLEx/LoFEx excitation energies in specific list
+  integer,parameter :: CORNFLEX_NEXCI_SPEC=30
+
   type ccresponse
      !> Number of CC Jacobian eigenvalues to determine
      integer :: nexcit
@@ -199,6 +202,12 @@ module dec_typedef_module
      real(realk) :: Fd_thr
      !> Call debug routines in LoFEx calculation
      logical :: debug
+     !> Number of specific CC excitation energies to calculate 
+     !> (0 by default which means that all excitation energies are calculated)
+     integer :: nexci_spec
+     !> IF nexci_spec /=0: List of excitation energies to calculate 
+     !> IF nexci_spec==0: this list is redundant and all excitation energies are calculated
+     integer :: exci_spec_list(cornflex_nexci_spec)
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1783,7 +1792,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & mp2_batch_construction,mypointer,&
      & joblist,traceback,int_batch,batchTOorb,MObatchInfo,DecAObatchinfo,&
      & SPgridbox,DECinfo,PNOSpaceInfo,pno_query_info,&
-     & dec_set_default_config,dec_set_model_names, lofex_item
+     & dec_set_default_config,dec_set_model_names, lofex_item,CORNFLEX_NEXCI_SPEC
 private
 
 CONTAINS
@@ -1868,6 +1877,8 @@ CONTAINS
     DECinfo%lofex%nto_thr = -100.0_realk
     DECinfo%lofex%ccs_nto_thr = 1.0e-3_realk
     DECinfo%lofex%debug = .false.
+    DECinfo%lofex%nexci_spec = 0
+    DECinfo%lofex%exci_spec_list = 0
     DECinfo%ricc2_minAObatch = .false.
     DECinfo%ricc2_minMObatch = .false.
 

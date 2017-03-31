@@ -63,6 +63,7 @@ module lofex_tools
    public :: lofex_driver_mpi
    public :: generate_NTO_plt_files
    public :: plot_ccs_ntos
+   public :: get_exci_list
 
    private
 
@@ -630,12 +631,6 @@ subroutine project_out_previous_states_full(iexc,nb,no,nv,S,C,R1track)
      !  because we fit the MOs so we do it to be sure the projection is clean)
      call lofex_build_inv_overlap_matrix(no,nv,nprev,incl,b1_prev,Sinv)
 
-     ! Sanity check - all CC vectors should be included in the full space
-     if(.not. all(incl)) then
-        print *, 'incl ', incl
-        call lsquit('project_out_previous_states_full: Not all CC states are included.',-1)
-     end if
-
      ! Project out previous vectors from R1track
      call lofex_project_out_previous_roots(no,nv,nprev,incl,b1_prev,Sinv,R1track)
 
@@ -917,6 +912,12 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
 
    real(realk) :: ordered_exc(lofex_data%nexc), exc
    integer :: i,idx, trackvec(lofex_data%nexc), tmptrack(lofex_data%nexc)
+   logical,pointer :: which_exci(:)
+
+     ! Which excitation energies were calculated
+     ! -----------------------------------------
+     call mem_alloc(which_exci,DECinfo%ccresp%nexcitCCS)
+     call get_exci_list(which_exci)
 
    ! Order excitation energies with smallest first
    ordered_exc = lofex_data%excit
@@ -962,8 +963,10 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
    write(funit,'(6x,a)')   '*******************************************************************************'
    write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
    do i=1,lofex_data%nexc
-      exc = lofex_data%exc_hf(i)
-      write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
+      if(which_exci(i)) then
+         exc = lofex_data%exc_hf(i)
+         write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
+      end if
    end do
    write(funit,'(//6x,a)') '*******************************************************************************'
    if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
@@ -978,19 +981,22 @@ subroutine lofex_final_print(lofex_data,nto_ccs,funit)
       write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
    end if
    do i=1,lofex_data%nexc
-      idx = trackvec(i)
-      if (.not.lofex_data%conv(idx)) then
-         write(funit,'(8x,i7,4X,a)') idx, "WARNING: State not converged!!"
-         cycle
-      end if
-      exc = lofex_data%excit(idx)
-      if (DECinfo%ccresp%spectrum) then 
-         write(funit,'(8x,i7,4X,3g15.7,f15.7)') idx, exc, exc*hartree_to_eV, lofex_data%overlap(idx), lofex_data%osc_str(idx)
-      else
-         write(funit,'(8x,i7,4X,4g15.7)') idx, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(idx)
+      if(which_exci(i)) then
+         idx = trackvec(i)
+         if (.not.lofex_data%conv(idx)) then
+            write(funit,'(8x,i7,4X,a)') idx, "WARNING: State not converged!!"
+            cycle
+         end if
+         exc = lofex_data%excit(idx)
+         if (DECinfo%ccresp%spectrum) then 
+            write(funit,'(8x,i7,4X,3g15.7,f15.7)') idx, exc, exc*hartree_to_eV, lofex_data%overlap(idx), lofex_data%osc_str(idx)
+         else
+            write(funit,'(8x,i7,4X,4g15.7)') idx, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(idx)
+         end if
       end if
    end do
    write(funit,*)
+   call mem_dealloc(which_exci)
 
 end subroutine lofex_final_print
 
@@ -1336,15 +1342,30 @@ subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
   integer :: fu_ao, i, a, k, p, q, nrow, ncol
   logical :: file_exists
   character(40) :: fn_ao
-
+  logical,pointer :: which_exci(:)
 
   ! read previous vectors
   call mem_alloc(eivec,nb,nb)
   call mem_alloc(tempm1,nm,nm)
 
+  do p=1,nprev
+     do i=1,no
+        do a=1,nv
+           b1_prev(a,i,p)=0.0_realk
+        end do
+     end do
+  end do
+  
+  ! Get list of which excitation energies to calculate
+  call mem_alloc(which_exci,DECinfo%ccresp%nexcitCCS)
+  call get_exci_list(which_exci)  
+
   ! loop over roots on disk
   ! =======================
-  do k=1,nprev
+  PrevRoots: do k=1,nprev
+
+     ! Previous root k does not exist, just cycle
+     if(.not. which_exci(k)) cycle PrevRoots
 
      ! open file
      fn_ao = get_cc_excit_vector_filename(k,DECinfo%ccmodel)
@@ -1385,10 +1406,11 @@ subroutine lofex_read_previous_roots_ao_to_mo(nb,nm,no,nv,S,C,nprev,b1_prev)
         end do
      end do
 
-  end do
+  end do PrevRoots
 
   call mem_dealloc(eivec)
   call mem_dealloc(tempm1)
+  call mem_dealloc(which_exci)
 
 end subroutine lofex_read_previous_roots_ao_to_mo
 
@@ -2667,6 +2689,39 @@ subroutine lofex_driver_mpi()
 #endif
 end subroutine lofex_driver_mpi
 
+
+!> Get a logical list of which excitation energies to calculate
+!> Kasper Kristensen
+!> March 2017
+subroutine get_exci_list(which_exci)
+  implicit none
+  logical,intent(inout) :: which_exci(DECinfo%ccresp%nexcitCCS)
+  integer :: i
+
+  ! By default all excitation energies are calculated
+
+  which_exci=.true.
+
+  ! If a specific list of requested excitation energies is requested:
+  if(DECinfo%lofex%nexci_spec>0) then
+     which_exci=.false.
+
+     ! Convert list read from input into logical vector and do sanity check of the input list
+     do i=1,DECinfo%lofex%nexci_spec
+        if(DECinfo%lofex%exci_spec_list(i) .le. DECinfo%ccresp%nexcitCCS) then
+           which_exci(DECinfo%lofex%exci_spec_list(i))=.true.
+        else
+           print *,'Max CCS excitation energy index ',DECinfo%ccresp%nexcitCCS
+           print *, 'Index provided in input ', DECinfo%lofex%exci_spec_list(i)
+           print *, 'Suggestion: Lower index or increase .NEXCITCCS to match index'
+           call lsquit('CornFLEx excitation energy index is out of bounds!',-1)
+        end if
+     end do
+
+  end if
+
+
+end subroutine get_exci_list
 
 end module lofex_tools
 
