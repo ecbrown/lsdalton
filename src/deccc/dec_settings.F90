@@ -1184,6 +1184,8 @@ contains
              call lsquit('The number of requested specific excitation energies is too high.',-1)
           end if
           read(input,*) DECinfo%lofex%exci_spec_list(1:DECinfo%lofex%nexci_spec)
+       case('.CCSD_DIAGNOSTICS')
+          DECinfo%lofex%ccsd_diagnostics=.true.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word

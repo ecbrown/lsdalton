@@ -209,8 +209,9 @@ contains
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
       logical :: read_file, non_linear, local, bg, use_t1fock
 
-      integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs
+      integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs,a,b
       integer(tensor_standard_int) :: type1, type2
+      integer(kind=long) :: idx
 
       ! For timings
       real(realk) :: dtw, ttot
@@ -444,9 +445,11 @@ contains
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
          call tensor_free(btrack1)
          
-         ! Extra diagostics for CCSD:
+         ! Extra diagnostics for CCSD:
          ! | CCSD > = | CIS > + | dS > + | dD >
-         if(DECinfo%ccmodel==MODEL_CCSD) then
+#ifndef VAR_MPI
+         if(DECinfo%ccmodel==MODEL_CCSD .and. DECinfo%lofex%ccsd_diagnostics &
+              & .and. DECinfo%ccresp%LHTR) then
             ! Overlap of singles-singles block of excitation vector
             SS = tensor_ddot(bopt1(1),bopt1(1))
             ! <dS|dS> = norm squared of CCSD singles vector orthogonal to CIS state,
@@ -454,7 +457,20 @@ contains
             dSdS = SS/k**2 - 1.0_realk
 
             ! Overlap of doubles-doubles block of excitation vector
-            DD = 0.5_realk*tensor_ddot(bopt2(1),bopt2(1))
+            ! - remember to have restricted summation due to definition of left vector:
+            DD=0.0_realk
+            idx=0
+            do j=1,no
+               do b=1,nv
+                  do i=j,no
+                     do a=b,nv
+                        idx=idx+1
+                        DD = DD + bopt2(1)%p%p(idx)*bopt2(1)%p%p(idx)
+                     end do
+                  end do
+               end do
+            end do
+            DD = 0.5_realk*DD
             ! <dD|dD> = norm squared of CCSD doubles vector,
             ! provided that <CIS|CIS> = 1
             dDdD = DD/k**2 
@@ -463,6 +479,7 @@ contains
             write(DECinfo%output,'(1X,a,i7,a,F15.5)') 'CCSD state ', lofex_data%iexc,  ' doubles norm orth. to CIS ', dDdD
 
          end if
+#endif
          
 
       else

@@ -208,6 +208,8 @@ module dec_typedef_module
      !> IF nexci_spec /=0: List of excitation energies to calculate 
      !> IF nexci_spec==0: this list is redundant and all excitation energies are calculated
      integer :: exci_spec_list(cornflex_nexci_spec)
+     !> Calculate CCSD diagnostics (only works for non-MPI and left-transformation, for developers only!)
+     logical :: ccsd_diagnostics
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -1879,6 +1881,7 @@ CONTAINS
     DECinfo%lofex%debug = .false.
     DECinfo%lofex%nexci_spec = 0
     DECinfo%lofex%exci_spec_list = 0
+    DECinfo%lofex%ccsd_diagnostics=.false.
     DECinfo%ricc2_minAObatch = .false.
     DECinfo%ricc2_minMObatch = .false.
 

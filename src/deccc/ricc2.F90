@@ -6246,8 +6246,6 @@ end subroutine get_Yinter_and_I_contribution
 !> \brief  General routine for the calculation of RI-CC2 doubles vectors in batches.
 !          See get_Yinter_and_I_contribution routine for a job ID description.
 !
-!          job=8 is used for CISDp NTO generation (I guess)
-!
 !> \author Pablo Baudin
 !> \date   May 2016
 subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, &
@@ -6315,6 +6313,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
 
    case(4,8,9)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
+      ! job=8 is used for CISDp NTO generation
       ! w1[a,I;b,j]
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar1_vo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar2_vo(1,1,bsta),nx,Bvo,nx,1.0_realk,w1,nv*bd)
