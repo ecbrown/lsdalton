@@ -905,98 +905,98 @@ end function
 !> \author: Pablo Baudin
 !> \date: Feb. 2016
 subroutine lofex_final_print(lofex_data,nto_ccs,funit)
-   implicit none
-   type(lofex_item), intent(in) :: lofex_data
-   logical, intent(in) :: nto_ccs
-   integer, intent(in) :: funit
+  implicit none
+  type(lofex_item), intent(in) :: lofex_data
+  logical, intent(in) :: nto_ccs
+  integer, intent(in) :: funit
 
-   real(realk) :: ordered_exc(lofex_data%nexc), exc
-   integer :: i,idx, trackvec(lofex_data%nexc), tmptrack(lofex_data%nexc)
-   logical,pointer :: which_exci(:)
+  real(realk) :: ordered_exc(lofex_data%nexc), exc
+  integer :: i,idx, trackvec(lofex_data%nexc), tmptrack(lofex_data%nexc)
+  logical,pointer :: which_exci(:)
 
-     ! Which excitation energies were calculated
-     ! -----------------------------------------
-     call mem_alloc(which_exci,DECinfo%ccresp%nexcitCCS)
-     call get_exci_list(which_exci)
+  ! Which excitation energies were calculated
+  ! -----------------------------------------
+  call mem_alloc(which_exci,DECinfo%ccresp%nexcitCCS)
+  call get_exci_list(which_exci)
 
-   ! Order excitation energies with smallest first
-   ordered_exc = lofex_data%excit
-   call real_inv_sort_with_tracking(ordered_exc,tmptrack,lofex_data%nexc)
-   do i=1,lofex_data%nexc
-      trackvec(i) = tmptrack(lofex_data%nexc-i+1)
-   end do
+  ! Order excitation energies with smallest first
+  ordered_exc = lofex_data%excit
+  call real_inv_sort_with_tracking(ordered_exc,tmptrack,lofex_data%nexc)
+  do i=1,lofex_data%nexc
+     trackvec(i) = tmptrack(lofex_data%nexc-i+1)
+  end do
 
-   ! print to LSDALTON.OUT
-   write(funit,*)
-   write(funit,*)
-   write(funit,*)
-   if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
-      write(funit,*) "                 _____            _   _ ______ _      _____       "
-      write(funit,*) "                /  __ \          | \ | ||  ___| |    |  ___|      "
-      write(funit,*) "                | /  \/ ___  _ __|  \| || |_  | |    | |____  __  "
-      write(funit,*) "                | |    / _ \| '__| . ` ||  _| | |    |  __\ \/ /  "
-      write(funit,*) "                | \__/\ (_) | |  | |\  || |   | |____| |___>  <   "
-      write(funit,*) "                 \____/\___/|_|  \_| \_/\_|   \_____/\____/_/\_\  "
-      write(funit,*) "                                                                  "
-   else 
-      write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
-      write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
-      write(funit,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
-      write(funit,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
-      write(funit,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
-      write(funit,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
-      write(funit,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
-      write(funit,*)"                 \________|\______/ \__|      \________|\__/  \__|"
-   end if
-   write(funit,*)
-   write(funit,*)
-   write(funit,*)
-   write(funit,'(6x,a)')   '*******************************************************************************'
+  ! print to LSDALTON.OUT
+  write(funit,*)
+  write(funit,*)
+  write(funit,*)
+  if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+     write(funit,*) "                 _____            _   _ ______ _      _____       "
+     write(funit,*) "                /  __ \          | \ | ||  ___| |    |  ___|      "
+     write(funit,*) "                | /  \/ ___  _ __|  \| || |_  | |    | |____  __  "
+     write(funit,*) "                | |    / _ \| '__| . ` ||  _| | |    |  __\ \/ /  "
+     write(funit,*) "                | \__/\ (_) | |  | |\  || |   | |____| |___>  <   "
+     write(funit,*) "                 \____/\___/|_|  \_| \_/\_|   \_____/\____/_/\_\  "
+     write(funit,*) "                                                                  "
+  else 
+     write(funit,*)"                 $$\                $$$$$$$$\ $$$$$$$$\           "
+     write(funit,*)"                 $$ |               $$  _____|$$  _____|          "
+     write(funit,*)"                 $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ "
+     write(funit,*)"                 $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |"
+     write(funit,*)"                 $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / "
+     write(funit,*)"                 $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  "
+     write(funit,*)"                 $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ "
+     write(funit,*)"                 \________|\______/ \__|      \________|\__/  \__|"
+  end if
+  write(funit,*)
+  write(funit,*)
+  write(funit,*)
+  write(funit,'(6x,a)')   '*******************************************************************************'
 
-   if (DECinfo%lofex%nto_cc2) then
-      write(funit,'(6x,a)')   '*                    RICC2 full excitation energies                           *'
-   elseif (nto_ccs) then
-      write(funit,'(6x,a)')   '*                           CCS excitation energies                           *'
-   else
-      write(funit,'(6x,a)')   '*                           TDHF excitation energies                          *'
-   end if
-   write(funit,'(6x,a)')   '*******************************************************************************'
-   write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
-   do i=1,lofex_data%nexc
-      if(which_exci(i)) then
-         exc = lofex_data%exc_hf(i)
-         write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
-      end if
-   end do
-   write(funit,'(//6x,a)') '*******************************************************************************'
-   if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
-      write(funit,'(6x,a,22x,2a,19x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'CorNFLEx excitation energies','*'
-   else
-      write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx   excitation energies','*'
-   end if
-   write(funit,'(6x,a)') '*******************************************************************************'
-   if (DECinfo%ccresp%spectrum) then 
-      write(funit,'(/,6x,a)') '      Exci.    Hartree           eV       Overlap w. guess   Osc. Strength   '
-   else
-      write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
-   end if
-   do i=1,lofex_data%nexc
-      if(which_exci(i)) then
-         idx = trackvec(i)
-         if (.not.lofex_data%conv(idx)) then
-            write(funit,'(8x,i7,4X,a)') idx, "WARNING: State not converged!!"
-            cycle
-         end if
-         exc = lofex_data%excit(idx)
-         if (DECinfo%ccresp%spectrum) then 
-            write(funit,'(8x,i7,4X,3g15.7,f15.7)') idx, exc, exc*hartree_to_eV, lofex_data%overlap(idx), lofex_data%osc_str(idx)
-         else
-            write(funit,'(8x,i7,4X,4g15.7)') idx, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(idx)
-         end if
-      end if
-   end do
-   write(funit,*)
-   call mem_dealloc(which_exci)
+  if (DECinfo%lofex%nto_cc2) then
+     write(funit,'(6x,a)')   '*                    RICC2 full excitation energies                           *'
+  elseif (nto_ccs) then
+     write(funit,'(6x,a)')   '*                           CCS excitation energies                           *'
+  else
+     write(funit,'(6x,a)')   '*                           TDHF excitation energies                          *'
+  end if
+  write(funit,'(6x,a)')   '*******************************************************************************'
+  write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1'
+  do i=1,lofex_data%nexc
+     if(which_exci(i)) then
+        exc = lofex_data%exc_hf(i)
+        write(funit,'(8x,i7,4X,3g15.7)') i, exc, exc*hartree_to_eV, exc*hartree_to_cm1
+     end if
+  end do
+  write(funit,'(//6x,a)') '*******************************************************************************'
+  if (DECinfo%lofex%nto_CISDp .or. DECinfo%lofex%nto_cc2) then
+     write(funit,'(6x,a,22x,2a,19x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'CorNFLEx excitation energies','*'
+  else
+     write(funit,'(6x,a,22x,2a,20x,a)') '*',DECinfo%cc_models(DECinfo%ccmodel),'LoFEx   excitation energies','*'
+  end if
+  write(funit,'(6x,a)') '*******************************************************************************'
+  if (DECinfo%ccresp%spectrum) then 
+     write(funit,'(/,6x,a)') '      Exci.    Hartree           eV       Overlap w. guess   Osc. Strength   '
+  else
+     write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1       Overlap w. guess   '
+  end if
+  do i=1,lofex_data%nexc
+     idx = trackvec(i)
+     if(which_exci(idx)) then
+        if (.not.lofex_data%conv(idx)) then
+           write(funit,'(8x,i7,4X,a)') idx, "WARNING: State not converged!!"
+           cycle
+        end if
+        exc = lofex_data%excit(idx)
+        if (DECinfo%ccresp%spectrum) then 
+           write(funit,'(8x,i7,4X,3g15.7,f15.7)') idx, exc, exc*hartree_to_eV, lofex_data%overlap(idx), lofex_data%osc_str(idx)
+        else
+           write(funit,'(8x,i7,4X,4g15.7)') idx, exc, exc*hartree_to_eV, exc*hartree_to_cm1, lofex_data%overlap(idx)
+        end if
+     end if
+  end do
+  write(funit,*)
+  call mem_dealloc(which_exci)
 
 end subroutine lofex_final_print
 
