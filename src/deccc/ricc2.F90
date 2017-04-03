@@ -1614,19 +1614,16 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
       
       ! Calculate norm of first and second order excitation vectors for diagnostic
       ! --------------------------------------------------------------------------
-      ! get R_2^(1)
-      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=t2_1, &
+      ! get R_2^(1) in t2_1 (scaled in the diagonal)
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=t2_1,w2=w1, &
          & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
       ! diag2_1 += < R_2^(1) | R_2^(1) >
       diag2_1 = diag2_1 + 0.5_realk*ddot(bd*no*nv*no,t2_1,1,t2_1,1)
-      ! diag2_2 += 2 < R_2^(1) | R_2^(2) >
-      diag2_2 = diag2_2 + ddot(bd*no*nv*no,t2_1,1,X2,1)
-      ! diag2_2 += < R_2^(2) | R_2^(2) >
-      diag2_2 = diag2_2 + 0.5_realk*ddot(bd*no*nv*no,X2,1,X2,1)
 
       bsta = bsta + bd ! starting index for next iteration
     
    end do BatchA2
+   diag2_2 = 0.0_realk
 
    call time_start_phase(PHASE_WORK,dt=dtw)
    write(output,'(x,a,f10.2,a)') "CPSD3: main loop 2     : ",dtw/60.0_realk," min."
