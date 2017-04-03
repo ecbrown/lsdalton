@@ -6244,7 +6244,10 @@ end subroutine get_Yinter_and_I_contribution
 
 
 !> \brief  General routine for the calculation of RI-CC2 doubles vectors in batches.
-!          See get_Yinter_and_I_contribution routine for a job ID description.
+!          See get_Yinter_and_I_contribution routine for a job ID description, except for job=8,
+!          which is for the CIS(D')-NTOs. For job=8, the diagonal elements are scaled by a
+!          a factor 1/sqrt(2)! 
+!                                                                     
 !
 !> \author Pablo Baudin
 !> \date   May 2016
@@ -6288,7 +6291,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    !> local variables
    !  ---------------
    real(realk), pointer :: w3(:)
-   real(realk) :: exc, ec1, ec2, div, extra
+   real(realk) :: exc, ec1, ec2, div, extra,sc
    integer :: i,j,a,b,ii,jj,kk, p
    integer :: nbat, ibat, pos1, pos2
    integer :: funit
@@ -6296,6 +6299,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
 
    exc = 0.0_realk
    if (present(excit)) exc = excit
+   sc = sqrt(2.0_realk)
 
    ! Get CCS model by putting zeros in the doubles
    if (DECinfo%ccresp%CCS_HACK) then
@@ -6383,7 +6387,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    !
    ! w2[a,I,b,j] <= (2 w1[a,I,b,j] - w1[a,j,b,I])/(eo[I] - ev[a] + eo[j] - ev[b] + (exc))
    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,pos2,extra) &
-   !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1) &
+   !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1,sc) &
    !$OMP REDUCTION(+:ec1,ec2)
    extra = 0.0_realk
    !$OMP DO COLLAPSE(3)
@@ -6421,6 +6425,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
                ! Main doubles vector
                ! -------------------
                if(job==8) then
+                  if(a==b .and. pos1==j) div = sc*div
                   w1(kk) = w1(kk)/div
                else
                   if (do_twocme) then
@@ -6456,7 +6461,9 @@ end subroutine get_batched_doubles_vectors
 
 !> \brief  General routine for the calculation of RI-CC2 doubles vectors in batches.
 !          See get_Yinter_and_I_contribution routine for a job ID description.
-!          adaptation of get_batched_doubles_vectors for batching over virtual index
+!          Exception: job=8, which is for the CIS(D')-NTOs. Here the diagonal elements are scaled by
+!          a factor 1/sqrt(2)!       
+!          Adaptation of get_batched_doubles_vectors for batching over virtual index
 !
 !> \author Pablo Baudin
 !> \date   May 2016
@@ -6500,7 +6507,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
    !> local variables
    !  ---------------
    real(realk), pointer :: w3(:)
-   real(realk) :: exc, ec1, ec2, div, extra
+   real(realk) :: exc, ec1, ec2, div, extra,sc
    integer :: i,j,a,b,ii,jj,kk, p
    integer :: nbat, ibat, pos1, pos2
    integer :: funit
@@ -6510,7 +6517,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
    ec2 = 0.0_realk
    exc = 0.0_realk
    if (present(excit)) exc = excit
-
+   sc = sqrt(2.0_realk)
 
    ! Calculate batch of 2 electron integrals depending on job ID
    ! -----------------------------------------------------------
@@ -6580,7 +6587,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
    ! ---------------------------------------------------------------------
    !
    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,pos2,extra) &
-   !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1) &
+   !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1,sc) &
    !$OMP REDUCTION(+:ec1,ec2)
    extra = 0.0_realk
    !$OMP DO COLLAPSE(3)
@@ -6618,6 +6625,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
                ! Main doubles vector
                ! -------------------
                if(job==8) then
+                  if(pos1==b .and. i==j) div = sc*div
                   w1(kk) = w1(kk)/div
                else
                   if (do_twocme) then
