@@ -1615,7 +1615,7 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
       ! Calculate norm of first and second order excitation vectors for diagnostic
       ! --------------------------------------------------------------------------
       ! get R_2^(1) in t2_1 (scaled in the diagonal)
-      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=t2_1,w2=w1, &
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=w1,w2=t2_1, &
          & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
       ! diag2_1 += < R_2^(1) | R_2^(1) >
       diag2_1 = diag2_1 + 0.5_realk*ddot(bd*no*nv*no,t2_1,1,t2_1,1)
@@ -3651,7 +3651,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
         ! get right excitation doubles amplitudes
         ! --------------------------------------
-        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=r2,w2=w1, &
+        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=w1,w2=r2, &
              & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
         r1tmp => r1(iexc)%p%p
@@ -4202,27 +4202,27 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
   bsta = 1  ! starting index in full space
   job=8 ! Calculate excitation vector and store in w1
 
-  w1size = nv*bdim*no*nv
-  call mem_alloc(w1,w1size)
-  nullify(w2)  ! dummy input
+  w2size = nv*bdim*no*nv
+  call mem_alloc(w2,w2size)
+  nullify(w1)  ! dummy input
 
 
   i_batch: do ibat=1,nbat  ! Batch over occupied index
 
      if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
 
-     ! Calculate doubles excitation vector R(a,ibat,b,j) (=w1) where ibat is batched
+     ! Calculate doubles excitation vector R(a,ibat,b,j) (=w2) where ibat is batched
      call get_batched_doubles_vectors(nx,nb,no,nvRED,bd,bsta,eoccCAN,evirCCSr,job,w1,w2, &
           & excit=omega,Bvo=CrCf,Bbar1_vo=LrCf,Bbar2_vo=CrLf,twocme=.false.)
 
      ! Update: denso(j,k) += 0.5_realk * sum_{a,b,ibat} R(a,ibat,b,j) R(a,ibat,b,k)
-     call dgemm('t','n',no,no,nvRED*nvRED*bd,0.5_realk,w1,nvRED*nvRED*bd,w1,nvRED*nvRED*bd,&
+     call dgemm('t','n',no,no,nvRED*nvRED*bd,0.5_realk,w2,nvRED*nvRED*bd,w2,nvRED*nvRED*bd,&
           & 1.0_realk,denso,no)
 
      bsta = bsta + bd ! starting batch index for next step
 
   end do i_batch
-  call mem_dealloc(w1)
+  call mem_dealloc(w2)
   call mem_dealloc(CrCf)
   call mem_dealloc(LrCf)
   call mem_dealloc(CrLf)
@@ -4258,15 +4258,15 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
 
      if (abat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
 
-     ! Calculate doubles excitation vector R(i,abat,b,j) (=w1) where ibat is batched
+     ! Calculate doubles excitation vector R(i,abat,b,j) (=w2) where ibat is batched
      call get_batched_vir_doubles_vectors(nx,nb,noRED,nv,bd,bsta,eoccCCSr,evirCAN,job,w1,w2, &
           & excit=omega,Bvo=CfCr,Bbar1_vo=LfCr,Bbar2_vo=CfLr,twocme=.false.)
 
-     ! Reorder: R(i,abat,b,j) --> R(i,abat,j,b)   (w1 --> w2)
-     call array_reorder_3d(1.0_realk,w1,noRED*bd,nv,noRED,[1,3,2],0.0_realk,w2)
+     ! Reorder: R(i,abat,b,j) --> R(i,abat,j,b)   (w2 --> w1)
+     call array_reorder_3d(1.0_realk,w2,noRED*bd,nv,noRED,[1,3,2],0.0_realk,w1)
 
      ! Update: densv(b,c) += 0.5_realk * sum_{i,abat,j} R(i,abat,j,b) R(i,abat,j,c)
-     call dgemm('t','n',nv,nv,noRED*noRED*bd,0.5_realk,w2,noRED*noRED*bd,w2,noRED*noRED*bd,&
+     call dgemm('t','n',nv,nv,noRED*noRED*bd,0.5_realk,w1,noRED*noRED*bd,w1,noRED*noRED*bd,&
           & 1.0_realk,densv,nv)
 
      bsta = bsta + bd ! starting batch index for next step
@@ -6257,9 +6257,9 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
    real(realk), intent(in) :: eocc(no), evir(nv)
    !> Job ID, which type of doubles to compute
    integer, intent(in) :: job
-   !> working array for integrals  (or doubles amplitudes for job=8)
+   !> working array for integrals  (not used for job=8
    real(realk), intent(inout) :: w1(:) 
-   !> working array, return doubles amplitudes  (not used for job=8)
+   !> working array, return doubles amplitudes 
    real(realk), intent(inout) :: w2(:)
 
    !> correlation energy
@@ -6310,7 +6310,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
       ! w1[a,I;b,j] <= Bvo[Q;a,I]^T Bvo[Q;b,j]
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bvo,nx,0.0_realk,w1,nv*bd)
 
-   case(4,8,9)
+   case(4,9)
       ! Calculate B1-transformed integrals for B2 vector (right-transfo)
       ! job=8 is used for CISDp NTO generation
       ! w1[a,I;b,j]
@@ -6318,6 +6318,15 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar2_vo(1,1,bsta),nx,Bvo,nx,1.0_realk,w1,nv*bd)
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bbar1_vo,nx,1.0_realk,w1,nv*bd)
       call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bbar2_vo,nx,1.0_realk,w1,nv*bd)
+
+   case(8)
+      ! Calculate B1-transformed integrals for B2 vector (right-transfo)
+      ! job=8 is used for CISDp NTO generation
+      ! w2[a,I;b,j]
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar1_vo(1,1,bsta),nx,Bvo,nx,0.0_realk,w2,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bbar2_vo(1,1,bsta),nx,Bvo,nx,1.0_realk,w2,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bbar1_vo,nx,1.0_realk,w2,nv*bd)
+      call dgemm('t','n',nv*bd,nv*no,nx,1.0_realk,Bvo(1,1,bsta),nx,Bbar2_vo,nx,1.0_realk,w2,nv*bd)
 
    case(5)
       ! Calculate B1-transformed integrals for B2 vector (left-transfo)
@@ -6421,7 +6430,7 @@ subroutine get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,w2, 
                ! -------------------
                if(job==8) then
                   if(a==b .and. pos1==j) div = sc*div
-                  w1(kk) = w1(kk)/div
+                  w2(kk) = w2(kk)/div
                else
                   if (do_twocme) then
                      w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
@@ -6621,7 +6630,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
                ! -------------------
                if(job==8) then
                   if(pos1==b .and. i==j) div = sc*div
-                  w1(kk) = w1(kk)/div
+                  w2(kk) = w1(kk)/div
                else
                   if (do_twocme) then
                      w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
