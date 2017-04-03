@@ -3593,9 +3593,16 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
          if(use_doubles) call tensor_add(omega2(iter_idx),-1.0E0_realk,RHS(RHSdoubles_idx))
 
          if (ccmodel==MODEL_CPSD2) then
-            ! project out CCS vector from residual to avoid numerical instabilities
-            proj = -tensor_ddot(omega1(iter_idx),p6)
-            call tensor_add(omega1(iter_idx),proj,p6)
+            ! project out CCS vector from trial vector to avoid numerical instabilities
+            do ii=1,100
+               proj = -tensor_ddot(omega1(iter_idx),p6)
+               call tensor_add(omega1(iter_idx),proj,p6)
+               if (proj < DECinfo%ccConvergenceThreshold) exit
+            end do
+            if (proj >= DECinfo%ccConvergenceThreshold) then
+               write(DECinfo%output,*) "WARNING: CPSD2 second-order singles excitation vectors!"
+               write(DECinfo%output,*) "WARNING: Projection not optimal =", proj
+            end if
          end if
 
          if(DECinfo%PL>1) call time_start_phase( PHASE_work, at = time_work, ttot = time_residual, &
@@ -3775,12 +3782,6 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
                   call tensor_add(t1(next),1.0E0_realk,omega1_prec, force_sync=.true.)
                   call tensor_free(omega1_prec)
 
-                  if (ccmodel==MODEL_CPSD2) then
-                     ! project out CCS vector from trial vector to avoid numerical instabilities
-                     proj = -tensor_ddot(t1(next),p6)
-                     call tensor_add(t1(next),proj,p6)
-                  end if
-
                end if
                if(use_doubles) then
 
@@ -3822,6 +3823,18 @@ subroutine ccsolver(ccmodel,Co_i,Cv_i,fock, &
             call tensor_free(t2_opt); call tensor_free(omega2_opt)
          end if
          if(use_singles) then
+            if (ccmodel==MODEL_CPSD2) then
+               ! project out CCS vector from trial vector to avoid numerical instabilities
+               do ii=1,100
+                  proj = -tensor_ddot(t1(next),p6)
+                  call tensor_add(t1(next),proj,p6)
+                  if (proj < DECinfo%ccConvergenceThreshold) exit
+               end do
+               if (proj >= DECinfo%ccConvergenceThreshold) then
+                  write(DECinfo%output,*) "WARNING: CPSD2 second-order singles excitation vectors!"
+                  write(DECinfo%output,*) "WARNING: Projection not optimal =", proj
+               end if
+            end if
             call tensor_free(t1_opt); call tensor_free(omega1_opt)
          end if
 

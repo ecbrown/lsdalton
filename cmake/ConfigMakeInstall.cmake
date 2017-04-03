@@ -12,7 +12,6 @@ if(NOT ENABLE_CHEMSHELL)
     if (ENABLE_LSLIB)
         set(Executables ${Executables} lslib_tester.x)
     endif()
-
     foreach(_executable ${Executables})
         install(
             TARGETS ${_executable}

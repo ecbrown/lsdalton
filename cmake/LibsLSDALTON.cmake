@@ -274,7 +274,6 @@ add_library(
 add_dependencies(wannierlib lsintlib)
 add_dependencies(wannierlib linearslib)
 
-
 add_library(
     ddynamlib
     ${DDYNAM_SOURCES}
