@@ -3638,20 +3638,20 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
      ! ===========================
      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,no,6)
      call mem_alloc(r2,w2size,"ricc2 normal r2")
-     call mem_alloc(w1,w1size,"ricc2 normal w1")
+     nullify(w1) ! dummy input
 
      ! get density matrices (virtual part => batch over occupied orbs)
      ! ---------------------------------------------------------------
      nbat=(no-1)/bdim + 1 ! number of batches
      bd = bdim ! batch dimension
      bsta = 1  ! starting index in full space
-     BatchI2: do ibat=1,nbat
+     BatchI: do ibat=1,nbat
 
         if (ibat==nbat) bd = no - bdim*(nbat-1) ! dimension of last batch
 
         ! get right excitation doubles amplitudes
         ! --------------------------------------
-        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+        call get_batched_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=r2,w2=w1, &
              & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
         r1tmp => r1(iexc)%p%p
@@ -3695,14 +3695,12 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
         !$OMP END PARALLEL
         call mem_TurnOffThread_Memory()
 
-
         bsta = bsta + bd ! starting index for next iteration
 
-     end do BatchI2
+     end do BatchI
 
 
      call mem_dealloc(r2)
-     call mem_dealloc(w1)
      call get_ricc2_doubles_batch_dim(nx,no,nv,nb,w1size,w2size,bdim,nv,7)
      call mem_alloc(r2,w2size,"ricc2 normal r2")
      call mem_alloc(w1,w1size,"ricc2 normal w1")
@@ -3717,7 +3715,7 @@ subroutine ricc2_nto(nb,no,nv,nexc,t1,r1,exc,fock_f,Co_f,Cv_f,lsit)
 
         ! get right excitation doubles amplitudes
         ! ---------------------------------------
-        call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=r2, &
+        call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=w1,w2=r2, &
              & excit=exc(iexc),Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
 
         call mem_TurnONThread_Memory()
@@ -4204,7 +4202,7 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
   bsta = 1  ! starting index in full space
   job=8 ! Calculate excitation vector and store in w1
 
-  call get_ricc2_mem(nx,no,nv,nb,bdim,w1size,w2size,mem,6)
+  w1size = nv*bdim*no*nv
   call mem_alloc(w1,w1size)
   nullify(w2)  ! dummy input
 
@@ -6475,9 +6473,9 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
    real(realk), intent(in) :: eocc(no), evir(nv)
    !> Job ID, which type of doubles to compute
    integer, intent(in) :: job
-   !> working array for integrals    (or doubles amplitudes for job=8)  
+   !> working array for integrals  
    real(realk), intent(inout) :: w1(:) 
-   !> working array, return doubles amplitudes    (not used for job=8)
+   !> working array, return doubles amplitudes 
    real(realk), intent(inout) :: w2(:)
 
    !> correlation energy
