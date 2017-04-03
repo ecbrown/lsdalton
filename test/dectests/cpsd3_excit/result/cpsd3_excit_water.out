@@ -114,11 +114,11 @@
      Static linking           | OFF
      Last Git revision        | 519f240046caed3224b4c6cae342fb6149fa623b
      Git branch               | pablo/cpt
-     Configuration time       | 2017-04-03 11:54:49.954707
+     Configuration time       | 2017-04-03 16:02:00.342281
   
 
          Start simulation
-     Date and time (Linux)  : Mon Apr  3 14:01:19 2017
+     Date and time (Linux)  : Mon Apr  3 16:02:36 2017
      Host name              : pablo-AU                                
                       
     ---------------------------------------------------
@@ -322,8 +322,8 @@
       6    -75.9845231992   -0.00000011701   -1.00      0.00000    0.00    0.0000000    1.099E-04 ###
       7    -75.9845231996   -0.00000000046   -1.00      0.00000    0.00    0.0000000    1.980E-05 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.37 seconds
-    >>> wall Time used in SCF iterations is   0.37 seconds
+    >>>  CPU Time used in SCF iterations is   0.40 seconds
+    >>> wall Time used in SCF iterations is   0.40 seconds
 
     Total no. of matmuls in SCF optimization:         59
 
@@ -467,7 +467,7 @@ Singles amplitudes norm  =  0.1880411E-01
 Total amplitudes norm    =  0.1880411E-01
 Corr. energy             =      0.0000000000
 CCSOL: Total cpu time    =  0.388     s
-CCSOL: Total wall time   =  0.388     s
+CCSOL: Total wall time   =  0.389     s
 Number of CC iterations  =    9
  CCSOLVER - tot time (min.)            0.00648
 
@@ -547,7 +547,7 @@ Singles          =    T
  ###      8         0.145626128E-06
  ###      9         0.276203435E-08
  ###     10         0.460246542E-09
- CCSOL: MAIN LOOP      : 0.334    s
+ CCSOL: MAIN LOOP      :  2.03    s
 
 
 -------------------------------
@@ -557,10 +557,10 @@ Singles          =    T
 Yeeehaw! left-transformations converged!
 Singles multiplier norm  =  0.5745857E-01
 Total multiplier norm    =  0.5745857E-01
-CCSOL: Total cpu time    =  0.336     s
-CCSOL: Total wall time   =  0.335     s
+CCSOL: Total cpu time    =  0.332     s
+CCSOL: Total wall time   =   2.04     s
 Number of CC iterations  =   10
- CCSOLVER - tot time (min.)            0.00558
+ CCSOLVER - tot time (min.)            0.03393
 
  CPSD2: total wall time :       0.00 min.
 
@@ -601,7 +601,7 @@ Singles          =    T
  ###     14         0.251170293E-08
  ###     15         0.155729085E-08
  ###     16         0.427324397E-09
- CCSOL: MAIN LOOP      : 0.683    s
+ CCSOL: MAIN LOOP      : 0.679    s
 
 
 -------------------------------
@@ -611,10 +611,10 @@ Singles          =    T
 Yeeehaw! left-transformations converged!
 Singles multiplier norm  =  0.6537599E-01
 Total multiplier norm    =  0.6537599E-01
-CCSOL: Total cpu time    =  0.684     s
-CCSOL: Total wall time   =  0.684     s
+CCSOL: Total cpu time    =  0.680     s
+CCSOL: Total wall time   =  0.680     s
 Number of CC iterations  =   16
- CCSOLVER - tot time (min.)            0.01140
+ CCSOLVER - tot time (min.)            0.01133
  
 
  CPSD3: initialization   :       0.00 min.
@@ -642,7 +642,8 @@ Number of CC iterations  =   16
  CPSD3:
  CPSD3: Diagnostics, (the smaller the better):
  CPSD3:    < R_1^(2)   | R_1^(2)   >  =       0.0033015
- CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0192287
+ CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0311866
+ CPSD3:    < R_2^(1,2) | R_2^(1,2) >  =       0.0341602
 
  CPSD3: initialization   :       0.00 min.
  CPSD3: integrals + fock :       0.00 min.
@@ -669,7 +670,8 @@ Number of CC iterations  =   16
  CPSD3:
  CPSD3: Diagnostics, (the smaller the better):
  CPSD3:    < R_1^(2)   | R_1^(2)   >  =       0.0042740
- CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0163684
+ CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0284559
+ CPSD3:    < R_2^(1,2) | R_2^(1,2) >  =       0.0302577
 
 
       ************************************************************
@@ -711,13 +713,13 @@ Number of CC iterations  =   16
 
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :         2.77600     s
-    Total Wall time used in CC           :         2.77700     s
+    Total CPU  time used in CC           :         2.80400     s
+    Total Wall time used in CC           :         4.50600     s
     ------------------------------------------------------
 
 
     Hostname       : pablo-AU                                          
-    Job finished   : Date: 03/04/2017   Time: 14:01:22
+    Job finished   : Date: 03/04/2017   Time: 16:02:41
 
 
 
@@ -761,9 +763,9 @@ Number of CC iterations  =   16
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   3.39 seconds
-    >>> wall Time used in LSDALTON is   3.39 seconds
+    >>>  CPU Time used in LSDALTON is   3.44 seconds
+    >>> wall Time used in LSDALTON is   5.15 seconds
 
     End simulation
-     Date and time (Linux)  : Mon Apr  3 14:01:22 2017
+     Date and time (Linux)  : Mon Apr  3 16:02:41 2017
      Host name              : pablo-AU                                

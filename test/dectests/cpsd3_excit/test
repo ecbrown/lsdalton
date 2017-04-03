@@ -20,7 +20,7 @@ f.add(string = 'CPSD3:    Second order correction',abs_tolerance = 1.0e-5)
 f.add(string = 'CPSD3:    Third order correction',abs_tolerance = 1.0e-5)
 
 f.add(from_string = 'CPSD3: Diagnostics',
-      num_lines   = 3,
+      num_lines   = 4,
       rel_tolerance = 1.0e-4)
 
 
