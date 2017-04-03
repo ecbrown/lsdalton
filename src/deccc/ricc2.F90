@@ -1334,10 +1334,10 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
    real(realk), pointer :: w1(:), w2(:), w3(:), t2_1(:), BvvA(:), BvvD(:)
    real(realk), pointer :: b1tmp(:,:), t1tmp(:,:),  X2(:)
    real(realk), pointer :: bfov(:,:), bfoo(:,:), bfvv(:,:)
-   real(realk) :: mp3_ener, div
+   real(realk) :: mp3_ener, div, x1, fac
 
    integer(kind=long) :: w1size, w2size, w3size, t2size
-   integer :: ii, aa, posa, a, i, b, j, nx_full, nx, output
+   integer :: ii, aa, bb, posa, a, i, b, j, nx_full, nx, output
    integer :: bV_dim, bO_dim, bd, bsta, ibat, nbat
    integer(tensor_standard_int) :: type1
    logical :: bg, local
@@ -1585,11 +1585,15 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
       call dgemm('t','n',bd*no,nv*no,nx,1.0_realk,w3(posa),nx,Bbar2_vo,nx,1.0_realk,w2,bd*no)
 
 
+      ! get R_2^(1) in t2_1 for doubles diagnostic
+      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=4,w1=w1,w2=t2_1, &
+         & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
+
       ! get excitation energy contribution
       ! ----------------------------------
-      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,aa,posa,div) &
-      !$OMP SHARED(no,nv,bd,bsta,eocc,evir,X2,w2,t1tmp,b1tmp,excit) &
-      !$OMP REDUCTION(+:cpsd3_exc)
+      !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,aa,bb,posa,div,x1,fac) &
+      !$OMP SHARED(no,nv,bd,bsta,eocc,evir,X2,w2,t1tmp,b1tmp,excit,t2_1) &
+      !$OMP REDUCTION(+:cpsd3_exc,diag2_2,diag2_1)
       !$OMP DO COLLAPSE(3)
       do j=1,no
          do b=1,nv
@@ -1598,9 +1602,20 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
                   posa = a + bsta - 1
                   div = eocc(i) - evir(posa) + eocc(j) - evir(b) + excit
                   aa = a + (i-1)*bd + (b-1)*bd*no + (j-1)*bd*no*nv
+                  bb = b + (j-1)*nv + (a-1)*nv*no + (i-1)*nv*no*bd
                   ii = i + (a-1)*no + (b-1)*no*bd + (j-1)*no*bd*nv
 
                   cpsd3_exc = cpsd3_exc + X2(aa)*w2(ii)/div
+
+                  ! get true (symmetrized) second order vector
+                  ! only valid when we are not batching over the virtual index
+                  x1 = (X2(aa) + X2(bb))/div
+
+                  fac = 0.5_realk
+                  if ((posa==b).and.(i==j)) fac=0.25_realk
+
+                  diag2_1 = diag2_1 + fac*t2_1(aa)*t2_1(aa)
+                  diag2_2 = diag2_2 + fac*x1*x1 + 2.0_realk*fac*x1*t2_1(aa)
 
                   div = 2.0_realk*b1tmp(i,posa)*t1tmp(j,b) - b1tmp(j,posa)*t1tmp(i,b)
                   cpsd3_exc = cpsd3_exc + w2(ii)*div
@@ -1611,19 +1626,12 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
       !$OMP END DO
       !$OMP END PARALLEL
 
-      
-      ! Calculate norm of first and second order excitation vectors for diagnostic
-      ! --------------------------------------------------------------------------
-      ! get R_2^(1) in t2_1 (scaled in the diagonal)
-      call get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job=8,w1=w1,w2=t2_1, &
-         & excit=excit,Bvo=Bvo,Bbar1_vo=Bbar1_vo,Bbar2_vo=Bbar2_vo,twocme=.false.)
-      ! diag2_1 += < R_2^(1) | R_2^(1) >
-      diag2_1 = diag2_1 + 0.5_realk*ddot(bd*no*nv*no,t2_1,1,t2_1,1)
-
       bsta = bsta + bd ! starting index for next iteration
     
    end do BatchA2
-   diag2_2 = 0.0_realk
+
+   ! second order diagnostic is wrong when batching
+   if (nbat>1) diag2_2 = 0.0_realk
 
    call time_start_phase(PHASE_WORK,dt=dtw)
    write(output,'(x,a,f10.2,a)') "CPSD3: main loop 2     : ",dtw/60.0_realk," min."
@@ -4258,15 +4266,15 @@ subroutine riCISDp_nto_onestate(nb,no,nv,ix,r1can,exc,fock,CoCAN,CvCAN,lsit,conf
 
      if (abat==nbat) bd = nv - bdim*(nbat-1) ! dimension of last batch
 
-     ! Calculate doubles excitation vector R(i,abat,b,j) (=w2) where ibat is batched
+     ! Calculate doubles excitation vector R(abat,i,b,j) (=w2) where ibat is batched
      call get_batched_vir_doubles_vectors(nx,nb,noRED,nv,bd,bsta,eoccCCSr,evirCAN,job,w1,w2, &
           & excit=omega,Bvo=CfCr,Bbar1_vo=LfCr,Bbar2_vo=CfLr,twocme=.false.)
 
-     ! Reorder: R(i,abat,b,j) --> R(i,abat,j,b)   (w2 --> w1)
-     call array_reorder_3d(1.0_realk,w2,noRED*bd,nv,noRED,[1,3,2],0.0_realk,w1)
+     ! Reorder: R(abat,i,b,j) --> R(abat,i,j,b)   (w2 --> w1)
+     call array_reorder_3d(1.0_realk,w2,bd*noRED,nv,noRED,[1,3,2],0.0_realk,w1)
 
-     ! Update: densv(b,c) += 0.5_realk * sum_{i,abat,j} R(i,abat,j,b) R(i,abat,j,c)
-     call dgemm('t','n',nv,nv,noRED*noRED*bd,0.5_realk,w1,noRED*noRED*bd,w1,noRED*noRED*bd,&
+     ! Update: densv(b,c) += 0.5_realk * sum_{abat,i,j} R(abat,i,j,b) R(abat,i,j,c)
+     call dgemm('t','n',nv,nv,bd*noRED*noRED,0.5_realk,w1,bd*noRED*noRED,w1,bd*noRED*noRED,&
           & 1.0_realk,densv,nv)
 
      bsta = bsta + bd ! starting batch index for next step
@@ -6587,8 +6595,8 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
    if (present(twocme)) do_twocme = twocme
 
 
-   ! Get doubles amplitudes or excitation vector (in w2 OR in w1 if job=8)  
-   ! ---------------------------------------------------------------------
+   ! Get doubles amplitudes or excitation vector
+   ! -------------------------------------------
    !
    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(i,a,j,b,ii,jj,kk,div,pos1,pos2,extra) &
    !$OMP SHARED(no,nv,bd,bsta,job,b1,fov,eocc,evir,exc,do_twocme,w1,w2,w3,t1,sc) &
@@ -6630,7 +6638,7 @@ subroutine get_batched_vir_doubles_vectors(nx,nb,no,nv,bd,bsta,eocc,evir,job,w1,
                ! -------------------
                if(job==8) then
                   if(pos1==b .and. i==j) div = sc*div
-                  w2(kk) = w1(kk)/div
+                  w2(kk) = w1(ii)/div
                else
                   if (do_twocme) then
                      w2(kk) = (2.0_realk*w1(ii) - w1(jj) + extra)/div
