@@ -1,3 +1,4 @@
+     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -88,43 +89,37 @@
      for further information.
   
   
-     Who compiled             | kasperk
-     Host                     | fe2
-     System                   | Linux-2.6.32-504.16.2.el6.x86_64
+     Who compiled             | pablo
+     Host                     | pablo-AU
+     System                   | Linux-4.6.5-040605-generic
      CMake generator          | Unix Makefiles
      Processor                | x86_64
-     64-bit integers          | ON
+     64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /com/intel/compilers_and_libraries_2017.1.132/linu
-                              | x/bin/intel64/ifort
-     Fortran compiler version | ifort (IFORT) 17.0.1 20161005
-     C compiler               | /com/intel/compilers_and_libraries_2017.1.132/linu
-                              | x/bin/intel64/icc
-     C compiler version       | icc (ICC) 17.0.1 20161005
-     C++ compiler             | /com/intel/compilers_and_libraries_2017.1.132/linu
-                              | x/bin/intel64/icpc
-     C++ compiler version     | icpc (ICC) 17.0.1 20161005
-     BLAS                     | -Wl,--start-group;/com/intel/compilers_and_librari
-                              | es_2017.1.132/linux/mkl/lib/intel64/libmkl_intel_i
-                              | lp64.so;/com/intel/compilers_and_libraries_2017.1.
-                              | 132/linux/mkl/lib/intel64/libmkl_intel_thread.so;/
-                              | com/intel/compilers_and_libraries_2017.1.132/linux
-                              | /mkl/lib/intel64/libmkl_core.so;/usr/lib64/libpthr
-                              | ead.so;/usr/lib64/libm.so;-openmp;-Wl,--end-group
-     LAPACK                   | -Wl,--start-group;/com/intel/compilers_and_librari
-                              | es_2017.1.132/linux/mkl/lib/intel64/libmkl_lapack9
-                              | 5_ilp64.a;/com/intel/compilers_and_libraries_2017.
-                              | 1.132/linux/mkl/lib/intel64/libmkl_intel_ilp64.so;
-                              | -openmp;-Wl,--end-group
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     C++ compiler             | /usr/bin/g++
+     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                              | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                              | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                              | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                              | ib/x86_64-linux-gnu/libm.so
+     LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                              | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
      Static linking           | OFF
-     Last Git revision        | 6081def97a2a4f2a4732864794a2538ef1abe767
+     Last Git revision        | 519f240046caed3224b4c6cae342fb6149fa623b
      Git branch               | pablo/cpt
-     Configuration time       | 2017-03-31 09:44:31.129319
+     Configuration time       | 2017-04-03 11:54:49.954707
   
 
          Start simulation
-     Date and time (Linux)  : Fri Mar 31 09:56:55 2017
-     Host name              : fe2                                     
+     Date and time (Linux)  : Mon Apr  3 14:01:19 2017
+     Host name              : pablo-AU                                
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -241,14 +236,14 @@
                       
     Configuration:
     ==============
-    This is an OpenMP calculation using  16 threads.
+    This is a Single core calculation. (no OpenMP)
     This is a serial calculation (no MPI)
- 
+
     Density subspace min. method    : DIIS                    
     Density optimization            : Diagonalization                    
- 
+
     Maximum size of Fock/density queue in averaging:   10
- 
+
     Convergence threshold for gradient        :   0.10E-03
      
     We perform the calculation in the Grand Canonical basis
@@ -265,10 +260,9 @@
     The Screening threshold used for Exchange              :  1.0000E-08
     The Screening threshold used for One-electron operators:  1.0000E-15
     The SCF Convergence Criteria is applied to the gradnorm in AO basis
- 
+
     End of configuration!
- 
- Using 64-bit integers!
+
  
     Matrix type: mtype_dense
  
@@ -282,7 +276,7 @@
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
- 
+
     Level 1 atomic calculation on 6-31G Charge   8
     ================================================
   
@@ -295,7 +289,7 @@
       4    -74.2598387062   -0.00179545041   -1.00      0.00000    0.00    0.0000000    3.161E-02 ###
       5    -74.2598920070   -0.00005330082   -1.00      0.00000    0.00    0.0000000    2.600E-03 ###
       6    -74.2598924085   -0.00000040150   -1.00      0.00000    0.00    0.0000000    1.479E-06 ###
- 
+
     Level 1 atomic calculation on 6-31G Charge   1
     ================================================
   
@@ -307,11 +301,12 @@
       3     -0.3488518065   -0.00003205613   -1.00      0.00000    0.00    0.0000000    3.937E-05 ###
  
     Matrix type: mtype_dense
- 
+
     First density: Atoms in molecule guess
- 
+
     Iteration 0 energy:      -75.944138361131
  
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
     Preparing to do S^1/2 decomposition...
   
     Relative convergence threshold for solver:  1.00000000E-02
@@ -327,31 +322,31 @@
       6    -75.9845231992   -0.00000011701   -1.00      0.00000    0.00    0.0000000    1.099E-04 ###
       7    -75.9845231996   -0.00000000046   -1.00      0.00000    0.00    0.0000000    1.980E-05 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.41 seconds
-    >>> wall Time used in SCF iterations is   0.03 seconds
- 
+    >>>  CPU Time used in SCF iterations is   0.37 seconds
+    >>> wall Time used in SCF iterations is   0.37 seconds
+
     Total no. of matmuls in SCF optimization:         59
- 
+
     Number of occupied orbitals:       5
     Number of virtual orbitals:        8
- 
+
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
- 
- 
+
+
     Calculation of HOMO-LUMO gap
     ============================
- 
+
     Calculation of occupied orbital energies converged in     5 iterations!
- 
+
     Calculation of virtual orbital energies converged in     6 iterations!
- 
+
      E(LUMO):                         0.201605 au
     -E(HOMO):                        -0.498125 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.699730 au
- 
- 
+
+
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
@@ -362,37 +357,37 @@
       5   -0.00000676444   -1.0000    0.0000    0.0000000
       6   -0.00000011701   -1.0000    0.0000    0.0000000
       7   -0.00000000046   -1.0000    0.0000    0.0000000
- 
+
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 AO Gradient norm
     ======================================================================
-        1           -75.92658056132370347768      0.171788818626526D+01
-        2           -75.96851323903459274334      0.100068010643626D+01
-        3           -75.98432750739431185139      0.688657971245554D-01
-        4           -75.98451631770839753699      0.117552000494078D-01
-        5           -75.98452308215087214194      0.169385283070493D-02
-        6           -75.98452319916472674777      0.109915107760448D-03
-        7           -75.98452319962059675618      0.198017815428050D-04
- 
+        1           -75.92658056132371768854      0.171788818626525D+01
+        2           -75.96851323903459274334      0.100068010643628D+01
+        3           -75.98432750739429764053      0.688657971245424D-01
+        4           -75.98451631770838332613      0.117552000494058D-01
+        5           -75.98452308215087214194      0.169385283069236D-02
+        6           -75.98452319916466990435      0.109915107778845D-03
+        7           -75.98452319962056833447      0.198017815317274D-04
+
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
- 
- 
+
+
           Final HF energy:                       -75.984523199621
           Nuclear repulsion:                       9.062741299348
           Electronic energy:                     -85.047264498969
- 
+
       %LOC%
       %LOC% Localized orbitals written to lcm_orbitals.u
       %LOC%
- 
+
     Number of electrons  in molecule =       10
     Number of occ. orb.  in molecule =        5
     Number of virt. orb. in molecule =        8
- 
- 
- 
+
+
+
 
     -- Full molecular info --
 
@@ -405,25 +400,25 @@
     FULL: Number of core orbitals       :      1
     FULL: Number of valence orbitals    :      4
     FULL: Number of occ. orbitals       :      5
-    FULL: Number of occ. alpha orbitals :      0
-    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of occ. alpha orbitals :     -1
+    FULL: Number of occ. beta  orbitals :     -1
     FULL: Number of virt. orbitals      :      8
     FULL: Local memory use type full    :  0.32E-05
-    FULL: Distribute matrices           :  F
-    FULL: Using frozen-core approx.     :  F
- 
+    FULL: Distribute matrices           : F
+    FULL: Using frozen-core approx.     : F
+
  Allocate space for molecule%Co on Master use_bg= F
  Allocate space for molecule%Cv on Master use_bg= F
     Memory set in input to be:    1.000     GB
- 
- 
+
+
     =============================================================================
          -- Full molecular Coupled-Cluster calculation -- 
     =============================================================================
- 
+
     Using canonical orbitals as requested in input!
- 
- 
+
+
 
  ================================================ 
               Full molecular driver               
@@ -447,7 +442,7 @@ CROP subspace    =    3
 Preconditioner   =    T
 Precond. B       =    T
 Singles          =    T
- 
+
  ### Starting CC iterations
  ### ----------------------
  ###  Iteration     Residual norm          CC energy
@@ -458,10 +453,10 @@ Singles          =    T
  ###      5         0.797346346E-05         0.00000000    
  ###      6         0.539373934E-06         0.00000000    
  ###      7         0.458206399E-07         0.00000000    
- ###      8         0.614759375E-08         0.00000000    
- ###      9         0.317465680E-09         0.00000000    
- CCSOL: MAIN LOOP      : 0.790E-01s
- 
+ ###      8         0.614759376E-08         0.00000000    
+ ###      9         0.317465669E-09         0.00000000    
+ CCSOL: MAIN LOOP      : 0.387    s
+
 
 -------------------------------
   Coupled-cluster job summary  
@@ -471,10 +466,10 @@ Hooray! CC equation is solved!
 Singles amplitudes norm  =  0.1880411E-01
 Total amplitudes norm    =  0.1880411E-01
 Corr. energy             =      0.0000000000
-CCSOL: Total cpu time    =   1.25     s
-CCSOL: Total wall time   =  0.810E-01 s
+CCSOL: Total cpu time    =  0.388     s
+CCSOL: Total wall time   =  0.388     s
 Number of CC iterations  =    9
- CCSOLVER - tot time (min.)            0.00135
+ CCSOLVER - tot time (min.)            0.00648
 
  JAC: Starting guess from orbital energies
 
@@ -483,9 +478,9 @@ Number of CC iterations  =    9
  JAC        Information for Jacobian eigenvalue solver       
  JAC        ------------------------------------------       
  JAC 
- JAC Number of eigenvalues                           2
- JAC Initial subspace dimension                      2
- JAC Maximum subspace dimension                     40
+ JAC Number of eigenvalues                 2
+ JAC Initial subspace dimension            2
+ JAC Maximum subspace dimension           40
  JAC 
  JAC Start guess for eigenvalues
  JAC ---------------------------
@@ -538,7 +533,7 @@ CROP subspace    =    3
 Preconditioner   =    T
 Precond. B       =    T
 Singles          =    T
- 
+
  ### Starting CC iterations
  ### ----------------------
  ###  Iteration     Residual norm          CC energy
@@ -550,10 +545,10 @@ Singles          =    T
  ###      6         0.397717598E-06
  ###      7         0.205941814E-06
  ###      8         0.145626128E-06
- ###      9         0.276203439E-08
- ###     10         0.460246519E-09
- CCSOL: MAIN LOOP      : 0.610E-01s
- 
+ ###      9         0.276203435E-08
+ ###     10         0.460246542E-09
+ CCSOL: MAIN LOOP      : 0.334    s
+
 
 -------------------------------
   Coupled-cluster job summary  
@@ -562,10 +557,10 @@ Singles          =    T
 Yeeehaw! left-transformations converged!
 Singles multiplier norm  =  0.5745857E-01
 Total multiplier norm    =  0.5745857E-01
-CCSOL: Total cpu time    =  0.993     s
-CCSOL: Total wall time   =  0.630E-01 s
+CCSOL: Total cpu time    =  0.336     s
+CCSOL: Total wall time   =  0.335     s
 Number of CC iterations  =   10
- CCSOLVER - tot time (min.)            0.00105
+ CCSOLVER - tot time (min.)            0.00558
 
  CPSD2: total wall time :       0.00 min.
 
@@ -586,7 +581,7 @@ CROP subspace    =    3
 Preconditioner   =    T
 Precond. B       =    T
 Singles          =    T
- 
+
  ### Starting CC iterations
  ### ----------------------
  ###  Iteration     Residual norm          CC energy
@@ -599,15 +594,15 @@ Singles          =    T
  ###      7         0.654776018E-05
  ###      8         0.109941814E-05
  ###      9         0.183200272E-06
- ###     10         0.674415875E-07
- ###     11         0.524611652E-07
- ###     12         0.309144911E-07
- ###     13         0.461574193E-08
- ###     14         0.251170290E-08
- ###     15         0.155729077E-08
- ###     16         0.427324360E-09
- CCSOL: MAIN LOOP      : 0.860E-01s
- 
+ ###     10         0.674415876E-07
+ ###     11         0.524611653E-07
+ ###     12         0.309144910E-07
+ ###     13         0.461574202E-08
+ ###     14         0.251170293E-08
+ ###     15         0.155729085E-08
+ ###     16         0.427324397E-09
+ CCSOL: MAIN LOOP      : 0.683    s
+
 
 -------------------------------
   Coupled-cluster job summary  
@@ -616,22 +611,22 @@ Singles          =    T
 Yeeehaw! left-transformations converged!
 Singles multiplier norm  =  0.6537599E-01
 Total multiplier norm    =  0.6537599E-01
-CCSOL: Total cpu time    =   1.39     s
-CCSOL: Total wall time   =  0.880E-01 s
+CCSOL: Total cpu time    =  0.684     s
+CCSOL: Total wall time   =  0.684     s
 Number of CC iterations  =   16
- CCSOLVER - tot time (min.)            0.00147
+ CCSOLVER - tot time (min.)            0.01140
  
 
  CPSD3: initialization   :       0.00 min.
  CPSD3: integrals + fock :       0.00 min.
  
  2nd-order doubles: loop info:
-    Max. Vir batch dimension   =                      8
-    Tot. number of Vir batches =                      1
-    Max. Occ batch dimension   =                      5
-    Tot. number of Occ batches =                      1
+    Max. Vir batch dimension   =            8
+    Tot. number of Vir batches =            1
+    Max. Occ batch dimension   =            5
+    Tot. number of Occ batches =            1
     Tot. Memory required       =       0.0003 GB
-    Job type                   =                      2
+    Job type                   =            2
  CPSD3: Bvv int to disk :       0.00 min.
  CPSD3: main loop 1     :       0.00 min.
  CPSD3: bar integrals   :       0.00 min.
@@ -647,19 +642,18 @@ Number of CC iterations  =   16
  CPSD3:
  CPSD3: Diagnostics, (the smaller the better):
  CPSD3:    < R_1^(2)   | R_1^(2)   >  =       0.0033015
- CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0311866
- CPSD3:    < R_2^(1,2) | R_2^(1,2) >  =       0.0390837
+ CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0192287
 
  CPSD3: initialization   :       0.00 min.
  CPSD3: integrals + fock :       0.00 min.
  
  2nd-order doubles: loop info:
-    Max. Vir batch dimension   =                      8
-    Tot. number of Vir batches =                      1
-    Max. Occ batch dimension   =                      5
-    Tot. number of Occ batches =                      1
+    Max. Vir batch dimension   =            8
+    Tot. number of Vir batches =            1
+    Max. Occ batch dimension   =            5
+    Tot. number of Occ batches =            1
     Tot. Memory required       =       0.0003 GB
-    Job type                   =                      2
+    Job type                   =            2
  CPSD3: Bvv int to disk :       0.00 min.
  CPSD3: main loop 1     :       0.00 min.
  CPSD3: bar integrals   :       0.00 min.
@@ -675,8 +669,7 @@ Number of CC iterations  =   16
  CPSD3:
  CPSD3: Diagnostics, (the smaller the better):
  CPSD3:    < R_1^(2)   | R_1^(2)   >  =       0.0042740
- CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0329957
- CPSD3:    < R_2^(1,2) | R_2^(1,2) >  =       0.0412759
+ CPSD3:    < R_2^(1)   | R_2^(1)   >  =       0.0163684
 
 
       ************************************************************
@@ -686,53 +679,54 @@ Number of CC iterations  =   16
             Exci.    Hartree           eV            cm-1         
               1      0.3042391       8.278773       66772.77    
               2      0.3896985       10.60424       85528.94    
- 
- 
- 
- 
- 
- 
+
+
+
+
+
+
     ******************************************************************************
     *                      Full CPSD3    calculation is done !                   *
     ******************************************************************************
- 
- 
- 
- 
- 
+
+
+
+
+
     ******************************************************************************
     *                             CC ENERGY SUMMARY                              *
     ******************************************************************************
- 
+
      E: Hartree-Fock energy                            :      -75.9845231996
      E: Correlation energy                             :        0.0000000000
- 
- 
- 
+
+
+
     CC Memory summary
     -----------------
      Allocated memory for array4   :   0.000     GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :   0.000     GB
     ------------------
- 
+
 
     ------------------------------------------------------
-    Total CPU  time used in CC           :         7.41787     s
-    Total Wall time used in CC           :        0.471000     s
+    Total CPU  time used in CC           :         2.77600     s
+    Total Wall time used in CC           :         2.77700     s
     ------------------------------------------------------
 
- 
-    Job finished   : Date: 31/03/2017   Time: 09:56:55
- 
- 
+
+    Hostname       : pablo-AU                                          
+    Job finished   : Date: 03/04/2017   Time: 14:01:22
+
+
 
     =============================================================================
                               -- end of CC program --
     =============================================================================
 
- 
- 
+
+
     Total no. of matmuls used:                        96
     Total no. of Fock/KS matrix evaluations:           8
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
@@ -740,36 +734,36 @@ Number of CC iterations  =   16
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                        141.472 MB
+      Max allocated memory, TOTAL                          8.799 MB
       Max allocated memory, type(matrix)                 128.432 kB
-      Max allocated memory, real(realk)                  138.163 MB
-      Max allocated memory, integer                        3.309 MB
-      Max allocated memory, logical                        1.472 kB
+      Max allocated memory, real(realk)                    8.695 MB
+      Max allocated memory, integer                      103.508 kB
+      Max allocated memory, logical                        1.092 kB
       Max allocated memory, character                      2.640 kB
-      Max allocated memory, AOBATCH                      133.760 kB
-      Max allocated memory, BATCHTOORB                     0.160 kB
-      Max allocated memory, ARRAY                         28.016 kB
-      Max allocated memory, ODBATCH                        4.800 kB
-      Max allocated memory, LSAOTENSOR                     8.640 kB
-      Max allocated memory, SLSAOTENSOR                   10.080 kB
-      Max allocated memory, ATOMTYPEITEM                 350.160 kB
-      Max allocated memory, ATOMITEM                       3.136 kB
-      Max allocated memory, LSMATRIX                      18.128 kB
-      Max allocated memory, OverlapT                       1.296 MB
-      Max allocated memory, linkshell                      0.864 kB
-      Max allocated memory, integrand                     11.469 MB
-      Max allocated memory, integralitem                  20.480 MB
-      Max allocated memory, IntWork                        2.586 MB
-      Max allocated memory, Overlap                      104.993 MB
-      Max allocated memory, ODitem                         3.360 kB
-      Max allocated memory, LStensor                      75.828 kB
+      Max allocated memory, AOBATCH                       77.824 kB
+      Max allocated memory, BATCHTOORB                     0.112 kB
+      Max allocated memory, ARRAY                          4.944 kB
+      Max allocated memory, ODBATCH                        3.520 kB
+      Max allocated memory, LSAOTENSOR                     5.472 kB
+      Max allocated memory, SLSAOTENSOR                    6.624 kB
+      Max allocated memory, ATOMTYPEITEM                 229.584 kB
+      Max allocated memory, ATOMITEM                       2.112 kB
+      Max allocated memory, LSMATRIX                      11.536 kB
+      Max allocated memory, OverlapT                      97.696 kB
+      Max allocated memory, linkshell                      0.432 kB
+      Max allocated memory, integrand                    716.800 kB
+      Max allocated memory, integralitem                   1.280 MB
+      Max allocated memory, IntWork                      161.608 kB
+      Max allocated memory, Overlap                        6.459 MB
+      Max allocated memory, ODitem                         2.560 kB
+      Max allocated memory, LStensor                      66.556 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
- 
+
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  10.40 seconds
-    >>> wall Time used in LSDALTON is   0.67 seconds
+    >>>  CPU Time used in LSDALTON is   3.39 seconds
+    >>> wall Time used in LSDALTON is   3.39 seconds
 
     End simulation
-     Date and time (Linux)  : Fri Mar 31 09:56:55 2017
-     Host name              : fe2                                     
+     Date and time (Linux)  : Mon Apr  3 14:01:22 2017
+     Host name              : pablo-AU                                

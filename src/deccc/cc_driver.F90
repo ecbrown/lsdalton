@@ -706,7 +706,7 @@ subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,x1_2,t1f,co,cv,f
       write(output,'(X,a)')         'CPSD3: Diagnostics, (the smaller the better):'
       write(output,'(X,a,f15.7)')   'CPSD3:    < R_1^(2)   | R_1^(2)   >  = ', diag1_2
       write(output,'(X,a,f15.7)')   'CPSD3:    < R_2^(1)   | R_2^(1)   >  = ', diag2_1
-      write(output,'(X,a,f15.7)')   'CPSD3:    < R_2^(1,2) | R_2^(1,2) >  = ', diag2_1 + diag2_2
+      !write(output,'(X,a,f15.7)')   'CPSD3:    < R_2^(1,2) | R_2^(1,2) >  = ', diag2_1 + diag2_2
 
       write(6,'(/,X,a,i4)')    'CPSD3: Analysis for state no. ', ix
       write(6,'(X,a)')         'CPSD3: ----------------------------'
@@ -718,7 +718,7 @@ subroutine get_cpsd3_corrections(no,nv,nb,nexc,exc,cpsd_exc,x1f,x1_2,t1f,co,cv,f
       write(6,'(X,a)')         'CPSD3: Diagnostics, (the smaller the better):'
       write(6,'(X,a,f15.7)')   'CPSD3:    < R_1^(2)   | R_1^(2)   >  = ', diag1_2
       write(6,'(X,a,f15.7)')   'CPSD3:    < R_2^(1)   | R_2^(1)   >  = ', diag2_1
-      write(6,'(X,a,f15.7)')   'CPSD3:    < R_2^(1,2) | R_2^(1,2) >  = ', diag2_1 + diag2_2
+      !write(6,'(X,a,f15.7)')   'CPSD3:    < R_2^(1,2) | R_2^(1,2) >  = ', diag2_1 + diag2_2
 
       cpsd_exc(i) = Etot
    end do
