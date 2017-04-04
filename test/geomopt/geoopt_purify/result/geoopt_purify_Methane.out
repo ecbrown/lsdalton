@@ -112,9 +112,9 @@
      LAPACK                   | /opt/intel/mkl/lib/intel64/libmkl_lapack95_lp64.a;
                               | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so
      Static linking           | OFF
-     Last Git revision        | 79cae408e01821284c23fbdc316faf83d2d42ea4
-     Git branch               | ThomasK/RobustMcWeenyIDA
-     Configuration time       | 2017-03-24 09:30:52.645354
+     Last Git revision        | 043316e273fc3e1db35aea9a4ab6d7cd7a346935
+     Git branch               | ThomasK/FixRIMP2reduction
+     Configuration time       | 2017-03-31 10:06:51.870327
   
  Default 1st order method will be used: BFGS update.
  Optimization will be performed in redundant internal coordinates.
@@ -140,7 +140,7 @@
  
 
          Start simulation
-     Date and time (Linux)  : Fri Mar 24 09:35:44 2017
+     Date and time (Linux)  : Tue Apr  4 08:55:57 2017
      Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
@@ -168,10 +168,13 @@
     .CONSTR
     1
     1
+    **IDEMPOTENCYPURIFICATION
+    .PRINT
     **WAVE FUNCTIONS
     .HF
     *DENSOPT
     .RESTART
+    .MWPURIFYSTART
     .CONVTHR
     5.0d-6
     *END OF INPUT
@@ -265,13 +268,13 @@
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
     >>>  CPU Time used in NucElec is   0.00 seconds
-    >>> wall Time used in NucElec is   0.01 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
     >>>  CPU Time used in reg-Jengine is   0.00 seconds
     >>> wall Time used in reg-Jengine is   0.00 seconds
     >>>  CPU Time used in st-Kbuild is   0.00 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
@@ -296,12 +299,12 @@
       1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
  
     Matrix type: mtype_dense
-    >>>  CPU Time used in *ATOM is   0.02 seconds
-    >>> wall Time used in *ATOM is   0.03 seconds
+    >>>  CPU Time used in *ATOM is   0.01 seconds
+    >>> wall Time used in *ATOM is   0.01 seconds
     >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
     >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
-    >>>  CPU Time used in II_precalc_ScreenMat is   0.02 seconds
-    >>> wall Time used in II_precalc_ScreenMat is   0.03 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.01 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.01 seconds
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
     >>>  CPU Time used in *S is   0.00 seconds
@@ -317,15 +320,34 @@
  
     >>>  CPU Time used in reg-Jengine is   0.01 seconds
     >>> wall Time used in reg-Jengine is   0.01 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
-    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
     Iteration 0 energy:      -39.177270249808
  
-    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
-    >>>  CPU Time used in ATOMS: DiagF is   0.00 seconds
-    >>> wall Time used in ATOMS: DiagF is   0.00 seconds
-    >>>  CPU Time used in *START is   0.03 seconds
-    >>> wall Time used in *START is   0.03 seconds
+    Perform purification to avoid Fock Matrix diagonalization
+    Build Initial Density From Fock/H1 matrix (Fmax*I - F)/(Fmax-Fmin)
+    Trace Resetting Purification Algorithm JCP 118, 8611 (2003)
+            McW:     2*Trace(DS)   Tr((DSDS-DS)(DSDS-DS)) Sym
+    initial McW:   3.81277839802            0.05625636173   1
+     TRS4   McW:   3.81277839802            0.05625636173   1
+     TRS4   McW:   5.74480390205            0.12729347128   1 gamma > gammaMax
+     TRS4   McW:   8.55093346266            0.20948580172   1 gamma > gammaMax
+     TRS4   McW:  10.00000000000            0.18658049369   1 gammaMin < gamma < gammaMax
+     TRS4   McW:  10.00000000000            0.13523034448   1 gammaMin < gamma < gammaMax
+     TRS4   McW:  10.00000000000            0.07098583148   1 gammaMin < gamma < gammaMax
+     TRS4   McW:  10.00000000000            0.01845298584   1 gammaMin < gamma < gammaMax
+     TRS4   McW:  10.00000000000            0.00105211845   1 gammaMin < gamma < gammaMax
+     TRS4   McW:  10.00000000000            0.00000293765   1 gammaMin < gamma < gammaMax
+     TRS4   McW:  10.00000000000            0.00000000002   1 gammaMin < gamma < gammaMax
+     TRS4   McW:  10.00000000000            0.00000000000   1 gammaMin < gamma < gammaMax
+    Change in purification =   5.08214341E-11
+    Purification converged in  11 iterations
+    >>>  CPU Time used in TRACE_RESET is   0.00 seconds
+    >>> wall Time used in TRACE_RESET is   0.00 seconds
+    >>>  CPU Time used in ATOMS: Purify is   0.00 seconds
+    >>> wall Time used in ATOMS: Purify is   0.00 seconds
+    >>>  CPU Time used in *START is   0.02 seconds
+    >>> wall Time used in *START is   0.02 seconds
     Preparing to do S^1/2 decomposition...
     >>>  CPU Time used in LWDIAG is   0.00 seconds
     >>> wall Time used in LWDIAG is   0.00 seconds
@@ -334,18 +356,18 @@
     SCF Convergence criteria for gradient norm:  5.00000000E-06
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
-      1    -39.7218841541    0.00000000000    0.00      0.00000    0.00    7.480E-02 ###
+      1    -39.7218841539    0.00000000000    0.00      0.00000    0.00    7.480E-02 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
@@ -356,17 +378,17 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.05 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.02 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
-      2    -39.7265486997   -0.00466454557    0.00      0.00000    0.00    1.940E-02 ###
+      2    -39.7265486997   -0.00466454576    0.00      0.00000    0.00    1.940E-02 ###
     >>>  CPU Time used in AVERAG is   0.00 seconds
     >>> wall Time used in AVERAG is   0.00 seconds
     >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
@@ -377,14 +399,14 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.05 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       3    -39.7268436286   -0.00029492886    0.00      0.00000    0.00    1.903E-03 ###
@@ -398,14 +420,14 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.06 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
     >>>  CPU Time used in reg-Jengine is   0.02 seconds
     >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.06 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       4    -39.7268464134   -0.00000278483    0.00      0.00000    0.00    1.226E-05 ###
@@ -419,22 +441,22 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.06 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.04 seconds
+    >>> wall Time used in SCF iteration is   0.04 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       5    -39.7268464134   -0.00000000004    0.00      0.00000    0.00    6.259E-07 ###
     SCF converged in      5 iterations
-    >>>  CPU Time used in SCF iterations is   0.26 seconds
-    >>> wall Time used in SCF iterations is   0.27 seconds
+    >>>  CPU Time used in SCF iterations is   0.16 seconds
+    >>> wall Time used in SCF iterations is   0.16 seconds
  
-    Total no. of matmuls in SCF optimization:        323
+    Total no. of matmuls in SCF optimization:        382
  
     Number of occupied orbitals:       5
     Number of virtual orbitals:        4
@@ -455,14 +477,14 @@
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     1.235091 au
  
-    >>>  CPU Time used in HL GAP is   0.76 seconds
-    >>> wall Time used in HL GAP is   0.79 seconds
+    >>>  CPU Time used in HL GAP is   0.39 seconds
+    >>> wall Time used in HL GAP is   0.39 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.00466454557    0.0000    0.0000    0.0000000
+      2   -0.00466454576    0.0000    0.0000    0.0000000
       3   -0.00029492886    0.0000    0.0000    0.0000000
       4   -0.00000278483    0.0000    0.0000    0.0000000
       5   -0.00000000004    0.0000    0.0000    0.0000000
@@ -471,11 +493,11 @@
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -39.72188415412415452010      0.748007217648075D-01
-        2           -39.72654869969117896744      0.193976073182469D-01
-        3           -39.72684362855166284589      0.190260329963805D-02
-        4           -39.72684641338618405371      0.122638802916624D-04
-        5           -39.72684641342266331776      0.625897687994065D-06
+        1           -39.72188415393574700829      0.748007217515228D-01
+        2           -39.72654869969136370855      0.193976073025414D-01
+        3           -39.72684362855171968931      0.190260327521636D-02
+        4           -39.72684641338616984285      0.122638810503902D-04
+        5           -39.72684641342266331776      0.625897690157116D-06
  
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -535,8 +557,8 @@
    H       -2.0223163188           -0.0001241474            0.7150947210
    H        1.0097303505            1.7538437647            0.7139865715
    H        1.0076744327           -1.7609747093            0.7125327930
-    >>>  CPU Time used in two-grad is   0.14 seconds
-    >>> wall Time used in two-grad is   0.15 seconds
+    >>>  CPU Time used in two-grad is   0.07 seconds
+    >>> wall Time used in two-grad is   0.07 seconds
 
 
                    nuc-el attr contribution to gradient
@@ -571,8 +593,8 @@
    H       -0.1657889640            0.0000291426            0.0585691472
    H        0.0827765455            0.1438518534            0.0585318055
    H        0.0827048850           -0.1445268301            0.0584811318
-    >>>  CPU Time used in reorth-g is   0.01 seconds
-    >>> wall Time used in reorth-g is   0.01 seconds
+    >>>  CPU Time used in reorth-g is   0.00 seconds
+    >>> wall Time used in reorth-g is   0.00 seconds
 
 
                          Molecular gradient (au)
@@ -585,7 +607,7 @@
    H       -0.0015935876            0.0034529464           -0.0011268122
  
  
- RMS gradient norm (au):      0.0014298497033053
+ RMS gradient norm (au):      0.0014298497033047
  
  
     >>>  CPU Time used in SVD is   0.00 seconds
@@ -810,9 +832,9 @@
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
     >>>  CPU Time used in reg-Jengine is   0.00 seconds
-    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
     >>>  CPU Time used in st-Kbuild is   0.00 seconds
-    >>> wall Time used in st-Kbuild is   0.01 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
@@ -841,7 +863,7 @@
     >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
     >>> wall Time used in NucElec is   0.00 seconds
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
@@ -856,10 +878,9 @@
     initial McW:  10.00207519876            0.00000216190   1
      TRS4   McW:  10.00207519876            0.00000216190   1
      TRS4   McW:  10.00000000000            0.00000000000   1 gammaMin < gamma < gammaMax
-     TRS4   McW:  10.00000000000            0.00000000000   1 gamma < gammaMin
      TRS4   McW:  10.00000000000            0.00000000000   1 gammaMin < gamma < gammaMax
-    Change in purification =   7.02829638E-16
-    Purification converged in   4 iterations
+    Change in purification =   6.42171918E-16
+    Purification converged in   3 iterations
     >>>  CPU Time used in TRACE_RESET is   0.00 seconds
     >>> wall Time used in TRACE_RESET is   0.00 seconds
     Preparing to do S^1/2 decomposition...
@@ -870,12 +891,12 @@
     SCF Convergence criteria for gradient norm:  5.00000000E-06
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
@@ -892,14 +913,14 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.05 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       2    -39.7268635853   -0.00000029589    0.00      0.00000    0.00    1.354E-04 ###
@@ -913,14 +934,14 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.05 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       3    -39.7268635965   -0.00000001121    0.00      0.00000    0.00    2.496E-05 ###
@@ -934,22 +955,22 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.05 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.02 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       4    -39.7268635971   -0.00000000056    0.00      0.00000    0.00    2.077E-06 ###
     SCF converged in      4 iterations
-    >>>  CPU Time used in SCF iterations is   0.20 seconds
-    >>> wall Time used in SCF iterations is   0.20 seconds
+    >>>  CPU Time used in SCF iterations is   0.11 seconds
+    >>> wall Time used in SCF iterations is   0.11 seconds
  
-    Total no. of matmuls in SCF optimization:        630
+    Total no. of matmuls in SCF optimization:        684
  
     Number of occupied orbitals:       5
     Number of virtual orbitals:        4
@@ -970,8 +991,8 @@
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     1.239466 au
  
-    >>>  CPU Time used in HL GAP is   0.74 seconds
-    >>> wall Time used in HL GAP is   0.75 seconds
+    >>>  CPU Time used in HL GAP is   0.40 seconds
+    >>> wall Time used in HL GAP is   0.40 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
@@ -985,10 +1006,10 @@
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -39.72686328941966849015      0.882945448552645D-03
-        2           -39.72686358530603456529      0.135362796503657D-03
-        3           -39.72686359651943632798      0.249591061171542D-04
-        4           -39.72686359707999770308      0.207690400336425D-05
+        1           -39.72686328941966849015      0.882945448554254D-03
+        2           -39.72686358530602745986      0.135362796506231D-03
+        3           -39.72686359651944343341      0.249591061174443D-04
+        4           -39.72686359708000480850      0.207690400191679D-05
  
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -1006,12 +1027,12 @@
 
       Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
 
-      -39.7268635971      -39.7268464134  -0.0000171837  -0.0000173545   0.9901553863
+      -39.7268635971      -39.7268464134  -0.0000171837  -0.0000173545   0.9901553867
  
  Trust radius squarely increased due to very good ratio.
  Updated trust radius   0.50000
-    >>>  CPU Time used in Geom. opt. is   1.16 seconds
-    >>> wall Time used in Geom. opt. is   1.20 seconds
+    >>>  CPU Time used in Geom. opt. is   0.62 seconds
+    >>> wall Time used in Geom. opt. is   0.62 seconds
  
  
  
@@ -1062,8 +1083,8 @@
    H       -2.0228962689            0.0003174637            0.7157358251
    H        1.0140773084            1.7496524010            0.7170452686
    H        1.0101568583           -1.7526947143            0.7142732340
-    >>>  CPU Time used in two-grad is   0.14 seconds
-    >>> wall Time used in two-grad is   0.15 seconds
+    >>>  CPU Time used in two-grad is   0.07 seconds
+    >>> wall Time used in two-grad is   0.07 seconds
 
 
                    nuc-el attr contribution to gradient
@@ -1098,8 +1119,8 @@
    H       -0.1657705227            0.0000227159            0.0586567300
    H        0.0831005184            0.1433717221            0.0587586150
    H        0.0827657502           -0.1436041994            0.0585219095
-    >>>  CPU Time used in reorth-g is   0.01 seconds
-    >>> wall Time used in reorth-g is   0.01 seconds
+    >>>  CPU Time used in reorth-g is   0.00 seconds
+    >>> wall Time used in reorth-g is   0.00 seconds
 
 
                          Molecular gradient (au)
@@ -1112,7 +1133,7 @@
    H       -0.0000137306           -0.0000285311           -0.0000085493
  
  
- RMS gradient norm (au):      0.0000554757001775
+ RMS gradient norm (au):      0.0000554757001773
  
  
     >>>  CPU Time used in SVD is   0.00 seconds
@@ -1157,7 +1178,7 @@
 
 
                Column   1     Column   2     Column   3     Column   4
-       1     0.000000D+00  -1.385508D-04   7.604393D-07  -1.122019D-05
+       1    -4.440892D-16  -1.385508D-04   7.604393D-07  -1.122019D-05
 
                Column   5     Column   6     Column   7     Column   8
        1    -3.213227D-04  -3.952360D-04   2.752364D-04  -4.075345D-04
@@ -1225,7 +1246,7 @@
 
 
                Column   1     Column   2     Column   3     Column   4
-       1     0.000000D+00  -1.385508D-04   7.604393D-07  -1.122019D-05
+       1    -8.881784D-16  -1.385508D-04   7.604393D-07  -1.122019D-05
 
                Column   5     Column   6     Column   7     Column   8
        1    -3.213227D-04  -3.952360D-04   2.752364D-04  -4.075345D-04
@@ -1365,7 +1386,7 @@
     >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
     >>> wall Time used in NucElec is   0.00 seconds
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
@@ -1377,7 +1398,7 @@
     initial McW:  10.00003870460            0.00000002463   1
      TRS4   McW:  10.00003870460            0.00000002463   1
      TRS4   McW:  10.00000000000            0.00000000000   1 gammaMin < gamma < gammaMax
-    Change in purification =   1.45945798E-11
+    Change in purification =   1.45946193E-11
     Purification converged in   2 iterations
     >>>  CPU Time used in TRACE_RESET is   0.00 seconds
     >>> wall Time used in TRACE_RESET is   0.00 seconds
@@ -1389,12 +1410,12 @@
     SCF Convergence criteria for gradient norm:  5.00000000E-06
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.02 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
@@ -1411,14 +1432,14 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.05 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.02 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       2    -39.7268636809   -0.00000000702    0.00      0.00000    0.00    2.067E-05 ###
@@ -1432,22 +1453,22 @@
     >>> wall Time used in NEW D is   0.00 seconds
     >>>  CPU Time used in G_DENS is   0.00 seconds
     >>> wall Time used in G_DENS is   0.00 seconds
-    >>>  CPU Time used in SCF iteration is   0.05 seconds
-    >>> wall Time used in SCF iteration is   0.05 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.05 seconds
+    >>>  CPU Time used in SCF iteration is   0.03 seconds
+    >>> wall Time used in SCF iteration is   0.03 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.01 seconds
+    >>>  CPU Time used in FCK_FO is   0.02 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
       3    -39.7268636813   -0.00000000039    0.00      0.00000    0.00    1.200E-06 ###
     SCF converged in      3 iterations
-    >>>  CPU Time used in SCF iterations is   0.15 seconds
-    >>> wall Time used in SCF iterations is   0.15 seconds
+    >>>  CPU Time used in SCF iterations is   0.08 seconds
+    >>> wall Time used in SCF iterations is   0.08 seconds
  
-    Total no. of matmuls in SCF optimization:        836
+    Total no. of matmuls in SCF optimization:        890
  
     Number of occupied orbitals:       5
     Number of virtual orbitals:        4
@@ -1468,8 +1489,8 @@
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     1.239716 au
  
-    >>>  CPU Time used in HL GAP is   0.75 seconds
-    >>> wall Time used in HL GAP is   0.76 seconds
+    >>>  CPU Time used in HL GAP is   0.38 seconds
+    >>> wall Time used in HL GAP is   0.38 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
@@ -1482,9 +1503,9 @@
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -39.72686367387197492462      0.100291358513725D-03
-        2           -39.72686368089478037291      0.206739726673037D-04
-        3           -39.72686368128451306347      0.120041461523606D-05
+        1           -39.72686367387197492462      0.100291358518486D-03
+        2           -39.72686368089478037291      0.206739726685530D-04
+        3           -39.72686368128450595805      0.120041461584789D-05
  
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -1502,12 +1523,12 @@
 
       Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
 
-      -39.7268636813      -39.7268635971  -0.0000000842  -0.0000000876   0.9608558458
+      -39.7268636813      -39.7268635971  -0.0000000842  -0.0000000876   0.9608556836
  
  Trust radius squarely increased due to very good ratio.
  Updated trust radius   0.50000
-    >>>  CPU Time used in Geom. opt. is   1.12 seconds
-    >>> wall Time used in Geom. opt. is   1.14 seconds
+    >>>  CPU Time used in Geom. opt. is   0.58 seconds
+    >>> wall Time used in Geom. opt. is   0.57 seconds
  
  
  
@@ -1558,8 +1579,8 @@
    H       -2.0228873552            0.0013505442            0.7151894310
    H        1.0129079068            1.7505982705            0.7162569011
    H        1.0099246026           -1.7531981440            0.7141477698
-    >>>  CPU Time used in two-grad is   0.15 seconds
-    >>> wall Time used in two-grad is   0.15 seconds
+    >>>  CPU Time used in two-grad is   0.07 seconds
+    >>> wall Time used in two-grad is   0.07 seconds
 
 
                    nuc-el attr contribution to gradient
@@ -1594,8 +1615,8 @@
    H       -0.1657583710            0.0001108503            0.0586034476
    H        0.0829991728            0.1434470772            0.0586911577
    H        0.0827554549           -0.1436610287            0.0585188526
-    >>>  CPU Time used in reorth-g is   0.01 seconds
-    >>> wall Time used in reorth-g is   0.01 seconds
+    >>>  CPU Time used in reorth-g is   0.00 seconds
+    >>> wall Time used in reorth-g is   0.00 seconds
 
 
                          Molecular gradient (au)
@@ -1651,7 +1672,7 @@
 
 
                Column   1     Column   2     Column   3     Column   4
-       1     0.000000D+00   1.123607D-05   5.175738D-06   3.949497D-06
+       1     4.440892D-16   1.123607D-05   5.175738D-06   3.949497D-06
 
                Column   5     Column   6     Column   7     Column   8
        1     1.202947D-05   8.838428D-06  -1.858713D-05   2.080153D-05
@@ -1857,7 +1878,7 @@
     >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
     >>>  CPU Time used in OVERLAP is   0.00 seconds
     >>> wall Time used in OVERLAP is   0.00 seconds
-    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
     >>> wall Time used in NucElec is   0.00 seconds
     >>>  CPU Time used in Kinetic is   0.00 seconds
     >>> wall Time used in Kinetic is   0.00 seconds
@@ -1869,7 +1890,7 @@
     initial McW:   9.99999473908            0.00000000004   1
      TRS4   McW:   9.99999473908            0.00000000004   1
      TRS4   McW:   9.99999999984            0.00000000000   1 gamma > gammaMax
-    Change in purification =   5.62516621E-11
+    Change in purification =   5.62516615E-11
     Purification converged in   2 iterations
     >>>  CPU Time used in TRACE_RESET is   0.00 seconds
     >>> wall Time used in TRACE_RESET is   0.00 seconds
@@ -1881,12 +1902,12 @@
     SCF Convergence criteria for gradient norm:  5.00000000E-06
     >>>  CPU Time used in INIT SCF is   0.00 seconds
     >>> wall Time used in INIT SCF is   0.00 seconds
-    >>>  CPU Time used in reg-Jengine is   0.02 seconds
-    >>> wall Time used in reg-Jengine is   0.02 seconds
-    >>>  CPU Time used in LINK-Kbuild is   0.03 seconds
-    >>> wall Time used in LINK-Kbuild is   0.03 seconds
-    >>>  CPU Time used in FCK_FO is   0.05 seconds
-    >>> wall Time used in FCK_FO is   0.06 seconds
+    >>>  CPU Time used in reg-Jengine is   0.01 seconds
+    >>> wall Time used in reg-Jengine is   0.01 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.01 seconds
+    >>> wall Time used in LINK-Kbuild is   0.02 seconds
+    >>>  CPU Time used in FCK_FO is   0.03 seconds
+    >>> wall Time used in FCK_FO is   0.03 seconds
     >>>  CPU Time used in G_GRAD is   0.00 seconds
     >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
@@ -1894,10 +1915,10 @@
     ******************************************************************************** ###
       1    -39.7268636814    0.00000000000    0.00      0.00000    0.00    4.316E-06 ###
     SCF converged in      1 iterations
-    >>>  CPU Time used in SCF iterations is   0.05 seconds
-    >>> wall Time used in SCF iterations is   0.06 seconds
+    >>>  CPU Time used in SCF iterations is   0.03 seconds
+    >>> wall Time used in SCF iterations is   0.03 seconds
  
-    Total no. of matmuls in SCF optimization:        907
+    Total no. of matmuls in SCF optimization:        961
  
     Number of occupied orbitals:       5
     Number of virtual orbitals:        4
@@ -1918,8 +1939,8 @@
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     1.239726 au
  
-    >>>  CPU Time used in HL GAP is   0.81 seconds
-    >>> wall Time used in HL GAP is   0.81 seconds
+    >>>  CPU Time used in HL GAP is   0.45 seconds
+    >>> wall Time used in HL GAP is   0.44 seconds
  
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
@@ -1930,7 +1951,7 @@
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -39.72686368143634183525      0.431601991715840D-05
+        1           -39.72686368143637025696      0.431601991520683D-05
  
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -1948,12 +1969,12 @@
 
       Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
 
-      -39.7268636814      -39.7268636813  -0.0000000002  -0.0000000002   0.9168176747
+      -39.7268636814      -39.7268636813  -0.0000000002  -0.0000000002   0.9170322058
  
  Trust radius increased due to good ratio.
  Updated trust radius   0.50000
-    >>>  CPU Time used in Geom. opt. is   1.10 seconds
-    >>> wall Time used in Geom. opt. is   1.10 seconds
+    >>>  CPU Time used in Geom. opt. is   0.58 seconds
+    >>> wall Time used in Geom. opt. is   0.59 seconds
  
  
  
@@ -2004,8 +2025,8 @@
    H       -2.0228918141            0.0013054758            0.7152021615
    H        1.0129609231            1.7505671210            0.7162691376
    H        1.0099413451           -1.7531943018            0.7141337655
-    >>>  CPU Time used in two-grad is   0.14 seconds
-    >>> wall Time used in two-grad is   0.14 seconds
+    >>>  CPU Time used in two-grad is   0.08 seconds
+    >>> wall Time used in two-grad is   0.08 seconds
 
 
                    nuc-el attr contribution to gradient
@@ -2040,7 +2061,7 @@
    H       -0.1657587646            0.0001068253            0.0586046295
    H        0.0830039260            0.1434444038            0.0586922153
    H        0.0827572105           -0.1436612145            0.0585177453
-    >>>  CPU Time used in reorth-g is   0.01 seconds
+    >>>  CPU Time used in reorth-g is   0.00 seconds
     >>> wall Time used in reorth-g is   0.00 seconds
 
 
@@ -2054,7 +2075,7 @@
    H       -0.0000001746            0.0000002437            0.0000000779
  
  
- RMS gradient norm (au):      0.0000039526647990
+ RMS gradient norm (au):      0.0000039526647998
  
  
     >>>  CPU Time used in SVD is   0.00 seconds
@@ -2081,7 +2102,7 @@
        1    -1.078659D-06   2.884216D-07  -1.167051D-06  -9.689869D-07
 
                Column   9     Column  10     Column  11     Column  12
-       1     6.317699D-07   1.316003D-06   2.248648D-07   3.002942D-09
+       1     6.317699D-07   1.316003D-06   2.248648D-07   3.002945D-09
 
                Column  13     Column  14     Column  15
        1    -2.169594D-07   4.912754D-07  -1.213087D-06
@@ -2097,13 +2118,13 @@
 
 
                Column   1     Column   2     Column   3     Column   4
-       1    -4.440892D-16  -1.990417D-07  -1.302959D-07  -5.903411D-07
+       1     0.000000D+00  -1.990417D-07  -1.302959D-07  -5.903411D-07
 
                Column   5     Column   6     Column   7     Column   8
        1    -1.228618D-06  -3.056863D-07   2.442268D-06  -2.097489D-06
 
                Column   9     Column  10     Column  11     Column  12
-       1     4.678343D-07   7.216859D-07  -2.411201D-06   2.695244D-07
+       1     4.678343D-07   7.216859D-07  -2.411201D-06   2.695243D-07
 
                Column  13     Column  14
        1     1.563135D-06  -1.316185D-06
@@ -2147,7 +2168,7 @@
        1    -1.078659D-06   2.884216D-07  -1.167051D-06  -9.689869D-07
 
                Column   9     Column  10     Column  11     Column  12
-       1     6.317699D-07   1.316003D-06   2.248648D-07   3.002942D-09
+       1     6.317699D-07   1.316003D-06   2.248648D-07   3.002945D-09
 
                Column  13     Column  14     Column  15
        1    -2.169594D-07   4.912754D-07  -1.213087D-06
@@ -2163,13 +2184,13 @@
 
 
                Column   1     Column   2     Column   3     Column   4
-       1    -8.881784D-16  -1.990417D-07  -1.302959D-07  -5.903411D-07
+       1     0.000000D+00  -1.990417D-07  -1.302959D-07  -5.903411D-07
 
                Column   5     Column   6     Column   7     Column   8
        1    -1.228618D-06  -3.056863D-07   2.442268D-06  -2.097489D-06
 
                Column   9     Column  10     Column  11     Column  12
-       1     4.678343D-07   7.216859D-07  -2.411201D-06   2.695244D-07
+       1     4.678343D-07   7.216859D-07  -2.411201D-06   2.695243D-07
 
                Column  13     Column  14
        1     1.563135D-06  -1.316185D-06
@@ -2248,8 +2269,8 @@
  Norm of gradient               :       0.000015
  Norm of step                   :       0.000005
  Updated trust radius           :       0.500000
-    >>>  CPU Time used in Geom. opt. is   0.17 seconds
-    >>> wall Time used in Geom. opt. is   0.17 seconds
+    >>>  CPU Time used in Geom. opt. is   0.09 seconds
+    >>> wall Time used in Geom. opt. is   0.09 seconds
 
 
                            End of Optimization 
@@ -2296,7 +2317,7 @@
  Energy change during optimization :      -0.000017 a.u.
                                              -0.045 kJ/mol
  
-    Total no. of matmuls used:                       939
+    Total no. of matmuls used:                       993
     Total no. of Fock/KS matrix evaluations:          14
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
@@ -2333,78 +2354,76 @@
                in Level 1 The Atomic Calculation                     
       Matrix Operation   # calls          CPU Time         Wall Time
       ===============================================================
-   L1 mat_trans               24            0.0002            0.0000
+   L1 mat_trans               24            0.0001            0.0000
    L1 mat_assign               8            0.0000            0.0000
    L1 mat_mul                 24            0.0001            0.0000
-   L1 mat_add                 32            0.0002            0.0000
+   L1 mat_add                 32            0.0002            0.0010
    L1 mat_daxpy               32            0.0001            0.0000
    L1 mat_dotproduct          16            0.0000            0.0000
    L1 mat_sqnorm2             40            0.0001            0.0000
-   L1 mat_add_block            6            0.0000            0.0010
+   L1 mat_add_block            6            0.0000            0.0000
    L1 mat_zero                33            0.0001            0.0000
    L1  mat_inv                 1            0.0001            0.0000
    L1 mat_write_to_disk        1            0.0000            0.0000
       ==============================================================
-   L1 TOTAL MAT                             0.0009            0.0010
+   L1 TOTAL MAT                             0.0007            0.0010
       ==============================================================
-   L1     II_get_overlap       8            0.0065            0.0060
-   L1     II_get_kinetic       8            0.0053            0.0050
-   L1   II_get_nucel_mat       8            0.0119            0.0160
-   L1 II_GET_EXCHANGE_MA       8            0.0223            0.0340
-   L1 II_get_coulomb_mat       8            0.0194            0.0220
+   L1     II_get_overlap       8            0.0047            0.0070
+   L1     II_get_kinetic       8            0.0031            0.0040
+   L1   II_get_nucel_mat       8            0.0080            0.0060
+   L1 II_GET_EXCHANGE_MA       8            0.0133            0.0130
+   L1 II_get_coulomb_mat       8            0.0110            0.0120
       ==============================================================
-   L1 TOTAL INTEGRAL                        0.0654            0.0830
+   L1 TOTAL INTEGRAL                        0.0401            0.0420
       ==============================================================
       ===============================================================
       Overall Timings for the Matrix Operations and Integral routines
                in Level 3 The Full molecular Calculation             
       Matrix Operation   # calls          CPU Time         Wall Time
       ===============================================================
-   L3 mat_to_full             16            0.0001            0.0000
-   L3 mat_trans              332            0.0018            0.0010
-   L3 mat_assign             424            0.0009            0.0010
+   L3 mat_to_full             17            0.0000            0.0000
+   L3 mat_trans              343            0.0012            0.0020
+   L3 mat_assign             435            0.0006            0.0000
    L3 mat_copy                 8            0.0000            0.0000
-   L3 mat_tr                  27            0.0001            0.0000
-   L3 mat_trAB                11            0.0000            0.0000
-   L3 mat_mul                914            0.0027            0.0020
-   L3 mat_add                685            0.0018            0.0030
-   L3 mat_daxpy              652            0.0012            0.0020
-   L3 mat_dotproduct         468            0.0009            0.0020
-   L3 mat_sqnorm2            328            0.0007            0.0000
-   L3 mat_diag_f               1            0.0001            0.0000
-   L3 mat_scal               281            0.0005            0.0010
-   L3 mat_zero                70            0.0002            0.0000
-   L3 mat_density_from_o       1            0.0000            0.0000
+   L3 mat_tr                  58            0.0001            0.0000
+   L3 mat_trAB                22            0.0000            0.0000
+   L3 mat_mul                969            0.0019            0.0050
+   L3 mat_add                747            0.0013            0.0000
+   L3 mat_daxpy              664            0.0008            0.0000
+   L3 mat_dotproduct         468            0.0006            0.0000
+   L3 mat_sqnorm2            361            0.0006            0.0000
+   L3 mat_scal               282            0.0003            0.0000
+   L3 mat_zero                70            0.0001            0.0000
    L3 mat_scal_dia_vec         8            0.0000            0.0000
    L3 mat_dsyev                4            0.0001            0.0000
-   L3 mat_dsyevx              18            0.0006            0.0000
-   L3 mat_identity            25            0.0001            0.0000
-   L3 mat_write_to_disk       12            0.0002            0.0000
+   L3 mat_dsyevx              18            0.0004            0.0010
+   L3 mat_identity            36            0.0001            0.0010
+   L3 mat_write_to_disk       12            0.0001            0.0000
    L3 mat_read_from_disk       3            0.0000            0.0000
       ==============================================================
-   L3 TOTAL MAT                             0.0114            0.0120
+   L3 TOTAL MAT                             0.0078            0.0070
       ==============================================================
-   L3     II_get_overlap       4            0.0079            0.0090
-   L3     II_get_kinetic       4            0.0078            0.0080
-   L3   II_get_nucel_mat       4            0.0211            0.0200
-   L3 II_GET_NN_GRADIENT       4            0.0001            0.0000
-   L3 II_precalc_ScreenM       4            0.0825            0.0970
-   L3 II_get_ne_gradient       4            0.0524            0.0530
-   L3 II_GET_KINETIC_GRA       4            0.0123            0.0120
-   L3 II_GET_REORTHONORM       4            0.0215            0.0210
-   L3  II_get_J_gradient       4            0.1478            0.1570
-   L3  II_get_K_gradient       4            0.4233            0.4270
-   L3  II_GET_K_GRADIENT       4            0.4233            0.4270
-   L3      II_get_nucpot       4            0.0001            0.0010
-   L3 II_GET_EXCHANGE_MA      14            0.3715            0.3820
-   L3 II_get_coulomb_mat      14            0.2891            0.2910
-   L3           homolumo       4            3.0668            3.1130
+   L3     II_get_overlap       4            0.0043            0.0050
+   L3     II_get_kinetic       4            0.0051            0.0050
+   L3   II_get_nucel_mat       4            0.0139            0.0130
+   L3 II_GET_NN_GRADIENT       4            0.0000            0.0000
+   L3 II_precalc_ScreenM       4            0.0459            0.0440
+   L3 II_get_ne_gradient       4            0.0271            0.0270
+   L3 II_GET_KINETIC_GRA       4            0.0064            0.0070
+   L3 II_GET_REORTHONORM       4            0.0106            0.0110
+   L3  II_get_J_gradient       4            0.0748            0.0750
+   L3  II_get_K_gradient       4            0.2092            0.2090
+   L3  II_GET_K_GRADIENT       4            0.2092            0.2090
+   L3      II_get_nucpot       4            0.0000            0.0000
+   L3 II_GET_EXCHANGE_MA      14            0.2017            0.2040
+   L3 II_get_coulomb_mat      14            0.1672            0.1670
+   L3           homolumo       4            1.6165            1.6170
       ==============================================================
-   L3 TOTAL INTEGRAL                        4.5051            4.5920
+   L3 TOTAL INTEGRAL                        2.3839            2.3870
       ==============================================================
-    >>>  CPU Time used in LSDALTON is   4.65 seconds
-    >>> wall Time used in LSDALTON is   4.77 seconds
+    >>>  CPU Time used in LSDALTON is   2.48 seconds
+    >>> wall Time used in LSDALTON is   2.48 seconds
 
     End simulation
-     Date and time (Linux)  : Fri Mar 24 09:35:48 2017
+     Date and time (Linux)  : Tue Apr  4 08:55:59 2017
      Host name              : localhost.localdomain                   
