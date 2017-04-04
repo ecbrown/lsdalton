@@ -3223,6 +3223,7 @@ end subroutine AddF12CcouplingCorrection
      if (comb_list) print *, "WARNING: Using combined list for occupied and virtual&
            & spaces in fragment expansion"
 
+     UseExpansionStep = .FALSE.
      IF(DECinfo%fragopt_exp_model.EQ.DECinfo%fragopt_red_model.AND.&
           & (DECinfo%Frag_RedOcc_Scheme.EQ.DECinfo%Frag_RedVir_Scheme).AND.&
           & (DECinfo%Frag_Exp_Scheme.EQ.DECinfo%Frag_RedOcc_Scheme))THEN
@@ -3303,6 +3304,9 @@ end subroutine AddF12CcouplingCorrection
 
   end subroutine fragment_expansion_procedure
 
+  !> \brief init Info used to save from Expansion to be used for reduction
+  !> \author Thomas Kjaergaard
+  !> \date April 2017
   subroutine initsaveExpansionStepForReduction()
     implicit none
     nEnergiesSaved = 0
@@ -3312,6 +3316,9 @@ end subroutine AddF12CcouplingCorrection
     LastExpansion_nVirt2 = 0
   end subroutine initsaveExpansionStepForReduction
   
+  !> \brief Save Info from Expansion to be used for reduction
+  !> \author Thomas Kjaergaard
+  !> \date April 2017
   subroutine saveExpansionStepForReduction(AtomicFragment)
     implicit none
     !> Atomic fragment to be optimized
@@ -3712,15 +3719,13 @@ end subroutine AddF12CcouplingCorrection
 
      if (comb_list) occ_red_conv = .true.
      if (vir_red_conv.and.occ_red_conv) reduction_converged = .true.
-
-     write(DECinfo%output,*)'DEBUG: INIT no_min,no_max,nv_min,nv_max=',no_min,no_max,nv_min,nv_max
+    
      REDUCTION_LOOP: do iter=1,DECinfo%maxiter        
         ! Exit before doing anything if the fragment cannot be reduced:
         if (reduction_converged) exit REDUCTION_LOOP
         
         ! REDUCE FRAGMENT:
         ! ****************
-        write(DECinfo%output,*)'DEBUG: redocc,redvir',redocc,redvir
         if (redocc.and.(.not.redvir)) then
            ! keep old virtual space and change occupied one
            nv_new = nv_old
@@ -3734,7 +3739,6 @@ end subroutine AddF12CcouplingCorrection
            ! orbital between max and min:
            nv_new = nv_max - ceiling((nv_max - nv_min)/2.0_realk)
         else if (redocc.and.redvir) then
-           write(DECinfo%output,*)'DEBUG: redocc.and.redvir',redocc.and.redvir
            ! The new condition is set by removing half of the occ
            ! and vir orbital between max and min:
            no_new = no_max - ceiling((no_max - no_min)/2.0_realk)
@@ -3743,7 +3747,6 @@ end subroutine AddF12CcouplingCorrection
            call lsquit("ERROR(fragment_reduction_procedure): space to reduce not defined", &
                 & DECinfo%output)
         end if
-        write(DECinfo%output,*)'DEBUG: no_new,nv_new',no_new,nv_new
         
         ! Check for rare case (mostly debug):
         if ((no_new==no_old).and.(nv_new==nv_old)) then
@@ -3829,7 +3832,6 @@ end subroutine AddF12CcouplingCorrection
            call check_red_space_convergence(nv_old,nv_new,nv_min,nv_max,nv_gap,vir_red_conv,occ_red_conv, &
                 & reduction_converged,.not.redocc,step_accepted)
         end if SpaceConvergence
-        write(DECinfo%output,*)'DEBUG: AFTER check_red_space no_min,no_max,nv_min,nv_max=',no_min,no_max,nv_min,nv_max
         
         ! If everything has converged then we keep the last valid
         ! information and quit the loop:
@@ -3878,7 +3880,6 @@ end subroutine AddF12CcouplingCorrection
               nv_min = nv_new
            end if
         end if
-        write(DECinfo%output,*)'DEBUG: END OF LOOP no_min,no_max,nv_min,nv_max=',no_min,no_max,nv_min,nv_max
         ! swicht spaces to be reduce only when the initial one is fully converged
         if (vir_red_conv) then
            redocc = .true.
