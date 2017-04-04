@@ -46,6 +46,11 @@ module fragment_energy_module
          & ccsdpt_energy_e5_pair, ccsdpt_decnp_e5_frag
   use dec_tools_module, only: GetSortedList
   use lofex_tools
+  integer,save :: nEnergiesSaved
+  integer,save :: LastExpansion_nOcc1
+  integer,save :: LastExpansion_nVirt1
+  integer,save :: LastExpansion_nOcc2
+  integer,save :: LastExpansion_nVirt2
 
 public :: optimize_atomic_fragment, pair_driver_singles, atomic_driver, &
         & pair_driver, atomic_driver_advanced, plot_pair_energies, &
@@ -3211,19 +3216,33 @@ end subroutine AddF12CcouplingCorrection
      !> Integral information
      type(lsitem), intent(inout)       :: mylsitem
      
-     logical :: full_mol, expansion_converged, MP2_converged, comb_list
+     logical :: full_mol, expansion_converged, MP2_converged, comb_list,UseExpansionStep
      real(realk), dimension(ndecenergies) :: Eold
 
      comb_list = (DECinfo%frag_exp_scheme==4)
      if (comb_list) print *, "WARNING: Using combined list for occupied and virtual&
            & spaces in fragment expansion"
 
-
-
+     IF(DECinfo%fragopt_exp_model.EQ.DECinfo%fragopt_red_model.AND.&
+          & (DECinfo%Frag_RedOcc_Scheme.EQ.DECinfo%Frag_RedVir_Scheme).AND.&
+          & (DECinfo%Frag_Exp_Scheme.EQ.DECinfo%Frag_RedOcc_Scheme))THEN
+        !Expansion and Reduction is done using same model and same scheme
+        !typically RIMP2 and a distance based list.
+        !in this case the last iteration of the expansion can be
+        !chosen as the fist step of the reduction, without actually
+        !calculating anything because it have already been done.
+        UseExpansionStep = .TRUE.
+        call initsaveExpansionStepForReduction()
+     ENDIF
+     
      EXPANSION_LOOP: do iter=1,DECinfo%maxiter
 
         ! Save current fragment energies
         Eold = AtomicFragment%energies
+
+        IF(UseExpansionStep)THEN
+           Call saveExpansionStepForReduction(AtomicFragment)
+        ENDIF
 
         ! Expand fragment:
         call expand_fragment(no,nv,occ_priority_list,vir_priority_list,priority_list, &
@@ -3284,7 +3303,38 @@ end subroutine AddF12CcouplingCorrection
 
   end subroutine fragment_expansion_procedure
 
-
+  subroutine initsaveExpansionStepForReduction()
+    implicit none
+    nEnergiesSaved = 0
+    LastExpansion_nOcc1 = 0
+    LastExpansion_nVirt1 = 0
+    LastExpansion_nOcc2 = 0
+    LastExpansion_nVirt2 = 0
+  end subroutine initsaveExpansionStepForReduction
+  
+  subroutine saveExpansionStepForReduction(AtomicFragment)
+    implicit none
+    !> Atomic fragment to be optimized
+    type(decfrag),intent(inout) :: AtomicFragment
+    
+    IF(nEnergiesSaved.EQ.0)THEN
+       !nothing saved 
+       LastExpansion_nOcc2 = AtomicFragment%noccAOS
+       LastExpansion_nVirt2 = AtomicFragment%nvirtAOS
+       nEnergiesSaved = 1
+       if( DECinfo%PL > 1.AND.DECinfo%print_small_calc )then
+          write(DECinfo%output,'(4X,A)') 'Use Expansion Steps for Reduction'
+       endif
+    ELSEIF(nEnergiesSaved.GT.0)THEN
+       !saved something to 1
+       LastExpansion_nOcc1 = LastExpansion_nOcc2
+       LastExpansion_nVirt1 = LastExpansion_nVirt2
+       LastExpansion_nOcc2 = AtomicFragment%noccAOS
+       LastExpansion_nVirt2 = AtomicFragment%nvirtAOS
+       nEnergiesSaved = 2
+    ENDIF
+  end subroutine saveExpansionStepForReduction
+  
   !> \brief   Wrapper for reducing fragment by removing orbitals until error
   !>          is of size FOT. This is also done for reduced fragment, i.e. larger FOTs.
   !> \author Kasper Kristensen
@@ -3497,7 +3547,7 @@ end subroutine AddF12CcouplingCorrection
      real(realk) :: dE_occ, dE_vir
      integer :: no_exp, nv_exp, no_min, nv_min, no_max, nv_max
      integer :: no_old, nv_old, no_new, nv_new, iter
-     logical :: redocc, redvir, step_accepted, MP2_accepted
+     logical :: redocc, redvir, step_accepted, MP2_accepted,UseExpansionStep
      logical :: reduction_converged, occ_red_conv, vir_red_conv, comb_list
      logical, pointer :: OccAOS_old(:), VirAOS_old(:)
      real(realk), dimension(ndecenergies) :: Eexp, Eold
@@ -3511,13 +3561,47 @@ end subroutine AddF12CcouplingCorrection
      no_exp = AtomicFragment%noccAOS
      nv_exp = AtomicFragment%nvirtAOS
      Eexp = AtomicFragment%energies
+     UseExpansionStep = .FALSE.
+     IF(DECinfo%fragopt_exp_model.EQ.DECinfo%fragopt_red_model.AND.&
+          & (DECinfo%Frag_RedOcc_Scheme.EQ.DECinfo%Frag_RedVir_Scheme).AND.&
+          & (DECinfo%Frag_Exp_Scheme.EQ.DECinfo%Frag_RedOcc_Scheme))THEN
+        UseExpansionStep = .TRUE.
+        !Expansion and Reduction is done using same model and same scheme
+        !typically RIMP2 and a distance based list.
+        !in this case the last iteration of the expansion can be
+        !chosen as the fist step of the reduction, without actually
+        !calculating anything because it have already been done.
+        IF(nEnergiesSaved.EQ.1)THEN
+           !only one step was saved (Expansion converged in 2 steps)
+           !so this step was accepted 
+           no_max = LastExpansion_nOcc2
+           nv_max = LastExpansion_nVirt2
+           no_min = AtomicFragment%noccEOS
+           nv_min = AtomicFragment%nvirtEOS
+        ELSEIF(nEnergiesSaved.EQ.2)THEN
+           no_max = LastExpansion_nOcc2
+           nv_max = LastExpansion_nVirt2
+           no_min = LastExpansion_nOcc1
+           nv_min = LastExpansion_nVirt1
+        ELSE
+           no_min = AtomicFragment%noccEOS
+           nv_min = AtomicFragment%nvirtEOS
+           no_max = AtomicFragment%noccAOS
+           nv_max = AtomicFragment%nvirtAOS        
+        ENDIF
+     ELSE
+        ! Set boundaries of the list (min = EOS, max = Expanded fragment AOS)
+        ! note: if frozen core then core orbitals are already excluded from those numbers
+        no_min = AtomicFragment%noccEOS
+        nv_min = AtomicFragment%nvirtEOS
+        no_max = AtomicFragment%noccAOS
+        nv_max = AtomicFragment%nvirtAOS        
+     ENDIF     
 
-     ! Set boundaries of the list (min = EOS, max = Expanded fragment AOS)
-     ! note: if frozen core then core orbitals are already excluded from those numbers
-     no_min = AtomicFragment%noccEOS
-     nv_min = AtomicFragment%nvirtEOS
-     no_max = AtomicFragment%noccAOS
-     nv_max = AtomicFragment%nvirtAOS
+     if (DECinfo%PL > 1 .and. DECinfo%print_small_calc)then
+        write(DECinfo%output,'(A,I6,A,I6,A)') 'FOP: OccRange  (',no_min,':',no_max,')'
+        write(DECinfo%output,'(A,I6,A,I6,A)') 'FOP: VirtRange (',nv_min,':',nv_max,')'
+     endif
 
      ! The initial (or old) condition correspond to the expanded fragment
      no_old = no_exp
@@ -3541,11 +3625,20 @@ end subroutine AddF12CcouplingCorrection
         comb_list = .true.
         print *, "WARNING: Using combined list for occupied and virtual spaces in fragment reduction"
         ! if we use a combined list, virtual quatities refer to full space!
-        nv_exp = AtomicFragment%noccAOS + AtomicFragment%nvirtAOS
-        nv_min = AtomicFragment%noccEOS + AtomicFragment%nvirtEOS
-        nv_max = AtomicFragment%noccAOS + AtomicFragment%nvirtAOS
-        nv_old = nv_exp
-        nv_gap = nv_gap + no_gap
+        IF(UseExpansionStep)THEN
+           nv_min = nv_min + no_min
+           nv_max = nv_max + no_max
+           nv_old = nv_max
+           nv_gap = nv_gap + no_gap
+        ELSE
+           nv_min = AtomicFragment%noccEOS + AtomicFragment%nvirtEOS
+           nv_max = AtomicFragment%noccAOS + AtomicFragment%nvirtAOS
+           nv_old = nv_max
+           nv_gap = nv_gap + no_gap
+        ENDIF
+        if (DECinfo%PL > 1 .and. DECinfo%print_small_calc)then
+           write(DECinfo%output,'(A,I6,A,I6,A)') 'FOP: CombiRange(',nv_min,':',nv_max,')'
+        endif
      end if
 
      ! Define specific reduction parameters:
@@ -3620,15 +3713,14 @@ end subroutine AddF12CcouplingCorrection
      if (comb_list) occ_red_conv = .true.
      if (vir_red_conv.and.occ_red_conv) reduction_converged = .true.
 
-
-     REDUCTION_LOOP: do iter=1,DECinfo%maxiter
-
+     write(DECinfo%output,*)'DEBUG: INIT no_min,no_max,nv_min,nv_max=',no_min,no_max,nv_min,nv_max
+     REDUCTION_LOOP: do iter=1,DECinfo%maxiter        
         ! Exit before doing anything if the fragment cannot be reduced:
         if (reduction_converged) exit REDUCTION_LOOP
-
-
+        
         ! REDUCE FRAGMENT:
         ! ****************
+        write(DECinfo%output,*)'DEBUG: redocc,redvir',redocc,redvir
         if (redocc.and.(.not.redvir)) then
            ! keep old virtual space and change occupied one
            nv_new = nv_old
@@ -3642,47 +3734,48 @@ end subroutine AddF12CcouplingCorrection
            ! orbital between max and min:
            nv_new = nv_max - ceiling((nv_max - nv_min)/2.0_realk)
         else if (redocc.and.redvir) then
+           write(DECinfo%output,*)'DEBUG: redocc.and.redvir',redocc.and.redvir
            ! The new condition is set by removing half of the occ
            ! and vir orbital between max and min:
            no_new = no_max - ceiling((no_max - no_min)/2.0_realk)
            nv_new = nv_max - ceiling((nv_max - nv_min)/2.0_realk)
         else
            call lsquit("ERROR(fragment_reduction_procedure): space to reduce not defined", &
-              & DECinfo%output)
+                & DECinfo%output)
         end if
-
+        write(DECinfo%output,*)'DEBUG: no_new,nv_new',no_new,nv_new
+        
         ! Check for rare case (mostly debug):
         if ((no_new==no_old).and.(nv_new==nv_old)) then
            reduction_converged = .true.
            exit REDUCTION_LOOP
         end if
-
-
+        
+        
         if (comb_list) then
            call reduce_fragment_comb_list(AtomicFragment,MyMolecule,no,nv,nv_new, &
-              & Occ_AOS,Vir_AOS,priority_list)
+                & Occ_AOS,Vir_AOS,priority_list)
         else
            call reduce_fragment(AtomicFragment,MyMolecule,no,no_new,Occ_AOS, &
-              & occ_priority_list,.true.)
+                & occ_priority_list,.true.)
            call reduce_fragment(AtomicFragment,MyMolecule,nv,nv_new,Vir_AOS, &
-              & vir_priority_list,.false.)
+                & vir_priority_list,.false.)
         end if
-
+        
         ! Free old fragment and initialize the reduced fragment:
         call atomic_fragment_free(AtomicFragment)
         call atomic_fragment_init_orbital_specific(MyAtom,nv,no,Vir_AOS,Occ_AOS,OccOrbitals, &
-           & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.true.,.false.)
-
+             & VirOrbitals,MyMolecule,mylsitem,AtomicFragment,.true.,.false.)
+        
         ! Get new fragment energy:
         call fragment_energy_and_prop(AtomicFragment,add_mp2_opt=add_mp2_opt)
-
         ! Energy differences
         call get_fragopt_energy_error(AtomicFragment,AtomicFragment%ccmodel,Eexp)
-
+        
         ! print reduced fragment information:
         call fragopt_print_info(AtomicFragment,AtomicFragment%ccmodel,iter)
-
-
+        
+           
         ! CHECK CONVERGENCES:
         ! *******************
         ! Check if reduction step is accepted (Energy criterion):
@@ -3693,15 +3786,14 @@ end subroutine AddF12CcouplingCorrection
         else if (redocc.and.redvir) then
            call fragopt_check_convergence(AtomicFragment%ccmodel,AtomicFragment,FOT,step_accepted)
         end if
-
-
+        
         ! Test if fragment MP2 energies are converged
         if (add_mp2_opt) then
-
+           
            call get_fragopt_energy_error(AtomicFragment,MODEL_MP2,Eexp)
-
+           
            call fragopt_print_info(AtomicFragment,MODEL_MP2,iter,add_mp2_opt)
-
+           
            if (redocc.and.(.not.redvir)) then
               call fragopt_check_convergence(MODEL_MP2,AtomicFragment,dE_occ,MP2_accepted)
            else if (redvir.and.(.not.redocc)) then
@@ -3709,41 +3801,41 @@ end subroutine AddF12CcouplingCorrection
            else if (redocc.and.redvir) then
               call fragopt_check_convergence(MODEL_MP2,AtomicFragment,FOT,MP2_accepted)
            end if
-
+           
            ! require both MP2 and CC energy to be converged
            if (.not.MP2_accepted) then
               step_accepted = .false.
            end if
         end if
-
-
+        
+           
         ! If the step is accepted we need to save the frag info:
         if (step_accepted) then
            Eold = AtomicFragment%energies
            OccAOS_old = Occ_AOS
            VirAOS_old = Vir_AOS
         end if
-
-
+        
         ! Check convergence of spaces:
         SpaceConvergence: if (redocc.and.(.not.redvir)) then
            call check_red_space_convergence(no_old,no_new,no_min,no_max,no_gap,occ_red_conv,vir_red_conv, &
-              & reduction_converged,redocc,step_accepted)
+                & reduction_converged,redocc,step_accepted)
         else if (redvir.and.(.not.redocc)) then
            call check_red_space_convergence(nv_old,nv_new,nv_min,nv_max,nv_gap,vir_red_conv,occ_red_conv, &
-              & reduction_converged,redocc,step_accepted,comb_list=comb_list)
+                & reduction_converged,redocc,step_accepted,comb_list=comb_list)
         else if (redvir.and.redocc) then
            call check_red_space_convergence(no_old,no_new,no_min,no_max,no_gap,occ_red_conv,vir_red_conv, &
-              & reduction_converged,redocc,step_accepted)
+                & reduction_converged,redocc,step_accepted)
            call check_red_space_convergence(nv_old,nv_new,nv_min,nv_max,nv_gap,vir_red_conv,occ_red_conv, &
-              & reduction_converged,.not.redocc,step_accepted)
+                & reduction_converged,.not.redocc,step_accepted)
         end if SpaceConvergence
-
+        write(DECinfo%output,*)'DEBUG: AFTER check_red_space no_min,no_max,nv_min,nv_max=',no_min,no_max,nv_min,nv_max
+        
         ! If everything has converged then we keep the last valid
         ! information and quit the loop:
         FullConvergence: if (reduction_converged) then
            if (DECinfo%PL > 1 .and. DECinfo%print_small_calc) write(DECinfo%output,*) 'FOP: REDUCTION CONVERGED'
-
+           
            if (.not.step_accepted) then
               ! The last binary search step did not succeed so  
               ! we init everything to the last successful step
@@ -3756,7 +3848,6 @@ end subroutine AddF12CcouplingCorrection
            end if
            exit REDUCTION_LOOP
         end if FullConvergence
-
 
         ! SETTING PARAMETERS FOR NEXT ITERATION:
         ! **************************************
@@ -3787,7 +3878,7 @@ end subroutine AddF12CcouplingCorrection
               nv_min = nv_new
            end if
         end if
-
+        write(DECinfo%output,*)'DEBUG: END OF LOOP no_min,no_max,nv_min,nv_max=',no_min,no_max,nv_min,nv_max
         ! swicht spaces to be reduce only when the initial one is fully converged
         if (vir_red_conv) then
            redocc = .true.
@@ -3796,11 +3887,10 @@ end subroutine AddF12CcouplingCorrection
            redocc = .false.
            redvir = .true.
         end if
-
+        
         ! Sanity checks:
         if (no_min > no_max) call lsquit('FOP ERROR: no_min > no_max', DECinfo%output)
         if (nv_min > nv_max) call lsquit('FOP ERROR: nv_min > nv_max', DECinfo%output)
-
      end do REDUCTION_LOOP
      totit = totit + iter
 

@@ -21,7 +21,8 @@ MODULE DEC_settings_mod
   use infpar_module
   use lsmpi_param, only: LSMPIASYNCP
 #endif
-
+  logical :: Frag_Init_SizeNotSet
+  
   public ::  check_dec_input,check_cc_input,FullMemoryError,&
        & DEC_settings_print,set_geoopt_FOTs,&
        & find_model_number_from_input, free_decinfo,&
@@ -55,7 +56,7 @@ contains
     logical,intent(inout) :: doRI
     logical,save :: already_called = .false.
     integer :: nworkers
-
+    Frag_Init_SizeNotset = .TRUE.
     ! Sanity check that this routine is only called once for either **DEC OR **CC
     if(already_called) then
        call lsquit('Error: LSDALTON.INP must contain EITHER **DEC for DEC calculation OR &
@@ -469,7 +470,7 @@ contains
           ! Number of "average" atoms used to initialize a fragment (Excluded EOS)
           ! (one "average" atom corresponds to the average number of orbital per atom)
           read(input,*) DECinfo%Frag_Init_Size
-
+          Frag_Init_SizeNotset = .FALSE.
        case('.FRAG_EXP_SIZE')
           ! Number of "average" atoms used to expand a fragment
           ! (one "average" atom corresponds to the average number of orbital per atom)
@@ -1701,6 +1702,23 @@ contains
        endif
     endif
 
+    !Changing Frag_init_size if FOT is tight. No reason to do alot of small
+    !expansion steps, when we know the fragments will be fairly large. 
+    IF(Frag_Init_SizeNotset)THEN
+       IF(DECinfo%FOT.GE.0.9999999999E-4_realk)THEN          
+          !FOT greater than 1.000000E-4
+          !default FOT so do nothing
+       ELSEIF(DECinfo%FOT.GE.0.9999999999E-5_realk)THEN          
+          !FOT = 1.000000E-5 to 9.999E-5
+          !increase size of init frag. 
+          DECinfo%Frag_Init_Size = 30
+       ELSE
+          !FOT = below 1.0000E-5
+          DECinfo%Frag_Init_Size = 40
+       ENDIF
+       WRITE(Decinfo%output,*)'Warning: Increased initial fragment size'
+    ENDIF
+    
     !F12
     IF(DECinfo%F12)THEN
        if( DECinfo%ccmodel == MODEL_CCSD)then
