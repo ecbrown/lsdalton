@@ -973,8 +973,20 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             call mem_alloc(Ctmp,nsize2,'RIMP2:Ctmp')
          ENDIF
          ! Ctmp2(alpha,a,i,l) = TauVirt(A,l)*TauOcc(I,l)*C(alpha,A,I)*U(I,i)*U(A,a)
+         useGPU1 = useGPU
+#ifdef VAR_OPENACC
+         !GPU memory requirements in bytes (Ctmp,Ctmp2,TauVirtU,TauOccU)
+         MemGPUreq = (2*nsize2+NBA*nvirt8*nocc+nvirt8*nvirt8+nocc8*noccOut+&
+              & dimocc(1)*dimocc(2)*i8*dimocc(3)*dimocc(4))*8.0E0_realk
+         IF(MemGPUreq.GT.total_gpu)THEN
+            !I use total_gpu because at this point noone else should be using the 
+            !device, and free_gpu seem unreliable (mem not freed until it is needed)
+            UseGPU1 = .FALSE.
+            WRITE(DECInfo%output,*)'Deactivate GPU for BuildLTRIMP2OccModifiedFitCoeff2'
+         ENDIF
+#endif
          call BuildLTRIMP2OccModifiedFitCoeff2(NBA,noccOut,nvirt,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
-              & UseGPU,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle,&
+              & UseGPU1,nocc,nocc8,Calpha,TauOcc,UoccT,UoccEOST,TauVirt,UvirtT,VirtTrans,async_id,cublas_handle,&
               & Ctmp)
          
          IF(.NOT.use_bg_buf)THEN
@@ -983,11 +995,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !toccEOS(a,i,b,j) = sum_l -w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
          
          factor = 0.0E0_realk
-         !$acc enter data create(toccEOS%p%p) if(UseGPU)
+         !$acc enter data create(toccEOS%p%p) if(UseGPU1)
          do l=1,nLaplace               
             offsetO = 1 + (l-1)*NBA*nvirt*noccOut
             offsetO2 = l*NBA*nvirt*noccOut
-            if(UseGPU)THEN
+            if(UseGPU1)THEN
                call ls_dcopy_acc(NBA*nvirt*noccOut,Ctmp2(offsetO:offsetO2),1,Ctmp,&
                     & 1,async_id,cublas_handle)
                call ls_dscal_acc(NBA*nvirt*noccOut,-LaplaceW(l),Ctmp,1,async_id,cublas_handle)
@@ -999,17 +1011,18 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
             M = nvirt*noccOut          !rows of Output Matrix
             N = nvirt*noccOut          !columns of Output Matrix
             K = NBA                    !summation dimension            
-            IF(UseGPU)THEN
+            IF(UseGPU1)THEN
                call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO:offsetO2),&
                     & K,factor,toccEOS%p%p,M,&
                     & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
                     & async_id,cublas_handle)
             ELSE
+               !Replace with Blocked Version
                call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,toccEOS%p%p,M)
             ENDIF
             factor = 1.0E0_realk
          enddo
-         !$acc exit data copyout(toccEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU)
+         !$acc exit data copyout(toccEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU1)
          !        CALL LSTIMER('RIMP2: TampLaplaceOcc',TS4,TE4,LUPRI,FORCEPRINT)
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(Ctmp)
@@ -1278,20 +1291,32 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   call mem_alloc(Ctmp2,nsize1,'RIMP2:Ctmp2D')
                   call mem_alloc(Ctmp,nsize1,'RIMP2:CtmpC')
                ENDIF
+               useGPU1 = useGPU
+#ifdef VAR_OPENACC
+               !GPU memory requirements in bytes (Ctmp,Ctmp2,TauVirtU,TauOccU)
+               MemGPUreq = (2*nsize1+NBA*nvirt8*nocc+nvirt8*nvirtOut+nocc8*nocc8+&
+                    & dimvirt(1)*dimvirt(2)*i8*dimvirt(3)*dimvirt(4))*8.0E0_realk
+               IF(MemGPUreq.GT.total_gpu)THEN
+                  !I use total_gpu because at this point noone else should be using the 
+                  !device, and free_gpu seem unreliable (mem not freed until it is needed)
+                  UseGPU1 = .FALSE.
+                  WRITE(DECInfo%output,*)'Deactivate GPU for BuildLTRIMP2VirtModifiedFitCoeff2'
+               ENDIF
+#endif
                !Ctmp2(alpha,a,i,l) = TauOcc(I,l)*TauVirt(A,l)*Calpha(alpha,A,I)*UvirtEOST(A,a)*U(I,i)
                call BuildLTRIMP2VirtModifiedFitCoeff2(NBA,nocc,nvirtOut,nvirt8,nLaplace,Ctmp2,use_bg_buf,&
-                    & UseGPU,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,&
+                    & UseGPU1,nvirt,nocc8,Calpha,TauOcc,UoccT,TauVirt,UvirtT,UvirtEOST,async_id,&
                     & cublas_handle,Ctmp)
                
                IF(.NOT.use_bg_buf)call tensor_ainit(tvirtEOS,dimvirt)
                
                !tvirtEOS(a,i,b,j) = sum_l w_l*Ctmp2(alpha,a,i,l)*Ctmp2(alpha,b,j,l)
-               !$acc enter data create(tvirtEOS%p%p) if(UseGPU)
+               !$acc enter data create(tvirtEOS%p%p) if(UseGPU1)
                factor = 0.0E0_realk
                do l=1,nLaplace               
                   offsetO = 1 + (l-1)*NBA*nvirtOut*nocc
                   offsetO2 = l*NBA*nvirtOut*nocc
-                  if(UseGPU)THEN
+                  if(UseGPU1)THEN
                      call ls_dcopy_acc(NBA*nvirtOut*nocc,Ctmp2(offsetO:offsetO2),1,Ctmp,&
                           & 1,async_id,cublas_handle)
                      call ls_dscal_acc(NBA*nvirtOut*nocc,-LaplaceW(l),Ctmp,&
@@ -1314,7 +1339,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                   ENDIF
                   factor = 1.0E0_realk
                enddo
-               !$acc exit data copyout(tvirtEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU)
+               !$acc exit data copyout(tvirtEOS%p%p) delete(Ctmp,Ctmp2) if(UseGPU1)
                !           CALL LSTIMER('RIMP2: TampLaplaceVirt',TS4,TE4,LUPRI,FORCEPRINT)
                IF(use_bg_buf)THEN
                   call mem_pseudo_dealloc(Ctmp)
@@ -5637,12 +5662,12 @@ subroutine BuildLTRIMP2OccModifiedFitCoeff2(NBA,noccOut,nvirt,nvirt8,nLaplace,Ct
 #endif
   real(realk),intent(inout) :: Ctmp(NBA*nvirt8*noccOut*nLaplace)  !intent(inout)
   !local variables 
-  integer(kind=8) :: nsize1,nsize2
+!  integer(kind=8) :: nsize1,nsize2
   real(realk),pointer :: TauOccU(:),TauVirtU(:)
   integer :: l,offsetO3,offsetO4,M,N,K,offsetO,offsetO2,I,offsetOA,offsetOA2,ADIAG
   !FIXME can use Calpha3 as tmp array for Ctmp
-  nsize1 = noccOut*nvirt8*NBA*nLaplace
-  nsize2 = noccOut*nvirt8*NBA*nLaplace
+!  nsize1 = noccOut*nvirt8*NBA*nLaplace
+!  nsize2 = noccOut*nvirt8*NBA*nLaplace
   IF(use_bg_buf)THEN
      call mem_pseudo_alloc(TauVirtU,nvirt8*nvirt8)
      call mem_pseudo_alloc(TauOccU,nocc8*noccOut*i8)
