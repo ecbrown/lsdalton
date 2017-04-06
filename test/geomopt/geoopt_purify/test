@@ -20,6 +20,9 @@ f.add(string = 'Norm of gradient',rel_tolerance = 1.0e-8)
 f.add(string = 'Energy at final geometry',rel_tolerance = 1.0e-8)
 f.add(string = 'Energy change during optimization',rel_tolerance = 1.0e-8)
 
+f.add(from_string = 'Next geometry',
+      num_lines   = 25,
+      abs_tolerance = 1.0e-5)
 f.add(from_string = 'contribution to gradient',
       num_lines   = 8,
       ignore_below = 1.0e-7,
