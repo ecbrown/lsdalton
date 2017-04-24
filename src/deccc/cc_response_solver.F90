@@ -29,7 +29,6 @@ module cc_response_solver_module
    use array2_simple_operations
    use cc_tools_module
    use crop_tools_module
-   use ricc2_noddy_module
    use lofex_tools
 
    public :: cc_response_solver_wrapper, cc_response_solver, print_cc_excit
@@ -74,7 +73,7 @@ contains
       type(lofex_item), intent(inout), optional :: lofex_data
 
       type(tensor) :: iajb, fock, Co_l, Cv_l
-      logical :: use_t1, use_doubles, local, bg
+      logical :: use_doubles, local, bg
       integer :: os, vs
       integer(tensor_standard_int) :: type1,type2,aibj_type
 
@@ -86,21 +85,17 @@ contains
       select case (ccmodel)
       case(MODEL_MP2)
          use_doubles = .true.
-         use_t1 = .false.
          if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 1",DECinfo%output)
          if (.not.present(t2)) call lsquit("cc_response_solver: wrong input 2",DECinfo%output)
       case(MODEL_CCS)
          use_doubles = .false.
-         use_t1 = .false.
          if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 3",DECinfo%output)
       case(MODEL_RICC2)
          use_doubles = .false.
-         use_t1 = .true.
          if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 4",DECinfo%output)
          if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 5",DECinfo%output)
       case(MODEL_CCSD,MODEL_CC2)
          use_doubles = .true.
-         use_t1 = .true.
          if (.not.present(bopt1)) call lsquit("cc_response_solver: wrong input 6",DECinfo%output)
          if (.not.present(t1)) call lsquit("cc_response_solver: wrong input 7",DECinfo%output)
          if (.not.present(bopt2)) call lsquit("cc_response_solver: wrong input 8",DECinfo%output)
@@ -208,14 +203,15 @@ contains
       type(tensor) :: t1fock, foo, fvv, fov, fvo
 
       real(realk), pointer :: eocc(:),evir(:)
-      real(realk) :: overlap
+      real(realk) :: overlap,sc,k,SS,DD,dSdS,dDdD
 
       logical, pointer :: conv(:), singleex(:)
       logical :: allconv, use_singles, use_doubles, use_t1, read_guess
       logical :: read_file, non_linear, local, bg, use_t1fock
 
-      integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs
+      integer :: p,i,j,ii,aa,iter,pl,maxnumeival, os, vs,a,b
       integer(tensor_standard_int) :: type1, type2
+      integer(kind=long) :: idx
 
       ! For timings
       real(realk) :: dtw, ttot
@@ -442,8 +438,49 @@ contains
          ! compute overlap of optimized vector with CCS/TDHF vector for lofex
          lofex_data%excit(lofex_data%iexc) = excit(1)
          overlap = dabs(tensor_ddot(bopt1(1),btrack1))
+         ! This is component of CIS in CC singles vector (store in k)
+         k = overlap
+         sc = 1.0_realk/tensor_norm(bopt1(1))  ! scaling factor to normalize bopt1(1) in singles space
+         overlap = sc*overlap
          lofex_data%overlap(lofex_data%iexc) = overlap*overlap
          call tensor_free(btrack1)
+         
+         ! Extra diagnostics for CCSD:
+         ! | CCSD > = | CIS > + | dS > + | dD >
+#ifndef VAR_MPI
+         if(DECinfo%ccmodel==MODEL_CCSD .and. DECinfo%lofex%ccsd_diagnostics &
+              & .and. DECinfo%ccresp%LHTR) then
+            ! Overlap of singles-singles block of excitation vector
+            SS = tensor_ddot(bopt1(1),bopt1(1))
+            ! <dS|dS> = norm squared of CCSD singles vector orthogonal to CIS state,
+            ! provided that <CIS|CIS> = 1
+            dSdS = SS/k**2 - 1.0_realk
+
+            ! Overlap of doubles-doubles block of excitation vector
+            ! - remember to have restricted summation due to definition of left vector:
+            DD=0.0_realk
+            idx=0
+            do j=1,no
+               do b=1,nv
+                  do i=j,no
+                     do a=b,nv
+                        idx=idx+1
+                        DD = DD + bopt2(1)%p%p(idx)*bopt2(1)%p%p(idx)
+                     end do
+                  end do
+               end do
+            end do
+            DD = 0.5_realk*DD
+            ! <dD|dD> = norm squared of CCSD doubles vector,
+            ! provided that <CIS|CIS> = 1
+            dDdD = DD/k**2 
+
+            write(DECinfo%output,'(1X,a,i7,a,F15.5)') 'CCSD state ', lofex_data%iexc,  ' singles norm orth. to CIS ', dSdS
+            write(DECinfo%output,'(1X,a,i7,a,F15.5)') 'CCSD state ', lofex_data%iexc,  ' doubles norm orth. to CIS ', dDdD
+
+         end if
+#endif
+         
 
       else
 
@@ -1016,12 +1053,18 @@ contains
                end do
 
                ! calculate overlap with target vector to check for root flipping
+               sc = 1.0_realk/tensor_norm(btmp)  ! scaling factor normalize
+
                if (.not.use_doubles) then
                   ! Normalize bopt1
-                  sc = 1.0_realk/tensor_norm(btmp)
                   call tensor_scale(btmp,sc)
+                  overtmp = dabs(tensor_ddot(btmp,btrack1))
+               else
+                  ! Calculate overlap corresponding to normalized singles vector
+                  ! but without actually scaling the singles part because we 
+                  ! need to add the doubles component below.
+                  overtmp = sc*dabs(tensor_ddot(btmp,btrack1))
                end if
-               overtmp = dabs(tensor_ddot(btmp,btrack1))
                overtmp = overtmp*overtmp
 
                if (overtmp > overlap) then
@@ -1039,12 +1082,10 @@ contains
             end if
 
             if (use_doubles) then
-               do p=1,nexc
-                  call tensor_zero(bopt2(p))
-                  ! bopt = sum_i^M alpha(i,p) b(i) 
-                  do i=1,Mold
-                     call tensor_add(bopt2(p),alpha(i,p),b2(i))
-                  end do
+               call tensor_zero(bopt2(1))
+               ! bopt = sum_i^M alpha(i,newtarg) b(i) 
+               do i=1,Mold
+                  call tensor_add(bopt2(1),alpha(i,newtarg),b2(i))
                end do
             end if
          else
@@ -1353,19 +1394,24 @@ contains
    !> \Brief: Print cc excitation energies
    !> \Author: Pablo Baudin
    !> \Date:  Jan. 2016
-   subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp)
+   subroutine print_cc_excit(ccmodel,nexc,eival,singlescomp,string)
 
       implicit none
       integer, intent(in) :: ccmodel, nexc
       real(realk), intent(in) :: eival(nexc)
       real(realk), intent(in), optional :: singlescomp(nexc)
+      character(len=8), intent(in), optional :: string
 
       integer :: p, funit
+      character(len=8) :: model
+
+      model = DECinfo%cc_models(ccmodel)
+      if (present(string)) model = string
 
       ! print to LSDALTON.OUT
       if (present(singlescomp)) then
          write(DECinfo%output,'(//,x,a)')   '******************************************************************************'
-         write(DECinfo%output,'(x,a,24x,2a,24x,a)')   '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(DECinfo%output,'(x,a,24x,2a,24x,a)')   '*',model,' excitation energies','*'
          write(DECinfo%output,'(x,a)')   '******************************************************************************'
          write(DECinfo%output,'(/,x,a)') '      Exci.    Hartree           eV            cm-1           ||T1|| (%)'
          do p=1,nexc
@@ -1374,7 +1420,7 @@ contains
          end do
       else
          write(DECinfo%output,'(//6x,a)')   '************************************************************'
-         write(DECinfo%output,'(6x,a,15x,2a,15x,a)') '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(DECinfo%output,'(6x,a,15x,2a,15x,a)') '*',model,' excitation energies','*'
          write(DECinfo%output,'(6x,a)')   '************************************************************'
          write(DECinfo%output,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1         '
          do p=1,nexc
@@ -1387,7 +1433,7 @@ contains
       funit = 6
       if (present(singlescomp)) then
          write(funit,'(//,x,a)')   '******************************************************************************'
-         write(funit,'(x,a,24x,2a,24x,a)')   '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(funit,'(x,a,24x,2a,24x,a)')   '*',model,' excitation energies','*'
          write(funit,'(x,a)')   '******************************************************************************'
          write(funit,'(/,x,a)') '      Exci.    Hartree           eV            cm-1           ||T1|| (%)'
          do p=1,nexc
@@ -1396,7 +1442,7 @@ contains
          end do
       else
          write(funit,'(//6x,a)')   '************************************************************'
-         write(funit,'(6x,a,15x,2a,15x,a)') '*',DECinfo%cc_models(ccmodel),' excitation energies','*'
+         write(funit,'(6x,a,15x,2a,15x,a)') '*',model,' excitation energies','*'
          write(funit,'(6x,a)')   '************************************************************'
          write(funit,'(/,6x,a)') '      Exci.    Hartree           eV            cm-1         '
          do p=1,nexc
@@ -1691,7 +1737,7 @@ contains
                & startguess_model,vector,eival(1))
 
             ! project out previous roots
-            call project_out_previous_states_full(lofex_data%iexc,nbf,nof,nvf,S,C,vector)
+            if (ccmodel/=MODEL_CCS) call project_out_previous_states_full(lofex_data%iexc,nbf,nof,nvf,S,C,vector)
             call mem_dealloc(C)
             call mem_dealloc(S)
 
@@ -1948,16 +1994,18 @@ contains
       end do
 
       ! Eigenvalues also present in subspace but which are not a target of calculation
-      do i=k+1,M
-         if( abs(lambdaIMAG(i))>eivalthr) then
-            write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
-            write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
-            write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
-            write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
-            write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
-               & lambdaREAL(i),lambdaIMAG(i)
-         end if
-      end do
+      if(DECinfo%PL > 1) then
+         do i=k+1,M
+            if( abs(lambdaIMAG(i))>eivalthr) then
+               write(DECinfo%output,*) 'WARNING! Eigenvalue in subspace contains imaginary component!'
+               write(DECinfo%output,*) 'WARNING! However, this is not a target eigenvalue'
+               write(DECinfo%output,*) 'WARNING! so it is probably not a problem...'
+               write(DECinfo%output,'(1X,a,i7)') 'Eigenvalue number:     ',i
+               write(DECinfo%output,'(1X,a,2g20.10)') 'Real/imag components:  ',&
+                    & lambdaREAL(i),lambdaIMAG(i)
+            end if
+         end do
+      end if
 
    end subroutine cc_eigenvalue_check
 

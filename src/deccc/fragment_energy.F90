@@ -5105,7 +5105,7 @@ end subroutine AddF12CcouplingCorrection
         ! ----------
         call atomic_fragment_free(fragment)
         select case(DECinfo%ccmodel)
-        case(MODEL_CCS)
+        case(MODEL_CCS,MODEL_CPSD2,MODEL_CPSD3)
            ! nothing to free
         case(MODEL_RICC2)
            call tensor_free(t1)

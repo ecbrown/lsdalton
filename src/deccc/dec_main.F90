@@ -547,6 +547,7 @@ contains
      logical :: nto_ccs, save_info, read_hf_files, restart, exists
      character(30) :: filename
      type(lofex_item) :: lofex_data
+     logical,pointer :: which_exci(:)
 
      ! Send relevant information to slaves for MPI
 #ifdef VAR_MPI
@@ -560,6 +561,11 @@ contains
      read_hf_files = DECinfo%HFrestart .or. DECinfo%DECrestart
      ! Should we try to read everything?
      restart = DECinfo%DECrestart
+
+     ! Which excitation energies to calculate (default all)
+     ! ----------------------------------------------------
+     call mem_alloc(which_exci,DECinfo%ccresp%nexcitCCS)
+     call get_exci_list(which_exci)
 
      ! read or set default values to main lofex information
      call setup_lofex_data(lofex_data)
@@ -608,6 +614,12 @@ contains
      ista = lofex_data%iexc
      exci: do iexc=ista,lofex_data%nexc
 
+        ! Skip this excitation?
+        if(.not. which_exci(iexc)) then
+           write(DECinfo%output,'(1X,a,i7,a)') 'LOFEX: Skipping excitation ', iexc, &
+                & ' as requested in input'
+           cycle exci
+        end if
 
         ! Loop over lofex macro iterations
         ! --------------------------------
@@ -703,6 +715,7 @@ contains
      ! Delete molecule structure
      call molecule_finalize(molecule,.true.,free_lofex=.true.)
      call mem_dealloc(NTLMO)
+     call mem_dealloc(which_exci)
 
   end subroutine lofex_driver
 

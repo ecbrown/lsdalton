@@ -33,7 +33,7 @@ module dec_typedef_module
   ! Overall CC model: MODIFY FOR NEW MODEL!
   ! ---------------------------------------
   !> how many real models in total are there, disregard MODEL_NONE
-  integer,parameter :: ndecmodels   = 13
+  integer,parameter :: ndecmodels   = 16
   !> Number of different fragment energies
   integer,parameter :: MODEL_NONE       = 0
   integer,parameter :: MODEL_MP2        = 1
@@ -49,6 +49,9 @@ module dec_typedef_module
   integer,parameter :: MODEL_CCS        = 11
   integer,parameter :: MODEL_RICC2      = 12
   integer,parameter :: MODEL_SOSRIMP2   = 13
+  integer,parameter :: MODEL_RIMP3      = 14
+  integer,parameter :: MODEL_CPSD2      = 15
+  integer,parameter :: MODEL_CPSD3      = 16
 
   !> Reduction Schemes values for (DECinfo%Frag_RedOcc_Scheme)
   integer,parameter :: FragExpRedSchemeEnergyContrib = 1
@@ -110,6 +113,9 @@ module dec_typedef_module
   integer,parameter :: FRAGMODEL_OCCSOSRIMP2 = 33 !SOS-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_VIRTSOSRIMP2 = 34 !SOS-RI-MP2 occupied partitioning scheme
   integer,parameter :: FRAGMODEL_CCSDF12iterA = 35 ! RI-CCSD[F12] energy correction
+
+  ! Number of allowed CorNFLEx/LoFEx excitation energies in specific list
+  integer,parameter :: CORNFLEX_NEXCI_SPEC=30
 
   type ccresponse
      !> Number of CC Jacobian eigenvalues to determine
@@ -205,6 +211,14 @@ module dec_typedef_module
      real(realk) :: Fd_thr
      !> Call debug routines in LoFEx calculation
      logical :: debug
+     !> Number of specific CC excitation energies to calculate 
+     !> (0 by default which means that all excitation energies are calculated)
+     integer :: nexci_spec
+     !> IF nexci_spec /=0: List of excitation energies to calculate 
+     !> IF nexci_spec==0: this list is redundant and all excitation energies are calculated
+     integer :: exci_spec_list(cornflex_nexci_spec)
+     !> Calculate CCSD diagnostics (only works for non-MPI and left-transformation, for developers only!)
+     logical :: ccsd_diagnostics
   end type lofextype
 
   !> \author Kasper Kristensen
@@ -337,8 +351,10 @@ module dec_typedef_module
      logical     :: AllocFullInfoTensorOnBG
      !> GB NOT to allocate in background buffer 
      real(realk) :: MemNotInBackgroundBuffer 
-     !> Use minimal atomic orbital bath size in LoFEx integral calculation (memory conservative)
+     !> Use minimal atomic orbital bath size in ricc2 module (integral calculations)
      logical :: ricc2_minAObatch
+     !> Use minimal molecular orbital bath size in ricc2 module (potentially lots of recalculations)
+     logical :: ricc2_minMObatch
 
      ! Memory use for full molecule structure
      real(realk) :: fullmolecule_memory
@@ -1768,7 +1784,8 @@ module dec_typedef_module
 public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_RIMP2,&
      & MODEL_SOSEX,MODEL_LSTHCRIMP2,MODEL_MP3,MODEL_LAOMP2,&
-     & MODEL_CCS,MODEL_RICC2,FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
+     & MODEL_CCS,MODEL_RICC2,MODEL_RIMP3,MODEL_CPSD2,MODEL_CPSD3, &
+     & FRAGMODEL_OCCRICC2,FRAGMODEL_VIRTRICC2,&
      & nFOTs,MAX_ORB_MOCCSD,ndecenergies,FRAGMODEL_LAGMP2,&
      & FRAGMODEL_OCCMP2,FRAGMODEL_VIRTMP2,FRAGMODEL_LAGRPA,&
      & FRAGMODEL_OCCRPA,FRAGMODEL_VIRTRPA,FRAGMODEL_OCCCC2,&
@@ -1786,7 +1803,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & mp2_batch_construction,mypointer,&
      & joblist,traceback,int_batch,batchTOorb,MObatchInfo,DecAObatchinfo,&
      & SPgridbox,DECinfo,PNOSpaceInfo,pno_query_info,&
-     & dec_set_default_config,dec_set_model_names, lofex_item,&
+     & dec_set_default_config,dec_set_model_names, lofex_item,CORNFLEX_NEXCI_SPEC, &
      & FragExpRedSchemeEnergyContrib,FragExpRedSchemeFock,&
      & FragExpRedSchemeDistance,FragExpRedSchemeCommon,&
      & FragExpRedSchemeAbsOverlap
@@ -1874,7 +1891,11 @@ CONTAINS
     DECinfo%lofex%nto_thr = -100.0_realk
     DECinfo%lofex%ccs_nto_thr = 1.0e-3_realk
     DECinfo%lofex%debug = .false.
+    DECinfo%lofex%nexci_spec = 0
+    DECinfo%lofex%exci_spec_list = 0
+    DECinfo%lofex%ccsd_diagnostics=.false.
     DECinfo%ricc2_minAObatch = .false.
+    DECinfo%ricc2_minMObatch = .false.
 
     DECinfo%doDEC                  = .false.
     DECinfo%doRI                   = .false.
@@ -2189,6 +2210,8 @@ CONTAINS
     DECitem%cc_models(MODEL_MP2)        = 'MP2'
     DECitem%cc_models(MODEL_CC2)        = 'CC2'
     DECitem%cc_models(MODEL_CCS)        = 'CCS'
+    DECitem%cc_models(MODEL_CPSD2)      = 'CPSD2'
+    DECitem%cc_models(MODEL_CPSD3)      = 'CPSD3'
     DECitem%cc_models(MODEL_RICC2)      = 'RICC2'
     DECitem%cc_models(MODEL_CCSD)       = 'CCSD'
     DECitem%cc_models(MODEL_CCSDpT)     = 'CCSD(T)'
@@ -2197,6 +2220,7 @@ CONTAINS
     DECitem%cc_models(MODEL_RIMP2)      = 'RIMP2'
     DECitem%cc_models(MODEL_LSTHCRIMP2) = 'THCRIMP2'
     DECitem%cc_models(MODEL_MP3)        = 'MP3'
+    DECitem%cc_models(MODEL_RIMP3)      = 'RIMP3'
     DECitem%cc_models(MODEL_LAOMP2)     = 'LAOMP2'
     DECitem%cc_models(MODEL_SOSRIMP2)   = 'SOSRIMP2'
   end subroutine dec_set_model_names

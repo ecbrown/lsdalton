@@ -194,13 +194,21 @@ contains
        case('.CC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-       case('.CCS')
+       case('.CCS','.CIS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
-       case('.RICCS')
+       case('.RICCS','.RICIS')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
           doRI = .TRUE. !we need an Aux basis 
+       case('.CIS(D)','.CPSD2')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .true.
+       case('.CPSD3')
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles=.true. 
+          doRI = .true.
        case('.RICC2')
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles=.true. 
@@ -227,6 +235,10 @@ contains
        case('.MP3') 
           call find_model_number_from_input(word, DECinfo%ccModel)
           DECinfo%use_singles = .false.  
+       case('.RIMP3') 
+          call find_model_number_from_input(word, DECinfo%ccModel)
+          DECinfo%use_singles = .false.  
+          doRI = .TRUE. !we need an Aux basis 
 
        ! CC SOLVER INFO
        ! ==============
@@ -363,7 +375,7 @@ contains
        ! Read CC response keywords
        ! -------------------------
        case('*CCRESPONSE')
-          call read_cc_response_input(word,input,readword)
+          call read_cc_response_input(word,input,readword,doRI)
 
        ! Read LoFEx keywords
        ! -------------------
@@ -412,6 +424,8 @@ contains
        case('.FORCESUBSYSTEMLOC'); DECinfo%force_Occ_SubSystemLocality=.true.
        case('.RICC2_MINAOBATCH')
           DECinfo%ricc2_minAObatch=.true.
+       case('.RICC2_MINMOBATCH')
+          DECinfo%ricc2_minMObatch=.true.
 
 
     
@@ -969,7 +983,7 @@ contains
   !> \brief: Read *CCRESPONSE part of LSDALTON.INP file and set type accordingly
   !> \author: Pablo Baudin
   !> \date: Jan. 2016
-  subroutine read_cc_response_input(word,input,readword)
+  subroutine read_cc_response_input(word,input,readword,doRI)
 
      implicit none
      !> Word read from input
@@ -978,6 +992,8 @@ contains
      integer, intent(in) :: input
      !> Logical for keeping track of when to read
      logical, intent(inout) :: readword
+     !> Logical for requirments of RI basis sets
+     logical, intent(inout) :: doRI
 
      do ! loop over input keywords
 
@@ -989,17 +1005,7 @@ contains
 
         if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
 
-        if(word(1:2) .eq. '**') then
-           readword=.false.
-           exit
-        endif
-
         if(word(1:1) == '*') then
-           backspace(input)
-           exit
-        end if
-
-        if(word(1:13) == '*END OF INPUT') then
            backspace(input)
            exit
         end if
@@ -1080,7 +1086,7 @@ contains
   end subroutine read_cc_response_input
 
 
-  !> \brief: Read *LOFEX part of LSDALTON.INP file and set type accordingly
+  !> \brief: Read *LOFEX or *CORNFLEX part of LSDALTON.INP file and set type accordingly
   !> \author: Pablo Baudin
   !> \date: Feb. 2016
   subroutine read_lofex_input(word,input,readword,doRI)
@@ -1111,12 +1117,7 @@ contains
 
         if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
 
-        if(word(1:2) .eq. '**') then
-           readword=.false.
-           exit
-        endif
-
-        if(word(1:13) == '*END OF INPUT') then
+        if(word(1:1) == '*') then
            backspace(input)
            exit
         end if
@@ -1169,6 +1170,24 @@ contains
            read(input,*) DECinfo%lofex%Fd_thr
        case('.DEBUG')
           DECinfo%lofex%debug = .true.
+       case('.NEXCI_SPEC')
+          ! Specific excitation energies to calculate (based on CIS indices). Input format:
+          ! < number of excitation energies >
+          ! < list of excitation energies>
+          ! Example (calculate excitation energies number 1,2, and 5): 
+          ! .NEXCI_SPEC
+          ! 3
+          ! 1 2 5
+          read(input,*) DECinfo%lofex%nexci_spec
+          if(DECinfo%lofex%nexci_spec > CORNFLEX_NEXCI_SPEC) then
+             write(DECinfo%output,*) 'The number of requested specific excitation energies is too high.'
+             write(DECinfo%output,*) 'Please increase CORNFLEX_NEXCI_SPEC and recompile'
+             write(DECinfo%output,*) 'Current value CORNFLEX_NEXCI_SPEC = ',CORNFLEX_NEXCI_SPEC
+             call lsquit('The number of requested specific excitation energies is too high.',-1)
+          end if
+          read(input,*) DECinfo%lofex%exci_spec_list(1:DECinfo%lofex%nexci_spec)
+       case('.CCSD_DIAGNOSTICS')
+          DECinfo%lofex%ccsd_diagnostics=.true.
 
         case default
            write(DECinfo%output,*) "Undefined keyword in *LOFEX input: ",word
@@ -1245,6 +1264,8 @@ contains
        ! MODIFY FOR NEW MODEL
        ! Some models are not compatible with DECNP
        select case(DECinfo%ccmodel) 
+       case (MODEL_RIMP3)
+          call lsquit("RIMP3 model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_RICC2)
           call lsquit("RICC2 model is not compatible with DECNP yet",DECinfo%output)
        case (MODEL_CCS)
@@ -1457,9 +1478,11 @@ contains
           DECinfo%ccresp%nexcitCCS = DECinfo%ccresp%nexcit
        end if
 
-       ! no CCS start guess for CCS model
-       if (DECinfo%ccmodel == MODEL_CCS) DECinfo%ccresp%ccs_start_guess = .false.
-       if (DECinfo%ccresp%P_EOM_MBPT2) DECinfo%ccresp%ccs_start_guess = .false.
+       ! no CCS start guess for CCS and P_EOM_MBPT2 model
+       select case(DECinfo%ccmodel)
+       case(MODEL_CCS, MODEL_MP2, MODEL_CPSD2, MODEL_CPSD3);
+          DECinfo%ccresp%ccs_start_guess = .false.
+       end select
 
     end if CCresponse
 
@@ -1485,6 +1508,9 @@ contains
        select case(DECinfo%ccmodel)
        case(MODEL_RICC2,MODEL_CCSD)
           !everything is fine
+       case(MODEL_CPSD2, MODEL_CPSD3)
+          ! optimization model set to input model
+          DECinfo%lofex%xos_opt_model = DECinfo%ccmodel
        case(MODEL_CCS)
           ! print warning for developer choice only
           write(DECinfo%output,'(4X,A)') "WARNING: This choice of model for LoFEx can only&
@@ -1537,6 +1563,8 @@ contains
           DECinfo%lofex%list = 8
           ! use force spectrum for cornflex
           if (DECinfo%ccresp%spectrum) DECinfo%lofex%force_spectrum = .true.
+          ! optimization model set to input model for cornflex
+          DECinfo%lofex%xos_opt_model = DECinfo%ccmodel
        end if
 
        if (DECinfo%lofex%nto_thr<-10.0_realk) then
@@ -1545,7 +1573,7 @@ contains
              ! Threshold used for cornflex
              DECinfo%lofex%nto_thr = 1.0e-4_realk
           else
-             ! Threshold used for lofex
+             ! Threshold used for cornflex
              DECinfo%lofex%nto_thr = 1.0e-1_realk
           end if
        end if
@@ -1942,6 +1970,19 @@ contains
        end if
     end if
 
+    ! RIMP3 testing
+    if(DECinfo%ccmodel==MODEL_RIMP3) then
+       if(.not.DECinfo%full_molecular_cc) then
+          call lsquit('RIMP3 only implemented for full molecular CC!',-1)
+       end if
+       if(DECinfo%first_order) then
+          call lsquit('No first-order properties for RIMP3!',-1)
+       end if
+       if(.not. DECinfo%use_canonical) then
+          call lsquit('MP3 only implemented for canonical orbitals, insert .CANONICAL!',-1)
+       end if
+    end if
+
     ! RICC2
     if (DECinfo%ccmodel==MODEL_RICC2) then
        if (DECinfo%CCSDpreventcanonical) then
@@ -1988,6 +2029,10 @@ contains
        ! Only for dense matrices for now
        if(matrix_type/=mtype_dense) then
           call lsquit('Removing linear dep. is only implemented for dense matrices!',-1)
+       end if
+       ! Only for canonical or LoFEx (which also uses the canonical MO file)
+       if( (.not. DECinfo%use_canonical) .and. (.not. DECinfo%do_lofex) ) then
+          call lsquit('Removing linear dep. is only implemented for canonical orbitals or LoFEx!',-1)
        end if
     end if
 
@@ -2106,6 +2151,7 @@ contains
     write(lupri,*) 'lofex%Fd_thr',  DECinfo%lofex%Fd_thr
     write(lupri,*) 'lofex%debug',  DECinfo%lofex%debug
     write(lupri,*) 'ricc2_minAObatch',  DECinfo%ricc2_minAObatch
+    write(lupri,*) 'ricc2_minMObatch',  DECinfo%ricc2_minMObatch
 
     write(lupri,*) 'doDEC ', DECitem%doDEC
     write(lupri,*) 'DECCO ', DECitem%DECCO
@@ -2267,8 +2313,9 @@ contains
 
     case('.MP2');     modelnumber = MODEL_MP2
     case('.CC2');     modelnumber = MODEL_CC2
-    case('.CCS');     modelnumber = MODEL_CCS
-    case('.RICCS');   modelnumber = MODEL_CCS ! RICCS is just like CCS except it uses DENSFIT in the fock build
+    case('.CCS','.RICCS','.CIS','.RICIS');     modelnumber = MODEL_CCS
+    case('.CPSD2','.CIS(D)'); modelnumber = MODEL_CPSD2
+    case('.CPSD3');   modelnumber = MODEL_CPSD3
     case('.RICC2');   modelnumber = MODEL_RICC2
     case('.CCSD');    modelnumber = MODEL_CCSD
     case('.CCD');     modelnumber = MODEL_CCSD  ! effectively use CCSD where singles amplitudes are zeroed
@@ -2279,6 +2326,7 @@ contains
     case('.SOSRIMP2');   modelnumber = MODEL_SOSRIMP2
     case('.LSTHCRIMP2'); modelnumber = MODEL_LSTHCRIMP2
     case('.MP3');     modelnumber = MODEL_MP3
+    case('.RIMP3');     modelnumber = MODEL_RIMP3
     case default
        print *, 'Model not found: ', myword
        write(DECinfo%output,*)'Model not found: ', myword
@@ -2286,6 +2334,12 @@ contains
        write(DECinfo%output,*)'.MP2'
        write(DECinfo%output,*)'.CC2'
        write(DECinfo%output,*)'.CCS'
+       write(DECinfo%output,*)'.RICCS'
+       write(DECinfo%output,*)'.CIS'
+       write(DECinfo%output,*)'.RICIS'
+       write(DECinfo%output,*)'.CIS(D)'
+       write(DECinfo%output,*)'.CPSD2'
+       write(DECinfo%output,*)'.CPSD3'
        write(DECinfo%output,*)'.RICC2'
        write(DECinfo%output,*)'.CCSD'
        write(DECinfo%output,*)'.CCD'
@@ -2295,6 +2349,7 @@ contains
        write(DECinfo%output,*)'.RIMP2'
        write(DECinfo%output,*)'.LS-THC-RIMP2'       
        write(DECinfo%output,*)'.MP3'       
+       write(DECinfo%output,*)'.RIMP3'       
        call lsquit('Requested model not found!',-1)
     end SELECT
 

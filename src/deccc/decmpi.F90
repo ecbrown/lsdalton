@@ -2670,7 +2670,11 @@ contains
     call ls_mpi_buffer(DECitem%lofex%ccs_nto_thr,Master)
     call ls_mpi_buffer(DECitem%lofex%Fd_thr,Master)
     call ls_mpi_buffer(DECitem%ricc2_minAObatch,Master)
+    call ls_mpi_buffer(DECitem%ricc2_minMObatch,Master)
     call ls_mpi_buffer(DECitem%lofex%debug,Master)
+    call ls_mpi_buffer(DECitem%lofex%nexci_spec,Master)
+    call ls_mpi_buffer(DECitem%lofex%exci_spec_list,cornflex_nexci_spec,infpar%master)
+    call ls_mpi_buffer(DECinfo%lofex%ccsd_diagnostics,Master)
 
     call ls_mpi_buffer(DECitem%doDEC,Master)
     call ls_mpi_buffer(DECitem%doRI,Master)
