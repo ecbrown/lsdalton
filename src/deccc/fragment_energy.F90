@@ -954,11 +954,15 @@ end subroutine AddF12CcouplingCorrection
     real(realk) :: prefac_coul,prefac_k,EoccCOS,EoccCSS,tmpJ,tmpK
     real(realk),pointer :: occ_tmp(:),virt_tmp(:)
     real(realk),pointer :: t(:,:,:,:), g(:,:,:,:), f(:,:), h(:)
-    logical ::  something_wrong,SOS,PerformLag! ,doOccPart, doVirtPart
+    logical ::  something_wrong,SOS,PerformLag,UseVirtContribs! ,doOccPart, doVirtPart
     integer :: noccEOS,nvirtEOS,noccAOS,nvirtAOS
-    integer :: i,j,k,a,b,c
+    integer :: i,j,k,a,b,c,ik,ak
+    real(realk), external :: ddot
 
     PerformLag = MyFragment%ccmodel==MODEL_MP2 .OR. MyFragment%ccmodel==MODEL_RIMP2
+    IF(DECinfo%OnlyOccPart)PerformLag = .FALSE. !only do Occ Energy
+    IF(DECinfo%OnlyVirtPart)PerformLag = .FALSE. !only do Virt Energy
+
     ! Lagrangian energy can be split into four contributions:
     ! The first two (Eocc and lag_occ) use occupied EOS orbitals and virtual AOS orbitals.
     ! The last two (Evirt and lag_virt) use virtual EOS orbitals and occupied AOS orbitals.
@@ -1088,203 +1092,230 @@ end subroutine AddF12CcouplingCorrection
 !            & Input dimensions do not match!',-1)
 !    end if
 !#endif
+    UseVirtContribs = DECinfo%Frag_RedOcc_Scheme .EQ. FragExpRedSchemeEnergyContrib
+    
 
+    IF(.NOT.DECinfo%OnlyVirtPart)THEN
 
-    ! Calculate Eocc and lag_occ
-    ! **************************
-
-    ! Point to tensor structure to avoid OMP problems:
-    h => tensor_get_data_ptr(t2occ)
-    t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
-    h => tensor_get_data_ptr(gocc)
-    g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
-    f => MyFragment%qqfock
-
-    call mem_TurnONThread_Memory()
-    !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,tmpJ,tmpK,j,b,i,a,c,virt_tmp) &
-    !$OMP SHARED(t,g,f,nvirtAOS,noccEOS,prefac_coul,prefac_k,myfragment, &
-    !$OMP PerformLag) REDUCTION(+:Eocc,lag_occ,EoccCOS,EoccCSS)
-    call init_threadmemvar()
-
-    ! Contributions from each individual virtual orbital
-    call mem_alloc(virt_tmp,nvirtAOS,'AFE:virt_tmp')
-    virt_tmp = 0.0E0_realk
-
-    !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
-    do j=1,noccEOS
-       do b=1,nvirtAOS
-          do i=1,noccEOS
-             do a=1,nvirtAOS
-
-
-                ! Contribution 1
-                ! --------------
-
-                ! Energy contribution for orbitals (j,b,i,a)
-                tmpJ =  t(a,i,b,j)*prefac_coul*g(a,i,b,j)
-                tmpK = -t(a,i,b,j)*prefac_k*g(b,i,a,j)
-                tmp = tmpJ + tmpK
-                ! Update total atomic fragment energy contribution 1
-                Eocc = Eocc + tmp
-                EoccCOS = EoccCOS + tmpJ
-                EoccCSS = EoccCSS + tmpK
-                ! Update contribution from orbital a
-                virt_tmp(a) = virt_tmp(a) + abs(tmp)
-                ! Update contribution from orbital b (only if different from a to avoid double counting)
-                if(a/=b) virt_tmp(b) = virt_tmp(b) + abs(tmp)
-
-
-                ! Contribution 2
-                ! --------------
-
-                ! Skip contribution 2 for anything but MP2 and RIMP2
-                if(PerformLag) then
-                   ! Multiplier (multiplied by one half)
-                   multaibj = prefac_coul*t(a,i,b,j) - prefac_k*t(b,i,a,j)
-
-                   do c=1,nvirtAOS
-
-                      ! Energy contribution for orbitals (j,b,i,a,c)
-                      tmp = t(c,i,b,j)*f(c,a) + t(a,i,c,j)*f(c,b)
-                      tmp = multaibj*tmp
-
-                      ! Update total atomic fragment energy contribution 2
-                      lag_occ = lag_occ + tmp
-
+       ! Calculate Eocc and lag_occ
+       ! **************************
+       
+       ! Point to tensor structure to avoid OMP problems:
+       h => tensor_get_data_ptr(t2occ)
+       t(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+       h => tensor_get_data_ptr(gocc)
+       g(1:nvirtAOS,1:noccEOS,1:nvirtAOS,1:noccEOS) => h
+       f => MyFragment%qqfock
+       
+       IF(.NOT.PerformLag.AND..NOT.UseVirtContribs)THEN
+          EoccCOS = prefac_coul*ddot(nvirtAOS*noccEOS*nvirtAOS*noccEOS,t,1,g,1)
+          !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
+          do j=1,noccEOS
+             do i=1,noccEOS
+                do b=1,nvirtAOS                   
+                   EoccCSS = EoccCSS - prefac_k*ddot(nvirtAOS,t(1,i,b,j),1,g(b,i,1,j),nvirtAOS*noccEOS)
+!                   do a=1,nvirtAOS
+!                      EoccCSS = EoccCSS-t(a,i,b,j)*prefac_k*g(b,i,a,j)
+!                   enddo
+                enddo
+             enddo
+          enddo
+          Eocc = EoccCOS + EoccCSS
+       ELSE
+          call mem_TurnONThread_Memory()
+          !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,tmpJ,tmpK,j,b,i,a,c,virt_tmp,ak) &
+          !$OMP SHARED(t,g,f,nvirtAOS,noccEOS,prefac_coul,prefac_k,myfragment, &
+          !$OMP PerformLag) REDUCTION(+:Eocc,lag_occ,EoccCOS,EoccCSS)
+          call init_threadmemvar()
+          ! Contributions from each individual virtual orbital
+          call mem_alloc(virt_tmp,nvirtAOS,'AFE:virt_tmp')
+          virt_tmp = 0.0E0_realk
+          
+          !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
+          do j=1,noccEOS
+             do b=1,nvirtAOS
+                do i=1,noccEOS
+                   do a=1,nvirtAOS
+                      
+                      
+                      ! Contribution 1
+                      ! --------------
+                      
+                      ! Energy contribution for orbitals (j,b,i,a)
+                      tmpJ =  t(a,i,b,j)*prefac_coul*g(a,i,b,j)
+                      tmpK = -t(a,i,b,j)*prefac_k*g(b,i,a,j)
+                      tmp = tmpJ + tmpK
+                      ! Update total atomic fragment energy contribution 1
+                      Eocc = Eocc + tmp
+                      EoccCOS = EoccCOS + tmpJ
+                      EoccCSS = EoccCSS + tmpK
                       ! Update contribution from orbital a
-                      !virt_tmp(a) = virt_tmp(a) + tmp
+                      virt_tmp(a) = virt_tmp(a) + abs(tmp)
                       ! Update contribution from orbital b (only if different from a to avoid double counting)
-                      !if(a/=b) virt_tmp(b) = virt_tmp(b) + tmp
-                      ! Update contribution from orbital c (only if different from a and b)
-                      !if( (a/=c) .and. (b/=c) ) virt_tmp(c) = virt_tmp(c) + tmp
-
+                      if(a/=b) virt_tmp(b) = virt_tmp(b) + abs(tmp)
+                      
+                      
+                      ! Contribution 2
+                      ! --------------
+                      
+                      ! Skip contribution 2 for anything but MP2 and RIMP2
+                      if(PerformLag) then
+                         ! Multiplier (multiplied by one half)
+                         multaibj = prefac_coul*t(a,i,b,j) - prefac_k*t(b,i,a,j)
+                         
+                         do c=1,nvirtAOS
+                            
+                            ! Energy contribution for orbitals (j,b,i,a,c)
+                            tmp = t(c,i,b,j)*f(c,a) + t(a,i,c,j)*f(c,b)
+                            tmp = multaibj*tmp
+                            
+                            ! Update total atomic fragment energy contribution 2
+                            lag_occ = lag_occ + tmp
+                            
+                            ! Update contribution from orbital a
+                            !virt_tmp(a) = virt_tmp(a) + tmp
+                            ! Update contribution from orbital b (only if different from a to avoid double counting)
+                            !if(a/=b) virt_tmp(b) = virt_tmp(b) + tmp
+                            ! Update contribution from orbital c (only if different from a and b)
+                            !if( (a/=c) .and. (b/=c) ) virt_tmp(c) = virt_tmp(c) + tmp
+                            
+                         end do
+                         
+                      end if
+                      
+                      
                    end do
+                end do
+             end do
+          end do
+          !$OMP END DO NOWAIT
+       
+          ! Update total virtual contributions to fragment energy
+          !$OMP CRITICAL
+          do ak=1,nvirtAOS
+             MyFragment%VirtContribs(ak) = MyFragment%VirtContribs(ak) + virt_tmp(ak)
+          end do
+          !$OMP END CRITICAL
+          
+          call mem_dealloc(virt_tmp)
+          call collect_thread_memory()
+          !$OMP END PARALLEL
+          call mem_TurnOffThread_Memory()
+       ENDIF
 
-                end if
+       t => null()
+       g => null()
+       f => null()
 
-
+    ENDIF
+    
+    IF(.NOT.DECinfo%OnlyOccPart)THEN
+       ! Calculate Evirt and lag_virt
+       ! ****************************
+       
+       ! Point to tensor structure to avoid OMP problems:
+       h => tensor_get_data_ptr(t2virt)
+       t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+       h => tensor_get_data_ptr(gvirt)
+       g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
+       f => MyFragment%ppfock
+       
+       call mem_TurnONThread_Memory()
+       !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,k,occ_tmp,ik) &
+       !$OMP SHARED(t,g,f,noccAOS,nvirtEOS,prefac_coul,prefac_k,myfragment, &
+       !$OMP Performlag) REDUCTION(+:Evirt,lag_virt)
+       call init_threadmemvar()
+       
+       ! Contributions from each individual occupied orbital
+       call mem_alloc(occ_tmp,noccAOS,'AFE:occ_tmp')
+       occ_tmp = 0.0E0_realk
+       
+       !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
+       do j=1,noccAOS
+          do b=1,nvirtEOS
+             do i=1,noccAOS
+                do a=1,nvirtEOS
+                   
+                   
+                   ! Contribution 3
+                   ! --------------
+                   
+                   ! Multiplier (multiplied by one half)
+                   multaibj = prefac_coul*t(a,i,b,j) -prefac_k*t(b,i,a,j)
+                   
+                   
+                   ! Energy contribution for orbitals (j,b,i,a)
+                   tmp = multaibj*g(a,i,b,j)
+                   ! Update total atomic fragment energy contribution 3
+                   Evirt = Evirt + tmp
+                   
+                   ! Update contribution from orbital i
+                   occ_tmp(i) = occ_tmp(i) + abs(tmp)
+                   ! Update contribution from orbital j (only if different from i to avoid double counting)
+                   if(i/=j) occ_tmp(j) = occ_tmp(j) + abs(tmp)
+                   
+                   ! Contribution 4
+                   ! --------------
+                   
+                   ! Skip contribution 4 for anything but MP2 and RIMP2
+                   if(PerformLag) then
+                      
+                      do k=1,noccAOS
+                         
+                         tmp =  t(a,k,b,j)*f(k,i) + t(a,i,b,k)*f(k,j)
+                         tmp = -multaibj*tmp
+                         
+                         ! Update total atomic fragment energy contribution 4
+                         lag_virt = lag_virt + tmp
+                         
+                         ! Update contribution from orbital i
+                         occ_tmp(i) = occ_tmp(i) + tmp
+                         ! Update contribution from orbital j (only if different from i to avoid double counting)
+                         !if(i/=j) occ_tmp(j) = occ_tmp(j) + tmp
+                         ! Update contribution from orbital k (only if different from i and j)
+                         !if( (i/=k) .and. (j/=k) ) occ_tmp(k) = occ_tmp(k) + tmp
+                         
+                      end do
+                      
+                   end if
+                   
+                end do
              end do
           end do
        end do
-    end do
-    !$OMP END DO NOWAIT
-
-    ! Update total virtual contributions to fragment energy
-    !$OMP CRITICAL
-    do a=1,nvirtAOS
-       MyFragment%VirtContribs(a) = MyFragment%VirtContribs(a) + virt_tmp(a)
-    end do
-    !$OMP END CRITICAL
-
-    call mem_dealloc(virt_tmp)
-    call collect_thread_memory()
-    !$OMP END PARALLEL
-    call mem_TurnOffThread_Memory()
-
-
-    ! Calculate Evirt and lag_virt
-    ! ****************************
-
-    ! Point to tensor structure to avoid OMP problems:
-    h => tensor_get_data_ptr(t2virt)
-    t(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
-    h => tensor_get_data_ptr(gvirt)
-    g(1:nvirtEOS,1:noccAOS,1:nvirtEOS,1:noccAOS) => h
-    f => MyFragment%ppfock
-
-    call mem_TurnONThread_Memory()
-    !$OMP PARALLEL DEFAULT(none) PRIVATE(multaibj,tmp,j,b,i,a,k,occ_tmp) &
-    !$OMP SHARED(t,g,f,noccAOS,nvirtEOS,prefac_coul,prefac_k,myfragment, &
-    !$OMP Performlag) REDUCTION(+:Evirt,lag_virt)
-    call init_threadmemvar()
-
-    ! Contributions from each individual occupied orbital
-    call mem_alloc(occ_tmp,noccAOS,'AFE:occ_tmp')
-    occ_tmp = 0.0E0_realk
-
-    !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(3)
-    do j=1,noccAOS
-       do b=1,nvirtEOS
-          do i=1,noccAOS
-             do a=1,nvirtEOS
-
-
-                ! Contribution 3
-                ! --------------
-
-                ! Multiplier (multiplied by one half)
-                multaibj = prefac_coul*t(a,i,b,j) -prefac_k*t(b,i,a,j)
-
-
-                ! Energy contribution for orbitals (j,b,i,a)
-                tmp = multaibj*g(a,i,b,j)
-                ! Update total atomic fragment energy contribution 3
-                Evirt = Evirt + tmp
-
-                ! Update contribution from orbital i
-                occ_tmp(i) = occ_tmp(i) + abs(tmp)
-                ! Update contribution from orbital j (only if different from i to avoid double counting)
-                if(i/=j) occ_tmp(j) = occ_tmp(j) + abs(tmp)
-
-                ! Contribution 4
-                ! --------------
-
-                ! Skip contribution 4 for anything but MP2 and RIMP2
-                if(PerformLag) then
-
-                   do k=1,noccAOS
-
-                      tmp =  t(a,k,b,j)*f(k,i) + t(a,i,b,k)*f(k,j)
-                      tmp = -multaibj*tmp
-
-                      ! Update total atomic fragment energy contribution 4
-                      lag_virt = lag_virt + tmp
-
-                      ! Update contribution from orbital i
-                      occ_tmp(i) = occ_tmp(i) + tmp
-                      ! Update contribution from orbital j (only if different from i to avoid double counting)
-                      !if(i/=j) occ_tmp(j) = occ_tmp(j) + tmp
-                      ! Update contribution from orbital k (only if different from i and j)
-                      !if( (i/=k) .and. (j/=k) ) occ_tmp(k) = occ_tmp(k) + tmp
-
-                   end do
-
-                end if
-
-             end do
-          end do
+       !$OMP END DO NOWAIT
+       
+       !$OMP CRITICAL
+       ! Update total occupied contributions to fragment energy
+       do ik=1,noccAOS
+          MyFragment%OccContribs(ik) = MyFragment%OccContribs(ik) + occ_tmp(ik)
        end do
-    end do
-    !$OMP END DO NOWAIT
+       !$OMP END CRITICAL
+       
+       call mem_dealloc(occ_tmp)
+       call collect_thread_memory()
+       !$OMP END PARALLEL
+       call mem_TurnOffThread_Memory()
+       
+       t => null()
+       g => null()
+       f => null()
 
-    !$OMP CRITICAL
-    ! Update total occupied contributions to fragment energy
-    do i=1,noccAOS
-       MyFragment%OccContribs(i) = MyFragment%OccContribs(i) + occ_tmp(i)
-    end do
-    !$OMP END CRITICAL
-
-    call mem_dealloc(occ_tmp)
-    call collect_thread_memory()
-    !$OMP END PARALLEL
-    call mem_TurnOffThread_Memory()
-
-    t => null()
-    g => null()
-    f => null()
-
+    ENDIF
 
     ! Total atomic fragment energy
     ! ****************************
     ! Lagrangian energy only implemented for MP2 and RIMP2 so it gets special treatment
-    if(MyFragment%ccmodel==MODEL_MP2) then
-       MyFragment%energies(FRAGMODEL_LAGMP2) = Eocc + lag_occ + Evirt + lag_virt
-    elseif(MyFragment%ccmodel==MODEL_RIMP2) then
-       MyFragment%energies(FRAGMODEL_LAGRIMP2) = Eocc + lag_occ + Evirt + lag_virt
-    end if
+    IF(PerformLag)THEN
+       if(MyFragment%ccmodel==MODEL_MP2) then
+          MyFragment%energies(FRAGMODEL_LAGMP2) = Eocc + lag_occ + Evirt + lag_virt
+       elseif(MyFragment%ccmodel==MODEL_RIMP2) then
+          MyFragment%energies(FRAGMODEL_LAGRIMP2) = Eocc + lag_occ + Evirt + lag_virt
+       end if
+    ENDIF
     MyFragment%energies(FRAGMODEL_COS) = EoccCOS
     MyFragment%energies(FRAGMODEL_CSS) = EoccCSS
-
+    
     ! Put occupied (Eocc) and virtual (Evirt) scheme energies into fragment energies array
     call put_fragment_energy_contribs_wrapper(Eocc,Evirt,MyFragment,SOS)
 
@@ -1298,11 +1329,16 @@ end subroutine AddF12CcouplingCorrection
        write(DECinfo%output,'(1X,a,i7)') 'Energy summary for fragment: ', &
           & MyFragment%EOSatoms(1)
        write(DECinfo%output,*) '**********************************************************************'
-       write(DECinfo%output,'(1X,a,g20.10)') 'Single occupied energy = ', Eocc
-       write(DECinfo%output,'(1X,a,g20.10)') 'Single virtual  energy = ', Evirt
-       write(DECinfo%output,'(1X,a,g20.10)') 'Single Lagrangian occ term  = ', lag_occ
-       write(DECinfo%output,'(1X,a,g20.10)') 'Single Lagrangian virt term = ', lag_virt
-
+       IF(.NOT.DECinfo%OnlyVirtPart)THEN
+          write(DECinfo%output,'(1X,a,g20.10)') 'Single occupied energy = ', Eocc
+       ENDIF
+       IF(.NOT.DECinfo%OnlyOccPart)THEN
+          write(DECinfo%output,'(1X,a,g20.10)') 'Single virtual  energy = ', Evirt
+       ENDIF
+       IF(PerformLag)THEN
+          write(DECinfo%output,'(1X,a,g20.10)') 'Single Lagrangian occ term  = ', lag_occ
+          write(DECinfo%output,'(1X,a,g20.10)') 'Single Lagrangian virt term = ', lag_virt
+       ENDIF
        write(DECinfo%output,*)
        write(DECinfo%output,*)
     endif
@@ -2002,7 +2038,10 @@ end subroutine AddF12CcouplingCorrection
      integer :: i,j,k,a,b,c
      real(realk), external :: ddot
 
-     PerformLag = pairfragment%ccmodel==MODEL_MP2 .OR. pairfragment%ccmodel==MODEL_RIMP2
+     PerformLag = pairfragment%ccmodel==MODEL_MP2.OR.pairfragment%ccmodel==MODEL_RIMP2
+     IF(DECinfo%OnlyOccPart)PerformLag = .FALSE. !only do Occ Energy
+     IF(DECinfo%OnlyVirtPart)PerformLag = .FALSE. !only do Virt Energy
+
      ! Pair interaction Lagrangian energy can be split into four contributions:
      ! The first two (Eocc and lag_occ) use occupied EOS orbitals and virtual AOS orbitals.
      ! The last two (Evirt and lag_virt) use virtual EOS orbitals and occupied AOS orbitals.
@@ -2172,7 +2211,6 @@ end subroutine AddF12CcouplingCorrection
            call init_threadmemvar()
            call mem_alloc(Gmat,nvirtAOS,nvirtAOS,'GPFE:Gmat')
            call mem_alloc(Tmat,nvirtAOS,nvirtAOS,'GPFE:Tmat')
-
            if(PerformLag) then
               !$OMP DO SCHEDULE(dynamic,1) COLLAPSE(2)
               do j=1,noccEOS
@@ -2323,7 +2361,9 @@ end subroutine AddF12CcouplingCorrection
      if(PairFragment%ccmodel==MODEL_MP2) then
         PairFragment%energies(FRAGMODEL_LAGMP2) = Eocc + lag_occ + Evirt + lag_virt
      elseif(PairFragment%ccmodel==MODEL_RIMP2) then
-        PairFragment%energies(FRAGMODEL_LAGRIMP2) = Eocc + lag_occ + Evirt + lag_virt
+        if(PerformLag) then
+           PairFragment%energies(FRAGMODEL_LAGRIMP2) = Eocc + lag_occ + Evirt + lag_virt
+        endif
      end if
      PairFragment%energies(FRAGMODEL_COS) = EoccCOS
      PairFragment%energies(FRAGMODEL_CSS) = EoccCSS

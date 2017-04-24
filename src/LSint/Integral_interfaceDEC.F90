@@ -5,7 +5,8 @@ MODULE IntegralInterfaceDEC
   use TYPEDEF, only: getNbasis, retrieve_output, &
        & retrieve_screen_output
   use ls_inputAO_mod, only: setaobatch
-  use ls_Integral_Interface, only: ls_setDefaultFragments, ls_getIntegrals1
+  use ls_Integral_Interface, only: ls_setDefaultFragments, ls_getIntegrals1, &
+       & deactivateintegralmpi, reactivateintegralmpi
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use integraloutput_type, only: initintegraloutputdims,nullifyintegraloutput
   use lstensor_operationsmod, only: lstensor_nullify,build_batchgab,&
@@ -1543,6 +1544,9 @@ real(realk)         :: coeff(6),exponent(6),tmp,GGem,slater
 real(realk)         :: coeff2(21),sumexponent(21),prodexponent(21)
 integer             :: iunit,k,l,IJ,nGaussian,nG2,oper,ao(4)
 type(lstensor),pointer :: tmpP
+Logical                    :: SMasterWakeSlaves
+integer(kind=ls_mpik)      :: Snode,SNumnodes,SComm
+
 call time_II_operations1()
 IF (intSpec(4).NE.'C') THEN
    nGaussian = 6
@@ -1697,8 +1701,14 @@ call nullThermiteIntTransform()
 DoThermiteIntTransform = .FALSE. !From ThermiteIntTransform_module
 SavedoMPI = setting%scheme%doMPI
 setting%scheme%doMPI = .FALSE.
+IF(.NOT.setting%scheme%doMPI)THEN
+   call deactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
+ENDIF
 CALL ls_setDefaultFragments(setting)
 CALL ls_getIntegrals1(ao(1),ao(2),ao(3),ao(4),oper,RegularSpec,ContractedInttype,0,SETTING,LUPRI,LUERR)
+IF(.NOT.setting%scheme%doMPI)THEN
+   call ReactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
+ENDIF
 setting%scheme%doMPI = SavedoMPI
 IF(associated(setting%output%postprocess))THEN
    call mem_dealloc(setting%output%postprocess)

@@ -1532,7 +1532,7 @@ contains
     dim2 = A%dims(3)*A%dims(4)
     dim3 = B%dims(3)*B%dims(4)
     call dgemm('n','n',dim1,dim3,dim2, &
-         1.0E0_realk,A%val,dim2,B%val,dim2,0.0E0_realk,C%val,dim1)
+         1.0E0_realk,A%val,dim1,B%val,dim2,0.0E0_realk,C%val,dim1)
 
     call LSTIMER('START',tcpu2,twall2,DECinfo%output)
 

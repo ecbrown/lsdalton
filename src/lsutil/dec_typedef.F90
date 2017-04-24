@@ -546,6 +546,8 @@ module dec_typedef_module
      logical :: RIMP2PDMTENSOR
      !> Force the use of the code that distribute the Calpha
      logical :: RIMP2ForcePDMCalpha
+     !> Use the new 3center integral code
+     logical :: RIMP2_HACK
      !> Deactivate the GPU (debugging/profiling keyword)
      logical :: RIMP2_DoNotUseGPU
      !> How much slower is the data transfer than FLOPS (default 1000)
@@ -554,8 +556,6 @@ module dec_typedef_module
      logical :: RIMP2_lowdin
      !> Use laplace transform in RIMP2 code
      logical :: RIMP2_Laplace
-     !> Deactivate the switch that deactives Laplace transform
-     logical :: RIMP2_ForceLaplace
      !> Number of Laplace Points
      integer :: RIMP2_nLaplace
      !> Use Tenno's minimax laplace points
@@ -2100,11 +2100,11 @@ CONTAINS
     DECinfo%RIMPSubGroupSize         = 0
     DECinfo%RIMP2PDMTENSOR           = .false.
     DECinfo%RIMP2ForcePDMCalpha      = .false.
+    DECinfo%RIMP2_HACK               = .true.
     DECinfo%RIMP2_DoNotUseGPU        = .false.
     DECinfo%RIMP2_GPUDataRatio       = 200_long
     DECinfo%RIMP2_lowdin             = .true.
     DECinfo%RIMP2_Laplace            = .false.
-    DECinfo%RIMP2_ForceLaplace       = .false.
     DECinfo%RIMP2_nLaplace           = -1
     DECinfo%MinimaxLaplace           = .true.
     DECinfo%RIMP2_deactivateopenmp   = .false.

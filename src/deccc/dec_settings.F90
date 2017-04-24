@@ -576,6 +576,8 @@ contains
           DECinfo%RIMP2PDMTENSOR      = .true.
        case('.RIMP2FORCEPDMCALPHA')
           DECinfo%RIMP2ForcePDMCalpha = .true.
+       case('.RIMP2_HACK')
+          DECinfo%RIMP2_HACK = .false.
        case('.RIMP2_DONOTUSEGPU')
           DECinfo%RIMP2_DoNotUseGPU   = .true.
        case('.RIMP2_DATARATIO')
@@ -584,8 +586,6 @@ contains
           DECinfo%RIMP2_Lowdin        = .false.
        case('.RIMP2_LAPLACE')
           DECinfo%RIMP2_Laplace       = .true.
-       case('.RIMP2_FORCELAPLACE')
-          DECinfo%RIMP2_ForceLaplace  = .true.
        case('.RIMP2_NOMINIMAX')
           !Default is to Use the Minimax quardature 
           !algorithm which was courteously provided 

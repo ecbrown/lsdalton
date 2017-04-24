@@ -719,7 +719,7 @@ CONTAINS
 
  subroutine BuildMyjobsList(numnodes,Myjobs,OD_LHS,output,mynum,OD_LHSnbatches)
    implicit none
-   integer(kind=ls_mpik),intent(in) :: numnodes,mynum
+   integer,intent(in) :: numnodes,mynum
    integer,intent(in) :: OD_LHSnbatches
    integer,intent(inout) :: Myjobs(OD_LHSnbatches)
    TYPE(INTEGRALOUTPUT),intent(in) :: OUTPUT
@@ -750,15 +750,15 @@ CONTAINS
    !local variables
    integer :: nSize,iAngmomP,nAngmomP,iA,nContA,nAngA
    integer :: iAngA,iA1,iContA,startA
-   nAngmomP = P%nAngmom
-   nSize = 0
-   DO iAngmomP=1,nAngmomP
-      iA = P%indexAng1(iAngmomP)
-      nContA = P%orbital1%nContracted(iA)
-      nAngA = P%orbital1%nOrbComp(iA)
-      nSize = nSize + nAngA*nContA
-   ENDDO
    IF(DoThermiteIntTransform)THEN
+      nAngmomP = P%nAngmom
+      nSize = 0
+      DO iAngmomP=1,nAngmomP
+         iA = P%indexAng1(iAngmomP)
+         nContA = P%orbital1%nContracted(iA)
+         nAngA = P%orbital1%nOrbComp(iA)
+         nSize = nSize + nAngA*nContA
+      ENDDO
       IF(iLocalTIT2(TITThreadID) + nSize.GT.output%ndim(1))THEN
          !AO TO MO 
          call ThermiteIntTransform_AOtoMOInternal(OUTPUT%result3D,&

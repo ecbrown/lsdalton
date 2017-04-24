@@ -248,7 +248,7 @@ tid = omp_get_thread_num()
 nthreads=1
 tid=0
 #endif
-IF(output%FullAlphaCD) call wrapInitThermiteIntThreadID(tid)
+IF(output%FullAlphaCD)call wrapInitThermiteIntThreadID(tid)
 call INIT_BUFCOUNTERS(1)
 DO iODType=1,nLHSODTypes
    call MEM_INIT_OVERLAP(Allocations,iODtype,Input,1,IPRINT,LUPRI)
@@ -328,7 +328,7 @@ call mem_alloc(overlaplist,TOTmaxpasses)
 #ifdef VAR_MPI
 IF(output%FullAlphaCD)THEN
    call mem_alloc(Myjobs,OD_LHS%nbatches)
-   call BuildMyjobsList(infpar%lg_nodtot,Myjobs,OD_LHS,Output,infpar%lg_mynum,&
+   call BuildMyjobsList(input%numnodes,Myjobs,OD_LHS,Output,input%node,&
         & OD_LHS%nbatches)
 ENDIF
 #endif
@@ -337,7 +337,7 @@ DO ILHSCOUNT=1,OD_LHS%nbatches
    ILHS = ILHSCOUNTINDEX(ILHSCOUNT)
 #ifdef VAR_MPI
    IF(output%FullAlphaCD)THEN
-      IF(Myjobs(ILHS).NE.infpar%lg_mynum)CYCLE
+      IF(Myjobs(ILHS).NE.input%node)CYCLE
    ENDIF
 #endif
    iODType=ODTypeIndex(ILHS)

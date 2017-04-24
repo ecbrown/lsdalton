@@ -14,7 +14,7 @@ module array2_simple_operations
   ! *****************************************
   use dec_fragment_utils
   use dec_tools_module
-
+  use reorder_frontend_module,only: mat_transpose
   integer :: CreatedArrays2=0
   integer :: DestroyedArrays2=0
 
@@ -1067,11 +1067,12 @@ private
     LoccTALL = array2_init(LoccT_dims)
 
     ! Put core orbitals into LoccTALL
-    do i=1,nbasis
-       do j=1,nocctot
-          LoccTALL%val(j,i) = LoccALL%val(i,j)
-       end do
-    end do
+    call mat_transpose(nbasis,nocctot,1.0E0_realk,LoccALL%val,0.0E0_realk,LoccTALL%val)
+!    do i=1,nbasis
+!       do j=1,nocctot
+!          LoccTALL%val(j,i) = LoccALL%val(i,j)
+!       end do
+!    end do
     call array2_free(LoccALL)
 
 
