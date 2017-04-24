@@ -1288,11 +1288,18 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
     
    end do BatchA1
 
+   ! free memory for integral calculation
    call mem_dealloc(bfov)
    call mem_dealloc(Bov)
    call mem_dealloc(Bbar1_ov)
    call mem_dealloc(Bbar2_ov)
-
+   call mem_dealloc(w1)
+   call mem_dealloc(w2)
+   call mem_dealloc(w3)
+   call mem_dealloc(t2_1)
+   call mem_dealloc(BvvA)
+   call mem_dealloc(BvvD)
+   call mem_dealloc(X2)
    call time_start_phase(PHASE_WORK,dt=dtw)
    write(output,'(x,a,f10.2,a)') "CPSD3: main loop 1     : ",dtw/60.0_realk," min."
 
@@ -1300,9 +1307,17 @@ subroutine cpsd3_excitation_energy(no,nv,nb,excit,b1,t1_2,co_f,cv_f,fock_f,lsit,
    ! -----------------
    call get_b1_ricc2_integrals_right(nx_full,nb,no,nv,Bbar1_vo,xbv,co%p%p,Bbar2_vo, &
       & cv%p%p,ybo,lsit,nx,Boo=Bbar1_oo,co=co%p%p,rev=.true.)
+
    call mem_dealloc(xbv)
    call mem_dealloc(ybo)
+   call mem_alloc(w1, w1size, 'CPSD3 w1 2')
+   call mem_alloc(w2, w2size, 'CPSD3 w2 2')
+   call mem_alloc(w3, w3size, 'CPSD3 w3 2')
+   call mem_alloc(t2_1, t2size, 'CPSD3 t2_1 2')
+   call mem_alloc(BvvA, nx*nv*bV_dim, 'CPSD3 BvvA 2')
+   call mem_alloc(BvvD, nx*nv*bV_dim, 'CPSD3 BvvD 2')
    call mem_alloc(Bbar1_vvD, nx*nv*bV_dim, 'CPSD3 Bbar1_vvD')
+   call mem_alloc(X2,bV_dim*no*nv*no, 'CPSD3 X2')
 
    call time_start_phase(PHASE_WORK,dt=dtw)
    write(output,'(x,a,f10.2,a)') "CPSD3: bar integrals   : ",dtw/60.0_realk," min."
