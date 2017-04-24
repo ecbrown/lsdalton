@@ -9,7 +9,7 @@ use pcmsolver
 use lstiming
 use pcm_utils, only: collect_nctot, collect_atoms, collect_symmetry_info
 use ls_util, only: lsheader
-use pcm_write, only: init_host_writer
+use pcm_write, only: init_host_writer, host_writer
 
 implicit none
 
@@ -121,9 +121,9 @@ subroutine pcm_initialize(setting, print_unit, err_unit)
   call collect_symmetry_info(symmetry_info)
   if (pcm_cfg%host_provides_input) then
       host_input = pcmsolver_input()
-      context_ = pcmsolver_new(PCMSOLVER_READER_HOST, nr_nuclei, charges, centers, symmetry_info, host_input)
+      context_ = pcmsolver_new(PCMSOLVER_READER_HOST, nr_nuclei, charges, centers, symmetry_info, host_input, c_funloc(host_writer))
   else
-      context_ = pcmsolver_new(PCMSOLVER_READER_OWN, nr_nuclei, charges, centers, symmetry_info, host_input)
+      context_ = pcmsolver_new(PCMSOLVER_READER_OWN, nr_nuclei, charges, centers, symmetry_info, host_input, c_funloc(host_writer))
   end if
 
   deallocate(charges)

@@ -130,15 +130,12 @@ subroutine compute_mep_asc(density_matrix)
    irrep = 0
 
    SeparateMEPandASC: if (.not.(pcm_cfg%separate)) then
-      write(pcm_global%global_print_unit, *) ' * Start calculation of MEP'
       call lstimer('START ', ts_meptot, te_meptot, pcm_global%global_print_unit)
       ! Calculate the (total) Molecular Electrostatic Potential
       call get_mep(int(pcm_global%nr_points), pcm_global%tess_cent, mep, density_matrix, &
                    pcm_global%integral_settings, pcm_global%global_print_unit, pcm_global%global_error_unit)
       call lstimer('MEPtot', ts_meptot, te_meptot, pcm_global%global_print_unit)
-      write(pcm_global%global_print_unit, *) ' * Done calculation of MEP'
 
-      write(pcm_global%global_print_unit, *) ' * Start calculation of ASC'
       call lstimer('START ', ts_asctot, te_asctot, pcm_global%global_print_unit)
       ! Set a cavity surface function with the MEP
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, mep, mep_tot)
@@ -147,7 +144,6 @@ subroutine compute_mep_asc(density_matrix)
       ! Get polarization charges @tesserae centers
       call pcmsolver_get_surface_function(context_, pcm_global%nr_points, asc, asc_tot)
       call lstimer('ASCtot', ts_asctot, te_asctot, pcm_global%global_print_unit)
-      write(pcm_global%global_print_unit, *) ' * Done calculation of ASC'
 
       ! Print some information
       PrintoutTotal: if (pcm_cfg%print_level > 5) then
@@ -174,34 +170,26 @@ subroutine compute_mep_asc(density_matrix)
       allocate(ele_pol_chg(pcm_global%nr_points))
       ele_pol_chg = 0.0_dp
 
-      write(pcm_global%global_print_unit, *) ' * Start calculation of nuclear MEP'
       call lstimer('START ', ts_mepnuc, te_mepnuc, pcm_global%global_print_unit)
       call get_nuclear_mep(int(pcm_global%nr_points), pcm_global%tess_cent, nuc_pot)
       call lstimer('MEPnuc', ts_mepnuc, te_mepnuc, pcm_global%global_print_unit)
-      write(pcm_global%global_print_unit, *) ' * Done calculation of nuclear MEP'
 
-      write(pcm_global%global_print_unit, *) ' * Start calculation of nuclear ASC'
       call lstimer('START ', ts_ascnuc, te_ascnuc, pcm_global%global_print_unit)
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, nuc_pot, mep_nuc)
       call pcmsolver_compute_asc(context_, mep_nuc, asc_nuc, irrep)
       call pcmsolver_get_surface_function(context_, pcm_global%nr_points, nuc_pol_chg, asc_nuc)
       call lstimer('ASCnuc', ts_ascnuc, te_ascnuc, pcm_global%global_print_unit)
-      write(pcm_global%global_print_unit, *) ' * Done calculation of nuclear ASC'
 
-      write(pcm_global%global_print_unit, *) ' * Start calculation of electronic MEP'
       call lstimer('START ', ts_mepele, te_mepele, pcm_global%global_print_unit)
       call get_electronic_mep(int(pcm_global%nr_points), pcm_global%tess_cent, ele_pot, density_matrix, &
                               pcm_global%integral_settings, pcm_global%global_print_unit, pcm_global%global_error_unit)
       call lstimer('MEPele', ts_mepele, te_mepele, pcm_global%global_print_unit)
-      write(pcm_global%global_print_unit, *) ' * Done calculation of electronic MEP'
 
-      write(pcm_global%global_print_unit, *) ' * Start calculation of electronic ASC'
       call lstimer('START ', ts_ascele, te_ascele, pcm_global%global_print_unit)
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, ele_pot, mep_ele)
       call pcmsolver_compute_asc(context_, mep_ele, asc_ele, irrep)
       call pcmsolver_get_surface_function(context_, pcm_global%nr_points, ele_pol_chg, asc_ele)
       call lstimer('ASCele', ts_ascele, te_ascele, pcm_global%global_print_unit)
-      write(pcm_global%global_print_unit, *) ' * Done calculation of electronic ASC'
 
       ! Print some information
       PrintoutSeparate: if (pcm_cfg%print_level > 5) then
