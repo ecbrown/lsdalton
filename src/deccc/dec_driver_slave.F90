@@ -716,22 +716,14 @@ contains
        !ntasks is set equal to N_aux
        !Determine memory per node for Calpha + (alpha|ai) + (alpha|beta)
        Mem = 2*real(no)*real(nv)*ntasks+real(ntasks)*ntasks
-       IF(Mem.GT.1.250E8_realk)THEN
-          print*,'memory req. greater then 10 GB per node'
-          !memory req. greater then 10 GB per node -> nodivide
-       ELSE
-          !memory less then 10 GB per node 
-          IF(Mem.LT.2.50E8_realk)THEN
-             !less then 2 GB pr node -> divide
-             print*,'memory less then 2 GB per node => divide to have bigger chunk'
-             dividegroup=.true.
-          ELSE
-             print*,'memory greater then 2 GB per node: use criteria'
-             rifactor = real(no)*real(nv)/real(DECinfo%RIMPIsplit)
-             if(real(infpar%lg_nodtot) > rifactor ) then
-                dividegroup=.true.
-             end if
-          ENDIF
+       IF(Mem.GT.12.50E8_realk)THEN
+          print*,'Warning: rimp2 memory req. greater then 10 GB per node'
+          !memory req. greater then 1 GB per node -> nodivide
+          !lots of work for each node. Should be efficient
+       ELSEIF(Mem.LT.0.625E8_realk)THEN
+          !less then 0.5 GB pr node -> divide
+          print*,'rimp2 memory req. less then 0.5 GB per node => divide to have bigger chunks'
+          dividegroup=.true.
        ENDIF
     else
 

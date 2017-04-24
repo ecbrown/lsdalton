@@ -1,3 +1,4 @@
+     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
@@ -88,39 +89,37 @@
      for further information.
   
   
-     Who compiled             | pablo
-     Host                     | pablo-AU
-     System                   | Linux-3.13.0-37-generic
+     Who compiled             | tkjaergaard
+     Host                     | localhost.localdomain
+     System                   | Linux-4.7.6-200.fc24.x86_64
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
-     Fortran compiler         | /usr/bin/gfortran
-     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     C compiler               | /usr/bin/gcc
-     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     C++ compiler             | /usr/bin/g++
-     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
-     BLAS                     | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
-                              | 4/mkl/lib/intel64/libmkl_gf_lp64.so;/opt/intel/com
-                              | poser_xe_2015.2.164/mkl/lib/intel64/libmkl_gnu_thr
-                              | ead.so;/opt/intel/composer_xe_2015.2.164/mkl/lib/i
-                              | ntel64/libmkl_core.so;/usr/lib/x86_64-linux-gnu/li
-                              | bpthread.so;/usr/lib/x86_64-linux-gnu/libm.so;-fop
-                              | enmp;-Wl,--end-group
-     LAPACK                   | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
-                              | 4/mkl/lib/intel64/libmkl_lapack95_lp64.a;/opt/inte
-                              | l/composer_xe_2015.2.164/mkl/lib/intel64/libmkl_gf
-                              | _lp64.so;-fopenmp;-Wl,--end-group
+     Fortran compiler         | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/ifort
+     Fortran compiler version | ifort (IFORT) 17.0.0 20160721
+     C compiler               | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icc
+     C compiler version       | icc (ICC) 17.0.0 20160721
+     C++ compiler             | /opt/intel/compilers_and_libraries_2017.0.098/linu
+                              | x/bin/intel64/icpc
+     C++ compiler version     | icpc (ICC) 17.0.0 20160721
+     BLAS                     | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so;/o
+                              | pt/intel/mkl/lib/intel64/libmkl_sequential.so;/opt
+                              | /intel/mkl/lib/intel64/libmkl_core.so;/usr/lib64/l
+                              | ibpthread.so;/usr/lib64/libm.so
+     LAPACK                   | /opt/intel/mkl/lib/intel64/libmkl_lapack95_lp64.a;
+                              | /opt/intel/mkl/lib/intel64/libmkl_intel_lp64.so
      Static linking           | OFF
-     Last Git revision        | 9862778a7a03f92852d6c3e3a43f68290e47d687
-     Git branch               | pablo/lofex
-     Configuration time       | 2016-05-24 13:50:25.303168
+     Last Git revision        | 043316e273fc3e1db35aea9a4ab6d7cd7a346935
+     Git branch               | ThomasK/FixRIMP2reduction
+     Configuration time       | 2017-03-30 20:58:59.601709
   
 
          Start simulation
-     Date and time (Linux)  : Tue May 24 14:00:32 2016
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Thu Mar 30 22:15:13 2017
+     Host name              : localhost.localdomain                   
                       
     ---------------------------------------------------
              PRINTING THE MOLECULE.INP FILE 
@@ -245,19 +244,19 @@
 
     You have requested Augmented Roothaan-Hall optimization
     => explicit averaging is turned off!
-
+ 
     Expand trust radius if ratio is larger than:            0.75
     Contract trust radius if ratio is smaller than:         0.25
     On expansion, trust radius is expanded by a factor      1.20
     On contraction, trust radius is contracted by a factor  0.70
-
+ 
     Maximum size of subspace in ARH linear equations:       2
-
+ 
     Density subspace min. method    : None                    
     Density optimization            : Augmented RH optimization          
-
+ 
     Maximum size of Fock/density queue in averaging:   10
-
+ 
     Convergence threshold for gradient        :   0.10E-04
      
     We perform the calculation in the Grand Canonical basis
@@ -275,9 +274,11 @@
     The Screening threshold used for One-electron operators:  1.0000E-15
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
     Warning **DEC and **CC enforces the use of the .LCM keyword
-
+ 
     End of configuration!
-
+ 
+    >>>  CPU Time used in *INPUT is   0.00 seconds
+    >>> wall Time used in *INPUT is   0.00 seconds
  
     Matrix type: mtype_dense
  
@@ -291,27 +292,63 @@
     under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
     or orbital localization.
  
-
+ 
     Level 1 atomic calculation on STO-3G Charge   5
     ================================================
   
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
-      1    -23.9308579816    0.00000000000    0.00      0.00000    0.00    2.512E-15 ###
-
+      1    -23.9308579816    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
     Level 1 atomic calculation on STO-3G Charge   1
     ================================================
   
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.00 seconds
+    >>> wall Time used in NucElec is   0.00 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.00 seconds
+    >>> wall Time used in reg-Jengine is   0.00 seconds
+    >>>  CPU Time used in st-Kbuild is   0.00 seconds
+    >>> wall Time used in st-Kbuild is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
     ******************************************************************************** ###
       1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
  
     Matrix type: mtype_dense
-
+    >>>  CPU Time used in *ATOM is   0.01 seconds
+    >>> wall Time used in *ATOM is   0.02 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in II_precalc_ScreenMat is   0.05 seconds
+    >>> wall Time used in II_precalc_ScreenMat is   0.05 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in *S is   0.00 seconds
+    >>> wall Time used in *S is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>> wall Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in *H1 is   0.01 seconds
+    >>> wall Time used in *H1 is   0.01 seconds
+ 
     First density: Trilevel procedure 
-
+ 
     Level 2 molecular calculation
     =============================
  
@@ -334,81 +371,210 @@
     total         18                               18
     ---------------------------------------------------------------------
                       
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.01 seconds
+    >>> wall Time used in NucElec is   0.01 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.03 seconds
+    >>> wall Time used in reg-Jengine is   0.03 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.05 seconds
+    >>> wall Time used in LINK-Kbuild is   0.05 seconds
     Iteration 0 energy:      -72.973444676677
  
+    Diagonalize the Level 2 Fock Matrix to obtain Initial Density for Level 2 SCF
+    >>>  CPU Time used in TRILEVEL: DiagF is   0.00 seconds
+    >>> wall Time used in TRILEVEL: DiagF is   0.00 seconds
     Preparing to do S^1/2 decomposition...
+    >>>  CPU Time used in LWDIAG is   0.00 seconds
+    >>> wall Time used in LWDIAG is   0.00 seconds
   
     Relative convergence threshold for solver:  1.00000000E-02
     SCF Convergence criteria for gradient norm:  1.00000000E-04
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
       1    -74.1186222675    0.00000000000    0.00      0.00000    0.00    2.196E-01 ###
-      2    -74.1875376496   -0.06891538211    0.00      0.00000   -0.00    3.905E-02 ###
-      3    -74.1899074604   -0.00236981078    0.00      0.00000   -0.00    8.953E-03 ###
-      4    -74.1900433823   -0.00013592189    0.00      0.00000   -0.00    6.630E-04 ###
-      5    -74.1900449944   -0.00000161213    0.00      0.00000   -0.00    2.918E-04 ###
-      6    -74.1900454152   -0.00000042081    0.00      0.00000   -0.00    5.813E-05 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.22 seconds
+    >>> wall Time used in SCF iteration is   0.22 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.14 seconds
+    >>> wall Time used in LINK-Kbuild is   0.14 seconds
+    >>>  CPU Time used in FCK_FO is   0.23 seconds
+    >>> wall Time used in FCK_FO is   0.23 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2    -74.1875376496   -0.06891538210    0.00      0.00000    0.00    3.905E-02 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.23 seconds
+    >>> wall Time used in SCF iteration is   0.23 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3    -74.1899074604   -0.00236981078    0.00      0.00000    0.00    8.953E-03 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.23 seconds
+    >>> wall Time used in SCF iteration is   0.23 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      4    -74.1900433823   -0.00013592189    0.00      0.00000    0.00    6.630E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.23 seconds
+    >>> wall Time used in SCF iteration is   0.23 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      5    -74.1900449944   -0.00000161213    0.00      0.00000    0.00    2.918E-04 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.22 seconds
+    >>> wall Time used in SCF iteration is   0.22 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      6    -74.1900454152   -0.00000042081    0.00      0.00000    0.00    5.813E-05 ###
     SCF converged in      6 iterations
-    >>>  CPU Time used in SCF iterations is   0.42 seconds
-    >>> wall Time used in SCF iterations is   0.42 seconds
-
+    >>>  CPU Time used in SCF iterations is   1.35 seconds
+    >>> wall Time used in SCF iterations is   1.35 seconds
+ 
     Total no. of matmuls in SCF optimization:        435
-
+ 
     Number of occupied orbitals:       9
     Number of virtual orbitals:        9
-
+ 
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
-
-
+ 
+ 
     Calculation of HOMO-LUMO gap
     ============================
-
+ 
     Calculation of occupied orbital energies converged in     9 iterations!
-
+ 
     Calculation of virtual orbital energies converged in     7 iterations!
-
+ 
      E(LUMO):                         0.217560 au
     -E(HOMO):                        -0.244754 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.462314 au
-
-
+ 
+    >>>  CPU Time used in HL GAP is   0.42 seconds
+    >>> wall Time used in HL GAP is   0.42 seconds
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.06891538211    0.0000   -0.0000    0.0000000
-      3   -0.00236981078    0.0000   -0.0000    0.0000000
-      4   -0.00013592189    0.0000   -0.0000    0.0000000
-      5   -0.00000161213    0.0000   -0.0000    0.0000000
-      6   -0.00000042081    0.0000   -0.0000    0.0000000
-
+      2   -0.06891538210    0.0000    0.0000    0.0000000
+      3   -0.00236981078    0.0000    0.0000    0.0000000
+      4   -0.00013592189    0.0000    0.0000    0.0000000
+      5   -0.00000161213    0.0000    0.0000    0.0000000
+      6   -0.00000042081    0.0000    0.0000    0.0000000
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -74.11862226747949478067      0.219568099578634D+00
-        2           -74.18753764958451313305      0.390460790921381D-01
-        3           -74.18990746036079997339      0.895305164170240D-02
-        4           -74.19004338225083472480      0.663032657533275D-03
-        5           -74.19004499437652100369      0.291845239164108D-03
-        6           -74.19004541518465600802      0.581289386900615D-04
-
+        1           -74.11862226747949478067      0.219568099578632D+00
+        2           -74.18753764958445628963      0.390460790921373D-01
+        3           -74.18990746036068628655      0.895305164170374D-02
+        4           -74.19004338225073524882      0.663032657533072D-03
+        5           -74.19004499437643573856      0.291845239163796D-03
+        6           -74.19004541518459916460      0.581289386895958D-04
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
+ 
+ 
           Final HF energy:                       -74.190045415185
           Nuclear repulsion:                      20.252261561672
           Electronic energy:                     -94.442306976856
-
+ 
     Level 2 minimization done! Starting Level 3 minimization...
     Level 3 is the final level of the TRILEVEL algorithm 
     and is the standard calculation using the TRILEVEL starting guess
     obtained from Level 2.
-
+ 
       %LOC%   
       %LOC%   ********************************************
       %LOC%   *       LEVEL 2 ORBITAL LOCALIZATION       *
@@ -426,7 +592,7 @@
       %LOC%  * function is below the threshold, and we exit      *
       %LOC%  * the localization procedure.                       *
       %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
       %LOC%  
@@ -465,94 +631,154 @@
       %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
-
+ 
       %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    0.38    2
       %LOC%   Max. sigma_4 and orb.number:    0.50    2
       %LOC%   Min. sigma_2 and orb.number:    0.38    1
       %LOC%   Min. sigma_4 and orb.number:    0.50    1
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    1.76    6
       %LOC%   Max. sigma_4 and orb.number:    2.18    6
       %LOC%   Min. sigma_2 and orb.number:    1.70    9
       %LOC%   Min. sigma_4 and orb.number:    2.07    9
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    2.00   10
       %LOC%   Max. sigma_4 and orb.number:    2.37   10
       %LOC%   Min. sigma_2 and orb.number:    1.84   13
       %LOC%   Min. sigma_4 and orb.number:    2.19   13
-
-    >>>  CPU Time used in Orbital Localization is   0.44 seconds
-    >>> wall Time used in Orbital Localization is   0.44 seconds
-
+ 
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in Orbital Localization is   0.65 seconds
+    >>> wall Time used in Orbital Localization is   0.65 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+ 
     Number of electrons  in molecule =       18
     Number of occ. orb.  in molecule =        9
     Number of virt. orb. in molecule =        9
-
-
+ 
+ 
+    >>>  CPU Time used in *START is   2.65 seconds
+    >>> wall Time used in *START is   2.65 seconds
     Preparing to do S^1/2 decomposition...
+    >>>  CPU Time used in LWDIAG is   0.00 seconds
+    >>> wall Time used in LWDIAG is   0.00 seconds
   
     Relative convergence threshold for solver:  1.00000000E-02
     SCF Convergence criteria for gradient norm:  1.00000000E-05
+    >>>  CPU Time used in INIT SCF is   0.00 seconds
+    >>> wall Time used in INIT SCF is   0.00 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
       1    -74.1900454152    0.00000000000    0.00      0.00000    0.00    5.813E-05 ###
-      2    -74.1900454219   -0.00000000667    0.00      0.00000   -0.00    2.476E-05 ###
-      3    -74.1900454240   -0.00000000211    0.00      0.00000   -0.00    8.451E-06 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.22 seconds
+    >>> wall Time used in SCF iteration is   0.22 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      2    -74.1900454219   -0.00000000667    0.00      0.00000    0.00    2.476E-05 ###
+    >>>  CPU Time used in AVERAG is   0.00 seconds
+    >>> wall Time used in AVERAG is   0.00 seconds
+    >>>  CPU Time used in HOMO-LUMO gap is   0.00 seconds
+    >>> wall Time used in HOMO-LUMO gap is   0.00 seconds
+    >>>  CPU Time used in CROP solver is   0.00 seconds
+    >>> wall Time used in CROP solver is   0.00 seconds
+    >>>  CPU Time used in NEW D is   0.00 seconds
+    >>> wall Time used in NEW D is   0.00 seconds
+    >>>  CPU Time used in G_DENS is   0.00 seconds
+    >>> wall Time used in G_DENS is   0.00 seconds
+    >>>  CPU Time used in SCF iteration is   0.22 seconds
+    >>> wall Time used in SCF iteration is   0.22 seconds
+    >>>  CPU Time used in reg-Jengine is   0.09 seconds
+    >>> wall Time used in reg-Jengine is   0.09 seconds
+    >>>  CPU Time used in LINK-Kbuild is   0.13 seconds
+    >>> wall Time used in LINK-Kbuild is   0.13 seconds
+    >>>  CPU Time used in FCK_FO is   0.22 seconds
+    >>> wall Time used in FCK_FO is   0.22 seconds
+    >>>  CPU Time used in G_GRAD is   0.00 seconds
+    >>> wall Time used in G_GRAD is   0.00 seconds
+      3    -74.1900454240   -0.00000000211    0.00      0.00000    0.00    8.451E-06 ###
     SCF converged in      3 iterations
-    >>>  CPU Time used in SCF iterations is   0.20 seconds
-    >>> wall Time used in SCF iterations is   0.20 seconds
-
-    Total no. of matmuls in SCF optimization:       1645
-
+    >>>  CPU Time used in SCF iterations is   0.66 seconds
+    >>> wall Time used in SCF iterations is   0.66 seconds
+ 
+    Total no. of matmuls in SCF optimization:       1069
+ 
     Number of occupied orbitals:       9
     Number of virtual orbitals:        9
-
+ 
     Number of occupied orbital energies to be found:       1
     Number of virtual orbital energies to be found:        1
-
-
+ 
+ 
     Calculation of HOMO-LUMO gap
     ============================
-
+ 
     Calculation of occupied orbital energies converged in     9 iterations!
-
+ 
     Calculation of virtual orbital energies converged in     8 iterations!
-
+ 
      E(LUMO):                         0.217560 au
     -E(HOMO):                        -0.244754 au
     -------------------------------------------------
      HOMO-LUMO Gap (iteratively):     0.462314 au
-
-
+ 
+    >>>  CPU Time used in HL GAP is   0.42 seconds
+    >>> wall Time used in HL GAP is   0.42 seconds
+ 
     ********************************************************
      it       dE(HF)          exit   RHshift    RHinfo 
     ********************************************************
       1    0.00000000000    0.0000    0.0000    0.0000000
-      2   -0.00000000667    0.0000   -0.0000    0.0000000
-      3   -0.00000000211    0.0000   -0.0000    0.0000000
-
+      2   -0.00000000667    0.0000    0.0000    0.0000000
+      3   -0.00000000211    0.0000    0.0000    0.0000000
+ 
     ======================================================================
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -74.19004541518465600802      0.581289386893237D-04
-        2           -74.19004542185649597741      0.247619460596645D-04
-        3           -74.19004542397053114655      0.845111029107076D-05
-
+        1           -74.19004541518459916460      0.581289386889940D-04
+        2           -74.19004542185651018826      0.247619460595489D-04
+        3           -74.19004542397053114655      0.845111029262881D-05
+ 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
-
-
+ 
+ 
           Final HF energy:                       -74.190045423971
           Nuclear repulsion:                      20.252261561672
           Electronic energy:                     -94.442306985642
-
+ 
       %LOC%   
       %LOC%   ********************************************
       %LOC%   *       LEVEL 3 ORBITAL LOCALIZATION       *
@@ -571,7 +797,7 @@
       %LOC%  * function is below the threshold, and we exit      *
       %LOC%  * the localization procedure.                       *
       %LOC%  *                                                   *
-      %LOC%  *  Minimal Hessiag diagonal : -0.00
+      %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
       %LOC%  
@@ -604,56 +830,63 @@
       %LOC%  *  Minimal Hessiag diagonal :  0.00
       %LOC%  *****************************************************
       %LOC% 
-
+ 
       %LOC%  %%%%%%%%%%%%%%% CORE LOCALITY  %%%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    0.38    3
       %LOC%   Max. sigma_4 and orb.number:    0.50    2
       %LOC%   Min. sigma_2 and orb.number:    0.38    1
       %LOC%   Min. sigma_4 and orb.number:    0.50    1
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    1.76    6
       %LOC%   Max. sigma_4 and orb.number:    2.18    6
       %LOC%   Min. sigma_2 and orb.number:    1.70    9
       %LOC%   Min. sigma_4 and orb.number:    2.07    9
-
-
+ 
+ 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    2.00   10
       %LOC%   Max. sigma_4 and orb.number:    2.37   10
       %LOC%   Min. sigma_2 and orb.number:    1.84   13
       %LOC%   Min. sigma_4 and orb.number:    2.19   13
-
-    >>>  CPU Time used in Orbital Localization is   0.54 seconds
-    >>> wall Time used in Orbital Localization is   0.54 seconds
+ 
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in Orbital Localization is   0.61 seconds
+    >>> wall Time used in Orbital Localization is   0.61 seconds
       %LOC%
       %LOC% Localized orbitals written to lcm_orbitals.u
       %LOC%
-
+ 
 
     -- Full molecular info --
 
-    FULL: Overall charge of molecule :      0
+    FULL: Overall charge of molecule    :      0
 
-    FULL: Number of electrons        :     18
-    FULL: Number of atoms            :      6
-    FULL: Number of basis func.      :     18
-    FULL: Number of aux. basis func. :    210
-    FULL: Number of core orbitals    :      3
-    FULL: Number of valence orbitals :      6
-    FULL: Number of occ. orbitals    :      9
-    FULL: Number of virt. orbitals   :      9
-    FULL: Local memory use type full :  0.60E-05
-    FULL: Distribute matrices        : F
-
+    FULL: Number of electrons           :     18
+    FULL: Number of atoms               :      6
+    FULL: Number of basis func.         :     18
+    FULL: Number of aux. basis func.    :    210
+    FULL: Number of core orbitals       :      3
+    FULL: Number of valence orbitals    :      6
+    FULL: Number of occ. orbitals       :      9
+    FULL: Number of occ. alpha orbitals :      0
+    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of virt. orbitals      :      9
+    FULL: Local memory use type full    :  0.60E-05
+    FULL: Distribute matrices           :  F
+    FULL: Using frozen-core approx.     :  F
+ 
+    >>>  CPU Time used in DEC: MOL INIT is   0.05 seconds
+    >>> wall Time used in DEC: MOL INIT is   0.05 seconds
     Memory set in input to be:    2.000     GB
-
-
+ 
+ 
     =============================================================================
          -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
-
+ 
 
      ================================================ 
                       DEC-CC driver                   
@@ -666,7 +899,7 @@
 
     FOT (Fragment Optimization Threshold)               =        0.10E-03
     Use Pair Estimates to screen pairs                  =            TRUE
-    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
+    Pair distance cutoff threshold (Angstrom)           =        30.0    
     Use Pair Estimate initialisation radius (Angstrom)  =       0.200E+01
     Pair estimate model                                 =           MP2     
     Simple orbital thr.                                 =       0.500E-01
@@ -688,7 +921,7 @@
     This wave function model can be changed using the .FRAGREDMODEL keyword
     .FRAGREDMODEL
     .RICC2   
-
+ 
 
     --------------------------
       Coupled-cluster input   
@@ -708,15 +941,19 @@
     Use F12 correction           =           FALSE
      
     Generating DEC orbitals using simple Lowdin charge analysis
-
-
+    >>>  CPU Time used in OVERLAP is   0.00 seconds
+    >>> wall Time used in OVERLAP is   0.00 seconds
+    >>>  CPU Time used in GenerateOrb is   0.00 seconds
+    >>> wall Time used in GenerateOrb is   0.00 seconds
+ 
+ 
     Simple Lowdin-based orbital assignment: Summary
     -----------------------------------------------
-
-
+ 
+ 
     ORBITAL DISTRIBUTION INFORMATION
     ********************************
-
+ 
     Atom type   Occ Orbitals   Unocc Orbitals   Occ Secondary  Unocc Secondary
      1    B          3              3              3              3
      2    B          3              3              3              3
@@ -725,26 +962,26 @@
      5    H          0              0              0              0
      6    H          0              0              0              0
     Total:           9              9
-
-
-
+ 
+ 
+ 
     ORBITAL EXTENT INFORMATION (NUMBER OF ATOMS USED TO SPAN EACH ORBITAL)
     **********************************************************************
-
+ 
     Maximum occ orbital extent (#AOs) =      6   -- Orbital index     7
     Maximum virt orbital extent (#AOs) =      6   -- Orbital index     1
     Average occ orbital extent (#AOs)  =       5.3333
     Average virt orbital extent (#AOs) =       5.3333
-
-
+ 
+ 
     >>>  CPU Time used in DEC INIT is   0.00 seconds
     >>> wall Time used in DEC INIT is   0.00 seconds
-
-
+ 
+ 
     *****************************************************************************
            ATOMIC FRAGMENTS TO BE DONE SORTED ACCORDING TO ESTIMATED SIZES       
     *****************************************************************************
-
+ 
      JobNumber  AtomType  AtomIndex  SizeMeasure
           1       B          2         540
           2       B          1         360
@@ -752,39 +989,53 @@
           4       H          4           0
           5       H          5           0
           6       H          6           0
-
-
-
-
+ 
+ 
+ 
+ 
     *** Initiating optimization of atomic fragments ***
-
-
-
-
+ 
+ 
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+ 
+ 
     *****************************************************
     *    DEC ESTIMATED FRAGMENT LIST: JOBS TO BE DONE   *
     *****************************************************
-
+ 
      JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
             1             432              1       2        6        6       12      140
             2             432              1       3        6        6       12      140
             3             432              2       3        6        6       12      140
-
-
+ 
+ 
      DEC JOB SUMMARY: Number of single jobs =          3
      DEC JOB SUMMARY: Number of pair jobs   =          3
      DEC JOB SUMMARY: Total number of jobs  =          6
-
-
+ 
+ 
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
 #SINGLEDIMS# basis,occ,virt       18       9       9
-
-
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
  =======================================================================
                    MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
  =======================================================================
-
+ 
  85% of available memory (GB)            =  1.70    
-
+ 
  Number of atomic basis functions        =      18
  Number of occupied orbitals AOS/EOS     =       9       3
  Number of virtual  orbitals AOS/EOS     =       9       3
@@ -792,14 +1043,14 @@
  Maximum gamma batch dimension           =      18
  Maximum virtual batch dimension         =       9
  Number of OMP threads                   =       1
-
+ 
  STEP 1 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.327E-03
  Memory required for tmp array 1 (GB)    = 0.187E-03
  Memory required for tmp array 2 (GB)    = 0.467E-04
  Memory required for tmp array 3 (GB)    = 0.933E-04
-
+ 
  STEP 2 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.146E-03
@@ -807,34 +1058,86 @@
  Memory required for tmp array 2 (GB)    = 0.175E-04
  Memory required for tmp array 3 (GB)    = 0.525E-04
  Memory required for tmp array 4 (GB)    = 0.233E-04
-
+ 
  STEP 3 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.117E-04
  Memory required for tmp array 1 (GB)    = 0.583E-05
  Memory required for tmp array 2 (GB)    = 0.583E-05
-
+ 
  Summary
  -----------------------
  Memory required                 (GB)    = 0.327E-03
  Big Array Memory required       (GB)    = 0.343E-03
-
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
  BATCH: Number of Alpha batches   =            7
  BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.07 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.08 seconds
+    >>> wall Time used in INIT MP2-INT is   0.08 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.46 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.46 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.46 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.46 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.54 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.54 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.44 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.44 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.54 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.54 seconds
+    >>>  CPU Time used in Fragment Energy is   0.54 seconds
+    >>> wall Time used in Fragment Energy is   0.54 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
 #SINGLEDIMS# basis,occ,virt       17       6       6
-
-
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
  =======================================================================
                    MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
  =======================================================================
-
+ 
  85% of available memory (GB)            =  1.70    
-
+ 
  Number of atomic basis functions        =      17
  Number of occupied orbitals AOS/EOS     =       6       3
  Number of virtual  orbitals AOS/EOS     =       6       3
@@ -842,14 +1145,14 @@
  Maximum gamma batch dimension           =      17
  Maximum virtual batch dimension         =       6
  Number of OMP threads                   =       1
-
+ 
  STEP 1 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.232E-03
  Memory required for tmp array 1 (GB)    = 0.157E-03
  Memory required for tmp array 2 (GB)    = 0.196E-04
  Memory required for tmp array 3 (GB)    = 0.555E-04
-
+ 
  STEP 2 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.328E-04
@@ -857,84 +1160,188 @@
  Memory required for tmp array 2 (GB)    = 0.518E-05
  Memory required for tmp array 3 (GB)    = 0.104E-04
  Memory required for tmp array 4 (GB)    = 0.691E-05
-
+ 
  STEP 3 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.518E-05
  Memory required for tmp array 1 (GB)    = 0.259E-05
  Memory required for tmp array 2 (GB)    = 0.259E-05
-
+ 
  Summary
  -----------------------
  Memory required                 (GB)    = 0.232E-03
  Big Array Memory required       (GB)    = 0.249E-03
-
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
  BATCH: Number of Alpha batches   =            7
  BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.09 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.09 seconds
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.07 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.07 seconds
+    >>> wall Time used in INIT MP2-INT is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.35 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.35 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.35 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.35 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.42 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.43 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.34 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.34 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#SINGLEDIMS# basis,occ,virt       11       4       4
-
-
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.42 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.43 seconds
+    >>>  CPU Time used in Fragment Energy is   0.42 seconds
+    >>> wall Time used in Fragment Energy is   0.43 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       12       4       4
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
  =======================================================================
                    MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
  =======================================================================
-
+ 
  85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      11
+ 
+ Number of atomic basis functions        =      12
  Number of occupied orbitals AOS/EOS     =       4       3
  Number of virtual  orbitals AOS/EOS     =       4       3
- Maximum alpha batch dimension           =       5
- Maximum gamma batch dimension           =       5
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
  Maximum virtual batch dimension         =       4
  Number of OMP threads                   =       1
-
+ 
  STEP 1 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.362E-04
- Memory required for tmp array 1 (GB)    = 0.242E-04
- Memory required for tmp array 2 (GB)    = 0.320E-05
- Memory required for tmp array 3 (GB)    = 0.880E-05
-
+ Tot memory required for tmp arrays (GB) = 0.599E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.461E-05
+ Memory required for tmp array 3 (GB)    = 0.138E-04
+ 
  STEP 2 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.819E-05
+ Tot memory required for tmp arrays (GB) = 0.717E-05
  Memory required for tmp array 1 (GB)    = 0.205E-05
  Memory required for tmp array 2 (GB)    = 0.154E-05
  Memory required for tmp array 3 (GB)    = 0.205E-05
- Memory required for tmp array 4 (GB)    = 0.256E-05
-
+ Memory required for tmp array 4 (GB)    = 0.154E-05
+ 
  STEP 3 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.230E-05
  Memory required for tmp array 1 (GB)    = 0.115E-05
  Memory required for tmp array 2 (GB)    = 0.115E-05
-
+ 
  Summary
  -----------------------
- Memory required                 (GB)    = 0.362E-04
- Big Array Memory required       (GB)    = 0.526E-04
-
- BATCH: Number of Gamma batches   =            3
- BATCH: Number of Alpha batches   =            3
+ Memory required                 (GB)    = 0.599E-04
+ Big Array Memory required       (GB)    = 0.763E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
  BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.16 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.16 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>>  CPU Time used in Fragment Energy is   0.16 seconds
+    >>> wall Time used in Fragment Energy is   0.16 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
 #SINGLEDIMS# basis,occ,virt       17       5       5
-
-
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
  =======================================================================
                    MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
  =======================================================================
-
+ 
  85% of available memory (GB)            =  1.70    
-
+ 
  Number of atomic basis functions        =      17
  Number of occupied orbitals AOS/EOS     =       5       3
  Number of virtual  orbitals AOS/EOS     =       5       3
@@ -942,14 +1349,14 @@
  Maximum gamma batch dimension           =      17
  Maximum virtual batch dimension         =       5
  Number of OMP threads                   =       1
-
+ 
  STEP 1 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.217E-03
  Memory required for tmp array 1 (GB)    = 0.157E-03
  Memory required for tmp array 2 (GB)    = 0.136E-04
  Memory required for tmp array 3 (GB)    = 0.462E-04
-
+ 
  STEP 2 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.170E-04
@@ -957,618 +1364,1238 @@
  Memory required for tmp array 2 (GB)    = 0.300E-05
  Memory required for tmp array 3 (GB)    = 0.500E-05
  Memory required for tmp array 4 (GB)    = 0.400E-05
-
+ 
  STEP 3 in integral loop
  -----------------------
  Tot memory required for tmp arrays (GB) = 0.360E-05
  Memory required for tmp array 1 (GB)    = 0.180E-05
  Memory required for tmp array 2 (GB)    = 0.180E-05
-
+ 
  Summary
  -----------------------
  Memory required                 (GB)    = 0.217E-03
  Big Array Memory required       (GB)    = 0.233E-03
-
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
  BATCH: Number of Alpha batches   =            7
  BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.07 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.07 seconds
+    >>> wall Time used in INIT MP2-INT is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.35 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.35 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.35 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.35 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.42 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.42 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.34 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.34 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.42 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.42 seconds
+    >>>  CPU Time used in Fragment Energy is   0.42 seconds
+    >>> wall Time used in Fragment Energy is   0.42 seconds
+
+    FOP SUMMARY: Fragment,   2  converged after    0 expansion and    3 reduction steps
+
+    >>>  CPU Time used in FRAGMENT INIT is   0.01 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.01 seconds
+#SINGLEDIMS# basis,occ,virt       18       9       9
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      18
+ Number of occupied orbitals AOS/EOS     =       9       3
+ Number of virtual  orbitals AOS/EOS     =       9       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      18
+ Maximum virtual batch dimension         =       9
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.327E-03
+ Memory required for tmp array 1 (GB)    = 0.187E-03
+ Memory required for tmp array 2 (GB)    = 0.467E-04
+ Memory required for tmp array 3 (GB)    = 0.933E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.146E-03
+ Memory required for tmp array 1 (GB)    = 0.525E-04
+ Memory required for tmp array 2 (GB)    = 0.175E-04
+ Memory required for tmp array 3 (GB)    = 0.525E-04
+ Memory required for tmp array 4 (GB)    = 0.233E-04
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.117E-04
+ Memory required for tmp array 1 (GB)    = 0.583E-05
+ Memory required for tmp array 2 (GB)    = 0.583E-05
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.327E-03
+ Big Array Memory required       (GB)    = 0.343E-03
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.07 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.07 seconds
+    >>> wall Time used in INIT MP2-INT is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.45 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.45 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.45 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.45 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.53 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.53 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.44 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.43 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.53 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.53 seconds
+    >>>  CPU Time used in Fragment Energy is   0.53 seconds
+    >>> wall Time used in Fragment Energy is   0.53 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       12       6       6
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       3
+ Number of virtual  orbitals AOS/EOS     =       6       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.311E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.518E-05
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.518E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.259E-05
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.16 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.16 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>>  CPU Time used in Fragment Energy is   0.16 seconds
+    >>> wall Time used in Fragment Energy is   0.16 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       12       4       4
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       4       3
+ Number of virtual  orbitals AOS/EOS     =       4       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       4
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.599E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.461E-05
+ Memory required for tmp array 3 (GB)    = 0.138E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.717E-05
+ Memory required for tmp array 1 (GB)    = 0.205E-05
+ Memory required for tmp array 2 (GB)    = 0.154E-05
+ Memory required for tmp array 3 (GB)    = 0.205E-05
+ Memory required for tmp array 4 (GB)    = 0.154E-05
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.230E-05
+ Memory required for tmp array 1 (GB)    = 0.115E-05
+ Memory required for tmp array 2 (GB)    = 0.115E-05
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.599E-04
+ Big Array Memory required       (GB)    = 0.763E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.16 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.16 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>>  CPU Time used in Fragment Energy is   0.16 seconds
+    >>> wall Time used in Fragment Energy is   0.16 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#SINGLEDIMS# basis,occ,virt        6       3       3
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =       6
+ Number of occupied orbitals AOS/EOS     =       3       3
+ Number of virtual  orbitals AOS/EOS     =       3       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =       3
+ Maximum virtual batch dimension         =       3
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.454E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.130E-05
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.259E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.648E-06
+ Memory required for tmp array 4 (GB)    = 0.648E-06
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.130E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.454E-05
+ Big Array Memory required       (GB)    = 0.209E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            3
+ BATCH: Number of Alpha batches   =            3
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.01 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.01 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.02 seconds
+    >>> wall Time used in INIT MP2-INT is   0.02 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.03 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.03 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.03 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.03 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.05 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.05 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.02 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.02 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.05 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.05 seconds
+    >>>  CPU Time used in Fragment Energy is   0.05 seconds
+    >>> wall Time used in Fragment Energy is   0.05 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+
+    FOP SUMMARY: Fragment,   1  converged after    0 expansion and    3 reduction steps
+
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       18       9       9
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      18
+ Number of occupied orbitals AOS/EOS     =       9       3
+ Number of virtual  orbitals AOS/EOS     =       9       3
+ Maximum alpha batch dimension           =       4
+ Maximum gamma batch dimension           =      18
+ Maximum virtual batch dimension         =       9
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.327E-03
+ Memory required for tmp array 1 (GB)    = 0.187E-03
+ Memory required for tmp array 2 (GB)    = 0.467E-04
+ Memory required for tmp array 3 (GB)    = 0.933E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.146E-03
+ Memory required for tmp array 1 (GB)    = 0.525E-04
+ Memory required for tmp array 2 (GB)    = 0.175E-04
+ Memory required for tmp array 3 (GB)    = 0.525E-04
+ Memory required for tmp array 4 (GB)    = 0.233E-04
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.117E-04
+ Memory required for tmp array 1 (GB)    = 0.583E-05
+ Memory required for tmp array 2 (GB)    = 0.583E-05
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.327E-03
+ Big Array Memory required       (GB)    = 0.343E-03
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            7
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.07 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.07 seconds
+    >>> wall Time used in INIT MP2-INT is   0.07 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.46 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.45 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.46 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.45 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.53 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.53 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.44 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.44 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.53 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.53 seconds
+    >>>  CPU Time used in Fragment Energy is   0.53 seconds
+    >>> wall Time used in Fragment Energy is   0.53 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#SINGLEDIMS# basis,occ,virt       12       6       6
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       3
+ Number of virtual  orbitals AOS/EOS     =       6       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.311E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.518E-05
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.518E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.259E-05
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.16 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.16 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.17 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>>  CPU Time used in Fragment Energy is   0.17 seconds
+    >>> wall Time used in Fragment Energy is   0.16 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.01 seconds
+#SINGLEDIMS# basis,occ,virt       12       4       4
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       4       3
+ Number of virtual  orbitals AOS/EOS     =       4       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       4
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.599E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.461E-05
+ Memory required for tmp array 3 (GB)    = 0.138E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.717E-05
+ Memory required for tmp array 1 (GB)    = 0.205E-05
+ Memory required for tmp array 2 (GB)    = 0.154E-05
+ Memory required for tmp array 3 (GB)    = 0.205E-05
+ Memory required for tmp array 4 (GB)    = 0.154E-05
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.230E-05
+ Memory required for tmp array 1 (GB)    = 0.115E-05
+ Memory required for tmp array 2 (GB)    = 0.115E-05
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.599E-04
+ Big Array Memory required       (GB)    = 0.763E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.16 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.16 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.16 seconds
+    >>>  CPU Time used in Fragment Energy is   0.16 seconds
+    >>> wall Time used in Fragment Energy is   0.16 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#SINGLEDIMS# basis,occ,virt        6       3       3
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =       6
+ Number of occupied orbitals AOS/EOS     =       3       3
+ Number of virtual  orbitals AOS/EOS     =       3       3
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =       3
+ Maximum virtual batch dimension         =       3
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.454E-05
+ Memory required for tmp array 1 (GB)    = 0.259E-05
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.130E-05
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.259E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ Memory required for tmp array 3 (GB)    = 0.648E-06
+ Memory required for tmp array 4 (GB)    = 0.648E-06
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.130E-05
+ Memory required for tmp array 1 (GB)    = 0.648E-06
+ Memory required for tmp array 2 (GB)    = 0.648E-06
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.454E-05
+ Big Array Memory required       (GB)    = 0.209E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            3
+ BATCH: Number of Alpha batches   =            3
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.01 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.02 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.02 seconds
+    >>> wall Time used in INIT MP2-INT is   0.02 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.03 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.02 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.03 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.02 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.05 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.05 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.02 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.02 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.05 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.05 seconds
+    >>>  CPU Time used in Fragment Energy is   0.05 seconds
+    >>> wall Time used in Fragment Energy is   0.05 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+
+    FOP SUMMARY: Fragment,   3  converged after    0 expansion and    3 reduction steps
+
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#PAIRDIMS# basis,occ,virt       12       6       6
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       6
+ Number of virtual  orbitals AOS/EOS     =       6       6
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.363E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.207E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.17 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.17 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  CPU Time used in MP2 Integral Calculation   0.11 seconds
+ >>>  WALL Time used in AO to MO transformation   0.00 seconds
+ >>>  CPU Time used in AO to MO transformation   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.17 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.17 seconds
+    >>>  CPU Time used in Fragment Energy is   0.17 seconds
+    >>> wall Time used in Fragment Energy is   0.17 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#PAIRDIMS# basis,occ,virt       12       6       6
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
+ =======================================================================
+                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
+ =======================================================================
+ 
+ 85% of available memory (GB)            =  1.70    
+ 
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       6
+ Number of virtual  orbitals AOS/EOS     =       6       6
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
+ Number of OMP threads                   =       1
+ 
+ STEP 1 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+ 
+ STEP 2 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.363E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+ 
+ STEP 3 in integral loop
+ -----------------------
+ Tot memory required for tmp arrays (GB) = 0.207E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ 
+ Summary
+ -----------------------
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
+ BATCH: Number of Gamma batches   =            1
+ BATCH: Number of Alpha batches   =            5
+ BATCH: Number of virtual batches =           1
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.10 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.10 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.10 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.10 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.14 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.14 seconds
  >>>  WALL Time used in MP2 Integral Calculation   0.09 seconds
  >>>  CPU Time used in MP2 Integral Calculation   0.09 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
-
-    FOP SUMMARY: Fragment,   2  converged after    0 expansion and    3 reduction steps
-
-#SINGLEDIMS# basis,occ,virt       18       9       9
-
-
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.14 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.14 seconds
+    >>>  CPU Time used in Fragment Energy is   0.14 seconds
+    >>> wall Time used in Fragment Energy is   0.14 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+#PAIRDIMS# basis,occ,virt       12       6       6
+    >>>  CPU Time used in MP2workhorse Init: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Init: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransMatInit: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse extractEOSInit: is   0.00 seconds
+ 
+ 
  =======================================================================
                    MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
  =======================================================================
-
+ 
  85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      18
- Number of occupied orbitals AOS/EOS     =       9       3
- Number of virtual  orbitals AOS/EOS     =       9       3
- Maximum alpha batch dimension           =       4
- Maximum gamma batch dimension           =      18
- Maximum virtual batch dimension         =       9
+ 
+ Number of atomic basis functions        =      12
+ Number of occupied orbitals AOS/EOS     =       6       6
+ Number of virtual  orbitals AOS/EOS     =       6       6
+ Maximum alpha batch dimension           =       3
+ Maximum gamma batch dimension           =      12
+ Maximum virtual batch dimension         =       6
  Number of OMP threads                   =       1
-
+ 
  STEP 1 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.327E-03
- Memory required for tmp array 1 (GB)    = 0.187E-03
- Memory required for tmp array 2 (GB)    = 0.467E-04
- Memory required for tmp array 3 (GB)    = 0.933E-04
-
+ Tot memory required for tmp arrays (GB) = 0.726E-04
+ Memory required for tmp array 1 (GB)    = 0.415E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.207E-04
+ 
  STEP 2 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.146E-03
- Memory required for tmp array 1 (GB)    = 0.525E-04
- Memory required for tmp array 2 (GB)    = 0.175E-04
- Memory required for tmp array 3 (GB)    = 0.525E-04
- Memory required for tmp array 4 (GB)    = 0.233E-04
-
+ Tot memory required for tmp arrays (GB) = 0.363E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ Memory required for tmp array 3 (GB)    = 0.104E-04
+ Memory required for tmp array 4 (GB)    = 0.518E-05
+ 
  STEP 3 in integral loop
  -----------------------
- Tot memory required for tmp arrays (GB) = 0.117E-04
- Memory required for tmp array 1 (GB)    = 0.583E-05
- Memory required for tmp array 2 (GB)    = 0.583E-05
-
+ Tot memory required for tmp arrays (GB) = 0.207E-04
+ Memory required for tmp array 1 (GB)    = 0.104E-04
+ Memory required for tmp array 2 (GB)    = 0.104E-04
+ 
  Summary
  -----------------------
- Memory required                 (GB)    = 0.327E-03
- Big Array Memory required       (GB)    = 0.343E-03
-
+ Memory required                 (GB)    = 0.726E-04
+ Big Array Memory required       (GB)    = 0.890E-04
+ 
+    >>>  CPU Time used in MP2workhorse BatchesInit: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BatchesInit: is   0.00 seconds
  BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            7
+ BATCH: Number of Alpha batches   =            5
  BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
+    >>>  CPU Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>> wall Time used in MP2workhorse TransposeMatrices: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>> wall Time used in MP2workhorse CvirtTspecial: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Screening: is   0.04 seconds
+    >>> wall Time used in MP2workhorse Screening: is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>> wall Time used in MP2workhorse BigArraymaxdim: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse Mem: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Mem: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>> wall Time used in MP2workhorse WorkAround: is   0.00 seconds
+    >>>  CPU Time used in INIT MP2-INT is   0.04 seconds
+    >>> wall Time used in INIT MP2-INT is   0.04 seconds
+    >>>  CPU Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>> wall Time used in MP2workhorse GammaLoop: is   0.12 seconds
+    >>>  CPU Time used in MP2-INT LOOP is   0.12 seconds
+    >>> wall Time used in MP2-INT LOOP is   0.12 seconds
+    >>>  CPU Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Dealloc: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse toccEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirt: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse gvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>> wall Time used in MP2workhorse tvirtEOS: is   0.00 seconds
+    >>>  CPU Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>> wall Time used in MP2workhorse FirstOrder: is   0.00 seconds
+    >>>  CPU Time used in MP2-INT FIN is   0.00 seconds
+    >>> wall Time used in MP2-INT FIN is   0.00 seconds
+    >>>  CPU Time used in MP2-INT TOTAL is   0.17 seconds
+    >>> wall Time used in MP2-INT TOTAL is   0.17 seconds
+ >>>  WALL Time used in MP2 Integral Calculation   0.11 seconds
  >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
  >>>  WALL Time used in AO to MO transformation   0.00 seconds
  >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#SINGLEDIMS# basis,occ,virt       18       6       6
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      18
- Number of occupied orbitals AOS/EOS     =       6       3
- Number of virtual  orbitals AOS/EOS     =       6       3
- Maximum alpha batch dimension           =       4
- Maximum gamma batch dimension           =      18
- Maximum virtual batch dimension         =       6
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.270E-03
- Memory required for tmp array 1 (GB)    = 0.187E-03
- Memory required for tmp array 2 (GB)    = 0.207E-04
- Memory required for tmp array 3 (GB)    = 0.622E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.328E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.518E-05
- Memory required for tmp array 3 (GB)    = 0.104E-04
- Memory required for tmp array 4 (GB)    = 0.691E-05
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.518E-05
- Memory required for tmp array 1 (GB)    = 0.259E-05
- Memory required for tmp array 2 (GB)    = 0.259E-05
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.270E-03
- Big Array Memory required       (GB)    = 0.286E-03
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            7
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.12 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.12 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#SINGLEDIMS# basis,occ,virt       12       4       4
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      12
- Number of occupied orbitals AOS/EOS     =       4       3
- Number of virtual  orbitals AOS/EOS     =       4       3
- Maximum alpha batch dimension           =       3
- Maximum gamma batch dimension           =      12
- Maximum virtual batch dimension         =       4
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.599E-04
- Memory required for tmp array 1 (GB)    = 0.415E-04
- Memory required for tmp array 2 (GB)    = 0.461E-05
- Memory required for tmp array 3 (GB)    = 0.138E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.717E-05
- Memory required for tmp array 1 (GB)    = 0.205E-05
- Memory required for tmp array 2 (GB)    = 0.154E-05
- Memory required for tmp array 3 (GB)    = 0.205E-05
- Memory required for tmp array 4 (GB)    = 0.154E-05
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.230E-05
- Memory required for tmp array 1 (GB)    = 0.115E-05
- Memory required for tmp array 2 (GB)    = 0.115E-05
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.599E-04
- Big Array Memory required       (GB)    = 0.763E-04
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            5
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#SINGLEDIMS# basis,occ,virt        6       3       3
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =       6
- Number of occupied orbitals AOS/EOS     =       3       3
- Number of virtual  orbitals AOS/EOS     =       3       3
- Maximum alpha batch dimension           =       3
- Maximum gamma batch dimension           =       3
- Maximum virtual batch dimension         =       3
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.454E-05
- Memory required for tmp array 1 (GB)    = 0.259E-05
- Memory required for tmp array 2 (GB)    = 0.648E-06
- Memory required for tmp array 3 (GB)    = 0.130E-05
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.259E-05
- Memory required for tmp array 1 (GB)    = 0.648E-06
- Memory required for tmp array 2 (GB)    = 0.648E-06
- Memory required for tmp array 3 (GB)    = 0.648E-06
- Memory required for tmp array 4 (GB)    = 0.648E-06
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.130E-05
- Memory required for tmp array 1 (GB)    = 0.648E-06
- Memory required for tmp array 2 (GB)    = 0.648E-06
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.454E-05
- Big Array Memory required       (GB)    = 0.209E-04
-
- BATCH: Number of Gamma batches   =            3
- BATCH: Number of Alpha batches   =            3
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.01 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.01 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-
-    FOP SUMMARY: Fragment,   1  converged after    0 expansion and    3 reduction steps
-
-#SINGLEDIMS# basis,occ,virt       18       9       9
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      18
- Number of occupied orbitals AOS/EOS     =       9       3
- Number of virtual  orbitals AOS/EOS     =       9       3
- Maximum alpha batch dimension           =       4
- Maximum gamma batch dimension           =      18
- Maximum virtual batch dimension         =       9
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.327E-03
- Memory required for tmp array 1 (GB)    = 0.187E-03
- Memory required for tmp array 2 (GB)    = 0.467E-04
- Memory required for tmp array 3 (GB)    = 0.933E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.146E-03
- Memory required for tmp array 1 (GB)    = 0.525E-04
- Memory required for tmp array 2 (GB)    = 0.175E-04
- Memory required for tmp array 3 (GB)    = 0.525E-04
- Memory required for tmp array 4 (GB)    = 0.233E-04
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.117E-04
- Memory required for tmp array 1 (GB)    = 0.583E-05
- Memory required for tmp array 2 (GB)    = 0.583E-05
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.327E-03
- Big Array Memory required       (GB)    = 0.343E-03
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            7
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.14 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.14 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#SINGLEDIMS# basis,occ,virt       17       6       6
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      17
- Number of occupied orbitals AOS/EOS     =       6       3
- Number of virtual  orbitals AOS/EOS     =       6       3
- Maximum alpha batch dimension           =       4
- Maximum gamma batch dimension           =      17
- Maximum virtual batch dimension         =       6
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.232E-03
- Memory required for tmp array 1 (GB)    = 0.157E-03
- Memory required for tmp array 2 (GB)    = 0.196E-04
- Memory required for tmp array 3 (GB)    = 0.555E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.328E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.518E-05
- Memory required for tmp array 3 (GB)    = 0.104E-04
- Memory required for tmp array 4 (GB)    = 0.691E-05
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.518E-05
- Memory required for tmp array 1 (GB)    = 0.259E-05
- Memory required for tmp array 2 (GB)    = 0.259E-05
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.232E-03
- Big Array Memory required       (GB)    = 0.249E-03
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            7
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.15 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.15 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#SINGLEDIMS# basis,occ,virt       12       4       4
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      12
- Number of occupied orbitals AOS/EOS     =       4       3
- Number of virtual  orbitals AOS/EOS     =       4       3
- Maximum alpha batch dimension           =       3
- Maximum gamma batch dimension           =      12
- Maximum virtual batch dimension         =       4
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.599E-04
- Memory required for tmp array 1 (GB)    = 0.415E-04
- Memory required for tmp array 2 (GB)    = 0.461E-05
- Memory required for tmp array 3 (GB)    = 0.138E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.717E-05
- Memory required for tmp array 1 (GB)    = 0.205E-05
- Memory required for tmp array 2 (GB)    = 0.154E-05
- Memory required for tmp array 3 (GB)    = 0.205E-05
- Memory required for tmp array 4 (GB)    = 0.154E-05
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.230E-05
- Memory required for tmp array 1 (GB)    = 0.115E-05
- Memory required for tmp array 2 (GB)    = 0.115E-05
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.599E-04
- Big Array Memory required       (GB)    = 0.763E-04
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            5
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.05 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.05 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#SINGLEDIMS# basis,occ,virt        6       3       3
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =       6
- Number of occupied orbitals AOS/EOS     =       3       3
- Number of virtual  orbitals AOS/EOS     =       3       3
- Maximum alpha batch dimension           =       3
- Maximum gamma batch dimension           =       3
- Maximum virtual batch dimension         =       3
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.454E-05
- Memory required for tmp array 1 (GB)    = 0.259E-05
- Memory required for tmp array 2 (GB)    = 0.648E-06
- Memory required for tmp array 3 (GB)    = 0.130E-05
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.259E-05
- Memory required for tmp array 1 (GB)    = 0.648E-06
- Memory required for tmp array 2 (GB)    = 0.648E-06
- Memory required for tmp array 3 (GB)    = 0.648E-06
- Memory required for tmp array 4 (GB)    = 0.648E-06
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.130E-05
- Memory required for tmp array 1 (GB)    = 0.648E-06
- Memory required for tmp array 2 (GB)    = 0.648E-06
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.454E-05
- Big Array Memory required       (GB)    = 0.209E-04
-
- BATCH: Number of Gamma batches   =            3
- BATCH: Number of Alpha batches   =            3
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.01 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.01 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-
-    FOP SUMMARY: Fragment,   3  converged after    0 expansion and    3 reduction steps
-
-#PAIRDIMS# basis,occ,virt       12       6       6
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      12
- Number of occupied orbitals AOS/EOS     =       6       6
- Number of virtual  orbitals AOS/EOS     =       6       6
- Maximum alpha batch dimension           =       3
- Maximum gamma batch dimension           =      12
- Maximum virtual batch dimension         =       6
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.726E-04
- Memory required for tmp array 1 (GB)    = 0.415E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
- Memory required for tmp array 3 (GB)    = 0.207E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.363E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
- Memory required for tmp array 3 (GB)    = 0.104E-04
- Memory required for tmp array 4 (GB)    = 0.518E-05
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.207E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.726E-04
- Big Array Memory required       (GB)    = 0.890E-04
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            5
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.05 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.05 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#PAIRDIMS# basis,occ,virt       12       6       6
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      12
- Number of occupied orbitals AOS/EOS     =       6       6
- Number of virtual  orbitals AOS/EOS     =       6       6
- Maximum alpha batch dimension           =       3
- Maximum gamma batch dimension           =      12
- Maximum virtual batch dimension         =       6
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.726E-04
- Memory required for tmp array 1 (GB)    = 0.415E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
- Memory required for tmp array 3 (GB)    = 0.207E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.363E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
- Memory required for tmp array 3 (GB)    = 0.104E-04
- Memory required for tmp array 4 (GB)    = 0.518E-05
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.207E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.726E-04
- Big Array Memory required       (GB)    = 0.890E-04
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            5
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-#PAIRDIMS# basis,occ,virt       12       6       6
-
-
- =======================================================================
-                   MP2 INTEGRALS/AMPLITUDES: MEMORY SUMMARY             
- =======================================================================
-
- 85% of available memory (GB)            =  1.70    
-
- Number of atomic basis functions        =      12
- Number of occupied orbitals AOS/EOS     =       6       6
- Number of virtual  orbitals AOS/EOS     =       6       6
- Maximum alpha batch dimension           =       3
- Maximum gamma batch dimension           =      12
- Maximum virtual batch dimension         =       6
- Number of OMP threads                   =       1
-
- STEP 1 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.726E-04
- Memory required for tmp array 1 (GB)    = 0.415E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
- Memory required for tmp array 3 (GB)    = 0.207E-04
-
- STEP 2 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.363E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
- Memory required for tmp array 3 (GB)    = 0.104E-04
- Memory required for tmp array 4 (GB)    = 0.518E-05
-
- STEP 3 in integral loop
- -----------------------
- Tot memory required for tmp arrays (GB) = 0.207E-04
- Memory required for tmp array 1 (GB)    = 0.104E-04
- Memory required for tmp array 2 (GB)    = 0.104E-04
-
- Summary
- -----------------------
- Memory required                 (GB)    = 0.726E-04
- Big Array Memory required       (GB)    = 0.890E-04
-
- BATCH: Number of Gamma batches   =            1
- BATCH: Number of Alpha batches   =            5
- BATCH: Number of virtual batches =           1
- >>>  WALL Time used in MP2 Integral Calculation   0.03 seconds
- >>>  CPU Time used in MP2 Integral Calculation   0.03 seconds
- >>>  WALL Time used in AO to MO transformation   0.00 seconds
- >>>  CPU Time used in AO to MO transformation   0.00 seconds
-
-
+    >>>  CPU Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>> wall Time used in MP2workhorse Finalize: is   0.00 seconds
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   0.17 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   0.17 seconds
+    >>>  CPU Time used in Fragment Energy is   0.17 seconds
+    >>> wall Time used in Fragment Energy is   0.17 seconds
+ 
+ 
     ******************************************************************
     *            SUMMARY FOR PAIR ESTIMATE ANALYSIS                  *
     ******************************************************************
-
+ 
     Total number of pairs:                         3
     Number of pairs to calculate:                  2
     Pairs to be skipped from calculation           1
-
+ 
     Pairs to be treated using input FOT            2
-
+ 
     Estimated pair correlation energy:            -0.7493432790E-03
     Estimated contribution from skipped pairs:    -0.8851423339E-05
-
-
-
+ 
+ 
+ 
     =================================================================
     Estimated occupied pair energies
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
          1       2      3.3320         -0.3571174351E-03    PF_ESTIMATE
          1       3      6.0000         -0.8851423339E-05    PF_ESTIMATE
          2       3      3.3320         -0.3833744205E-03    PF_ESTIMATE
-
-
+ 
+ 
     A quick and dirty MP2 energy using the pair estimates
-    Atomic Fragment energy Contribution                    :      7.692809773    
-    MP2 energy (using Atomic Fragments + pair estimates)   :      7.692051578    
-    >>>  CPU Time used in DEC Atomic Frags and Estimates is   1.41 seconds
-    >>> wall Time used in DEC Atomic Frags and Estimates is   1.41 seconds
-
-
+    Atomic Fragment energy Contribution                    :    -0.1042806292    
+    MP2 energy (using Atomic Fragments + pair estimates)   :    -0.1050388239    
+    >>>  CPU Time used in DEC Atomic Frags and Estimates is   3.91 seconds
+    >>> wall Time used in DEC Atomic Frags and Estimates is   3.91 seconds
+ 
+ 
     *******************************************************************************
                  Atomic fragments listed according to total size
     *******************************************************************************
@@ -1576,7 +2603,7 @@
           2      5      5     17    196     3.33    /  3.33       6.00    /  6.17         FRAG_SIZE
           1      4      4     12    140     3.33    /  3.33       3.33    /  3.63         FRAG_SIZE
           3      4      4     12    140     3.33    /  3.33       3.33    /  3.33         FRAG_SIZE
-
+ 
     FRAGANALYSIS: Max/Ave/Min occ         :        5       /     4.3333    /       4
     FRAGANALYSIS: Max/Ave/Min virt        :        5       /     4.3333    /       4
     FRAGANALYSIS: Max/Ave/Min basis       :       17       /     13.667    /      12
@@ -1585,199 +2612,393 @@
     FRAGANALYSIS: Max/Ave/Min Radius AE   :      3.3320    /     3.3320    /     3.3320    
     FRAGANALYSIS: Max/Ave/Min Diameter AOS:      6.0000    /     4.2214    /     3.3320    
     FRAGANALYSIS: Max/Ave/Min Diameter AE :      6.1727    /     4.3795    /     3.3320    
-
-
-
+ 
+ 
+ 
     *****************************************************
     *        DEC FRAGMENT LIST: JOBS TO BE DONE         *
     *****************************************************
-
+ 
      JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis
-            1             952              2       3        7        8       17      196
-            2             756              1       2        7        6       18      210
+            1            1008              1       2        8        7       18      210
+            2             714              2       3        6        7       17      196
             3             425              2                5        5       17      196
             4             192              1                4        4       12      140
             5             192              3                4        4       12      140
-
-
+ 
+ 
      DEC JOB SUMMARY: Number of single jobs =          3
      DEC JOB SUMMARY: Number of pair jobs   =          2
      DEC JOB SUMMARY: Total number of jobs  =          5
-
-
-
+ 
+ 
+    >>>  CPU Time used in DEC JOBLIST is   0.00 seconds
+    >>> wall Time used in DEC JOBLIST is   0.00 seconds
+ 
     *** Calculating single and pair interaction energies ***
-
- CCSOL: MAIN LOOP      :  5.36    s
- CCSOL: MAIN LOOP      :  7.70    s
- CCSOL: MAIN LOOP      :  10.3    s
-
-
+ 
+    >>>  CPU Time used in FRAGMENT INIT is   0.00 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.00 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+ CCSOL: MAIN LOOP      :  3.64    s
+    >>>  CPU Time used in AlphaBeta is   0.06 seconds
+    >>> wall Time used in AlphaBeta is   0.06 seconds
+ CCSOLVER - tot time (min.)            0.06828
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   4.12 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   4.12 seconds
+    >>>  CPU Time used in Fragment Energy is   4.12 seconds
+    >>> wall Time used in Fragment Energy is   4.12 seconds
+    >>>  CPU Time used in FRAGMENT INIT is   0.01 seconds
+    >>> wall Time used in FRAGMENT INIT is   0.01 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+ CCSOL: MAIN LOOP      :  3.15    s
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+ CCSOLVER - tot time (min.)            0.05953
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   3.59 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   3.59 seconds
+    >>>  CPU Time used in Fragment Energy is   3.59 seconds
+    >>> wall Time used in Fragment Energy is   3.59 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+ CCSOL: MAIN LOOP      :  3.15    s
+    >>>  CPU Time used in AlphaBeta is   0.05 seconds
+    >>> wall Time used in AlphaBeta is   0.05 seconds
+ CCSOLVER - tot time (min.)            0.05938
+ 
+ 
  **********************************************************************
  Energy summary for fragment:       2
  **********************************************************************
- Single occupied energy =    -0.3510373426E-01
- Single virtual  energy =    -0.3512291337E-01
+ Single occupied energy =    -0.3506072842E-01
+ Single virtual  energy =    -0.3506663774E-01
  Single Lagrangian occ term  =      0.000000000    
  Single Lagrangian virt term =      0.000000000    
-
-
- CCSOL: MAIN LOOP      :  11.4    s
-
-
+ 
+ 
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   3.58 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   3.58 seconds
+    >>>  CPU Time used in Fragment Energy is   3.58 seconds
+    >>> wall Time used in Fragment Energy is   3.58 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+ CCSOL: MAIN LOOP      :  1.69    s
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+ CCSOLVER - tot time (min.)            0.03338
+ 
+ 
  **********************************************************************
  Energy summary for fragment:       1
  **********************************************************************
- Single occupied energy =    -0.3504498677E-01
- Single virtual  energy =    -0.3503706517E-01
+ Single occupied energy =    -0.3500431221E-01
+ Single virtual  energy =    -0.3503257805E-01
  Single Lagrangian occ term  =      0.000000000    
  Single Lagrangian virt term =      0.000000000    
-
-
- CCSOL: MAIN LOOP      :  12.5    s
-
-
+ 
+ 
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   2.02 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   2.02 seconds
+    >>>  CPU Time used in Fragment Energy is   2.02 seconds
+    >>> wall Time used in Fragment Energy is   2.02 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+ CCSOL: MAIN LOOP      :  1.47    s
+    >>>  CPU Time used in AlphaBeta is   0.03 seconds
+    >>> wall Time used in AlphaBeta is   0.03 seconds
+ CCSOLVER - tot time (min.)            0.02985
+ 
+ 
  **********************************************************************
  Energy summary for fragment:       3
  **********************************************************************
- Single occupied energy =    -0.3510769399E-01
- Single virtual  energy =    -0.3511660279E-01
+ Single occupied energy =    -0.3508852209E-01
+ Single virtual  energy =    -0.3511405518E-01
  Single Lagrangian occ term  =      0.000000000    
  Single Lagrangian virt term =      0.000000000    
-
-
+ 
+ 
+    >>>  CPU Time used in L.ENERGY CONTR is   0.00 seconds
+    >>> wall Time used in L.ENERGY CONTR is   0.00 seconds
+    >>>  CPU Time used in SINGLE L.ENERGY is   1.81 seconds
+    >>> wall Time used in SINGLE L.ENERGY is   1.81 seconds
+    >>>  CPU Time used in Fragment Energy is   1.81 seconds
+    >>> wall Time used in Fragment Energy is   1.81 seconds
  WARNING: No pair points to plot!
-    >>>  CPU Time used in DEC Atomic and Pair Fragcalc is   9.34 seconds
-    >>> wall Time used in DEC Atomic and Pair Fragcalc is   9.34 seconds
-
-
+    >>>  CPU Time used in DEC Atomic and Pair Fragcalc is  15.14 seconds
+    >>> wall Time used in DEC Atomic and Pair Fragcalc is  15.15 seconds
+ 
+ 
               ===============================================
               |   Print single and pair fragment energies   |
               ===============================================
-
-
-
+ 
+ 
+ 
     =================================================================
     RI-CC2 occupied single energies
     =================================================================
-
+ 
     Fragment       Energy
-         1      -0.3504498677E-01    AF_RICC2_OCC
-         2      -0.3510373426E-01    AF_RICC2_OCC
-         3      -0.3510769399E-01    AF_RICC2_OCC
-
-
+         1      -0.3500431221E-01    AF_RICC2_OCC
+         2      -0.3506072842E-01    AF_RICC2_OCC
+         3      -0.3508852209E-01    AF_RICC2_OCC
+ 
+ 
     =================================================================
     RI-CC2 virtual single energies
     =================================================================
-
+ 
     Fragment       Energy
-         1      -0.3503706517E-01    AF_RICC2_VIR
-         2      -0.3512291337E-01    AF_RICC2_VIR
-         3      -0.3511660279E-01    AF_RICC2_VIR
-
-
+         1      -0.3503257805E-01    AF_RICC2_VIR
+         2      -0.3506663774E-01    AF_RICC2_VIR
+         3      -0.3511405518E-01    AF_RICC2_VIR
+ 
+ 
     =================================================================
     RI-CC2 occupied pair energies
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
-         1       2      3.3320         -0.3616532154E-03    PF_RICC2_OCC
-         2       3      3.3320         -0.3926642696E-03    PF_RICC2_OCC
-
-
+         1       2      3.3320         -0.3618753890E-03    PF_RICC2_OCC
+         2       3      3.3320         -0.3899741332E-03    PF_RICC2_OCC
+ 
+ 
     =================================================================
     RI-CC2 virtual pair energies
     =================================================================
-
+ 
       Frag1  Frag2     Dist(Ang)        Energy
-         1       2      3.3320         -0.4045652287E-03    PF_RICC2_VIR
-         2       3      3.3320         -0.3994541163E-03    PF_RICC2_VIR
-
-    RI-CC2 occupied   correlation energy :    -0.1060107325    
-    RI-CC2 virtual    correlation energy :    -0.1060806007    
-
-
-
+         1       2      3.3320         -0.4045382027E-03    PF_RICC2_VIR
+         2       3      3.3320         -0.3971121252E-03    PF_RICC2_VIR
+ 
+    RI-CC2 occupied   correlation energy :    -0.1059054122    
+    RI-CC2 virtual    correlation energy :    -0.1060149213    
+ 
+ 
+ 
     =============================================================================
-
-
-
-
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.04 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.04 seconds
+    >>>  CPU Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>> wall Time used in CS15_INPUT-Mole is   0.00 seconds
+    >>>  CPU Time used in NucElec is   0.05 seconds
+    >>> wall Time used in NucElec is   0.05 seconds
+    >>>  CPU Time used in Kinetic is   0.00 seconds
+    >>> wall Time used in Kinetic is   0.00 seconds
+ 
+ 
+ 
+ 
     ******************************************************************************
     *                             DEC ENERGY SUMMARY                             *
     ******************************************************************************
-
+ 
      E: Hartree-Fock energy                            :      -74.1900454240
-     E: Correlation energy                             :       -0.1060107325
-     E: Total RI-CC2 energy                            :      -74.2960561565
+     E: Correlation energy                             :       -0.1059054122
+     E: Total RI-CC2 energy                            :      -74.2959508362
      E: Estimated energy from skipped pairs            :       -0.0000088514
-     E: DEC energy + skipped pairs                     :      -74.2960650079
-
+     E: Estimated DEC energy incl skipped pairs        :      -74.2959596876
+ 
      E: Estimated DEC err basic                        :        0.0006000000
      Estimated DEC err basic is: 2 * N * FOT
      where N is the number of atomic fragments
-
-     E: Estimated DEC err scheme                       :        0.0000698682
+ 
+     E: Estimated DEC err scheme                       :        0.0001095091
      Estimated DEC err scheme is the maximum difference between
      energies calculated using occupied, virtual, and Lagrangian schemes
      [see Eq. (10) in Chem. Chem. Phys. 14, 15706 (2012)]
-
-
-    >>>  CPU Time used in DEC FINAL is   0.01 seconds
-    >>> wall Time used in DEC FINAL is   0.01 seconds
-
+ 
+ 
+    >>>  CPU Time used in DEC FINAL is   0.05 seconds
+    >>> wall Time used in DEC FINAL is   0.05 seconds
+ 
     CC Memory summary
     -----------------
      Allocated memory for array4   :  0.2517E-03 GB
      Memory in use for array4      :   0.000     GB
      Max memory in use for array4  :  0.4147E-04 GB
     ------------------
-
+ 
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :         10.7632     s
-    Total Wall time used in DEC          :         10.7640     s
+    Total CPU  time used in DEC          :         19.1068     s
+    Total Wall time used in DEC          :         19.1140     s
     ------------------------------------------------------
 
-
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 24/05/2016   Time: 14:00:45
-
-
+ 
+    Job finished   : Date: 30/03/2017   Time: 22:15:37
+ 
+ 
 
     =============================================================================
                               -- end of DEC program --
     =============================================================================
 
-
-
-    Total no. of matmuls used:                      2086
+ 
+ 
+    Total no. of matmuls used:                      1326
     Total no. of Fock/KS matrix evaluations:          10
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                          4.446 MB
-      Max allocated memory, type(matrix)                 103.680 kB
+      Max allocated memory, TOTAL                          4.447 MB
+      Max allocated memory, type(matrix)                 111.456 kB
       Max allocated memory, real(realk)                    4.443 MB
-      Max allocated memory, integer                       55.189 kB
+      Max allocated memory, integer                       55.253 kB
       Max allocated memory, logical                        9.592 kB
       Max allocated memory, character                      4.496 kB
       Max allocated memory, AOBATCH                      148.480 kB
-      Max allocated memory, DECORBITAL                     4.736 kB
-      Max allocated memory, DECFRAG                      217.920 kB
-      Max allocated memory, BATCHTOORB                     0.448 kB
-      Max allocated memory, MYPOINTER                      0.720 kB
-      Max allocated memory, ARRAY                          4.848 kB
+      Max allocated memory, DECORBITAL                     6.512 kB
+      Max allocated memory, DECFRAG                      245.568 kB
+      Max allocated memory, BATCHTOORB                     0.640 kB
+      Max allocated memory, MYPOINTER                      0.960 kB
+      Max allocated memory, ARRAY                         27.472 kB
       Max allocated memory, ODBATCH                       10.296 kB
-      Max allocated memory, LSAOTENSOR                    21.888 kB
-      Max allocated memory, SLSAOTENSOR                   32.016 kB
-      Max allocated memory, ATOMTYPEITEM                 612.224 kB
-      Max allocated memory, ATOMITEM                       6.144 kB
-      Max allocated memory, LSMATRIX                      11.536 kB
-      Max allocated memory, OverlapT                     163.584 kB
+      Max allocated memory, LSAOTENSOR                    30.528 kB
+      Max allocated memory, SLSAOTENSOR                   44.544 kB
+      Max allocated memory, ATOMTYPEITEM                 900.224 kB
+      Max allocated memory, ATOMITEM                       6.336 kB
+      Max allocated memory, LSMATRIX                      16.480 kB
+      Max allocated memory, OverlapT                     225.792 kB
       Max allocated memory, linkshell                      2.052 kB
       Max allocated memory, integrand                    290.304 kB
       Max allocated memory, integralitem                   4.410 MB
@@ -1786,12 +3007,128 @@
       Max allocated memory, ODitem                         7.488 kB
       Max allocated memory, LStensor                     387.601 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-
+ 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  12.57 seconds
-    >>> wall Time used in LSDALTON is  12.58 seconds
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 1 The Atomic Calculation                     
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L1 mat_trans                6            0.0000            0.0000
+   L1 mat_assign               2            0.0000            0.0000
+   L1 mat_mul                  6            0.0000            0.0000
+   L1 mat_add                  8            0.0001            0.0000
+   L1 mat_daxpy                8            0.0000            0.0000
+   L1 mat_dotproduct           4            0.0000            0.0000
+   L1 mat_sqnorm2             10            0.0000            0.0000
+   L1 mat_zero                 8            0.0000            0.0000
+      ==============================================================
+   L1 TOTAL MAT                             0.0002            0.0000
+      ==============================================================
+   L1     II_get_overlap       2            0.0014            0.0020
+   L1     II_get_kinetic       2            0.0011            0.0010
+   L1   II_get_nucel_mat       2            0.0024            0.0030
+   L1 II_GET_EXCHANGE_MA       2            0.0046            0.0040
+   L1 II_get_coulomb_mat       2            0.0043            0.0040
+      ==============================================================
+   L1 TOTAL INTEGRAL                        0.0138            0.0140
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 2 The Valence Calculation                    
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L2 mat_to_full              6            0.0000            0.0000
+   L2 mat_trans              213            0.0010            0.0010
+   L2 mat_assign             494            0.0006            0.0010
+   L2 mat_copy                17            0.0000            0.0000
+   L2 mat_mul                897            0.0017            0.0010
+   L2 mat_add                549            0.0010            0.0020
+   L2 mat_daxpy             3696            0.0043            0.0050
+   L2 mat_dotproduct        1058            0.0012            0.0010
+   L2 mat_sqnorm2            851            0.0011            0.0000
+   L2 mat_diag_f               2            0.0006            0.0010
+   L2 mat_create_block         2            0.0000            0.0010
+   L2 mat_scal               314            0.0004            0.0020
+   L2 mat_zero               760            0.0012            0.0010
+   L2 mat_density_from_o       1            0.0000            0.0000
+   L2 mat_scal_dia_vec         2            0.0000            0.0000
+   L2 mat_scal_dia            12            0.0000            0.0000
+   L2 mat_dmul               164            0.0002            0.0010
+   L2 mat_diagAB              72            0.0001            0.0000
+   L2 mat_hmul                86            0.0002            0.0000
+   L2 mat_dger                96            0.0001            0.0000
+   L2 mat_section             45            0.0001            0.0000
+   L2 mat_swaprow             10            0.0000            0.0000
+   L2 mat_dgesvd               3            0.0001            0.0000
+   L2 mat_dsyev                1            0.0001            0.0000
+   L2 mat_dsyevx              10            0.0004            0.0000
+   L2 mat_identity            26            0.0001            0.0000
+   L2 mat_write_to_disk        5            0.0001            0.0000
+      ==============================================================
+   L2 TOTAL MAT                             0.0132            0.0160
+      ==============================================================
+   L2     II_get_overlap       2            0.0032            0.0020
+   L2     II_get_kinetic       1            0.0018            0.0010
+   L2   II_get_nucel_mat       1            0.0121            0.0130
+   L2 II_precalc_ScreenM       1            0.0475            0.0480
+   L2 II_GET_EXCHANGE_MA       7            0.8495            0.8500
+   L2 II_get_coulomb_mat       7            0.5637            0.5640
+   L2           homolumo       1            0.4178            0.4170
+      ==============================================================
+   L2 TOTAL INTEGRAL                        1.8970            1.8960
+      ==============================================================
+      ===============================================================
+      Overall Timings for the Matrix Operations and Integral routines
+               in Level 3 The Full molecular Calculation             
+      Matrix Operation   # calls          CPU Time         Wall Time
+      ===============================================================
+   L3 mat_set_from_full        5            0.0000            0.0000
+   L3 mat_to_full              6            0.0000            0.0000
+   L3 mat_trans               75            0.0003            0.0010
+   L3 mat_assign             150            0.0002            0.0000
+   L3 mat_copy                 6            0.0000            0.0000
+   L3 mat_mul                422            0.0008            0.0030
+   L3 mat_add                109            0.0002            0.0000
+   L3 mat_daxpy              452            0.0005            0.0000
+   L3 mat_dotproduct         182            0.0002            0.0010
+   L3 mat_sqnorm2            160            0.0002            0.0000
+   L3 mat_diag_f               2            0.0002            0.0000
+   L3 mat_create_block         3            0.0000            0.0000
+   L3 mat_retrieve_block       2            0.0000            0.0000
+   L3 mat_scal                88            0.0001            0.0000
+   L3 mat_zero               136            0.0002            0.0000
+   L3 mat_scal_dia_vec         3            0.0000            0.0000
+   L3 mat_scal_dia             5            0.0000            0.0000
+   L3 mat_dmul                67            0.0001            0.0000
+   L3 mat_diagAB              72            0.0001            0.0000
+   L3 mat_hmul                35            0.0001            0.0000
+   L3 mat_dger                40            0.0001            0.0000
+   L3 mat_section             17            0.0000            0.0000
+   L3 mat_dgesvd               3            0.0001            0.0000
+   L3 mat_dsyev                1            0.0001            0.0000
+   L3 mat_dsyevx               4            0.0001            0.0000
+   L3 mat_identity            13            0.0000            0.0000
+   L3 mat_write_to_disk        7            0.0002            0.0000
+      ==============================================================
+   L3 TOTAL MAT                             0.0033            0.0050
+      ==============================================================
+   L3     II_get_overlap       3            0.0054            0.0050
+   L3     II_get_kinetic       2            0.0045            0.0050
+   L3   II_get_nucel_mat       2            0.0624            0.0620
+   L3 II_precalc_ScreenM       2            0.0997            0.1000
+   L3      II_get_nucpot       2            0.0000            0.0000
+   L3 II_GET_EXCHANGE_MA       3            0.3907            0.3920
+   L3 II_get_coulomb_mat       3            0.2661            0.2670
+   L3 II_GET_DECPACKED4C      93            2.9056            2.9090
+   L3           homolumo       1            0.4179            0.4190
+      ==============================================================
+   L3 TOTAL INTEGRAL                       27.6638           27.6820
+      ==============================================================
+    >>>  CPU Time used in LSDALTON is  23.58 seconds
+    >>> wall Time used in LSDALTON is  23.60 seconds
 
     End simulation
-     Date and time (Linux)  : Tue May 24 14:00:45 2016
-     Host name              : pablo-AU                                
+     Date and time (Linux)  : Thu Mar 30 22:15:37 2017
+     Host name              : localhost.localdomain                   

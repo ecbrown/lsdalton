@@ -53,6 +53,15 @@ module dec_typedef_module
   integer,parameter :: MODEL_CPSD2      = 15
   integer,parameter :: MODEL_CPSD3      = 16
 
+  !> Reduction Schemes values for (DECinfo%Frag_RedOcc_Scheme)
+  integer,parameter :: FragExpRedSchemeEnergyContrib = 1
+  integer,parameter :: FragExpRedSchemeFock = 2 
+  integer,parameter :: FragExpRedSchemeDistance = 3
+  integer,parameter :: FragExpRedSchemeCommon = 4
+  integer,parameter :: FragExpRedSchemeAbsOverlap = 5
+
+
+  
   ! Number of possible FOTs to consider in geometry optimization
   integer,parameter :: nFOTs=8
 
@@ -1795,6 +1804,9 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & joblist,traceback,int_batch,batchTOorb,MObatchInfo,DecAObatchinfo,&
      & SPgridbox,DECinfo,PNOSpaceInfo,pno_query_info,&
      & dec_set_default_config,dec_set_model_names, lofex_item,CORNFLEX_NEXCI_SPEC
+     & FragExpRedSchemeEnergyContrib,FragExpRedSchemeFock,&
+     & FragExpRedSchemeDistance,FragExpRedSchemeCommon,&
+     & FragExpRedSchemeAbsOverlap
 private
 
 CONTAINS
@@ -2005,9 +2017,9 @@ CONTAINS
     DECinfo%InclFullMolecule       = .false.
     DECinfo%PurifyMOs              = .false.
     DECinfo%precondition_with_full = .false.
-    DECinfo%Frag_Exp_Scheme        = 1
-    DECinfo%Frag_RedOcc_Scheme        = 1
-    DECinfo%Frag_RedVir_Scheme        = 1
+    DECinfo%Frag_Exp_Scheme        = FragExpRedSchemeDistance
+    DECinfo%Frag_RedOcc_Scheme     = FragExpRedSchemeDistance
+    DECinfo%Frag_RedVir_Scheme     = FragExpRedSchemeDistance
     DECinfo%Frag_Init_Size         = 4
     DECinfo%Frag_Exp_Size          = 5
     DECinfo%frag_red1_thr          = 0.9  ! times FOT

@@ -21,7 +21,8 @@ MODULE DEC_settings_mod
   use infpar_module
   use lsmpi_param, only: LSMPIASYNCP
 #endif
-
+  logical :: Frag_Init_SizeNotSet
+  
   public ::  check_dec_input,check_cc_input,FullMemoryError,&
        & DEC_settings_print,set_geoopt_FOTs,&
        & find_model_number_from_input, free_decinfo,&
@@ -55,7 +56,7 @@ contains
     logical,intent(inout) :: doRI
     logical,save :: already_called = .false.
     integer :: nworkers
-
+    Frag_Init_SizeNotset = .TRUE.
     ! Sanity check that this routine is only called once for either **DEC OR **CC
     if(already_called) then
        call lsquit('Error: LSDALTON.INP must contain EITHER **DEC for DEC calculation OR &
@@ -473,6 +474,7 @@ contains
        case('.FRAG_REDOCC_SCHEME')
           ! Occupied orbital list used in the expanion: (see define_frag_reduction for details)
           read(input,*) DECinfo%Frag_RedOcc_Scheme
+          !See options in dec_typedef: Reduction Schemes FragExpRedSchemeEnergyContrib,...
 
        case('.FRAG_REDVIR_SCHEME')
           ! Virtual orbital list used in the expanion: (see define_frag_reduction for details)
@@ -482,7 +484,7 @@ contains
           ! Number of "average" atoms used to initialize a fragment (Excluded EOS)
           ! (one "average" atom corresponds to the average number of orbital per atom)
           read(input,*) DECinfo%Frag_Init_Size
-
+          Frag_Init_SizeNotset = .FALSE.
        case('.FRAG_EXP_SIZE')
           ! Number of "average" atoms used to expand a fragment
           ! (one "average" atom corresponds to the average number of orbital per atom)
@@ -1728,6 +1730,23 @@ contains
        endif
     endif
 
+    !Changing Frag_init_size if FOT is tight. No reason to do alot of small
+    !expansion steps, when we know the fragments will be fairly large. 
+    IF(Frag_Init_SizeNotset)THEN
+       IF(DECinfo%FOT.GE.0.9999999999E-4_realk)THEN          
+          !FOT greater than 1.000000E-4
+          !default FOT so do nothing
+       ELSEIF(DECinfo%FOT.GE.0.9999999999E-5_realk)THEN          
+          !FOT = 1.000000E-5 to 9.999E-5
+          !increase size of init frag. 
+          DECinfo%Frag_Init_Size = 30
+       ELSE
+          !FOT = below 1.0000E-5
+          DECinfo%Frag_Init_Size = 40
+       ENDIF
+       WRITE(Decinfo%output,*)'Warning: Increased initial fragment size'
+    ENDIF
+    
     !F12
     IF(DECinfo%F12)THEN
        if( DECinfo%ccmodel == MODEL_CCSD)then
@@ -1877,18 +1896,39 @@ contains
        ENDIF
     endif
 
-    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
-       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
-          !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
-          print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
-          print*,'.FRAG_REDOCC_SCHEME'
-          print*,'2'
-          print*,'.FRAG_REDVIR_SCHEME'
-          print*,'2'
-          call lsquit('SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions',-1)
-       ENDIF
-    endif
+!    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+!       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
+!          !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so scheme 1 will not work
+!          print*,'DEC-SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions, use'
+!          print*,'.FRAG_REDOCC_SCHEME'
+!          print*,'3'
+!          print*,'.FRAG_REDVIR_SCHEME'
+!          print*,'3'
+!          call lsquit('SOS-RIMP2 do not work with Reduction scheme 1 based on energy contributions',-1)
+!       ENDIF
+!    endif
 
+    IF(DECinfo%fragopt_red_model==MODEL_RIMP2.OR.DECinfo%fragopt_red_model==MODEL_SOSRIMP2)THEN
+       !DEC-RIMP2 do not produce OccContribs if OnlyOccPart=True and will not produce
+       !VirtContribs if OnlyVirtPart=True so 
+       !scheme FragExpRedSchemeEnergyContrib will not work
+       !DEC-SOS-RIMP2 do not produce OccContribs and VirtContribs lists so
+       !scheme FragExpRedSchemeEnergyContrib will not work
+       IF(DECinfo%OnlyOccPart)THEN
+          IF(DECinfo%Frag_RedOcc_Scheme.EQ.FragExpRedSchemeEnergyContrib)THEN
+             write(DECinfo%output,'(4X,A)') 'WARNING: Reduction Scheme require Virtual partitioning:'
+             write(DECinfo%output,'(4X,A)') '         Choosing Distance based Reduction Scheme'
+             DECinfo%Frag_RedOcc_Scheme = FragExpRedSchemeDistance
+          ENDIF
+       ENDIF
+       IF(DECinfo%OnlyVirtPart)THEN
+          IF(DECinfo%Frag_RedOcc_Scheme.EQ.FragExpRedSchemeEnergyContrib)THEN
+             write(DECinfo%output,'(4X,A)') 'WARNING: Reduction Scheme require Occupied partitioning:'
+             write(DECinfo%output,'(4X,A)') '         Choosing Distance based Reduction Scheme'
+             DECinfo%Frag_RedVir_Scheme = FragExpRedSchemeDistance
+          ENDIF
+       ENDIF
+    ENDIF
 
     ! Set FOTs for geometry opt.
     call set_geoopt_FOTs(DECinfo%FOT)

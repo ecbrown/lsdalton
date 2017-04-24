@@ -4186,7 +4186,7 @@ subroutine get_ricc2_nafs(nb,no,nv,co,cv,lsit)
    nrbat=(nm-1)/brdim + 1 ! number of batches
    if (nrbat>1) then
       print *, "WARNING: recalculating integrals: ", nrbat, " times..."
-      write(output,*), "WARNING: recalculating integrals: ", nrbat, " times..."
+      write(output,*) "WARNING: recalculating integrals: ", nrbat, " times..."
    end if
    brd = brdim ! batch dimension
    brsta = 1  ! starting index in full space
