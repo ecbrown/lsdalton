@@ -2821,17 +2821,14 @@ end if NotDECCO
             & DECinfo%output,0)
     ENDIF
 
-
     ! Basis info
     call atomic_fragment_basis(fragment,mylsitem,MyMolecule)
 
     !Build F12 Cabs and Ri for a fragment
     if(DECinfo%F12) then
        call create_f12_cabs_and_ri_fragment_info(fragment)
-    endif
 
-    !F12-calculation F12-Fock terms
-    if(DECinfo%F12) then     
+       !F12-calculation F12-Fock terms
        call atomic_fragment_init_f12(fragment,MyMolecule)
     endif !F12
 
@@ -4217,7 +4214,6 @@ end if NotDECCO
     TYPE(MoleculeInfo),pointer      :: molecule1
     TYPE(BASISINFO),pointer         :: basis1
     logical :: use_bg_buf
-
     use_bg_buf  = mem_is_background_buf_init()
 
     ! allocate C^o(nbasis,occ) C^v(nbasis,virt)
@@ -4278,12 +4274,15 @@ end if NotDECCO
 
     ! Overlap matrix for fragment (the "fragfrag" subset of Sfragfull)
     call mem_alloc(fragment%S,nbasisf,nbasisf,'AFB:S')
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(j,full_orb_idx) SHARED(fragment,Sfragfull,nbasisf)    
     do j=1,nbasisf
        full_orb_idx = fragment%basis_idx(j)
-       do i=1,nbasisf
-          fragment%S(i,j) = Sfragfull(i,full_orb_idx)
-       end do
+       call dcopy(nbasisf,Sfragfull(1,full_orb_idx),1,fragment%S(1,j),1)
+!       do i=1,nbasisf
+!          fragment%S(i,j) = Sfragfull(i,full_orb_idx)
+!       end do
     end do
+    !$OMP END PARALLEL DO
 
 
     if( MyMolecule%mem_distributed )then
@@ -4325,20 +4324,32 @@ end if NotDECCO
        call tensor_fetch_cols(MyMolecule%Co,fragment%occAOSidx(1:noccf),Cfrag,i8*nbasis*noccf)
 #endif
     else
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Co,nbasis,noccf,Cfrag)
        do i=1,noccf
           full_orb_idx = fragment%occAOSidx(i)
-          Cfrag(:,i) = Co(:,full_orb_idx)
+          call dcopy(nbasis,Co(1,full_orb_idx),1,Cfrag(1,i),1)
+!          Cfrag(:,i) = Co(:,full_orb_idx)
        end do
+       !$OMP END PARALLEL DO
     endif
 
     ! half transformed overlap: SC = Sfragfull Cofrag,  dimension:  (nbasisf,noccf)
     call dec_simple_dgemm(nbasisf,nbasis,noccf,Sfragfull,Cfrag,SC,'N','N')
 
     ! Fit occ orbitals (only valence if frozen core approx is used)
+    call mem_TurnONThread_Memory()
+    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(I) SHARED(fragment,SC,nbasisf,noccf)
+    call init_threadmemvar()
+    !$OMP DO
     do i=1,noccf
        call solve_linear_equations(fragment%S,fragment%CoLOC(:,i), &
             & SC(:,i),nbasisf)
     end do
+    !$OMP END DO NOWAIT
+    call collect_thread_memory()
+    !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
+    
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)
@@ -4364,18 +4375,32 @@ end if NotDECCO
        call tensor_fetch_cols(MyMolecule%Co,fragment%coreidx(1:ncoref),Cfrag,i8*nbasis*ncoref)
 #endif
     else
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Co,nbasis,ncoref,Cfrag)
        do i=1,ncoref
           full_orb_idx = fragment%coreidx(i)
-          Cfrag(:,i) = Co(:,full_orb_idx)
+          call dcopy(nbasis,Co(1,full_orb_idx),1,Cfrag(1,i),1)
+!          Cfrag(:,i) = Co(:,full_orb_idx)
        end do
+       !$OMP END PARALLEL DO
     endif
 
     call dec_simple_dgemm(nbasisf,nbasis,ncoref,Sfragfull,Cfrag,SC,'N','N')
 
-    do i=1,ncoref
-       call solve_linear_equations(fragment%S,fragment%coreMO(:,i), &
-            & SC(:,i),nbasisf)
-    end do
+    IF(ncoref.GT.0)THEN
+       call mem_TurnONThread_Memory()
+       !$OMP PARALLEL DEFAULT(NONE) PRIVATE(I) SHARED(fragment,SC,nbasisf,ncoref)
+       call init_threadmemvar()
+       !$OMP DO
+       do i=1,ncoref
+          call solve_linear_equations(fragment%S,fragment%coreMO(:,i), &
+               & SC(:,i),nbasisf)
+       end do
+       !$OMP END DO NOWAIT
+       call collect_thread_memory()
+       !$OMP END PARALLEL
+       call mem_TurnOffThread_Memory()
+    ENDIF
+
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)
@@ -4400,17 +4425,29 @@ end if NotDECCO
        call tensor_fetch_cols(MyMolecule%Cv,fragment%virtAOSidx(1:nvirtf),Cfrag,i8*nbasis*nvirtf)
 #endif
     else
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Cv,nbasis,nvirtf,Cfrag)
        do i=1,nvirtf
           full_orb_idx = fragment%virtAOSidx(i)
-          Cfrag(:,i) = Cv(:,full_orb_idx)
+          call dcopy(nbasis,Cv(1,full_orb_idx),1,Cfrag(1,i),1)
+!          Cfrag(:,i) = Cv(:,full_orb_idx)
        end do
+       !$OMP END PARALLEL DO
     endif
     call dec_simple_dgemm(nbasisf,nbasis,nvirtf,Sfragfull,Cfrag,SC,'N','N')
 
+    call mem_TurnONThread_Memory()
+    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(I) SHARED(fragment,SC,nbasisf,nvirtf)
+    call init_threadmemvar()
+    !$OMP DO
     do i=1,nvirtf
        call solve_linear_equations(fragment%S,fragment%CvLOC(:,i), &
             & SC(:,i),nbasisf)
     end do
+    !$OMP END DO NOWAIT
+    call collect_thread_memory()
+    !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
+
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)

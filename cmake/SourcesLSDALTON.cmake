@@ -163,7 +163,9 @@ set(LSUTILLIB_SOURCES
 
 set(CUDA_GPU_INTERFACE_SOURCES
     src/cuda/gpu_interfaces.F90
+    src/cuda/BlockedDgemm.F90
     )
+  
 set(DFTFUNC_SOURCES
     src/dft/fun-example.c
     src/dft/fun-b97-1.c

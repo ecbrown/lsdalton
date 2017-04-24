@@ -21,6 +21,7 @@ module cc_tools_module
    use reorder_frontend_module
    use tensor_interface_module
    use gpu_interfaces
+   use BlockDGEMMWrapper_module  
    use files
 #ifdef VAR_OPENACC
    use openacc, only: acc_handle_kind,acc_async_sync,acc_get_cuda_stream, acc_is_present
@@ -1056,7 +1057,7 @@ contains
          !(w2.2)tpl
          call tensor_gather(tpl,w2,order=[2,1],buf=buf)
          !(w3.1):sigma+ [alpha<=gamma i>=j] = (w2):I+ [alpha<=gamma c>=d] * (w2):t+ [c>=d i>=j]
-         call dgemm('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,w2,nvr,0.0E0_realk,w3,tred)
+         call LSBLOCKEDHOSTDGEMM('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,w2,nvr,0.0E0_realk,w3,tred)
 
          !!ANTI-SYMMETRIC COMBINATION
          ! (w2): I[beta delta alpha gamma] <= (w1): I[alpha beta gamma delta]
@@ -1072,7 +1073,7 @@ contains
          !(w2)tmi
          call tensor_gather(tmi,w2,order=[2,1],buf=buf)
          !(w3.2):sigma- [alpha<=gamma i<=j] = (w2):I- [alpha<=gamma c>=d] * (w2):t- [c>=d i>=j]
-         call dgemm('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,w2,nvr,0.0E0_realk,w3(tred*nor+1),tred)
+         call LSBLOCKEDHOSTDGEMM('n','n',tred,nor,nvr,0.5E0_realk,w0,tred,w2,nvr,0.0E0_realk,w3(tred*nor+1),tred)
 
       case(1) !`DIL: Scheme 1 only
          !!SYMMETRIC COMBINATION:
@@ -2544,7 +2545,7 @@ contains
          t2_ptr => tensor_get_data_ptr(t2)
 
          w1=0.0E0_realk
-         call dgemm('n','n',tl,nor,no*no,0.5E0_realk,t2_ptr(fai),nv*nv,si_ptr,no*no,0.0E0_realk,w1(fai),nv*nv)
+         call DGEMM('n','n',tl,nor,no*no,0.5E0_realk,t2_ptr(fai),nv*nv,si_ptr,no*no,0.0E0_realk,w1(fai),nv*nv)
          
          call squareup_block_triangular_squarematrix(w1,nv,no,do_block_transpose = .true.)
 

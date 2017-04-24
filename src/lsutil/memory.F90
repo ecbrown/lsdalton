@@ -1960,7 +1960,6 @@ subroutine debug_mem_stats(lupri)
      !> Unit number for lsquit output 
      integer :: myoutput
      character(8) :: ERR,GLOB
-
      myoutput=6
 
      ! Memory statistics
@@ -8343,6 +8342,7 @@ subroutine mem_deallocated_mem_integrand(nsize)
       endif
    ENDIF
 end subroutine mem_deallocated_mem_integrand
+
 !7 to keep track of memory used in the ODitem structure
 subroutine mem_allocated_mem_ODitem(nsize)
    implicit none

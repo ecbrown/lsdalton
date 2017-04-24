@@ -50,18 +50,11 @@ add_library(
     )
 
 add_library(
-    cuda_gpu_interfaces
-    ${CUDA_GPU_INTERFACE_SOURCES}
-    )
-
-add_dependencies(cuda_gpu_interfaces lsutillib_precision)
-
-add_library(
     matrixmlib
     ${LSUTIL_MATRIXM_SOURCES}
     )
 
-add_dependencies(matrixmlib cuda_gpu_interfaces)
+add_dependencies(matrixmlib lsutillib_precision)
 
 add_library(
     lsutillib_common1
@@ -114,11 +107,18 @@ add_library(
 add_dependencies(lsutillib_common7 lsutillib_common6)
 
 add_library(
+    cuda_gpu_interfaces
+    ${CUDA_GPU_INTERFACE_SOURCES}
+    )
+
+add_dependencies(cuda_gpu_interfaces lsutillib_common7)
+
+add_library(
     lsutillib_common8
     ${LSUTIL_COMMON_SOURCES8}
     )
 
-add_dependencies(lsutillib_common8 lsutillib_common7)
+add_dependencies(lsutillib_common8 cuda_gpu_interfaces)
 
 add_library(
     matrixolib

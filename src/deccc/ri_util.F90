@@ -36,7 +36,9 @@ module ri_util_module
 #endif
 #if defined(VAR_CUDA) || defined(VAR_OPENACC)
   use gpu_interfaces
-#endif  
+#endif
+  use BlockDGEMMWrapper_module
+
   ! DEC DEPENDENCIES (within deccc directory)
   ! *****************************************
   use dec_fragment_utils
@@ -49,15 +51,18 @@ module ri_util_module
   public :: Build_CalphaMO2,BuildnAuxMPIUsedRI,BuildnAuxMPIUsedRIinfo,&
        & Build_RobustERImatU, Build_RIMP2grad, BuilDUmatTmpRIF12,&
        & Build_3CenterERI, Get_InverseCholeskyFactor, get_batch_of_Calpha_MO, &
-       & SetBatchInfo, II_GET_3CenterInt, get_nShells_in_full, lowdin_diag_S_minus_sqrt
+       & SetBatchInfo, II_GET_3CenterInt, get_nShells_in_full, &
+       & lowdin_diag_S_minus_sqrt, nba_3centereri, applydecomptoalphacd
 
 contains
 !This should be called by master and slaves, and be aware Calpha is allocated inside and shared among nodes! 
 subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCEPRINT,&
      & CollaborateWithSlaves,Cvirt,nvirt,Cocc,nocc,mynum,numnodes,Calpha,&
      & NBA,AlphaBetaDecomp,AlphaBetaDecompCreate,intspec,use_bg_buf,&
-     & TensorTiling3C,noMOtransVirt)
+     & TensorTiling3C,noMOtransVirt,cublas_handleIN)
   implicit none
+!> cublas handle   
+  type(c_ptr),optional :: cublas_handleIN
 !> The LSitem that contains info about Basis, Molecule, etc. 
   type(lsitem), intent(inout) :: mylsitem
 !> is this the master rank?
@@ -139,29 +144,13 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
   !PerformReduction=0 means No Reduction
   !PerformReduction=X means Perform Reduction
 
-  IF(DECinfo%MemDebugPrint)THEN
-     WRITE(DECinfo%output,*)'RIUTILmeminfo: Memory Before RIMP2 '
-     IF(use_bg_buf)THEN
-        WRITE(DECinfo%output,*)'RIUTILmeminfo: Memory in Background Buffer=',mem_get_bg_buf_free()*8.0E-9_realk,' GB'
-        call printBGinfo()     
-     ELSE
-        MemInGBCollected = 0.0E0_realk
-        call get_currently_available_memory(MemInGBCollected)  
-        WRITE(DECinfo%output,*)'RIUTILmeminfo: Memory available=',MemInGBCollected,' GB'
-     ENDIF
-  ENDIF
-
   NBA = 0
   MynbasisAuxMPI2 = 0 
   IF(use_bg_buf)THEN
      maxsize = mem_get_bg_buf_free()*8.0E-9_realk*MemProcentBG
-     IF(DECinfo%MemDebugPrint)THEN
-        call printBGinfo()
-     ENDIF     
   ELSE
      call get_currently_available_memory(MemInGBCollected)
      maxsize = MemInGBCollected*MemProcentSTD
-     maxsize = maxsize 
   ENDIF
 
   !Test to see if there is enough memory 
@@ -203,13 +192,12 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
 #else
   nthreads = 1
 #endif
-  
+
   IF(master)THEN
      !Memory requirement to have the full MO integral in memory 
      IF(DECinfo%RIMP2ForcePDMCalpha)THEN
         !Force use of Bcast scheme - used when full MO cannot fit in memory       
         PerformReduction = 0 !Perform Bcast scheme
-        IF(DECinfo%MemDebugPrint)print*,'RIUTIL: Force Bcast scheme'
      ELSE
         !Memory accounting for Reduction of full MO integral alphaCD(nbasisAux*nvirt*nocc): 
         !allocate TMPAlphaBetaDecomp(MynbasisAuxMPI2,nbasisAux) NOT allocated in BG buffer
@@ -227,24 +215,6 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            MemForFullMOINT = (2*nbasisAux*nvirt*nocc+nbasisAux*nvirt*nocc/(numnodes+2)&
                 & +MinAuxBatch*nthreads*(nbasis1*nocc+nbasis1*nbasis2)&
                 & +nbasis1*nvirt+nbasis2*nocc+nbasisAux*nbasisAux)*8.0E-9_realk 
-        ENDIF
-        IF(DECinfo%MemDebugPrint)THEN
-           print*,'RIUTIL: Full MO (alpha|cd) integral requires ',MemForFullMOINT,' GB'
-           print*,'RIUTIL: Full MEM1: ',2*nbasisAux*nvirt*nocc*8.0E-9_realk ,' GB'
-           print*,'RIUTIL: Full MEM2: ',MinAuxBatch*nthreads*(nbasis1*nocc+nbasis1*nbasis2)*8.0E-9_realk ,' GB'
-           print*,'RIUTIL: Full MEM3: ',(nbasisAux/numnodes+1)*nocc*nvirt*8.0E-9_realk,' GB'
-           IF(use_bg_buf)THEN
-              print*,'RIUTIL: Mem used : ',buf_realk%offset*8.0E-9_realk,' GB'
-              print*,'RIUTIL: Resulting in Memory Estimate of  ',&
-                   & (buf_realk%offset+MemForFullMOINT/8.0E-9_realk)*8.0E-9_realk,' GB'
-              print*,'RIUTIL: Smaller than buffer size of      ',buf_realk%nmax*8.0E-9_realk,' GB'
-           ENDIF
-           print*,'RIUTIL: Memory available (75%/90% bg_buffer)',maxsize,' GB'
-           IF(MemForFullMOINT.GE.maxsize)THEN
-              print*,'RIUTIL: Full MO cannot fit in memory, we cannot do a simple reduction'
-           ELSE
-              print*,'RIUTIL: Full MO can fit in memory, we can do a simple reduction'
-           ENDIF
         ENDIF
         IF(MemForFullMOINT.GE.maxsize)THEN
            !Full MO cannot fit in memory       
@@ -471,114 +441,25 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
      print*,'NEW (alpha|AI) CODE: Number of Threads =',nthreads
   ENDIF
 
-  !Memory Estimate
-
-  IF(DECinfo%MemDebugPrint)THEN
-     IF(dim1.EQ.MaxNaux)THEN 
-        !external AotoMO
-        IF(use_bg_buf)THEN
-           !Calpha(AuxDimUsedInAOcode*nvirt*nocc) have been allocated on BG buffer and is part of offset !
-           MemoryEstimateGB = (AuxDimUsedInAOcode*nbasis1*nbasis2+AuxDimUsedInAOcode*nbasis1*nocc)*8.0E-9_realk 
-           MemoryEstimateGB = MemoryEstimateGB + buf_realk%offset*8.0E-9_realk
-           SaveMaxMemoryUsage = buf_realk%max_usage
-           buf_realk%max_usage = buf_realk%offset
-        ELSE 
-           MemoryEstimateGB = (MAX(AuxDimUsedInAOcode*nbasis1*nbasis2+AuxDimUsedInAOcode*nbasis1*nocc,&
-                & AuxDimUsedInAOcode*nbasis1*nocc+AuxDimUsedInAOcode*nvirt*nocc)+1)*8.0E-9_realk 
-           MemoryEstimateGB = MemoryEstimateGB + mem_allocated_global*1.0E-9_realk
-           SaveMaxMemoryUsage = max_mem_used_global
-           max_mem_used_global = mem_allocated_global
-        ENDIF
-        WRITE(DECinfo%output,*)'RIUTILinfo: EXTERNAL MEM1=',AuxDimUsedInAOcode*nbasis1*nbasis2*8.0E-9_realk,'GB'
-        WRITE(DECinfo%output,*)'RIUTILinfo: EXTERNAL MEM2=',AuxDimUsedInAOcode*nbasis1*nocc*8.0E-9_realk,'GB'
-        WRITE(DECinfo%output,*)'RIUTILinfo: EXTERNAL MEM3=',AuxDimUsedInAOcode*nbasis1*nocc*8.0E-9_realk,'GB'
-        IF(use_bg_buf)THEN
-           WRITE(DECinfo%output,*)'RIUTILinfo: MEMORY IN USE=',buf_realk%offset*8.0E-9_realk,'GB'
-        ELSE
-           WRITE(DECinfo%output,*)'RIUTILinfo: EXTERNAL MEM4=',AuxDimUsedInAOcode*nvirt*nocc*8.0E-9_realk,'GB'
-           WRITE(DECinfo%output,*)'RIUTILinfo: MEMORY IN USE=',mem_allocated_global*1.0E-9_realk,'GB'
-        ENDIF
-        WRITE(DECinfo%output,*)'RIUTILinfo: external AotoMO MemoryEstimateGB=',MemoryEstimateGB
-        IF(use_bg_buf)THEN
-           WRITE(DECinfo%output,*)'RIUTILinfo: buffer size                      ',mem_get_bg_buf_n()*8.0E-9_realk
-!           WRITE(DECinfo%output,*)'RIUTILinfo: memory available                 ',mem_get_bg_buf_free()*8.0E-9_realk*MemProcentBG
-        ELSE
-           WRITE(DECinfo%output,*)'RIUTILinfo: memory available                 ',maxsize
-        ENDIF
-     ELSE
-        !internal AOtoMO
-        IF(use_bg_buf)THEN
-           MemoryEstimateGB=(dim1*nocc*nvirt+MaxNaux*nbasis1*nbasis2*nthreads+MaxNaux*nbasis1*nocc)*8.0E-9_realk &
-                & + buf_realk%offset*8.0E-9_realk
-           SaveMaxMemoryUsage = buf_realk%max_usage
-           buf_realk%max_usage = buf_realk%offset
-        ELSE
-           MemoryEstimateGB=(dim1*nocc*nvirt+MaxNaux*nbasis1*nbasis2*nthreads+MaxNaux*nbasis1*nocc+&
-                & nbasis1*nvirt+nbasis2*nocc)*8.0E-9_realk + mem_allocated_global*1.0E-9_realk 
-           SaveMaxMemoryUsage = max_mem_used_global
-           max_mem_used_global = mem_allocated_global
-        ENDIF
-        WRITE(DECinfo%output,*)'RIUTILinfo: INTERNAL MEM1=',dim1*nocc*nvirt*8.0E-9_realk,'GB',dim1*nocc*nvirt
-        WRITE(DECinfo%output,*)'RIUTILinfo: INTERNAL MEM2=',MaxNaux*nbasis1*nbasis2*nthreads*8.0E-9_realk,'GB'
-        WRITE(DECinfo%output,*)'RIUTILinfo: INTERNAL MEM3=',MaxNaux*nbasis1*nocc*8.0E-9_realk,'GB'
-        IF(.NOT.use_bg_buf)THEN
-           WRITE(DECinfo%output,*)'RIUTILinfo: INTERNAL MEM4=',nbasis1*nvirt*8.0E-9_realk,'GB'
-           WRITE(DECinfo%output,*)'RIUTILinfo: INTERNAL MEM5=',nbasis2*nocc*8.0E-9_realk,'GB'
-        ENDIF
-        IF(use_bg_buf)THEN
-           WRITE(DECinfo%output,*)'RIUTILinfo: MEMORY IN USE=',buf_realk%offset*8.0E-9_realk,'GB'
-        ELSE
-           WRITE(DECinfo%output,*)'RIUTILinfo: MEMORY IN USE=',mem_allocated_global*1.0E-9_realk,'GB'
-        ENDIF
-        WRITE(DECinfo%output,*)'RIUTILinfo: internal AotoMO MemoryEstimateGB=',MemoryEstimateGB
-        IF(use_bg_buf)THEN
-           WRITE(DECinfo%output,*)'RIUTILinfo: buffer size                      ',mem_get_bg_buf_n()*8.0E-9_realk
-        ENDIF
-     ENDIF
-     
-  ENDIF
-
   !Output: AlphaCD3(dim1,nvirt,nocc) 
-  call II_get_RI_AlphaCD_3CenterIntFullOnAllNN(DECinfo%output,DECinfo%output,&
-       & AlphaCD3,mylsitem%setting,nbasisAux,nbasis1,nbasis2,intspec(1:4),MaxNaux,&
-       & nvirt,nocc,.TRUE.,Cvirt,Cocc,nthreads,dim1,GindexToLocal,DECinfo%PL,&
-       & DECinfo%MemDebugPrint,noMOtransVirt,DECinfo%IntegralThreshold,use_bg_buf)
+  IF(present(cublas_handleIN))THEN
+     call II_get_RI_AlphaCD_3CenterIntFullOnAllNN(DECinfo%output,DECinfo%output,&
+          & AlphaCD3,mylsitem%setting,nbasisAux,nbasis1,nbasis2,intspec(1:4),MaxNaux,&
+          & nvirt,nocc,.TRUE.,Cvirt,Cocc,nthreads,dim1,GindexToLocal,DECinfo%PL,&
+          & DECinfo%MemDebugPrint,noMOtransVirt,DECinfo%IntegralThreshold,use_bg_buf,&
+          & cublas_handleIN)
+  ELSE
+     call II_get_RI_AlphaCD_3CenterIntFullOnAllNN(DECinfo%output,DECinfo%output,&
+          & AlphaCD3,mylsitem%setting,nbasisAux,nbasis1,nbasis2,intspec(1:4),MaxNaux,&
+          & nvirt,nocc,.TRUE.,Cvirt,Cocc,nthreads,dim1,GindexToLocal,DECinfo%PL,&
+          & DECinfo%MemDebugPrint,noMOtransVirt,DECinfo%IntegralThreshold,use_bg_buf)
+  ENDIF
 
   IF(DECinfo%FullAuxAtomicExtent)THEN
      mylsitem%SETTING%MOLECULE(1)%p => molecule1
      mylsitem%SETTING%MOLECULE(2)%p => molecule2
   ENDIF
   
-  IF(DECinfo%MemDebugPrint)THEN
-     !-2 to avoid round off isssues. 
-     IF(use_bg_buf)THEN
-        MaxMemoryUsageGB = (buf_realk%max_usage-2)*8.0E-9_realk
-        buf_realk%max_usage = MAX(SaveMaxMemoryUsage,buf_realk%max_usage)
-     ELSE
-        MaxMemoryUsageGB = (max_mem_used_global-2)*1.0E-9_realk
-        max_mem_used_global = MAX(max_mem_used_global,SaveMaxMemoryUsage)
-     ENDIF
-     WRITE(DECinfo%output,*)'RIUTILinfo: MaxMemoryUsage  =',MaxMemoryUsageGB
-     WRITE(DECinfo%output,*)'RIUTILinfo: MemoryEstimateGB=',MemoryEstimateGB
-     WRITE(DECinfo%output,*)'RIUTILinfo: MaxMem usage    =',MemInGBCollected
-     IF(use_bg_buf)THEN
-        IF(MaxMemoryUsageGB.GT.MemoryEstimateGB)THEN
-           print*,'RIUTILinfo: Error MaxMemoryUsage.GT.MemoryEstimateGB'
-           print*,'RIUTILinfo: MaxMemoryUsage=',MaxMemoryUsageGB
-           print*,'RIUTILinfo: MemoryEstimateGB=',MemoryEstimateGB
-           call lsquit('RIUTILinfo: Error1: MaxMemoryUsage.GT.MemoryEstimateGB',-1)
-        ENDIF
-     ELSE
-        !MemoryEstimateGB + 25% of available memory should be less that use memory        
-        IF(MaxMemoryUsageGB.GT.MemInGBCollected)THEN
-           print*,'RIUTILinfo: MaxMemoryUsage=',MaxMemoryUsageGB
-           print*,'RIUTILinfo: MemoryEstimateGB=',MemoryEstimateGB
-           print*,'RIUTILinfo: MemInGBCollected=',MemInGBCollected
-           call lsquit('RIUTILinfo: Error2: MaxMemoryUsage.GT.MemoryEstimateGB',-1)
-        ENDIF
-     ENDIF
-  ENDIF
-
   IF(noOMP)THEN
      mylsitem%setting%scheme%noOMP = noOMPsave  !restore default values
   ENDIF
@@ -709,7 +590,14 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            M =  NBA              !rows of Output Matrix
            N =  nvirt*nocc       !columns of Output Matrix
            K =  nbasisAux        !summation dimension
-           call dgemm('N','N',M,N,K,1.0E0_realk,TMPAlphaBetaDecomp,M,alphaCD3,K,0.0E0_realk,Calpha,M)
+           IF(present(cublas_handleIN))THEN
+              call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,TMPAlphaBetaDecomp,&
+                   & M,alphaCD3,K,0.0E0_realk,Calpha,M,cublas_handleIN)
+           ELSE
+              call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,TMPAlphaBetaDecomp,&
+                   & M,alphaCD3,K,0.0E0_realk,Calpha,M)
+           ENDIF
+!           call dgemm('N','N',M,N,K,1.0E0_realk,TMPAlphaBetaDecomp,M,alphaCD3,K,0.0E0_realk,Calpha,M)
            call mem_dealloc(TMPAlphaBetaDecomp)
         ELSE !Serial version        
            nsize = nbasisAux*nvirt*nocc
@@ -719,7 +607,14 @@ subroutine Build_CalphaMO2(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCE
            M =  nbasisAux        !rows of Output Matrix
            N =  nvirt*nocc       !columns of Output Matrix
            K =  nbasisAux        !summation dimension
-           call dgemm('N','N',M,N,K,1.0E0_realk,AlphaBetaDecomp,M,AlphaCD3,K,0.0E0_realk,Calpha,M)
+           IF(present(cublas_handleIN))THEN
+              call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,AlphaBetaDecomp,&
+                   & M,AlphaCD3,K,0.0E0_realk,Calpha,M,cublas_handleIN)
+           ELSE
+              call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,AlphaBetaDecomp,&
+                   & M,AlphaCD3,K,0.0E0_realk,Calpha,M)
+           ENDIF
+           !call dgemm('N','N',M,N,K,1.0E0_realk,AlphaBetaDecomp,M,AlphaCD3,K,0.0E0_realk,Calpha,M)
         ENDIF
         IF(use_bg_buf)THEN
            call mem_pseudo_dealloc(alphaCD3)
@@ -989,15 +884,9 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
   !Determine memory available 
   IF(use_bg_buf)THEN
      maxsize = mem_get_bg_buf_free()*8.0E-9_realk*MemProcentBG
-     IF(DECinfo%MemDebugPrint)THEN
-        print*,'DetermineMaxNauxRI: mem_get_bg_buf_free=',mem_get_bg_buf_free()
-        print*,'DetermineMaxNauxRI: maxsize',maxsize,' GB'
-        call printBGinfo()
-     ENDIF
   ELSE
      call get_currently_available_memory(MemInGBCollected)
      maxsize = MemInGBCollected*MemProcentSTD
-     IF(DECinfo%MemDebugPrint)print*,'DetermineMaxNauxRI: maxsize',maxsize,' GB'
   ENDIF
   !Memory estimate for the external AO to MO transformation
   IF(use_bg_buf)THEN
@@ -1009,17 +898,6 @@ subroutine DetermineMaxNauxRI(use_bg_buf,noOMP,dim1,AuxDimUsedInAOcode,nbasis1,n
           & AuxDimUsedInAOcode8*nbasis18*nocc8+AuxDimUsedInAOcode8*nvirt8*nocc8)+1)*8.0E-9_realk 
   ENDIF
   
-  IF(DECinfo%MemDebugPrint)THEN
-     WRITE(DECinfo%output,*)'RIUTILinfo: External AO to MO requires',ExternalAOtoMO,' GB' 
-     IF(use_bg_buf)THEN
-        WRITE(DECinfo%output,*)'RIUTILinfo: external AotoMO MemoryEstimateGB=',&
-             & (buf_realk%offset+ExternalAOtoMO/8.0E-9_realk)*8.0E-9_realk,' GB'
-        WRITE(DECinfo%output,*)'RIUTILinfo: buffer size                      ',mem_get_bg_buf_n()*8.0E-9_realk
-        WRITE(DECinfo%output,*)'RIUTILinfo: 90% buffer size                  ',mem_get_bg_buf_n()*8.0E-9_realk*MemProcentBG
-     ENDIF
-     WRITE(DECinfo%output,*)'RIUTILinfo: maxsize                   ',maxsize,' GB' 
-  ENDIF
-
   IF(ExternalAotoMO.LE.maxsize)THEN 
      IF(DECinfo%PL.GT.0.OR.DECinfo%MemDebugPrint)THEN
         print*,'External AO to MO Chosen'
@@ -2861,8 +2739,8 @@ subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,creat
       mem = maxelements*8.0e-9_realk ! in GB
    end do
 
-
-   call Build_3CenterERI(lsit,nx,dim1,dim2,output,trans1,nb,trans2,nb,&
+   !consider using Build_3CenterERI - requires MPI info
+   call Build_3CenterERIB(lsit,nx,dim1,dim2,output,trans1,nb,trans2,nb,&
       & Int3C,intspec(1:4),bg,maxelements)
 
    if (create_VPQ) then
@@ -2899,12 +2777,12 @@ subroutine get_batch_of_Calpha_MO(nb,nx,dim1,dim2,trans1,trans2,Calpha,VPQ,creat
 
 end subroutine get_batch_of_Calpha_MO
 
-!> \brief Builds the MO transformed 3 center integral (Paux| a i)
+!> \brief Same as Build_3CenterERI but not MPI, calculates full aux dim
 !> This is a non MPI code so that is can be called by slaves and master independently
 !> It builds the integral (Paux| a i) 
 !> \author T. Kjaergaard
 !> \date 2016
-subroutine Build_3CenterERI(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
+subroutine Build_3CenterERIB(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
      & CMO1,nbasis1,CMO2,nbasis2,BatchAlphaCD,intspec,use_bg_buf,maxelm)
   implicit none
   !> The LSitem that contains info about Basis, Molecule, etc. 
@@ -2940,7 +2818,7 @@ subroutine Build_3CenterERI(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
   integer :: alpha,alphaB,muB,nuB,iCenter
   integer :: nbatchesAlpha,nbatchesMu,nbatchesNu
   integer :: MuStart,Nustart,AlphaStart
-  integer :: MuEnd,NuEnd,AlphaEnd,dimAlpha,dimMu,dimNu
+  integer :: MuEnd,NuEnd,dimAlpha,dimMu,dimNu
   type(batchtoorb), pointer :: batch2orbAlpha(:),batch2orbMu(:),batch2orbNu(:)
   integer, pointer :: orb2batchAlpha(:), batchsizeAlpha(:), batchindexAlpha(:)
   integer, pointer :: orb2batchMu(:), batchsizeMu(:), batchindexMu(:)
@@ -3061,9 +2939,9 @@ subroutine Build_3CenterERI(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
   endif
 
   IF(NoBatching)THEN
-     IF(nbatchesAlpha.NE.1)call lsquit('Build_3CenterERI error1',-1)
-     IF(nbatchesMu.NE.1)call lsquit('Build_3CenterERI error2',-1)
-     IF(nbatchesNu.NE.1)call lsquit('Build_3CenterERI error3',-1)
+     IF(nbatchesAlpha.NE.1)call lsquit('Build_3CenterERIB error1',-1)
+     IF(nbatchesMu.NE.1)call lsquit('Build_3CenterERIB error2',-1)
+     IF(nbatchesNu.NE.1)call lsquit('Build_3CenterERIB error3',-1)
   ENDIF
   
   dim1 = i8*MaxActualDimAlpha*MaxActualDimMu*MaxActualDimNu ! dimension for integral array
@@ -3074,14 +2952,14 @@ subroutine Build_3CenterERI(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
      call mem_pseudo_alloc(tmpArrayMO1,dim2)
      call mem_pseudo_alloc(tmpArrayMO2,dim3)
   ELSE
-     call mem_alloc(tmpArray,dim1,'B3CERI:tmpA')
-     call mem_alloc(tmpArrayMO1,dim2,'B3CERI:tmpAM1')
-     call mem_alloc(tmpArrayMO2,dim3,'B3CERI:tmpAM2')
+     call mem_alloc(tmpArray,dim1,'B3CERIB:tmpA')
+     call mem_alloc(tmpArrayMO1,dim2,'B3CERIB:tmpAM1')
+     call mem_alloc(tmpArrayMO2,dim3,'B3CERIB:tmpAM2')
   ENDIF
   BatchAlpha: do alphaB = 1,nbatchesAlpha  ! AO batches
      dimAlpha = batchdimAlpha(alphaB)                       ! Dimension of alpha batch
      AlphaStart = batch2orbAlpha(alphaB)%orbindex(1)        ! First index in alpha batch
-     AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)   ! Last index in alpha batch
+!     AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)   ! Last index in alpha batch
      !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(IL) SHARED(tmpArrayMO2,dimAlpha,nMO1,nMO2)
      do IL=1,dimAlpha*i8*nMO1*nMO2
         tmpArrayMO2(IL) = 0.0E0_realk
@@ -3169,8 +3047,8 @@ subroutine Build_3CenterERI(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
      !Add tmpArrayMO2 to array
 !     print*,'done X1 II_GET_3CenterInt'
      call AddSub3CenterERI(nbasisAux,nMO1,nMO2,BatchAlphaCD,&
-          & tmpArrayMO2,DimAlpha,AlphaStart,AlphaEnd)
-!     print*,'done X2 II_GET_3CenterInt'
+          & tmpArrayMO2,DimAlpha,AlphaStart)
+     !     print*,'done X2 II_GET_3CenterInt'
 
 !     print*,'BatchAlphaCD    alphaB=',alphaB
 !     call ls_output(BatchAlphaCD,1,nbasisAux,1,4,nbasisAux,4,1,6)
@@ -3220,6 +3098,499 @@ subroutine Build_3CenterERI(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
   call mem_dealloc(batch2orbNu)
 
 !  print*,'done Build_3CenterERI'
+end subroutine Build_3CenterERIB
+
+!> \brief Determine number of auxiliary basis functions on this node. 
+!> \author T. Kjaergaard
+!> \date 2017
+subroutine NBA_3CenterERI(nbasisAux,mynum,numnodes,CollaborateWithSlaves,TensorTiling3C,NBA)
+  implicit none
+  integer,intent(in) :: nbasisAux,mynum,numnodes
+  logical,intent(in) :: CollaborateWithSlaves,TensorTiling3C
+  integer,intent(inout) :: NBA
+  integer :: nbasisAuxMPI2(numnodes)
+  IF(CollaborateWithSlaves)THEN
+     IF(TensorTiling3C)THEN
+        !Master get remainder
+        IF(mynum.EQ.0)THEN
+           NBA = nbasisAux/numnodes + MOD(nbasisAux,numnodes)
+        ELSE
+           NBA = nbasisAux/numnodes
+        ENDIF
+     ELSE
+        call BuildnAuxMPIUsedRI(nbasisAux,numnodes,nbasisAuxMPI2)
+        NBA = nbasisAuxMPI2(mynum+1)
+     ENDIF
+  ELSE
+     NBA = nbasisAux     
+  ENDIF
+end subroutine NBA_3CenterERI
+
+!> \brief Builds the MO transformed 3 center integral (Paux| a i) should be called by all nodes
+!> \author T. Kjaergaard
+!> \date 2016
+subroutine Build_3CenterERI(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORCEPRINT,&
+     & CollaborateWithSlaves,CMO1,nMO1,CMO2,nMO2,mynum,numnodes,AlphaCD,myNaux,&
+     & intspec,use_bg_buf,noMOtrans1,nLen,BatchAuxStart,BatchAuxDim,nLen2,nAuxMPI,cublas_handleIN)
+  implicit none
+  !> cublas handle   
+  type(c_ptr),optional :: cublas_handleIN
+  !> The LSitem that contains info about Basis, Molecule, etc. 
+  type(lsitem), intent(inout) :: mylsitem
+  !> is this the master rank?
+  logical,intent(in) :: master
+  !> The logical unit number for printing 
+  integer,intent(in) :: LUPRI
+  !> The 1. dimension of the transformation matrices CMO1(nbasis1,nMO1)
+  integer,intent(in) :: nbasis1
+  !> The 1. dimension of the transformation matrices CMO2(nbasis2,nMO2)
+  integer,intent(in) :: nbasis2
+  !> Total dimension of the auxiliary basis (center 1)
+  integer,intent(in) :: nbasisAux
+  !> Should the timings be printed ? 
+  logical,intent(in) :: FORCEPRINT
+  !> are the local slaves ? 
+  logical,intent(in) :: CollaborateWithSlaves
+  !> Does not perform the transformation with CMO1(nbasis1,nMO1) so AlphaCD(nba,nbasis1,nMO2) 
+  !please use a dummy variable CMO1(nbasis1,nMO1) with nMO1=nbasis1
+  logical,intent(in) :: noMOtrans1
+  !> The transformation matrices
+  real(realk),intent(in) :: CMO1(nbasis1,nMO1),CMO2(nbasis2,nMO2)
+  !> The 2. dimensions of the transformation matrices CMO1(nbasis1,nMO1)
+  integer,intent(in) :: nMO1
+  !> The 2. dimensions of the transformation matrices CMO2(nbasis2,nMO2)
+  integer,intent(in) :: nMO2
+!> The rank of the process (Master and Slaves all call this subroutine)
+  integer,intent(in) :: mynum
+  !> The number of nodes in the communicator 
+  integer,intent(in) :: numnodes
+  !> AO int spec usually ('D','R','R','C') = (Aux,nbasis,nbasis) using Coulomb operator for operator
+  character,intent(in) :: intspec(4) 
+  !> Use background buffer ? 
+  logical,intent(in) :: use_bg_buf
+  !> The output matrix AlphaCD(myNaux,nvirt,nocc) WARNING this will allocated in this routine
+  real(realk),pointer :: AlphaCD(:)
+  !> size of first dimension of AlphaCD(myNaux,nvirt,nocc)
+  integer,intent(inout) :: myNaux
+  !> dimension of BatchAuxStart,BatchAuxDim and number of auxblocks
+  integer,intent(inout) :: nLen
+  !> reference to full Aux dimensions
+  integer,pointer :: BatchAuxStart(:,:),BatchAuxDim(:,:)
+  integer,intent(inout) :: nAuxMPI(numnodes),nLen2(numnodes)
+  ! local variables  
+  integer(kind=8) :: maxelm ! maximum number of elements
+  integer :: MaxActualDimAlpha,MinAOAlphabatchSize
+  integer :: MaxActualDimMu,MinAOMubatchSize
+  integer :: MaxActualDimNu,MinAONubatchSize
+  integer :: MaxAllowedDimAlpha,MaxAllowedDimMU,MaxAllowedDimNU
+  integer :: alpha,alphaB,muB,nuB,iCenter
+  integer :: nbatchesAlpha,nbatchesMu,nbatchesNu
+  integer :: MuStart,Nustart,AlphaStart
+  integer :: MuEnd,NuEnd,dimAlpha,dimMu,dimNu
+  type(batchtoorb), pointer :: batch2orbAlpha(:),batch2orbMu(:),batch2orbNu(:)
+  integer, pointer :: orb2batchAlpha(:), batchsizeAlpha(:), batchindexAlpha(:)
+  integer, pointer :: orb2batchMu(:), batchsizeMu(:), batchindexMu(:)
+  integer, pointer :: orb2batchNu(:), batchsizeNu(:), batchindexNu(:)
+  integer, pointer :: batchdimAlpha(:),batchdimMu(:),batchdimNu(:)
+  logical :: doscreen,FullRHS,NoBatching,FullAux,doscreenBatch,doscreenBatchAux
+  TYPE(DECscreenITEM)   :: DecScreenRHS
+  TYPE(DECscreenITEM)   :: DecScreenLHS
+  Character  :: ScreenintSpec(5)
+  integer(kind=8) :: dim1,dim2,dim3,IL,Maxelm8,dim4
+  integer :: I,off1,off2,M,N,K,idx(1),batchEmpty(1)
+  integer :: MaxnAuxMPI
+  real(realk),pointer :: tmpArray(:),tmpArrayMO1(:),tmpArrayMO2(:),CMO1muSpec(:)
+  real(realk) :: CPUTIMEINT,WALLTIMEINT,CPUTIMEAO2MO,WALLTIMEAO2MO,fac2
+  real(realk) :: CPUTIME1,WALLTIME1,CPUTIME2,WALLTIME2,CPUTIME3,WALLTIME3
+  integer,pointer :: IndexToGlobal(:,:)
+  real(realk) :: free_mem, factor
+#ifdef VAR_TIME
+  CALL LS_GETTIM(CPUTIME1,WALLTIME1)
+  CPUTIMEINT = 0.0E0_realk
+  WALLTIMEINT = 0.0E0_realk
+  CPUTIMEAO2MO = 0.0E0_realk
+  WALLTIMEAO2MO = 0.0E0_realk
+#endif
+  factor = 0.9_realk 
+  IF(use_bg_buf)THEN
+     maxelm = NINT(mem_get_bg_buf_free()*factor)
+  ELSE
+     !free_mem is the number of GB available
+     call get_currently_available_memory(free_mem)
+     maxelm = NINT((factor*free_mem)/8.0E0_realk*1.0E9_realk)
+  ENDIF
+  
+  NoBatching = .FALSE.
+  FullAux = .FALSE.
+  !Determine minimum allowed values 
+  call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%Setting,MinAOAlphabatchSize,intspec(1))
+  dim1 = i8*MinAOAlphabatchSize*nbasis1*nbasis2    ! dimension for integral array
+  dim2 = i8*MinAOAlphabatchSize*nbasis1*nMO2       ! dimension for half transformed array
+  dim3 = i8*MinAOAlphabatchSize*nMO1*nMO2          ! dimension for fully transformed array
+  dim4 = i8*(nbasisAux/numnodes+1)*nMO1*nMO2       ! dimension of output array
+
+#ifdef VAR_MPI
+  IF(CollaborateWithSlaves)THEN
+     Maxelm8 = Maxelm
+     call lsmpi_reduce_min(Maxelm8,infpar%master,infpar%lg_comm)
+     call ls_mpibcast(Maxelm8,infpar%master,infpar%lg_comm)
+     Maxelm = Maxelm8
+  ENDIF
+#endif
+  IF(Maxelm.GT.dim1+dim2+dim3+dim4)THEN
+     !we batch the Alpha loop only
+     MaxAllowedDimMU = nbasis1
+     MaxAllowedDimNU = nbasis2
+     
+     dim1 = Maxelm/(numnodes*4*(nbasis1*nbasis2+nbasis1*nMO2+nMO1*nMO2)) 
+     MaxAllowedDimAlpha = MAX(MinAOAlphabatchSize,MIN(nbasisAux/(numnodes*4),dim1))
+     FullRHS = .TRUE.
+  ELSE
+     !we also need to batch AO loop
+     FullRHS = .FALSE.
+     call determine_maxBatchOrbitalsize(DECinfo%output,mylsitem%Setting,MinAOMubatchSize,intspec(2))
+
+     dim1 = i8*MinAOAlphabatchSize*MinAOMubatchSize*nbasis2  ! dimension for integral array
+     dim2 = i8*MinAOAlphabatchSize*MinAOMubatchSize*nMO2     ! dimension for half transformed array
+     dim3 = i8*MinAOAlphabatchSize*nMO1*nMO2                 ! dimension for fully transformed array
+     dim4 = i8*(nbasisAux/numnodes+1)*nMO1*nMO2              ! dimension of output array
+     IF(Maxelm.GT.dim1+dim2+dim3+dim4)THEN
+        !we batch the Alpha loop And Mu loop
+        MaxAllowedDimMU = MAX(MinAOMubatchSize,Maxelm/(numnodes*(MinAOAlphabatchSize*nbasis2+MinAOMubatchSize*nMO2+2*nMO1*nMO2)))
+        MaxAllowedDimNU = nbasis2    
+        MaxAllowedDimAlpha = MinAOAlphabatchSize
+     ELSE
+        print*,'memreq for integral array         ',dim1*8E-9_realk,' GB'
+        print*,'memreq for half transformed array ',dim2*8E-9_realk,' GB'
+        print*,'memreq for fully transformed array',dim3*8E-9_realk,' GB'
+        print*,'mem available                     ',maxelm*8E-9_realk,' GB'
+        call lsquit('Not enough memory or implement batch of 3 indices',-1)
+     ENDIF
+  ENDIF
+
+  iCenter = 1
+  call SetBatchInfo(batch2orbAlpha,orb2batchAlpha,batchsizeAlpha,batchindexAlpha,batchdimAlpha,&
+       & iCenter,intspec(1),MaxAllowedDimAlpha,nbasisAux,MaxActualDimAlpha,nbatchesAlpha,mylsitem%setting)
+  iCenter = 3
+  call SetBatchInfo(batch2orbMu,orb2batchMu,batchsizeMu,batchindexMu,batchdimMu,&
+       & iCenter,intspec(2),MaxAllowedDimMu,nbasis1,MaxActualDimMu,nbatchesMu,mylsitem%setting)
+  iCenter = 4
+  call SetBatchInfo(batch2orbNu,orb2batchNu,batchsizeNu,batchindexNu,batchdimNu,&
+       & iCenter,intspec(3),MaxAllowedDimNu,nbasis2,MaxActualDimNu,nbatchesNu,mylsitem%setting)
+
+!  print*,'Aux: MaxAllowedDimAlpha',MaxAllowedDimAlpha,'nbatchesAlpha',nbatchesAlpha
+!  print*,'AO3: MaxAllowedDimMu',MaxAllowedDimMu,'nbatchesMu',nbatchesMu
+!  print*,'AO4: MaxAllowedDimNu',MaxAllowedDimNu,'nbatchesNu',nbatchesNu
+
+  doscreen = Mylsitem%Setting%scheme%cs_screen .or. Mylsitem%Setting%scheme%ps_screen
+  ScreenINTSPEC(1)=intspec(1)
+  ScreenINTSPEC(2)='E' !Empty
+  ScreenINTSPEC(3)=intspec(1)
+  ScreenINTSPEC(4)='E' !Empty
+  ScreenINTSPEC(5)=intspec(4)
+  !Makes DecScreenLHS%masterGabLHS (ALPHA 0|ALPHA 0), DecScreenLHS%masterGabRHS (ALPHA 0|ALPHA 0)
+  !and allocate DecScreenLHS%batchGab(nbatchesAlpha,1)
+  call II_precalc_DECScreenMat(DecScreenLHS,DECinfo%output,DECinfo%output,mylsitem%setting,&
+       & nbatchesAlpha,1,ScreenINTSPEC,DECinfo%IntegralThreshold)
+  
+  ScreenINTSPEC(1)=intspec(2)
+  ScreenINTSPEC(2)=intspec(3)
+  ScreenINTSPEC(3)=intspec(2)
+  ScreenINTSPEC(4)=intspec(3)
+  ScreenINTSPEC(5)=intspec(4)
+  !Makes DecScreenRHS%masterGabLHS (CD|CD) and DecScreenRHS%masterGabRHS (CD|CD)
+  !and allocate DecScreenRHS%batchGab(nbatchesMu,nbatchesNu)
+  call II_precalc_DECScreenMat(DecScreenRHS,DECinfo%output,DECinfo%output,mylsitem%setting,&
+       & nbatchesMu,nbatchesNu,ScreenINTSPEC,DECinfo%IntegralThreshold)
+
+  ScreenINTSPEC(1)=intspec(1)
+  ScreenINTSPEC(2)='E' !Empty
+  ScreenINTSPEC(3)=intspec(2)
+  ScreenINTSPEC(4)=intspec(3)
+  ScreenINTSPEC(5)=intspec(4)
+
+  doscreenBatch = .FALSE.        
+  doscreenBatchAux = .FALSE.        
+  nullify(mylsitem%setting%LST_GAB_LHS)
+  nullify(mylsitem%setting%LST_GAB_RHS)
+  IF(doscreen)then
+     !Makes RHS
+     !WARNING ASSUMES intspec(2)=intspec(3)
+     IF(ScreenINTSPEC(3).NE.ScreenINTSPEC(4))call lsquit('Error intspec batchscreenin ri_util',-1)
+     call II_getBatchOrbitalScreen(DecScreenRHS,mylsitem%setting,&
+          & nbasis1,nbatchesMu,nbatchesNu,&
+          & batchsizeMu,batchsizeNu,batchindexMu,batchindexNu,&
+          & batchdimMu,batchdimNu,ScreenINTSPEC,DECinfo%output,DECinfo%output,2)
+     IF(FullRHS)THEN
+        mylsitem%setting%LST_GAB_RHS => DECSCREENRHS%masterGabRHS
+     ELSE
+        doscreenBatch = .TRUE.        
+     ENDIF
+
+     !Makes LHS
+     batchEmpty(1)=1
+     call II_getBatchOrbitalScreen(DecScreenLHS,mylsitem%setting,&
+          & nbasisAux,nbatchesAlpha,1,batchsizeAlpha,batchEmpty,&
+          & batchindexAlpha,batchEmpty,batchdimAlpha,batchEmpty,&
+          & ScreenINTSPEC,DECinfo%output,DECinfo%output,1)
+!     IF(FullAux)THEN
+!        mylsitem%setting%LST_GAB_LHS => DECSCREENLHS%masterGabLHS
+!     ELSE
+        doscreenBatchAux = .TRUE.        
+!     ENDIF
+  endif
+
+  IF(NoBatching)THEN
+     IF(nbatchesAlpha.NE.1)call lsquit('Build_3CenterERI error1',-1)
+     IF(nbatchesMu.NE.1)call lsquit('Build_3CenterERI error2',-1)
+     IF(nbatchesNu.NE.1)call lsquit('Build_3CenterERI error3',-1)
+  ENDIF
+  
+  nLen2 = 0
+  nAuxMPI = 0
+  do alphaB = 1,nbatchesAlpha  ! AO batches
+     dimAlpha = batchdimAlpha(alphaB)                       ! Dimension of alpha batch
+     idx = MINLOC(nAuxMPI)
+     nAuxMPI(idx(1)) = nAuxMPI(idx(1)) + dimAlpha
+     nLen2(idx(1)) = nLen2(idx(1)) + 1
+  enddo
+  nLen = maxval(nlen2)
+  MaxnAuxMPI = MAXVAL(nAuxMPI)
+  !PSEUDO ALLOC IF BG_BUFFER
+  myNaux = nAuxMPI(mynum+1)
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(AlphaCD,nAuxMPI(mynum+1)*nMO1*nMO2*i8)
+  ELSE
+     call mem_alloc(AlphaCD,nAuxMPI(mynum+1)*nMO1*nMO2,'RIUTIL3C: aCD')
+  ENDIF
+
+  dim1 = i8*MaxActualDimAlpha*MaxActualDimMu*MaxActualDimNu ! dimension for integral array
+  dim2 = i8*MaxActualDimAlpha*MaxActualDimMu*nMO2           ! dimension for half transformed array
+  dim3 = i8*MaxActualDimAlpha*nMO1*nMO2                     ! dimension for fully transformed array
+  dim4 = i8*nAuxMPI(mynum+1)*nMO1*nMO2
+!  print*,'integral array         ',dim1
+!  print*,'half transformed array ',dim2
+!  print*,'fully transformed array',dim3
+!  print*,'Output Array           ',dim4
+!  print*,'memreq for integral array         ',dim1*8E-9_realk,' GB'
+!  print*,'memreq for half transformed array ',dim2*8E-9_realk,' GB'
+!  print*,'memreq for fully transformed array',dim3*8E-9_realk,' GB'
+!  print*,'memreq for output array           ',dim4*8E-9_realk,' GB'
+  IF(use_bg_buf)THEN
+     call mem_pseudo_alloc(tmpArray,dim1)
+     call mem_pseudo_alloc(tmpArrayMO1,dim2)
+     call mem_pseudo_alloc(tmpArrayMO2,dim3)
+  ELSE
+     call mem_alloc(tmpArray,dim1,'B3CERI:tmpA')
+     call mem_alloc(tmpArrayMO1,dim2,'B3CERI:tmpAM1')
+     call mem_alloc(tmpArrayMO2,dim3,'B3CERI:tmpAM2')
+  ENDIF
+
+
+  !Used To build the (alpha|beta) stuff. 
+  call mem_alloc(BatchAuxStart,nLen,numnodes)
+  call mem_alloc(BatchAuxDim,nLen,numnodes)
+  nLen2 = 0  
+  nAuxMPI = 0
+  do alphaB = 1,nbatchesAlpha  ! AO batches
+     dimAlpha = batchdimAlpha(alphaB)                       ! Dimension of alpha batch
+     idx = MINLOC(nAuxMPI)
+     nAuxMPI(idx(1)) = nAuxMPI(idx(1)) + dimAlpha
+     nLen2(idx(1)) = nLen2(idx(1)) + 1
+     BatchAuxStart(nLen2(idx(1)),idx(1)) = batch2orbAlpha(alphaB)%orbindex(1)        ! First index in alpha batch
+     BatchAuxDim(nLen2(idx(1)),idx(1)) = dimAlpha
+  enddo
+  
+#ifdef VAR_TIME
+  CALL LS_GETTIM(CPUTIME2,WALLTIME2)
+  CPUTIMEINT = CPUTIMEINT + CPUTIME2-CPUTIME1
+  WALLTIMEINT = WALLTIMEINT + WALLTIME2-WALLTIME1
+#endif
+  nAuxMPI = 0
+  AlphaStart = 1
+  nLen = 0
+  nLen2 = 0  
+  BatchAlpha: do alphaB = 1,nbatchesAlpha  ! AO batches
+     dimAlpha = batchdimAlpha(alphaB)                       ! Dimension of alpha batch
+     idx = MINLOC(nAuxMPI)
+     nAuxMPI(idx(1)) = nAuxMPI(idx(1)) + dimAlpha
+     nLen2(idx(1)) = nLen2(idx(1)) + 1
+
+     IF(idx(1)-1.NE.mynum)CYCLE
+     nLen = nLen + 1     
+     !AlphaEnd = batch2orbAlpha(alphaB)%orbindex(dimAlpha)   ! Last index in alpha batch
+!     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(IL) SHARED(tmpArrayMO2,dimAlpha,nMO1,nMO2)
+     do IL=1,dimAlpha*i8*nMO1*nMO2
+        tmpArrayMO2(IL) = 0.0E0_realk
+     enddo
+!     !$OMP END PARALLEL DO
+     IF(doscreenBatchAux) mylsitem%setting%LST_GAB_LHS => DECSCREENLHS%batchGab(alphaB,1)%p
+
+     fac2 = 0.0E0_realk
+     BatchMu: do muB = 1,nbatchesMu  ! AO batches
+        dimMu = batchdimMu(muB)                          ! Dimension of mu batch
+        MuStart = batch2orbMu(muB)%orbindex(1)           ! First index in mu batch
+        MuEnd = batch2orbMu(muB)%orbindex(dimMu)         ! Last index in mu batch
+        
+        IF(dimMu.NE.nbasis1)THEN    
+           IF(use_bg_buf)THEN
+              call mem_pseudo_alloc(CMO1muSpec,dimMu*nMO1*i8)
+           ELSE
+              call mem_alloc(CMO1muSpec,dimMu*nMO1,'CMO1SpecTK')
+           ENDIF
+!           print*,'buildMatSubBlock  '
+           call buildMatSubBlock(CMO1muSpec,dimMu,nMO1,CMO1,nbasis1,MuStart,MuEnd)
+!           print*,'CMO1muSpec'
+!           call ls_output(CMO1muSpec,1,dimMu,1,nMO1,dimMu,nMO1,1,6)
+        ENDIF
+        BatchNu: do nuB = 1,nbatchesNu  ! AO batches
+#ifdef VAR_TIME
+           CALL LS_GETTIM(CPUTIME1,WALLTIME1)
+#endif
+           dimNu = batchdimNu(nuB)                             ! Dimension of nu batch
+           NuStart = batch2orbNu(nuB)%orbindex(1)              ! First index in nu batch
+           NuEnd = batch2orbNu(nuB)%orbindex(dimNu)            ! Last index in nu batch
+        
+           IF(doscreenBatch) mylsitem%setting%LST_GAB_RHS => DECSCREENRHS%batchGab(muB,nuB)%p
+           call II_GET_3CenterInt(DECinfo%output,DECinfo%output,mylsitem%SETTING,&
+                & dimAlpha,dimMu,dimNu,tmpArray,batchindexAlpha(alphaB),&
+                & batchindexMu(muB),batchindexNu(nuB),batchsizeAlpha(alphaB),&
+                & batchsizeMu(muB),batchsizeNu(nuB),&
+                & fullRHS,intSpec,DECinfo%IntegralThreshold,FullAux)
+#ifdef VAR_TIME
+           CALL LS_GETTIM(CPUTIME2,WALLTIME2)
+           CPUTIMEINT = CPUTIMEINT + CPUTIME2-CPUTIME1
+           WALLTIMEINT = WALLTIMEINT + WALLTIME2-WALLTIME1
+#endif
+
+           !tmpArrayMO1(dimAlpha,dimMu,nMO2) = tmpArray(dimAlpha,dimMu,dimNu)*CMO2(dimNu,nMO2)
+           M = dimAlpha*dimMu  !rows of Output Matrix
+           N = nMO2            !columns of Output Matrix
+           K = nbasis2         !summation dimension
+           IF(present(cublas_handleIN))THEN
+              call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,tmpArray,M,CMO2,K,0.0E0_realk,tmpArrayMO1,M,&
+                   & cublas_handleIN)
+           ELSE
+              call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,tmpArray,M,CMO2,K,0.0E0_realk,tmpArrayMO1,M)
+           ENDIF
+!           call dgemm('N','N',M,N,K,1.0E0_realk,tmpArray,M,CMO2,K,0.0E0_realk,tmpArrayMO1,M)
+
+           !tmpArrayMO2(dimAlpha,nMO1,nMO2) = tmpArrayMO1(dimAlpha,dimMu,nMO2)*CMO1(dimMu,nMO1)
+           IF(dimMu.EQ.nbasis1)THEN
+              DO I=1,nMO2
+                 off1 = 1+(I-1)*dimAlpha*nbasis1
+                 off2 = 1+(I-1)*dimAlpha*nMO1
+                 M = dimAlpha  !rows of Output Matrix
+                 N = nMO1      !columns of Output Matrix
+                 K = nbasis1   !summation dimension
+                 IF(present(cublas_handleIN))THEN
+                    call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1:),M,CMO1,&
+                         & K,fac2,tmpArrayMO2(off2:),M,cublas_handleIN)
+                 ELSE
+                    call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1:),M,CMO1,&
+                         & K,fac2,tmpArrayMO2(off2:),M)
+                 ENDIF
+!                 call dgemm('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1),M,CMO1,&
+!                      & K,fac2,tmpArrayMO2(off2),M)
+              ENDDO
+           ELSE
+              !tmpArrayMO2(dimAlpha,nMO1,nMO2) = tmpArrayMO1(dimAlpha,dimMu,nMO2)*CMO1(MuStart:MuEnd,nMO1)
+              DO I=1,nMO2
+                 off1 = 1+(I-1)*dimAlpha*dimMu
+                 off2 = 1+(I-1)*dimAlpha*nMO1
+                 M = dimAlpha  !rows of Output Matrix
+                 N = nMO1      !columns of Output Matrix
+                 K = dimMu     !summation dimension
+                 IF(present(cublas_handleIN))THEN
+                    call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1:),M,CMO1MuSpec,&
+                         & K,fac2,tmpArrayMO2(off2:),M,cublas_handleIN)
+                 ELSE
+                    call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1:),M,CMO1MuSpec,&
+                         & K,fac2,tmpArrayMO2(off2:),M)
+                 ENDIF
+!                 call dgemm('N','N',M,N,K,1.0E0_realk,tmpArrayMO1(off1),M,CMO1MuSpec,&
+!                      & K,fac2,tmpArrayMO2(off2),M)
+              ENDDO
+           ENDIF
+           fac2 = 1.0E0_realk
+
+#ifdef VAR_TIME
+           CALL LS_GETTIM(CPUTIME3,WALLTIME3)
+           CPUTIMEAO2MO = CPUTIMEAO2MO + CPUTIME3-CPUTIME2
+           WALLTIMEAO2MO = WALLTIMEAO2MO + WALLTIME3-WALLTIME2
+#endif
+        ENDDO BatchNu
+        IF(dimMu.NE.nbasis1)THEN    
+           IF(use_bg_buf)THEN
+              call mem_pseudo_dealloc(CMO1muSpec)
+           ELSE
+              call mem_dealloc(CMO1muSpec)
+           ENDIF
+        ENDIF
+     ENDDO BatchMu
+     !Add tmpArrayMO2 to array
+#ifdef VAR_TIME
+     CALL LS_GETTIM(CPUTIME2,WALLTIME2)
+#endif
+     call AddSub3CenterERI(myNaux,nMO1,nMO2,AlphaCD,&
+          & tmpArrayMO2,DimAlpha,AlphaStart)
+#ifdef VAR_TIME
+     CALL LS_GETTIM(CPUTIME3,WALLTIME3)
+     CPUTIMEAO2MO = CPUTIMEAO2MO + CPUTIME3-CPUTIME2
+     WALLTIMEAO2MO = WALLTIMEAO2MO + WALLTIME3-WALLTIME2
+#endif
+     AlphaStart = AlphaStart + dimAlpha
+  ENDDO BatchAlpha
+  IF(use_bg_buf)THEN
+     !order mattes!
+     call mem_pseudo_dealloc(tmpArrayMO2)
+     call mem_pseudo_dealloc(tmpArrayMO1)
+     call mem_pseudo_dealloc(tmpArray)
+  ELSE
+     call mem_dealloc(tmpArrayMO2)
+     call mem_dealloc(tmpArrayMO1)
+     call mem_dealloc(tmpArray)
+  ENDIF
+  nullify(mylsitem%setting%LST_GAB_LHS)
+  nullify(mylsitem%setting%LST_GAB_RHS)
+  call free_decscreen(DECSCREENLHS)
+  call free_decscreen(DECSCREENRHS)
+
+  call mem_dealloc(orb2batchAlpha)
+  call mem_dealloc(batchdimAlpha)
+  call mem_dealloc(batchsizeAlpha)
+  call mem_dealloc(batchindexAlpha)
+  do i=1,nbatchesAlpha
+     call mem_dealloc(batch2orbAlpha(i)%orbindex)
+  end do
+  call mem_dealloc(batch2orbAlpha)
+
+  call mem_dealloc(orb2batchMu)
+  call mem_dealloc(batchdimMu)
+  call mem_dealloc(batchsizeMu)
+  call mem_dealloc(batchindexMu)
+  do i=1,nbatchesMu
+     call mem_dealloc(batch2orbMu(i)%orbindex)
+  end do
+  call mem_dealloc(batch2orbMu)
+
+  call mem_dealloc(orb2batchNu)
+  call mem_dealloc(batchdimNu)
+  call mem_dealloc(batchsizeNu)
+  call mem_dealloc(batchindexNu)
+  do i=1,nbatchesNu
+     call mem_dealloc(batch2orbNu(i)%orbindex)
+  end do
+  call mem_dealloc(batch2orbNu)
+  nLen = maxval(nlen2)
+
+#ifdef VAR_TIME
+  CALL ls_TIMTXT('>>>   CPU Time used in Build_3CenterERI(AO2MO) is ',CPUTIMEAO2MO,LUPRI)
+  CALL ls_TIMTXT('>>>  wall Time used in Build_3CenterERI(AO2MO) is ',WALLTIMEAO2MO,LUPRI)
+  CALL ls_TIMTXT('>>>   CPU Time used in Build_3CenterERI(AOINT) is ',CPUTIMEINT,LUPRI)
+  CALL ls_TIMTXT('>>>  wall Time used in Build_3CenterERI(AOINT) is ',WALLTIMEINT,LUPRI)
+#endif
+
 end subroutine Build_3CenterERI
 
 !> \brief build subblock of MO coef matrix
@@ -3245,24 +3616,146 @@ end subroutine buildMatSubBlock
 !> \author Thomas Kjaergaard
 !> \date March 2016
 subroutine AddSub3CenterERI(nbasisAux,nMO1,nMO2,BatchAlphaCD,&
-     & tmpArrayMO2,dimAlpha,AlphaStart,AlphaEnd)
+     & tmpArrayMO2,dimAlpha,AlphaStart)
   implicit none
-  integer,intent(in) :: nbasisAux,nMO1,nMO2,dimAlpha,AlphaStart,AlphaEnd
+  integer,intent(in) :: nbasisAux,nMO1,nMO2,dimAlpha,AlphaStart
   !> The output integral array BatchAlphaCD(nbasisAux,nbasis1,nbasis2)
-  real(realk),intent(inout) :: BatchAlphaCD(nbasisAux,nMO1,nMO2)
-  real(realk),intent(in)    :: tmpArrayMO2(dimAlpha,nMO1,nMO2)  
+  real(realk),intent(inout) :: BatchAlphaCD(nbasisAux,nMO1*nMO2)
+  real(realk),intent(in)    :: tmpArrayMO2(dimAlpha,nMO1*nMO2)  
   !local variables
-  integer :: J,I,AB,A
-  do J=1,nMO2
-     do I=1,nMO1
-        AB = 0 
-        do A=AlphaStart,AlphaEnd
-           AB = AB + 1
-           BatchAlphaCD(A,I,J) = tmpArrayMO2(AB,I,J)
-        end do
-     enddo
+  integer :: I,AB
+  !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(I,AB) SHARED(nMO1,nMO2,&
+  !$OMP AlphaStart,dimAlpha,tmpArrayMO2,BatchAlphaCD)
+  do I=1,nMO1*nMO2
+     do AB = 1, dimAlpha
+        BatchAlphaCD(AlphaStart-1+AB,I) = tmpArrayMO2(AB,I)           
+     end do
   enddo
+  !$OMP END PARALLEL DO
 end subroutine AddSub3CenterERI
+
+subroutine ApplyDecompToAlphaCD(nLen,BatchAuxStart,BatchAuxDim,nLen2,nAuxMPI,ABdecomp,&
+     & nbasisAux,AlphaCDInt,myNaux,CollaborateWithSlaves,mynum,numnodes,&
+     & NBA,nMO1,nMO2,Calpha,TensorTiling,use_bg_buf,cublas_handleIN)
+  implicit none
+  integer,intent(in) :: NBA,nLen,nbasisAux,nMO1,nMO2
+  integer,intent(in) :: BatchAuxStart(nLen,numnodes),myNaux
+  integer,intent(in) :: BatchAuxDim(nLen,numnodes)
+  integer,intent(in) :: nLen2(numnodes)
+  real(realk),intent(in) :: ABdecomp(nbasisAux,nbasisAux)
+  real(realk),intent(in) :: AlphaCDInt(myNaux*nMO1*nMO2)
+  real(realk),intent(inout) :: Calpha(NBA,nMO1*nMO2)
+  logical,intent(in) :: CollaborateWithSlaves,TensorTiling
+  !> use background buffer for allocation
+  logical,intent(in) :: use_bg_buf
+  !> The rank of the process (Master and Slaves all call this subroutine)
+  integer,intent(in) :: mynum
+  !> The number of nodes in the communicator 
+  integer,intent(in) :: numnodes
+  !> The number of nodes in the communicator 
+  integer,intent(in) :: nAuxMPI(numnodes)
+  !> cublas handle   
+  type(c_ptr),optional :: cublas_handleIN
+  !
+  integer :: I,ndimMax1,inode,IS,J,M,N,K,nbuf1
+  integer(kind=long)    :: nSize,n8,nbasisAux8,SaveMaxMemoryUsage
+  integer(kind=ls_mpik) :: node
+  real(realk) :: fac
+  real(realk),pointer :: MyABdecomp(:,:),AlphaCD9(:)
+  real(realk),pointer :: TmpMyABdecomp(:,:)
+
+  !  print*,'TMPAlphaBetaDecomp(nbasisAux,nbasisAux)  '
+  !  call ls_output(ABdecomp,1,nbasisAux,1,nbasisAux,nbasisAux,nbasisAux,1,6)
+  call mem_alloc(MyABdecomp,NBA,nbasisAux,'RIUTIL:myAlphaBetaDecomp')
+  IF(TensorTiling)THEN
+     call buildTMPAlphaBetaDecompTT(MyABdecomp,ABdecomp,&
+          & NBA,nbasisAux,mynum,numnodes)
+  ELSE
+     ndimMax1 = nbasisAux/numnodes
+     call buildTMPAlphaBetaDecomp(MyABdecomp,ABdecomp,&
+          & NBA,nbasisAux,mynum,ndimMax1,numnodes)
+  ENDIF
+!  print*,'MyABdecomp(NBA,nbasisAux)  '
+!  call ls_output(MyABdecomp,1,NBA,1,nbasisAux,NBA,nbasisAux,1,6)
+
+  fac = 0.0E0_realk
+  DO inode = 1,numnodes
+     nbuf1 = nAuxMPI(inode)
+     IF(mynum.EQ.inode-1)THEN
+        !Bcast my own AlphaCD block
+#ifdef VAR_MPI
+        call time_start_phase( PHASE_IDLE )
+        call lsmpi_barrier(infpar%lg_comm)
+        call time_start_phase( PHASE_COMM )
+        node = mynum
+        nsize = nbuf1*i8*nMO1*i8*nMO2
+        call ls_mpibcast(AlphaCDInt,nsize,node,infpar%lg_comm)
+#endif        
+        call mem_alloc(TmpMyABdecomp,NBA,nbuf1,'TmpMyABdecomp')
+        IS = 0
+        do I=1,nLen2(inode)
+           do J=1,BatchAuxDim(I,inode)
+              CALL DCOPY(NBA,MyABdecomp(1,BatchAuxStart(I,inode)-1+J),1,TmpMyABdecomp(1,IS+J),1)
+           enddo
+           IS = IS + BatchAuxDim(I,inode)
+        enddo
+        M =  NBA          !rows of Output Matrix
+        N =  nMO1*nMO2    !columns of Output Matrix
+        K =  myNaux       !summation dimension
+        IF(present(cublas_handleIN))THEN
+           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,TmpMyABdecomp,M,AlphaCDInt,K,fac,&
+                & Calpha,M,cublas_handleIN)
+        ELSE
+           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,TmpMyABdecomp,M,AlphaCDInt,K,fac,&
+                & Calpha,M)
+        ENDIF
+        call mem_dealloc(TmpMyABdecomp)
+        fac = 1.0E0_realk
+     ELSE
+        node = inode-1
+        !recieve a AlphaCD block
+        nsize = nbuf1*i8*nMO1*(nMO2*i8)
+        IF(use_bg_buf)THEN
+           call mem_pseudo_alloc(AlphaCD9,nsize)
+        ELSE
+           call mem_alloc(AlphaCD9,nsize,'RIUTIL:AlphaCD9')
+        ENDIF
+#ifdef VAR_MPI
+        call time_start_phase( PHASE_IDLE )
+        call lsmpi_barrier(infpar%lg_comm)
+        call time_start_phase( PHASE_COMM )
+        call ls_mpibcast(AlphaCD9,nsize,node,infpar%lg_comm)
+        call time_start_phase( PHASE_WORK )
+#endif
+        call mem_alloc(TmpMyABdecomp,NBA,nbuf1,'TmpMyABdecomp2')
+        IS = 0
+        do I=1,nLen2(inode)
+           do J=1,BatchAuxDim(I,inode)
+              CALL DCOPY(NBA,MyABdecomp(1,BatchAuxStart(I,inode)-1+J),1,TmpMyABdecomp(1,IS+J),1)
+           enddo
+           IS = IS + BatchAuxDim(I,inode)
+        enddo
+        M =  NBA          !rows of Output Matrix
+        N =  nMO1*nMO2    !columns of Output Matrix
+        K =  nbuf1        !summation dimension
+        IF(present(cublas_handleIN))THEN
+           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,TmpMyABdecomp,M,AlphaCD9,K,fac,&
+                & Calpha,M,cublas_handleIN)
+        ELSE
+           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,TmpMyABdecomp,M,AlphaCD9,K,fac,&
+                & Calpha,M)
+        ENDIF
+        fac = 1.0E0_realk
+        call mem_dealloc(TmpMyABdecomp)
+        IF(use_bg_buf)THEN
+           call mem_pseudo_dealloc(AlphaCD9)
+        ELSE
+           call mem_dealloc(AlphaCD9)
+        ENDIF
+     ENDIF
+  ENDDO
+  call mem_dealloc(MyABdecomp)
+end subroutine ApplyDecompToAlphaCD
 
 !> \brief Get batching information
 !> \author Thomas Kjaergaard

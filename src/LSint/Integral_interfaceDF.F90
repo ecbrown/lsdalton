@@ -30,6 +30,7 @@ MODULE IntegralInterfaceModuleDF
   use matrix_util, only: mat_get_isym, matfull_get_isym
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
+  use BlockDGEMMWrapper_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &
        & II_get_df_exchange_mat, II_get_pari_df_exchange_mat,&
        & init_IIDF_matrix,free_IIDF_matrix,&
@@ -3309,7 +3310,8 @@ END SUBROUTINE II_get_RI_AlphaCD_3CenterInt2
 !> \date 2015
 SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
      & SETTING,nAux,n1,n2,intspec,MaxnAux,nMO1,nMO2,AOtoMO,C1,C2,nthreads,dim1,&
-     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,noMOtransVirt,IntegralThreshold,use_bg_bufInput)
+     & GindexToLocal,DECPRINTLEVEL,MemDebugPrint,noMOtransVirt,IntegralThreshold,&
+     & use_bg_bufInput,cublas_handleIN)
   IMPLICIT NONE
   Integer,intent(in)     :: LUPRI,LUERR,n1,n2,nAux,MaxnAux,nthreads
   integer,intent(in)     :: nMO1,nMO2,dim1,DECPRINTLEVEL
@@ -3320,6 +3322,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2),IntegralThreshold  
   integer,intent(in) :: GindexToLocal(nAux)
   logical,intent(in) :: use_bg_bufInput
+  type(c_ptr),optional :: cublas_handleIN   
   !
   real(realk) :: TSTART,TEND,saveintTHRESHOLD
   real(realk),pointer :: TmpAlphaCD(:),w0(:)
@@ -3373,7 +3376,8 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
         call mem_alloc(FullAlphaCD,w1size,'IIDF3C:FullAlphaCD')
      ENDIF
 
-     call InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,dim1,MaxN,nthreads,noMOtransVirt) !full
+     call InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,dim1,MaxN,nthreads,&
+          & noMOtransVirt)
      call initIntegralOutputDims(setting%Output,MaxN,1,n1,n2,nthreads)
      IF(DECPRINTLEVEL.GT.2.OR.MemDebugPrint)WRITE(LUPRI,'(A,F13.5,A,F13.5,A)')&
           & '3 center RI: Allocating 5dim Buffer',MaxN*n1*n2*8E-9_realk,&
@@ -3498,10 +3502,17 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            IF(MemDebugPrint)call stats_globalmem(6)
            call mem_alloc(TmpAlphaCD,n8,'IIDF3C:TmpAlphaCD')
         ENDIF
-
+!        IF(present(cublas_handleIN))THEN
+!           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,&
+!                & 0.0E0_realk,TmpAlphaCD,M,cublas_handleIN)
+!        ELSE
+!           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,&
+!                & 0.0E0_realk,TmpAlphaCD,M)
+!        ENDIF
         call dgemm('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,0.0E0_realk,TmpAlphaCD,M)
-        !        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
-        !        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
+!        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
+!        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
+        
         w1size = dim1*(nMO1*i8)*nMO2
         IF(use_bg_buf)THEN
            !do nothing
@@ -3578,17 +3589,17 @@ subroutine DF3centerTrans4(nvirt,nocc,nbast,nAuxA,Cvirt,AlphaCD2,FullAlphaCD)
   !$OMP PRIVATE(ADIAG,IDIAG,ALPHAAUX,ALPHA,TMP) &
   !$OMP SHARED(nvirt,nocc,nbast,nAuxA,Cvirt,AlphaCD2,FullAlphaCD) 
   do IDIAG = 1,nocc
-     do ADIAG = 1,nvirt
-        do ALPHAAUX = 1,nAUXA           
-           FullAlphaCD(ALPHAAUX,ADIAG,IDIAG) = 0.0E0_realk
-        enddo
-        do ALPHA = 1,nbast
-           TMP = Cvirt(ALPHA,ADIAG)
-           do ALPHAAUX = 1,nAUXA           
-              FullAlphaCD(ALPHAAUX,ADIAG,IDIAG) = FullAlphaCD(ALPHAAUX,ADIAG,IDIAG) + TMP*AlphaCD2(ALPHAAUX,ALPHA,IDIAG)
-           enddo
-        enddo
+   do ADIAG = 1,nvirt
+    do ALPHAAUX = 1,nAUXA           
+     FullAlphaCD(ALPHAAUX,ADIAG,IDIAG) = 0.0E0_realk
+    enddo
+    do ALPHA = 1,nbast
+     TMP = Cvirt(ALPHA,ADIAG)
+     do ALPHAAUX = 1,nAUXA           
+      FullAlphaCD(ALPHAAUX,ADIAG,IDIAG)=FullAlphaCD(ALPHAAUX,ADIAG,IDIAG)+TMP*AlphaCD2(ALPHAAUX,ALPHA,IDIAG)
      enddo
+    enddo
+   enddo
   enddo
   !$OMP END PARALLEL DO
 end subroutine DF3centerTrans4

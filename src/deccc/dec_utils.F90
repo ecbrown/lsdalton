@@ -31,6 +31,7 @@ module dec_fragment_utils
 #endif
   use papi_module
   use gpu_interfaces  
+  use BlockDGEMMWrapper_module
 
   ! F12 DEPENDENCIES 
   ! *****************************************
@@ -738,14 +739,14 @@ end function max_batch_dimension
     integer, intent(in) :: nbasis,nbasis_small
     integer, dimension(nbasis_small), intent(in) :: aos
     integer :: i,j,BigJ
-!    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(J,BigJ,I) SHARED(nbasis_small,FullMatrix,SmallMatrix,aos)
+    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(J,BigJ,I) SHARED(nbasis_small,FullMatrix,SmallMatrix,aos)
     do j=1,nbasis_small
        BigJ = aos(j)
        do i=1,nbasis_small
           SmallMatrix(i,j) = FullMatrix(aos(i),BigJ)
        end do
     end do
-!    !$OMP END PARALLEL DO
+    !$OMP END PARALLEL DO
   end subroutine adjust_square_matrix2
 
   !> \brief Adjust full molecular basis to a list of orbitals (MO matrix)
@@ -1352,7 +1353,12 @@ end function max_batch_dimension
     if(ts) then ! use threadsafe version
        call DGEMM_TS(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
     else ! use standard dgemm
-       call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
+       IF( (TransA=='n' .or. TransA=='N').AND.( TransB=='n' .or. TransB=='N' )) then
+          !NN version
+          call LSBLOCKEDHOSTDGEMM('N','N',m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
+       ELSE
+          call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
+       ENDIF
     end if
 
 
@@ -1413,9 +1419,13 @@ end function max_batch_dimension
 
     ! Call dgemm to calculate C = A B
     ! *******************************
-    call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
-
-
+    IF( (TransA=='n' .or. TransA=='N').AND.( TransB=='n' .or. TransB=='N' )) then
+       !NN version
+       call LSBLOCKEDHOSTDGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
+    ELSE
+       call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
+    ENDIF
+    
   end subroutine dec_simple_dgemm_update
 
 

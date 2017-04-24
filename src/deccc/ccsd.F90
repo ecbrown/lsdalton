@@ -39,6 +39,7 @@ module ccsd_module
   use lsparameters!, only: AORdefault
   use tensor_interface_module
   use reorder_frontend_module
+  use BlockDGEMMWrapper_module
 
     ! DEC DEPENDENCIES (within deccc directory)   
     ! *****************************************
@@ -815,7 +816,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
           ! Matrix product, for each (ai) index:
           ! OmegaA_{bj} = sum_{c} Fbc * t_{cj}
-          call dgemm('n','n',nvirt,nocc,nvirt,1E0_realk,qfock%val, &
+          call LSBLOCKEDHOSTDGEMM('n','n',nvirt,nocc,nvirt,1E0_realk,qfock%val, &
                & nvirt,t2tmp,nvirt,0E0_realk,OmegaAval(:,:,a),nvirt)
 
 
@@ -1453,7 +1454,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      call lsmpi_reduce_min(MemFree,infpar%master,infpar%lg_comm)
      call lsmpi_reduce_min(nbuffer,infpar%master,infpar%lg_comm)
 #endif
-
      if(master.and.print_debug)then
         call print_norm(xo,int(nb*no,kind=8)," NORM(xo)    :")
         call print_norm(xv,int(nb*nv,kind=8)," NORM(xv)    :")
@@ -2172,10 +2172,10 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
               call time_start_phase(PHASE_WORK, at = time_intloop_comm)
 
-              call dgemm('n','n',lg,o2v,nv,1.0E0_realk,yv(fg),nb,w2%d,nv,0.0E0_realk,w1%d,lg)
+              call DGEMM('n','n',lg,o2v,nv,1.0E0_realk,yv(fg),nb,w2%d,nv,0.0E0_realk,w1%d,lg)
 #endif 
            else !scheme={3,4}
-              call dgemm('n','n',lg,o2v,nv,1.0E0_realk,yv(fg),nb,u2%p%p,nv,0.0E0_realk,w1%d,lg)
+              call DGEMM('n','n',lg,o2v,nv,1.0E0_realk,yv(fg:),nb,u2%p%p,nv,0.0E0_realk,w1%d,lg)
            endif
            !u [gamma c i j ] -> u [i gamma c j]
            if(scheme/=1) call array_reorder_4d(1.0E0_realk,w1%d,lg,nv,no,no,[3,1,2,4],0.0E0_realk,uigcj%d)
@@ -2274,7 +2274,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 
         ! I [gamma delta alpha beta] * Lambda^p [beta l] = I[gamma delta alpha l]
-        call dgemm('n','n',lg*la*nb,no,nb,1.0E0_realk,w0%d,lg*nb*la,xo,nb,0.0E0_realk,w2%d,lg*nb*la) !`DIL: w0,w2 in use: HUGE
+        call LSBLOCKEDHOSTDGEMM('n','n',lg*la*nb,no,nb,1.0E0_realk,w0%d,lg*nb*la,xo,nb,0.0E0_realk,w2%d,lg*nb*la) !`DIL: w0,w2 in use: HUGE
 #ifdef VAR_MPI
         call lsmpi_poke()
 #endif
@@ -2285,7 +2285,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 #endif
 
         !u [b alpha k gamma] * I [alpha k gamma delta] =+ Had [a delta]
-        call dgemm('n','n',nv,nb,lg*la*no,1.0E0_realk,w3%d,nv,w1%d,lg*la*no,1.0E0_realk,Had,nv) !`DIL: w1,w3 in use
+        call LSBLOCKEDHOSTDGEMM('n','n',nv,nb,lg*la*no,1.0E0_realk,w3%d,nv,w1%d,lg*la*no,1.0E0_realk,Had,nv) !`DIL: w1,w3 in use
 #ifdef VAR_MPI
         call lsmpi_poke()
 #endif
@@ -2293,7 +2293,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !VVOO
         if ( Ccmodel > MODEL_CC2 ) then
            !I [alpha  i gamma delta] * Lambda^h [delta j]          = I [alpha i gamma j]
-           call dgemm('n','n',la*no*lg,no,nb,1.0E0_realk,w1%d,la*no*lg,yo,nb,0.0E0_realk,w3%d,la*no*lg) !`DIL: w1,w3 in use
+           call LSBLOCKEDHOSTDGEMM('n','n',la*no*lg,no,nb,1.0E0_realk,w1%d,la*no*lg,yo,nb,0.0E0_realk,w3%d,la*no*lg) !`DIL: w1,w3 in use
 #ifdef VAR_MPI
            call lsmpi_poke()
 #endif
@@ -2303,7 +2303,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call lsmpi_poke()
 #endif
            !I [alpha  i j gamma] * Lambda^h [gamma b]            = I [alpha i j b]
-           call dgemm('n','n',la*no2,nv,lg,1.0E0_realk,w2%d,la*no2,yv(fg),nb,0.0E0_realk,w3%d,la*no2) !`DIL: w2,w3 in use
+           call DGEMM('n','n',la*no2,nv,lg,1.0E0_realk,w2%d,la*no2,yv(fg:),nb,0.0E0_realk,w3%d,la*no2) !`DIL: w2,w3 in use
 #ifdef VAR_MPI
            call lsmpi_poke()
 #endif
@@ -2364,12 +2364,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
 
         ! I [alpha l gamma delta] * Lambda^h [delta c] = I[alpha l gamma c]
-        call dgemm('n','n',lg*la*no,nv,nb,1.0E0_realk,w1%d,la*no*lg,yv,nb,0.0E0_realk,w3%d,la*no*lg) !`DIL: w1,w3 in use
+        call LSBLOCKEDHOSTDGEMM('n','n',lg*la*no,nv,nb,1.0E0_realk,w1%d,la*no*lg,yv,nb,0.0E0_realk,w3%d,la*no*lg) !`DIL: w1,w3 in use
 #ifdef VAR_MPI
         call lsmpi_poke()
 #endif
         !I [alpha l gamma c] * u [l gamma c j]  =+ Gbi [alpha j]
-        call dgemm('n','n',la,no,nv*no*lg,1.0E0_realk,w3%d,la,uigcj%d,nv*no*lg,1.0E0_realk,Gbi(fa),nb) !`DIL: w3,uigcj in use
+        call DGEMM('n','n',la,no,nv*no*lg,1.0E0_realk,w3%d,la,uigcj%d,nv*no*lg,1.0E0_realk,Gbi(fa:),nb) !`DIL: w3,uigcj in use
 #ifdef VAR_MPI
         call lsmpi_poke()
 #endif
@@ -2380,7 +2380,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            call array_reorder_4d(1.0E0_realk,w3%d,la,no,lg,nv,[1,2,4,3],0.0E0_realk,w2%d) !`DIL: w3,w2 in use
            ! gvoov = (vo|ov) constructed from w2%d               = I [alpha j b  gamma]
            !I [alpha  j b gamma] * Lambda^h [gamma i]          = I [alpha j b i]
-           call dgemm('n','n',la*no*nv,no,lg,1.0E0_realk,w2%d,la*no*nv,yo(fg),nb,0.0E0_realk,w1%d,la*no*nv) !`DIL: w2,w1 in use
+           call DGEMM('n','n',la*no*nv,no,lg,1.0E0_realk,w2%d,la*no*nv,yo(fg:),nb,0.0E0_realk,w1%d,la*no*nv) !`DIL: w2,w1 in use
 #ifdef VAR_MPI
            call lsmpi_poke()
 #endif
@@ -2508,7 +2508,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call lsmpi_poke()
 #endif
         ! (w0%d):I[i gamma alpha j] = (w3%d):I[i gamma alpha beta] Lambda^h[beta j]
-        call dgemm('n','n',no*lg*la,no,nb,1.0E0_realk,w2%d,no*lg*la,yo,nb,0.0E0_realk,w0%d,no*lg*la) !`DIL: w2,w0 in use
+        call LSBLOCKEDHOSTDGEMM('n','n',no*lg*la,no,nb,1.0E0_realk,w2%d,no*lg*la,yo,nb,0.0E0_realk,w0%d,no*lg*la) !`DIL: w2,w0 in use
 #ifdef VAR_MPI
         call lsmpi_poke()
 #endif
@@ -3048,7 +3048,6 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         endif
 #endif
      endif
-
      if(scheme /= 1) then
         call ccsd_debug_print(ccmodel,1,master,local,scheme,print_debug,o2v2,w1,omega2,govov,gvvooa,gvoova)
      endif
@@ -3322,27 +3321,27 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      if (Ccmodel>MODEL_CC2) then
         ! -> Foo
         call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,t1fock,nb,0.0E0_realk,w1%d,no)
-        call dgemm('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
+        call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
         ! -> Fov
-        call dgemm('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
+        call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
         ! -> Fvo
         call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,t1fock,nb,0.0E0_realk,w1%d,nv)
-        call dgemm('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
+        call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
         ! -> Fvv
-        call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
+        call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
      else
         ! -> Foo
         call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,fock,nb,0.0E0_realk,w1%d,no)
-        call dgemm('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
+        call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
         ! -> Fov
         call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,t1fock,nb,0.0E0_realk,w1%d,no)
-        call dgemm('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
+        call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
         ! -> Fvo
         call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,t1fock,nb,0.0E0_realk,w1%d,nv)
-        call dgemm('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
+        call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
         ! -> Fvv
         call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,fock,nb,0.0E0_realk,w1%d,nv)
-        call dgemm('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
+        call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
      endif
 
 
@@ -3451,7 +3450,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call dgemm('t','n',nv,no,nb,1.0E0_realk,xv,nb,Gbi,nb,1.0E0_realk,omega1,nv)
         !calculate singles H term
         ! (-1) Had [a delta] * Lambda^h [delta i] =+ Omega[a i]
-        call dgemm('n','n',nv,no,nb,-1.0E0_realk,Had,nv,yo,nb,1.0E0_realk,omega1,nv)
+        call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,-1.0E0_realk,Had,nv,yo,nb,1.0E0_realk,omega1,nv)
 
      endif
 
@@ -3592,14 +3591,14 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call dcopy(no2,ppf,1,w1,1)
         if (Ccmodel>MODEL_CC2) call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,w1,no)
         ! (-1) t [a b i k] * G' [k j] =+ Omega [a b i j]
-        call dgemm('n','n',v2o,no,no,-1.0E0_realk,t2%p%p,v2o,w1,no,1.0E0_realk,omega2%p%p,v2o)
+        call LSBLOCKEDHOSTDGEMM('n','n',v2o,no,no,-1.0E0_realk,t2%p%p,v2o,w1,no,1.0E0_realk,omega2%p%p,v2o)
 
         !calculate second part of doubles E term
         ! F [b c] - Had [a delta] * Lambda^h [delta c] = H' [b c]
         call dcopy(nv2,qqf,1,w1,1)
-        if (Ccmodel>MODEL_CC2) call dgemm('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,w1,nv)
+        if (Ccmodel>MODEL_CC2) call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,-1.0E0_realk,Had,nv,yv,nb,1.0E0_realk,w1,nv)
         ! H'[a c] * t [c b i j] =+ Omega [a b i j]
-        call dgemm('n','n',nv,o2v,nv,1.0E0_realk,w1,nv,t2%p%p,nv,1.0E0_realk,omega2%p%p,nv)
+        call LSBLOCKEDHOSTDGEMM('n','n',nv,o2v,nv,1.0E0_realk,w1,nv,t2%p%p,nv,1.0E0_realk,omega2%p%p,nv)
 
         if(pd) then 
            call print_norm(omega2," NORM(omega2 before permut):")
@@ -3968,7 +3967,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!       CENTRAL GEMM 1         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         !(-0.5) * t [a i d l] * govov [d l c k] + goovv [a i c k] = C [a i c k]
-        call dgemm('n','n',tl,no*nv,no*nv,-0.5E0_realk,w3(faif),lead,w1,no*nv,1.0E0_realk,w2(faif),lead)
+        call DGEMM('n','n',tl,no*nv,no*nv,-0.5E0_realk,w3(faif:),lead,w1,no*nv,1.0E0_realk,w2(faif:),lead)
 
 
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -4048,7 +4047,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!       CENTRAL GEMM 1         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         ! (0.5) * u [a i l d] * L [l d k c] + L [a i k c] = D [a i k c]
-        call dgemm('n','n',tl,nv*no,nv*no,0.5E0_realk,w3(faif),lead,w1,nv*no,1.0E0_realk,w2(faif),lead)
+        call DGEMM('n','n',tl,nv*no,nv*no,0.5E0_realk,w3(faif:),lead,w1,nv*no,1.0E0_realk,w2(faif:),lead)
 
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!       CENTRAL GEMM 2         !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -5896,7 +5895,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     if (ccmodel>MODEL_CC2) then
       ! get final B2 term and add it to residual:
-      call dgemm('n','n',nvir*nvir,nocc*nocc,nocc*nocc,0.5E0_realk,t2%p%p,nvir*nvir, &
+      call LSBLOCKEDHOSTDGEMM('n','n',nvir*nvir,nocc*nocc,nocc*nocc,0.5E0_realk,t2%p%p,nvir*nvir, &
                 & B2prep,nocc*nocc,0.5E0_realk,omega2%p%p,nvir*nvir)
        
       ! Calculate norm of A2 + B2 residual:
@@ -6009,7 +6008,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     if(.not. DECinfo%CCDhack)then
       ! Get A1 term:
       ! Omega_ai = xvir_aP * G_Pi 
-      call dgemm('n','n',nvir,nocc,ntot,1.0E0_realk,xvir,nvir,G_Pi,ntot, &
+      call LSBLOCKEDHOSTDGEMM('n','n',nvir,nocc,ntot,1.0E0_realk,xvir,nvir,G_Pi,ntot, &
                 & 0.0E0_realk,omega1%p%p,nvir)
       ! Calculate norm of A1:
       if (print_debug) call print_norm(omega1,'debug: residual A1 norm:         ')
@@ -6312,7 +6311,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
        & [1,1+dimI,1,1+nocc],1.0E0_realk,gmo,0.0E0_realk,tmp0)
      
     ! Get: sigma[pr, ij] = sum_cd g[pr, cd] * t2red[cd, ij]
-    call dgemm('n','n',dimP*ntot,n_ij,dimC*nvir,1.0E0_realk,tmp0,dimP*ntot, &
+    call LSBLOCKEDHOSTDGEMM('n','n',dimP*ntot,n_ij,dimC*nvir,1.0E0_realk,tmp0,dimP*ntot, &
               & tmp1,dimC*nvir,0.0E0_realk,tmp2,dimP*ntot)
     !===========================================================================
 
@@ -6378,7 +6377,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     ! Get A2.2 term:
     ! Transform r -> b
-    call dgemm('n','n',nvir,n_ij*dimP,ntot,1.0E0_realk,xvir,nvir, &
+    call LSBLOCKEDHOSTDGEMM('n','n',nvir,n_ij*dimP,ntot,1.0E0_realk,xvir,nvir, &
               & tmp1, ntot, 0.0E0_realk, tmp2, nvir)
 
     ! Transform p -> a; order is now: sigma[a b i j]
@@ -6487,8 +6486,8 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
          & [1,1+dimI,1+nocc,1],1.0E0_realk,gmo,0.0E0_realk,tmp1)
 
       ! Get G_Pi = sum_cDk g[P, cDk] u2[cDk, i]:
-      call dgemm('n','n',dimP,nocc,nvir*dimD*nocc,1.0E0_realk,tmp1,dimP, &
-                & tmp0,nvir*dimD*nocc,1.0E0_realk,G_Pi(P_sta),ntot)
+      call DGEMM('n','n',dimP,nocc,nvir*dimD*nocc,1.0E0_realk,tmp1,dimP, &
+                & tmp0,nvir*dimD*nocc,1.0E0_realk,G_Pi(P_sta:),ntot)
     end if
 
     !========================================================
@@ -6505,7 +6504,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
          & [1,1,1+nocc,1],1.0E0_realk,gmo,0.0E0_realk,tmp1)
 
       ! Get H_aQ = sum_cKl u2[a, cKl] g[cKl, Q]
-      call dgemm('n','n',nvir,dimQ,nvir*dimK*nocc,1.0E0_realk,tmp0,nvir, &
+      call LSBLOCKEDHOSTDGEMM('n','n',nvir,dimQ,nvir*dimK*nocc,1.0E0_realk,tmp0,nvir, &
                 & tmp1,nvir*dimK*nocc,1.0E0_realk,H_aQ(1+(Q_sta-1)*nvir),nvir)
     end if
 
@@ -6584,7 +6583,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
       
     !! 4) transform Q to i:
     !pos1 = 1 + (Q_sta-1)*nocc
-    !call dgemm('n','n',nocc,nocc*nocc*dimP,dimQ,1.0E0_realk,yocc(pos1),nocc, &
+    !call LSBLOCKEDHOSTDGEMM('n','n',nocc,nocc*nocc*dimP,dimQ,1.0E0_realk,yocc(pos1),nocc, &
     !          & tmp0,dimQ,0.0E0_realk,tmp1,nocc)
       
     !! 4) transform P to a:
@@ -6613,7 +6612,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     ! transform Q to i:
     pos1 = 1 + (Q_sta-1)*nocc
-    call dgemm('n','n',nocc,nocc*nvir*dimP,dimQ,1.0E0_realk,yocc(pos1),nocc, &
+    call LSBLOCKEDHOSTDGEMM('n','n',nocc,nocc*nvir*dimP,dimQ,1.0E0_realk,yocc(pos1),nocc, &
               & tmp1,dimQ,0.0E0_realk,tmp0,nocc)
 
     ! transform P to a:
@@ -6657,7 +6656,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
       ! 4) transform P to a:
       pos1 = 1 + (P_sta-1)*nvir
-      call dgemm('n','n',nvir,dimB*nocc*nocc,dimP,1.0E0_realk,xvir(pos1),nvir, &
+      call LSBLOCKEDHOSTDGEMM('n','n',nvir,dimB*nocc*nocc,dimP,1.0E0_realk,xvir(pos1),nvir, &
                 & tmp1,dimP,0.0E0_realk,tmp0,nvir)
 
       ! 5) copy tmp0 to gvvoo array:
@@ -6746,27 +6745,27 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     if (Ccmodel>MODEL_CC2) then
        ! -> Foo
        call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,t1fock,nb,0.0E0_realk,tmp0,no)
-       call dgemm('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb,0.0E0_realk,Foo,no)
+       call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb,0.0E0_realk,Foo,no)
        ! -> Fov
-       call dgemm('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb,0.0E0_realk,Fov,no)
+       call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb,0.0E0_realk,Fov,no)
        ! -> Fvo
        call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,t1fock,nb,0.0E0_realk,tmp0,nv)
-       call dgemm('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb,0.0E0_realk,Fvo,nv)
+       call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb,0.0E0_realk,Fvo,nv)
        ! -> Fvv
-       call dgemm('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb,0.0E0_realk,Fvv,nv)
+       call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb,0.0E0_realk,Fvv,nv)
     else
        ! -> Foo
        call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,fock,nb,0.0E0_realk,tmp0,no)
-       call dgemm('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb,0.0E0_realk,Foo,no)
+       call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb,0.0E0_realk,Foo,no)
        ! -> Fov
        call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,t1fock,nb,0.0E0_realk,tmp0,no)
-       call dgemm('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb,0.0E0_realk,Fov,no)
+       call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb,0.0E0_realk,Fov,no)
        ! -> Fvo
        call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,t1fock,nb,0.0E0_realk,tmp0,nv)
-       call dgemm('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb,0.0E0_realk,Fvo,nv)
+       call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb,0.0E0_realk,Fvo,nv)
        ! -> Fvv
        call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,fock,nb,0.0E0_realk,tmp0,nv)
-       call dgemm('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb,0.0E0_realk,Fvv,nv)
+       call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb,0.0E0_realk,Fvv,nv)
     endif
  
     !==================================================================================
@@ -6789,23 +6788,23 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     !if (ccmodel>MODEL_CC2) then
     !  ! -> Foo
-    !  call dgemm('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb, &
+    !  call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb, &
     !            & 0.0E0_realk,Foo,no)
     !end if
 
     !! -> Fov
-    !call dgemm('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb, &
+    !call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb, &
     !          & 0.0E0_realk,Fov,no)
     !! -> Fvp
     !call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,iFock%elms,nb, &
     !          & 0.0E0_realk,tmp0,nv)
     !! -> Fvo
-    !call dgemm('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb, &
+    !call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb, &
     !          & 0.0E0_realk,Fvo,nv)
 
     !if (ccmodel>MODEL_CC2) then
     !  ! -> Fvv
-    !  call dgemm('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb, &
+    !  call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb, &
     !            & 0.0E0_realk,Fvv,nv)
     !end if
 
@@ -6858,12 +6857,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !  ! -> Foo
     !  call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,fock,nb, &
     !            & 0.0E0_realk,tmp0,no)
-    !  call dgemm('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb, &
+    !  call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb, &
     !            & 0.0E0_realk,Foo,no)
     !  ! -> Fvv
     !  call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,fock,nb, &
     !            & 0.0E0_realk,tmp0,nv)
-    !  call dgemm('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb, &
+    !  call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb, &
     !            & 0.0E0_realk,Fvv,nv)
     !end if
 
@@ -6932,11 +6931,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
       call daxpy(nocc*nocc,1.0E0_realk,ppfock,1,tmp0,1)
 
       ! Omega2 += - t[abik] * tmp0_kj
-      call dgemm('n','n',nvir*nvir*nocc,nocc,nocc,-1.0E0_realk,t2,nvir*nvir*nocc, &
+      call LSBLOCKEDHOSTDGEMM('n','n',nvir*nvir*nocc,nocc,nocc,-1.0E0_realk,t2,nvir*nvir*nocc, &
                 & tmp0,nocc,1.0E0_realk,omega2,nvir*nvir*nocc)
     else if (ccmodel==MODEL_CC2) then
       ! Omega2 += - t[abik] * F_kj
-      call dgemm('n','n',nvir*nvir*nocc,nocc,nocc,-1.0E0_realk,t2,nvir*nvir*nocc, &
+      call LSBLOCKEDHOSTDGEMM('n','n',nvir*nvir*nocc,nocc,nocc,-1.0E0_realk,t2,nvir*nvir*nocc, &
                 & ppfock,nocc,1.0E0_realk,omega2,nvir*nvir*nocc)
     end if
 

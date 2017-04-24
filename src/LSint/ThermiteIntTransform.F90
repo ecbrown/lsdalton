@@ -4,6 +4,8 @@ MODULE ThermiteIntTransform_module
 use precision
 use memory_handling
 use ls_util
+use BlockDGEMMWrapper_module
+use iso_c_binding, only: c_ptr
 !use lstiming
 !!
 use infpar_module
@@ -58,12 +60,12 @@ end subroutine InitThermiteIntTransform1
 !> \brief init module variables for AO to MO transform
 !> \author Thomas Kjaergaard
 !> \date Marts 2015
-subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads,noMOtransVirt)
+subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads,&
+     & noMOtransVirt)
   implicit none
   integer,intent(in) :: n1,nMO1,n2,nMO2,nA,MaxN,nthreads
   real(realk),target :: C1(n1,nMO1),C2(n2,nMO2)
   logical :: noMOtransVirt
-
   nTA = nA
   nTMaxN = MaxN
   nT1 = n1
@@ -147,7 +149,7 @@ IF(nTITthreads.GT.1)THEN
    ENDIF
 ELSE
    call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray,M,TCMO2,&
-        & K,0.0E0_realk,TmpAlphaCD,M)
+        & K,0.0E0_realk,TmpAlphaCD,M)   
 ENDIF
 #else
 call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray(1,1,1,TITThreadID),M,TCMO2,&

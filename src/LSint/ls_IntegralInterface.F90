@@ -82,7 +82,9 @@ MODULE ls_Integral_Interface
        & ls_getscreenintegrals1, ls_setDefaultFragments,&
        & ls_getIntegrals1, ls_jengineClassicalMAT, ls_attach_gab_to_setting,&
        & ls_free_gab_from_setting, ls_subScreenAtomic, ls_subscreenfromlist,&
+       & DeactivateIntegralMPI,ReactivateIntegralMPI,&
        & ls_LHSSameAsRHSDmatToSetting,ls_LHSSameAsRHSDmatToSetting_deactivate
+
   private
 
 CONTAINS
@@ -624,13 +626,13 @@ ENDIF
 
 END SUBROUTINE ls_getIntegrals
 
-#ifdef VAR_MPI
 subroutine DeactivateIntegralMPI(Setting,Savenode,SaveNumnodes,SaveComm,&
      & SaveMasterWakeSlaves)
   implicit none
   Type(LSSETTING),intent(inout)       :: SETTING
   Logical,intent(inout)               :: SaveMasterWakeSlaves
   integer(kind=ls_mpik),intent(inout) :: Savenode,SaveNumnodes,SaveComm   
+#ifdef VAR_MPI
   !this means that this subroutine (ls_getIntegrals) have been
   !call from a slave and it wants to calculate the full contribution
   SaveMasterWakeSlaves = setting%scheme%MasterWakeSlaves
@@ -643,6 +645,7 @@ subroutine DeactivateIntegralMPI(Setting,Savenode,SaveNumnodes,SaveComm,&
   setting%numnodes = 1_ls_mpik
   !MPI_COMM_SELF is the local comm which only contains the rank itself
   call GET_MPI_COMM_SELF(setting%comm) 
+#endif
 END subroutine DeactivateIntegralMPI
 
 subroutine ReactivateIntegralMPI(Setting,Savenode,SaveNumnodes,SaveComm,&
@@ -651,13 +654,14 @@ subroutine ReactivateIntegralMPI(Setting,Savenode,SaveNumnodes,SaveComm,&
   Type(LSSETTING),intent(inout)    :: SETTING
   Logical,intent(in)               :: SaveMasterWakeSlaves
   integer(kind=ls_mpik),intent(in) :: Savenode,SaveNumnodes,SaveComm   
+#ifdef VAR_MPI
   !Revert Back
    setting%scheme%MasterWakeSlaves = SaveMasterWakeSlaves
    setting%node = Savenode
    setting%numnodes = SaveNumnodes
    setting%comm = SaveComm
-END subroutine ReactivateIntegralMPI
 #endif
+END subroutine ReactivateIntegralMPI
 
 !> \brief Generalized routine to get explicit integrals for given operator Oper 
 !> \author S. Reine
@@ -1039,14 +1043,12 @@ type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
 integer :: iAO,natoms,numnodes,ndim2(5)
 logical :: rhsCS_created,doscreen,UseMPI
 logical :: lhs_created,rhs_created,lhsCS_created,PermuteResultTensor
-#ifdef VAR_MPI
 Logical                    :: SMasterWakeSlaves
 integer(kind=ls_mpik)      :: Snode,SNumnodes,SComm
 ndim2 = setting%output%ndim
 IF(.NOT.setting%scheme%doMPI)THEN
  call deactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
 ENDIF
-#endif
 #ifdef VAR_SCALAPACK
 IF(.NOT.setting%output%memdistMatrix)THEN
    IF(matrix_type.EQ.mtype_scalapack)THEN
@@ -1168,11 +1170,9 @@ ELSE
    if (doscreen) Call ls_free_screeninglstensors(gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created)
 ENDIF
 
-#ifdef VAR_MPI
 IF(.NOT.setting%scheme%doMPI)THEN
  call ReactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
 ENDIF
-#endif
 END SUBROUTINE ls_get_exchange_mat
 
 !debug version DO NOT USE 
@@ -1793,12 +1793,12 @@ Logical                    :: saveCSscreen,savePSscreen,CS_screen,PS_screen
 integer                    :: ndim_full(5),iatom,jatom,ilsao,iatom2,jatom2,node
 real(realk)                :: t(8),t1,t2,t3,t4
 real(realk)                :: part(2)
+#endif
 Logical                    :: SMasterWakeSlaves
 integer(kind=ls_mpik)      :: Snode,SNumnodes,SComm
 IF(.NOT.setting%scheme%doMPI)THEN
    call deactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
 ENDIF
-#endif
 !type(matrix)               :: tmp
 !CALL LSTIMER('START',TS,TE,6)
 IF(setting%scheme%memdist.AND.mat_is_scalapack_type())THEN
@@ -1972,11 +1972,9 @@ t(6) = t4 - t2 !Node wall time += task wall time
 ENDIF
 #endif
 ENDIF !memdist_jengine
-#ifdef VAR_MPI
 IF(.NOT.setting%scheme%doMPI)THEN
    call ReactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
 ENDIF
-#endif
 END SUBROUTINE ls_jengine
 
 !> \brief Calculate the coulomb matrix using the jengine method
