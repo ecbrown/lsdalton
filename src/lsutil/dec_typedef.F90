@@ -1803,7 +1803,7 @@ public :: fragmentAOS,ndecmodels,MODEL_NONE,MODEL_MP2,&
      & mp2_batch_construction,mypointer,&
      & joblist,traceback,int_batch,batchTOorb,MObatchInfo,DecAObatchinfo,&
      & SPgridbox,DECinfo,PNOSpaceInfo,pno_query_info,&
-     & dec_set_default_config,dec_set_model_names, lofex_item,CORNFLEX_NEXCI_SPEC
+     & dec_set_default_config,dec_set_model_names, lofex_item,CORNFLEX_NEXCI_SPEC, &
      & FragExpRedSchemeEnergyContrib,FragExpRedSchemeFock,&
      & FragExpRedSchemeDistance,FragExpRedSchemeCommon,&
      & FragExpRedSchemeAbsOverlap
