@@ -2,6 +2,7 @@
 !> write functionality for PCM
 module pcm_write
 
+use iso_c_binding
 use pcm_precision
 
 implicit none
@@ -44,20 +45,21 @@ end subroutine init_host_writer
 !>
 !> This subroutine is called by PCMSolver to print its own output to
 !> LSDALTON output.
-subroutine host_writer(message, message_length) bind(c, name='host_writer')
+subroutine host_writer(message) bind(c, name='host_writer')
 
-    use, intrinsic :: iso_c_binding, only: c_char, c_size_t
+    character(kind=c_char) :: message(*)
+    integer(c_int)         :: length, i
 
-    character(kind=c_char)        :: message(*)
-    integer(4), intent(in), value :: message_length
+    length = 0
+    do
+      if (message(length + 1) == c_null_char) exit
+      length = length + 1
+    end do
 
-    character(len=message_length) :: f_message
-
-    call pcmsolver_c2f_string(message, f_message, message_length)
     if (global_print_unit .eq. -1) then
-        write(*, '(1000A)') f_message
+        write(*, '(1000A)') (message(i), i = 1, length)
     else
-        write(global_print_unit, '(1000A)') f_message
+        write(global_print_unit, '(1000A)') (message(i), i = 1, length)
     end if
 
 end subroutine host_writer

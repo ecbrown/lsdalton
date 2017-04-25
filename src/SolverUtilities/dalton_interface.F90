@@ -33,7 +33,7 @@ MODULE dal_interface
    use ks_settings, only: incremental_scheme, SaveF0andD0
    use lsdalton_fock_module, only: lsint_fock_data
    use screen_mod, only: DECscreenITEM, free_decscreen,screen_init, screen_free
-   use IntegralInterfaceMOD 
+   use IntegralInterfaceMOD
    use II_XC_interfaceModule
    use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
    use gridgenerationmodule
@@ -52,17 +52,17 @@ MODULE dal_interface
 #endif
 
 !WARNING "USE MODULE" STATEMENTS must be here NOT in the subroutines
-!Therefor I moved these use statements. TK 
+!Therefor I moved these use statements. TK
 #ifdef HAS_PCMSOLVER
    use pcm_config
-   use pcm_linrsp, only: pcm_OITasc_mep 
+   use pcm_linrsp, only: pcm_OITasc_mep
    use pcm_scf, only: pcm_scf_driver
 #endif
 
 INTERFACE di_GET_GbDs
 	MODULE PROCEDURE di_GET_GbDsSingle, di_GET_GbDsArray
 END INTERFACE
-	
+
 INTERFACE di_GET_GbDs_and_XC_linrsp
 	MODULE PROCEDURE di_GET_GbDs_and_XC_linrsp_Single, di_GET_GbDs_and_XC_linrsp_Array
 END INTERFACE
@@ -92,7 +92,7 @@ END INTERFACE
         & fockenergy_F,&
         & di_GET_xc_quadrsp,&
         & TestAbsVal
-   
+
    PRIVATE
 
    ! local pointer to H1 matrix allocated in linscf() subroutine. This allows
@@ -101,18 +101,18 @@ END INTERFACE
    type(MATRIX), pointer, save  :: lH1
 CONTAINS
 
-  !> \brief Test absolute overlap and Differential overlap integral (DOI) 
+  !> \brief Test absolute overlap and Differential overlap integral (DOI)
   !> \author Thomas Kjaergaard
   !> \date 2016
   subroutine TestAbsVal(LUPRI,LUERR,ls,nbast,CMO,S,D)
-    implicit none 
+    implicit none
     integer,intent(in) :: LUPRI,LUERR,nbast
     type(matrix) :: CMO,S,D
     TYPE(lsitem) :: ls
     !
     type(matrix) :: tempm2
     logical :: DOI
-    
+
     call mat_init(tempm2,nbast,nbast)
 
     DOI = .FALSE. !Differential Overlap Integral
@@ -131,7 +131,7 @@ CONTAINS
     !================================================
     !  Differential Overlap Integral
     !================================================
-    DOI = .TRUE. 
+    DOI = .TRUE.
     call II_get_AbsoluteValue_overlapSame(LUPRI,LUERR,ls%SETTING,nbast,nbast,CMO%elms,tempm2%elms,DOI)
     WRITE(lupri,'(A,F16.8)')'Trace of DOI:',mat_tr(tempm2)
     WRITE(lupri,'(A,F16.8)')'Trace of DOI with D:',mat_trAB(D,tempm2)
@@ -141,7 +141,7 @@ CONTAINS
     WRITE(lupri,'(A,F16.8)')'Trace of DOI(test2) with D:',mat_trAB(D,tempm2)
     WRITE(lupri,'(A,F16.8)')'Trace of DOI(test2) with S:',mat_trAB(S,tempm2)
 
-    call mat_free(tempm2)    
+    call mat_free(tempm2)
   end subroutine TestAbsVal
 
   subroutine di_debug_general(lupri,luerr,ls,nbast,S,D,debugProp)
@@ -159,7 +159,7 @@ CONTAINS
          !Test geometric derivative overlap integrals
          call di_debug_magderiv_4center_eri(lupri, luerr,ls,nbast,D)
       endif
-      IF (debugProp) THEN 
+      IF (debugProp) THEN
          call di_debug_PropertyIntegrals(lupri,luerr,ls%setting,nbast,S,D)
       ENDIF
       if (ls%input%dalton%DEBUGGEN1INT) then
@@ -196,7 +196,7 @@ CONTAINS
       TYPE(lsitem),target :: ls
       integer,intent(in)    :: lupri,luerr,nbast
       type(matrix)          :: S,D
-      
+
       if (ls%input%dalton%DEBUGEP) then
          !Test electrostatic potential
          call di_ep_test(ls%setting, D, lupri, luerr)
@@ -224,7 +224,7 @@ CONTAINS
       if (ls%input%dalton%DEBUGMAGDERIVOVERLAP) then
          !Test magnetic derivative overlap integrals
          call di_magderivOverlap_test(ls, D, lupri, luerr)
-      endif      
+      endif
       if (ls%input%dalton%DEBUGscreen) then
          !Test screening integrals
          call di_screen_test(ls%setting, nbast, lupri, luerr)
@@ -256,13 +256,13 @@ CONTAINS
       call gen1int_host_get_overlap(setting, genS, lupri)
       call VerifyMatrices(MAT1=S,MAT2=genS(1),STRING='genS',THR=THRESH,lu=lupri)
       call mat_free(genS(1))
-      WRITE(lupri,'(A)') ' genS Test Complet Successful' 
+      WRITE(lupri,'(A)') ' genS Test Complet Successful'
       nAtoms = setting%molecule(1)%p%nAtoms
       call mem_alloc(Sx,3*nAtoms)
       do I=1,3*nAtoms
          call mat_init(Sx(I),nbast,nbast)
       enddo
-      call II_get_geoderivOverlap(Sx,natoms,setting,lupri,luerr)      
+      call II_get_geoderivOverlap(Sx,natoms,setting,lupri,luerr)
 
       call mem_alloc(genSx,3*nAtoms)
       do I=1,3*nAtoms
@@ -276,7 +276,7 @@ CONTAINS
       enddo
       call mem_dealloc(Sx)
       call mem_dealloc(genSx)
-      WRITE(lupri,'(A)') ' genSx Test Complet Successful' 
+      WRITE(lupri,'(A)') ' genSx Test Complet Successful'
 
       call mem_alloc(gengradSx,3*nAtoms,1)
       gengradSx = 0.0E0_realk
@@ -298,7 +298,7 @@ CONTAINS
       enddo
       call mem_dealloc(gengradSx)
       call mem_dealloc(reOrtho)
-      WRITE(lupri,'(A)') ' expvalgenSx Test Complet Successful' 
+      WRITE(lupri,'(A)') ' expvalgenSx Test Complet Successful'
 
       call mat_init(h1,nbast,nbast)
       call II_get_h1(lupri,luerr,setting,H1)
@@ -307,15 +307,15 @@ CONTAINS
       call VerifyMatrices(h1,genh1(1),'genh1',THRESH,lupri)
       call mat_free(h1)
       call mat_free(genh1(1))
-      WRITE(lupri,'(A)') ' genh1 Test Complet Successful' 
-      
+      WRITE(lupri,'(A)') ' genh1 Test Complet Successful'
+
 
       call mem_alloc(genh1x,3*nAtoms)
       do I=1,3*nAtoms
          call mat_init(genh1x(I),nbast,nbast)
       enddo
       call gen1int_host_get_first_geoderiv_h1(setting,genh1x,nAtoms,lupri)
-            
+
       call mem_alloc(h1x,3*nAtoms)
       do I=1,3*nAtoms
          call mat_init(h1x(I),nbast,nbast)
@@ -334,7 +334,7 @@ CONTAINS
       enddo
       call mem_dealloc(h1x)
       call mem_dealloc(Tx)
-      WRITE(lupri,'(A)') ' genh1x Matrix Test Complete Successful' 
+      WRITE(lupri,'(A)') ' genh1x Matrix Test Complete Successful'
 
       call mem_alloc(Grad,3,nAtoms)
       GRAD=0.0E0_realk
@@ -373,7 +373,7 @@ CONTAINS
 
       call mem_dealloc(genh1x)
       call mem_dealloc(TMPGrad)
-      WRITE(lupri,'(A)') ' genh1x Test Complet Successful' 
+      WRITE(lupri,'(A)') ' genh1x Test Complet Successful'
       !we use grad to test some more
       call mem_alloc(gengradSx,3*nAtoms,1)
       gengradSx = 0.0E0_realk
@@ -396,7 +396,7 @@ CONTAINS
          ENDIF
       enddo
       call mem_dealloc(gengradSx)
-      WRITE(lupri,'(A)') ' expvalgenhx Test Complet Successful' 
+      WRITE(lupri,'(A)') ' expvalgenhx Test Complet Successful'
       call mem_dealloc(Grad)
 
 
@@ -418,7 +418,7 @@ CONTAINS
             CALL LSQUIT('ERROR IN second_geoderiv_overlap',lupri)
          endif
       enddo
-      WRITE(lupri,'(A)') ' second_geoderiv_overlap Completed Successful' 
+      WRITE(lupri,'(A)') ' second_geoderiv_overlap Completed Successful'
       do I=1,9*nAtoms*nAtoms
          call mat_free(genSx(I))
       enddo
@@ -429,7 +429,7 @@ CONTAINS
 #endif
 
   subroutine di_debug_PropertyIntegrals(lupri,luerr,setting,nbast,S,Dmat)
-      implicit none      
+      implicit none
       type(lssetting)                :: setting
       integer                        :: lupri,luerr,nbast
       type(matrix),intent(in)        :: S,Dmat
@@ -448,7 +448,7 @@ CONTAINS
       DATA ROTXYZ /'XX','XY','XZ','YY','YZ','ZZ'/
 
       call mat_init(tempm1,S%nrow,S%ncol)
-      call mat_init(NONsym,S%nrow,S%ncol)      
+      call mat_init(NONsym,S%nrow,S%ncol)
 
       call mat_trans(Dmat,NONsym)
 
@@ -491,7 +491,7 @@ CONTAINS
          endif
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of ANGMOM',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.14)')'Maximum Element of ANGMOM',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -521,7 +521,7 @@ CONTAINS
          endif
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of ANGLON',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of ANGLON',CHRXYZ(X),'=',maxelm
       ENDDO
 
@@ -537,7 +537,7 @@ CONTAINS
 
       !CALC 1ELPOT
       call II_get_prop(LUPRI,LUERR,SETTING,matarray(1:1),1,'1ELPOT ')
-      ISYM = mat_get_isym(matarray(1)) 
+      ISYM = mat_get_isym(matarray(1))
       WRITE(lupri,'(A,I2)')'SYMMETRY OF PROP 1ELPOT = ',ISYM
       IF(ReadOldProp)THEN
          !read and verify
@@ -559,32 +559,32 @@ CONTAINS
       !CALC LONMOM1
       call II_get_prop(LUPRI,LUERR,SETTING,matarray,3,'LONMOM1')
       DO X=1,3
-         ISYM = mat_get_isym(matarray(X)) 
+         ISYM = mat_get_isym(matarray(X))
          WRITE(lupri,'(A,A1,A,I2)')'SYMMETRY OF PROP LONMOM1',CHRXYZ(X),' = ',ISYM
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of LONMOM1',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of LONMOM1',CHRXYZ(X),'=',maxelm
-      ENDDO      
-      
+      ENDDO
+
       !CALC LONMOM2
       call II_get_prop(LUPRI,LUERR,SETTING,matarray,3,'LONMOM2')
       DO X=1,3
-         ISYM = mat_get_isym(matarray(X)) 
+         ISYM = mat_get_isym(matarray(X))
          WRITE(lupri,'(A,A1,A,I2)')'SYMMETRY OF PROP LONMOM2',CHRXYZ(X),' = ',ISYM
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of LONMOM2',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of LONMOM2',CHRXYZ(X),'=',maxelm
       ENDDO
       !CALC LONMOM
       call II_get_prop(LUPRI,LUERR,SETTING,matarray,3,'LONMOM ')
       DO X=1,3
-         ISYM = mat_get_isym(matarray(X)) 
+         ISYM = mat_get_isym(matarray(X))
          WRITE(lupri,'(A,A1,A,I2)')'SYMMETRY OF PROP LONMOM',CHRXYZ(X),' = ',ISYM
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of LONMOM',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of LONMOM',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -600,11 +600,11 @@ CONTAINS
       !CALC MAGMOM
       call II_get_prop(LUPRI,LUERR,SETTING,matarray,3,'MAGMOM ')
       DO X=1,3
-         ISYM = mat_get_isym(matarray(X)) 
+         ISYM = mat_get_isym(matarray(X))
          WRITE(lupri,'(A,A1,A,I2)')'SYMMETRY OF PROP MAGMOM',CHRXYZ(X),' = ',ISYM
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of MAGMOM',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of MAGMOM',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -634,7 +634,7 @@ CONTAINS
          endif
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of S1MAG',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of S1MAG',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -663,7 +663,7 @@ CONTAINS
          endif
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of S1MAGR',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of S1MAGR',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -698,7 +698,7 @@ CONTAINS
          endif
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of S1MAGL',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of S1MAGL',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -733,25 +733,25 @@ CONTAINS
       deallocate(matarray)
       allocate(matarray(3*NATOMS))
       DO X=1,3*NATOMS
-         call mat_init(matarray(X),nbast,nbast)         
+         call mat_init(matarray(X),nbast,nbast)
       ENDDO
-      !CALC PSO 
+      !CALC PSO
       call II_get_prop(LUPRI,LUERR,SETTING,matarray,3*NATOMS,'PSO    ')
       DO X=1,3*NATOMS
          Label = 'PSO '//Char(X/100+48)//Char(mod(X,100)/10+48)&
-              &//Char(mod(mod(X,100),10)+48)//' '         
+              &//Char(mod(mod(X,100),10)+48)//' '
          ISYM = mat_get_isym(matarray(X))
          WRITE(lupri,'(A,A8,A,I2)')'SYMMETRY OF PROP ',Label,' = ',ISYM
          WRITE(lupri,'(A,A8,A1,F18.9)')'Norm of ',Label,'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A8,A1,F18.8)')'Maximum Element of ',Label,'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
          !read PSO and verify
          DO X=1,3*NATOMS
             Label = 'PSO '//Char(X/100+48)//Char(mod(X,100)/10+48)&
-                 &//Char(mod(mod(X,100),10)+48)//' '         
+                 &//Char(mod(mod(X,100),10)+48)//' '
             call mat_read_from_disk(propfile,OLDINT(X),OnMaster)
             call mat_add(1E0_realk,matarray(X),-1E0_realk,OLDINT(X),tempm1)
             WRITE(lupri,'(A,A8,A1,I2)')'PROPTEST3 ',Label,'=',mat_get_isym(tempm1)
@@ -787,7 +787,7 @@ CONTAINS
       deallocate(matarray)
       allocate(matarray(9*NATOMS))
       DO X=1,9*NATOMS
-         call mat_init(matarray(X),nbast,nbast)         
+         call mat_init(matarray(X),nbast,nbast)
       ENDDO
 
       !CALC NSTLON
@@ -799,7 +799,7 @@ CONTAINS
             WRITE(lupri,'(A,A8,A,I2)')'SYMMETRY OF PROP ',Label,' = ',ISYM
             WRITE(lupri,'(A,A8,A1,F18.9)')'Norm of ',Label,'=',&
                  &sqrt(mat_sqnorm2(matarray(B+(X-1)*3))/nbast)
-            call mat_abs_max_elm(matarray(B+(X-1)*3), maxelm) 
+            call mat_abs_max_elm(matarray(B+(X-1)*3), maxelm)
             WRITE(lupri,'(A,A8,A1,F18.8)')'Maximum Element of ',Label,'=',maxelm
          ENDDO
       ENDDO
@@ -838,7 +838,7 @@ CONTAINS
             WRITE(lupri,'(A,A8,A,I2)')'SYMMETRY OF PROP ',Label,' = ',ISYM
             WRITE(lupri,'(A,A8,A1,F18.9)')'Norm of ',Label,'=',&
                  &sqrt(mat_sqnorm2(matarray(B+(X-1)*3))/nbast)
-            call mat_abs_max_elm(matarray(B+(X-1)*3), maxelm) 
+            call mat_abs_max_elm(matarray(B+(X-1)*3), maxelm)
             WRITE(lupri,'(A,A8,A1,F18.8)')'Maximum Element of ',Label,'=',maxelm
          ENDDO
       ENDDO
@@ -876,7 +876,7 @@ CONTAINS
             WRITE(lupri,'(A,A8,A,I2)')'SYMMETRY OF PROP ',Label,' = ',ISYM
             WRITE(lupri,'(A,A8,A1,F18.9)')'Norm of ',Label,'=',&
                  &sqrt(mat_sqnorm2(matarray(B+(X-1)*3))/nbast)
-            call mat_abs_max_elm(matarray(B+(X-1)*3), maxelm) 
+            call mat_abs_max_elm(matarray(B+(X-1)*3), maxelm)
             WRITE(lupri,'(A,A8,A1,F18.8)')'Maximum Element of ',Label,'=',maxelm
          ENDDO
       ENDDO
@@ -923,7 +923,7 @@ CONTAINS
          endif
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of DIPVEL',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of DIPVEL',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -943,7 +943,7 @@ CONTAINS
          WRITE(lupri,'(A,A8,A,I2)')'SYMMETRY OF PROP ',Label,' = ',ISYM
          WRITE(lupri,'(A,A8,A1,F18.9)')'Norm of ',Label,'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A8,A1,F18.8)')'Maximum Element of ',Label,'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -964,7 +964,7 @@ CONTAINS
          WRITE(lupri,'(A,A8,A,I2)')'SYMMETRY OF PROP ',Label,' = ',ISYM
          WRITE(lupri,'(A,A8,A1,F18.9)')'Norm of ',Label,'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A8,A1,F18.8)')'Maximum Element of ',Label,'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -998,7 +998,7 @@ CONTAINS
          endif
          WRITE(lupri,'(A,A1,A1,F18.9)')'Norm of DIPLEN',CHRXYZ(X),'=',&
               &sqrt(mat_sqnorm2(matarray(X))/nbast)
-         call mat_abs_max_elm(matarray(X), maxelm) 
+         call mat_abs_max_elm(matarray(X), maxelm)
          WRITE(lupri,'(A,A1,A1,F18.8)')'Maximum Element of DIPLEN',CHRXYZ(X),'=',maxelm
       ENDDO
       IF(ReadOldProp)THEN
@@ -1027,7 +1027,7 @@ CONTAINS
          deallocate(OLDINT)
          call lsclose(propfile,'KEEP')
       ENDIF
-      
+
       call mat_free(tempm1)
       call mat_free(NONsym)
     end subroutine di_debug_PropertyIntegrals
@@ -1050,7 +1050,7 @@ CONTAINS
       call mat_init(Fx(1),nbast,nbast)
       call mat_init(Fx(2),nbast,nbast)
       call mat_init(Fx(3),nbast,nbast)
-      call II_get_magderiv_4center_eri(LUPRI,LUERR,ls%setting,nbast,D,Fx) 
+      call II_get_magderiv_4center_eri(LUPRI,LUERR,ls%setting,nbast,D,Fx)
       write(lupri,'(A,F16.8)') 'QQQ FxFx magderiv',D4*mat_trab(Fx(1),Fx(1))
       write(lupri,'(A,F16.8)') 'QQQ FxFy magderiv',D4*mat_trab(Fx(1),Fx(2))
       write(lupri,'(A,F16.8)') 'QQQ FxFz magderiv',D4*mat_trab(Fx(1),Fx(3))
@@ -1068,7 +1068,7 @@ CONTAINS
       call mat_init(Fx2(1),nbast,nbast)
       call mat_init(Fx2(2),nbast,nbast)
       call mat_init(Fx2(3),nbast,nbast)
-      call II_get_magderivF(LUPRI,LUERR,ls%setting,nbast,(/D/),Fx2) 
+      call II_get_magderivF(LUPRI,LUERR,ls%setting,nbast,(/D/),Fx2)
       call mat_init(tempm2,nbast,nbast)
       DO I =1,3
          call mat_add(1E0_realk,Fx2(I),-1E0_realk,Fx(I),tempm2)
@@ -1082,7 +1082,7 @@ CONTAINS
       call mat_init(Kx(1),nbast,nbast)
       call mat_init(Kx(2),nbast,nbast)
       call mat_init(Kx(3),nbast,nbast)
-      call II_get_magderivK(LUPRI,LUERR,ls%setting,nbast,(/D/),Kx) 
+      call II_get_magderivK(LUPRI,LUERR,ls%setting,nbast,(/D/),Kx)
       write(lupri,'(A,F16.8)') 'QQQ KxKx magderiv',D4*mat_trab(Kx(1),Kx(1))
       write(lupri,'(A,F16.8)') 'QQQ KxKy magderiv',D4*mat_trab(Kx(1),Kx(2))
       write(lupri,'(A,F16.8)') 'QQQ kxKz magderiv',D4*mat_trab(Kx(1),Kx(3))
@@ -1092,7 +1092,7 @@ CONTAINS
       call mat_init(Jx(1),nbast,nbast)
       call mat_init(Jx(2),nbast,nbast)
       call mat_init(Jx(3),nbast,nbast)
-      call II_get_magderivJ(LUPRI,LUERR,ls%setting,nbast,(/D/),Jx) 
+      call II_get_magderivJ(LUPRI,LUERR,ls%setting,nbast,(/D/),Jx)
       write(lupri,'(A,F16.8)') 'QQQ JxJx magderiv',D4*mat_trab(Jx(1),Jx(1))
       write(lupri,'(A,F16.8)') 'QQQ JxJy magderiv',D4*mat_trab(Jx(1),Jx(2))
       write(lupri,'(A,F16.8)') 'QQQ JxJz magderiv',D4*mat_trab(Jx(1),Jx(3))
@@ -1119,7 +1119,7 @@ CONTAINS
       call mat_init(Fx(1),nbast,nbast)
       call mat_init(Fx(2),nbast,nbast)
       call mat_init(Fx(3),nbast,nbast)
-      call II_get_magderiv_4center_eri(LUPRI,LUERR,ls%setting,nbast,NONsym,Fx) 
+      call II_get_magderiv_4center_eri(LUPRI,LUERR,ls%setting,nbast,NONsym,Fx)
       write(lupri,'(A,F16.8)') 'QQQ NONsym FxFx magderiv',D4*mat_trab(Fx(1),Fx(1))
       write(lupri,'(A,F16.8)') 'QQQ NONsym FxFy magderiv',D4*mat_trab(Fx(1),Fx(2))
       write(lupri,'(A,F16.8)') 'QQQ NONsym FxFz magderiv',D4*mat_trab(Fx(1),Fx(3))
@@ -1131,7 +1131,7 @@ CONTAINS
 !      call mat_init(Kx(1),nbast,nbast)
 !      call mat_init(Kx(2),nbast,nbast)
 !      call mat_init(Kx(3),nbast,nbast)
-!      call II_get_magderivK_4center_eri(LUPRI,LUERR,ls%setting,nbast,NONsym,Kx) 
+!      call II_get_magderivK_4center_eri(LUPRI,LUERR,ls%setting,nbast,NONsym,Kx)
 !      write(lupri,'(A,F16.8)') 'QQQ1 NONsym KxKx magderiv',D4*mat_trab(Kx(1),Kx(1))
 !      write(lupri,'(A,F16.8)') 'QQQ1 NONsym KxKy magderiv',D4*mat_trab(Kx(1),Kx(2))
 !      write(lupri,'(A,F16.8)') 'QQQ1 NONsym kxKz magderiv',D4*mat_trab(Kx(1),Kx(3))
@@ -1148,7 +1148,7 @@ CONTAINS
 !      call mat_init(Jx(1),nbast,nbast)
 !      call mat_init(Jx(2),nbast,nbast)
 !      call mat_init(Jx(3),nbast,nbast)
-!      call II_get_magderivJ_4center_eri(LUPRI,LUERR,ls%setting,nbast,NONsym,Jx) 
+!      call II_get_magderivJ_4center_eri(LUPRI,LUERR,ls%setting,nbast,NONsym,Jx)
 !      write(lupri,'(A,F16.8)') 'QQQ1 NONsym JxJx magderiv',D4*mat_trab(Jx(1),Jx(1))
 !      write(lupri,'(A,F16.8)') 'QQQ1 NONsym JxJy magderiv',D4*mat_trab(Jx(1),Jx(2))
 !      write(lupri,'(A,F16.8)') 'QQQ1 NONsym JxJz magderiv',D4*mat_trab(Jx(1),Jx(3))
@@ -1171,7 +1171,7 @@ CONTAINS
       call mat_init(Kx(1),nbast,nbast)
       call mat_init(Kx(2),nbast,nbast)
       call mat_init(Kx(3),nbast,nbast)
-      call II_get_magderivK(LUPRI,LUERR,ls%setting,nbast,(/NONsym/),Kx) 
+      call II_get_magderivK(LUPRI,LUERR,ls%setting,nbast,(/NONsym/),Kx)
       write(lupri,'(A,F16.8)') 'QQQ2 NONsym KxKx magderiv',D4*mat_trab(Kx(1),Kx(1))
       write(lupri,'(A,F16.8)') 'QQQ2 NONsym KxKy magderiv',D4*mat_trab(Kx(1),Kx(2))
       write(lupri,'(A,F16.8)') 'QQQ2 NONsym kxKz magderiv',D4*mat_trab(Kx(1),Kx(3))
@@ -1189,7 +1189,7 @@ CONTAINS
 !      call mat_init(Jx(1),nbast,nbast)
 !      call mat_init(Jx(2),nbast,nbast)
 !      call mat_init(Jx(3),nbast,nbast)
-!      call II_get_magderivJ(LUPRI,LUERR,ls%setting,nbast,NONsym,Jx) 
+!      call II_get_magderivJ(LUPRI,LUERR,ls%setting,nbast,NONsym,Jx)
 !      write(lupri,'(A,F16.8)') 'QQQ2 NONsym JxJx magderiv',D4*mat_trab(Jx(1),Jx(1))
 !      write(lupri,'(A,F16.8)') 'QQQ2 NONsym JxJy magderiv',D4*mat_trab(Jx(1),Jx(2))
 !      write(lupri,'(A,F16.8)') 'QQQ2 NONsym JxJz magderiv',D4*mat_trab(Jx(1),Jx(3))
@@ -1220,7 +1220,7 @@ CONTAINS
 !      call mat_init(Fx2(1),nbast,nbast)
 !      call mat_init(Fx2(2),nbast,nbast)
 !      call mat_init(Fx2(3),nbast,nbast)
-!      call II_get_magderivF(LUPRI,LUERR,ls%setting,nbast,NONsym,Fx2) 
+!      call II_get_magderivF(LUPRI,LUERR,ls%setting,nbast,NONsym,Fx2)
 !      write(lupri,'(A,F16.8)') 'QQQ Fx2Fx2 magderiv',D4*mat_trab(Fx2(1),Fx2(1))
 !      write(lupri,'(A,F16.8)') 'QQQ Fx2Fy2 magderiv',D4*mat_trab(Fx2(1),Fx2(2))
 !      write(lupri,'(A,F16.8)') 'QQQ Fx2Fz2 magderiv',D4*mat_trab(Fx2(1),Fx2(3))
@@ -1271,12 +1271,12 @@ CONTAINS
       call LSTIMER('EP1  ',t1,t2,LUPRI)
       output1 = D2*mat_trab(EPint,D)
       write(lupri,*)'output1',output1
-      
+
       call LSTIMER('START',t1,t2,LUPRI)
       call II_get_ep_integrals2(LUPRI,LUERR,SETTING,R,D,output)
       call LSTIMER('EP2  ',t1,t2,LUPRI)
       write(lupri,*)'output(1)',output(1)
-      
+
       call mem_alloc(R2,3,N)
       call mem_alloc(output2,N)
       R2(1,1)=0.1233546d0
@@ -1300,7 +1300,7 @@ CONTAINS
       call mem_dealloc(output2)
       call mem_dealloc(R2)
       call mat_free(EPint)
-      
+
     end subroutine di_ep_test
 
     subroutine di_screen_test(setting,nbast,lupri,luerr)
@@ -1312,9 +1312,9 @@ CONTAINS
       real(realk),pointer   :: integrals2(:,:,:,:)
       integer :: n(7:15),test(7:15),iB,iA,iC,iD,I,J
       real(realk) :: CS(7:15),thresholdSAVE,int,THR
-      real(realk),parameter :: CS7=1E-7_REALK,CS8=1E-8_REALK,CS9=1E-9_REALK  
-      real(realk),parameter :: CS10=1E-10_REALK,CS11=1E-11_REALK,CS12=1E-12_REALK  
-      real(realk),parameter :: CS13=1E-13_REALK,CS14=1E-14_REALK,CS15=1E-15_REALK  
+      real(realk),parameter :: CS7=1E-7_REALK,CS8=1E-8_REALK,CS9=1E-9_REALK
+      real(realk),parameter :: CS10=1E-10_REALK,CS11=1E-11_REALK,CS12=1E-12_REALK
+      real(realk),parameter :: CS13=1E-13_REALK,CS14=1E-14_REALK,CS15=1E-15_REALK
       logical :: CS_screenSAVE, PS_screenSAVE, OE_screenSAVE, PARI_screenSAVE
       logical :: OD_screenSAVE, MBIE_screenSAVE,SAVEReCalcGab, QQR_screenSAVE
       character :: intspec(5)
@@ -1377,7 +1377,7 @@ CONTAINS
 !      SAVEReCalcGab=setting%scheme%ReCalcGab
 !      setting%scheme%ReCalcGab = .TRUE.
       DO I=7,15,3
-         THR=CS(I)         
+         THR=CS(I)
          WRITE(lupri,*)'Testing threshold = ',CS(I)
          setting%scheme%threshold = CS(I)/setting%scheme%J_THR
          WRITE(lupri,*)'Testing setting%scheme%threshold = ',setting%scheme%threshold
@@ -1406,10 +1406,10 @@ CONTAINS
             ENDDO
          ENDDO
          DO J=7,I,3
-            WRITE(lupri,'(A,ES16.4,A,I10)')'The number of integrals greater than ',CS(J),' is ',test(J)            
+            WRITE(lupri,'(A,ES16.4,A,I10)')'The number of integrals greater than ',CS(J),' is ',test(J)
             if(test(J).NE.n(J)) call lsquit('Error in di_screen_test',lupri)
          ENDDO
-      enddo      
+      enddo
       WRITE(lupri,*)'Testing PS screening'
       setting%scheme%CS_screen = .FALSE.
       setting%scheme%PS_screen = .TRUE.
@@ -1420,7 +1420,7 @@ CONTAINS
       setting%scheme%QQR_screen = .FALSE.
 !      setting%scheme%ReCalcGab = .TRUE.
       DO I=7,15,3
-         THR=CS(I)         
+         THR=CS(I)
          WRITE(lupri,*)'Testing threshold = ',CS(I)
          setting%scheme%threshold = CS(I)/setting%scheme%J_THR
          WRITE(lupri,*)'Testing setting%scheme%threshold = ',setting%scheme%threshold
@@ -1448,10 +1448,10 @@ CONTAINS
             ENDDO
          ENDDO
          DO J=7,I,3
-            WRITE(lupri,'(A,ES16.4,A,I10)')'The number of integrals greater than ',CS(J),' is ',test(J)            
+            WRITE(lupri,'(A,ES16.4,A,I10)')'The number of integrals greater than ',CS(J),' is ',test(J)
             if(test(J).NE.n(J)) call lsquit('Error in di_screen_test',lupri)
          ENDDO
-      enddo      
+      enddo
       WRITE(lupri,*)'Testing ALL screening'
       setting%scheme%CS_screen = .TRUE.
       setting%scheme%PS_screen = .TRUE.
@@ -1462,7 +1462,7 @@ CONTAINS
       setting%scheme%QQR_screen = .FALSE.
 !      setting%scheme%ReCalcGab = .TRUE.
       DO I=7,15,3
-         THR=CS(I)         
+         THR=CS(I)
          WRITE(lupri,*)'Testing threshold = ',CS(I)
          setting%scheme%threshold = CS(I)/setting%scheme%J_THR
          WRITE(lupri,*)'Testing setting%scheme%threshold = ',setting%scheme%threshold
@@ -1489,15 +1489,15 @@ CONTAINS
             ENDDO
          ENDDO
          DO J=7,I,3
-            WRITE(lupri,'(A,ES16.4,A,I10)')'The number of integrals greater than ',CS(J),' is ',test(J)            
+            WRITE(lupri,'(A,ES16.4,A,I10)')'The number of integrals greater than ',CS(J),' is ',test(J)
             if(test(J).NE.n(J)) call lsquit('Error in di_screen_test',lupri)
          ENDDO
-      enddo      
-      setting%scheme%CS_screen = CS_screenSAVE 
+      enddo
+      setting%scheme%CS_screen = CS_screenSAVE
       setting%scheme%PS_screen = PS_screenSAVE
       setting%scheme%OE_screen = OE_screenSAVE
-      setting%scheme%PARI_screen = PARI_screenSAVE 
-      setting%scheme%OD_screen = OD_screenSAVE  
+      setting%scheme%PARI_screen = PARI_screenSAVE
+      setting%scheme%OD_screen = OD_screenSAVE
       setting%scheme%MBIE_screen = MBIE_screenSAVE
       setting%scheme%QQR_screen = QQR_screenSAVE
       setting%scheme%threshold = thresholdSAVE
@@ -1648,7 +1648,7 @@ CONTAINS
       ENDDO
       call mem_dealloc(grad)
       call mem_dealloc(hx)
-      
+
     end subroutine di_geoderivKinetic_test
 
     subroutine di_geoderivNucel_test(ls,D,lupri,luerr)
@@ -1834,7 +1834,7 @@ CONTAINS
       do I=1,3
 !         WRITE(lupri,*)'Sx(I) I=',I
 !         call mat_print(Sx(I),1,nbast,1,nbast,lupri)
-         CALL mat_free(Sx(I))         
+         CALL mat_free(Sx(I))
       ENDDO
       deallocate(Sx)
       WRITE(lupri,*)'di_magderivOverlap_test Successful'
@@ -1888,7 +1888,7 @@ CONTAINS
          do idmat=1,ndmat
             call mat_zero(F(idmat))
          enddo
-         call II_get_coulomb_mat(LUPRI,LUERR,ls%SETTING,D,F,ndmat)  
+         call II_get_coulomb_mat(LUPRI,LUERR,ls%SETTING,D,F,ndmat)
          do idmat=1,ndmat
             WRITE(lupri,*)'The Coulomb energy contribution ',fac*0.5E0_realk*mat_dotproduct(D(idmat),F(idmat))
          enddo
@@ -1912,7 +1912,7 @@ CONTAINS
 
             call II_get_admm_exchange_mat(LUPRI,LUERR,ls%SETTING,ls%optlevel,D(idmat),K(idmat),dXC(idmat),1,EdXC(idmat),dsym,&
                  & EcontADMM,ls%input%dalton%ADMMBASISFILE)
-            
+
             IF(PRINT_EK3)THEN
                EK2 = mat_dotproduct(K(idmat),D(idmat))*fac/2E0_realk
                write(*,*)     "E(K3)= ",EK3
@@ -1922,27 +1922,27 @@ CONTAINS
                write(*,*)     "E(K3)-E(k2)= ",EK3-EK2
                write(lupri,*) "E(K3)-E(k2)= ",EK3-EK2
                IF(ls%input%dalton%ADMMBASISFILE)THEN
-                  LUADMM = -1                  
+                  LUADMM = -1
                   write(lupri,*) "ADMMmin: K(D) energy = ",EcontADMM(1)
                   write(lupri,*) "ADMMmin: X(D) energy = ",EcontADMM(2)
                   write(lupri,*) "ADMMmin: k(d) energy = ",EcontADMM(3)
                   write(lupri,*) "ADMMmin: x(d) energy = ",EcontADMM(4)
                   EcontADMM(5) = EcontADMM(1) - EcontADMM(3) - EcontADMM(2) + EcontADMM(4)
                   write(lupri,*) "===================================================================="
-                  write(lupri,*) "ADMMmin: K(D) - k(d) - X(D) + x(d) = ",EcontADMM(5)                  
+                  write(lupri,*) "ADMMmin: K(D) - k(d) - X(D) + x(d) = ",EcontADMM(5)
                   write(lupri,*) "===================================================================="
 !                  write(lupri,*) "ADMMminDATA"
 !                  CALL LSOPEN(LUADMM,'ADMMmin.dat','UNKNOWN','FORMATTED')
-!                  WRITE(LUADMM,'(5F20.13)') EcontADMM(5), EcontADMM(1), EcontADMM(2), EcontADMM(3), EcontADMM(4)                  
-!                  WRITE(LUPRI,'(5F20.13)') EcontADMM(5), EcontADMM(1), EcontADMM(2), EcontADMM(3), EcontADMM(4)                  
+!                  WRITE(LUADMM,'(5F20.13)') EcontADMM(5), EcontADMM(1), EcontADMM(2), EcontADMM(3), EcontADMM(4)
+!                  WRITE(LUPRI,'(5F20.13)') EcontADMM(5), EcontADMM(1), EcontADMM(2), EcontADMM(3), EcontADMM(4)
 !                  CALL LSCLOSE(LUADMM,'KEEP')
                ENDIF
             ENDIF
-            
+
             IF(ls%input%dalton%ADMMBASISFILE)THEN
                call mat_free(Ksave)
             ENDIF
-            Etmp = fockenergy_f(F(idmat),D(idmat),H1,ls%input%dalton%unres,ls%input%potnuc,lupri)+EdXC(idmat) ! DEBUG ADMM           
+            Etmp = fockenergy_f(F(idmat),D(idmat),H1,ls%input%dalton%unres,ls%input%potnuc,lupri)+EdXC(idmat) ! DEBUG ADMM
             call mat_daxpy(1.E0_realk,K(idmat),F(idmat))
             call mat_init(Ksave,nbast,nbast)
             call mat_zero(Ksave)
@@ -1955,14 +1955,14 @@ CONTAINS
             write(lupri,*) "ADMM EdXC: ",EdXC(idmat)
             write(lupri,*) "ADMM exchange energy contribution: ",EADMM
             call mat_daxpy(1.E0_realk,dXC(idmat),F(idmat))
-                     
+
             call mat_free(K(idmat))
             call mat_free(dXC(idmat))
          enddo
-         
+
 
 ! *********************************************************************************
-! *                              Regular case          
+! *                              Regular case
 ! *********************************************************************************
       ELSE
          call II_get_Fock_mat(lupri,luerr,ls%setting,D,Dsym,F,ndmat,ls%setting%scheme%incremental)
@@ -1979,7 +1979,6 @@ CONTAINS
       ENDIF
 #ifdef HAS_PCMSOLVER
       if (pcm_cfg%do_pcm) then
-         write(lupri, *) ' * Start calculation of PCM contributions to Fock matrix'
          call lstimer('START ', ts_pcm, te_pcm, lupri)
          ! ndmat is 1
          ! Add PCM contributions to energy and Fock matrix
@@ -1994,10 +1993,9 @@ CONTAINS
             call mat_free(fockPCM(idmat))
          enddo
          call lstimer('PCM_Fock_matrix', ts_pcm, te_pcm, lupri)
-         write(lupri, *) ' * Polarization energy: ', Epol
-         write(lupri, *) ' * Done calculation of PCM contributions to Fock matrix'
+         !write(lupri, *) ' * Polarization energy: ', Epol
       end if
-#endif      
+#endif
       !** F = h + G
       do idmat=1,ndmat
          call mat_daxpy(1E0_realk,H1,F(idmat))
@@ -2012,7 +2010,7 @@ CONTAINS
      real(realk) :: hD, FD, fac,pot_nuc
      integer :: ndim,lupri
      logical :: unres
-     
+
      ndim=F%nrow
      fac=2E0_realk
      if(unres) fac=1E0_realk
@@ -2038,7 +2036,7 @@ CONTAINS
       logical :: Dsym
       real(realk) :: hD,TwoElectronEcont(ndmat),Edfty(ndmat)
       real(realk) :: fac
-      
+
       Dsym = .TRUE. !symmetric Density matrix
       fac=2E0_realk
       if(ls%input%dalton%unres) fac=1E0_realk
@@ -2068,15 +2066,15 @@ CONTAINS
         ! vector in RSP
         ! G([b,D]s) = 2-e part of Fock Matrix with a modified
         !             density [b,D]s (here called Dens)
-        ! Thomas, sep 2010 
+        ! Thomas, sep 2010
         !*********************************************************
         implicit none
         integer, intent(in) :: lupri,luerr
         type(Matrix), intent(in) :: Dens
-        type(Matrix), intent(inout) :: GbDs  
+        type(Matrix), intent(inout) :: GbDs
         type(lssetting),optional :: setting !intent(inout)
-        integer :: ndmat 
-!       
+        integer :: ndmat
+!
         logical :: Dsym
         integer :: isym
 
@@ -2099,7 +2097,7 @@ CONTAINS
         ENDIF
       end subroutine di_GET_GbDsSingle
 
-    !> \brief Determine the G matrix for the 2-e contribution to 
+    !> \brief Determine the G matrix for the 2-e contribution to
     !>        sigma vector in RSP,
     !>        and includes the XC contrib. to linear response
     !> \author Patrick Merlot
@@ -2129,39 +2127,38 @@ CONTAINS
 #endif
         !
         INTEGER                       :: iBmat
-        LOGICAL                       :: ADMMexchange 
+        LOGICAL                       :: ADMMexchange
         ! -- ADMM modifications
         !     replace GdBs = J(B) + K(B)
         !    by      GdBs = J(B) + K(b) + X(B) - X(b) if ADMM
         IF(present(setting))THEN
             ADMMexchange = setting%scheme%ADMM_EXCHANGE
         ELSE
-            ADMMexchange = lsint_fock_data%ls%setting%scheme%ADMM_EXCHANGE 
+            ADMMexchange = lsint_fock_data%ls%setting%scheme%ADMM_EXCHANGE
         ENDIF
 
-        IF (ADMMexchange) THEN 
+        IF (ADMMexchange) THEN
             ! GdBs = J(B) + K(b) + X(B) - X(b)
             call di_GET_GbDsArray_ADMM(lupri,luerr,Bmat,GbDs,nBmat,Dmat,setting)
-        ELSE 
+        ELSE
             ! GdBs = J(B) + K(B)
             call di_GET_GbDsArray(lupri,luerr,Bmat,GbDs,nBmat,setting)
         ENDIF
-        
-        IF (do_dft) THEN  
-            ! Add extra XC contributions to G 
+
+        IF (do_dft) THEN
+            ! Add extra XC contributions to G
             IF(present(setting))THEN
                 call II_get_xc_linrsp(lupri,luerr,&
-                      & setting,nbast,Bmat,Dmat,Gxc,nBmat) 
+                      & setting,nbast,Bmat,Dmat,Gxc,nBmat)
             ELSE
                 call II_get_xc_linrsp(lupri,luerr,&
-                      & lsint_fock_data%ls%setting,nbast,Bmat,Dmat,Gxc,nBmat) 
+                      & lsint_fock_data%ls%setting,nbast,Bmat,Dmat,Gxc,nBmat)
             ENDIF
             DO iBmat=1,nBmat
-                call mat_daxpy(1E0_realk,Gxc(iBmat),GbDs(iBmat)) 
+                call mat_daxpy(1E0_realk,Gxc(iBmat),GbDs(iBmat))
             ENDDO
         ENDIF
 #ifdef HAS_PCMSOLVER
-        write(lupri, *) ' * Start calculation of PCM contributions to Linear Response'
         call lstimer('START ', ts_pcm, te_pcm, lupri)
         if (pcm_cfg%do_pcm) then
            ! Add extra PCM contribution to G
@@ -2174,11 +2171,10 @@ CONTAINS
            end do
         end if
         call lstimer('PCM_linear_transformation', ts_pcm, te_pcm, lupri)
-        write(lupri, *) ' * Done calculation of PCM contributions to Linear Response'
-#endif      
+#endif
     END SUBROUTINE di_GET_GbDs_and_XC_linrsp_Array
-    
-    
+
+
     SUBROUTINE di_GET_GbDs_and_XC_linrsp_Single(GbDs,Gxc,lupri,luerr,&
                                     & Bmat,nbast,Dmat,do_dft, setting)
         IMPLICIT NONE
@@ -2196,7 +2192,7 @@ CONTAINS
         call mat_assign(GbDSArray(1),GbDs)
         call mat_init(BmatArray(1),nbast,nbast)
         call mat_assign(BmatArray(1),Bmat)
-        IF (do_dft) THEN 
+        IF (do_dft) THEN
             call mat_init(GxcArray(1),nbast,nbast)
             call mat_assign(GxcArray(1),Gxc)
         ENDIF
@@ -2206,17 +2202,17 @@ CONTAINS
                 &luerr,BmatArray,1,nbast,Dmat,do_dft,setting)
         else
            call di_GET_GbDs_and_XC_linrsp_Array(GbDsArray,GxcArray,lupri,&
-                &luerr,BmatArray,1,nbast,Dmat,do_dft)           
+                &luerr,BmatArray,1,nbast,Dmat,do_dft)
         end if
         call mat_assign(GbDs,GbDSArray(1))
         call mat_free(GbDSArray(1))
         call mat_free(BmatArray(1))
-        IF (do_dft) THEN 
+        IF (do_dft) THEN
             call mat_assign(Gxc,GxcArray(1))
             call mat_free(GxcArray(1))
         ENDIF
     END SUBROUTINE di_GET_GbDs_and_XC_linrsp_Single
-    
+
     subroutine di_GET_GbDsArray(lupri,luerr,Dens,GbDs,nDmat,setting)
       !*********************************************************
       ! Determine the G matrix for the 2-e contribution to sigma
@@ -2234,7 +2230,7 @@ CONTAINS
       !
       integer :: idmat
       logical :: Dsym
-      
+
       Dsym = .FALSE. !matrices can be non symmetric
       IF(present(setting))THEN
          call II_get_Fock_mat(lupri,luerr,&
@@ -2245,7 +2241,7 @@ CONTAINS
       ENDIF
       !write (lupri,*) "FOCK mat in noADMM di_GET_GbDsArray()"
       !call mat_print(GbDs(1),1,GbDs(1)%nrow,1,GbDs(1)%ncol,lupri)
-      
+
     end subroutine di_GET_GbDsArray
 
 
@@ -2278,7 +2274,7 @@ CONTAINS
                                                     & GbDs,nBmat,Dmat,setting)
             implicit none
             integer, intent(in)            :: lupri,luerr,nBmat
-            type(Matrix), intent(in)       :: Bmat(nBmat) !level 3 matrix input 
+            type(Matrix), intent(in)       :: Bmat(nBmat) !level 3 matrix input
             type(Matrix), intent(inout)    :: GbDs(nBmat)
             type(Matrix), intent(in)       :: Dmat
             type(lssetting), intent(inout) :: setting
@@ -2309,8 +2305,8 @@ CONTAINS
             ENDIF
 
             !---Other settings
-            !The separate evaluation (meant for debug purposes) of the full basis GGA correction term 
-            !can be specified on input - default OFF for DFT. However, for HF this GGA correction 
+            !The separate evaluation (meant for debug purposes) of the full basis GGA correction term
+            !can be specified on input - default OFF for DFT. However, for HF this GGA correction
             !term must be calculated here (as it can not be included in the regular XC evaluation)
             separateX = setting%scheme%admm_separateX.OR.(.NOT.setting%do_dft)
             IF(separateX)THEN
@@ -2346,16 +2342,16 @@ CONTAINS
             ELSE ! no GC transformation
                 DO i=1,nBmat
                     call mat_assign(Bmat_AO(i),Bmat(i))
-                ENDDO            
+                ENDDO
 
                     call mat_assign(Dmat_AO,Dmat)
             ENDIF
-            
+
             ! J(B)
             DO i=1,nBmat
                 call mat_zero(GbDs(i))
             ENDDO
-            call II_get_coulomb_mat(LUPRI,LUERR,setting,Bmat_AO,GbDs,nBmat)   
+            call II_get_coulomb_mat(LUPRI,LUERR,setting,Bmat_AO,GbDs,nBmat)
             !write (lupri,*) "Coulomb mat in di_GET_GbDsArray_ADMM_setting()"
             !call mat_print(GbDs(1),1,GbDs(1)%nrow,1,GbDs(1)%ncol,lupri)
 
@@ -2371,22 +2367,22 @@ CONTAINS
             ENDDO
 
             ! ADMM approx. to exchange mat
-            ! ---------------------------------------------------------------           
-        
+            ! ---------------------------------------------------------------
+
 
             ! Number of basis functions in the auxiliary ADMM basis set
             nbast2=getNbasis(AOadmm,Contractedinttype,setting%MOLECULE(1)%p,6)
 
-            !ADMM/Level 2 basis is GC basis 
+            !ADMM/Level 2 basis is GC basis
             GC3 = setting%IntegralTransformGC
             setting%IntegralTransformGC = .FALSE.
-            
+
             !Store original AO-index
             AORold  = AORdefault
-            
+
             !!****Calculation of Level 2 exchange gradient from
             !!     level 2 Density matrix starts here
-            !ADMM (level 2) AO settings 
+            !ADMM (level 2) AO settings
 
             constrain_factor = setting%scheme%ADMM_CONSTRAIN_FACTOR
 
@@ -2424,7 +2420,7 @@ CONTAINS
                   fac = 1E0_realk
                 ENDIF
                 call mat_daxpy(fac,TMPF3,K(ibmat))
-                                
+
                 ! X3(B)- X2(b): XC-correction
                 !****Calculation of Level 2 XC gradient
                 !     from level 2 Density matrix starts here
@@ -2432,18 +2428,18 @@ CONTAINS
                 call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_ADMML2),hfweight,lupri)
                 !choose the ADMM Level 2 grid
                 setting%scheme%dft%igrid = Grid_ADMML2
-                     
+
                 !!Only test electrons if the D2 density
                 ! matrix is McWeeny purified
                 testNelectrons = setting%scheme%dft%testNelectrons
                 !setting%scheme%dft%testNelectrons = setting%scheme%ADMM1
-                setting%scheme%dft%testNelectrons = .FALSE. 
-                
+                setting%scheme%dft%testNelectrons = .FALSE.
+
                 !Level 2 XC matrix
                 call mat_init(Gx2(ibmat),nbast2,nbast2)
                 call mat_zero(Gx2(ibmat))
                 call II_get_xc_linrsp(lupri,luerr,&
-                      & setting,nbast2,B2_AO(ibmat),D2_AO,Gx2(ibmat),1) 
+                      & setting,nbast2,B2_AO(ibmat),D2_AO,Gx2(ibmat),1)
                 !Transform level 2 XC matrix to level 3
                 call transformed_F2_to_F3(TMPF3,Gx2(ibmat),setting,&
                                         & lupri,luerr,&
@@ -2467,11 +2463,11 @@ CONTAINS
                   call mat_init(Gx3(ibmat),nbast,nbast)
                   call mat_zero(Gx3(ibmat))
                   call II_get_xc_linrsp(lupri,luerr,&
-                        & setting,nbast,Bmat_AO(ibmat),Dmat_AO,Gx3(ibmat),1) 
+                        & setting,nbast,Bmat_AO(ibmat),Dmat_AO,Gx3(ibmat),1)
                   call mat_daxpy(1E0_realk,Gx3(ibmat),K(ibmat))
                   call mat_free(Gx3(ibmat))
-                ENDIF 
-                                
+                ENDIF
+
                 IF (setting%do_dft) THEN
                   call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_Default),hfweight,lupri)
                   ! Default: augment XC functional with the GGA correction term (in the full basis)
@@ -2484,20 +2480,20 @@ CONTAINS
                 call mat_daxpy(1E0_realk,K(i),GbDs(i))
             ENDDO
 
-            ! Transform back to GCAO basis 
+            ! Transform back to GCAO basis
             IF(copy_IntegralTransformGC) THEN
                 ! Reset to the original value of IntegralTransformGC
-                setting%IntegralTransformGC = copy_IntegralTransformGC 
+                setting%IntegralTransformGC = copy_IntegralTransformGC
                 DO i=1,nBmat
                     call AO2GCAO_transform_matrixF(GbDs(i),setting,lupri)
                 ENDDO
             ENDIF
-            
-            ! DEBUG PAT START -----------------------------    
+
+            ! DEBUG PAT START -----------------------------
             !write (lupri,*) "J+K(...) mat in ADMM di_GET_GbDsArray_ADMM_setting()"
             !call mat_print(GbDs(1),1,GbDs(1)%nrow,1,GbDs(1)%ncol,lupri)
 
-            
+
             ! FREE MEMORY
             DO i=1,nBmat
                 call mat_free(K(i))
@@ -2510,7 +2506,7 @@ CONTAINS
             call mat_free(Dmat_AO)
             call mat_free(D2_AO)
           END SUBROUTINE di_GET_GbDsArray_ADMM_setting
-            
+
       END SUBROUTINE di_GET_GbDsArray_ADMM
 
     !*********************************************************
@@ -2568,8 +2564,8 @@ CONTAINS
          ENDIF
 
          !---Other settings
-         !The separate evaluation (meant for debug purposes) of the full basis GGA correction term 
-         !can be specified on input - default OFF for DFT. However, for HF this GGA correction 
+         !The separate evaluation (meant for debug purposes) of the full basis GGA correction term
+         !can be specified on input - default OFF for DFT. However, for HF this GGA correction
          !term must be calculated here (as it can not be included in the regular XC evaluation)
          separateX = setting%scheme%admm_separateX.OR.(.NOT.setting%do_dft)
          IF(separateX)THEN
@@ -2593,22 +2589,22 @@ CONTAINS
             call mat_assign(Cmat_AO,Cmat)
             call mat_assign(Dmat_AO,Dmat)
          ENDIF
-            
+
          ! ADMM approx.
-         ! ---------------------------------------------------------------           
+         ! ---------------------------------------------------------------
          ! Number of basis functions in the auxiliary ADMM basis set
          nbast2=getNbasis(AOadmm,Contractedinttype,setting%MOLECULE(1)%p,6)
 
-         !ADMM/Level 2 basis is GC basis 
+         !ADMM/Level 2 basis is GC basis
          GC3 = setting%IntegralTransformGC
          setting%IntegralTransformGC = .FALSE.
-            
+
          !Store original AO-index
          AORold  = AORdefault
-            
-         !!****Calculation of Level 2  T(b,c) 
+
+         !!****Calculation of Level 2  T(b,c)
          !!     level 2 Density matrix starts here
-         !ADMM (level 2) AO settings 
+         !ADMM (level 2) AO settings
 
          constrain_factor = setting%scheme%ADMM_CONSTRAIN_FACTOR
          AO3 = AORdefault ! assuming optlevel.EQ.3
@@ -2624,7 +2620,7 @@ CONTAINS
          call mat_init(C2_AO,nbast2,nbast2)
          call transform_D3_to_D2(Cmat_AO,C2_AO,setting,lupri,luerr,nbast2,nbast,&
               & AOadmm,AO3,setting%scheme%ADMM1,.FALSE.,GC3,constrain_factor)
-            
+
          IF (setting%scheme%ADMMP) THEN
             fac = constrain_factor**(4E0_realk)
          ELSE
@@ -2635,23 +2631,23 @@ CONTAINS
          call mat_zero(T)
 
          ! X3(B,C)- X2(b,C): XC-correction
-         !****Calculation of Level 2 XC 
-         !     from level 2 Density matrix starts here         
+         !****Calculation of Level 2 XC
+         !     from level 2 Density matrix starts here
          call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_ADMML2),hfweight,lupri)
          !choose the ADMM Level 2 grid
          setting%scheme%dft%igrid = Grid_ADMML2
          call set_default_AOs(AOadmm,AODFdefault)
-            
+
          !!Only test electrons if the D2 density
          ! matrix is McWeeny purified
          testNelectrons = setting%scheme%dft%testNelectrons
          !setting%scheme%dft%testNelectrons = setting%scheme%ADMM1
-         setting%scheme%dft%testNelectrons = .FALSE. 
-            
+         setting%scheme%dft%testNelectrons = .FALSE.
+
          !Level 2 XC matrix
          call mat_init(Tx2,nbast2,nbast2)
-         call mat_zero(Tx2)         
-         call II_get_xc_quadrsp(lupri,luerr,setting,nbast2,B2_AO,C2_AO,D2_AO,Tx2) 
+         call mat_zero(Tx2)
+         call II_get_xc_quadrsp(lupri,luerr,setting,nbast2,B2_AO,C2_AO,D2_AO,Tx2)
          !Transform level 2 XC matrix to level 3
          call mat_init(TMPT3,nbast,nbast)
          call transformed_F2_to_F3(TMPT3,Tx2,setting,lupri,luerr,&
@@ -2663,24 +2659,24 @@ CONTAINS
             fac = constrain_factor**(2E0_realk/3E0_realk)
          ELSE
             fac = 1E0_realk
-         ENDIF         
+         ENDIF
          call mat_daxpy(-fac,TMPT3,T)
          setting%scheme%dft%testNelectrons = testNelectrons
-            
+
          !Re-set to level 3 grid and default AOs
          setting%scheme%dft%igrid = Grid_Default
-         call set_default_AOs(AO3,AODFdefault)         
-            
+         call set_default_AOs(AO3,AODFdefault)
+
          IF (separateX) THEN !Level 3 XC matrix calculated seprately
-           !Level 3 XC matrix using the ADMM functional 
+           !Level 3 XC matrix using the ADMM functional
            call mat_zero(TMPT3)
-           call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3) 
+           call II_get_xc_quadrsp(lupri,luerr,setting,nbast,Bmat_AO,Cmat_AO,Dmat_AO,TMPT3)
            !Transform level 2 XC matrix to level 3
            call mat_daxpy(1E0_realk,TMPT3,T)
          ENDIF
 
          IF (setting%do_dft)THEN
-            !Level 3 XC matrix using the XC functional 
+            !Level 3 XC matrix using the XC functional
             call mat_zero(TMPT3)
             print*,'II_get_xc_quadrsp T3 using:',setting%scheme%dft%DFTfuncObject(dftfunc_Default)
             call II_DFTsetFunc(setting%scheme%dft%DFTfuncObject(dftfunc_Default),hfweight,lupri)
@@ -2690,13 +2686,13 @@ CONTAINS
             call mat_daxpy(1E0_realk,TMPT3,T)
          ENDIF
 
-         ! Transform back to GCAO basis 
+         ! Transform back to GCAO basis
          IF(copy_IntegralTransformGC) THEN
             ! Reset to the original value of IntegralTransformGC
-            setting%IntegralTransformGC = copy_IntegralTransformGC 
+            setting%IntegralTransformGC = copy_IntegralTransformGC
             call AO2GCAO_transform_matrixF(T,setting,lupri)
          ENDIF
-            
+
          ! FREE MEMORY
          call mat_free(Bmat_AO)
          call mat_free(B2_AO)
@@ -2707,13 +2703,13 @@ CONTAINS
          call mat_free(D2_AO)
       ENDIF
     END SUBROUTINE di_GET_xc_quadrsp
-          
+
     subroutine di_lowdin(S,S_sqrt,S_minus_sqrt,n,lupri)
       implicit none
       real(realk), target :: S(n*n), S_sqrt(n*n), S_minus_sqrt(n*n)
       type(Matrix)        :: tS, tS_sqrt, tS_minus_sqrt
       integer             :: n, lupri
-      
+
       call lowdin_diag(n,S,S_sqrt, S_minus_sqrt, lupri)
     end subroutine di_lowdin
 
@@ -2737,8 +2733,8 @@ CONTAINS
 
       subroutine di_get_GAOL_lsdalton(Lmat,Gmat)
         !*********************************************************
-        ! Determine the the 2-e contribution (Coulomb and exchange) 
-        ! contribution to the G(L) matrix. (ask Cecilie Nygaard)   
+        ! Determine the the 2-e contribution (Coulomb and exchange)
+        ! contribution to the G(L) matrix. (ask Cecilie Nygaard)
         ! G(L) = (g_{abcd}- 1/2 * g_{adcb}) Lmat_{cd}
         ! Thomas, July 2011
         !*********************************************************
@@ -2767,7 +2763,7 @@ CONTAINS
            call mat_zero(temp2)
            call II_get_coulomb_mat(lsint_fock_data%lupri,lsint_fock_data%luerr,lsint_fock_data%ls%setting,Lmat,Gmat,1)
            call II_get_exchange_mat(lsint_fock_data%lupri,lsint_fock_data%luerr, &
-                & lsint_fock_data%ls%setting,Lmat,1,Dsym,TEMP2)           
+                & lsint_fock_data%ls%setting,Lmat,1,Dsym,TEMP2)
            call mat_daxpy (1.0E0_realk, temp2, Gmat)
            call mat_free(temp2)
            if (matrix_type /= mtype_unres_dense) then
@@ -2840,7 +2836,7 @@ CONTAINS
               !call mat_scal (0.5E0_realk, Gmat)
            endif
            call mat_free(TEMP2)
-        ENDIF        
+        ENDIF
 
     end subroutine di_get_GAOL_lsdalton
 
@@ -2858,8 +2854,8 @@ CONTAINS
             Lmatdc=Lmat(d,c)
             do B=1,nbast
                do A=1,nbast
-                  Gmat(a,b)=Gmat(a,b)+Lmatdc*& 
-                       & (JFAC*g(a,b,c,d) + KFAC*g(a,d,c,b) ) 
+                  Gmat(a,b)=Gmat(a,b)+Lmatdc*&
+                       & (JFAC*g(a,b,c,d) + KFAC*g(a,d,c,b) )
                enddo
             enddo
          enddo
@@ -2883,16 +2879,16 @@ CONTAINS
             do B=1,nbast
                do A=1,nbast
                   Gmat(a,b)=Gmat(a,b)+Lmatdc*JFAC*g(a,b,c,d) &
-                  & + Lmatdc1*KFAC*g(a,d,c,b) 
+                  & + Lmatdc1*KFAC*g(a,d,c,b)
                   Gmat2(a,b)=Gmat2(a,b)+Lmatdc*JFAC*g(a,b,c,d) &
-                  & + Lmatdc2*KFAC*g(a,d,c,b) 
+                  & + Lmatdc2*KFAC*g(a,d,c,b)
                enddo
             enddo
          enddo
       enddo
     end subroutine GAOLcont2
 
-      subroutine di_get_sigma_xc_contSingle_lsd(b,D,sigma_xc_cont)   
+      subroutine di_get_sigma_xc_contSingle_lsd(b,D,sigma_xc_cont)
         implicit none
         type(Matrix), intent(in) :: b,D
         type(Matrix), intent(inout) :: sigma_xc_cont  !output
@@ -2908,7 +2904,7 @@ CONTAINS
         call mat_free(Sarray(1))
       end subroutine di_get_sigma_xc_contSingle_lsd
 
-    subroutine di_get_sigma_xc_contArray_lsd(b,D,sigma_xc_cont,nbmat)   
+    subroutine di_get_sigma_xc_contArray_lsd(b,D,sigma_xc_cont,nbmat)
       implicit none
       integer, intent(in) :: nbmat
       type(Matrix), intent(in) :: b(nbmat),D
@@ -2943,7 +2939,7 @@ CONTAINS
       nullify(batch2orb)
       nullify(batchsize)
       nullify(batchindex)
-      
+
       call determine_maxBatchOrbitalsize(lupri,ls%setting,MinAObatch,'R')
       MaxAllowedDim = MinAObatch
       call mem_alloc(orb2batch,nbast)
@@ -2961,14 +2957,14 @@ CONTAINS
          j = batch2orb(idx)%norbindex
          batch2orb(idx)%orbindex(j) = iorb
       end do
-      INTSPEC(1) = 'R' 
+      INTSPEC(1) = 'R'
       INTSPEC(2) = 'R'
       INTSPEC(3) = 'R'
       INTSPEC(4) = 'R'
       INTSPEC(5) = 'C' !operator
       intThreshold = ls%SETTING%SCHEME%THRESHOLD*ls%SETTING%SCHEME%J_THR
       call II_precalc_DECScreenMat(DecScreen,lupri,luerr,ls%setting,nbatchesXY,nbatchesXY,INTSPEC,intThreshold)
-      
+
       IF(doscreen)then
          call II_getBatchOrbitalScreenK(DecScreen,ls%setting,&
               & nbast,nbatchesXY,nbatchesXY,batchsize,batchsize,batchindex,batchindex,&
@@ -3038,7 +3034,7 @@ CONTAINS
          nullify(batch2orb(X)%orbindex)
       end do
       call mem_dealloc(batch2orb)
-      
+
       call mat_init(tempm3,nbast,nbast)
       call mat_add(1E0_realk,Kdec,-1E0_realk,K,tempm3)
       write(lupri,*) 'QQQ DI_DEBUG_DECPACK K STD    ',mat_trab(K,K)
@@ -3090,13 +3086,13 @@ CONTAINS
       call screen_free()
       call screen_init()
       call II_precalc_ScreenMat(LUPRI,LUERR,ls%SETTING)
-      
+
       nullify(orb2batch)
       nullify(batchdim)
       nullify(batch2orb)
       nullify(batchsize)
       nullify(batchindex)
-      
+
       call determine_maxBatchOrbitalsize(lupri,ls%setting,MinAObatch,'R')
       MaxAllowedDim = MinAObatch
       call mem_alloc(orb2batch,nbast)
@@ -3114,14 +3110,14 @@ CONTAINS
          k = batch2orb(idx)%norbindex
          batch2orb(idx)%orbindex(k) = iorb
       end do
-      INTSPEC(1) = 'R' 
+      INTSPEC(1) = 'R'
       INTSPEC(2) = 'R'
       INTSPEC(3) = 'R'
       INTSPEC(4) = 'R'
       INTSPEC(5) = 'C' !operator
       intThreshold = ls%SETTING%SCHEME%THRESHOLD*ls%SETTING%SCHEME%J_THR
       call II_precalc_DECScreenMat(DecScreen,lupri,luerr,ls%setting,nbatchesXY,nbatchesXY,INTSPEC,intThreshold)
-      
+
       IF(doscreen)then
          call II_getBatchOrbitalScreen(DecScreen,ls%setting,&
               & nbast,nbatchesXY,nbatchesXY,batchsize,batchsize,batchindex,batchindex,&
@@ -3207,7 +3203,7 @@ CONTAINS
          nullify(batch2orb(X)%orbindex)
       end do
       call mem_dealloc(batch2orb)
-      
+
       call mat_init(tempm3,nbast,nbast)
       call mat_add(1E0_realk,Jdec,-1E0_realk,J,tempm3)
       write(lupri,*) 'QQQ OLD DI_DEBUG_DECPACK J STD    ',mat_trab(J,J)
@@ -3254,7 +3250,7 @@ CONTAINS
       type(batchtoorb), pointer :: batch2orb(:)
       character :: INTSPEC(5)
       real(realk) :: IntThreshold
-      INTSPEC(1) = 'R' 
+      INTSPEC(1) = 'R'
       INTSPEC(2) = 'R'
       INTSPEC(3) = 'R'
       INTSPEC(4) = 'R'
@@ -3270,13 +3266,13 @@ CONTAINS
       call screen_free()
       call screen_init()
       call II_precalc_ScreenMat(LUPRI,LUERR,ls%SETTING)
-      
+
       nullify(orb2batch)
       nullify(batchdim)
       nullify(batch2orb)
       nullify(batchsize)
       nullify(batchindex)
-      
+
       call mem_alloc(orb2batch,nbast)
       call build_minimalbatchesofAOS(lupri,ls%setting,&
            & nbast,batchsize,batchdim,batchindex,nbatchesAB,orb2Batch,'R')
@@ -3300,7 +3296,7 @@ CONTAINS
       end do
 !#########################################################################################
       intThreshold = ls%SETTING%SCHEME%THRESHOLD*ls%SETTING%SCHEME%J_THR
-      call II_precalc_DECScreenMat(DecScreen,lupri,luerr,ls%setting,nbatchesAB,nbatchesAB,INTSPEC,intThreshold)      
+      call II_precalc_DECScreenMat(DecScreen,lupri,luerr,ls%setting,nbatchesAB,nbatchesAB,INTSPEC,intThreshold)
       IF(doscreen)then
          call II_getBatchOrbitalScreen(DecScreen,ls%setting,&
               & nbast,nbatchesAB,nbatchesAB,batchsize,batchsize,batchindex,&
@@ -3321,11 +3317,11 @@ CONTAINS
          dimD = batchdim(D)
 
          BatchC: do C = 1,nbatchesAB
-            dimC = batchdim(C)           
+            dimC = batchdim(C)
 
             BatchB: do B = 1,nbatchesAB
                dimB = batchdim(B)
-               
+
                BatchA: do A = 1,nbatchesAB
                   dimA = batchdim(A)
                   IF(GAB(A,B)*GAB(C,D).GT.Threshold_CS)THEN
@@ -3339,7 +3335,7 @@ CONTAINS
                      call II_GET_DECBATCHPACKED(LUPRI,LUERR,ls%SETTING,&
                           & integrals,A,B,C,D,1,1,1,1,&
                           & dimA,dimB,dimC,dimD,intSpec,intThreshold)
-                     
+
                      !                  write(lupri,*) 'integrals A,B,C,D',A,B,C,D
                      !                  write(lupri,*) 'BLOCK ',batch2orb(A)%orbindex(1),':',batch2orb(A)%orbindex(dimA)
                      !                  write(lupri,*) 'BLOCK ',batch2orb(B)%orbindex(1),':',batch2orb(B)%orbindex(dimB)
@@ -3352,7 +3348,7 @@ CONTAINS
                      !                       & batch2orb(C)%orbindex(1):batch2orb(C)%orbindex(dimC),&
                      !                       & batch2orb(D)%orbindex(1):batch2orb(D)%orbindex(dimD)),&
                      !                       & 1,dimA*dimB,1,dimC*dimD,dimA*dimB,dimC*dimD,1,lupri)
-                                          
+
                      do batch_iB = 1,dimB
                         iB = batch2orb(B)%orbindex(batch_iB)
                         do batch_iA = 1,dimA
@@ -3369,7 +3365,7 @@ CONTAINS
                                     print*,'batch_iA,batch_iB,batch_iC,batch_iD',batch_iA,batch_iB,batch_iC,batch_iD
                                     print*,'iA,iB,iC,iD',iA,iB,iC,iD
                                     call lsquit('elements wrong',-1)
-                                 ENDIF  !                               
+                                 ENDIF  !
                               ENDDO
                            ENDDO
                         enddo
@@ -3386,7 +3382,7 @@ CONTAINS
 
                      call II_GET_DECBATCHPACKED(LUPRI,LUERR,ls%SETTING,&
                           & integrals,A,B,C,D,1,1,1,1,&
-                          & dimA,dimB,dimC,dimD,intSpec,intThreshold)                     
+                          & dimA,dimB,dimC,dimD,intSpec,intThreshold)
                      do batch_iB = 1,dimB
                         iB = batch2orb(B)%orbindex(batch_iB)
                         do batch_iA = 1,dimA
@@ -3421,7 +3417,7 @@ CONTAINS
          nullify(batch2orb(A)%orbindex)
       end do
       call mem_dealloc(batch2orb)
-      
+
       ls%setting%SCHEME%NOFAMILY = NOFAMILY
       call screen_free()
       call screen_init()
@@ -3464,7 +3460,7 @@ CONTAINS
                do iC = 1,nbast
                   do iD = 1,nbast
                      call writevector(funit,begin_add,n1,integrals(iA:iA,iB:iB,iC:iC,iD:iD))
-                     begin_add = begin_add + n1                     
+                     begin_add = begin_add + n1
                   enddo
                enddo
             enddo
@@ -3479,14 +3475,14 @@ CONTAINS
          write(lupri,*)'integrals(1,1,1,nbast) =',integrals(1,1,1,nbast)
          write(lupri,*)'integrals(nbast,nbast,nbast,nbast) =',integrals(nbast,nbast,nbast,nbast)
          call mem_dealloc(integrals)
-      ELSE         
+      ELSE
          doscreen = ls%setting%SCHEME%CS_SCREEN.OR.ls%setting%SCHEME%PS_SCREEN
          nullify(orb2batch)
          nullify(batchdim)
          nullify(batch2orb)
          nullify(batchsize)
          nullify(batchindex)
-         
+
          call determine_maxBatchOrbitalsize(lupri,ls%setting,MinAObatch,'R')
          MaxAllowedDim = MinAObatch
          call mem_alloc(orb2batch,nbast)
@@ -3505,30 +3501,30 @@ CONTAINS
             batch2orb(idx)%orbindex(j) = iorb
          end do
          intThreshold = ls%SETTING%SCHEME%THRESHOLD*ls%SETTING%SCHEME%J_THR
-         call II_precalc_DECScreenMat(DecScreen,lupri,luerr,ls%setting,nbatchesXY,nbatchesXY,INTSPEC,intThreshold)      
+         call II_precalc_DECScreenMat(DecScreen,lupri,luerr,ls%setting,nbatchesXY,nbatchesXY,INTSPEC,intThreshold)
          IF(doscreen)then
             call II_getBatchOrbitalScreenK(DecScreen,ls%setting,&
                  & nbast,nbatchesXY,nbatchesXY,batchsize,batchsize,batchindex,batchindex,&
                  & batchdim,batchdim,INTSPEC,lupri,luerr)
          endif
          FullRHS = .FALSE.
-         
+
          nbast3 = nbast*nbast*nbast
          begin_add = 1
 
          BatchX: do X = 1,nbatchesXY
             dimX = batchdim(X)
-            
+
             nullify(integrals)
             allocate(integrals(dimX,nbast,nbast,nbast))
             integrals = 0E0_realk
             IF(doscreen)ls%setting%LST_GAB_LHS => DECSCREEN%batchGabKLHS(X)%p
             IF(doscreen)ls%setting%LST_GAB_RHS => DECSCREEN%masterGabLHS!DECSCREEN%batchGabKRHS(Y)%p
-            
+
             call II_GET_DECPACKED4CENTER_K_ERI(LUPRI,LUERR,ls%SETTING,&
                  & integrals,batchindex(X),0,batchsize(X),1,&
                  & dimX,nbast,nbast,nbast,INTSPEC,fullRHS,intThreshold)
-            
+
 !            do iA = 1,dimX
 !               call writevector(funit,begin_add,nbast3,integrals(iA:iA,1:nbast,1:nbast,1:nbast))
 !               do iB=1,nbast
