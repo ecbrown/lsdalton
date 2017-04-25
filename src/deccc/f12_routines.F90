@@ -157,8 +157,8 @@ module f12_routines_module
     !> Temp
     type(matrix) :: HJccAO
     type(matrix) :: KccAO
-
     real(realk), pointer :: Co(:), Cv(:)
+    logical :: DENSFIT
 
     if( MyMolecule%mem_distributed )then
        call lsquit("ERROR(get_F12_mixed_MO_Matrices_real): this routine does not work&
@@ -173,7 +173,13 @@ module f12_routines_module
     !> Mixed regular/CABS one-electron and Coulomb matrix (h+J) combination in AO basis
     !> hJir
     call mat_init(HJccAO,ncabsAO,ncabsAO)
+    DENSFIT = MyLsitem%SETTING%SCHEME%DENSFIT
+    IF(MyLsitem%SETTING%SCHEME%DENSFIT)THEN
+       WRITE(DECinfo%output,*)'WARNING DENSFIT for F12: (CC|Coulomb|RR)D deactivated'
+       MyLsitem%SETTING%SCHEME%DENSFIT = .FALSE.
+    ENDIF
     call get_AO_hJ(ncabsAO,ncabsAO,HJccAO,Dmat,MyLsitem,'CCRRC')
+    MyLsitem%SETTING%SCHEME%DENSFIT = DENSFIT
     call mat_to_full(HJccAO,1.0E0_realk,HJccAO_real)
     call mat_free(HJccAO)
 
