@@ -22,7 +22,7 @@ module dec_driver_slave_module
   use lsmpi_param
   use lsparameters
   use memory_handling
-
+  use iso_c_binding, only: c_size_t
 
   ! DEC DEPENDENCIES (within deccc directory) 
   ! *****************************************
