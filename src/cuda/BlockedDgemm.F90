@@ -217,9 +217,7 @@ contains
                       enddo
                    ELSE
                       do NN=0,BSdimM1
-                         !DAXPY
                          do MM=0,BSdimM1
-                            !C(BM+MM,BN+NN) = beta*C(BM+MM,BN+NN) + SmallC(1+MM+(1+NN-1)*BS)
                             C(BM+MM+(BN+NN-1)*M) = beta*C(BM+MM+(BN+NN-1)*M) + SmallC(1+MM+(1+NN-1)*BS)
                          enddo
                       enddo
@@ -281,7 +279,6 @@ contains
                 ELSE
                    do NN=0,BSdimM1
                       do MM=1,modM
-                         !C(dimM2+MM,BN+NN) = beta*C(dimM2+MM,BN+NN) + SmallC(MM+(1+NN-1)*modM)
                          C(dimM2+MM+(BN+NN-1)*M) = beta*C(dimM2+MM+(BN+NN-1)*M) + SmallC(MM+(1+NN-1)*modM)
                       enddo
                    enddo
@@ -342,7 +339,6 @@ contains
                 ELSE
                    do NN=1,modN
                       do MM=0,BSdimM1
-                         !C(BM+MM,dimN2+NN) = beta*C(BM+MM,dimN2+NN) + SmallC(1+MM+(NN-1)*BS)
                          C(BM+MM+(dimN2+NN-1)*M) = beta*C(BM+MM+(dimN2+NN-1)*M) + SmallC(1+MM+(NN-1)*BS)
                       enddo
                    enddo
@@ -408,7 +404,6 @@ contains
              ELSE
                 do NN=1,modN
                    do MM=1,modM          
-                      !C(dimM2+MM,dimN2+NN) = beta*C(dimM2+MM,dimN2+NN) + SmallC(MM+(NN-1)*modM)
                       C(dimM2+MM+(dimN2+NN-1)*M) = beta*C(dimM2+MM+(dimN2+NN-1)*M) + SmallC(MM+(NN-1)*modM)
                    enddo
                 enddo
@@ -650,7 +645,6 @@ contains
                 ELSE
                    do NN=1,modN
                       do MM=0,BSdimM1
-                         !C(BM+MM,dimN2+NN) = beta*C(BM+MM,dimN2+NN) + SmallC(1+MM+(NN-1)*BS)
                          C(BM+MM+(dimN2+NN-1)*M) = beta*C(BM+MM+(dimN2+NN-1)*M) + SmallC(1+MM+(NN-1)*BS)
                       enddo
                    enddo
@@ -716,7 +710,6 @@ contains
              ELSE
                 do NN=1,modN
                    do MM=1,modM          
-                      !C(dimM2+MM,dimN2+NN) = beta*C(dimM2+MM,dimN2+NN) + SmallC(MM+(NN-1)*modM)
                       C(dimM2+MM+(dimN2+NN-1)*M) = beta*C(dimM2+MM+(dimN2+NN-1)*M) + SmallC(MM+(NN-1)*modM)
                    enddo
                 enddo
