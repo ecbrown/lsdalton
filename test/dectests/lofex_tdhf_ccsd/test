@@ -13,7 +13,7 @@ f.add(from_string = 'TDHF excitation energies',
       num_lines   = 5,
       rel_tolerance = 1.0e-4)
 
-f.add(from_string = 'CCSD    LoFEx  excitation energies',
+f.add(from_string = 'CCSD    LoFEx   excitation energies',
       num_lines   = 5,
       rel_tolerance = 1.0e-3)
 

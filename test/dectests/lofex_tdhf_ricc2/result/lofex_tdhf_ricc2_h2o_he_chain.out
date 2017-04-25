@@ -91,36 +91,34 @@
   
      Who compiled             | pablo
      Host                     | pablo-AU
-     System                   | Linux-3.13.0-37-generic
+     System                   | Linux-4.6.5-040605-generic
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
      Fortran compiler         | /usr/bin/gfortran
-     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+     Fortran compiler version | GNU Fortran (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
      C compiler               | /usr/bin/gcc
-     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
+     C compiler version       | gcc (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
      C++ compiler             | /usr/bin/g++
-     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04) 4.8.4
-     BLAS                     | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
-                              | 4/mkl/lib/intel64/libmkl_gf_lp64.so;/opt/intel/com
-                              | poser_xe_2015.2.164/mkl/lib/intel64/libmkl_gnu_thr
-                              | ead.so;/opt/intel/composer_xe_2015.2.164/mkl/lib/i
-                              | ntel64/libmkl_core.so;/usr/lib/x86_64-linux-gnu/li
-                              | bpthread.so;/usr/lib/x86_64-linux-gnu/libm.so;-fop
-                              | enmp;-Wl,--end-group
-     LAPACK                   | -Wl,--start-group;/opt/intel/composer_xe_2015.2.16
-                              | 4/mkl/lib/intel64/libmkl_lapack95_lp64.a;/opt/inte
-                              | l/composer_xe_2015.2.164/mkl/lib/intel64/libmkl_gf
-                              | _lp64.so;-fopenmp;-Wl,--end-group
+     C++ compiler version     | g++ (Ubuntu 4.8.4-2ubuntu1~14.04.3) 4.8.4
+     BLAS                     | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_gf_lp64.so;/opt/intel/composer_xe_2015.2.16
+                              | 4/mkl/lib/intel64/libmkl_sequential.so;/opt/intel/
+                              | composer_xe_2015.2.164/mkl/lib/intel64/libmkl_core
+                              | .so;/usr/lib/x86_64-linux-gnu/libpthread.so;/usr/l
+                              | ib/x86_64-linux-gnu/libm.so
+     LAPACK                   | /opt/intel/composer_xe_2015.2.164/mkl/lib/intel64/
+                              | libmkl_lapack95_lp64.a;/opt/intel/composer_xe_2015
+                              | .2.164/mkl/lib/intel64/libmkl_gf_lp64.so
      Static linking           | OFF
-     Last Git revision        | daed31f84621c795e54ffcda1dea9e78f0b6da7a
-     Git branch               | pablo/ricc2
-     Configuration time       | 2016-02-16 22:57:19.497313
+     Last Git revision        | 49a633b8c01a4891ad0ef42113caa7458b4979ed
+     Git branch               | pablo/lofex
+     Configuration time       | 2017-03-10 11:46:07.766919
   
 
          Start simulation
-     Date and time (Linux)  : Tue Feb 16 23:05:07 2016
+     Date and time (Linux)  : Fri Mar 10 11:49:35 2017
      Host name              : pablo-AU                                
                       
     ---------------------------------------------------
@@ -131,17 +129,17 @@
     3-21G Aux=6-31G                         
     	Energy:      -0.3290367                
                                             
-    Atomtypes=3 Nosymmetry Angstrom Charge=0                    
-    Charge=2 Atoms=4                                            
-    He    0.000000    0.000000   -1.764690                      
-    He    0.000000    0.000000    0.583260                      
-    He    0.000000    0.000000    2.930140                      
-    He    0.000000    0.000000    5.300880                      
-    Charge=8 Atoms=1                                            
-    O    0.000000    0.000000    8.395770                       
-    Charge=1 Atoms=2                                            
-    H    0.783070    0.000000    7.789630                       
-    H   -0.783070    0.000000    7.789630                       
+    Atomtypes=3 Nosymmetry Angstrom Charge=0                                                                                
+    Charge=2 Atoms=4                                                                                                        
+    He    0.000000    0.000000   -1.764690                                                                                  
+    He    0.000000    0.000000    0.583260                                                                                  
+    He    0.000000    0.000000    2.930140                                                                                  
+    He    0.000000    0.000000    5.300880                                                                                  
+    Charge=8 Atoms=1                                                                                                        
+    O    0.000000    0.000000    8.395770                                                                                   
+    Charge=1 Atoms=2                                                                                                        
+    H    0.783070    0.000000    7.789630                                                                                   
+    H   -0.783070    0.000000    7.789630                                                                                   
                       
     ---------------------------------------------------
              PRINTING THE LSDALTON.INP FILE 
@@ -159,7 +157,6 @@
     **RESPONS
     .NEXCIT
     2
-    *NTO
     **DEC
     .RICC2
     .CCTHR
@@ -169,12 +166,49 @@
     *CCRESPONSE
     .NEXCIT
     2
+    .NO_PLOT_NTOS
     *LOFEX
     .NAVAT
-    2
+    3
     *END OF INPUT
  
  
+                      
+    Atoms and basis sets
+      Total number of atoms        :      7
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 He     2.000 3-21G                      3        2 [3s|2s]                                      
+          2 He     2.000 3-21G                      3        2 [3s|2s]                                      
+          3 He     2.000 3-21G                      3        2 [3s|2s]                                      
+          4 He     2.000 3-21G                      3        2 [3s|2s]                                      
+          5 O      8.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          6 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          7 H      1.000 3-21G                      3        2 [3s|2s]                                      
+    ---------------------------------------------------------------------
+    total         18                               33       21
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      7
+      THE  AUXILIARY is on R =   2
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 He     2.000 6-31G                      4        2 [4s|2s]                                      
+          2 He     2.000 6-31G                      4        2 [4s|2s]                                      
+          3 He     2.000 6-31G                      4        2 [4s|2s]                                      
+          4 He     2.000 6-31G                      4        2 [4s|2s]                                      
+          5 O      8.000 6-31G                     22        9 [10s4p|3s2p]                                 
+          6 H      1.000 6-31G                      4        2 [4s|2s]                                      
+          7 H      1.000 6-31G                      4        2 [4s|2s]                                      
+    ---------------------------------------------------------------------
+    total         18                               46       21
+    ---------------------------------------------------------------------
+                      
                       
     Basic Molecule/Basis information
     --------------------------------------------------------------------
@@ -224,6 +258,8 @@
     The Screening threshold used for Exchange              :  1.0000E-09
     The Screening threshold used for One-electron operators:  1.0000E-16
     The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+    WARNING: Setting number of CCS excitation energies to        2
+    WARNING: LoFEx turns on the frozencore approximation by default
 
     End of configuration!
 
@@ -294,8 +330,8 @@
       6    -86.9272238380   -0.00000000743    0.00      0.00000   -0.00    1.705E-05 ###
       7    -86.9272238383   -0.00000000024    0.00      0.00000   -0.00    3.410E-06 ###
     SCF converged in      7 iterations
-    >>>  CPU Time used in SCF iterations is   0.15 seconds
-    >>> wall Time used in SCF iterations is   0.15 seconds
+    >>>  CPU Time used in SCF iterations is   0.29 seconds
+    >>> wall Time used in SCF iterations is   0.29 seconds
 
     Total no. of matmuls in SCF optimization:        555
  Postponing calculation of HOMO-LUMO gap to response part...
@@ -315,19 +351,19 @@
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1           -86.87447224968113346222      0.354415469909666D+00
-        2           -86.91649217139675442922      0.192357308418551D+00
-        3           -86.92682071489278428089      0.287607627121064D-01
-        4           -86.92721873912162777742      0.261722560353527D-02
-        5           -86.92722383060637980634      0.122744587879336D-03
-        6           -86.92722383803140928649      0.170463884605759D-04
-        7           -86.92722383827054954963      0.341010801603867D-05
+        1           -86.87447224968110504051      0.354415469909663D+00
+        2           -86.91649217139672600752      0.192357308418558D+00
+        3           -86.92682071489275585918      0.287607627121020D-01
+        4           -86.92721873912162777742      0.261722560353705D-02
+        5           -86.92722383060635138463      0.122744587878239D-03
+        6           -86.92722383803140928649      0.170463884604111D-04
+        7           -86.92722383827046428451      0.341010801695338D-05
 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
 
 
-          Final HF energy:                       -86.927223838271
+          Final HF energy:                       -86.927223838270
           Nuclear repulsion:                      20.739517236634
           Electronic energy:                    -107.666741074904
 
@@ -339,59 +375,83 @@
 
  Use MO orbital energy differences to find  first guess for eigenvectors/values
   ** RSP_SOLVER MICROITERATION NUMBER           1
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
  Response convergence threshold is   1.0000000000000000E-004
 Residual norm for vector   1 is:   0.202937E+00    and eigenvalue =   0.35185953   It =   1 CONV = F
+ MO preconditioning
 Residual norm for vector   2 is:   0.365752E+00    and eigenvalue =   0.45941517   It =   1 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           2
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.816920E-01    and eigenvalue =   0.33959825   It =   2 CONV = F
+ MO preconditioning
 Residual norm for vector   2 is:   0.152549E+00    and eigenvalue =   0.44298673   It =   2 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           3
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.144032E-01    and eigenvalue =   0.33834278   It =   3 CONV = F
+ MO preconditioning
 Residual norm for vector   2 is:   0.813670E-01    and eigenvalue =   0.43557001   It =   3 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           4
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.230487E-02    and eigenvalue =   0.33828441   It =   4 CONV = F
+ MO preconditioning
 Residual norm for vector   2 is:   0.422748E-01    and eigenvalue =   0.43375515   It =   4 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           5
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.176176E-03    and eigenvalue =   0.33828348   It =   5 CONV = F
+ MO preconditioning
 Residual norm for vector   2 is:   0.172743E-01    and eigenvalue =   0.43326499   It =   5 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           6
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   6 CONV = T
 Residual norm for vector   2 is:   0.442341E-02    and eigenvalue =   0.43321870   It =   6 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           7
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   7 CONV = T
 Residual norm for vector   2 is:   0.208955E-02    and eigenvalue =   0.43321469   It =   7 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           8
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   8 CONV = T
 Residual norm for vector   2 is:   0.822489E-03    and eigenvalue =   0.43321360   It =   8 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER           9
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =   9 CONV = T
 Residual norm for vector   2 is:   0.300376E-03    and eigenvalue =   0.43321353   It =   9 CONV = F
+ MO preconditioning
   ** RSP_SOLVER MICROITERATION NUMBER          10
+  * Start calculation of PCM contributions to Linear Response
+  * Done calculation of PCM contributions to Linear Response
 Residual norm for vector   1 is:   0.460289E-04    and eigenvalue =   0.33828348   It =  10 CONV = T
 Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352   It =  10 CONV = T
 
  *** THE REQUESTED              2 SOLUTION VECTORS CONVERGED
- Write            2  excitation vectors to disk
+Write     2 excitation vectors to disk
+
+ The following excitation energies are used for the response calculation:
+
+           1  0.33828347862827152     
+           2  0.43321351975605660     
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+ Starting linear response function calculation for: << EL  ; EXCI>>
 
 
-     GENERATION OF NATURAL TRANSITION ORBITALS
-     =========================================
-
- NTO: Squared singular values of NTOs of excited state no.    1
- NTO: (Only values greater than  1.00% are printed)
-
-    1       1.00251      99.93116 %
-
- NTO: NTOs of state     1 writen to disk: nto001_orbitals.restart       
-
-
- NTO: Squared singular values of NTOs of excited state no.    2
- NTO: (Only values greater than  1.00% are printed)
-
-    1       0.97785      97.31186 %
-    2       0.02545       2.53313 %
-
- NTO: NTOs of state     2 writen to disk: nto002_orbitals.restart       
 
 
 
@@ -404,38 +464,45 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
       Excitation              Transition Dipole Moments               Oscillator
        Energies            x               y               z           Strengths
  ===============================================================================
-      0.33828348     -0.00000000      0.14876752      0.00000000      0.00499121
-      0.43321352     -0.00000000      0.00000000      0.56395121      0.09185310
+      0.33828348      0.00000000      0.14876752      0.00000000      0.00499121
+      0.43321352      0.00000000     -0.00000000     -0.56395121      0.09185310
+
+
 
 
   End of excitation energy calculation
-    >>>  CPU Time used in LSDALTON RSP is   0.26 seconds
-    >>> wall Time used in LSDALTON RSP is   0.26 seconds
+    >>>  CPU Time used in LSDALTON RSP is   0.51 seconds
+    >>> wall Time used in LSDALTON RSP is   0.51 seconds
  *****************************************************
- **     CPU-TIME USED IN LSDALTON RESPONSE:   0.25695599999999996         **
+ **     CPU-TIME USED IN LSDALTON RESPONSE:   0.50800000000000001         **
  *****************************************************
 
 
     -- Full molecular info --
 
-    FULL: Overall charge of molecule :      0
+    FULL: Overall charge of molecule    :      0
 
-    FULL: Number of electrons        :     18
-    FULL: Number of atoms            :      7
-    FULL: Number of basis func.      :     21
-    FULL: Number of aux. basis func. :     21
-    FULL: Number of core orbitals    :      1
-    FULL: Number of valence orbitals :      8
-    FULL: Number of occ. orbitals    :      9
-    FULL: Number of virt. orbitals   :     12
-    FULL: Local memory use type full :  0.82E-05
-    FULL: Distribute matrices        : F
+    FULL: Number of electrons           :     18
+    FULL: Number of atoms               :      7
+    FULL: Number of basis func.         :     21
+    FULL: Number of aux. basis func.    :     21
+    FULL: Number of core orbitals       :      1
+    FULL: Number of valence orbitals    :      8
+    FULL: Number of occ. orbitals       :      9
+    FULL: Number of occ. alpha orbitals :      0
+    FULL: Number of occ. beta  orbitals :      0
+    FULL: Number of virt. orbitals      :     12
+    FULL: Local memory use type full    :  0.82E-05
+    FULL: Distribute matrices           : F
+    FULL: Using frozen-core approx.     : T
 
+ ==================================================================
+   LOFEX: Starting MACRO-ITERATION   1 for state   1
+ ==================================================================
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
- LOFEX: The first     1 NTO are frozen, the rest are localized
- LOFEX: smallest frozen NTO's relative sv^2  99.931
+ LOFEX: Relative importance of dominant pair of NTOs: sv^2 = 99.931156%
 
- %
       %LOC%  
       %LOC% *******  LOCALIZE     1 CORE ORBITALS ******
       %LOC%  
@@ -443,14 +510,14 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
       %LOC%  
       %LOC% *******  LOCALIZE     7 VALENCE ORBITALS ******
       %LOC%  
-      %LOC%   1 sigma_2 =  5.79 mu =  0.0E+00 grd =  2.0E+03 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  2.72 mu = -2.8E+04 grd =  2.9E+02 it =  6 TR =  0.50 step = 1.00
-      %LOC%   3 sigma_2 =  1.90 mu = -3.7E+02 grd =  8.6E+01 it =  9 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  1.48 mu = -5.8E+01 grd =  1.7E+01 it =  8 TR =  0.50 step = 1.50
-      %LOC%   5 sigma_2 =  1.36 mu = -2.4E+01 grd =  4.5E+00 it =  6 TR =  0.50 step = 1.00
-      %LOC%   6 sigma_2 =  1.32 mu =  0.0E+00 grd =  2.8E-01 it =  6 TR =  0.50 step = 0.58
-      %LOC%   7 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.6E-04 it =  6 TR =  0.50 step = 0.03
-      %LOC%   8 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.5E-08 it =  6 TR =  0.50 step = 0.00
+      %LOC%   1 sigma_2 =  4.26 mu =  0.0E+00 grd =  4.3E+02 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  2.71 mu = -8.2E+03 grd =  1.3E+02 it =  6 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  1.64 mu = -2.8E+02 grd =  3.0E+01 it =  9 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  1.57 mu = -2.3E+01 grd =  9.3E+00 it =  7 TR =  0.50 step = 1.00
+      %LOC%   5 sigma_2 =  1.44 mu = -3.7E+01 grd =  2.8E+00 it =  7 TR =  0.50 step = 1.00
+      %LOC%   6 sigma_2 =  1.33 mu = -1.7E+01 grd =  5.5E-01 it =  6 TR =  0.50 step = 1.00
+      %LOC%   7 sigma_2 =  1.32 mu =  0.0E+00 grd =  1.6E-02 it =  5 TR =  0.50 step = 0.35
+      %LOC%   8 sigma_2 =  1.32 mu =  0.0E+00 grd =  9.7E-05 it =  5 TR =  0.50 step = 0.01
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -464,22 +531,24 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
       %LOC%  
       %LOC% *******  LOCALIZE    11 VIRTUAL ORBITALS ******
       %LOC%  
-      %LOC%   1 sigma_2 =  6.91 mu =  0.0E+00 grd =  2.1E+03 it =  1 TR =  0.50 step = 0.00
-      %LOC%   2 sigma_2 =  4.90 mu = -4.4E+04 grd =  8.9E+02 it =  8 TR =  0.50 step = 1.00
-      %LOC%   3 sigma_2 =  3.75 mu = -1.5E+04 grd =  3.5E+02 it =  7 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  3.19 mu = -2.8E+03 grd =  2.2E+02 it =  8 TR =  0.50 step = 1.50
-      %LOC%   5 sigma_2 =  2.48 mu = -3.9E+02 grd =  6.0E+01 it =  9 TR =  0.50 step = 1.00
-      %LOC%   6 sigma_2 =  2.25 mu = -3.3E+02 grd =  1.7E+01 it =  7 TR =  0.50 step = 1.00
-      %LOC%   7 sigma_2 =  2.11 mu = -1.5E+02 grd =  5.5E+00 it =  8 TR =  0.50 step = 1.00
-      %LOC%   8 sigma_2 =  2.06 mu = -9.3E+01 grd =  2.9E+00 it =  7 TR =  0.50 step = 1.00
-      %LOC%   9 sigma_2 =  2.00 mu = -2.1E+01 grd =  8.2E-01 it =  8 TR =  0.50 step = 1.00
-      %LOC%  10 sigma_2 =  2.01 mu =  0.0E+00 grd =  9.4E-02 it =  8 TR =  0.50 step = 0.43
-   22396.743630068442     
-      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  2.8E-03 it =  7 TR =  0.50 step = 0.06
-      %LOC%  12 sigma_2 =  2.01 mu = -6.3E+00 grd =  1.4E-01 it = 16 TR =  0.50 step = 1.00
-      %LOC%  13 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-02 it =  7 TR =  0.50 step = 0.13
-      %LOC%  14 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.5E-04 it =  7 TR =  0.50 step = 0.02
-      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  6.3E-06 it =  6 TR =  0.50 step = 0.00
+      %LOC%   1 sigma_2 =  8.45 mu =  0.0E+00 grd =  2.1E+03 it =  1 TR =  0.50 step = 0.00
+      %LOC%   2 sigma_2 =  5.73 mu = -1.2E+05 grd =  2.2E+03 it =  8 TR =  0.50 step = 1.50
+      %LOC%   3 sigma_2 =  4.15 mu = -2.5E+04 grd =  7.3E+02 it =  7 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  3.39 mu = -4.6E+03 grd =  2.0E+02 it =  8 TR =  0.50 step = 1.00
+      %LOC%   5 sigma_2 =  2.99 mu = -8.0E+02 grd =  5.8E+01 it =  9 TR =  0.50 step = 1.00
+      %LOC%   6 sigma_2 =  2.37 mu = -5.5E+02 grd =  4.8E+01 it =  7 TR =  0.50 step = 1.50
+      %LOC%   7 sigma_2 =  2.08 mu = -1.8E+02 grd =  1.0E+01 it =  8 TR =  0.50 step = 1.00
+      %LOC%   8 sigma_2 =  2.07 mu = -5.9E+01 grd =  1.9E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%   9 sigma_2 =  2.02 mu = -2.6E+01 grd =  7.0E-01 it =  9 TR =  0.50 step = 1.00
+      %LOC%  10 sigma_2 =  2.02 mu = -2.2E+01 grd =  7.6E-01 it =  8 TR =  0.50 step = 1.00
+   2731.0688683691546     
+      %LOC%  11 sigma_2 =  2.02 mu = -1.6E+01 grd =  3.5E-01 it =  7 TR =  0.50 step = 1.00
+      %LOC%  12 sigma_2 =  2.01 mu =  0.0E+00 grd =  5.6E-02 it =  8 TR =  0.50 step = 0.34
+      %LOC%  13 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-03 it =  8 TR =  0.50 step = 0.04
+      %LOC%  14 sigma_2 =  2.01 mu = -6.3E+00 grd =  1.4E-01 it = 16 TR =  0.50 step = 1.00
+      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-02 it =  7 TR =  0.50 step = 0.13
+      %LOC%  16 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.4E-04 it =  7 TR =  0.50 step = 0.02
+      %LOC%  17 sigma_2 =  2.01 mu =  0.0E+00 grd =  3.4E-06 it = 10 TR =  0.50 step = 0.00
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -501,28 +570,24 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
       %LOC%  %%%%%%%%%%%%%% VALENCE LOCALITY  %%%%%%%%%%%%%%
       %LOC%   Max. sigma_2 and orb.number:    1.32    4
       %LOC%   Max. sigma_4 and orb.number:    1.66    4
-      %LOC%   Min. sigma_2 and orb.number:    1.06    6
-      %LOC%   Min. sigma_4 and orb.number:    1.32    6
+      %LOC%   Min. sigma_2 and orb.number:    1.06    8
+      %LOC%   Min. sigma_4 and orb.number:    1.32    8
 
 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    2.01   19
-      %LOC%   Max. sigma_4 and orb.number:    2.54   19
-      %LOC%   Min. sigma_2 and orb.number:    1.32   17
-      %LOC%   Min. sigma_4 and orb.number:    1.61   17
+      %LOC%   Max. sigma_2 and orb.number:    2.01   17
+      %LOC%   Max. sigma_4 and orb.number:    2.54   17
+      %LOC%   Min. sigma_2 and orb.number:    1.32   16
+      %LOC%   Min. sigma_4 and orb.number:    1.61   16
 
-    >>>  CPU Time used in Orbital Localization is   0.41 seconds
-    >>> wall Time used in Orbital Localization is   0.41 seconds
-    Calculating carmom matrix for DEC calculation...
+    >>>  CPU Time used in Orbital Localization is   0.77 seconds
+    >>> wall Time used in Orbital Localization is   0.77 seconds
     Memory set in input to be:    1.000     GB
 
 
     =============================================================================
-                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
+         -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
-
-
-    DEC calculation is carried out...
 
 
      ================================================ 
@@ -536,7 +601,7 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
     FOT (Fragment Optimization Threshold)               =        0.10E-03
     Use Pair Estimates to screen pairs                  =            TRUE
-    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
+    Pair distance cutoff threshold (Angstrom)           =        30.0    
     Use Pair Estimate initialisation number of atom     =     1
     Pair estimate model                                 =           MP2     
     Simple orbital thr.                                 =       0.500E-01
@@ -545,6 +610,7 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
     Fragment-adapted orbitals                           =           FALSE
     The Integral Screening threshold                    =       0.100E-09
     Memory Distribute Full info                         =           FALSE
+    Atomic Fragment Optimization Correction (AFOC)      =           FALSE
      
     DEC orbitals will be generated using  simple Lowdin charge analysis
     Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
@@ -576,259 +642,90 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
     Backup Time Interval(s)      =          300.00
     Use F12 correction           =           FALSE
      
- LOFEX: occ NTO and central atom   2   2
- LOFEX: vir NTO and central atom  10   5
- LOFEX: fragment nocc:    3
- LOFEX: fragment nvir:    5
- LOFEX: fragment nbas:   13
- LOFEX: fragment naux:   13
- CCSOL: MAIN LOOP      : 0.989    s
- Read TDSCF start guess
 
 
- ----------------------------
-   Coupled-cluster Jacobian  
- ----------------------------
+ ORBITAL EXTENT INFORMATION
+ **************************
+
+ Maximum occ orbital extent (#AOs) =     13   -- Orbital index     3
+ Maximum virt orbital extent (#AOs) =     13   -- Orbital index     3
+ Average occ orbital extent (#AOs) =       5.6667
+ Average virt orbital extent (#AOs) =       7.6667
+
+
+
+ LOFEX: fragment nocc:      4
+ LOFEX: fragment nvir:      9
+ LOFEX: fragment nMO :     13
+ LOFEX: fragment nbas:     15
+ LOFEX: fragment naux:     15
+
+ CCSOL: MAIN LOOP      : 0.457    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
+
+
+ -------------------------------
+  Non-linear CC Davidson solver 
+ -------------------------------
 
  Self-consistency threshold =  0.100E-03
+ Solve for right eigenvectors
+ Input excitation energies:
+      0.33828348
 
  ### Starting Davidson Macro-iterations
  ### ----------------------------------
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     1          1            5     0.210462E-01      0.31723727
- ###     1          2            1     0.834443E-04      0.31732072
- Read TDSCF start guess
-
-    CC Memory summary
-    -----------------
-     Allocated memory for array4   :   0.000     GB
-     Memory in use for array4      :   0.000     GB
-     Max memory in use for array4  :   0.000     GB
-    ------------------
-
-
-    ------------------------------------------------------
-    Total CPU  time used in DEC          :        0.195634     s
-    Total Wall time used in DEC          :        0.196000     s
-    ------------------------------------------------------
-
-
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 16/02/2016   Time: 23:05:08
-
-
-
-    =============================================================================
-                              -- end of DEC program --
-    =============================================================================
-
-
+ ###     1          1            2     0.576611E-01      0.28062238
+ ###     1          2            2     0.222182E-02      0.28284421
+ ###     1          3            2     0.858160E-04      0.28275839
 
  LOFEX: excitation energy NOT converged yet:   1
- LOFEX: excitation energy =  0.317321
-    Memory set in input to be:    1.000     GB
+ LOFEX: state index       =   1
+ LOFEX: excitation energy =  0.282758
+ LOFEX: energy difference =  0.282758
+ LOFEX: overlap with guess  =  0.997282
+ LOFEX: wall-time (min.)    =      0.01
+
+ LOFEX: fragment nocc:      8
+ LOFEX: fragment nvir:     12
+ LOFEX: fragment nMO :     20
+ LOFEX: fragment nbas:     21
+ LOFEX: fragment naux:     21
 
 
-    =============================================================================
-                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
-    =============================================================================
+ WARNING: LoFEx fragment include full molecule!!
+ CCSOL: MAIN LOOP      : 0.740    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
-    DEC calculation is carried out...
-
-
-     ================================================ 
-                      DEC-CC driver                   
-     ================================================ 
-
-
-    --------------------------
-       DEC input parameters   
-    --------------------------
-
-    FOT (Fragment Optimization Threshold)               =        0.10E-03
-    Use Pair Estimates to screen pairs                  =            TRUE
-    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
-    Use Pair Estimate initialisation number of atom     =     1
-    Pair estimate model                                 =           MP2     
-    Simple orbital thr.                                 =       0.500E-01
-    Expansion step size                                 =               5
-    Print level                                         =               0
-    Fragment-adapted orbitals                           =           FALSE
-    The Integral Screening threshold                    =       0.100E-09
-    Memory Distribute Full info                         =           FALSE
-     
-    DEC orbitals will be generated using  simple Lowdin charge analysis
-    Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
-     
-    The wave function Model used for Atomic Fragment expansion scheme = MP2     
-    This wave function model can be changed using the .FRAGEXPMODEL keyword
-    .FRAGEXPMODEL
-    .RICC2   
-    Wave function Model used for Atomic Fragment reduction scheme = MP2     
-    This wave function model can be changed using the .FRAGREDMODEL keyword
-    .FRAGREDMODEL
-    .RICC2   
-
-
-    --------------------------
-      Coupled-cluster input   
-    --------------------------
-
-    Wave function                =           RICC2   
-    Maximum number of iterations =             100
-    Convergence threshold        =       0.100E-05
-    Use CROP                     =            TRUE
-    CROP subspace                =               3
-    Use Preconditioner           =            TRUE
-    Precond. B                   =            TRUE
-    Debug mode                   =           FALSE
-    CC Solver distributes Memory =           FALSE
-    Memory Usage Allowed(GB)     =            1.00
-    Backup Time Interval(s)      =          300.00
-    Use F12 correction           =           FALSE
-     
- LOFEX: occ NTO and central atom   2   2
- LOFEX: vir NTO and central atom  10   5
- LOFEX: fragment nocc:    6
- LOFEX: fragment nvir:    8
- LOFEX: fragment nbas:   15
- LOFEX: fragment naux:   15
- CCSOL: MAIN LOOP      :  1.25    s
- Read TDSCF start guess
-
-
- ----------------------------
-   Coupled-cluster Jacobian  
- ----------------------------
+ -------------------------------
+  Non-linear CC Davidson solver 
+ -------------------------------
 
  Self-consistency threshold =  0.100E-03
+ Solve for right eigenvectors
+ Input excitation energies:
+      0.33828348
 
  ### Starting Davidson Macro-iterations
  ### ----------------------------------
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     1          1            4     0.316714E-01      0.28564936
- ###     1          2            2     0.120974E-02      0.28685910
- ###     1          3            1     0.453736E-04      0.28681372
- Read TDSCF start guess
-
-    CC Memory summary
-    -----------------
-     Allocated memory for array4   :   0.000     GB
-     Memory in use for array4      :   0.000     GB
-     Max memory in use for array4  :   0.000     GB
-    ------------------
-
-
-    ------------------------------------------------------
-    Total CPU  time used in DEC          :        0.309085     s
-    Total Wall time used in DEC          :        0.307000     s
-    ------------------------------------------------------
-
-
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 16/02/2016   Time: 23:05:08
-
-
-
-    =============================================================================
-                              -- end of DEC program --
-    =============================================================================
-
-
+ ###     1          1            2     0.534380E-01      0.28484549
+ ###     1          2            2     0.204038E-02      0.28688587
+ ###     1          3            2     0.782621E-04      0.28680761
 
  LOFEX: excitation energy NOT converged yet:   2
- LOFEX: excitation energy =  0.286814
- LOFEX: energy difference =  0.030507
-    Memory set in input to be:    1.000     GB
-
-
-    =============================================================================
-                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
-    =============================================================================
-
-
-    DEC calculation is carried out...
-
-
-     ================================================ 
-                      DEC-CC driver                   
-     ================================================ 
-
-
-    --------------------------
-       DEC input parameters   
-    --------------------------
-
-    FOT (Fragment Optimization Threshold)               =        0.10E-03
-    Use Pair Estimates to screen pairs                  =            TRUE
-    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
-    Use Pair Estimate initialisation number of atom     =     1
-    Pair estimate model                                 =           MP2     
-    Simple orbital thr.                                 =       0.500E-01
-    Expansion step size                                 =               5
-    Print level                                         =               0
-    Fragment-adapted orbitals                           =           FALSE
-    The Integral Screening threshold                    =       0.100E-09
-    Memory Distribute Full info                         =           FALSE
-     
-    DEC orbitals will be generated using  simple Lowdin charge analysis
-    Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
-     
-    The wave function Model used for Atomic Fragment expansion scheme = MP2     
-    This wave function model can be changed using the .FRAGEXPMODEL keyword
-    .FRAGEXPMODEL
-    .RICC2   
-    Wave function Model used for Atomic Fragment reduction scheme = MP2     
-    This wave function model can be changed using the .FRAGREDMODEL keyword
-    .FRAGREDMODEL
-    .RICC2   
-
-
-    --------------------------
-      Coupled-cluster input   
-    --------------------------
-
-    Wave function                =           RICC2   
-    Maximum number of iterations =             100
-    Convergence threshold        =       0.100E-05
-    Use CROP                     =            TRUE
-    CROP subspace                =               3
-    Use Preconditioner           =            TRUE
-    Precond. B                   =            TRUE
-    Debug mode                   =           FALSE
-    CC Solver distributes Memory =           FALSE
-    Memory Usage Allowed(GB)     =            1.00
-    Backup Time Interval(s)      =          300.00
-    Use F12 correction           =           FALSE
-     
- LOFEX: occ NTO and central atom   2   2
- LOFEX: vir NTO and central atom  10   5
- LOFEX: fragment nocc:    9
- LOFEX: fragment nvir:   12
- LOFEX: fragment nbas:   21
- LOFEX: fragment naux:   21
- CCSOL: MAIN LOOP      :  1.62    s
- Read TDSCF start guess
-
-
- ----------------------------
-   Coupled-cluster Jacobian  
- ----------------------------
-
- Self-consistency threshold =  0.100E-03
-
- ### Starting Davidson Macro-iterations
- ### ----------------------------------
- ###
- ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
- ### ---------------------------------------------------------------
- ###     1          1            4     0.220446E-04      0.28679168
- Read TDSCF start guess
+ LOFEX: state index       =   1
+ LOFEX: excitation energy =  0.286808
+ LOFEX: energy difference =  0.004049
+ LOFEX: overlap with guess  =  0.997698
+ LOFEX: wall-time (min.)    =      0.02
+ LOFEX: full orbital space has been included (quiting)
 
     CC Memory summary
     -----------------
@@ -839,13 +736,13 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :        0.364642     s
-    Total Wall time used in DEC          :        0.370000     s
+    Total CPU  time used in DEC          :         2.07200     s
+    Total Wall time used in DEC          :         2.07200     s
     ------------------------------------------------------
 
 
     Hostname       : pablo-AU                                          
-    Job finished   : Date: 16/02/2016   Time: 23:05:08
+    Job finished   : Date: 10/03/2017   Time: 11:49:38
 
 
 
@@ -855,14 +752,13 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
 
 
- LOFEX: excitation energy converged in iter:   3
- LOFEX: excitation energy =  0.286792
- LOFEX: energy difference =  0.000022
+ ==================================================================
+   LOFEX: Starting MACRO-ITERATION   1 for state   2
+ ==================================================================
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
- LOFEX: The first     1 NTO are frozen, the rest are localized
- LOFEX: smallest frozen NTO's relative sv^2  97.312
+ LOFEX: Relative importance of dominant pair of NTOs: sv^2 = 97.311865%
 
- %
       %LOC%  
       %LOC% *******  LOCALIZE     1 CORE ORBITALS ******
       %LOC%  
@@ -893,21 +789,21 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
       %LOC%  
       %LOC%   1 sigma_2 =  5.23 mu =  0.0E+00 grd =  9.8E+02 it =  1 TR =  0.50 step = 0.00
       %LOC%   2 sigma_2 =  3.81 mu = -1.4E+04 grd =  5.8E+02 it =  8 TR =  0.50 step = 1.50
-      %LOC%   3 sigma_2 =  2.62 mu = -1.9E+03 grd =  1.5E+02 it =  8 TR =  0.50 step = 1.00
-      %LOC%   4 sigma_2 =  2.60 mu = -7.1E+02 grd =  4.6E+01 it =  8 TR =  0.50 step = 1.00
-      %LOC%   5 sigma_2 =  2.32 mu = -3.5E+02 grd =  5.5E+01 it =  7 TR =  0.50 step = 1.50
-      %LOC%   6 sigma_2 =  2.12 mu = -1.4E+02 grd =  1.3E+01 it =  9 TR =  0.50 step = 1.00
-      %LOC%   7 sigma_2 =  2.12 mu = -8.0E+01 grd =  2.8E+00 it =  8 TR =  0.50 step = 1.00
-      %LOC%   8 sigma_2 =  2.08 mu = -3.9E+01 grd =  9.8E-01 it =  8 TR =  0.50 step = 1.00
-      %LOC%   9 sigma_2 =  2.05 mu = -3.2E+01 grd =  1.1E+00 it =  7 TR =  0.50 step = 1.00
-      %LOC%  10 sigma_2 =  2.02 mu = -1.4E+01 grd =  5.4E-01 it =  7 TR =  0.50 step = 1.00
-   1805.5172521523896     
-      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  5.3E-02 it =  7 TR =  0.50 step = 0.44
-      %LOC%  12 sigma_2 =  2.01 mu =  0.0E+00 grd =  5.2E-04 it =  8 TR =  0.50 step = 0.03
-      %LOC%  13 sigma_2 =  2.01 mu = -6.0E+00 grd =  1.5E-01 it = 16 TR =  0.50 step = 1.00
+      %LOC%   3 sigma_2 =  2.60 mu = -1.9E+03 grd =  1.5E+02 it =  8 TR =  0.50 step = 1.00
+      %LOC%   4 sigma_2 =  2.58 mu = -7.2E+02 grd =  4.6E+01 it =  8 TR =  0.50 step = 1.00
+      %LOC%   5 sigma_2 =  2.29 mu = -3.6E+02 grd =  5.7E+01 it =  7 TR =  0.50 step = 1.50
+      %LOC%   6 sigma_2 =  2.12 mu = -1.5E+02 grd =  1.4E+01 it =  8 TR =  0.50 step = 1.00
+      %LOC%   7 sigma_2 =  2.12 mu = -8.1E+01 grd =  3.0E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%   8 sigma_2 =  2.09 mu = -4.5E+01 grd =  1.2E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%   9 sigma_2 =  2.06 mu = -3.1E+01 grd =  1.1E+00 it =  8 TR =  0.50 step = 1.00
+      %LOC%  10 sigma_2 =  2.02 mu = -1.8E+01 grd =  6.4E-01 it =  7 TR =  0.50 step = 1.00
+   1529.5862502437246     
+      %LOC%  11 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.0E-01 it =  7 TR =  0.50 step = 0.61
+      %LOC%  12 sigma_2 =  2.01 mu =  0.0E+00 grd =  2.0E-03 it =  9 TR =  0.50 step = 0.07
+      %LOC%  13 sigma_2 =  2.01 mu = -6.0E+00 grd =  1.5E-01 it = 15 TR =  0.50 step = 1.00
       %LOC%  14 sigma_2 =  2.01 mu =  0.0E+00 grd =  1.2E-02 it =  6 TR =  0.50 step = 0.13
-      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.2E-04 it =  7 TR =  0.50 step = 0.02
-      %LOC%  16 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.5E-06 it =  6 TR =  0.50 step = 0.00
+      %LOC%  15 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.1E-04 it =  7 TR =  0.50 step = 0.02
+      %LOC%  16 sigma_2 =  2.01 mu =  0.0E+00 grd =  4.7E-06 it =  6 TR =  0.50 step = 0.00
       %LOC% 
       %LOC%  ********* Orbital localization converged ************
       %LOC%  *                                                   *
@@ -934,23 +830,19 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
 
       %LOC%  %%%%%%%%%%%%%% VIRTUAL LOCALITY  %%%%%%%%%%%%%%
-      %LOC%   Max. sigma_2 and orb.number:    2.01   11
+      %LOC%   Max. sigma_2 and orb.number:    2.01   16
       %LOC%   Max. sigma_4 and orb.number:    2.54   16
       %LOC%   Min. sigma_2 and orb.number:    1.32   14
       %LOC%   Min. sigma_4 and orb.number:    1.61   14
 
-    >>>  CPU Time used in Orbital Localization is   0.40 seconds
-    >>> wall Time used in Orbital Localization is   0.40 seconds
-    Calculating carmom matrix for DEC calculation...
+    >>>  CPU Time used in Orbital Localization is   0.76 seconds
+    >>> wall Time used in Orbital Localization is   0.76 seconds
     Memory set in input to be:    1.000     GB
 
 
     =============================================================================
-                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
+         -- Divide, Expand & Consolidate Coupled-Cluster calculation -- 
     =============================================================================
-
-
-    DEC calculation is carried out...
 
 
      ================================================ 
@@ -964,7 +856,7 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
     FOT (Fragment Optimization Threshold)               =        0.10E-03
     Use Pair Estimates to screen pairs                  =            TRUE
-    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
+    Pair distance cutoff threshold (Angstrom)           =        30.0    
     Use Pair Estimate initialisation number of atom     =     1
     Pair estimate model                                 =           MP2     
     Simple orbital thr.                                 =       0.500E-01
@@ -973,6 +865,7 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
     Fragment-adapted orbitals                           =           FALSE
     The Integral Screening threshold                    =       0.100E-09
     Memory Distribute Full info                         =           FALSE
+    Atomic Fragment Optimization Correction (AFOC)      =           FALSE
      
     DEC orbitals will be generated using  simple Lowdin charge analysis
     Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
@@ -1004,148 +897,90 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
     Backup Time Interval(s)      =          300.00
     Use F12 correction           =           FALSE
      
- WARNING: Reassigning virtupied orbital            5  from occ orbital            3  to occ orbital            5
- LOFEX: occ NTO and central atom   2   2
- LOFEX: vir NTO and central atom  10   3
- LOFEX: fragment nocc:    4
- LOFEX: fragment nvir:    6
- LOFEX: fragment nbas:   13
- LOFEX: fragment naux:   13
- CCSOL: MAIN LOOP      :  2.29    s
- Read TDSCF start guess
 
 
- ----------------------------
-   Coupled-cluster Jacobian  
- ----------------------------
+ ORBITAL EXTENT INFORMATION
+ **************************
+
+ Maximum occ orbital extent (#AOs) =     13   -- Orbital index     3
+ Maximum virt orbital extent (#AOs) =     13   -- Orbital index     2
+ Average occ orbital extent (#AOs) =       4.8889
+ Average virt orbital extent (#AOs) =       7.6667
+
+
+
+ LOFEX: fragment nocc:      5
+ LOFEX: fragment nvir:      8
+ LOFEX: fragment nMO :     13
+ LOFEX: fragment nbas:     15
+ LOFEX: fragment naux:     15
+
+ CCSOL: MAIN LOOP      : 0.537    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
+
+
+ -------------------------------
+  Non-linear CC Davidson solver 
+ -------------------------------
 
  Self-consistency threshold =  0.100E-03
+ Solve for right eigenvectors
+ Input excitation energies:
+      0.43321352
 
  ### Starting Davidson Macro-iterations
  ### ----------------------------------
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     2          1            6     0.688504E-02      0.42632848
- ###     1          2            1     0.102186E-03      0.42643067
- ###     1          3            1     0.151045E-05      0.42642916
- Read TDSCF start guess
-
-    CC Memory summary
-    -----------------
-     Allocated memory for array4   :   0.000     GB
-     Memory in use for array4      :   0.000     GB
-     Max memory in use for array4  :   0.000     GB
-    ------------------
-
-
-    ------------------------------------------------------
-    Total CPU  time used in DEC          :        0.240738     s
-    Total Wall time used in DEC          :        0.242000     s
-    ------------------------------------------------------
-
-
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 16/02/2016   Time: 23:05:09
-
-
-
-    =============================================================================
-                              -- end of DEC program --
-    =============================================================================
-
-
+ ###     1          1            2     0.406870E-01      0.39252649
+ ###     1          2            3     0.138973E-02      0.39391622
+ ###     1          3            3     0.506336E-04      0.39386559
 
  LOFEX: excitation energy NOT converged yet:   1
- LOFEX: excitation energy =  0.426429
-    Memory set in input to be:    1.000     GB
+ LOFEX: state index       =   2
+ LOFEX: excitation energy =  0.393866
+ LOFEX: energy difference =  0.393866
+ LOFEX: overlap with guess  =  0.997355
+ LOFEX: wall-time (min.)    =      0.02
+
+ LOFEX: fragment nocc:      8
+ LOFEX: fragment nvir:     12
+ LOFEX: fragment nMO :     20
+ LOFEX: fragment nbas:     21
+ LOFEX: fragment naux:     21
 
 
-    =============================================================================
-                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
-    =============================================================================
+ WARNING: LoFEx fragment include full molecule!!
+ CCSOL: MAIN LOOP      : 0.742    s
+ Reading file: scf_rsp_eigenvecs_ao.restart            
 
 
-    DEC calculation is carried out...
-
-
-     ================================================ 
-                      DEC-CC driver                   
-     ================================================ 
-
-
-    --------------------------
-       DEC input parameters   
-    --------------------------
-
-    FOT (Fragment Optimization Threshold)               =        0.10E-03
-    Use Pair Estimates to screen pairs                  =            TRUE
-    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
-    Use Pair Estimate initialisation number of atom     =     1
-    Pair estimate model                                 =           MP2     
-    Simple orbital thr.                                 =       0.500E-01
-    Expansion step size                                 =               5
-    Print level                                         =               0
-    Fragment-adapted orbitals                           =           FALSE
-    The Integral Screening threshold                    =       0.100E-09
-    Memory Distribute Full info                         =           FALSE
-     
-    DEC orbitals will be generated using  simple Lowdin charge analysis
-    Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
-     
-    The wave function Model used for Atomic Fragment expansion scheme = MP2     
-    This wave function model can be changed using the .FRAGEXPMODEL keyword
-    .FRAGEXPMODEL
-    .RICC2   
-    Wave function Model used for Atomic Fragment reduction scheme = MP2     
-    This wave function model can be changed using the .FRAGREDMODEL keyword
-    .FRAGREDMODEL
-    .RICC2   
-
-
-    --------------------------
-      Coupled-cluster input   
-    --------------------------
-
-    Wave function                =           RICC2   
-    Maximum number of iterations =             100
-    Convergence threshold        =       0.100E-05
-    Use CROP                     =            TRUE
-    CROP subspace                =               3
-    Use Preconditioner           =            TRUE
-    Precond. B                   =            TRUE
-    Debug mode                   =           FALSE
-    CC Solver distributes Memory =           FALSE
-    Memory Usage Allowed(GB)     =            1.00
-    Backup Time Interval(s)      =          300.00
-    Use F12 correction           =           FALSE
-     
- WARNING: Reassigning virtupied orbital            5  from occ orbital            3  to occ orbital            5
- LOFEX: occ NTO and central atom   2   2
- LOFEX: vir NTO and central atom  10   3
- LOFEX: fragment nocc:    6
- LOFEX: fragment nvir:    8
- LOFEX: fragment nbas:   15
- LOFEX: fragment naux:   15
- CCSOL: MAIN LOOP      :  2.57    s
- Read TDSCF start guess
-
-
- ----------------------------
-   Coupled-cluster Jacobian  
- ----------------------------
+ -------------------------------
+  Non-linear CC Davidson solver 
+ -------------------------------
 
  Self-consistency threshold =  0.100E-03
+ Solve for right eigenvectors
+ Input excitation energies:
+      0.43321352
 
  ### Starting Davidson Macro-iterations
  ### ----------------------------------
  ###
  ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
  ### ---------------------------------------------------------------
- ###     1          1            6     0.339842E-01      0.39244499
- ###     2          2            5     0.125917E-02      0.39370416
- ###     1          3            1     0.457645E-04      0.39365840
- Read TDSCF start guess
+ ###     1          1            2     0.407138E-01      0.39249977
+ ###     1          2            3     0.139208E-02      0.39389185
+ ###     1          3            3     0.507785E-04      0.39384107
+
+ LOFEX: excitation energy converged in iter:   2
+ LOFEX: state index       =   2
+ LOFEX: excitation energy =  0.393841
+ LOFEX: energy difference =  0.000025
+ LOFEX: overlap with guess  =  0.997348
+ LOFEX: wall-time (min.)    =      0.02
+ LOFEX: full orbital space has been included (quiting)
 
     CC Memory summary
     -----------------
@@ -1156,13 +991,13 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
 
     ------------------------------------------------------
-    Total CPU  time used in DEC          :        0.381898     s
-    Total Wall time used in DEC          :        0.384000     s
+    Total CPU  time used in DEC          :         2.43200     s
+    Total Wall time used in DEC          :         2.43400     s
     ------------------------------------------------------
 
 
     Hostname       : pablo-AU                                          
-    Job finished   : Date: 16/02/2016   Time: 23:05:09
+    Job finished   : Date: 10/03/2017   Time: 11:49:42
 
 
 
@@ -1172,145 +1007,41 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
 
 
- LOFEX: excitation energy NOT converged yet:   2
- LOFEX: excitation energy =  0.393658
- LOFEX: energy difference =  0.032771
-    Memory set in input to be:    1.000     GB
-
-
-    =============================================================================
-                 -- Divide, Expand & Consolidate Coupled-Cluster -- v: 0.02   
-    =============================================================================
-
-
-    DEC calculation is carried out...
-
-
-     ================================================ 
-                      DEC-CC driver                   
-     ================================================ 
-
-
-    --------------------------
-       DEC input parameters   
-    --------------------------
-
-    FOT (Fragment Optimization Threshold)               =        0.10E-03
-    Use Pair Estimates to screen pairs                  =            TRUE
-    Pair distance cutoff threshold (Angstrom)           =       0.100E+04
-    Use Pair Estimate initialisation number of atom     =     1
-    Pair estimate model                                 =           MP2     
-    Simple orbital thr.                                 =       0.500E-01
-    Expansion step size                                 =               5
-    Print level                                         =               0
-    Fragment-adapted orbitals                           =           FALSE
-    The Integral Screening threshold                    =       0.100E-09
-    Memory Distribute Full info                         =           FALSE
-     
-    DEC orbitals will be generated using  simple Lowdin charge analysis
-    Assignment of Molecular Orbitals to Atoms will be based on Lowdin charge analysis
-     
-    The wave function Model used for Atomic Fragment expansion scheme = MP2     
-    This wave function model can be changed using the .FRAGEXPMODEL keyword
-    .FRAGEXPMODEL
-    .RICC2   
-    Wave function Model used for Atomic Fragment reduction scheme = MP2     
-    This wave function model can be changed using the .FRAGREDMODEL keyword
-    .FRAGREDMODEL
-    .RICC2   
-
-
-    --------------------------
-      Coupled-cluster input   
-    --------------------------
-
-    Wave function                =           RICC2   
-    Maximum number of iterations =             100
-    Convergence threshold        =       0.100E-05
-    Use CROP                     =            TRUE
-    CROP subspace                =               3
-    Use Preconditioner           =            TRUE
-    Precond. B                   =            TRUE
-    Debug mode                   =           FALSE
-    CC Solver distributes Memory =           FALSE
-    Memory Usage Allowed(GB)     =            1.00
-    Backup Time Interval(s)      =          300.00
-    Use F12 correction           =           FALSE
-     
- WARNING: Reassigning virtupied orbital            5  from occ orbital            3  to occ orbital            5
- LOFEX: occ NTO and central atom   2   2
- LOFEX: vir NTO and central atom  10   3
- LOFEX: fragment nocc:    9
- LOFEX: fragment nvir:   12
- LOFEX: fragment nbas:   21
- LOFEX: fragment naux:   21
- CCSOL: MAIN LOOP      :  3.02    s
- Read TDSCF start guess
-
-
- ----------------------------
-   Coupled-cluster Jacobian  
- ----------------------------
-
- Self-consistency threshold =  0.100E-03
-
- ### Starting Davidson Macro-iterations
- ### ----------------------------------
- ###
- ### State no.  Macro-it   # Micro-it  delta(freq.)     freq. (a.u.)
- ### ---------------------------------------------------------------
- ###     1          1            6     0.236877E-04      0.39363471
- Read TDSCF start guess
-
-    CC Memory summary
-    -----------------
-     Allocated memory for array4   :   0.000     GB
-     Memory in use for array4      :   0.000     GB
-     Max memory in use for array4  :   0.000     GB
-    ------------------
-
-
-    ------------------------------------------------------
-    Total CPU  time used in DEC          :        0.422352     s
-    Total Wall time used in DEC          :        0.424000     s
-    ------------------------------------------------------
-
-
-    Hostname       : pablo-AU                                          
-    Job finished   : Date: 16/02/2016   Time: 23:05:10
 
 
 
-    =============================================================================
-                              -- end of DEC program --
-    =============================================================================
+                  $$\                $$$$$$$$\ $$$$$$$$\           
+                  $$ |               $$  _____|$$  _____|          
+                  $$ |      $$$$$$\  $$ |      $$ |      $$\   $$\ 
+                  $$ |     $$  __$$\ $$$$$\    $$$$$\    \$$\ $$  |
+                  $$ |     $$ /  $$ |$$  __|   $$  __|    \$$$$  / 
+                  $$ |     $$ |  $$ |$$ |      $$ |       $$  $$<  
+                  $$$$$$$$\\$$$$$$  |$$ |      $$$$$$$$\ $$  /\$$\ 
+                  \________|\______/ \__|      \________|\__/  \__|
 
 
 
- LOFEX: excitation energy converged in iter:   3
- LOFEX: excitation energy =  0.393635
- LOFEX: energy difference =  0.000024
-
-
-      ******************************************************************************
-      *                           TDHF excitation energies                         *
-      ******************************************************************************
+      *******************************************************************************
+      *                           TDHF excitation energies                          *
+      *******************************************************************************
 
             Exci.    Hartree           eV            cm-1
               1      0.3382835       9.205167       74244.64    
               2      0.4332135       11.78835       95079.37    
 
 
-      ******************************************************************************
-      *                      RICC2   LoFEx  excitation energies                    *
-      ******************************************************************************
+      *******************************************************************************
+      *                      RICC2   LoFEx   excitation energies                    *
+      *******************************************************************************
 
             Exci.    Hartree           eV            cm-1       Overlap w. guess   
-              1      0.2867917       7.804003       62943.50      0.9976888    
-              2      0.3936347       10.71135       86392.83      0.9973122    
+              1      0.2868076       7.804436       62946.99      0.9976975    
+              2      0.3938411       10.71697       86438.12      0.9973477    
+
+    Total wall-time in LoFEx (includes restarts):       0.10 min.
 
 
-    Total no. of matmuls used:                      6036
+    Total no. of matmuls used:                      6243
     Total no. of Fock/KS matrix evaluations:           8
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
@@ -1318,20 +1049,21 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
       Max allocated memory, TOTAL                          4.447 MB
-      Max allocated memory, type(matrix)                 159.256 kB
+      Max allocated memory, type(matrix)                 166.376 kB
       Max allocated memory, real(realk)                    4.444 MB
       Max allocated memory, integer                       37.396 kB
-      Max allocated memory, logical                        1.740 kB
+      Max allocated memory, logical                        1.812 kB
       Max allocated memory, character                      4.160 kB
-      Max allocated memory, AOBATCH                       28.672 kB
-      Max allocated memory, DECORBITAL                     2.688 kB
-      Max allocated memory, ARRAY                        291.648 kB
+      Max allocated memory, AOBATCH                       44.032 kB
+      Max allocated memory, DECORBITAL                     2.624 kB
+      Max allocated memory, BATCHTOORB                     0.112 kB
+      Max allocated memory, ARRAY                          4.848 kB
       Max allocated memory, ODBATCH                        5.368 kB
       Max allocated memory, LSAOTENSOR                    29.792 kB
       Max allocated memory, SLSAOTENSOR                   28.520 kB
       Max allocated memory, ATOMTYPEITEM                 688.752 kB
-      Max allocated memory, ATOMITEM                       7.168 kB
-      Max allocated memory, LSMATRIX                       2.968 kB
+      Max allocated memory, ATOMITEM                       7.392 kB
+      Max allocated memory, LSMATRIX                       4.928 kB
       Max allocated memory, OverlapT                      99.968 kB
       Max allocated memory, linkshell                      1.344 kB
       Max allocated memory, integrand                    258.048 kB
@@ -1344,9 +1076,9 @@ Residual norm for vector   2 is:   0.887478E-04    and eigenvalue =   0.43321352
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   3.19 seconds
-    >>> wall Time used in LSDALTON is   3.21 seconds
+    >>>  CPU Time used in LSDALTON is   6.93 seconds
+    >>> wall Time used in LSDALTON is   6.93 seconds
 
     End simulation
-     Date and time (Linux)  : Tue Feb 16 23:05:10 2016
+     Date and time (Linux)  : Fri Mar 10 11:49:42 2017
      Host name              : pablo-AU                                

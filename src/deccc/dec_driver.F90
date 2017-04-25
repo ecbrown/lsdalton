@@ -953,6 +953,8 @@ subroutine print_dec_info()
 
    write(LU,'(4X,a,g15.3)') 'Simple orbital thr.                                 = ',&
         & DECinfo%simple_orbital_threshold
+   write(LU,'(4X,a,i5)')    'Initial Fragment size                               =           ',&
+        & DECinfo%Frag_init_Size
    write(LU,'(4X,a,i5)')    'Expansion step size                                 =           ',&
         & DECinfo%Frag_Exp_Size
    write(LU,'(4X,a,i5)')    'Print level                                         =           ',DECinfo%PL

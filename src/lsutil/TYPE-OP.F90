@@ -3672,7 +3672,6 @@ subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
   type(matrix) :: Dx
   character(len=8)        :: Filename
   !
-  TYPE(BASISINFO)    :: BASIS
   !type(matrix) :: TMP
   !real(realk),ALLOCATABLE :: TMP(:,:)
   real(realk),pointer     :: XCAODENS(:,:),TMP(:,:)
@@ -3694,7 +3693,7 @@ subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
   !do icoor=1,3
   write(*,*) "test1"
   
-  Write(*,*) "LABELindex", BASIS%BINFO(1)%Labelindex
+  Write(*,*) "LABELindex", ls%input%BASIS%BINFO(1)%Labelindex
   call TurboMoleReorderMatrix(ls%input%BASIS,ls%input%MOLECULE,Dx%nrow,TMP,XCAODENS)
   
   !call mem_dealloc(TMP)

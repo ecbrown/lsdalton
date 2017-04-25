@@ -37,6 +37,7 @@ module full
   use fullrimp2 !,only: full_canonical_rimp2
   use fullrimp2f12 
   use fullmp2 
+  use ricc2_module
   use full_mp3_module
   use fulllaomp2, only: full_canonical_laomp2
   use configurationType
@@ -103,52 +104,53 @@ contains
 
     else
        !MODIFY FOR NEW MODEL
-       if(DECinfo%ccModel==MODEL_RIMP2)then
+       select case(DECinfo%ccmodel)
+       case(MODEL_RIMP2)
           call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)
-       elseif(DECinfo%ccModel==MODEL_SOSRIMP2)then
+       case(MODEL_SOSRIMP2)
           call full_canonical_rimp2(MyMolecule,MyLsitem,Ecorr)       
-       elseif(DECinfo%ccModel==MODEL_LAOMP2)then
+       case(MODEL_LAOMP2)
           call full_canonical_laomp2(MyMolecule,MyLsitem,Ecorr)       
-       elseif(DECinfo%ccModel==MODEL_LSTHCRIMP2)then
+       case(MODEL_LSTHCRIMP2)
           call lsquit('full_canonical_ls_thc_rimp2 not implemented',-1)
-       elseif(DECinfo%ccmodel==MODEL_MP3) then
+       case(MODEL_MP3)
           call full_canonical_mp3(MyMolecule,MyLsitem,config,Ecorr)
-       else
-          if(DECinfo%ccModel==MODEL_MP2) then
-             IF(DECinfo%F12.AND..NOT.DECinfo%RIF12)THEN
-                !Calc MP2 energy as part of F12 correction later on
-             ELSE
-                if(DECinfo%use_canonical .and. (.not. DECinfo%CCexci) ) then
-                   ! Do not use canonical MP2 routine when CC eigenvalues are requested
-                   ! because we need output amplitudes.
-                   
-                   !simple conventional MP2 calculation only works for canonical orbitals
-                   !no amplitudes stored. MP2B requires (nb,nb,nb) can be fully distributed
-                   IF(DECinfo%MPMP2)THEN
-                      call full_canonical_mpmp2(MyMolecule,MyLsitem,Ecorr)
-                   ELSE
-                      if(DECInfo%UNREST)then
-                         call full_canon_unrest_mp2(MyMolecule,MyLsitem,config,Ecorr)
-                      else
-                         call full_canonical_mp2(MyMolecule,MyLsitem,config,Ecorr)
-                      endif
-                   ENDIF
-                else
-                   !Call routine which calculates individual fragment 
-                   !contributions and prints them,
-                   !works both for canonical and local orbitals
-                   call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
-                end if
-             ENDIF
-          else
-             IF(DECinfo%F12)THEN
-                !postpone calculation to later
-                print*,'POSTPONE CCSD F12 calc'
-             ELSE
+       case(MODEL_RIMP3)
+          call full_canonical_rimp3(MyMolecule,MyLsitem,config,Ecorr)
+       case (MODEL_MP2)
+          IF(DECinfo%F12.AND..NOT.DECinfo%RIF12)THEN
+             !Calc MP2 energy as part of F12 correction later on
+          ELSE
+             if(DECinfo%use_canonical .and. (.not. DECinfo%CCexci) ) then
+                ! Do not use canonical MP2 routine when CC eigenvalues are requested
+                ! because we need output amplitudes.
+
+                !simple conventional MP2 calculation only works for canonical orbitals
+                !no amplitudes stored. MP2B requires (nb,nb,nb) can be fully distributed
+                IF(DECinfo%MPMP2)THEN
+                   call full_canonical_mpmp2(MyMolecule,MyLsitem,Ecorr)
+                ELSE
+                   if(DECInfo%UNREST)then
+                      call full_canon_unrest_mp2(MyMolecule,MyLsitem,config,Ecorr)
+                   else
+                      call full_canonical_mp2(MyMolecule,MyLsitem,config,Ecorr)
+                   endif
+                ENDIF
+             else
+                !Call routine which calculates individual fragment 
+                !contributions and prints them,
+                !works both for canonical and local orbitals
                 call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
-             ENDIF
-          end if
-       end if
+             end if
+          ENDIF
+       case default
+          IF(DECinfo%F12)THEN
+             !postpone calculation to later
+             print*,'POSTPONE CCSD F12 calc'
+          ELSE
+             call full_cc_dispatch(MyMolecule,mylsitem,Ecorr)          
+          ENDIF
+       end select
 
        !Calculate F12 Correction
        IF(DECinfo%F12)THEN

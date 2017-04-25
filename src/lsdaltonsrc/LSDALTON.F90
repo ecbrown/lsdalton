@@ -159,6 +159,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   ! Init LSdalton calculation and get lsitem and config structures, and perform
   ! basic tests
   call init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
+  call flush(lupri)
 
 #ifdef HAS_PCMSOLVER
         !
@@ -802,6 +803,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            if (config%decomp%cfg_mlo) then
               write(ls%lupri,*)
               call optimloc(Cmo,config%decomp%nocc,config%decomp%cfg_mlo_m,ls,config%davidOrbLoc)
+              if (config%davidOrbLoc%make_orb_plot) then
+                 call make_orbitalplot_file(CMO,config%davidOrbLoc,ls,config%plt)
+              end if
            else
                call lsquit('No localization type was requested',ls%lupri)
            end if

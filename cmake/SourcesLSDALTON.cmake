@@ -39,6 +39,7 @@ set(LSUTIL_TYPE_SOURCES
     src/lsutil/file-operations.F90
     src/lsutil/ls_parameters.F90
     src/lsutil/AOType.F90
+    src/lsutil/purification_type.F90
     src/lsutil/fundamental.F90
     src/lsutil/dftType.F90
     src/lsutil/gpu_devices.F90
@@ -157,11 +158,14 @@ set(LSUTILLIB_SOURCES
     src/lsutil/wannier_types.F90
     src/lsutil/wannier_utils.F90
     src/lsutil/wannierSettings.F90
+    src/lsutil/density_purification.F90
     )
 
 set(CUDA_GPU_INTERFACE_SOURCES
     src/cuda/gpu_interfaces.F90
+    src/cuda/BlockedDgemm.F90
     )
+  
 set(DFTFUNC_SOURCES
     src/dft/fun-example.c
     src/dft/fun-b97-1.c

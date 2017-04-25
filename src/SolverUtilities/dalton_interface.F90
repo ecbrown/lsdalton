@@ -12,7 +12,7 @@ MODULE dal_interface
        & mat_zero, mat_free, mat_add, mat_print, mat_read_from_disk,mat_add,&
        & mat_abs_max_elm, mat_daxpy, mat_trans, mat_mul, mat_inv,&
        & mat_set_from_full, mat_assign, mat_scal,mat_tr
-  use matrix_util,only: mat_get_isym, mcweeney_purify
+  use matrix_util,only: mat_get_isym
    use TYPEDEFTYPE, only: lsitem, lssetting
    use TYPEDEF, only: typedef_setlist_valence2full,getNbasis
    use basis_typetype,only:VALBasParam

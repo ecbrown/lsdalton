@@ -1,0 +1,8 @@
+BASIS
+cc-pVDZ Aux=cc-pVDZ-RI
+	Energy:      -0.3290367
+
+Atomtypes=1 Nosymmetry Angstrom Charge=0
+Charge=1 Atoms=2
+H    0.000000	0.000000	0.000000
+H    0.000000	0.000000	0.740000

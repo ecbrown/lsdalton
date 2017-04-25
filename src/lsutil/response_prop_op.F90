@@ -90,10 +90,7 @@ Contains
   subroutine NTOinputitem_set_default_config(NTOinput)
     implicit none
     type(NTOinputItem),intent(inout) :: NTOinput
-    NTOinput%store = .false.
-    NTOinput%plt = .false.
-    NTOinput%PL = 1
-    NTOinput%thres = 0.01_realk
+    NTOinput%thres = 0.1_realk
   end subroutine NTOinputitem_set_default_config
 
   !> \brief Sets default parameters for polarizability calculation.

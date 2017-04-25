@@ -51,7 +51,7 @@ option(ENABLE_LSLIB          "Enable liblsdalton for external linking"          
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
 option(ENABLE_PELIB          "Enable Polarizable Embedding (PE) library"        ON)
-option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         ON)
+option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         OFF)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
 option(ENABLE_CSR            "Enable MKL compressed sparse row"                 OFF)
 option(ENABLE_SCALAPACK      "Enable SCALAPACK"                                 OFF)
@@ -81,6 +81,12 @@ option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
 # Gen1Int interface, OpenRSP needs QcMatrix library
 if(ENABLE_OPENRSP)
     set(ENABLE_QCMATRIX ON)
+endif()
+
+if(ENABLE_CHEMSHELL)
+    set(ENABLE_PELIB OFF)     #Chemshell does not use pelib
+    set(ENABLE_PCMSOLVER OFF) #Chemshell does not use pcm
+    set(ENABLE_DEC OFF)       #Chemshell does not use dec
 endif()
 
 set(EXTERNAL_LIBS)

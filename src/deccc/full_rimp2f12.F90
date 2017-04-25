@@ -2283,10 +2283,15 @@ contains
     real(realk) :: CoulombF12X1,ExchangeF12X1
     real(realk),pointer :: oofock(:,:)
     type(matrix) :: Ftmp(1),Fcc,Fii
-    logical :: file_exist
+    logical :: file_exist,Densfit
     EV1 = 0.0E0_realk
     EB1 = 0.0E0_realk
     EX1 = 0.0E0_realk
+    Densfit = mylsitem%setting%scheme%densfit
+    IF(Densfit)THEN
+       WRITE(DECinfo%output,*)'Warning: NaturalLinearScalingF12Terms done without DF.'
+       mylsitem%setting%scheme%densfit=.FALSE.
+    ENDIF
     
     call LSTIMER('START ',TS2,TE2,DECinfo%output)
     IF(.NOT.MyMolecule%EF12NLSV1Done)THEN
@@ -2305,6 +2310,7 @@ contains
           !Write the EF12singles to restart file
           inquire(file='F12MAT.restart',exist=file_exist)
           IF(file_exist)THEN
+             funit = -1
              call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
              WRITE(funit) EV1
              call lsclose(funit,'KEEP')
@@ -2348,6 +2354,7 @@ contains
           !Write the EF12singles to restart file
           inquire(file='F12MAT.restart',exist=file_exist)
           IF(file_exist)THEN
+             funit = -1
              call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
              WRITE(funit) EX1
              call lsclose(funit,'KEEP')
@@ -2372,6 +2379,7 @@ contains
           !Write the EB1 to restart file
           inquire(file='F12MAT.restart',exist=file_exist)
           IF(file_exist)THEN
+             funit = -1
              call lsopen(funit,'F12MAT.restart','OLD','UNFORMATTED',POSIN='APPEND')
              WRITE(funit) EB1
              call lsclose(funit,'KEEP')
@@ -2379,6 +2387,7 @@ contains
        ENDIF
        MyMolecule%EF12NLSB1 = EB1
     ENDIF
+    mylsitem%setting%scheme%densfit=Densfit
 
     call LSTIMER('FULL-LS-F12',TS2,TE2,DECinfo%output)
   end subroutine NaturalLinearScalingF12Terms

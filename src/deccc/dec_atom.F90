@@ -352,6 +352,8 @@ contains
     fragment%DsdvAOS = 0.0E0_realk
     Dcntr = 0
     Rcntr = 0
+    ! Not meaningful to do this for DECCO
+NotDECCO: if(.not. DECinfo%decco) then
     if(.not.fragment%pairfrag)then
       do i=1,natoms
         if( all_atoms(i) )then
@@ -382,6 +384,7 @@ contains
       if( Rcntr > 1 )fragment%RsdvAOS = ( fragment%RsdvAOS / float( Rcntr - 1 ) )**(0.5E0_realk)
       if( Dcntr > 1 )fragment%DsdvAOS = ( fragment%DsdvAOS / float( Dcntr - 1 ) )**(0.5E0_realk)
     endif
+end if NotDECCO
     call mem_dealloc( all_atoms )
 
 
@@ -1250,7 +1253,7 @@ contains
      nexp_vir = ceiling(DECinfo%Frag_Exp_Size*nv_full*1.0E0_realk/natoms)
 
      ! SCHEME 1:
-     if (DECinfo%Frag_Exp_Scheme == 1) then
+     if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeDistance) then
         ! The priority list for scheme one is based on distance:
         if (DECinfo%decco) then 
            ! Distances between occ and virt orbitals
@@ -1303,7 +1306,7 @@ contains
         end if
 
      ! SCHEME 2:
-     else if (DECinfo%Frag_Exp_Scheme == 2) then
+     else if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeFock) then
         ! The priority list for scheme 2 is based on contribution to the fock matrix:
         ! Get contribution from local occupied orbitals:
         call mem_alloc(occ_priority_list,no_full)
@@ -1318,11 +1321,11 @@ contains
         call mem_dealloc(vir_priority_list)
 
      ! SCHEME 3:
-     else if (DECinfo%Frag_Exp_Scheme == 3) then
+     else if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeAbsOverlap) then
         call get_abs_overlap_priority_list(MyMolecule,MyFragment,&
            &track_occ_priority_list,track_vir_priority_list)
      ! SCHEME 4:
-     else if (DECinfo%Frag_Exp_Scheme == 4) then
+     else if (DECinfo%Frag_Exp_Scheme == FragExpRedSchemeCommon) then
         ! The priority list for scheme 4 is based on a common distance list 
         ! for occupied and virtual orbitals, it is set here:
         if (DECinfo%decco) then 
@@ -1415,7 +1418,7 @@ contains
      ! ======================================
      ! WARNING if you change this you have to change dec_settings accordingly
      ! SCHEME 1:
-     if (DECinfo%Frag_RedOcc_Scheme == 1) then
+     if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeEnergyContrib) then
         ! The priority list for scheme one is based on energy contribution:
         ! Get contribution from local occupied orbitals:
         call mem_alloc(occ_priority_list,no_full)
@@ -1424,7 +1427,7 @@ contains
         call mem_dealloc(occ_priority_list)
 
      ! SCHEME 2:
-     else if (DECinfo%Frag_RedOcc_Scheme == 2) then
+     else if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeFock) then
         ! The priority list for scheme 2 is based on contribution to the fock matrix:
         ! Get contribution from local occupied orbitals:
         call mem_alloc(occ_priority_list,no_full)
@@ -1433,7 +1436,7 @@ contains
         call mem_dealloc(occ_priority_list)
 
      ! SCHEME 3:
-     else if (DECinfo%Frag_RedOcc_Scheme == 3) then
+     else if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeDistance) then
         ! The priority list for scheme 3 is based on distance:
         if (DECinfo%decco) then 
            ! Distance between occ and occ orbitals
@@ -1461,7 +1464,7 @@ contains
            call mem_dealloc(DistOccAtom)
         end if
      ! SCHEME 4:
-     else if (DECinfo%Frag_RedOcc_Scheme == 4) then
+     else if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeCommon) then
         ! The priority list for scheme 4 is based on a common distance list 
         ! for occupied and virtual orbitals, it is set in the virtual part:
      else
@@ -1471,7 +1474,7 @@ contains
      ! 2) DEFINE REDUCTION OF VIRTUAL SPACE:
      ! =====================================
      ! SCHEME 1:
-     if (DECinfo%Frag_RedVir_Scheme == 1) then
+     if (DECinfo%Frag_RedVir_Scheme == FragExpRedSchemeEnergyContrib) then
         ! Get contribution from local virtual orbitals:
         call mem_alloc(vir_priority_list,nv_full)
         call get_energy_priority_list(MyFragment,nv_full,.false., &
@@ -1479,15 +1482,15 @@ contains
         call mem_dealloc(vir_priority_list)
 
      ! SCHEME 2:
-     else if (DECinfo%Frag_RedVir_Scheme == 2) then
-        ! Get contribution from local virtual orbitals:
+     else if (DECinfo%Frag_RedVir_Scheme == FragExpRedSchemeFock) then
+        ! Get contribution from Fock matrix:
         call mem_alloc(vir_priority_list,nv_full)
         call get_fock_priority_list(MyFragment,MyMolecule,nv_full,.false., &
            & track_vir_priority_list,vir_priority_list)
         call mem_dealloc(vir_priority_list)
 
      ! SCHEME 3:
-     else if (DECinfo%Frag_RedVir_Scheme == 3) then
+     else if (DECinfo%Frag_RedVir_Scheme == FragExpRedSchemeDistance) then
         if (DECinfo%decco) then 
            ! Distances between occ and virt orbitals
            call mem_alloc(DistVirOcc,nv_full,no_full)
@@ -1514,7 +1517,7 @@ contains
            call mem_dealloc(DistVirAtom)
         end if
      ! SCHEME 4:
-     else if (DECinfo%Frag_RedOcc_Scheme == 4) then
+     else if (DECinfo%Frag_RedOcc_Scheme == FragExpRedSchemeCommon) then
         ! The priority list for scheme 4 is based on a common distance list 
         ! for occupied and virtual orbitals, it is set here:
         if (DECinfo%decco) then 
@@ -2127,7 +2130,7 @@ contains
   !> \brief   Get priority list of orbitals ordered based on lowdin weighted distance list
   !> \author: Pablo Baudin
   !> \date:   Dec. 2015
-  subroutine get_lofex_lowdist_list(MyMolecule,full_oidx,full_vidx,track_list,lsit,list)
+  subroutine get_lofex_lowdist_list(MyMolecule,full_oidx,full_vidx,track_list,lsit,nnto,list)
      implicit none
      type(fullmolecule), intent(in) :: MyMolecule
      !> specific orbital index in the full space
@@ -2135,23 +2138,25 @@ contains
      integer, intent(inout) :: track_list(MyMolecule%nMO)
      !> General LS info
      type(lsitem),intent(inout) :: lsit
+     !> number of NTOs in XOS:
+     integer, intent(in) :: nnto
      !> actual measure list 
      real(realk), intent(inout), optional :: list(mymolecule%nMO)
 
      real(realk), pointer :: list_to_sort(:), dist_atom_orb(:,:)
-     real(realk), pointer :: lowdin_charge(:,:), ShalfC(:,:)
-     real(realk) :: tpr
+     real(realk), pointer :: lowdin_charge(:,:), ShalfC(:,:), sublist(:)
+     real(realk) :: tpr, mini
 
-     integer :: no, nv, nx, nb, i, j, ista, iend, natoms, tmp
+     integer :: no, nv, nm, nb, i, j, k, ista, iend, natoms, tmp
 
      no = MyMolecule%nocc
      nv = MyMolecule%nvirt
-     nx = MyMolecule%nMO
+     nm = MyMolecule%nMO
      nb = MyMolecule%nbasis
      natoms = mymolecule%natoms
 
-     call mem_alloc(lowdin_charge,natoms,2)
-     call mem_alloc(ShalfC,nb,nx)
+     call mem_alloc(lowdin_charge,natoms,2*nnto)
+     call mem_alloc(ShalfC,nb,nm)
 
      ! Get Lowdin matrix S^{1/2} C
      call Get_matrix_for_lowdin_analysisFull(MyMolecule,lsit,ShalfC)
@@ -2164,8 +2169,12 @@ contains
         iend = mymolecule%atom_end(i) 
         do j=ista,iend
 
-           lowdin_charge(i,1) = lowdin_charge(i,1) + ShalfC(j,full_oidx)**2.0e0_realk
-           lowdin_charge(i,2) = lowdin_charge(i,2) + ShalfC(j,full_vidx)**2.0e0_realk
+           do k=1,nnto
+              lowdin_charge(i,k) = lowdin_charge(i,k) + ShalfC(j,full_oidx+k-1)**2.0e0_realk
+           end do
+           do k=1,nnto
+              lowdin_charge(i,k+nnto) = lowdin_charge(i,k+nnto) + ShalfC(j,full_vidx+k-1)**2.0e0_realk
+           end do
 
         end do
      end do
@@ -2173,75 +2182,88 @@ contains
 
 
      ! get distance table between MOs and atoms
-     call mem_alloc(dist_atom_orb,natoms,nx)
+     call mem_alloc(dist_atom_orb,natoms,nm)
      call general_distance_table(natoms,no,MyMolecule%AtomCenters, &
         & MyMolecule%carmomocc,dist_atom_orb(:,1:no))
      call general_distance_table(natoms,nv,MyMolecule%AtomCenters, &
-        & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nx))
+        & MyMolecule%carmomvirt,dist_atom_orb(:,no+1:nm))
 
       
+     call mem_alloc(sublist,2*nnto)
+     sublist = huge(0.0_realk)
      if (present(list)) then
-        list = huge(0.0E0_realk)
-        do i=1,nx
+        list = huge(0.0_realk)
+        do i=1,nm
            do j=1,natoms
               track_list(i) = i
 
-              ! avoid division problems
-              if (lowdin_charge(j,1)<1.0e-14_realk) cycle
-              if (lowdin_charge(j,2)<1.0e-14_realk) cycle
+              ! get modified distance for orbital i and atom j
+              do k=1,nnto
+                 if (lowdin_charge(j,k)<1.0e-14_realk) cycle 
+                 sublist(k) = dist_atom_orb(j,i)/lowdin_charge(j,k)
+              end do
+              do k=1,nnto 
+                 if (lowdin_charge(j,k+nnto)<1.0e-14_realk) cycle
+                 sublist(k+nnto) = dist_atom_orb(j,i)/lowdin_charge(j,k+nnto)
+              end do
 
-              list(i) = min(list(i), &
-                 & dist_atom_orb(j,i)/lowdin_charge(j,1), &
-                 & dist_atom_orb(j,i)/lowdin_charge(j,2))
+              mini = minval(sublist)
+              list(i) = min(list(i),mini)
            end do
         end do
-        call real_inv_sort_with_tracking(list, track_list, nx)
+        call real_inv_sort_with_tracking(list, track_list, nm)
 
         ! invert track list small --> large
-        do i=1,nx/2
+        do i=1,nm/2
            tmp = track_list(i)
-           track_list(i) = track_list(nx-i+1)
-           track_list(nx-i+1) = tmp
+           track_list(i) = track_list(nm-i+1)
+           track_list(nm-i+1) = tmp
 
            tpr = list(i)
-           list(i) = list(nx-i+1)
-           list(nx-i+1) = tpr
+           list(i) = list(nm-i+1)
+           list(nm-i+1) = tpr
         end do
 
         ! print list
         print *, "orbital list"
-        do i=1,nx
+        do i=1,nm
            print *, "orbital ",list(i)
         end do
 
      else
-        call mem_alloc(list_to_sort,nx)
+        call mem_alloc(list_to_sort,nm)
         list_to_sort = huge(0.0E0_realk)
-        do i=1,nx
+        do i=1,nm
            do j=1,natoms
               track_list(i) = i
 
-              ! avoid division problems
-              if (lowdin_charge(j,1)<1.0e-14_realk) cycle
-              if (lowdin_charge(j,2)<1.0e-14_realk) cycle
+              ! get modified distance for orbital i and atom j
+              do k=1,nnto
+                 if (lowdin_charge(j,k)<1.0e-14_realk) cycle 
+                 sublist(k) = dist_atom_orb(j,i)/lowdin_charge(j,k)
+              end do
+              do k=1,nnto 
+                 if (lowdin_charge(j,k+nnto)<1.0e-14_realk) cycle
+                 sublist(k+nnto) = dist_atom_orb(j,i)/lowdin_charge(j,k+nnto)
+              end do
 
-              list_to_sort(i) = min(list_to_sort(i), &
-                 & dist_atom_orb(j,i)/lowdin_charge(j,1), &
-                 & dist_atom_orb(j,i)/lowdin_charge(j,2))
+              mini = minval(sublist)
+              list_to_sort(i) = min(list_to_sort(i),mini)
            end do
         end do
-        call real_inv_sort_with_tracking(list_to_sort, track_list, nx)
+        call real_inv_sort_with_tracking(list_to_sort, track_list, nm)
         call mem_dealloc(list_to_sort)
 
         ! invert track list small --> large
-        do i=1,nx/2
+        do i=1,nm/2
            tmp = track_list(i)
-           track_list(i) = track_list(nx-i+1)
-           track_list(nx-i+1) = tmp
+           track_list(i) = track_list(nm-i+1)
+           track_list(nm-i+1) = tmp
         end do
 
      end if
 
+     call mem_dealloc(sublist)
      call mem_dealloc(lowdin_charge)
      call mem_dealloc(dist_atom_orb)
 
@@ -2799,17 +2821,14 @@ contains
             & DECinfo%output,0)
     ENDIF
 
-
     ! Basis info
     call atomic_fragment_basis(fragment,mylsitem,MyMolecule)
 
     !Build F12 Cabs and Ri for a fragment
     if(DECinfo%F12) then
        call create_f12_cabs_and_ri_fragment_info(fragment)
-    endif
 
-    !F12-calculation F12-Fock terms
-    if(DECinfo%F12) then     
+       !F12-calculation F12-Fock terms
        call atomic_fragment_init_f12(fragment,MyMolecule)
     endif !F12
 
@@ -4059,7 +4078,7 @@ contains
           idx=idx+1
           fragment%atoms_idx(idx)=i
 
-          if(.not.fragment%pairfrag)then
+          if(.not.fragment%pairfrag .and. (.not. DECinfo%DECCO) )then
             fragment%RmaxAE = max(fragment%RmaxAE,MyMolecule%DistanceTable(i,MyAtom))
             fragment%RaveAE = fragment%RaveAE + MyMolecule%DistanceTable(i,MyAtom)
 
@@ -4076,7 +4095,7 @@ contains
        end if
     end do
 
-    if(.not.fragment%pairfrag)then
+    if(.not.fragment%pairfrag .and. (.not. DECinfo%DECCO))then
       if( idx > 0 )  fragment%RaveAE = fragment%RaveAE / float( idx )
       if( cntr > 0 ) fragment%DaveAE = fragment%DaveAE / float( cntr )
       do i=1,MyMolecule%natoms
@@ -4195,7 +4214,6 @@ contains
     TYPE(MoleculeInfo),pointer      :: molecule1
     TYPE(BASISINFO),pointer         :: basis1
     logical :: use_bg_buf
-
     use_bg_buf  = mem_is_background_buf_init()
 
     ! allocate C^o(nbasis,occ) C^v(nbasis,virt)
@@ -4256,12 +4274,15 @@ contains
 
     ! Overlap matrix for fragment (the "fragfrag" subset of Sfragfull)
     call mem_alloc(fragment%S,nbasisf,nbasisf,'AFB:S')
+    !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(j,full_orb_idx) SHARED(fragment,Sfragfull,nbasisf)    
     do j=1,nbasisf
        full_orb_idx = fragment%basis_idx(j)
-       do i=1,nbasisf
-          fragment%S(i,j) = Sfragfull(i,full_orb_idx)
-       end do
+       call dcopy(nbasisf,Sfragfull(1,full_orb_idx),1,fragment%S(1,j),1)
+!       do i=1,nbasisf
+!          fragment%S(i,j) = Sfragfull(i,full_orb_idx)
+!       end do
     end do
+    !$OMP END PARALLEL DO
 
 
     if( MyMolecule%mem_distributed )then
@@ -4303,20 +4324,32 @@ contains
        call tensor_fetch_cols(MyMolecule%Co,fragment%occAOSidx(1:noccf),Cfrag,i8*nbasis*noccf)
 #endif
     else
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Co,nbasis,noccf,Cfrag)
        do i=1,noccf
           full_orb_idx = fragment%occAOSidx(i)
-          Cfrag(:,i) = Co(:,full_orb_idx)
+          call dcopy(nbasis,Co(1,full_orb_idx),1,Cfrag(1,i),1)
+!          Cfrag(:,i) = Co(:,full_orb_idx)
        end do
+       !$OMP END PARALLEL DO
     endif
 
     ! half transformed overlap: SC = Sfragfull Cofrag,  dimension:  (nbasisf,noccf)
     call dec_simple_dgemm(nbasisf,nbasis,noccf,Sfragfull,Cfrag,SC,'N','N')
 
     ! Fit occ orbitals (only valence if frozen core approx is used)
+    call mem_TurnONThread_Memory()
+    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(I) SHARED(fragment,SC,nbasisf,noccf)
+    call init_threadmemvar()
+    !$OMP DO
     do i=1,noccf
        call solve_linear_equations(fragment%S,fragment%CoLOC(:,i), &
             & SC(:,i),nbasisf)
     end do
+    !$OMP END DO NOWAIT
+    call collect_thread_memory()
+    !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
+    
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)
@@ -4342,18 +4375,32 @@ contains
        call tensor_fetch_cols(MyMolecule%Co,fragment%coreidx(1:ncoref),Cfrag,i8*nbasis*ncoref)
 #endif
     else
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Co,nbasis,ncoref,Cfrag)
        do i=1,ncoref
           full_orb_idx = fragment%coreidx(i)
-          Cfrag(:,i) = Co(:,full_orb_idx)
+          call dcopy(nbasis,Co(1,full_orb_idx),1,Cfrag(1,i),1)
+!          Cfrag(:,i) = Co(:,full_orb_idx)
        end do
+       !$OMP END PARALLEL DO
     endif
 
     call dec_simple_dgemm(nbasisf,nbasis,ncoref,Sfragfull,Cfrag,SC,'N','N')
 
-    do i=1,ncoref
-       call solve_linear_equations(fragment%S,fragment%coreMO(:,i), &
-            & SC(:,i),nbasisf)
-    end do
+    IF(ncoref.GT.0)THEN
+       call mem_TurnONThread_Memory()
+       !$OMP PARALLEL DEFAULT(NONE) PRIVATE(I) SHARED(fragment,SC,nbasisf,ncoref)
+       call init_threadmemvar()
+       !$OMP DO
+       do i=1,ncoref
+          call solve_linear_equations(fragment%S,fragment%coreMO(:,i), &
+               & SC(:,i),nbasisf)
+       end do
+       !$OMP END DO NOWAIT
+       call collect_thread_memory()
+       !$OMP END PARALLEL
+       call mem_TurnOffThread_Memory()
+    ENDIF
+
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)
@@ -4378,17 +4425,29 @@ contains
        call tensor_fetch_cols(MyMolecule%Cv,fragment%virtAOSidx(1:nvirtf),Cfrag,i8*nbasis*nvirtf)
 #endif
     else
+       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Cv,nbasis,nvirtf,Cfrag)
        do i=1,nvirtf
           full_orb_idx = fragment%virtAOSidx(i)
-          Cfrag(:,i) = Cv(:,full_orb_idx)
+          call dcopy(nbasis,Cv(1,full_orb_idx),1,Cfrag(1,i),1)
+!          Cfrag(:,i) = Cv(:,full_orb_idx)
        end do
+       !$OMP END PARALLEL DO
     endif
     call dec_simple_dgemm(nbasisf,nbasis,nvirtf,Sfragfull,Cfrag,SC,'N','N')
 
+    call mem_TurnONThread_Memory()
+    !$OMP PARALLEL DEFAULT(NONE) PRIVATE(I) SHARED(fragment,SC,nbasisf,nvirtf)
+    call init_threadmemvar()
+    !$OMP DO
     do i=1,nvirtf
        call solve_linear_equations(fragment%S,fragment%CvLOC(:,i), &
             & SC(:,i),nbasisf)
     end do
+    !$OMP END DO NOWAIT
+    call collect_thread_memory()
+    !$OMP END PARALLEL
+    call mem_TurnOffThread_Memory()
+
     if (use_bg_buf) then
        call mem_pseudo_dealloc(SC)
        call mem_pseudo_dealloc(Cfrag)
@@ -5869,8 +5928,8 @@ contains
     type(decorbital), intent(in) :: OccOrbitals(nocc),VirtOrbitals(nvirt)
     !> Fragment where core information is to be set
     type(decfrag),intent(inout) :: MyFragment
-    integer :: i,idx,atom
-    logical,pointer :: which_atoms(:), which_core_orbitals(:)
+    integer :: i,idx,atom,j,nu
+    logical,pointer :: which_atoms(:), which_core_orbitals(:),which_AO(:)
 
 
     ! Sanity check
@@ -5882,26 +5941,10 @@ contains
 
     ! Find list of atoms where one or more occupied/virtual AOS orbitals are assigned
     ! *******************************************************************************
-    call mem_alloc(which_atoms,MyMolecule%nfrags)
+    call mem_alloc(which_atoms,MyMolecule%natoms)
     which_atoms=.false.
 
-    ! Occupied
-    do i=1,MyFragment%noccAOS
-       idx = MyFragment%occAOSidx(i)  ! orbital index in full list
-       ! central atom for orbital "i" in AOS list (which is orbital "idx" in full list)
-       atom = OccOrbitals(idx)%centralatom
-       which_atoms(atom)=.true.
-    end do
-
-    ! Virtual
-    do i=1,MyFragment%nvirtAOS
-       idx = MyFragment%virtAOSidx(i)  ! orbital index in full list
-       ! central atom for orbital "i" in AOS list (which is orbital "idx" in full list)
-       atom = VirtOrbitals(idx)%centralatom
-       which_atoms(atom)=.true.
-    end do
-
-    ! Also include any atoms included in the atomic fragment extent
+    ! Include all atoms in the atomic fragment extent
     do i=1,MyFragment%natoms
        atom = MyFragment%atoms_idx(i)
        which_atoms(atom) = .true.
@@ -5912,12 +5955,47 @@ contains
     ! *******************************************
     call mem_alloc(which_core_orbitals,MyMolecule%ncore)
     which_core_orbitals=.false.
-    do i=1,MyMolecule%ncore   ! loop over core orbitals
-       idx = OccOrbitals(i)%centralatom
-       if(which_atoms(idx)) then   ! atom "idx" is already included in occupied valence AOS
-          which_core_orbitals(i)=.true.
-       end if
-    end do
+    ! Fix for DECCO where "centralatom" is actually central orbital
+    if(DECinfo%DECCO) then
+
+       ! List of AOs corresponding to which_atoms
+       call mem_alloc(which_AO,MyMolecule%nbasis)
+       which_AO=.false.
+       do atom=1,MyMolecule%natoms
+          do nu=MyMolecule%atom_start(atom),MyMolecule%atom_end(atom)
+             if(which_atoms(atom)) which_AO(nu) = .true.
+          enddo
+       enddo
+
+       do i=1,MyMolecule%ncore   ! loop over core orbitals
+          do j=1,OccOrbitals(i)%numberofaos ! loop over AOs for each core orbital
+ 
+             ! Atomic orbital "idx" is included in orbital extent for core orbital "i"
+             idx = OccOrbitals(i)%AOs(j)
+
+             if( which_AO(idx) ) then   ! Include core orbital "i" because AO "idx" is already included
+                which_core_orbitals(i)=.true. 
+             end if
+             
+          end do
+       end do
+       call mem_dealloc(which_AO)
+
+    else
+
+       do i=1,MyMolecule%ncore   ! loop over core orbitals
+          idx = OccOrbitals(i)%centralatom
+          if(which_atoms(idx)) then   ! atom "idx" is already included in occupied valence AOS
+             which_core_orbitals(i)=.true.
+          end if
+       end do
+
+    end if
+
+    ! Special case - for LoFEx/CornFLEx and frozen core, never include any core orbitals
+    if(DECinfo%do_lofex .and. DECinfo%frozencore) then
+       which_core_orbitals=.false.
+    end if
 
 
     ! Set number of core orbitals for fragment

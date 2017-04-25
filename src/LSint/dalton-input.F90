@@ -593,6 +593,8 @@ IF(FRAGMENT%SETTING%IntegralTransformGC)THEN
    CALL LSQUIT('IntegralTransformGC true in build_AtomSpecfragmentlsitem',-1)
 ENDIF
 FRAGMENT%SETTING%IntegralTransformGC =.FALSE.
+! set densfit to match global lsitem
+FRAGMENT%setting%scheme%densfit = LSFULL%setting%scheme%densfit
 
 
 ! Set setting communicator to be local group communicator
@@ -708,6 +710,8 @@ IF(FRAGMENTLSITEM%SETTING%IntegralTransformGC)THEN
    CALL LSQUIT('IntegralTransformGC true in build_ccfragmentlsitem',-1)
 ENDIF
 FRAGMENTLSITEM%SETTING%IntegralTransformGC =.FALSE.
+! set densfit to match global lsitem
+FRAGMENTLSITEM%setting%scheme%densfit = LSFULL%setting%scheme%densfit
 
 ! Set setting communicator to be local group communicator
 #ifdef VAR_MPI

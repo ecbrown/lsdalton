@@ -21,7 +21,7 @@ module dec_tools_module
        & init_batch_info,free_batch_info,int_sort,&
        & real_inv_sort_with_tracking,&
        & integer_inv_sort_with_tracking,GetSortedList,&
-       & set_default_local_argument,tensor_sync_replicated_wrap
+       & set_default_local_argument,tensor_sync_replicated_wrap,normalize_matrix_real
 
   contains
 
@@ -497,6 +497,38 @@ module dec_tools_module
 #endif
 
   end subroutine tensor_sync_replicated_wrap
+
+
+  ! Normalize matrix in real Fortran format such that
+  ! sum_{ij} mat(i,j)**2 = 1
+  !> \author Kasper Kristensen
+  !> \date April 2016
+  subroutine normalize_matrix_real(dim1,dim2,mat)
+    implicit none
+    ! Matrix dimensions
+    integer,intent(in) :: dim1,dim2
+    ! Matrix itself
+    real(realk),intent(inout) :: mat(dim1,dim2)
+    integer :: i,j
+    real(realk) :: thenorm, scale
+
+    ! Current norm
+    thenorm = 0.0_realk
+    do j=1,dim2
+       do i=1,dim1
+          thenorm = thenorm + mat(i,j)**2
+       end do
+    end do
+    scale = 1.0_realk / sqrt(thenorm)
+
+    ! Scale to normalize
+    do j=1,dim2
+       do i=1,dim1
+          mat(i,j) = scale*mat(i,j)
+       end do
+    end do
+
+  end subroutine normalize_matrix_real
 
 
 end module dec_tools_module

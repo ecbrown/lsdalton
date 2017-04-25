@@ -32,7 +32,7 @@ use precision
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: openrsp_input_t
 #endif
-
+use purificationType
 private
 public :: responseitem,ConfigItem,LowAccuracyStartType,&
      & Set_Low_accuracy_start_settings, Revert_Low_accuracy_start_settings
@@ -166,6 +166,7 @@ type ConfigItem
    logical              :: GIMIC
    !> Data relevant for wannier scf calculations
    type(wannier_config) :: wannier
+   type(purificationinfo) :: purifyItem
 end type ConfigItem
 
 type LowAccuracyStartType

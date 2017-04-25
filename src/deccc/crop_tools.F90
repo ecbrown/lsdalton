@@ -674,31 +674,24 @@ module crop_tools_module
          if(bi.and.li<DECinfo%ccMaxIter) then
             if(gm)then
                write(DECinfo%output,'(a)')     'Yeeehaw! left-transformations converged!'
-            else
-               write(DECinfo%output,'(a)')     'Hooray! CC equation is solved!'
-            endif
-         else
-            write(DECinfo%output,'(a,i4,a)')  'Equation not solved in ', &
-               & DECinfo%ccMaxIter, ' iterations!'
-            !call lsquit('CC equation not solved!',DECinfo%output)
-         end if
-         write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total cpu time    = ',tec-tsc,' s'
-         write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total wall time   = ',tew-tsw,' s'
-
-         !if(fj) then
-         !   write(DECinfo%output,'(a,f16.10)')  'Frag. corr. energy = ',ce
-         !else
-            if(gm)then
                if(us) write(DECinfo%output,'(a,g14.7)')  'Singles multiplier norm  = ',snorm
                if(ud) write(DECinfo%output,'(a,g14.7)')  'Doubles multiplier norm  = ',dnorm
                write(DECinfo%output,'(a,g14.7)')  'Total multiplier norm    = ',tnorm
             else
+               write(DECinfo%output,'(a)')     'Hooray! CC equation is solved!'
                if(us) write(DECinfo%output,'(a,g14.7)')  'Singles amplitudes norm  = ',snorm
                if(ud) write(DECinfo%output,'(a,g14.7)')  'Doubles amplitudes norm  = ',dnorm
                write(DECinfo%output,'(a,g14.7)')  'Total amplitudes norm    = ',tnorm
                write(DECinfo%output,'(a,f17.10)')  'Corr. energy             = ',ce
             endif
-         !end if
+         else
+            write(DECinfo%output,'(a,i4,a)')  'Equation not solved in ', &
+               & DECinfo%ccMaxIter, ' iterations!'
+            call lsquit('CC equation not solved!',DECinfo%output)
+         end if
+         write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total cpu time    = ',tec-tsc,' s'
+         write(DECinfo%output,'(a,g10.3,a)') 'CCSOL: Total wall time   = ',tew-tsw,' s'
+
          write(DECinfo%output,'(a,i5)') 'Number of CC iterations  =', li
       else
          print '(1X,a,1X,i4,1X,a,1X,g19.9)', 'Fragment CC converged after',li,'iterations with norm',tnorm

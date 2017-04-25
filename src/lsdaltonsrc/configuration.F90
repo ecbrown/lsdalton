@@ -79,6 +79,8 @@ use LSparameters
 use iidftksmwork, only: dft_dogga_dometa
 use wannier_settings, only: wanniertypes_set_default, wannier_read_dalton_input
 use basis_typetype
+use Densitypurificationmod
+use purificationtype
 private
 public :: config_set_default_config, config_read_input, config_shutdown,&
      & config_free, set_final_config_and_print
@@ -187,6 +189,7 @@ implicit none
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
   config%GIMIC = .FALSE.
+  call set_default_purificationinfo(config%purifyItem)
 end subroutine config_set_default_config
 
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
@@ -312,6 +315,10 @@ DO
    IF (WORD(1:10) == '**GENERAL') THEN
       READWORD = .TRUE.
       CALL GENERAL_INPUT(config,readword,word,lucmd,lupri)
+   ENDIF
+   IF (WORD(1:25) == '**IDEMPOTENCYPURIFICATION') THEN
+      READWORD = .TRUE. 
+      CALL IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
    ENDIF
    IF (WORD(1:10) == '**PROFILE') THEN
       READWORD = .TRUE.
@@ -592,9 +599,9 @@ DO
             CASE('.DENSELEVEL2');
                !Use Dense Matrix type in level 2 of Trilevel
                config%opt%DENSELEVEL2=.TRUE.
-            CASE('.MWPURIFYATOMSTART');               
+            CASE('.MWPURIFYSTART');               
                !Perform McWeeny purification on the non idempotent Atoms Density
-               config%opt%MWPURIFYATOMSTART=.TRUE.
+               config%opt%MWPURIFYSTART=.TRUE.
             CASE('.UNREST');     config%decomp%cfg_unres=.true.
                                  config%integral%unres=.true.
                                  config%diag%cfg_unres=.true.
@@ -1110,10 +1117,10 @@ subroutine DEC_meaningful_input(config)
 
      ! Check consistency of lofex input
      if (DECinfo%do_Lofex) then
-        if (DECinfo%lofex%use_ccs) then
+        if (DECinfo%lofex%nto_ccs) then
            if (config%response%tasks%doResponse) then
               write(DECinfo%output,*) "   "
-              write(DECinfo%output,*) "WARNING: Because of .USE_CCS keyword, the SCF response&
+              write(DECinfo%output,*) "WARNING: Because of .NTO_CCS keyword, the SCF response&
                  & calculation will be ignored by LoFEx" 
            end if
         else 
@@ -1260,6 +1267,81 @@ subroutine PROFILE_INPUT(profinput,readword,word,lucmd,lupri)
   ENDDO
 END subroutine PROFILE_INPUT
 
+subroutine IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
+  implicit none
+  LOGICAL,intent(inout)                :: READWORD
+  type(ConfigItem), intent(inout) :: config
+  character(len=80)  :: WORD
+  INTEGER,intent(in) :: LUCMD !Logical unit number for the daltoninput
+  INTEGER,intent(in) :: LUPRI !Logical unit number for the daltonoutput file
+  real(realk)        :: zero
+  INTEGER            :: IDUMMY
+  character(len=2)   :: PROMPT
+  DO   
+     IF(READWORD) THEN
+        READ (LUCMD, '(A40)') WORD
+        READWORD=.TRUE.
+     ENDIF
+     PROMPT = WORD(1:2)
+     IF ((PROMPT(1:1) .EQ. '!') .OR. (PROMPT(1:1) .EQ. '#')) CYCLE
+     IF(PROMPT .EQ. '**') THEN
+        READWORD=.FALSE.
+        EXIT
+     ENDIF
+     IF(PROMPT(1:1) .EQ. '.') THEN
+        SELECT CASE(WORD) 
+        CASE ('.PRINT')
+           CONFIG%purifyitem%printInfo = .TRUE. 
+!        CASE ('.PREOPT')
+!           CONFIG%purifyitem%preopt = .TRUE.
+        CASE ('.PM')
+           !Use the Trace Conserving Palser-Manolopoulos (PM)
+           !purification method Phys. Rev. B 58, 12704 (1998)
+           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart
+           CONFIG%purifyItem%purifyAlgo = IdemPuTraceConserving
+! This never works and should not be used.            
+!        CASE ('.MCWEENY')
+!           !Standard McWeeny Purification
+!           !Reviews of Modern Physics, 32, 335 (1960)
+!           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart
+!           CONFIG%purifyItem%purifyAlgo = IdemPuBasicMcWeeny
+        CASE ('.TRACERESETTING')
+           !Default
+           !Trace Resetting purification method
+           !JCP 118, 8611 (2003)   
+           CONFIG%purifyitem%purifyStart = IdemPuGershgorin
+           CONFIG%purifyItem%purifyAlgo = IdemPuTraceResetting
+        CASE ('.GENMCWEENY')
+           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart           
+           CONFIG%purifyItem%purifyAlgo = IdemPuGenMcWeeny
+        CASE ('.PURIFYTHRESH')
+           READ(LUCMD,*) CONFIG%purifyItem%CONVTHR
+        CASE ('.AO')
+           !Use a Non-Orthogonal Method
+           !Default is to change into OAO basis and use standard
+           !methods
+           CONFIG%purifyItem%OAO = .FALSE.
+           call lsquit('not implemented yet. TK',-1)
+        CASE DEFAULT
+           WRITE (LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
+                & '" not recognized in **IDEMPOTENCYPURIFICATION readin.'
+           print*,'Keyword ',WORD
+           CALL lsQUIT('Illegal keyword in **IDEMPOTENCYPURIFICATION.',lupri)
+        END SELECT
+     ENDIF
+
+     IF (WORD(1:2) == '**') THEN
+        READWORD=.FALSE.
+        EXIT
+     ENDIF
+     IF (WORD(1:7) == '*END OF') THEN
+           READWORD=.FALSE.
+           EXIT
+     ENDIF
+
+  ENDDO
+END subroutine IDEMPOTENCYPURIFICATION_INPUT
+  
 subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
   implicit none
   LOGICAL,intent(inout)                :: READWORD
@@ -2296,12 +2378,6 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                 exit
              end if
              select case(word)
-             case('.STORE')
-                config%response%NTOinput%store = .true.
-             case('.PRINT')
-                read(LUCMD,*) config%response%NTOinput%PL
-             case('.PLT')
-                config%response%NTOinput%plt = .true.
              case('.THRES')
                 read(LUCMD,*) config%response%NTOinput%thres
              case default
@@ -3605,7 +3681,6 @@ config%av%ediis_history_size = config%av%diis_history_size
 
 !Settings for unrestricted:
 !==========================
-
    IF(MOD(config%integral%nelectrons,2) == 0)THEN
       !Even number of electrons
 !      config%decomp%nocc = (config%integral%nelectrons - config%integral%molcharge)/2
@@ -3623,6 +3698,10 @@ config%av%ediis_history_size = config%av%diis_history_size
       !Cecilie change 07/07 2010: Same here
       config%decomp%nocc = config%integral%nelectrons/2
       config%decomp%nactive = 1
+
+      IF(config%opt%MWPURIFYSTART)THEN
+         call lsquit('.MWPURIFYSTART not tested with unrestricted.',-1)
+      ENDIF
    ENDIF
    config%diag%nocc = config%decomp%nocc
 
@@ -3912,6 +3991,18 @@ config%av%ediis_history_size = config%av%diis_history_size
            &     'Warning: You have specified .RIMP2 in the dalton input but not supplied a fitting basis set'
       CALL lsQUIT('Density fitting input inconsitensy: add fitting basis set',config%lupri)
    endif
+   if(config%doRIMP2 .AND. (.NOT. config%integral%densfit))then
+      !HF was done without RI while CC is done with RI
+      !this may not be a problem
+      IF(DECinfo%gradient.OR.DECinfo%first_order)THEN
+         !Gradient are made assuming HF is done without RI
+         DECinfo%doRI = .FALSE.
+         WRITE(config%LUPRI,'(/A)') &
+              & 'Warning: DECRIMP2 gradient assume HF was done without densfit'
+         WRITE(config%LUPRI,'(/A)') &
+              & 'Warning: Deactivated the use of densfit in Fock build in CC'
+      ENDIF
+   endif   
 
    CABS_BASIS_PRESENT = config%integral%basis(CABBasParam)
 
@@ -4139,9 +4230,9 @@ config%av%ediis_history_size = config%av%diis_history_size
            & (config%opt%CFG_density_method .NE. config%opt%CFG_F2D_roothaan)) then
          !Combination of Removal of linear dependencies, and TRILEVEL and ARH is not working
          !The reason is unknown.
-         WRITE(config%LUPRI,'(4X,A)')'Combination of Removal of linear dependencies, and TRILEVEL and ARH is currently not working'
-         WRITE(config%LUPRI,'(4X,A)')'Maybe .RH and .DIIS can be used instead of the .ARH keyword?'
-         call lsquit('.REMOVELINEARDEP AND .ARH AND TRILEVEL start not working!',config%lupri)
+         WRITE(config%LUPRI,'(4X,A)')'Combination of Removal of linear dependencies, and TRILEVEL is currently not working'
+!         WRITE(config%LUPRI,'(4X,A)')'Maybe .RH and .DIIS can be used instead of the .ARH keyword?'
+         call lsquit('.REMOVELINEARDEP AND TRILEVEL start not working!',config%lupri)
       endif
       IF(.NOT.config%decomp%cfg_gcbasis)THEN
          WRITE(config%LUPRI,'(4X,A)')'The Removal of linear dependencies, require the use of the Grand Canonical basis'

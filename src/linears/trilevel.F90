@@ -4,10 +4,8 @@
 !> \author Branislav Jansik documented by \latexonly T. Kj{\ae}rgaard\endlatexonly
 !> \date 2010-03-03
 module trilevel_module
-
 use configurationType
 use decompMod
-
 use precision
 use typedeftype
 use typedef
@@ -42,7 +40,6 @@ use EcData
 use daltoninfo
 use infpar_module
 use matrix_operations_scalapack,only: mat_scalapack_read_single_mat_from_disk
-
 type trilevel_atominfo
      integer :: LUPRI
      integer :: ND,NA ! number of disticnt atoms, number of atoms
@@ -301,11 +298,11 @@ SUBROUTINE trilevel_gcscfloop(opt,D,CMO,H1,F,S,ai,setting,molecule,basis,iatom,n
    END DO
    !IF not converged then what!
    print *, "gcscf loop done"
-  call queue_free(av,queue)
-  CALL mat_free(grad)
-  call scf_stats_shutdown
-  call free_moleculeinfo(atomicmolecule)
-  opt%cfg_oao_gradnrm = cfg_oao_gradnrm
+   call queue_free(av,queue)
+   CALL mat_free(grad)
+   call scf_stats_shutdown
+   call free_moleculeinfo(atomicmolecule)
+   opt%cfg_oao_gradnrm = cfg_oao_gradnrm
 
 END SUBROUTINE trilevel_gcscfloop
 
@@ -1206,19 +1203,28 @@ END SUBROUTINE trilevel_full2valence
 !> \date 2010-03-03
 !> \param D density matrix
 !> \param ls lsitem structure containing basis info
-subroutine trilevel_ATOMS_density(D,ls,REGBASIS)
+!> \param REGBASIS the regular basis set structure 
+!> \param config configuration structure 
+!> \param S overlap matrix only used if AtomicBlockPurification
+subroutine trilevel_ATOMS_density(D,ls,REGBASIS,config,S)
 implicit none
 TYPE(lsitem) :: ls
+type(ConfigItem),intent(in) :: config
 TYPE(basissetinfo) :: REGbasis
 Type(Matrix) :: D
+TYPE(MATRIX) :: S
+!local variables
 real(realk),pointer  :: occ(:), tmp(:,:)
 integer :: nAtoms, nAngmom, norb, ipos, charge,icharge
-integer :: itype, ang, i, nbast, kmult,R,partialCharge
+integer :: itype, ang, i, nbast, kmult,R,partialCharge,k
 logical :: RevertElement
-integer :: ActualCharge
+logical :: PerformPurification
+integer :: ActualCharge,ndim,Nelectrons
+type(matrix) :: DtmpS,StmpS
 
  nbast = REGBASIS%nbast
  call mem_alloc(occ,nbast)
+ call mat_zero(D)
 
  occ = 0E0_realk;
  nAtoms = ls%input%MOLECULE%nAtoms
@@ -1289,7 +1295,7 @@ integer :: ActualCharge
        norb = REGBASIS%ATOMTYPE(itype)%SHELL(ang+1)%norb
        IF(.NOT. ls%input%MOLECULE%ATOM(i)%phantom) THEN
           call trilevel_set_occ(occ(ipos:nbast),ang,ActualCharge)
-       END IF
+       ENDIF
        ipos = ipos + (norb*kmult)
        kmult = kmult + 2
     enddo
@@ -1299,7 +1305,6 @@ integer :: ActualCharge
     ENDIF    
  enddo
 
- call mat_zero(D)
  call mat_plugin_diagonal(occ,D)
  call mem_dealloc(occ)
 end subroutine trilevel_ATOMS_density
@@ -1775,6 +1780,11 @@ use matrix_util
 use lsdalton_fock_module
 use dal_interface
 use initial_guess
+use lowdin_module
+use lstiming
+use Densitypurificationmod
+use purificationtype
+!use GCtransMod
 implicit none
 type(ConfigItem),intent(in) :: config
 TYPE(lsitem),intent(inout) :: ls
@@ -1782,12 +1792,12 @@ Type(Matrix),target        :: H1
 Type(Matrix),intent(inout) :: D(ndmatalloc),S
 integer,intent(in)         :: ndmatalloc
 !
-Type(Matrix) :: Dval,F(1),Cmo,Dpure,Dpure2,Dgcaofull 
+Type(Matrix) :: Dval,F(1),Cmo,Dpure,Dpure2,Dgcaofull,SmatAO,DmatAO
 TYPE(trilevel_atominfo) :: ai
-real(realk)         :: E(1),trace
+real(realk)         :: E(1),trace,TS,TE
 real(realk),pointer :: eival(:) 
 integer      :: nbast,Nelectrons,sz,ndmat,ndim
-logical      :: dalink,DiagFmat,McWeeny,purify_failed,CS00,admm_exchange
+logical      :: dalink,DiagFmat,McWeeny,purify_failed,CS00,admm_exchange,BuildF
 real(realk),parameter :: THRNEL=1E-3_realk
 real(realk),external :: HOMO_energy
 ndmat = 1
@@ -1796,7 +1806,7 @@ ndim = S%nrow
 nbast = ls%input%BASIS%BINFO(REGBASPARAM)%nbast
 IF(nbast.EQ.D(1)%nrow)THEN
    !no linear dependencies
-   call trilevel_ATOMS_density(D(1),ls,ls%input%basis%binfo(RegBasParam))
+   call trilevel_ATOMS_density(D(1),ls,ls%input%basis%binfo(RegBasParam),config,S)
 ELSE
    !Due to linear dependencies things are more complicated
    !The Atoms Density is defined in the GCAO basis (dim N = nbast = number of AO basis functions)
@@ -1804,55 +1814,33 @@ ELSE
    !projected out (dim M = D(1)%ndim =< N)   
    call mat_init(Dgcaofull,nbast,nbast)
    !We build the Atoms Density in the full GCAO basis (dim: N)
-   call trilevel_ATOMS_density(Dgcaofull,ls,ls%input%basis%binfo(RegBasParam))
+   call trilevel_ATOMS_density(Dgcaofull,ls,ls%input%basis%binfo(RegBasParam),config,S)
    !We project out linear dependencies and obtain the Density in the projected GCAO basis (dim:M) 
    call RemoveLinearDependenciesOfDensity(Dgcaofull,D(1))
    call mat_free(Dgcaofull)
 ENDIF
 
-!The matrix D is not idempotent. We have 2 options: 
-!1. Do McWeeny purification
-!2. Perform a Fock matrix build followed by a diagonalization
-McWeeny = config%opt%MWPURIFYATOMSTART  !Option 1 
-DiagFmat = .FALSE.  !Option 2
-IF(McWeeny)THEN
-   write(config%lupri,'(4X,A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
-   Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
-   call mat_init(Dpure,D(1)%nrow,D(1)%ncol)
-   call mat_assign(Dpure,D(1))
-   call Robust_McWeeney_purify(S,Dpure,purify_failed,Nelectrons)
-   DiagFmat = purify_failed !revert to diagonalization if fail
-   if (.not.purify_failed) then
-      trace = mat_dotproduct(Dpure,S)
-      if ( abs(2.0E0_realk*trace-Nelectrons) .le. THRNEL*Nelectrons)then
-         call mat_assign(D(1),Dpure)
-      else
-         write(config%lupri,'(4X,A)')'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
-         write(config%lupri,'(4X,A,F10.3,A,I10)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
-         write(config%lupri,'(4X,A)')'We fall back to a diagonalization'
-         DiagFmat = .TRUE.
-      endif
-   else
-      write(config%lupri,'(4X,A)')'McWeeny purification of atomic density failed. We fall back to a diagonalization'
-   endif
-   call mat_free(Dpure)
-!   call mat_free(Dpure2)
-ELSE
-   DiagFmat = .TRUE. 
+BuildF = .TRUE.
+IF(config%opt%MWPURIFYSTART)THEN
+   IF(config%purifyItem%purifyStart.EQ.IdemPuInputDensity)THEN
+      !Special case of where the Fock matrix is not needed to generate
+      !the starting guess of the purification algorithm
+      BuildF = .FALSE.
+   ENDIF
 ENDIF
 
 CALL mat_init(F(1),ndim,ndim)
 
-IF(DiagFmat)THEN
+IF(BuildF)THEN   
    !We cannot use DaLink in the 0'th iteration - this gives a diagonal Fock matrix
    ! => bad starting guess. If DaLink is requested, turn it off and then back on after
    ! the 0'th iteration. /Stinne, Thomas, Brano 19/11-2009
    dalink = ls%setting%scheme%DALINK
-   ls%setting%scheme%DALINK = .FALSE.
    CS00 = ls%setting%scheme%DFT%CS00
+   ADMM_EXCHANGE = ls%setting%scheme%ADMM_EXCHANGE
+   ls%setting%scheme%DALINK = .FALSE.
    ls%setting%scheme%DFT%CS00 = .FALSE.
    !turn off ADMM exchange due missing idempotency 
-   ADMM_EXCHANGE = ls%setting%scheme%ADMM_EXCHANGE
    IF (ls%setting%scheme%ADMM1) ls%setting%scheme%ADMM_EXCHANGE = .FALSE.
    ls%setting%scheme%DFT%CS00eHOMO = config%diag%eHOMO
    ls%setting%scheme%DFT%DFTELS = 1E0_realk !the density is not idempotent so it would giv e a wrong number of electrons
@@ -1862,46 +1850,74 @@ IF(DiagFmat)THEN
    write(*,*) ' Iteration 0 energy:', E(1)
    write(config%decomp%lupri,'(4X,A,F22.12)') 'Iteration 0 energy:', E(1)
    write(config%decomp%lupri,*) ''
-   
-   if (config%decomp%cfg_unres) then
-      call mem_alloc(eival,2*ndim)
-   else
-      call mem_alloc(eival,ndim)
-   endif
-   
-   CALL mat_init(Cmo,ndim,ndim)
-   call mat_diag_f(F(1),S,eival,Cmo)
-
-   !Commentet out by Thomas Kjaergaard - no testcase - code not testet ...
-   !!Asymetrizing starting guess if .ASYM is in input
-   !! 21.04.2010 C. Nygaard
-   !!Only works if HOMO and LUMO are of different symmetry
-   !if (config%decomp%cfg_unres .and. config%opt%cfg_asym) then
-   !   call asymmetrize_starting_guess (Cmo, config%decomp)
-   !endif
-   
-   call mat_density_from_orbs(Cmo,D(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
-
-   if (config%decomp%cfg_unres) then
-      sz = 2*CMO%nrow
-   else
-      sz = CMO%nrow
-   endif
-   CALL mat_free(Cmo)
-
-   ls%setting%scheme%DFT%CS00eHOMO = HOMO_energy(config%decomp%cfg_unres,&
-        & config%decomp%nocc,config%decomp%nocca,config%decomp%noccb,eival,sz)
-   
-   call mem_dealloc(eival)
-   
    !Turn DaLink back on, if requested:
    ls%setting%scheme%DALINK = dalink
    ls%setting%scheme%DFT%CS00 = cs00
    ls%setting%scheme%ADMM_EXCHANGE = ADMM_EXCHANGE
-   
-   ls%setting%scheme%DFT%DFTELS = ls%input%dalton%DFT%DFTELS      
+   ls%setting%scheme%DFT%DFTELS = ls%input%dalton%DFT%DFTELS
+ELSE
+   CALL mat_zero(F(1))
 ENDIF
 
+!We have 2 options
+!1. Do a McWeeny purification using the F matrix 
+!2. Perform a Fock matrix diagonalization
+McWeeny = config%opt%MWPURIFYSTART  !Option 1 
+DiagFmat = .FALSE.  !Option 2
+IF(McWeeny)THEN
+   call LSTIMER('START ',TS,TE,config%LUPRI)
+   write(config%lupri,'(4X,A)')'Perform purification to avoid Fock Matrix diagonalization'
+   Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
+   call mat_init(Dpure,D(1)%nrow,D(1)%ncol)
+   call mat_assign(Dpure,D(1))
+   call DensityPurification(Dpure,S,F(1),purify_failed,Nelectrons,config%purifyItem,config%lupri)
+   if (purify_failed) then
+      write(config%lupri,'(4X,A)')'Purification of atomic density failed. We fall back to a diagonalization'
+      !revert to diagonalization
+      DiagFmat = .TRUE.
+   else
+      call mat_assign(D(1),Dpure)
+      DiagFmat = .FALSE.  !Option 2
+   endif
+   call mat_free(Dpure)
+   call LSTIMER('ATOMS: Purify ',TS,TE,config%LUPRI)
+ELSE
+   DiagFmat = .TRUE. 
+ENDIF
+
+IF(DiagFmat)THEN
+   IF(BuildF)THEN   
+      call LSTIMER('START ',TS,TE,config%LUPRI)
+      write(config%lupri,'(4X,A)')'Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density'
+      if (config%decomp%cfg_unres) then
+         call mem_alloc(eival,2*ndim)
+      else
+         call mem_alloc(eival,ndim)
+      endif
+      CALL mat_init(Cmo,ndim,ndim)
+      call mat_diag_f(F(1),S,eival,Cmo)
+      !Commentet out by Thomas Kjaergaard - no testcase - code not testet ...
+      !!Asymetrizing starting guess if .ASYM is in input
+      !! 21.04.2010 C. Nygaard
+      !!Only works if HOMO and LUMO are of different symmetry
+      !if (config%decomp%cfg_unres .and. config%opt%cfg_asym) then
+      !   call asymmetrize_starting_guess (Cmo, config%decomp)
+      !endif
+      call mat_density_from_orbs(Cmo,D(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)   
+      if (config%decomp%cfg_unres) then
+         sz = 2*CMO%nrow
+      else
+         sz = CMO%nrow
+      endif
+      CALL mat_free(Cmo)
+      ls%setting%scheme%DFT%CS00eHOMO = HOMO_energy(config%decomp%cfg_unres,&
+           & config%decomp%nocc,config%decomp%nocca,config%decomp%noccb,eival,sz)
+      call mem_dealloc(eival)   
+      call LSTIMER('ATOMS: DiagF ',TS,TE,config%LUPRI)
+   ELSE
+      call lsquit('No Fock Build and Purification Failed',-1)
+   ENDIF
+ENDIF
 CALL mat_free(F(1))
 
 END SUBROUTINE ATOMS_START
@@ -1945,13 +1961,16 @@ use basis_type
 use basis_typetype
 use optimlocMOD, only: optimloc
 use infpar_module
+use Densitypurificationmod
+use purificationtype
+use lstiming
 implicit none
 TYPE(lsitem),target :: ls
 TYPE(trilevel_atominfo) :: ai
 Type(Matrix) :: Dval(1),F(1),D(1),Cmo, fCmo
 Type(Matrix),target :: H1,S
 Type(lsint_fock_data_type) :: lsint_fock_data_sav
-real(realk)         :: E(1), mx
+real(realk)         :: E(1), mx,TS,TE
 real(realk)         :: maxelm_save, maxstep_save,thr_save,trace
 real(realk),pointer :: eival(:) 
 integer      :: nbast, len, nocc, Nelectrons
@@ -1960,7 +1979,7 @@ integer :: lun, idum, ldum,iAO,sz,ndmat,matrix_sav,i,ndim,nbastL3
 integer(8) :: fperm, vperm
 logical :: restart_from_dens, no_rhdiis, dalink, vdens_exists,admm_exchange
 logical :: OnMaster,DiagFmat,McWeeny,purify_failed,CS00,integraltransformGC
-logical :: DoMPIIO
+logical :: DoMPIIO,BuildF
 character(len=11) :: string11
 character(len=30) :: filename 
 type(ConfigItem) :: config
@@ -2085,7 +2104,7 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
      call trilevel_readdens(Dval(1),config%lupri)
   else
      !default option
-     call trilevel_ATOMS_density(Dval(1),ls,ls%input%BASIS%BINFO(VALBASPARAM))     
+     call trilevel_ATOMS_density(Dval(1),ls,ls%input%BASIS%BINFO(VALBASPARAM),config,S)
   endif
   CALL mat_init(F(1),nbast,nbast)
   CALL mat_init(H1,nbast,nbast)
@@ -2113,81 +2132,92 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
 !     !No reason to converge the level 2 SCF equations more than to 10^-3
 !     config%opt%set_convergence_threshold = 1.0E-3_realk
 !  ENDIF
-  
-  !The matrix D is not idempotent. We have 2 options: 
-  !1. Do McWeeny purification
-  !2. Perform a Fock matrix build followed by a diagonalization
-  McWeeny = config%opt%MWPURIFYATOMSTART  !Option 1 
-  DiagFmat = .FALSE.  !option 2
-  if (restart_from_dens) then
-     McWeeny = .FALSE.
-  endif
-     
-  IF(McWeeny)THEN
-     write(config%lupri,'(A,I3)')'Perform McWeeny purification on the non idempotent Atoms Density',1
-     Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
-     call mat_init(Dpure,Dval(1)%nrow,Dval(1)%ncol)
-     call mat_assign(Dpure,Dval(1))
-     call Robust_McWeeney_purify(S,Dpure,purify_failed,Nelectrons)
-     DiagFmat = purify_failed !revert to diagonalization if fail
-     if (.not.purify_failed) then
-        trace = mat_dotproduct(Dpure,S)
-        if ( abs(2.0E0_realk*trace) .le. THRNEL*Nelectrons)then
-           call mat_assign(Dval(1),Dpure)
-        else
-           write(config%lupri,'(4X,A)')'Warning: Descrepancy between 2.0*Tr(DS) after purification and Nelectrons '
-           write(config%lupri,'(4X,A,F10.3,A,F10.3)')'2.0*Tr(DS) =',2.0E0_realk*trace,' Nelectrons =', Nelectrons
-           write(config%lupri,'(4X,A)')'We fall back to a diagonalization'
-           DiagFmat = .TRUE.
-        endif
-     else
-        write(config%lupri,'(4X,A)')'McWeeny purification of atomic density failed. We fall back to a diagonalization'
-     endif
-     call mat_free(Dpure)
-  ELSE
-     DiagFmat = .TRUE. 
-     if (restart_from_dens) DiagFmat = .False.
+
+  BuildF = .TRUE.
+  IF(config%opt%MWPURIFYSTART)THEN
+     IF(config%purifyItem%purifyStart.EQ.IdemPuInputDensity)THEN
+        !Special case of where the Fock matrix is not needed to generate
+        !the starting guess of the purification algorithm
+        !And the Fock matrix is not needed in the purification algorithm
+        BuildF = .FALSE.
+        !Warning This is not the best strategy. Usually this combination
+        !does not provide a great density from a HF/DFT theory point of view. 
+     ENDIF
   ENDIF
   
-  IF(DiagFmat)THEN
-     !We cannot use DaLink in the 0'th iteration - this gives a diagonal Fock matrix
-     ! => bad starting guess. If DaLink is requested, turn it off and then back on after
-     ! the 0'th iteration. /Stinne, Thomas, Brano 19/11-2009
-     dalink = ls%setting%scheme%DALINK
-     ls%setting%scheme%DALINK = .FALSE.
-     CS00 = ls%setting%scheme%DFT%CS00
-     ls%setting%scheme%DFT%CS00 = .FALSE.
-     
-     ls%setting%scheme%DFT%CS00eHOMO = config%diag%eHOMO
-     ! Iteration 0
-     ls%setting%scheme%DFT%DFTELS = 1E0_realk !the density is not idempotent so it would give a wrong number of electrons
-     if (.not.restart_from_dens) then
+  !We cannot use DaLink in the 0'th iteration - this gives a diagonal Fock matrix
+  ! => bad starting guess. If DaLink is requested, turn it off and then back on after
+  ! the 0'th iteration. /Stinne, Thomas, Brano 19/11-2009
+  dalink = ls%setting%scheme%DALINK
+  ls%setting%scheme%DALINK = .FALSE.
+  CS00 = ls%setting%scheme%DFT%CS00
+  ls%setting%scheme%DFT%CS00 = .FALSE.
+  
+  ls%setting%scheme%DFT%CS00eHOMO = config%diag%eHOMO
+  ! Iteration 0
+  ls%setting%scheme%DFT%DFTELS = 1E0_realk !the density is not idempotent so it would give a wrong number of electrons
+  if (.not.restart_from_dens) then
+     IF(BuildF)THEN    
         call di_get_fock_LSDALTON(Dval,H1,F,ndmat,E,config%lupri,config%decomp%luerr,ls)
         write(*,*) ' Iteration 0 energy:', E(1)
         write(config%lupri,'(4X,A,F22.12)') 'Iteration 0 energy:', E(1)
         write(config%decomp%lupri,*) ''
-        if (config%decomp%cfg_unres) then
-           call mem_alloc(eival,nbast*2)
+     ENDIF
+     !We have 2 options
+     !1. Do a McWeeny purification using the F matrix 
+     !2. Perform a Fock matrix diagonalization
+     McWeeny = config%opt%MWPURIFYSTART  !Option 1 
+     DiagFmat = .FALSE.  !Option 2
+     IF(McWeeny)THEN
+        call LSTIMER('START ',TS,TE,config%LUPRI)
+        write(config%lupri,'(4X,A)')'Perform purification to avoid Fock Matrix diagonalization'
+        Nelectrons = 2*config%decomp%nocc + config%decomp%nactive
+        call mat_init(Dpure,Dval(1)%nrow,Dval(1)%ncol)
+        call mat_assign(Dpure,Dval(1))
+        call DensityPurification(Dpure,S,F(1),purify_failed,Nelectrons,config%purifyItem,config%lupri)
+        if (purify_failed) then
+           write(config%lupri,'(4X,A)')'Purification of atomic density failed. We fall back to a diagonalization'
+           !revert to diagonalization
+           DiagFmat = .TRUE.
         else
-           call mem_alloc(eival,nbast)
+           call mat_assign(Dval(1),Dpure)
+           DiagFmat = .FALSE.  !Option 2
         endif
-        call mat_diag_f(F(1),S,eival,Cmo)
-        call mat_density_from_orbs(Cmo,Dval(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
-        if (config%decomp%cfg_unres) then
-           sz = 2*CMO%nrow
-        else
-           sz = CMO%nrow
-        endif
-        ls%setting%scheme%DFT%CS00eHOMO = HOMO_energy(config%decomp%cfg_unres,&
-             & config%decomp%nocc,config%decomp%nocca,config%decomp%noccb,eival,sz)
-        
-        call mem_dealloc(eival)
-     endif
-     ls%setting%scheme%DFT%DFTELS = ls%input%dalton%DFT%DFTELS
-     !Turn DaLink back on, if requested:
-     ls%setting%scheme%DALINK = dalink
-     ls%setting%scheme%DFT%CS00 = CS00
-  ENDIF
+        call mat_free(Dpure)
+        call LSTIMER('TRILEVEL: purify ',TS,TE,config%LUPRI)
+     ELSE
+        DiagFmat = .TRUE. 
+     ENDIF
+     
+     IF(DiagFmat)THEN
+        IF(BuildF)THEN    
+           call LSTIMER('START ',TS,TE,config%LUPRI)
+           write(config%lupri,'(4X,A)')'Diagonalize the Level 2 Fock Matrix to obtain Initial Density for Level 2 SCF'
+           if (config%decomp%cfg_unres) then
+              call mem_alloc(eival,nbast*2)
+           else
+              call mem_alloc(eival,nbast)
+           endif
+           call mat_diag_f(F(1),S,eival,Cmo)
+           call mat_density_from_orbs(Cmo,Dval(1),config%decomp%nocc,config%decomp%nocca,config%decomp%noccb)
+           if (config%decomp%cfg_unres) then
+              sz = 2*CMO%nrow
+           else
+              sz = CMO%nrow
+           endif
+           ls%setting%scheme%DFT%CS00eHOMO = HOMO_energy(config%decomp%cfg_unres,&
+                & config%decomp%nocc,config%decomp%nocca,config%decomp%noccb,eival,sz)        
+           call mem_dealloc(eival)
+        ELSE
+           call lsquit('No Fock Build and Purification Failed',-1)
+        ENDIF
+     ENDIF
+     call LSTIMER('TRILEVEL: DiagF ',TS,TE,config%LUPRI)
+  endif
+  ls%setting%scheme%DFT%DFTELS = ls%input%dalton%DFT%DFTELS
+  !Turn DaLink back on, if requested:
+  ls%setting%scheme%DALINK = dalink
+  ls%setting%scheme%DFT%CS00 = CS00
 
   !initialize incremental scheme
   if (config%opt%cfg_incremental) call ks_init_incremental_fock(nbast)
@@ -2197,7 +2227,6 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
        & config%opt%cfg_density_method == config%opt%cfg_f2d_arh .or. &
        & config%decomp%cfg_check_converged_solution .or. &
        & config%decomp%cfg_rsp_nexcit > 0 ) 
-  
   !Do decomposition
   if (no_rhdiis .or. config%decomp%cfg_lcv) then   
      call decomp_init(nbast,config%decomp)

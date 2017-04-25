@@ -21,7 +21,6 @@ public :: init_AO2GCAO_GCAO2AO, free_AO2GCAO_GCAO2AO, &
      & write_GCtransformationmatrix, GCAO2AO_half_transform_matrixfull,&
      & RemoveLinearDependenciesOfBasisGCAO,&
      & AO2GCAO_transform_fullF2
-
 type(matrix),save :: GCAOtrans
 type(matrix),save :: GCAOtrans_inv
 logical :: GCbuild

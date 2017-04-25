@@ -51,7 +51,7 @@ module full_molecule
        & molecule_generate_basis,molecule_mo_fock,&
        & molecule_mo_f12,calculate_fullmolecule_memory,&
        & dec_get_density_matrix_from_file, get_num_electrons,&
-       & get_num_atoms,get_num_basis_functions,&
+       & get_num_atoms,get_num_basis_functions,remove_linear_dependencies,&
        & get_num_aux_basis_functions,lofex_init_molecule
 
   private 
@@ -90,12 +90,12 @@ contains
     ! Get Fock, overlap, and MO coefficient matrices.
     call molecule_get_reference_state(molecule,mylsitem,config)
 
-    call molecule_mo_fock(molecule,config)
-
     ! Project out linear dependencies from MOs
     if(DECinfo%lindep) then
        call remove_linear_dependencies(mylsitem,molecule)
     end if
+
+    call molecule_mo_fock(molecule,config)
 
 
 #ifdef VAR_MPI
@@ -1518,6 +1518,7 @@ contains
            WRITE(DECinfo%output,'(4X,A)')'Warning F12MAT.restart not present'
         ELSE
            !overwrite (Delete) file
+           funit = -1
            call lsopen(funit,'F12MAT.restart','UNKNOWN','UNFORMATTED')
            call lsclose(funit,'DELETE')
         ENDIF
@@ -1971,6 +1972,18 @@ contains
      
      call mem_alloc(molecule%PhantomAtom,molecule%nAtoms)
      call getPhantomAtoms(ls,molecule%PhantomAtom,molecule%nAtoms)
+     
+     ! Remove linear dependencies 
+     ! (but don't store MO coeffiecients, they are defined later for each state instead)
+     if(DECinfo%lindep) then
+        call remove_linear_dependencies(ls,molecule)
+        if(tensor_is_initialized(molecule%Co)) then
+           call tensor_free(molecule%Co)
+        end if
+        if(tensor_is_initialized(molecule%Cv)) then
+           call tensor_free(molecule%Cv)
+        end if
+     end if
 
      ! Do not store AO Fock matrix if requested
      if(DECinfo%noaofock) then
@@ -2003,6 +2016,8 @@ contains
   !>    to new MO basis (dimension M) by replacing the current MOs C according to:
   !>    C(N,N) --> C(N,M) = U(N,M) C_dao(M,M)
   !>    where the dimension have been emphasized.
+  !>    NOTE: This is only useful for canonical orbitals! 
+  !           The cmo_orbitals.u file is also modified by this call!
   !> \author Kasper Kristensen
   subroutine remove_linear_dependencies(mylsitem,molecule)
 
@@ -2017,8 +2032,9 @@ contains
     real(realk),pointer :: SNN(:,:), XN(:), UNN(:,:),XMM(:,:) 
     real(realk),pointer :: UNM(:,:),FMM(:,:),CMM(:,:),epsM(:),CNM(:,:)
     logical,pointer :: include_orb(:)
-    integer :: tdim(2)
-    logical :: loc
+    type(matrix) :: CNMmat
+    integer :: tdim(2),lun
+    logical :: loc,onmaster
 
 
     ! 1. Diagonalize AO overlap
@@ -2133,14 +2149,30 @@ contains
        tdim = [mol_block_size,mol_block_size]
 
        ! Occ
-       call tensor_free(molecule%Co)
+       if(tensor_is_initialized(molecule%Co)) then
+          call tensor_free(molecule%Co)
+       end if
        call tensor_minit(molecule%Co,[N,nocc],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
        call tensor_convert(CNM(1:N,1:nocc),molecule%Co)
 
        ! Virt
-       call tensor_free(molecule%Cv)
+       if(tensor_is_initialized(molecule%Cv)) then
+          call tensor_free(molecule%Cv)
+       end if
        call tensor_minit(molecule%Cv,[N,nvirt],local=loc,Ttype=TT_TiledDistributedTensor,tdim=tdim)
        call tensor_convert(CNM(1:N,nocc+1:nocc+nvirt),molecule%Cv)
+
+       ! Convert MOs to matrix format
+       call mat_init(CNMmat,N,M)
+       call mat_set_from_full(CNM,1E0_realk, CNMmat)
+
+       ! write new CMO orbitals with linear dep. removed to file
+       OnMaster=.true.
+       lun = -1
+       CALL LSOPEN(lun,'cmo_orbitals.u','replace','UNFORMATTED')
+       call mat_write_to_disk(lun,CNMmat,OnMaster)
+       call LSclose(LUN,'KEEP')
+       call mat_free(CNMmat)
        call mem_dealloc(CNM)      
 
     else

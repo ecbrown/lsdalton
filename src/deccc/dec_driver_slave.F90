@@ -686,7 +686,7 @@ contains
   !> \date March 2015
   function divideMPIgroup(ntasks,no,nv,ccmodel) result(dividegroup)
     implicit none
-    !> Number of tasks (not used for RI-MP2)
+    !> Number of tasks (For RI-MP2 ntasks=nAuxiliary Functions)
     integer,intent(in) :: ntasks
     !> Number of occupied/virtual AOS orbitals (only used for RI-MP2)
     integer,intent(in) :: no,nv
@@ -694,6 +694,9 @@ contains
     integer,intent(in) :: ccmodel
     logical :: dividegroup
     real(realk) :: rifactor,mem
+#ifdef VAR_OPENACC
+    integer(c_size_t) :: total_gpu,free_gpu ! total and free gpu mem in bytes
+#endif
 
     ! Divide local group into two smaller groups if:
     ! number of tasks < (#nodes in local group)*(magic factor)
@@ -715,23 +718,31 @@ contains
        ! RIMP2
        !ntasks is set equal to N_aux
        !Determine memory per node for Calpha + (alpha|ai) + (alpha|beta)
-       Mem = 2*real(no)*real(nv)*ntasks+real(ntasks)*ntasks
-       IF(Mem.GT.1.250E8_realk)THEN
-          print*,'memory req. greater then 10 GB per node'
-          !memory req. greater then 10 GB per node -> nodivide
-       ELSE
-          !memory less then 10 GB per node 
-          IF(Mem.LT.2.50E8_realk)THEN
-             !less then 2 GB pr node -> divide
-             print*,'memory less then 2 GB per node => divide to have bigger chunk'
-             dividegroup=.true.
-          ELSE
-             print*,'memory greater then 2 GB per node: use criteria'
-             rifactor = real(no)*real(nv)/real(DECinfo%RIMPIsplit)
-             if(real(infpar%lg_nodtot) > rifactor ) then
-                dividegroup=.true.
-             end if
+       Mem = (2*real(no)*real(nv)*ntasks+real(ntasks)*ntasks)/infpar%lg_nodtot
+       IF(Mem.GT.12.50E8_realk)THEN
+          print*,'Warning: rimp2 memory req. greater then 10 GB per node'
+          !memory req. per node greater then 10 GB per node -> nodivide
+          !lots of work for each node. Should be efficient
+       ELSEIF(DECinfo%RIMP2_LAPLACE.AND.Mem.LT.10.0E8_realk)THEN
+          !less then 8.0 GB pr node -> divide to have bigger chunks
+          print*,'DEC-LT-RIMP2 memory req. less then 8.0 GB per node => divide to have bigger chunks'
+          dividegroup=.true.
+#ifdef VAR_OPENACC
+          !we need to store Calpha on device - if we divide newnum = infpar%lg_nodtot/2
+          !memory of Calpha in bytes assuming we divide 
+          Mem = ((real(no)*real(nv)*ntasks)/(infpar%lg_nodtot/2))*8.0E0_realk
+          !memory in device in bytes
+          call get_dev_mem(total_gpu,free_gpu)
+          IF(Mem.GT.total_gpu*0.95E0_realk)THEN
+             !do not divide as Calpha would then fill up more that 75% of the device memory
+             dividegroup=.false.
+             print*,'DEC-LT-RIMP2 Due to GPU memory divide order'             
           ENDIF
+#endif
+       ELSEIF(Mem.LT.7.5E8_realk)THEN
+          !less then 6.0 GB pr node -> divide
+          print*,'rimp2 memory req. less then 6.0 GB per node => divide to have bigger chunks'
+          dividegroup=.true.
        ENDIF
     else
 

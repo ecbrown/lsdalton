@@ -1776,29 +1776,6 @@ contains
       end if
 
 
-!!$         ! Fock matrix from T1-transformed density (not needed now but keep it commented out)
-!!$
-!!$         ! T1-transformed density: 
-!!$         ! Dt1(rho,sigma) = sum_i Y_{rho i} X_{sigma i}
-!!$         ! (some might say that this is the transposed of the T1-transposed density matrix,
-!!$         !  however, this convention is chosen in accordance with the way Fock matrices
-!!$         !  are built for nonsymmetric density matrices)
-!!$         Dt1 = array2_init(bb)
-!!$         call array2_matmul(yo,xo,Dt1,'N','T',1.0_realk,0.0_realk)
-!!$         ! T1-transformed Fock matrix in AO basis
-!!$         fao = array2_init(bb)
-!!$         call dec_fock_transformation_fortran_array(nbasis,fao%val,Dt1%val,MyLsitem,.false.,incl_h=.true.)
-!!$
-!!$         ! T1-transformed Fock matrix in MO basis partioned into the four blocks
-!!$         foo = array2_similarity_transformation(xo,fao,yo,oo)
-!!$         fov = array2_similarity_transformation(xo,fao,yv,ov)
-!!$         fvo = array2_similarity_transformation(xv,fao,yo,vo)
-!!$         fvv = array2_similarity_transformation(xv,fao,yv,vv)
-!!$
-!!$         call array2_free(Dt1)
-!!$         call array2_free(fao)
-
-
       ! Clean up
       call array2_free(xo)
       call array2_free(xv)

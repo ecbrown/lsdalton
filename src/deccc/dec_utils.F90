@@ -31,6 +31,7 @@ module dec_fragment_utils
 #endif
   use papi_module
   use gpu_interfaces  
+  use BlockDGEMMWrapper_module
 
   ! F12 DEPENDENCIES 
   ! *****************************************
@@ -133,7 +134,7 @@ public :: dec_time_evaluate_efficiency_frag, &
      & get_num_of_pair_fragments, SD_dotproduct, max_batch_dimension, &
      & print_atomic_fragment_energies_mod, collect_MO_coeff_in_one_matrix_from_real, &
      & collect_MO_coeff_in_one_matrix, partition_MO_coeff_into_two_matrices, &
-     & read_masterwalltimerestart, write_masterwalltimerestart
+     & read_masterwalltimerestart, write_masterwalltimerestart, get_canonical_orbitals_from_file_real
 
 contains
 !> \brief Get maximum batch dimension encountered in integral program.
@@ -738,14 +739,14 @@ end function max_batch_dimension
     integer, intent(in) :: nbasis,nbasis_small
     integer, dimension(nbasis_small), intent(in) :: aos
     integer :: i,j,BigJ
-!    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(J,BigJ,I) SHARED(nbasis_small,FullMatrix,SmallMatrix,aos)
+    !$OMP PARALLEL DO DEFAULT(none) PRIVATE(J,BigJ,I) SHARED(nbasis_small,FullMatrix,SmallMatrix,aos)
     do j=1,nbasis_small
        BigJ = aos(j)
        do i=1,nbasis_small
           SmallMatrix(i,j) = FullMatrix(aos(i),BigJ)
        end do
     end do
-!    !$OMP END PARALLEL DO
+    !$OMP END PARALLEL DO
   end subroutine adjust_square_matrix2
 
   !> \brief Adjust full molecular basis to a list of orbitals (MO matrix)
@@ -1352,7 +1353,12 @@ end function max_batch_dimension
     if(ts) then ! use threadsafe version
        call DGEMM_TS(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
     else ! use standard dgemm
-       call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
+       IF( (TransA=='n' .or. TransA=='N').AND.( TransB=='n' .or. TransB=='N' )) then
+          !NN version
+          call LSBLOCKEDHOSTDGEMM('N','N',m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
+       ELSE
+          call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
+       ENDIF
     end if
 
 
@@ -1413,9 +1419,13 @@ end function max_batch_dimension
 
     ! Call dgemm to calculate C = A B
     ! *******************************
-    call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
-
-
+    IF( (TransA=='n' .or. TransA=='N').AND.( TransB=='n' .or. TransB=='N' )) then
+       !NN version
+       call LSBLOCKEDHOSTDGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
+    ELSE
+       call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
+    ENDIF
+    
   end subroutine dec_simple_dgemm_update
 
 
@@ -4472,14 +4482,14 @@ end function max_batch_dimension
     case(MODEL_MP3)
        call print_energy('Total MP3 energy', Etotal,lupri)
 
+    case(MODEL_RIMP3)
+       call print_energy('Total RIMP3 energy', Etotal,lupri)
+
     case(MODEL_CC2)
        call print_energy('Total CC2 energy', Etotal,lupri)
 
     case(MODEL_RICC2)
        call print_energy('Total RI-CC2 energy', Etotal,lupri)
-
-    case(MODEL_CCS)
-       call print_energy('Total CCS energy', Etotal,lupri)
 
     case(MODEL_CCSD)
 
@@ -4522,6 +4532,9 @@ end function max_batch_dimension
              call print_energy('Total (HF + SOSEX) energy', Etotal,lupri)
           endif
        endif
+    case(MODEL_CCS, MODEL_CPSD2, MODEL_CPSD3)
+       ! model with no correlation energy
+
     case default
        print *, 'ERROR(print_total_energy) Unknown Energy DECinfo%ccmodel', &
           & DECinfo%cc_models(DECinfo%ccmodel)
@@ -6773,5 +6786,57 @@ end function max_batch_dimension
        call lsclose(funit,'KEEP')
     ENDIF
   end subroutine read_masterwalltimeRestart
+
+
+  ! Read canonical orbitals from file cmo_orbitals.u and store them in two Fortran arrays,
+  ! Co and Cv.
+  ! NOTE: For frozen core, ONLY valence orbitals are stored in C!!!!
+  subroutine get_canonical_orbitals_from_file_real(ncore,nocc,nvir,nbas,C)
+    implicit none
+    ! Number of core, occupied, virtual orbitals, and basis functions, such that
+    ! nocc = valence orbitals for frozen core
+    ! nocc = total number of occupied orbitals without frozen core
+    integer,intent(in) :: ncore,nocc,nvir,nbas
+    ! MO coefficients
+    real(realk),intent(inout) :: C(nbas,nocc+nvir)
+    integer :: offset, funit,nrow,ncol,i,nmo
+    real(realk),pointer :: Ctmp(:,:)
+
+    if(DECinfo%frozencore) then
+       offset = ncore
+       nmo = ncore+nocc+nvir  ! total number of MOs
+    else
+       offset=0
+       nmo=nocc+nvir   ! total number of MOs
+    end if
+
+    ! Read canonical MO coefficients
+    call mem_alloc(Ctmp,nbas,nmo)
+    funit = -1
+    call lsopen(funit,'cmo_orbitals.u','old','unformatted')
+    call read_64bit_to_int(funit,nrow)
+    call read_64bit_to_int(funit,ncol)
+
+    if (nrow==nbas .and. ncol==nmo ) then
+       read(funit) Ctmp
+    else
+       print '(1X,a,4i7)', 'nbas,nmo,nrow,ncol ',nbas,nmo,nrow,ncol
+       call lsquit('get_canonical_orbitals_from_file_real: C dimension mismatch!',-1)
+    end if
+    call lsclose(funit,'KEEP')
+
+    ! Copy relevant MO coefficients (no core orbitals for frozen core)
+    do i=1,nocc
+       C(:,i) = Ctmp(:,offset+i)
+    end do
+    offset = offset+nocc
+    do i=1,nvir
+       C(:,nocc+i) = Ctmp(:,offset+i)
+    end do
+
+    call mem_dealloc(Ctmp)
+
+  end subroutine get_canonical_orbitals_from_file_real
+
 
 end module dec_fragment_utils

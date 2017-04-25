@@ -231,6 +231,7 @@ SUBROUTINE scfloop(H1,F,D,S,E,ls,config)
       ENDIF
    END DO
 
+
    CALL LSTIMER('SCF iterations',TSTR,TEN,config%LUPRI,ForcePrint)
 
    IF(gradalloc)THEN

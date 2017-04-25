@@ -50,18 +50,11 @@ add_library(
     )
 
 add_library(
-    cuda_gpu_interfaces
-    ${CUDA_GPU_INTERFACE_SOURCES}
-    )
-
-add_dependencies(cuda_gpu_interfaces lsutillib_precision)
-
-add_library(
     matrixmlib
     ${LSUTIL_MATRIXM_SOURCES}
     )
 
-add_dependencies(matrixmlib cuda_gpu_interfaces)
+add_dependencies(matrixmlib lsutillib_precision)
 
 add_library(
     lsutillib_common1
@@ -114,11 +107,18 @@ add_library(
 add_dependencies(lsutillib_common7 lsutillib_common6)
 
 add_library(
+    cuda_gpu_interfaces
+    ${CUDA_GPU_INTERFACE_SOURCES}
+    )
+
+add_dependencies(cuda_gpu_interfaces lsutillib_common7)
+
+add_library(
     lsutillib_common8
     ${LSUTIL_COMMON_SOURCES8}
     )
 
-add_dependencies(lsutillib_common8 lsutillib_common7)
+add_dependencies(lsutillib_common8 cuda_gpu_interfaces)
 
 add_library(
     matrixolib
@@ -142,6 +142,9 @@ if(ENABLE_RSP)
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
+        -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
+        -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
+        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-matrix-defop)
     unset(ExternalProjectCMakeArgs)
@@ -197,6 +200,9 @@ if(ENABLE_XCFUN)
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
         -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+        -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
+        -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
+        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
         )
     add_external(xcfun)
@@ -268,7 +274,6 @@ add_library(
 add_dependencies(wannierlib lsintlib)
 add_dependencies(wannierlib linearslib)
 
-
 add_library(
     ddynamlib
     ${DDYNAM_SOURCES}
@@ -297,6 +302,9 @@ if(ENABLE_RSP)
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
+        -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
+        -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
+        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-openrsp)
     unset(ExternalProjectCMakeArgs)
@@ -452,24 +460,32 @@ if(NOT ENABLE_CHEMSHELL)
         )
 
     if(ENABLE_LSLIB)
-        add_executable(
-            lslib_tester.x
-            ${LSLIB_SOURCES}
-            ${LINK_FLAGS}
-            )
-
-        # we always want to compile lslib_tester.x along with lsdalton.x
         add_dependencies(lsdalton.x lslib_tester.x)
     endif()
+    
 
     if(MPI_FOUND)
         # Simen's magic fix for Mac/GNU/OpenMPI
         if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
             if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
                 SET_TARGET_PROPERTIES(lsdalton.x     PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
-                if(ENABLE_LSLIB)
-                    SET_TARGET_PROPERTIES(lslib_tester.x PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
-                endif()
+            endif()
+        endif()
+    endif()
+endif()
+
+
+if(ENABLE_LSLIB)
+    add_executable(
+        lslib_tester.x
+        ${LSLIB_SOURCES}
+        ${LINK_FLAGS}
+        )
+    if(MPI_FOUND)
+        # Simen's magic fix for Mac/GNU/OpenMPI
+        if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
+            if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
+                SET_TARGET_PROPERTIES(lslib_tester.x PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
             endif()
         endif()
     endif()
@@ -544,26 +560,27 @@ if(NOT ENABLE_CHEMSHELL) #Do not build executable when building chemshell
         ${USE_GNU_STDCXX_LIB}
         ${PCMSOLVER_LIBS}
         )
+     add_dependencies(lsdalton.x CheckLSDALTON)
+endif()
 
-    #Build the LSLIB tester lslib_tester.x
-    if(ENABLE_LSLIB)
-        MERGE_STATIC_LIBS(
-            lsdalton
-            ${LSDALTON_LIBS}
-            )
-        target_link_libraries(
-            lsdalton
-            ${EXTERNAL_LIBS}
-            ${LSDALTON_EXTERNAL_LIBS}
-            ${USE_GNU_STDCXX_LIB}
-            )
-        target_link_libraries(
-            lslib_tester.x
-            lsdalton
-            ${PCMSOLVER_LIBS}
-            )
-        add_dependencies(lsdalton CheckLSDALTON)
-    endif()
+#Build the LSLIB tester lslib_tester.x
+if(ENABLE_LSLIB)
+    MERGE_STATIC_LIBS(
+        lsdalton
+        ${LSDALTON_LIBS}
+        )
+    target_link_libraries(
+        lsdalton
+        ${EXTERNAL_LIBS}
+        ${PCMSOLVER_LIBS}
+        ${LSDALTON_EXTERNAL_LIBS}
+        ${USE_GNU_STDCXX_LIB}
+        )
+    target_link_libraries(
+        lslib_tester.x
+        lsdalton
+        )
+    add_dependencies(lsdalton CheckLSDALTON)
 endif()
 
 # check the LSDALTON source with a python script
@@ -578,4 +595,3 @@ add_custom_target(
    ALL DEPENDS ${PROJECT_BINARY_DIR}/check-source
 )
 
-add_dependencies(lsdalton.x CheckLSDALTON)
