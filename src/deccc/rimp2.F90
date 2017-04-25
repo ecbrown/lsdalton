@@ -1011,8 +1011,12 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                     & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
                     & async_id,cublas_handle)
             ELSE
-               !Replace with Blocked Version
-               call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,toccEOS%p%p,M)
+               IF(UseGPU)THEN
+                  call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,&
+                       & toccEOS%p%p,M,cublas_handle)
+               ELSE
+                  call DGEMM('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,toccEOS%p%p,M)
+               ENDIF
             ENDIF
             factor = 1.0E0_realk
          enddo
@@ -1150,7 +1154,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                       & M,int((i8*K)*M,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                  call ls_dcopy_acc(nvirt*noccOut,toccAlociloc,1,toccAlocilocJ(offsetO:offsetO2),1,async_id,cublas_handle)
                 else
-                 call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlociloc,M)
+                 IF(UseGPU)THEN
+                  call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlociloc,M,cublas_handle)
+                 ELSE
+                  call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,toccAiloc,K,0.0E0_realk,toccAlociloc,M)
+                 ENDIF
                  call dcopy(nvirt*noccOut,toccAlociloc,1,toccAlocilocJ(offsetO),1) 
                 endif
                ELSE
@@ -1369,7 +1377,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                           & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),&
                           & async_id,cublas_handle)
                   ELSE
-                     call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,tvirtEOS%p%p,M)
+                     IF(UseGPU)THEN                        
+                        call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,tvirtEOS%p%p,M,cublas_handle)
+                     ELSE
+                        call dgemm('T','N',M,N,K,1.0E0_realk,Ctmp,K,Ctmp2(offsetO),K,factor,tvirtEOS%p%p,M)
+                     ENDIF
                   ENDIF
                   factor = 1.0E0_realk
                enddo
@@ -1452,7 +1464,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                         call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,Calpha(IJ1:IJ2),K,tvirtAbloc,K,0.0E0_realk,tvirtAB,M,&
                              & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                      ELSE
-                        call dgemm('T','N',M,N,K,1.0E0_realk,Calpha(IJ1),K,tvirtAbloc,K,0.0E0_realk,tvirtAB,M)
+                        IF(UseGPU)THEN                        
+                           call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,Calpha(IJ1),K,tvirtAbloc,K,0.0E0_realk,tvirtAB,M,cublas_handle)
+                        ELSE
+                           call dgemm('T','N',M,N,K,1.0E0_realk,Calpha(IJ1),K,tvirtAbloc,K,0.0E0_realk,tvirtAB,M)
+                        ENDIF
                      ENDIF
                      
                      !Build tvirtAB(nvirt,nvirt) = tvirtAB(nvirt,nvirt)/deltaEPS
@@ -1497,14 +1513,22 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                        call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),&
                             & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                       ELSE
-                       call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
+                       IF(UseGPU)THEN                        
+                          call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M,cublas_handle)
+                       ELSE
+                          call dgemm('T','N',M,N,K,1.0E0_realk,UvirtT,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
+                       ENDIF
                       ENDIF
                      ELSE
                       IF(UseGPU1)THEN
                        call ls_dgemm_acc('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO:offsetO2),&
                             & M,int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                       ELSE
-                       call dgemm('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
+                       IF(UseGPU)THEN                        
+                          call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M,cublas_handle)
+                       ELSE
+                          call dgemm('T','N',M,N,K,1.0E0_realk,UvirtEOST,K,tvirtAbloc,K,0.0E0_realk,tvirt2(offsetO),M)
+                       ENDIF
                       ENDIF
                      ENDIF
                   ENDDO
@@ -1712,7 +1736,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
          !$acc exit data copyout(goccEOS%p%p) delete(Calpha3,Calpha2)
       ELSE
          !$acc exit data delete(Calpha3,Calpha2) IF(UseGPU)
-         call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M)
+         IF(UseGPU)THEN                        
+            call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M,cublas_handle)
+         ELSE
+            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M)
+         ENDIF
       ENDIF
 
       IF(use_bg_buf)THEN
@@ -1899,7 +1927,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                      & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
                 !$acc exit data copyout(gvirtEOS%p%p) delete(Calpha3,Calpha2)
              ELSE
-                call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%p%p,M)
+                IF(UseGPU)THEN                        
+                   call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%p%p,M,cublas_handle)
+                ELSE
+                   call dgemm('T','N',M,N,K,1.0E0_realk,Calpha2,K,Calpha3,K,0.0E0_realk,gvirtEOS%p%p,M)
+                ENDIF
              ENDIF
              
              IF(use_bg_buf)THEN
@@ -2068,11 +2100,11 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
                  & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
             !$acc exit data delete(Calpha3,CalphaOcc) copyout(djik%p%p)
          else
-!             IF(UseGPU)THEN
-!               call LSBLOCKEDHOSTDGEMM()
-!             ELSE
-            call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%p%p,M)
-!             ENDIF
+!            IF(UseGPU)THEN                        
+!               call LSBLOCKEDHOSTDGEMM('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%p%p,M,cublas_handle)
+!            ELSE
+               call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,CalphaOcc,K,0.0E0_realk,djik%p%p,M)
+!            ENDIF
          endif
          IF(use_bg_buf)THEN
             call mem_pseudo_dealloc(CalphaOcc)
