@@ -1711,7 +1711,7 @@ subroutine RIMP2_integrals_and_amplitudes(MyFragment,&
               & int((i8*M)*K,kind=8),int(K*(N*i8),kind=8),int(M*(N*i8),kind=8),async_id,cublas_handle)
          !$acc exit data copyout(goccEOS%p%p) delete(Calpha3,Calpha2)
       ELSE
-         !$acc exit data delete(Calpha3,Calpha2)
+         !$acc exit data delete(Calpha3,Calpha2) IF(UseGPU)
          call dgemm('T','N',M,N,K,1.0E0_realk,Calpha3,K,Calpha2,K,0.0E0_realk,goccEOS%p%p,M)
       ENDIF
 
