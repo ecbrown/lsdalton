@@ -2310,11 +2310,11 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !Lambda^p [alpha a]^T * I [alpha i j b]             =+ gvvoo [a i j b]
 !          scheme=sch2 !`DIL: remove
            if(scheme==4)then
-              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,1.0E0_realk,gvvooa%p%p,nv)
+              call DGEMM('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,1.0E0_realk,gvvooa%p%p,nv)
            elseif(scheme==3.or.scheme==2)then
 #if VAR_MPI
               if(.not. alloc_in_dummy .and. lock_outside) call tensor_lock_wins(gvvooa,'s',mode)
-              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,0.0E0_realk,w2%d,nv)
+              call DGEMM('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w3%d,la,0.0E0_realk,w2%d,nv)
               call time_start_phase(PHASE_COMM, at = time_intloop_work)
               call tensor_buffer_spec_init(buf,wrk=w0%d)
               call tensor_assoc(tmp,w2%d,[nv,no,no,nv])
@@ -2388,7 +2388,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
            !Lambda^p [alpha a]^T * I [alpha j b i]             =+ gvoov [a j b i]
 !          scheme=sch3 !`DIL: remove
            if(scheme==4)then
-              call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,1.0E0_realk,gvoova%p%p,nv)
+              call DGEMM('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,1.0E0_realk,gvoova%p%p,nv)
            else if(scheme==3.or.scheme==2)then
 #ifdef VAR_MPI
               call dgemm('t','n',nv,o2v,la,1.0E0_realk,xv(fa),nb,w1%d,la,0.0E0_realk,w2%d,nv)
@@ -2503,7 +2503,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         call lsmpi_poke()
 #endif
         ! (w3%d):I[i gamma alpha beta] = Lambda^h[delta i] I[delta gamma alpha beta]
-        call dgemm('t','n',no,lg*la*nb,nb,1.0E0_realk,yo,nb,w0%d,nb,0.0E0_realk,w2%d,no) !`DIL: w0,w2 in use
+        call LSBLOCKEDHOSTDGEMM('t','n',no,lg*la*nb,nb,1.0E0_realk,yo,nb,w0%d,nb,0.0E0_realk,w2%d,no) !`DIL: w0,w2 in use
 #ifdef VAR_MPI
         call lsmpi_poke()
 #endif
@@ -3320,27 +3320,27 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
      !Transform inactive Fock matrix into the different mo subspaces
      if (Ccmodel>MODEL_CC2) then
         ! -> Foo
-        call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,t1fock,nb,0.0E0_realk,w1%d,no)
+        call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,xo,nb,t1fock,nb,0.0E0_realk,w1%d,no)
         call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
         ! -> Fov
         call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
         ! -> Fvo
-        call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,t1fock,nb,0.0E0_realk,w1%d,nv)
+        call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,xv,nb,t1fock,nb,0.0E0_realk,w1%d,nv)
         call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
         ! -> Fvv
         call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
      else
         ! -> Foo
-        call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,fock,nb,0.0E0_realk,w1%d,no)
+        call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,xo,nb,fock,nb,0.0E0_realk,w1%d,no)
         call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,w1%d,no,yo,nb,0.0E0_realk,ppfock,no)
         ! -> Fov
-        call dgemm('t','n',no,nb,nb,1.0E0_realk,xo,nb,t1fock,nb,0.0E0_realk,w1%d,no)
+        call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,xo,nb,t1fock,nb,0.0E0_realk,w1%d,no)
         call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,w1%d,no,yv,nb,0.0E0_realk,pqfock,no)
         ! -> Fvo
-        call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,t1fock,nb,0.0E0_realk,w1%d,nv)
+        call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,xv,nb,t1fock,nb,0.0E0_realk,w1%d,nv)
         call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,w1%d,nv,yo,nb,0.0E0_realk,qpfock,nv)
         ! -> Fvv
-        call dgemm('t','n',nv,nb,nb,1.0E0_realk,xv,nb,fock,nb,0.0E0_realk,w1%d,nv)
+        call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,xv,nb,fock,nb,0.0E0_realk,w1%d,nv)
         call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,w1%d,nv,yv,nb,0.0E0_realk,qqfock,nv)
      endif
 
@@ -3447,7 +3447,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
         !calculate singles G term
         ! Lambda^p [alpha a]^T Gbi [alpha i] =+ Omega [a i]
-        call dgemm('t','n',nv,no,nb,1.0E0_realk,xv,nb,Gbi,nb,1.0E0_realk,omega1,nv)
+        call LSBLOCKEDHOSTDGEMM('t','n',nv,no,nb,1.0E0_realk,xv,nb,Gbi,nb,1.0E0_realk,omega1,nv)
         !calculate singles H term
         ! (-1) Had [a delta] * Lambda^h [delta i] =+ Omega[a i]
         call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,-1.0E0_realk,Had,nv,yo,nb,1.0E0_realk,omega1,nv)
@@ -3589,7 +3589,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
         !calculate first part of doubles E term and its permutation
         ! F [k j] + Lambda^p [alpha k]^T * Gbi [alpha j] = G' [k j]
         call dcopy(no2,ppf,1,w1,1)
-        if (Ccmodel>MODEL_CC2) call dgemm('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,w1,no)
+        if (Ccmodel>MODEL_CC2) call LSBLOCKEDHOSTDGEMM('t','n',no,no,nb,1.0E0_realk,xo,nb,Gbi,nb,1.0E0_realk,w1,no)
         ! (-1) t [a b i k] * G' [k j] =+ Omega [a b i j]
         call LSBLOCKEDHOSTDGEMM('n','n',v2o,no,no,-1.0E0_realk,t2%p%p,v2o,w1,no,1.0E0_realk,omega2%p%p,v2o)
 
@@ -6744,27 +6744,27 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     if (Ccmodel>MODEL_CC2) then
        ! -> Foo
-       call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,t1fock,nb,0.0E0_realk,tmp0,no)
+       call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,lampo,nb,t1fock,nb,0.0E0_realk,tmp0,no)
        call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb,0.0E0_realk,Foo,no)
        ! -> Fov
        call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb,0.0E0_realk,Fov,no)
        ! -> Fvo
-       call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,t1fock,nb,0.0E0_realk,tmp0,nv)
+       call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,t1fock,nb,0.0E0_realk,tmp0,nv)
        call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb,0.0E0_realk,Fvo,nv)
        ! -> Fvv
        call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb,0.0E0_realk,Fvv,nv)
     else
        ! -> Foo
-       call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,fock,nb,0.0E0_realk,tmp0,no)
+       call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,lampo,nb,fock,nb,0.0E0_realk,tmp0,no)
        call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb,0.0E0_realk,Foo,no)
        ! -> Fov
-       call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,t1fock,nb,0.0E0_realk,tmp0,no)
+       call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,lampo,nb,t1fock,nb,0.0E0_realk,tmp0,no)
        call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb,0.0E0_realk,Fov,no)
        ! -> Fvo
-       call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,t1fock,nb,0.0E0_realk,tmp0,nv)
+       call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,t1fock,nb,0.0E0_realk,tmp0,nv)
        call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb,0.0E0_realk,Fvo,nv)
        ! -> Fvv
-       call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,fock,nb,0.0E0_realk,tmp0,nv)
+       call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,fock,nb,0.0E0_realk,tmp0,nv)
        call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb,0.0E0_realk,Fvv,nv)
     endif
  
@@ -6783,7 +6783,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
 
     !!Transform 1-electron inactive Fock matrix into the different MO subspaces
     !! -> Fop
-    !call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,iFock%elms,nb, &
+    !call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,lampo,nb,iFock%elms,nb, &
     !          & 0.0E0_realk,tmp0,no)
 
     !if (ccmodel>MODEL_CC2) then
@@ -6796,7 +6796,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !call LSBLOCKEDHOSTDGEMM('n','n',no,nv,nb,1.0E0_realk,tmp0,no,lamhv,nb, &
     !          & 0.0E0_realk,Fov,no)
     !! -> Fvp
-    !call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,iFock%elms,nb, &
+    !call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,iFock%elms,nb, &
     !          & 0.0E0_realk,tmp0,nv)
     !! -> Fvo
     !call LSBLOCKEDHOSTDGEMM('n','n',nv,no,nb,1.0E0_realk,tmp0,nv,lamho,nb, &
@@ -6855,12 +6855,12 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     !else if (ccmodel==MODEL_CC2) then
     !  ! get Block diag. MO-Fock matrices for CC2 model:
     !  ! -> Foo
-    !  call dgemm('t','n',no,nb,nb,1.0E0_realk,lampo,nb,fock,nb, &
+    !  call LSBLOCKEDHOSTDGEMM('t','n',no,nb,nb,1.0E0_realk,lampo,nb,fock,nb, &
     !            & 0.0E0_realk,tmp0,no)
     !  call LSBLOCKEDHOSTDGEMM('n','n',no,no,nb,1.0E0_realk,tmp0,no,lamho,nb, &
     !            & 0.0E0_realk,Foo,no)
     !  ! -> Fvv
-    !  call dgemm('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,fock,nb, &
+    !  call LSBLOCKEDHOSTDGEMM('t','n',nv,nb,nb,1.0E0_realk,lampv,nb,fock,nb, &
     !            & 0.0E0_realk,tmp0,nv)
     !  call LSBLOCKEDHOSTDGEMM('n','n',nv,nv,nb,1.0E0_realk,tmp0,nv,lamhv,nb, &
     !            & 0.0E0_realk,Fvv,nv)
