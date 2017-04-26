@@ -1356,6 +1356,9 @@ end function max_batch_dimension
        IF( (TransA=='n' .or. TransA=='N').AND.( TransB=='n' .or. TransB=='N' )) then
           !NN version
           call LSBLOCKEDHOSTDGEMM('N','N',m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
+       ELSEIF( (TransA=='t' .or. TransA=='T').AND.( TransB=='n' .or. TransB=='N' )) then
+          !TN version
+          call LSBLOCKEDHOSTDGEMM('T','N',m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
        ELSE
           call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,0.0E0_realk,C,ldc)
        ENDIF
@@ -1421,6 +1424,9 @@ end function max_batch_dimension
     ! *******************************
     IF( (TransA=='n' .or. TransA=='N').AND.( TransB=='n' .or. TransB=='N' )) then
        !NN version
+       call LSBLOCKEDHOSTDGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
+    ELSEIF( (TransA=='t' .or. TransA=='T').AND.( TransB=='n' .or. TransB=='N' )) then
+       !TN version
        call LSBLOCKEDHOSTDGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)
     ELSE
        call DGEMM(TransA,TransB,m,n,k,1.0E0_realk,A,lda,B,ldb,1.0E0_realk,C,ldc)

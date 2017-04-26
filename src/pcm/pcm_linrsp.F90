@@ -52,7 +52,6 @@ subroutine pcm_OITasc_mep(Gpcm, Bmat)
 
    ! The totally symmetric irrep
    irrep = 0
-   write(pcm_global%global_print_unit, *) ' * Start calculation of one-index transformed MEP'
    call lstimer('START ', ts_mep, te_mep, pcm_global%global_print_unit)
    ! We first get the one-index transformed MEP
    allocate(mep(pcm_global%nr_points))
@@ -66,19 +65,15 @@ subroutine pcm_OITasc_mep(Gpcm, Bmat)
                            pcm_global%global_error_unit)
    call pcmsolver_set_surface_function(context_, pcm_global%nr_points, mep, mep_oit)
    call lstimer('OITMEP', ts_mep, te_mep, pcm_global%global_print_unit)
-   write(pcm_global%global_print_unit, *) ' * Done calculation of one-index transformed MEP'
 
    ! And now PCMSolver calculates the ASC
-   write(pcm_global%global_print_unit, *) ' * Start calculation of one-index transformed ASC'
    call lstimer('START ', ts_asc, te_asc, pcm_global%global_print_unit)
    allocate(asc(pcm_global%nr_points))
    asc = 0e0_dp
    call pcmsolver_compute_response_asc(context_, mep_oit, asc_oit, irrep)
    call pcmsolver_get_surface_function(context_, pcm_global%nr_points, asc, asc_oit)
    call lstimer('OITASC', ts_asc, te_asc, pcm_global%global_print_unit)
-   write(pcm_global%global_print_unit, *) ' * Done calculation of one-index transformed ASC'
 
-   write(pcm_global%global_print_unit, *) ' * Start calculation of PCM contribution to linear transformation'
    call lstimer('START ', ts_oper, te_oper, pcm_global%global_print_unit)
    call II_get_ep_ab(pcm_global%global_print_unit, &
                      pcm_global%global_error_unit, &
@@ -88,7 +83,6 @@ subroutine pcm_OITasc_mep(Gpcm, Bmat)
                      pcm_global%tess_cent,         &
                      asc)
    call lstimer('OITPCM', ts_oper, te_oper, pcm_global%global_print_unit)
-   write(pcm_global%global_print_unit, *) ' * Done calculation of PCM contribution to linear transformation'
 
    deallocate(mep)
    deallocate(asc)
