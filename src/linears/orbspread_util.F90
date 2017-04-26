@@ -64,23 +64,21 @@ contains
   end subroutine orbspread_propint_free
 
 
-  subroutine orbspread_propint(orbspread_input,ls)
+  subroutine orbspread_propint(orbspread_input,ls,ndim)
     implicit none
     type(orbspread_data), intent(inout) :: orbspread_input
     TYPE(lsitem), intent(inout) :: ls !ls%setting is changed in the II_something routines
-
+    integer,intent(in)  :: ndim
     integer, parameter  :: nderiv=2, nMAT=10
     integer i,n
 
     ! init and compute propint property integrals
     ! propint(2:4) -> DIPX,DIPY,DIPZ
     ! propint(5)   -> SECX+SECY+SECZ 
-    !     n   = ls%setting%BASIS(1)%p%REGULAR%nbast
-    n = getNbasis(AORdefault,Contractedinttype,ls%SETTING%MOLECULE(1)%p,ls%lupri)
 
     IF(.FALSE.)THEN !speed optimized version
        DO i=1,nMAT
-          call mat_init(orbspread_input%propint(I),n,n)
+          call mat_init(orbspread_input%propint(I),ndim,ndim)
        ENDDO
        call II_get_carmom(6,6,ls%setting,orbspread_input%propint,nMAT,nderiv,0E0_realk,0E0_realk,0E0_realk)
        call mat_free(orbspread_input%propint(1))
@@ -96,10 +94,10 @@ contains
     ELSE !memory optimized version
        ! propint(5)   -> SECX+SECY+SECZ
        do I = 2,4
-          call mat_init(orbspread_input%propint(I),n,n)
+          call mat_init(orbspread_input%propint(I),ndim,ndim)
        enddo
        I = 5
-       call mat_init(orbspread_input%propint(I),n,n)
+       call mat_init(orbspread_input%propint(I),ndim,ndim)
        call II_get_single_carmom(6,6,ls%setting,orbspread_input%propint(I),I,nderiv,0E0_realk,0E0_realk,0E0_realk)
        I = 8
        !use orbspread_input%propint(2) as a temporary variable to store prop(8)

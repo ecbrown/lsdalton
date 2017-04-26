@@ -81,7 +81,7 @@ INTEGER                   :: orbitalIndex,tmporbitalindex
 INTEGER                   :: GHOSTFUNCS,AOmodelbat,nrow,ncol
 INTEGER,pointer           :: MODELTYPES(:)
 INTEGER                   :: tmpprimorbitalindex,primorbitalindex,icharge
-INTEGER                   :: nbat,SUM1,nMODELEXP,itype,offsetAT
+INTEGER                   :: nbat,SUM1,nMODELEXP,itype,offsetAT,II
 INTEGER,pointer           :: MODELEXP(:)
 LOGICAL                   :: NOFAMILY,OLDATOM,NOSEGMENT,NORM
 IF(BASISINFO%natomtypes.EQ. 0)THEN
@@ -257,8 +257,10 @@ ELSE
 ENDIF
 AOorganize%nbatches =  0 
 R = BASISINFO%Labelindex
+II=0
 DO I=1,MOLECULE%natoms  
-   IF(MOLECULE%ATOM(I)%pointcharge)CYCLE !no basis functions on this point charge
+   IF(MOLECULE%ATOM(I)%pointcharge)CYCLE
+   II=II+1
    IF(IPRINT .GT. 2) THEN
       WRITE(LUPRI,'(2X,A6,I4,2X,A8,F8.5)')'Atom: ',I,'Charge: ',&
            &MOLECULE%ATOM(I)%Charge
@@ -283,7 +285,7 @@ DO I=1,MOLECULE%natoms
    IF(OLDATOM) THEN
       IF(IPRINT .GT. 2) WRITE(LUPRI,*)'AS THIS IS AN OLD ATOM WE COPY FROM MODELAOBATCH'
       L=MODELTYPES(type)
-      CALL COPY_FROM_MODEL_AO(AOmodel(L),AO,I,MOLECULE,orbitalindex,primorbitalindex,lupri,offsetAT)
+      CALL COPY_FROM_MODEL_AO(AOmodel(L),AO,I,MOLECULE,orbitalindex,primorbitalindex,lupri,offsetAT,II)
    ELSE
       IF(IPRINT .GT. 2) WRITE(LUPRI,*)'THIS IS A NEW ATOM SO WE BUILD A MODELAO BATCH'
       L=MODELTYPES(type)
@@ -390,7 +392,7 @@ DO I=1,MOLECULE%natoms
          WRITE(LUPRI,'(2X,A)')'The Model AO for this atom of this type and basisset'
          CALL PRINT_AO(LUPRI,AOmodel(L))
       ENDIF
-      CALL COPY_FROM_MODEL_AO(AOmodel(L),AO,I,MOLECULE,orbitalindex,primorbitalindex,lupri,offsetAT)
+      CALL COPY_FROM_MODEL_AO(AOmodel(L),AO,I,MOLECULE,orbitalindex,primorbitalindex,lupri,offsetAT,II)
    ENDIF
 ENDDO
 
@@ -3020,21 +3022,21 @@ END SUBROUTINE DIRECT_CC_POINTERS
 !> \brief in case of old atoms we copy AObatches from a modelAO to the AO
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE COPY_FROM_MODEL_AO(AOmodel,AO,iATOM,MOLECULE,orbitalIndex,primorbitalindex,lupri,offsetAT)
+SUBROUTINE COPY_FROM_MODEL_AO(AOmodel,AO,iATOM,MOLECULE,orbitalIndex,primorbitalindex,lupri,offsetAT,II)
 use molecule_type
 IMPLICIT NONE
 TYPE(MOLECULEINFO)        :: MOLECULE
 TYPE(AOITEM)              :: AO,AOmodel
-INTEGER                   :: I,J,bat,iATOM,orbitalIndex,lupri,SUM
+INTEGER                   :: I,J,bat,iATOM,orbitalIndex,lupri,SUM,II
 INTEGER                   :: primorbitalindex,pSUM,norbitals,offsetAT
 
 SUM=0
 pSUM=0
-AO%ATOMICnBatch(offsetAT+IATOM) = AOmodel%nbatches 
+AO%ATOMICnBatch(offsetAT+II) = AOmodel%nbatches 
 DO I=1,AOmodel%nbatches
    bat=AO%nbatches+1
    AO%nbatches = bat
-   AO%BATCH(bat)%atom = offsetAT+IATOM
+   AO%BATCH(bat)%atom = offsetAT+II
    AO%BATCH(bat)%molecularIndex = MOLECULE%ATOM(iATOM)%molecularIndex
    AO%BATCH(bat)%batch = I
    AO%BATCH(bat)%itype = AOmodel%BATCH(I)%itype
@@ -3073,7 +3075,7 @@ DO I=1,AOmodel%nbatches
    ENDDO
 ENDDO
 orbitalIndex = orbitalIndex + SUM
-AO%ATOMICnORB(offsetAT+IATOM) = SUM
+AO%ATOMICnORB(offsetAT+II) = SUM
 primorbitalIndex = primorbitalIndex + pSUM
 
 END SUBROUTINE COPY_FROM_MODEL_AO

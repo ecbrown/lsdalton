@@ -60,7 +60,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use lstiming, only: lstimer, init_timers, print_timers
   use ks_settings, only: ks_init_incremental_fock, ks_free_incremental_fock
   use decompMod, only: decomp_init, decomp_shutdown, decomposition, &
-       & get_oao_transformed_matrices, testlineardependenciesofbasis
+       & get_oao_transformed_matrices, testlineardependenciesofbasis,&
+       & RemoveLinearDependenciesOfBasis
+  use GCtransMod, only: AO2GCAO_transform_matrixF
   use matrix_util, only: save_fock_matrix_to_file, save_overlap_matrix_to_file, util_mo_to_ao_2,read_fock_matrix_from_file
   ! Debug and Testing
   use dal_interface, only: di_debug_general, di_debug_general2, TestAbsVal
@@ -92,6 +94,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use rsp_util, only: init_rsp_util
   use plt_driver_module
   use HODItest_module, only: debugTestHODI
+  use integraloutput_type,only:set_IntOutOp
 #ifdef VAR_PAPI
   use papi_module
 #endif
@@ -118,7 +121,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   logical, intent(in) :: OnMaster
   logical, intent(inout):: meminfo_slaves
   integer, intent(inout) :: lupri, luerr
-  integer             :: nbast, lucmo
+  integer             :: nbast, lucmo, ndim
   TYPE(lsitem),target :: ls
   type(configItem),target  :: config
   real(realk)         :: t1,t2,TIMSTR,TIMEND
@@ -133,7 +136,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   real(realk),pointer :: GGem(:,:,:,:,:)
   type(matrix) :: mattmp,mattmp2
   integer     :: lusoeo,funit
-  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI,DoMPIIO,gcbasisTmp
+  logical     :: soeosaveexist, HFdone,scfpurify,skipHFpart,DOI
+  logical     :: DoMPIIO,gcbasisTmp,H1DIAGSTART
   type(matrix) :: Dmo, tmp
   integer             :: nelec
   Integer             :: Natoms
@@ -171,6 +175,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call lstimer('PCMSolver_init', ts_pcm, te_pcm, lupri)
         end if
 #endif
+        
   ! Timing of individual steps
   CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
   IF(config%papitest)THEN
@@ -311,15 +316,33 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
      else
         !default - non PBC
-        CALL mat_init(S,nbast,nbast)
-        CALL II_get_overlap(lupri,luerr,ls%setting,S)
-
+        if(config%decomp%removelineardep)then
+           !Build The Overlap matrix in the AO basis (not the gcao)
+           IF(.NOT.ls%setting%integraltransformGC)THEN
+              call lsquit('Removal of Linear Dependencies need GCAO basis',-1)
+           ENDIF
+           ls%setting%integraltransformGC=.FALSE.
+           CALL mat_init(S,nbast,nbast)
+           CALL II_get_overlap(lupri,luerr,ls%setting,S)
+           ls%setting%integraltransformGC=.TRUE.
+           H1DIAGSTART = config%opt%cfg_start_guess.EQ.'H1DIAG'
+           call RemoveLinearDependenciesOfBasis(S,ndim,config%decomp%lindepthr,&
+                & lupri,H1DIAGSTART)
+           WRITE(lupri,'(4X,A,I7)')'Remove Linear Dependencies Reducing Dimension to ',ndim
+           call set_IntOutOp(nbast,ndim)
+           !input S is in nbast, output is S(ndim,ndim)
+           call AO2GCAO_transform_matrixF(S,ls%setting,lupri)
+        else
+           CALL mat_init(S,nbast,nbast)
+           CALL II_get_overlap(lupri,luerr,ls%setting,S)
+           if(config%decomp%testlineardep)then
+              call TestLinearDependenciesOfBasis(S,lupri)
+           endif
+           ndim=nbast
+        endif
         CALL LSTIMER('*S    ',TIMSTR,TIMEND,lupri)
-
+        
         CALL Print_Memory_info(lupri,'after II_get_overlap')
-        if(config%decomp%testlineardep)then
-           call TestLinearDependenciesOfBasis(S,lupri)
-        endif        
         IF (config%integral%debugLSlib) THEN
            print*,'Lslib_debug'
            call Lslib_debug(lupri,luerr,ls%setting,nbast)
@@ -335,9 +358,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
           CALL LSTIMER('D-HODI',TIMSTR,TIMEND,lupri)
         ENDIF
 
-        CALL mat_init(D(1),nbast,nbast)
-        CALL mat_init(F(1),nbast,nbast)
-        CALL mat_init(H1,nbast,nbast)
+        CALL mat_init(D(1),ndim,ndim)
+        CALL mat_init(F(1),ndim,ndim)
+        CALL mat_init(H1,ndim,ndim)
 
         ! write(lupri,*) 'QQQ New  S:',mat_trab(S,S)
         fac=1.E0_realk
@@ -352,6 +375,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         lsint_fock_data%luerr = luerr
 
         call get_initial_dens(H1,S,D,ls,config)
+
         config%decomp%S => S !This is necessary because with high optimization level
         !this pointer is sometimes deassociated
         CALL Print_Memory_info(lupri,'after get_initial_dens')
@@ -370,7 +394,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         CALL LSTIMER('*START',TIMSTR,TIMEND,lupri)
 
         if (config%opt%cfg_incremental) then
-           call ks_init_incremental_fock(nbast)
+           call ks_init_incremental_fock(ndim)
         endif
         do_decomp =.TRUE.!(config%opt%cfg_density_method == config%opt%cfg_f2d_direct_dens .or. &
 !             & config%opt%cfg_density_method == config%opt%cfg_f2d_arh .or. &
@@ -378,7 +402,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 !             & config%decomp%cfg_rsp_nexcit > 0)
 
         if (do_decomp) then
-           call decomp_init(nbast,config%decomp)
+           call decomp_init(ndim,config%decomp)
            call decomposition(config%decomp)
         else if (config%opt%cfg_start_guess == 'TRILEVEL') then
            call mat_free(config%decomp%lcv_CMO)
@@ -387,8 +411,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         CALL Print_Memory_info(lupri,'after decomposition')
 
         if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then !FIXME: put this somewhere else!
-           call mat_init(config%av%Fprev,nbast,nbast)
-           call mat_init(config%av%Dprev,nbast,nbast)
+           call mat_init(config%av%Fprev,ndim,ndim)
+           call mat_init(config%av%Dprev,ndim,ndim)
         endif
 
         inquire (file="soeosave.out", exist=soeosaveexist)
@@ -421,14 +445,14 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               else
                  call wannier_get_startguess(H1,F,D,S,E,ls,config)
               endif
-              call mat_init(Cmo,nbast,nbast)
+              call mat_init(Cmo,ndim,ndim)
               call mat_zero(Cmo)
-              allocate(eival(nbast*2)) !DIMA: unrestricted! 
+              allocate(eival(ndim*2)) !DIMA: unrestricted! 
               call mat_diag_f(F(1),S,eival,Cmo)
               deallocate(eival)
 
               call wannier_driver(Cmo,D(1),ls%input, ls%setting, config%wannier, &
-                   & config%davidOrbLoc, config%decomp%nocc, nbast, lupri, luerr)
+                   & config%davidOrbLoc, config%decomp%nocc, ndim, lupri, luerr)
               call mat_free(Cmo)
               
            else !default
@@ -462,8 +486,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         IF(config%decomp%cfg_lcm .or. config%decomp%cfg_mlo.or.DECinfo%doDEC) then
            ! get orbitals
-           call mat_init(Cmo,nbast,nbast)
-           allocate(eival(nbast*2)) !DIMA: unrestricted! 
+           call mat_init(Cmo,ndim,ndim)
+           allocate(eival(ndim*2)) !DIMA: unrestricted! 
            call mat_diag_f(F(1),S,eival,Cmo)
            deallocate(eival)
 
@@ -481,7 +505,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
 
            IF(config%decomp%debugAbsOverlap)THEN
-              call TestAbsVal(LUPRI,LUERR,ls,nbast,CMO,S,D(1))
+              call TestAbsVal(LUPRI,LUERR,ls,ndim,CMO,S,D(1))
            ENDIF
         endif
 
@@ -751,7 +775,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            ! read orbitals
            gcbasis2 = .FALSE.
            lun = -1
-           call mat_init(CMO,nbast,nbast)
+           call mat_init(CMO,ndim,ndim)
            if (config%davidOrbLoc%orbloc_restart) then
               WRITE(ls%lupri,'(a)') ' %LOC% Reading from "localized_orbitals.restart"'
               IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
@@ -836,7 +860,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   ! Kasper K, calculate orbital spread for projected atomic orbitals
   if(config%decomp%cfg_PAO) then
      CALL Print_Memory_info(lupri,'before cfg_PAO')
-     call mat_init(Cmo,nbast,nbast)
+     call mat_init(Cmo,ndim,ndim)
      IF(mat_is_scalapack_type().AND.DoMPIIO)THEN
         filename = ' '
         filename = 'cmo_orbitals.u'
@@ -849,7 +873,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         call lsclose(funit,'KEEP')
      ENDIF
      if(.not. HFDone) then ! construct overlap matrix from scratch
-        call mat_init(S,nbast,nbast)
+        call mat_init(S,ndim,ndim)
         CALL II_get_overlap(lupri,luerr,ls%setting,S)
      end if
      call get_PAOs(cmo,S,ls,lupri)
@@ -927,6 +951,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
 !#endif
   use infpar_module
   use lsmpi_typeParam,only: NullifyMPIbuffers
+  use integraloutput_type,only:init_IntOutOp
   implicit none
   logical, intent(inout)     :: OnMaster
   integer, intent(inout)     :: lupri, luerr
@@ -959,6 +984,7 @@ SUBROUTINE lsinit_all(OnMaster,lupri,luerr,t1,t2)
   call setPrintDFTmem(.FALSE.)
   call init_IIDF_matrix
   call init_AO2GCAO_GCAO2AO()
+  call init_IntOutOp()
 !  call init_riccsdintegrals()
   ! MPI initialization
   call lsmpi_init(OnMaster)

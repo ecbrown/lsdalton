@@ -1335,7 +1335,9 @@ DO I=1,MOLECULE%nAtoms
    ENDIF
 
    IF(MOLECULE%ATOM(I)%pointcharge.OR.MOLECULE%ATOM(I)%phantom)THEN
-      IF(MOLECULE%ATOM(I)%pointcharge)THEN
+      IF(MOLECULE%ATOM(I)%pointcharge.AND.MOLECULE%ATOM(I)%phantom)THEN
+         !no charges and no basis functions. 
+      ELSEIF(MOLECULE%ATOM(I)%pointcharge)THEN
          !pointcharges have charges but no basis functions
          TOTCHARGE=TOTCHARGE+INT(MOLECULE%ATOM(I)%charge) 
       ELSEIF(MOLECULE%ATOM(I)%phantom)THEN
@@ -1351,7 +1353,13 @@ DO I=1,MOLECULE%nAtoms
       TOTcont=TOTcont+basInfo%ATOMTYPE(type)%Totnorb
    ENDIF
    IF(PRINTBAS)THEN
-      IF(MOLECULE%ATOM(I)%pointcharge)THEN
+      IF(MOLECULE%ATOM(I)%pointcharge.AND.MOLECULE%ATOM(I)%phantom)THEN
+         WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
+              & I,MOLECULE%ATOM(I)%NAME,&
+              & 0.0E0_realk,&
+              & 'Removed from basis  ',&
+              & 0, ' '
+      ELSEIF(MOLECULE%ATOM(I)%pointcharge)THEN
          WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & MOLECULE%ATOM(I)%Charge,&
@@ -1812,31 +1820,49 @@ TYPE(MATRIX)    :: singleMAT
 integer,intent(in) :: lupri
 logical,intent(in) :: IntegralTransformGC
 !
-TYPE(MATRIX)    :: TMP
-!
-IF(setting%Output%memdistResultTensor)then
-   call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
-        & setting%comm,setting%node,setting%numnodes,singleMAT)
-ELSE
-   IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
-#ifdef VAR_MPI
-      call lsutil_scalapack_retrieve(singleMAT)
-#endif
-      setting%output%MemDistMatrix = .FALSE.
+TYPE(MATRIX)    :: TMP,matAO
+integer         :: naodim
+
+if(IntegralTransformGC)THEN
+   naodim = IntOutOp_DetermineDimension(singleMAT%nrow)
+   call mat_init(matAO,naodim,naodim)
+   IF(setting%Output%memdistResultTensor)then
+      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+           & setting%comm,setting%node,setting%numnodes,matAO)
    ELSE
-      call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
+      IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+         call lsutil_scalapack_retrieve(matAO)
+#endif
+         setting%output%MemDistMatrix = .FALSE.
+      ELSE
+         call Build_mat_from_lst(lupri,setting%Output%resultTensor,matAO)
+      ENDIF
+   ENDIF  
+   call retrieve_postprocess(setting%Output%postprocess(1),matAO,lupri)
+   call AO2GCAO_transform_matrixF(matAO,setting,lupri,singleMAT)
+   call mat_free(matAO)
+else
+   IF(setting%Output%memdistResultTensor)then
+      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+           & setting%comm,setting%node,setting%numnodes,singleMAT)
+   ELSE
+      IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+         call lsutil_scalapack_retrieve(singleMAT)
+#endif
+         setting%output%MemDistMatrix = .FALSE.
+      ELSE
+         call Build_mat_from_lst(lupri,setting%Output%resultTensor,singleMAT)
+      ENDIF
    ENDIF
-ENDIF
-
-call retrieve_postprocess(setting%Output%postprocess(1),singleMAT,lupri)
-
+   call retrieve_postprocess(setting%Output%postprocess(1),singleMAT,lupri)
+endif
 call lstensor_free(setting%Output%resultTensor)
 deallocate(setting%Output%resultTensor)
 nullify(setting%Output%resultTensor)
-if(IntegralTransformGC)THEN
-   call AO2GCAO_transform_matrixF(singleMAT,setting,lupri)
-ENDIF
 call mem_dealloc(setting%Output%postprocess)
+
 END SUBROUTINE retrieve_output_mat_single
 
 subroutine retrieve_postprocess(postprocess,MAT,lupri)
@@ -1961,35 +1987,60 @@ TYPE(MATRIX)    :: arrayMAT(:)
 integer,intent(in)   :: lupri
 logical,intent(in) :: IntegralTransformGC
 !
-TYPE(MATRIX)    :: TMP
-integer :: I
-IF(setting%Output%memdistResultTensor)then
-   IF(size(arrayMAT).GT.1)call lsquit('ndmat .gt. 1 in retrieve_output_mat_array scalapack',-1)
-   call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
-        & setting%comm,setting%node,setting%numnodes,arrayMAT(1))
-ELSE
-   IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
-#ifdef VAR_MPI
-      call lsutil_scalapack_retrieve(arrayMAT)
-#endif
-      setting%output%MemDistMatrix = .FALSE.
+TYPE(MATRIX),pointer    :: matAO(:)
+integer :: I,naodim
+
+if(IntegralTransformGC)THEN
+   naodim = IntOutOp_DetermineDimension(arrayMAT(1)%nrow)
+   call mem_alloc(matAO,size(arrayMAT))
+   do I=1,size(arrayMAT)
+      call mat_init(matAO(I),naodim,naodim)
+   enddo
+
+   IF(setting%Output%memdistResultTensor)then
+      IF(size(arrayMAT).GT.1)call lsquit('ndmat .gt. 1 in retrieve_output_mat_array scalapack',-1)
+      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+           & setting%comm,setting%node,setting%numnodes,matAO(1))
    ELSE
-      call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)
+      IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+         call lsutil_scalapack_retrieve(matAO)
+#endif
+         setting%output%MemDistMatrix = .FALSE.
+      ELSE
+         call Build_mat_from_lst(lupri,setting%Output%resultTensor,matAO)
+      ENDIF
    ENDIF
-ENDIF
-do I=1,size(arrayMAT)
-   call retrieve_postprocess(setting%Output%postprocess(I),arrayMAT(I),lupri)
-enddo
+   do I=1,size(arrayMAT)
+      call retrieve_postprocess(setting%Output%postprocess(I),matAO(I),lupri)
+      call AO2GCAO_transform_matrixF(matAO(I),setting,lupri,arrayMAT(I))
+      call mat_free(matAO(I))
+   enddo
+   call mem_dealloc(matAO)   
+else
+   IF(setting%Output%memdistResultTensor)then
+      IF(size(arrayMAT).GT.1)call lsquit('ndmat .gt. 1 in retrieve_output_mat_array scalapack',-1)
+      call memdist_lstensor_BuildToScalapack(setting%Output%resultTensor,&
+           & setting%comm,setting%node,setting%numnodes,arrayMAT(1))
+   ELSE
+      IF(setting%output%MemDistMatrix.AND.mat_is_scalapack_type())THEN
+#ifdef VAR_MPI
+         call lsutil_scalapack_retrieve(arrayMAT)
+#endif
+         setting%output%MemDistMatrix = .FALSE.
+      ELSE
+         call Build_mat_from_lst(lupri,setting%Output%resultTensor,arrayMAT)
+      ENDIF
+   ENDIF
+   do I=1,size(arrayMAT)
+      call retrieve_postprocess(setting%Output%postprocess(I),arrayMAT(I),lupri)
+   enddo   
+endif
 call lstensor_free(setting%Output%resultTensor)
 deallocate(setting%Output%resultTensor)
 nullify(setting%Output%resultTensor)
-if(IntegralTransformGC)THEN
-   do I=1,size(arrayMAT)
-      call AO2GCAO_transform_matrixF(arrayMAT(I),setting,lupri)
-   enddo
-ENDIF
-
 call mem_dealloc(setting%Output%postprocess)
+
 END SUBROUTINE retrieve_output_mat_array
 
 !> \brief retrieve the output from the setting and put it into an 5 dim array
@@ -2152,8 +2203,8 @@ REAL(REALK)     :: fullMAT(:,:)
 integer         :: lupri
 !
 integer             :: I,J,ndim1,ndim2,ndim3,ndim4,ndim5,n1,n2
-integer             :: natom1,natom2,natom3,natom4
-Real(realk),pointer :: fullMATtmp(:,:,:,:,:)
+integer             :: natom1,natom2,natom3,natom4,naodim
+Real(realk),pointer :: fullMATtmp(:,:,:,:,:),fullAO(:,:)
 logical,intent(in) :: IntegralTransformGC
 IF(setting%output%resultTensor%gradienttensor)THEN
    natom1=setting%output%resultTensor%natom(1)
@@ -2191,17 +2242,23 @@ ELSE
   call lstensor_free(setting%Output%resultTensor)
   deallocate(setting%Output%resultTensor)
   nullify(setting%Output%resultTensor)
-  call dcopy(ndim1*ndim2*ndim3*ndim4*ndim5,fullMATtmp,1,fullMAT,1)
-  call mem_dealloc(fullMATtmp)
+  
   if(IntegralTransformGC)THEN
-     if(n1.NE.n2)call lsquit('AO2GCAO_transform_full only works for square matrices',lupri)
-      call AO2GCAO_transform_fullF(fullMAT,n1,setting,lupri)
-   endif
-   IF(setting%Output%postprocess(1).NE.0)then
-      IF(n1.NE.n2)call lsquit('option not tested n1.NE.n2 retrieve_output_3dim',-1)
-      call retrieve_postprocess_full(setting%Output%postprocess(1),&
-           & fullMAT,n1,lupri)
-   endif
+     naodim = IntOutOp_DetermineDimension(n1)
+     call mem_alloc(fullAO,naodim,naodim)
+     call dcopy(ndim1*ndim2*ndim3*ndim4*ndim5,fullMATtmp,1,fullAO,1)
+     call mem_dealloc(fullMATtmp)     
+     call AO2GCAO_transform_fullF(fullAO,fullMAT,n1,naodim,setting,lupri)
+     call mem_dealloc(fullAO)
+  else
+     call dcopy(ndim1*ndim2*ndim3*ndim4*ndim5,fullMATtmp,1,fullMAT,1)
+     call mem_dealloc(fullMATtmp)
+  endif
+     
+  IF(setting%Output%postprocess(1).NE.0)then
+     call retrieve_postprocess_full(setting%Output%postprocess(1),&
+          & fullMAT,n1,lupri)
+  endif
 ENDIF
 
 !IF(setting%output%resultTensor%gradienttensor)THEN
@@ -3441,6 +3498,7 @@ integer, intent(out)          :: len
 integer :: nAtoms, nAngmom, vnAngmom, norb, ipos, charge
 integer :: itype, ang, i,j,k, kmult, icharge
 integer :: istart, iend, vistart, viend, vnorb
+logical :: MoveL3
 
  nAtoms = ls%input%MOLECULE%nAtoms
 
@@ -3464,7 +3522,17 @@ integer :: istart, iend, vistart, viend, vnorb
 
  istart = 1; vistart=1; k=1
  do i=1, nAtoms
-    IF(ls%input%MOLECULE%ATOM(i)%pointcharge)CYCLE
+    MoveL3 = .FALSE.
+    IF(ls%input%MOLECULE%ATOM(i)%pointcharge)THEN
+       IF(ls%input%MOLECULE%ATOM(i)%phantom)THEN
+          !special case where phantom basis functions are removed on
+          !level 2. So this is ok.
+          MoveL3 = .TRUE.
+       ELSE
+          !Actual point charge so no basis functions
+          CYCLE
+       ENDIF
+    ENDIF
     IF(vbasis%labelindex .EQ. 0)THEN
        icharge = INT(ls%input%MOLECULE%ATOM(i)%charge) 
        itype = ls%input%BASIS%BINFO(REGBASPARAM)%chargeindex(icharge)
@@ -3472,32 +3540,42 @@ integer :: istart, iend, vistart, viend, vnorb
        itype = ls%input%MOLECULE%ATOM(i)%IDtype(REGBASPARAM)
     ENDIF
 
-      vnAngmom = vbasis%ATOMTYPE(itype)%nAngmom
+    IF(MoveL3)THEN
+       !Special case with Phantom basis functions at level 3 but not on level 2       
+       nAngmom = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%nAngmom       
+       kmult = 1
+       do ang = 0,nAngmom-1
+          norb =  ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
+          istart = istart + (norb*kmult)
+          kmult = kmult +2
+       enddo
+    ELSE
+       vnAngmom = vbasis%ATOMTYPE(itype)%nAngmom
        nAngmom = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%nAngmom
-
-      kmult = 1
-      do ang = 0,vnAngmom-1
-         norb = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
-        vnorb = vbasis%ATOMTYPE(itype)%SHELL(ang+1)%norb
-
-         iend =  istart  + (vnorb*kmult) -1
-        viend = vistart  + (vnorb*kmult) -1
-
-         list(k,1)=  istart;   list(k,2)=  iend
-        vlist(k,1)= vistart;  vlist(k,2)= viend
-
-         k = k + 1
-         istart =  istart + (norb*kmult)
-        vistart = viend + 1
-         kmult = kmult + 2
-      enddo
-
-      do ang=vnAngmom, nAngmom-1
-         norb =  ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
-         istart = istart + (norb*kmult)
-         kmult = kmult +2
-      enddo
-
+       
+       kmult = 1
+       do ang = 0,vnAngmom-1
+          norb = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
+          vnorb = vbasis%ATOMTYPE(itype)%SHELL(ang+1)%norb
+          
+          iend =  istart  + (vnorb*kmult) -1
+          viend = vistart  + (vnorb*kmult) -1
+          
+          list(k,1)=  istart;   list(k,2)=  iend
+          vlist(k,1)= vistart;  vlist(k,2)= viend
+          
+          k = k + 1
+          istart =  istart + (norb*kmult)
+          vistart = viend + 1
+          kmult = kmult + 2
+       enddo
+       
+       do ang=vnAngmom, nAngmom-1
+          norb =  ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
+          istart = istart + (norb*kmult)
+          kmult = kmult +2
+       enddo
+    ENDIF
  enddo
 
 end subroutine typedef_setlist_valence2full

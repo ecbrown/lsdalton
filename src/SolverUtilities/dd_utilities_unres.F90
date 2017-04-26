@@ -634,7 +634,7 @@ contains
       enddo 
 
       !Find nroots starting guesses:
-      call DD_initial_guess(M,ndim,nroots,iniguess_full)
+      call DD_initial_guess(M,ndim,nroots,iniguess_full,desired_eigenval == 'h',DD%RobustDiag)
 
       !Project starting guesses: This is done in orthonormalize inside solver
       x = iniguess_full

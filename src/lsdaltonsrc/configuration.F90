@@ -1425,6 +1425,12 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE('.MATMEM');                config%mat_mem_monitor = .TRUE.
         CASE('.GCBASIS');               config%decomp%cfg_gcbasis    = .true. ! left for backward compatibility
         CASE('.TESTLINEARDEP');         config%decomp%testlineardep  = .true. ! test linear dependencies
+        CASE('.REMOVELINEARDEP');       config%decomp%removelineardep  = .true. ! remove linear dependencies
+           !Requires GCBASIS
+           config%decomp%cfg_gcbasis    = .true.
+           config%INTEGRAL%FORCEGCBASIS = .true.
+        CASE('.LINEARDEPTHR');
+           READ(LUCMD,*) config%decomp%lindepthr
         CASE('.NOGCBASIS');             config%decomp%cfg_gcbasis    = .false.
         CASE('.FORCEGCBASIS');          config%INTEGRAL%FORCEGCBASIS = .true.
         CASE('.TESTMPICOPY');           config%doTestMPIcopy         = .true.
@@ -4216,6 +4222,24 @@ config%av%ediis_history_size = config%av%diis_history_size
       config%solver%cfg_arh_truncate = .false.
    endif
 
+!Sanity check for removal of linear dependencies 
+!=================================================
+
+   IF(config%decomp%removelineardep)THEN
+      if (config%opt%cfg_start_guess=='TRILEVEL'.and.&
+           & (config%opt%CFG_density_method .NE. config%opt%CFG_F2D_roothaan)) then
+         !Combination of Removal of linear dependencies, and TRILEVEL and ARH is not working
+         !The reason is unknown.
+         WRITE(config%LUPRI,'(4X,A)')'Combination of Removal of linear dependencies, and TRILEVEL is currently not working'
+!         WRITE(config%LUPRI,'(4X,A)')'Maybe .RH and .DIIS can be used instead of the .ARH keyword?'
+         call lsquit('.REMOVELINEARDEP AND TRILEVEL start not working!',config%lupri)
+      endif
+      IF(.NOT.config%decomp%cfg_gcbasis)THEN
+         WRITE(config%LUPRI,'(4X,A)')'The Removal of linear dependencies, require the use of the Grand Canonical basis'
+         call lsquit('.REMOVELINEARDEP requires Grand Canonical basis!',config%lupri)
+      ENDIF
+   ENDIF
+   
 !Check for stuff not implemented for unrestricted:
 !=================================================
 

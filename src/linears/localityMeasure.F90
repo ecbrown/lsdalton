@@ -57,7 +57,7 @@ CONTAINS
     CFG%PFM_input%crossterms=.true.
     CFG%PFM_input%m=1
     !In case of CFG%orbspread orbspread_propint should have been called
-    IF(.NOT.CFG%orbspread)call orbspread_propint(orbspread_input,ls)
+    IF(.NOT.CFG%orbspread)call orbspread_propint(orbspread_input,ls,cmo%nrow)
 
     IF(CFG%PFM)THEN
        !In case of CFG%PFM kurt_initAO should have already been called

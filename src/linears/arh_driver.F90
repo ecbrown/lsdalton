@@ -88,8 +88,10 @@ contains
     !write(arh%lupri,*) 'D, AO:'
     !call mat_print(Dnew,1,ndim,1,ndim,arh%lupri)
 
-    if (arh%step_accepted) call get_oao_transformed_matrices(decomp,F,Dnew)
-
+    if (arh%step_accepted)then
+       call get_oao_transformed_matrices(decomp,F,Dnew)
+    endif
+    
     !FIXME: repair debug stuff for new input structure
     if (arh%debug_dd) then
        arh%scfit = SCF_iteration

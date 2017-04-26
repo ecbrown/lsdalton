@@ -10,14 +10,34 @@ MODULE integraloutput_type
 
   private
   public :: nullifyIntegralOutput,initIntegralOutputDims,&
-       & initIntegralOutputPDM,initIntegralOutputDims1,setIntegralOutput
+       & initIntegralOutputPDM,initIntegralOutputDims1,setIntegralOutput,&
+       & init_IntOutOp, set_IntOutOp, IntOutOp_DetermineDimension
 
   INTERFACE setIntegralOutput
     MODULE PROCEDURE setIntegralOutputMat
   END INTERFACE setIntegralOutput
 
+  integer :: IntOutOp_nreduced
+  integer :: IntOutOp_nfull
+  logical :: IntOutOp_LinearDepRemoved
+  
 
 CONTAINS
+  subroutine init_IntOutOp()
+    implicit none
+    IntOutOp_nreduced = 0
+    IntOutOp_nfull = 0
+    IntOutOp_LinearDepRemoved = .FALSE.
+  end subroutine init_IntOutOp
+
+  subroutine set_IntOutOp(N,M)
+    implicit none
+    integer,intent(in) :: N,M
+    IntOutOp_nreduced = M
+    IntOutOp_nfull = N
+    IntOutOp_LinearDepRemoved = .TRUE.
+  end subroutine set_IntOutOp
+  
 SUBROUTINE setIntegralOutputMat(IntOut,M)
 implicit none
 TYPE(INTEGRALOUTPUT) :: IntOut
@@ -72,6 +92,8 @@ SUBROUTINE initIntegralOutputDims(IntOut,dim1,dim2,dim3,dim4,dim5)
 implicit none
 TYPE(INTEGRALOUTPUT) :: IntOut
 INTEGER              :: dim1,dim2,dim3,dim4,dim5
+!
+INTEGER              :: dimA,dimB,dimC,dimD
 
 NULLIFY(IntOut%resultTensor)
 IntOut%decpacked = .FALSE.
@@ -80,10 +102,33 @@ IntOut%decpackedK = .FALSE.
 IntOut%FullAlphaCD = .FALSE.
 call mem_alloc(IntOut%postprocess,dim5)
 IntOut%postprocess = 0
-call initIntegralOutputDims1(IntOut,dim1,dim2,dim3,dim4,dim5)
+IF(IntOutOp_LinearDepRemoved)THEN
+   dimA = IntOutOp_DetermineDimension(dim1)
+   dimB = IntOutOp_DetermineDimension(dim2)
+   dimC = IntOutOp_DetermineDimension(dim3)
+   dimD = IntOutOp_DetermineDimension(dim4)
+   call initIntegralOutputDims1(IntOut,dimA,dimB,dimC,dimD,dim5)
+ELSE
+   call initIntegralOutputDims1(IntOut,dim1,dim2,dim3,dim4,dim5)
+ENDIF
 IntOut%RealGabMatrix = .FALSE.
 IntOut%MemDistMatrix = .FALSE.
 END SUBROUTINE initIntegralOutputDims
+
+integer function IntOutOp_DetermineDimension(dim1)
+  implicit none
+  integer,intent(in) :: dim1
+  
+  IF(IntOutOp_LinearDepRemoved)THEN
+     IF(dim1.EQ.IntOutOp_nreduced)THEN
+        IntOutOp_DetermineDimension = IntOutOp_nfull
+     ELSE
+        IntOutOp_DetermineDimension = dim1
+     ENDIF
+  ELSE
+     IntOutOp_DetermineDimension = dim1
+  ENDIF
+end function IntOutOp_DetermineDimension
 
 SUBROUTINE initIntegralOutputPDM(memdist,IntOut,dim1,dim2,i,j)
 implicit none

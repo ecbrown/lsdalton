@@ -18,8 +18,9 @@ public :: init_AO2GCAO_GCAO2AO, free_AO2GCAO_GCAO2AO, &
      & GCAO2AO_transform_matrixD2, AO2GCAO_transform_matrixD, &
      & AO2GCAO_transform_fullF, GCAO2AO_transform_fullD, &
 !     & GCAO2AO_transform_fullF, AO2GCAO_transform_fullD, &
-     & write_GCtransformationmatrix, GCAO2AO_half_transform_matrixfull!,&
-!     & GCAO2AO_transform_matrixF
+     & write_GCtransformationmatrix, GCAO2AO_half_transform_matrixfull,&
+     & RemoveLinearDependenciesOfBasisGCAO,&
+     & AO2GCAO_transform_fullF2
 type(matrix),save :: GCAOtrans
 type(matrix),save :: GCAOtrans_inv
 logical :: GCbuild
@@ -139,13 +140,23 @@ logical :: matrix_exsist,DoMPIIO
 character(len=30) :: filename 
 integer :: GCAOtrans_lun
 IF(GCbuild)THEN
-   !matrix already buildt
+   !matrix already built - overwrite
    call mat_free(GCAOtrans)
    call mat_free(GCAOtrans_inv)
    GCbuild = .FALSE.
 ENDIF
 call mat_init(GCAOtrans,nbast,nbast)
 call build_GCtransformationmatrix(GCAOtrans,nbast,setting,lupri)
+call WritematGCAOtrans()
+call mat_init(GCAOtrans_inv,nbast,nbast)
+call mat_inv(GCAOtrans, GCAOtrans_inv) 
+GCbuild = .TRUE.
+end SUBROUTINE write_GCtransformationmatrix
+
+subroutine WritematGCAOtrans()
+logical :: matrix_exsist,DoMPIIO
+character(len=30) :: filename 
+integer :: GCAOtrans_lun
 #ifdef VAR_MPI
 DoMPIIO = infpar%ScalapackMPIIO
 #else
@@ -168,61 +179,50 @@ ELSE
    call mat_write_to_disk(GCAOtrans_lun,GCAOtrans,.TRUE.)
    call lsclose(GCAOtrans_lun,'KEEP')
 ENDIF
-call mat_init(GCAOtrans_inv,nbast,nbast)
-call mat_inv(GCAOtrans, GCAOtrans_inv) 
-GCbuild = .TRUE.
-end SUBROUTINE write_GCtransformationmatrix
+end subroutine WritematGCAOtrans
 
-SUBROUTINE read_GCtransformationmatrix(CCmatrix,nbast,setting,lupri)
+SUBROUTINE read_GCtransformationmatrix(setting,lupri)
 implicit none
 integer,intent(in)   :: lupri
-integer,intent(in)   :: nbast
-integer   :: nbast2
+!integer,intent(in)   :: nbast
+!integer   :: nbast2
 TYPE(LSSETTING) :: setting
-type(matrix),intent(inout) :: CCmatrix
-logical :: matrix_exsist,gcbasis
+!type(matrix),intent(inout) :: CCmatrix
+logical :: matrix_exsist
 integer :: GCAOtrans_lun
 character(len=30) :: filename 
 IF(GCbuild)THEN
-   call mat_assign(CCmatrix,GCAOtrans)
+   call lsquit('read_GCtransformationmatrix should not be called',-1)
 ELSE
    INQUIRE(file='GCAOtrans',EXIST=matrix_exsist) 
    IF(matrix_exsist)then
-      IF(matrix_type .EQ. mtype_scalapack)THEN
-         filename = ' '
-         filename = 'GCAOtrans'
-         gcbasis = .FALSE. !do not read logical
-         call mat_scalapack_read_single_mat_from_disk(CCmatrix,filename,gcbasis)
-      ELSE
-         GCAOtrans_lun = -1  !initialization
-         call lsopen(GCAOtrans_lun,'GCAOtrans','OLD','UNFORMATTED')
-         rewind GCAOtrans_lun
-         call mat_read_from_disk(GCAOtrans_lun,CCmatrix,.TRUE.)
-         call lsclose(GCAOtrans_lun,'KEEP')
-      ENDIF
+      Call ReadmatGCAOtrans()
    ELSE
-      call build_GCtransformationmatrix(CCmatrix,nbast,setting,lupri)      
+      call lsquit('read_GCtransformationmatrix should not be called',-1)
+!      call build_GCtransformationmatrix(CCmatrix,nbast,setting,lupri)      
    ENDIF   
 ENDIF
 end SUBROUTINE read_GCtransformationmatrix
 
-SUBROUTINE read_GCtransInvformationmatrix(CCmatrix_inv,nbast,setting,lupri)
-implicit none
-integer,intent(in)   :: lupri
-integer,intent(in)   :: nbast
-integer   :: nbast2
-TYPE(LSSETTING) :: setting
-type(matrix),intent(inout) :: CCmatrix_inv
-type(matrix) :: CC
-IF(GCbuild)THEN
-   call mat_assign(CCmatrix_inv,GCAOtrans_inv)
-ELSE
-   call mat_init(CC,nbast,nbast)
-   call read_GCtransformationmatrix(CC,nbast,setting,lupri)
-   call mat_inv(CC,CCmatrix_inv) 
-   call mat_free(CC)
-ENDIF
-end SUBROUTINE read_GCtransInvformationmatrix
+subroutine ReadmatGCAOtrans()
+  implicit none
+  logical :: matrix_exsist,gcbasis
+  integer :: GCAOtrans_lun
+  character(len=30) :: filename 
+
+  IF(matrix_type .EQ. mtype_scalapack)THEN
+     filename = ' '
+     filename = 'GCAOtrans'
+     gcbasis = .FALSE. !do not read logical
+     call mat_scalapack_read_single_mat_from_disk(GCAOtrans,filename,gcbasis)
+  ELSE
+     GCAOtrans_lun = -1  !initialization
+     call lsopen(GCAOtrans_lun,'GCAOtrans','OLD','UNFORMATTED')
+     rewind GCAOtrans_lun
+     call mat_read_from_disk(GCAOtrans_lun,GCAOtrans,.TRUE.)
+     call lsclose(GCAOtrans_lun,'KEEP')
+  ENDIF
+end subroutine ReadmatGCAOtrans
 
 !===============================================================================
 
@@ -236,33 +236,52 @@ end SUBROUTINE read_GCtransInvformationmatrix
 !> \param MAT Matrix to be transformed
 !> \param setting the setting structure
 !> \param lupri the logical unit number for output
-subroutine AO2GCAO_transform_matrixF(F,setting,lupri)
+subroutine AO2GCAO_transform_matrixF(F,setting,lupri,FGCAO)
 implicit none
 integer,intent(in) :: lupri
 type(matrix) :: F
 TYPE(LSSETTING) :: setting
+type(matrix),optional :: FGCAO
 !
-integer :: nrow,ncol
-type(Matrix) :: wrk,CC
-
-nrow = F%nrow
-ncol = F%ncol
-IF(ncol.NE.nrow)THEN
-   call lsquit('AO2GCAO_transform_matrixF requires a square matrix',lupri)
-ENDIF
+type(Matrix) :: wrk
+integer :: nao,ngcao
 IF(GCbuild)THEN
-   call MAT_INIT(wrk,nrow,ncol)
-   call mat_mul(GCAOtrans,F,'t','n',1E0_realk,0E0_realk,wrk)
-   call mat_mul(wrk,GCAOtrans,'n','n',1E0_realk,0E0_realk,F)
-   call MAT_free(wrk)
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF(nao.EQ.ngcao)THEN
+      !no linear dependencies
+      call MAT_INIT(wrk,ngcao,nao)
+      call mat_mul(GCAOtrans,F,'t','n',1E0_realk,0E0_realk,wrk)
+      IF(present(FGCAO))THEN
+         call mat_mul(wrk,GCAOtrans,'n','n',1E0_realk,0E0_realk,FGCAO)
+      ELSE
+         call mat_mul(wrk,GCAOtrans,'n','n',1E0_realk,0E0_realk,F)
+      ENDIF
+      call MAT_free(wrk)
+   ELSE
+      !linear dependencies 
+      IF(F%nrow.EQ.nao)THEN
+         call MAT_INIT(wrk,ngcao,nao)
+         IF(present(FGCAO))THEN
+            IF(FGCAO%nrow.NE.ngcao)call lsquit('dim mismatch AO2GCAO.',-1)
+            !F is in the AO basis and will be changed into GCAO
+            call mat_mul(GCAOtrans,F,'t','n',1E0_realk,0E0_realk,wrk)
+            call mat_mul(wrk,GCAOtrans,'n','n',1E0_realk,0E0_realk,FGCAO)
+         ELSE
+            !F is in the AO basis and will be changed into GCAO
+            call mat_mul(GCAOtrans,F,'t','n',1E0_realk,0E0_realk,wrk)
+            call MAT_free(F)
+            call MAT_init(F,ngcao,ngcao)
+            call mat_mul(wrk,GCAOtrans,'n','n',1E0_realk,0E0_realk,F)
+         ENDIF
+         call MAT_free(wrk)
+      ELSE
+         !F is in the GCAO basis
+         call lsquit('dim mismatch AO2GCAO. F in GCAO',-1)
+      ENDIF
+   ENDIF
 ELSE
-   call mat_init(CC,ncol,nrow)
-   call read_GCtransformationmatrix(CC,nrow,setting,lupri)
-   call MAT_INIT(wrk,nrow,ncol)
-   call mat_mul(CC,F,'t','n',1E0_realk,0E0_realk,wrk)
-   call mat_mul(wrk,CC,'n','n',1E0_realk,0E0_realk,F)
-   call MAT_free(wrk)
-   call MAT_free(CC)
+   call lsquit('GCtrans not build',-1)
 ENDIF
 end subroutine AO2GCAO_transform_matrixF
 
@@ -273,37 +292,48 @@ end subroutine AO2GCAO_transform_matrixF
 !> \param setting the setting structure
 !> \param lupri the logical unit number for output
 !> \param side index indicating if first or second AO should be transformed (1 or 2)
-subroutine AO2GCAO_half_transform_matrix(F,setting,lupri,side)
+subroutine AO2GCAO_half_transform_matrix(F,setting,lupri,side,FGCAO)
 implicit none
 integer,intent(in) :: lupri
-type(matrix)       :: F
+type(matrix)       :: F     
 TYPE(LSSETTING)    :: setting
 Integer            :: side
+type(matrix),optional :: FGCAO
 !
-integer :: nrow,ncol,ngcao
+integer :: nrow,ncol,ngcao,nao
 type(Matrix) :: wrk,CC
-
-nrow = F%nrow
-ncol = F%ncol
-IF (side.EQ.1) THEN
-  ngcao = nrow
-ELSEIF (side.EQ.2) THEN
-  ngcao = ncol
+IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF (side.EQ.1) THEN
+      call MAT_INIT(wrk,ngcao,F%ncol)
+      !newF(M,N) = GCAO(N,M)^T*F(N,N)
+      IF(F%nrow.NE.GCAOtrans%ncol) call lsquit('dim mismatch1 in AO2GCAO_half_transform_matrix',-1)
+      call mat_mul(GCAOtrans,F,'t','n',1E0_realk,0E0_realk,wrk)
+   ELSE
+      call MAT_INIT(wrk,F%nrow,ngcao)
+      !newF(N,M) = F(N,N)*GCAO(N,M) 
+      IF(F%ncol.NE.GCAOtrans%nrow) call lsquit('dim mismatch2 in AO2GCAO_half_transform_matrix',-1)
+      call mat_mul(F,GCAOtrans,'n','n',1E0_realk,0E0_realk,wrk)
+   ENDIF
+   IF(nao.EQ.ngcao)THEN
+      !no linear dependencies
+      IF(present(FGCAO))THEN
+         call mat_copy(1E0_realk,wrk,FGCAO)
+      ELSE
+         call mat_copy(1E0_realk,wrk,F)
+      ENDIF
+   ELSE
+      IF(present(FGCAO))THEN
+         call mat_copy(1E0_realk,wrk,FGCAO)
+      ELSE
+         call lsquit('dim mismatch3 in AO2GCAO_half_transform_matrix',-1)
+      ENDIF
+   ENDIF
+   call MAT_free(wrk)
 ELSE
-  CALL lsquit('Error in AO2GCAO_half_transform_matrix. Incorrect side.',lupri)
+   call lsquit('GCtrans not build',-1)
 ENDIF
-
-call MAT_init(CC,ngcao,ngcao)
-call read_GCtransformationmatrix(CC,ngcao,setting,lupri)
-call MAT_INIT(wrk,nrow,ncol)
-IF (side.EQ.1) THEN
-  call mat_mul(CC,F,'t','n',1E0_realk,0E0_realk,wrk)
-ELSE
-  call mat_mul(F,CC,'n','n',1E0_realk,0E0_realk,wrk)
-ENDIF
-call mat_copy(1E0_realk,wrk,F)
-call MAT_free(wrk)
-call MAT_free(CC)
 
 end subroutine AO2GCAO_half_transform_matrix
 
@@ -314,45 +344,43 @@ end subroutine AO2GCAO_half_transform_matrix
 !> \param setting the setting structure
 !> \param lupri the logical unit number for output
 !> \param side index indicating if first or second AO should be transformed (1 or 2)
-subroutine GCAO2AO_half_transform_matrixFull(fullMat,n1,n2,setting,lupri,side)
+subroutine GCAO2AO_half_transform_matrixFull(fullMat,n1,n2,setting,lupri,side,&
+     & fullmatAO,n3,n4)
 implicit none
 integer,intent(in) :: lupri,n1,n2
 real(realk)       :: fullMat(n1,n2)
 TYPE(LSSETTING)    :: setting
 Integer            :: side
+integer     :: n3,n4
+real(realk) :: fullMatAO(n3,n4)
 !
-integer :: nrow,ncol,ngcao
+integer :: ngcao,nao
 real(realk),pointer :: wrk(:,:),CCfull(:,:)
-type(Matrix) :: CC
-nrow = n1
-ncol = n2
-IF (side.EQ.1) THEN
-  ngcao = nrow
-ELSEIF (side.EQ.2) THEN
-  ngcao = ncol
-ELSE
-  CALL lsquit('Error in GCAO2AO_half_transform_matrixfull. Incorrect side.',lupri)
-ENDIF
+IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   call mem_alloc(CCfull,nao,ngcao)
+   call mat_to_full(GCAOtrans,1.0E0_realk,CCfull)
 
-call mem_alloc(CCfull,ngcao,ngcao)
-call MAT_init(CC,ngcao,ngcao)
-call read_GCtransformationmatrix(CC,ngcao,setting,lupri)
-call mat_to_full(CC, 1.0E0_realk, CCfull)
-call MAT_free(CC)
-
-call mem_alloc(wrk,nrow,ncol)
-IF (side.EQ.1) THEN
-   !FAO(nao,ncol) = CCfull(ngcao,ngcao)*Ffull(ngcao,ncol)  nao = ngcao
-   call DGEMM('n','n',ngcao,ncol,ngcao,1E0_realk,&
-        &CCfull,ngcao,fullMAT,ngcao,0E0_realk,WRK,ngcao)
+   IF (side.EQ.1) THEN
+      call mem_alloc(wrk,nao,n2)
+      IF(n1.NE.ngcao)call lsquit('dim mismatch GCAO2AO_half_transform_matrixFull1',-1)
+      !FAO(nao,n2) = CCfull(nao,ngcao)*Ffull(ngcao,n2)  nao = ngcao
+      call DGEMM('n','n',nao,n2,ngcao,1E0_realk,&
+           &CCfull,nao,fullMAT,ngcao,0E0_realk,WRK,ngcao)
+   ELSE
+      call mem_alloc(wrk,n1,ngcao)
+      IF(n2.NE.ngcao)call lsquit('dim mismatch GCAO2AO_half_transform_matrixFull1',-1)
+      !FAO(n1,nao) = Ffull(n1,ngcao)*CCfull(nao,ngcao)
+      call DGEMM('n','t',n1,nao,ngcao,1E0_realk,&
+           &fullMat,n1,CCfull,nao,0E0_realk,WRK,n1)
+   ENDIF
+   call mem_dealloc(CCfull)
+   CALL DCOPY(n3*n4,wrk,1,fullMatAO,1)
+   call mem_dealloc(wrk)
 ELSE
-   !FAO(nrow,nao) = Ffull(nrow,ngcao)*CCfull(ngcao,ngcao)
-   call DGEMM('n','t',nrow,ngcao,ngcao,1E0_realk,&
-        &fullMat,nrow,CCfull,ngcao,0E0_realk,WRK,nrow)
+   call lsquit('GCtrans not build',-1)
 ENDIF
-call mem_dealloc(CCfull)
-CALL DCOPY(n1*n2,wrk,1,fullMat,1)
-call mem_dealloc(wrk)
 
 end subroutine GCAO2AO_half_transform_matrixFull
 
@@ -363,104 +391,50 @@ end subroutine GCAO2AO_half_transform_matrixFull
 !> \param setting the setting structure
 !> \param lupri the logical unit number for output
 !> \param side index indicating if first or second AO should be transformed (1 or 2)
-subroutine GCAO2AO_half_transform_matrix(F,setting,lupri,side)
+subroutine GCAO2AO_half_transform_matrix(F,setting,lupri,side,FAO)
 implicit none
 integer,intent(in) :: lupri
 type(matrix)       :: F
 TYPE(LSSETTING)    :: setting
 Integer            :: side
+type(matrix),optional :: FAO
 !
-integer :: nrow,ncol,ngcao
+integer :: nrow,ncol,ngcao,nao
 type(Matrix) :: wrk,CC
 
-nrow = F%nrow
-ncol = F%ncol
-IF (side.EQ.1) THEN
-  ngcao = nrow
-ELSEIF (side.EQ.2) THEN
-  ngcao = ncol
+IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF (side.EQ.1) THEN
+      call MAT_INIT(wrk,GCAOtrans%nrow,F%ncol)
+      call mat_mul(GCAOtrans,F,'n','n',1E0_realk,0E0_realk,wrk)
+   ELSE
+      call MAT_INIT(wrk,F%nrow,GCAOtrans%nrow)
+      call mat_mul(F,GCAOtrans,'n','t',1E0_realk,0E0_realk,wrk)
+   ENDIF
+   IF(nao.EQ.ngcao)THEN
+      !no linear dependencies
+      IF(present(FAO))THEN
+         call mat_copy(1E0_realk,wrk,FAO)
+      ELSE
+         call mat_copy(1E0_realk,wrk,F)
+      ENDIF
+   ELSE
+      IF(present(FAO))THEN
+         call mat_copy(1E0_realk,wrk,FAO)
+      ELSE
+         call mat_free(F)
+         call mat_init(F,wrk%nrow,wrk%ncol)
+         call mat_assign(F,wrk)
+!         call lsquit('dim mismatch3 in GCAO2AO_half_transform_matrixFull',-1)
+      ENDIF
+   ENDIF
+   call MAT_free(wrk)
 ELSE
-  CALL lsquit('Error in GCAO2AO_half_transform_matrix. Incorrect side.',lupri)
+   call lsquit('GCtrans not build',-1)
 ENDIF
-
-call mat_init(CC,ngcao,ngcao)
-call read_GCtransformationmatrix(CC,ngcao,setting,lupri)
-call MAT_INIT(wrk,nrow,ncol)
-IF (side.EQ.1) THEN
-  call mat_mul(CC,F,'n','n',1E0_realk,0E0_realk,wrk)
-ELSE
-  call mat_mul(F,CC,'n','t',1E0_realk,0E0_realk,wrk)
-ENDIF
-call mat_copy(1E0_realk,wrk,F)
-call MAT_free(wrk)
-call MAT_free(CC)
 
 end subroutine GCAO2AO_half_transform_matrix
-
-!!$!> \brief Transform GCAO Fock matrix to AO Fock matrix
-!!$!> \author T. Kjaergaard
-!!$!> \date 2010
-!!$!> \param MAT Matrix to be transformed
-!!$!> \param setting the setting structure
-!!$!> \param lupri the logical unit number for output
-!!$subroutine GCAO2AO_transform_matrixF(FMATGCAO,FMATAO,setting,lupri)
-!!$implicit none
-!!$integer,intent(in) :: lupri
-!!$type(matrix) :: FMATGCAO,FMATAO
-!!$TYPE(LSSETTING) :: setting
-!!$!
-!!$type(matrix) :: wrk,CC_inv
-!!$integer :: nfmat,nbast
-!!$nbast=FMATAO%nrow
-!!$
-!!$IF(GCbuild)THEN
-!!$   call MAT_INIT(wrk,GCAOtrans_inv%nrow,FMATGCAO%ncol)
-!!$   call mat_mul(GCAOtrans_inv,FMATGCAO,'t','n',1E0_realk,0E0_realk,wrk)
-!!$   call mat_mul(wrk,GCAOtrans_inv,'n','n',1E0_realk,0E0_realk,FMATAO)
-!!$   call MAT_free(wrk)
-!!$ELSE
-!!$   call MAT_INIT(CC_inv,FMATGCAO%ncol,FMATGCAO%nrow)
-!!$   call read_GCtransInvformationmatrix(CC_inv,nbast,setting,lupri)
-!!$   call MAT_INIT(wrk,CC_inv%nrow,FMATGCAO%ncol)
-!!$   call mat_mul(CC_inv,FMATGCAO,'t','n',1E0_realk,0E0_realk,wrk)
-!!$   call mat_mul(wrk,CC_inv,'n','n',1E0_realk,0E0_realk,FMATAO)
-!!$   call MAT_free(wrk)
-!!$   call MAT_free(CC_inv)
-!!$ENDIF
-!!$
-!!$end subroutine GCAO2AO_transform_matrixF
-
-!!$!> \brief Transform GCAO Density matrix to AO Density matrix
-!!$!> \author T. Kjaergaard
-!!$!> \date 2010
-!!$!> \param MAT Matrix to be transformed
-!!$!> \param setting the setting structure
-!!$!> \param lupri the logical unit number for output
-!!$subroutine GCAO2AO_transform_matrixD(DMAT,setting,lupri)
-!!$implicit none
-!!$integer,intent(in) :: lupri
-!!$type(matrix) :: DMAT
-!!$TYPE(LSSETTING) :: setting
-!!$!
-!!$type(matrix) :: wrk,CC
-!!$integer :: ndmat,nbast
-!!$nbast=DMAT%nrow
-!!$
-!!$IF(GCbuild)THEN
-!!$   call MAT_INIT(wrk,GCAOtrans%nrow,DMAT%ncol)
-!!$   call mat_mul(GCAOtrans,DMAT,'n','n',1E0_realk,0E0_realk,wrk)
-!!$   call mat_mul(wrk,GCAOtrans,'n','t',1E0_realk,0E0_realk,DMAT)
-!!$   call MAT_free(wrk)
-!!$ELSE
-!!$   call MAT_INIT(CC,DMAT%ncol,DMAT%nrow)
-!!$   call read_GCtransformationmatrix(CC,nbast,setting,lupri)
-!!$   call MAT_INIT(wrk,CC%nrow,DMAT%ncol)
-!!$   call mat_mul(CC,DMAT,'n','n',1E0_realk,0E0_realk,wrk)
-!!$   call mat_mul(wrk,CC,'n','t',1E0_realk,0E0_realk,DMAT)
-!!$   call MAT_free(CC)
-!!$   call MAT_free(wrk)
-!!$ENDIF
-!!$end subroutine GCAO2AO_transform_matrixD
 
 !> \brief Transform GCAO Density matrix to AO Density matrix
 !> \author T. Kjaergaard
@@ -475,22 +449,19 @@ type(matrix) :: DMATGCAO,DMATAO
 TYPE(LSSETTING) :: setting
 !
 type(matrix) :: wrk,CC
-integer :: ndmat,nbast
+integer :: ndmat,nbast,ngcao,nao
 nbast=DMATAO%nrow
-
 IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF(DMATGCAO%nrow.NE.ngcao)call lsquit('dim mismatch1 in GCAO2AO_transform_matrixD2',-1)
+   IF(DMATAO%nrow.NE.nao)call lsquit('dim mismatch2 in GCAO2AO_transform_matrixD2',-1)
    call MAT_INIT(wrk,GCAOtrans%nrow,DMATGCAO%ncol)
    call mat_mul(GCAOtrans,DMATGCAO,'n','n',1E0_realk,0E0_realk,wrk)
    call mat_mul(wrk,GCAOtrans,'n','t',1E0_realk,0E0_realk,DMATAO)
    call MAT_free(wrk)
 ELSE
-   call MAT_INIT(CC,DMATGCAO%ncol,DMATGCAO%nrow)
-   call read_GCtransformationmatrix(CC,nbast,setting,lupri)
-   call MAT_INIT(wrk,CC%nrow,DMATGCAO%ncol)
-   call mat_mul(CC,DMATGCAO,'n','n',1E0_realk,0E0_realk,wrk)
-   call mat_mul(wrk,CC,'n','t',1E0_realk,0E0_realk,DMATAO)
-   call MAT_free(wrk)
-   call MAT_free(CC)
+   call lsquit('GCtrans not build',-1)
 ENDIF
 
 end subroutine GCAO2AO_transform_matrixD2
@@ -507,23 +478,24 @@ integer,intent(in) :: lupri
 type(matrix) :: DMAT
 TYPE(LSSETTING) :: setting
 !
-integer :: ndmat,nbast
-type(matrix) :: wrk,cc_inv
+integer :: ndmat,nbast,nao,ngcao
+type(matrix) :: wrk
 nbast=DMAT%nrow
 
 IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF(DMAT%nrow.NE.nao)call lsquit('dim mismatch2 in GCAO2AO_transform_matrixD',-1)
    call MAT_INIT(wrk,GCAOtrans_inv%nrow,DMAT%ncol)
    call mat_mul(GCAOtrans_inv,DMAT,'n','n',1E0_realk,0E0_realk,wrk)
+   IF(nao.NE.ngcao)THEN
+      call mat_free(Dmat)
+      call mat_init(Dmat,ngcao,ngcao)
+   ENDIF
    call mat_mul(wrk,GCAOtrans_inv,'n','t',1E0_realk,0E0_realk,DMAT)
    call MAT_free(wrk)
 ELSE
-   call MAT_INIT(CC_inv,DMAT%ncol,DMAT%nrow)
-   call read_GCtransInvformationmatrix(CC_inv,nbast,setting,lupri)
-   call MAT_INIT(wrk,CC_inv%nrow,DMAT%ncol)
-   call mat_mul(CC_inv,DMAT,'n','n',1E0_realk,0E0_realk,wrk)
-   call mat_mul(wrk,CC_inv,'n','t',1E0_realk,0E0_realk,DMAT)
-   call MAT_free(wrk)
-   call MAT_free(CC_inv)
+   call lsquit('GCtrans not build',-1)
 ENDIF
 
 end subroutine AO2GCAO_transform_matrixD
@@ -537,29 +509,71 @@ end subroutine AO2GCAO_transform_matrixD
 !> \param lupri the logical unit number for output
 !> This one works for S,F,H1 and other matrices that transform in the same way
 !> For D se next routine
-subroutine AO2GCAO_transform_fullF(fullMAT,nbast,setting,lupri)
+subroutine AO2GCAO_transform_fullF(fullMAT,fullgcao,nbast,M,setting,lupri)
+implicit none
+integer,intent(in) :: lupri,nbast,M
+real(realk) :: fullMAT(nbast,nbast),fullgcao(M,M)
+TYPE(LSSETTING) :: setting
+!
+integer :: ngcao,nao
+real(realk),pointer :: CCfull(:,:)
+real(realk),pointer :: WRK(:,:)
+IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF(M.NE.ngcao)call lsquit('dim mismatch1 in AO2GCAO_transform_fullF',-1)
+   IF(nbast.NE.nao)call lsquit('dim mismatch2 in AO2GCAO_transform_fullF',-1)
+   call mem_alloc(CCfull,nao,ngcao)
+   call mat_to_full(GCAOtrans, 1.0E0_realk, CCfull)
+   call mem_alloc(wrk,ngcao,nbast)
+   call DGEMM('t','n',ngcao,nbast,nbast,1E0_realk,&
+        &CCfull,nao,fullMAT,nbast,0E0_realk,WRK,ngcao)
+   call DGEMM('n','n',ngcao,ngcao,nbast,1E0_realk,&
+        &WRK,ngcao,CCfull,nao,0E0_realk,fullgcao,ngcao)
+   call mem_dealloc(wrk)
+   call mem_dealloc(CCfull)
+ELSE
+   call lsquit('GCtrans not build',-1)
+ENDIF
+
+end subroutine AO2GCAO_transform_fullF
+
+!> \brief Transform 2 dim fortran array from AO to GCAO
+!> \author T. Kjaergaard
+!> \date 2010
+!> \param fullMAT array to be transformed
+!> \param nbast number of basis functions
+!> \param setting the setting structure
+!> \param lupri the logical unit number for output
+!> This one works for S,F,H1 and other matrices that transform in the same way
+!> For D se next routine
+subroutine AO2GCAO_transform_fullF2(fullMAT,nbast,setting,lupri)
 implicit none
 integer,intent(in) :: lupri,nbast
 real(realk) :: fullMAT(nbast,nbast)
 TYPE(LSSETTING) :: setting
 !
+integer :: ngcao,nao
 real(realk),pointer :: CCfull(:,:)
 real(realk),pointer :: WRK(:,:)
-TYPE(Matrix) :: CC
-call mem_alloc(CCfull,nbast,nbast)
-call MAT_init(CC,nbast,nbast)
-call read_GCtransformationmatrix(CC,nbast,setting,lupri)
-call mat_to_full(CC, 1.0E0_realk, CCfull)
-call MAT_free(CC)
-call mem_alloc(wrk,nbast,nbast)
-call DGEMM('t','n',nbast,nbast,nbast,1E0_realk,&
-     &CCfull,nbast,fullMAT,nbast,0E0_realk,WRK,nbast)
-call DGEMM('n','n',nbast,nbast,nbast,1E0_realk,&
-     &WRK,nbast,CCfull,nbast,0E0_realk,fullMAT,nbast)
-call mem_dealloc(wrk)
-call mem_dealloc(CCfull)
+IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF(nao.NE.ngcao)call lsquit('dim mismatch1 in AO2GCAO_transform_fullF2',-1)
+   call mem_alloc(CCfull,nao,ngcao)
+   call mat_to_full(GCAOtrans, 1.0E0_realk, CCfull)
+   call mem_alloc(wrk,ngcao,nbast)
+   call DGEMM('t','n',ngcao,nbast,nbast,1E0_realk,&
+        &CCfull,nao,fullMAT,nbast,0E0_realk,WRK,ngcao)
+   call DGEMM('n','n',ngcao,ngcao,nbast,1E0_realk,&
+        &WRK,ngcao,CCfull,nao,0E0_realk,fullMat,ngcao)
+   call mem_dealloc(wrk)
+   call mem_dealloc(CCfull)
+ELSE
+   call lsquit('GCtrans not build',-1)
+ENDIF
 
-end subroutine AO2GCAO_transform_fullF
+end subroutine AO2GCAO_transform_fullF2
 
 !> \brief Transform GCAO 3dim fortran array to AO
 !> \author T. Kjaergaard
@@ -573,35 +587,70 @@ end subroutine AO2GCAO_transform_fullF
 !> \param nbast number of basis functions
 !> \param setting the setting structure
 !> \param lupri the logical unit number for output
-subroutine GCAO2AO_transform_fullD(MATGCAO,MATAO,nbast,ndmat,setting,lupri)
+subroutine GCAO2AO_transform_fullD(MATGCAO,MATAO,nbast,M,ndmat,setting,lupri)
 implicit none
-integer :: lupri,ndmat,nbast
-real(realk) :: MATGCAO(nbast,nbast,ndmat)
+integer :: lupri,ndmat,nbast,M
+real(realk) :: MATGCAO(M,M,ndmat)
 real(realk) :: MATAO(nbast,nbast,ndmat)
 TYPE(LSSETTING) :: setting
 !
-integer :: I
+integer :: I,ngcao,nao
 integer,pointer :: IPVT(:)
 real(realk) :: dummy(2),RCOND
 real(realk),pointer :: CCfull(:,:),WRK(:,:),WORK1(:)
 type(matrix) :: CC
+IF(GCbuild)THEN
+   ngcao = GCAOtrans%ncol
+   nao = GCAOtrans%nrow
+   IF(M.NE.ngcao)call lsquit('dim mismatch1 in GCAO2AO_transform_fullD',-1)
+   IF(nbast.NE.nao)call lsquit('dim mismatch2 in GCAO2AO_transform_fullD',-1)
 
-call mem_alloc(CCfull,nbast,nbast)
-call MAT_init(CC,nbast,nbast)
-call read_GCtransformationmatrix(CC,nbast,setting,lupri)
-call mat_to_full(CC, 1.0E0_realk, CCfull)
-call MAT_free(CC)
-call mem_alloc(WRK,nbast,nbast)
-DO I=1,ndmat
-   call DGEMM('n','n',nbast,nbast,nbast,1E0_realk,&
-        &CCfull,nbast,matgcao(:,:,I),nbast,0E0_realk,WRK,nbast)
-   call DGEMM('n','t',nbast,nbast,nbast,1E0_realk,&
-        &WRK,nbast,CCfull,nbast,0E0_realk,matao(:,:,I),nbast)
-ENDDO
-call mem_dealloc(WRK)
-call mem_dealloc(CCfull)
-
+   call mem_alloc(CCfull,nao,ngcao)
+   call mat_to_full(GCAOtrans, 1.0E0_realk, CCfull)
+   call mem_alloc(WRK,nao,nbast)
+   DO I=1,ndmat
+      call DGEMM('n','n',nao,nbast,nbast,1E0_realk,&
+           &CCfull,nao,matgcao(:,:,I),nbast,0E0_realk,WRK,nao)
+      call DGEMM('n','t',nao,nao,nbast,1E0_realk,&
+           &WRK,nao,CCfull,nao,0E0_realk,matao(:,:,I),nao)
+   ENDDO
+   call mem_dealloc(WRK)
+   call mem_dealloc(CCfull)
+ELSE
+   call lsquit('GCtrans not build',-1)
+ENDIF
 end subroutine GCAO2AO_transform_fullD
+
+!G_new(N,M) = G_old(N,N)*U(N,M)
+subroutine RemoveLinearDependenciesOfBasisGCAO(U,U_inv,N,M)
+  implicit none
+  !> N is the number of AO basis functions
+  integer,intent(in) :: N
+  !> M is the number of projected AO basis functions
+  integer,intent(in) :: M
+  type(matrix),intent(in) :: U,U_inv !U(N,M), U_inv(M,N)
+  !
+  type(matrix) :: GCAOtransU,GCAOtrans_invU
+  IF(GCbuild)THEN
+     call mat_init(GCAOtransU,N,M)
+     call mat_mul(GCAOtrans,U,'n','n',1E0_realk,0E0_realk,GCAOtransU)
+     call mat_free(GCAOtrans)
+     call mat_init(GCAOtrans,N,M)
+     call mat_assign(GCAOtrans,GCAOtransU)
+     call mat_free(GCAOtransU)
+
+     call mat_init(GCAOtrans_invU,M,N)
+     call mat_mul(U_inv,GCAOtrans_inv,'n','n',1E0_realk,0E0_realk,GCAOtrans_invU)
+     call mat_free(GCAOtrans_inv)
+     call mat_init(GCAOtrans_inv,M,N)
+     call mat_assign(GCAOtrans_inv,GCAOtrans_invU)
+  ELSE
+     call lsquit('RemoveLinearDependenciesOfBasisGCAO no GCAOtrans',-1)
+  ENDIF
+  
+  call WritematGCAOtrans()  
+
+end subroutine RemoveLinearDependenciesOfBasisGCAO
 
 END MODULE GCTRANSMod
 

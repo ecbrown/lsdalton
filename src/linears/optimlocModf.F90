@@ -33,8 +33,8 @@ CONTAINS
     TYPE(lsitem) , intent(inout) :: ls
     integer,       intent(in)    :: nocc
     integer,       intent(in)    :: m(2)
-    integer                      :: nvirt, nbas, ncore, nval, nMO
-    real(realk) :: TIMSTR,TIMEND,TIMSTR2,TIMEND2
+    integer                      :: nvirt, ndim, ncore, nval, nMO
+    real(realk) :: TIMSTR,TIMEND
     type(matrix) :: SC,CSC,S,unitmat
     logical :: ForcePrint
 
@@ -49,24 +49,24 @@ CONTAINS
     end if
     nval = nocc - ncore
     nvirt=CMO%ncol - nocc
-    nbas =CMO%nrow
+    ndim =CMO%nrow
     CFG%lupri = ls%lupri
-    nMO = CMO%ncol     ! make it possible to have nMO/=nbas for SNOOP
+    nMO = CMO%ncol     ! make it possible to have nMO/=ndim for SNOOP
 
     !Compute OrbLoc%SU needed for localization
     if (CFG%PM) then
-       if (nbas/=nMO) call lsquit("nbas /= nMO not supported yet for Pepek Mezey",ls%lupri)
-       call mat_init(CFG%PM_input%SU,nbas,nbas)
-       call get_correct_S(CFG,ls,nbas)
+       if (ndim/=nMO) call lsquit("ndim /= nMO not supported yet for Pepek Mezey",ls%lupri)
+       call mat_init(CFG%PM_input%SU,ndim,ndim)
+       call get_correct_S(CFG,ls,ndim)
        CFG%PM_input%CMO => CMO
     end if
 
     if (CFG%PFM_input%TESTCASE) then
-       call kurtosis_test(ls,cmo,nbas,CMO%ncol)
+       call kurtosis_test(ls,cmo,ndim,CMO%ncol)
        return
     elseif (CFG%PRINT_INFO) then
-       if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
-       if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,nbas)
+       if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls,ndim)
+       if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,ndim)
        call LocalityMeasure(CFG,ls,cmo,ncore,nval,nvirt)
        if (CFG%orbspread) call orbspread_propint_free(CFG%orbspread_inp)
        if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
@@ -74,28 +74,28 @@ CONTAINS
     end if
 
 
-    if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls)
-    if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,nbas)
+    if (CFG%orbspread)  call orbspread_propint(CFG%orbspread_inp,ls,ndim)
+    if (CFG%PFM)   call kurt_initAO(CFG%PFM_input,ls,ndim)
 
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',ncore,' CORE ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     CFG%PFM_input%m=m(1)
     CFG%offset = 1
-    call localization(CMO,m(1),ncore,nbas,ls,CFG,.true.)
+    call localization(CMO,m(1),ncore,ndim,ls,CFG,.true.)
 
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',nval,' VALENCE ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     CFG%offset = ncore+1
-    call localization(CMO,m(1),nval,nbas,ls,CFG,.false.)
+    call localization(CMO,m(1),nval,ndim,ls,CFG,.false.)
 
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     write(ls%lupri,'(4X,a,i5,a)') '  %LOC% *******  LOCALIZE ',nvirt,' VIRTUAL ORBITALS ******'
     write(ls%lupri,'(4X,a)') '  %LOC%  '
     CFG%PFM_input%m=m(2)
     CFG%offset=nocc+1
-    call localization(CMO,m(2),nvirt,nbas,ls,CFG,.false.)
+    call localization(CMO,m(2),nvirt,ndim,ls,CFG,.false.)
 
     if (CFG%PM) call mat_free(CFG%PM_input%SU)
 
@@ -106,8 +106,8 @@ CONTAINS
     if (CFG%PFM)  call kurt_freeAO(CFG%PFM_input)
 
     ! SANITY CHECK
-    call mat_init(S,nbas,nbas)
-    call mat_init(SC,nbas,nMO)
+    call mat_init(S,ndim,ndim)
+    call mat_init(SC,ndim,nMO)
     call mat_init(CSC,nMO,nMO)
     call mat_init(unitmat,nMO,nMO)
     CALL II_get_overlap(ls%lupri,ls%luerr,ls%setting,S)
@@ -142,7 +142,7 @@ CONTAINS
     CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
 
     !initializations
-    nMO = CMO%ncol     ! make it possible to have nMO/=nbas for SNOOP
+    nMO = CMO%ncol     ! make it possible to have nMO/=ndim for SNOOP
     CFG%lupri = lupri
 
     if (nMO > 1) then
@@ -158,7 +158,7 @@ CONTAINS
 !>  calls localization with appropriate dimension and check for problems
 !> \author Ida-Marie Hoeyvik
 !> \date 2014
-  subroutine localization(CMO,m,norb,nbas,ls,CFG,core) 
+  subroutine localization(CMO,m,norb,ndim,ls,CFG,core) 
     implicit none
     !> Matrix containg all MO coefficents
     type(matrix),intent(inout) :: CMO 
@@ -167,7 +167,7 @@ CONTAINS
     !> number of orbitals to be localized
     integer, intent(in) :: norb
     !> number of basis functions
-    integer, intent(in) :: nbas 
+    integer, intent(in) :: ndim 
     !>temp block for MOs
     real(realk), pointer :: tmp(:)
     !> block of MOs to be localized
@@ -187,10 +187,10 @@ CONTAINS
        return
     endif
 
-    !call mem_alloc(tmp,nbas*norb)
-    !call mat_init(MOblock,nbas,norb)
+    !call mem_alloc(tmp,ndim*norb)
+    !call mat_init(MOblock,ndim,norb)
     ! extract matrix from CMO(1,offset+1)
-    !call mat_retrieve_block(MO,tmp,nbas,norb,1,offset+1)
+    !call mat_retrieve_block(MO,tmp,ndim,norb,1,offset+1)
 
     !call mat_set_from_full(tmp,1.0_realk,MOblock)
     !call mem_dealloc(tmp)
@@ -204,11 +204,11 @@ CONTAINS
     endif
 
 
-    !call mem_alloc(tmp,nbas*norb)
+    !call mem_alloc(tmp,ndim*norb)
     !call mat_to_full(MOblock,1.0_realk,tmp)
     !call mat_free(MOblock)
     ! set localized coefficients into MO matrix
-    !call mat_create_block(MO,tmp,nbas,norb,1,offset+1)
+    !call mat_create_block(MO,tmp,ndim,norb,1,offset+1)
     !call mem_dealloc(tmp)
 
   end subroutine localization
