@@ -1,0 +1,14 @@
+BASIS
+6-31G
+water R(OH) = 0.95Aa , <HOH = 109 deg.
+Distance in Aangstroms
+   3     0         *
+        8.    1
+O      0.00000   0.00000   0.00000
+        1.    2
+H      0.55168   0.77340   0.00000
+H      0.55168  -0.77340   0.00000
+Charge=8.0 Atoms=1 phantom
+O      0.00000   0.00000   0.00000001
+
+

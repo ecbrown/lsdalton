@@ -45,7 +45,6 @@ type trilevel_atominfo
      integer :: ND,NA ! number of disticnt atoms, number of atoms
      integer, pointer :: NATOM(:)!length ND : FOR A GIVEN UNIQUE ATOM THIS POINTS TO A ATOM OF SAME TYPE
      integer, pointer :: UATOMTYPE(:) !length ND : FOR A GIVEN UNIQUE ATOM THIS IS THE ATOMTYPE IN FULL
-     logical,pointer :: Phantom(:)!length NA: is the atom a phamtom atom  
 end type trilevel_atominfo
 
 private
@@ -1059,12 +1058,8 @@ ai%ND = ls%input%BASIS%BINFO(REGBASPARAM)%nAtomtypes
 ai%NA = ls%input%MOLECULE%Natoms
 CALL MEM_ALLOC(ai%NATOM,ai%ND)
 CALL MEM_ALLOC(ai%UATOMTYPE,ai%ND)
-call mem_alloc(ai%Phantom,ai%NA)
 IPRINT=ls%input%dalton%BASPRINT
 CALL BUILD_DISTINCT_ATOMS(LUPRI,ai%ND,ai%NA,ai%NATOM,ai%UATOMTYPE,ls,IPRINT)
-do i=1,ai%NA
-   ai%Phantom(i) = ls%input%MOLECULE%ATOM(i)%phantom
-enddo
 end subroutine trilevel_atominfo_init
 
 !> \brief deallocation routines for freeing the trilevel_atominfo containing info about the unique atoms
@@ -1076,7 +1071,6 @@ IMPLICIT NONE
 TYPE(trilevel_atominfo) :: ai !Atomic Info
 CALL MEM_DEALLOC(ai%NATOM)
 CALL MEM_DEALLOC(ai%UATOMTYPE) 
-call mem_dealloc(ai%Phantom)
 end subroutine trilevel_atominfo_free
 
 !> \brief free the valens basis - we need to set the nAngmom correctly
@@ -1151,9 +1145,9 @@ ENDIF
 ls%input%basis%WBASIS(VALBasParam) = .TRUE.
 do i=1, ai%ND
    itype = ai%UATOMTYPE(i)
-   jatom = ai%NATOM(i) !an atom in the full input molecule
    !points to function which calculates the size of the basis
    call trilevel_set_basis_size(ls%setting%BASIS(1)%p,itype,basis_size)
+   jatom = ai%NATOM(i) !an atom in the full input molecule
    nAngmom = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%nAngmom
    charge  = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%Charge
    
@@ -2019,33 +2013,8 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
   !loops over all distinct atoms and build valensbasis
   call trilevel_full2valence(ls,ai,config%LUPRI)
 
-  IF(COUNT(ai%phantom).GT.0)THEN
-     !Remove phantom atoms from the list - by making them pointcharges and phantom
-     DO I=1,ai%NA        
-        IF(ai%phantom(i))THEN
-           IF(LS%INPUT%MOLECULE%ATOM(I)%pointcharge)THEN
-              call lsquit('Both Phantom and PointCharge: error 1',-1)
-           ENDIF
-           LS%INPUT%MOLECULE%ATOM(I)%pointcharge = .TRUE.
-        ENDIF
-     ENDDO
-     call determine_nbast(LS%INPUT%MOLECULE,ls%input%basis%binfo(valbasparam),&
-          &ls%setting%scheme%DoSpherical,ls%setting%scheme%uncont)
-     IF(.NOT.ASSOCIATED(ls%SETTING%BASIS(1)%p,ls%input%basis))THEN
-        DO iAO=1,ls%SETTING%nAO
-           DO I=1,ai%NA
-              IF(ai%phantom(i))THEN
-                 IF(LS%setting%MOLECULE(iAO)%p%ATOM(I)%pointcharge)THEN
-                    call lsquit('Both Phantom and PointCharge: error 1',-1)
-                 ENDIF
-                 LS%setting%MOLECULE(iAO)%p%ATOM(I)%pointcharge=.TRUE.
-              ENDIF
-           ENDDO
-           call determine_nbast(ls%setting%MOLECULE(iAO)%p,ls%SETTING%BASIS(iAO)%p%BINFO(VALBASPARAM),&
-                &ls%setting%scheme%DoSpherical,ls%setting%scheme%uncont)
-        ENDDO
-     ENDIF
-  ENDIF
+  !A cleaner Level 2, would be to make a new molecule/basis without
+  !phantom atoms
   
   IF(.NOT.ASSOCIATED(ls%SETTING%BASIS(1)%p,ls%input%basis))THEN
      DO iAO=1,ls%SETTING%nAO
@@ -2474,24 +2443,6 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
   !on the next kohn-sham matrix build
 !  call typedef_set_default_setting(ls%setting,ls%input)
   CALL typedef_setIntegralSchemeFromInput(LS%INPUT%DALTON,LS%SETTING%SCHEME)
-
-  IF(COUNT(ai%phantom).GT.0)THEN
-     !Remove phantom atoms from the list - by making them pointcharges and phantom
-     DO I=1,ai%NA
-        IF(ai%phantom(i)) LS%INPUT%MOLECULE%ATOM(I)%pointcharge = .FALSE.
-     ENDDO
-     call determine_nbast(LS%INPUT%MOLECULE,ls%input%basis%binfo(valbasparam),&
-          &ls%setting%scheme%DoSpherical,ls%setting%scheme%uncont)
-     IF(.NOT.ASSOCIATED(ls%SETTING%BASIS(1)%p,ls%input%basis))THEN
-        DO iAO=1,ls%SETTING%nAO
-           DO I=1,ai%NA
-              IF(ai%phantom(i))LS%setting%MOLECULE(iAO)%p%ATOM(I)%pointcharge=.FALSE.
-           ENDDO
-           call determine_nbast(ls%setting%MOLECULE(iAO)%p,ls%SETTING%BASIS(iAO)%p%BINFO(VALBASPARAM),&
-                &ls%setting%scheme%DoSpherical,ls%setting%scheme%uncont)
-        ENDDO
-     ENDIF
-  ENDIF
 
   IF(.NOT.config%decomp%cfg_gcbasis)then
      IF(.NOT.ls%input%basis%BINFO(REGBASPARAM)%DunningsBasis)THEN
