@@ -4361,32 +4361,32 @@ end if NotDECCO
 
     ! Core orbitals (same procedure)
     ! ******************************
-
-    if (use_bg_buf) then
-       call mem_pseudo_alloc(Cfrag,i8*nbasis,i8*ncoref)
-       call mem_pseudo_alloc(SC,i8*nbasisf,i8*ncoref)
-    else
-       call mem_alloc(Cfrag,nbasis,ncoref,'AFB:Cfrag')
-       call mem_alloc(SC,nbasisf,ncoref,'AFB:SC')
-    end if
-
-    if( MyMolecule%mem_distributed )then
-#ifdef VAR_MPI
-       call tensor_fetch_cols(MyMolecule%Co,fragment%coreidx(1:ncoref),Cfrag,i8*nbasis*ncoref)
-#endif
-    else
-       !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Co,nbasis,ncoref,Cfrag)
-       do i=1,ncoref
-          full_orb_idx = fragment%coreidx(i)
-          call dcopy(nbasis,Co(1,full_orb_idx),1,Cfrag(1,i),1)
-!          Cfrag(:,i) = Co(:,full_orb_idx)
-       end do
-       !$OMP END PARALLEL DO
-    endif
-
-    call dec_simple_dgemm(nbasisf,nbasis,ncoref,Sfragfull,Cfrag,SC,'N','N')
-
     IF(ncoref.GT.0)THEN
+
+       if (use_bg_buf) then
+          call mem_pseudo_alloc(Cfrag,i8*nbasis,i8*ncoref)
+          call mem_pseudo_alloc(SC,i8*nbasisf,i8*ncoref)
+       else
+          call mem_alloc(Cfrag,nbasis,ncoref,'AFB:Cfrag')
+          call mem_alloc(SC,nbasisf,ncoref,'AFB:SC')
+       end if
+       
+       if( MyMolecule%mem_distributed )then
+#ifdef VAR_MPI
+          call tensor_fetch_cols(MyMolecule%Co,fragment%coreidx(1:ncoref),Cfrag,i8*nbasis*ncoref)
+#endif
+       else
+          !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i,full_orb_idx) SHARED(fragment,Co,nbasis,ncoref,Cfrag)
+          do i=1,ncoref
+             full_orb_idx = fragment%coreidx(i)
+             call dcopy(nbasis,Co(1,full_orb_idx),1,Cfrag(1,i),1)
+             !          Cfrag(:,i) = Co(:,full_orb_idx)
+          end do
+          !$OMP END PARALLEL DO
+       endif
+       
+       call dec_simple_dgemm(nbasisf,nbasis,ncoref,Sfragfull,Cfrag,SC,'N','N')
+       
        call mem_TurnONThread_Memory()
        !$OMP PARALLEL DEFAULT(NONE) PRIVATE(I) SHARED(fragment,SC,nbasisf,ncoref)
        call init_threadmemvar()
@@ -4399,15 +4399,15 @@ end if NotDECCO
        call collect_thread_memory()
        !$OMP END PARALLEL
        call mem_TurnOffThread_Memory()
-    ENDIF
 
-    if (use_bg_buf) then
-       call mem_pseudo_dealloc(SC)
-       call mem_pseudo_dealloc(Cfrag)
-    else
-       call mem_dealloc(SC)
-       call mem_dealloc(Cfrag)
-    end if
+       if (use_bg_buf) then
+          call mem_pseudo_dealloc(SC)
+          call mem_pseudo_dealloc(Cfrag)
+       else
+          call mem_dealloc(SC)
+          call mem_dealloc(Cfrag)
+       end if
+    ENDIF
 
     ! Virtual orbitals (same procedure)
     ! *********************************
