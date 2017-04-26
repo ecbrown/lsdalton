@@ -6812,7 +6812,7 @@ IF(setting%IntegralTransformGC)THEN
    setting%IntegralTransformGC = .FALSE. 
    !change D to AO basis (currently in GCAO basis)
    call mem_alloc(DAO,nbast,nbast,ndmat)
-   !this will fail is linear dependencies 
+   !This will fail if there is linear dependencies removed by .REMOVELINEARDEP
    call GCAO2AO_transform_fullD(D,DAO,nbast,nbast,ndmat,setting,lupri)
    Dmat => DAO
    IntegralTransformGC = .TRUE.
@@ -6833,7 +6833,7 @@ ENDIF
 IF(IntegralTransformGC)THEN
    !transform back to GCAO basis 
    do idmat=1,ndmat
-      !this will fail is linear dependencies 
+      !this will fail if there is linear dependencies removed by .REMOVELINEARDEP
       call AO2GCAO_transform_fullF2(F(:,:,idmat),nbast,setting,lupri)
    enddo
    CALL mem_dealloc(DAO)
