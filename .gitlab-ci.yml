@@ -1,6 +1,141 @@
-ci-mpi:
-   script: "bash ./maintenance/cdash/run.bash GitlabCI mpi"
-ci-omp:
-   script: "bash ./maintenance/cdash/run.bash GitlabCI omp"
-ci-int64:
-   script: "bash ./maintenance/cdash/run.bash GitlabCI i64"
+variables:
+  GIT_SSL_NO_VERIFY: "true"
+  GIT_STRATEGY: "clone"
+  GIT_SUBMODULE_STRATEGY: "recursive"
+  LSDALTON_DEVELOPER: "1"
+  DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
+  BUILD_COMMAND: "cmake --build . -- --jobs=2 VERBOSE=1"
+  CTEST_COMMAND: "ctest --output-on-failure --verbose -L ContinuousIntegration"
+
+mpi-gcc-int64:
+  image: robertodr/ubuntu-16.04_gcc-openmpi-mkl:latest
+  variables:
+    BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+    DALTON_NUM_MPI_PROCS: "3"
+    OMP_NUM_THREADS: "1"
+  before_script:
+    - whoami
+    - uname -a
+    - free -m
+    - df -h
+    - ulimit -a
+    - ulimit -s unlimited
+    - lscpu | egrep 'Thread|Core|Socket|^CPU\('
+    - source activate lsdalton
+    - cmake --version
+    - python -V
+    - mpif90 -v
+    - mpicc -v
+    - mpic++ -v
+    - echo BUILD_NAME=${BUILD_NAME}
+    - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
+    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
+  script:
+    - mkdir -p ${DALTON_TMPDIR}
+    - >
+        python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
+        -DENABLE_DEC=ON
+        -DENABLE_TENSORS=ON
+        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
+        -DENABLE_RSP=OFF
+        -DENABLE_XCFUN=OFF
+        -DENABLE_PCMSOLVER=OFF
+        -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
+    - cd ${BUILD_NAME}
+    - echo Build step executing ${BUILD_COMMAND}
+    - bash ../.scripts/ci_build.sh
+    - echo Test step executing ${CTEST_COMMAND}
+    - python ../.scripts/ci_test.py ${CTEST_COMMAND}
+    - python ../.scripts/ci_print_failing.py
+  artifacts:
+    paths:
+      - ${BUILD_NAME}/build.log
+      - ${BUILD_NAME}/full_ctest_output.dat
+
+openmp-gcc:
+  image: robertodr/ubuntu-16.04_gcc-openmpi-mkl:latest
+  variables:
+    BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+    DALTON_NUM_MPI_PROCS: "1"
+    OMP_NUM_THREADS: "6"
+  before_script:
+    - whoami
+    - uname -a
+    - free -m
+    - df -h
+    - ulimit -a
+    - ulimit -s unlimited
+    - lscpu | egrep 'Thread|Core|Socket|^CPU\('
+    - source activate lsdalton
+    - cmake --version
+    - python -V
+    - gfortran -v
+    - gcc -v
+    - g++ -v
+    - echo BUILD_NAME=${BUILD_NAME}
+    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
+  script:
+    - mkdir -p ${DALTON_TMPDIR}
+    - >
+        python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
+        -DENABLE_DEC=ON
+        -DENABLE_TENSORS=ON
+        -DENABLE_RSP=OFF
+        -DENABLE_XCFUN=OFF
+        -DENABLE_PCMSOLVER=OFF
+        -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
+    - cd ${BUILD_NAME}
+    - echo Build step executing ${BUILD_COMMAND}
+    - bash ../.scripts/ci_build.sh
+    - echo Test step executing ${CTEST_COMMAND}
+    - python ../.scripts/ci_test.py ${CTEST_COMMAND}
+    - python ../.scripts/ci_print_failing.py
+  artifacts:
+    paths:
+      - ${BUILD_NAME}/build.log
+      - ${BUILD_NAME}/full_ctest_output.dat
+
+hybrid-gcc-int64:
+  image: robertodr/ubuntu-16.04_gcc-openmpi-mkl:latest
+  variables:
+    BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+    DALTON_NUM_MPI_PROCS: "3"
+    OMP_NUM_THREADS: "2"
+  before_script:
+    - whoami
+    - uname -a
+    - free -m
+    - df -h
+    - ulimit -a
+    - ulimit -s unlimited
+    - lscpu | egrep 'Thread|Core|Socket|^CPU\('
+    - source activate lsdalton
+    - cmake --version
+    - python -V
+    - mpif90 -v
+    - mpicc -v
+    - mpic++ -v
+    - echo BUILD_NAME=${BUILD_NAME}
+    - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
+    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
+  script:
+    - mkdir -p ${DALTON_TMPDIR}
+    - >
+        python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
+        -DENABLE_DEC=ON
+        -DENABLE_TENSORS=ON
+        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
+        -DENABLE_RSP=OFF
+        -DENABLE_XCFUN=OFF
+        -DENABLE_PCMSOLVER=OFF
+        -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
+    - cd ${BUILD_NAME}
+    - echo Build step executing ${BUILD_COMMAND}
+    - bash ../.scripts/ci_build.sh
+    - echo Test step executing ${CTEST_COMMAND}
+    - python ../.scripts/ci_test.py ${CTEST_COMMAND}
+    - python ../.scripts/ci_print_failing.py
+  artifacts:
+    paths:
+      - ${BUILD_NAME}/build.log
+      - ${BUILD_NAME}/full_ctest_output.dat

@@ -6,7 +6,7 @@ blacklist=(
       'KKplayground'
       'Olav/RI-K'
       'Simen/HotFix-liblsdalton'
-      'Simen/wannier_merge'     
+      'Simen/wannier_merge'
       'ThomasK/IntrinsicBondOrbitals'
       'ThomasK/Laplace'
       'ThomasK/LaplaceAOMP2fragopt'
