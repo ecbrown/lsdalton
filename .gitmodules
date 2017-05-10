@@ -15,10 +15,10 @@
 	url = https://github.com/PCMSolver/pcmsolver.git
 [submodule "external/IchorIntegralLibrary"]
 	path = external/IchorIntegralLibrary
-	url = git@gitlab.com:dalton/IchorIntegralLibrary.git
+	url = https://gitlab.com/dalton/IchorIntegralLibrary.git
 [submodule "external/ScaTeLib"]
 	path = external/ScaTeLib
-	url = git@gitlab.com:pett/ScaTeLib.git
+	url = https://gitlab.com/pett/ScaTeLib.git
 [submodule "external/qcmatrix"]
 	path = external/qcmatrix
 	url = https://gitlab.com/bingao/qcmatrix.git
