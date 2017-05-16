@@ -43,10 +43,10 @@ mpi-gcc-int64:
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
-    - bash ../.scripts/ci_build.sh
+    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
     - echo Test step executing ${CTEST_COMMAND}
-    - python ../.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ../.scripts/ci_print_failing.py
+    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
+    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
@@ -86,10 +86,10 @@ openmp-gcc:
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
-    - bash ../.scripts/ci_build.sh
+    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
     - echo Test step executing ${CTEST_COMMAND}
-    - python ../.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ../.scripts/ci_print_failing.py
+    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
+    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
@@ -131,10 +131,10 @@ hybrid-gcc-int64:
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
-    - bash ../.scripts/ci_build.sh
+    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
     - echo Test step executing ${CTEST_COMMAND}
-    - python ../.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ../.scripts/ci_print_failing.py
+    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
+    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
