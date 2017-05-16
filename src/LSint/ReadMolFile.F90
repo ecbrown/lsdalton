@@ -66,7 +66,8 @@ integer            :: LUINFO
 logical            :: PRINTATOMCOORD,file_exist,Angstrom,Symmetry,dopbc,get_wc
 logical            :: Subsystems
 CHARACTER(len=80)  :: BASISSET(nBasisBasParam)
-integer            :: MolecularCharge,Atomtypes,Totalnatoms,I,IPOS
+integer            :: Atomtypes,Totalnatoms,I,IPOS
+Real(realk)        :: MolecularCharge
 
 BASIS=.FALSE.
 BASIS(RegBasParam) = .TRUE. !a regular basis is required at all times
@@ -194,7 +195,7 @@ CHARACTER(len=SmallLine):: LINE
 CHARACTER(len=LongLine):: LINELongLine
 LOGICAL          :: FOUND,BASIS
 INTEGER          :: LUPRI
-INTEGER          :: MolecularCharge,ios
+INTEGER          :: ios,MC
 CHARACTER(len=2) :: SYMTXT,ID3
 CHARACTER(len=1) :: KASYM(3,3),CRT
 real(realk)      :: AtomicCharge
@@ -263,7 +264,7 @@ DO
     ENDIF
   ELSE !ASSUME OLD INPUT
      READ (LINE,'(BN,A1,I4,I3,A2,10A1,D10.2,6I5)',IOSTAT=ios) CRT,&
-          & Atomtypes,MolecularCharge,SYMTXT,((KASYM(I,J),I=1,3),J=1,3),&
+          & Atomtypes,MC,SYMTXT,((KASYM(I,J),I=1,3),J=1,3),&
           & ID3
      IF(IOS .NE. 0) THEN
         WRITE (LUPRI,'(2X,A40)') ' Error in the determination of the number &
@@ -588,7 +589,8 @@ SUBROUTINE READ_LINE4(LUPRI,LUINFO,Atomtypes,DoSpherical,MolecularCharge&
 							&,setup_bravais_lattice)
 ! Read in the fourth molecule.inp line using the new (and old) input scheme
 implicit none
-INTEGER          :: IPOS,IPOS2,Atomtypes,MolecularCharge,IPSO
+INTEGER          :: IPOS,IPOS2,Atomtypes,IPSO,MC
+Real(realk)      :: MolecularCharge
 Real(realk)      :: Charge
 LOGICAL          :: DoSpherical,Angstrom,Symmetry,doprint,SubSystems
 CHARACTER(len=2) :: SYMTXT,ID3
@@ -605,6 +607,11 @@ READ (LUINFO, FORMATLONGLINE) LINELongLine
 call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   ! Number of different atom types
   IPOS = INDEX(LINE,'Ato')
+!*******************************************************************
+!*
+!*  NEW INPUT FORMAT
+!*
+!******************************************************************
   IF (IPOS .NE. 0) THEN
     IPOS2 = INDEX(LINE(IPOS:SmallLine),'=')
     IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 10)) THEN
@@ -653,14 +660,10 @@ call TestLength(LINELongLine,LongLine,LINE,SmallLine)
         CALL LSQUIT('Incorrect input for molecular charge',lupri)
       ELSE
         READ (LINE(IPOS+IPOS2:SmallLine),*) Charge
-        MolecularCharge = nint(charge + 1E-8_realk)
-        IF (abs(charge - MolecularCharge).GT. 1E-7_realk) THEN
-          WRITE(LUPRI,'(2X,A)') 'Only integer charges allowed in current lsdalton version'
-          CALL LSQUIT('Non-integer molecular charge',lupri)
-        ENDIF
+        MolecularCharge = charge
       ENDIF
     ELSE
-        MolecularCharge = 0
+        MolecularCharge = 0E0_realk
     ENDIF
 
 !     
@@ -736,7 +739,7 @@ call TestLength(LINELongLine,LongLine,LINE,SmallLine)
   ELSE
 !*******************************************************************
 !*
-!*  OLD INDPUT FORMAT
+!*  OLD INPUT FORMAT
 !*
 !******************************************************************
     
@@ -746,8 +749,9 @@ call TestLength(LINELongLine,LongLine,LINE,SmallLine)
          &   'this input format may not be supported in future releases.'    
 
     READ (LINE,'(BN,A1,I4,I3,A2,10A1,D10.2,6I5,A3)',IOSTAT=ios) CRT,&
-    & Atomtypes,MolecularCharge,SYMTXT,((KASYM(I,J),I=1,3),J=1,3),&
+    & Atomtypes,MC,SYMTXT,((KASYM(I,J),I=1,3),J=1,3),&
     & ID3!,pbc_check
+    MolecularCharge = MC
 
     IF(IOS .NE. 0) THEN
       WRITE (LUPRI,'(2X,A)') ' Error in the determination of the number &
@@ -781,7 +785,7 @@ call TestLength(LINELongLine,LongLine,LINE,SmallLine)
     Subsystems=.FALSE.
 
     WRITE(LUPRI,'(1X,A)')'New recommended format looks like:'
-    IF(MolecularCharge.NE.0)THEN
+    IF(MolecularCharge.NE.0E0_realk)THEN
        IF(Angstrom)THEN
           WRITE(LUPRI,'(1X,A)')'Atomtypes=2 Charge=1.0 Angstrom'
        ELSE
