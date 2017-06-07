@@ -2016,6 +2016,32 @@ only available at the RI-CC2 level.
 \end{description}
 
 
+\subsubsection{*CORNFLEX}
+\label{sec:ccresp}
+This section can be used to calculate CC singlet excitation energies and associated oscillator strengths
+at a reduced computational cost using the CornFLEx procedure as described in Ref. \cite{Baudin2017b}.
+It needs to be combined with the \Key{*CCRESPONSE} section as described in Section \ref{sec:ccresp}.
+Excitation energies can be calculated at the RI-CC2 and CCSD levels while oscillator strengths are
+only available at the RI-CC2 level.
+
+\begin{description}
+
+   \item{\Key{NTO\_THR}}\leavevmode \newline
+      \verb|<CIS(D')-NTO threshold>|\newline
+      Set the main CorNFLEx threshold $\tau_{\text{CIS(D')}}$, which defines the precision of the calculation by determining how many CIS(D')-NTOs to include in the excitation orbital space (XOS) as described in Ref. \cite{Baudin2017b}.  The value corresponding to the standard threshold of Ref. \cite{Baudin2017b} is $\tau_{\text{CIS(D')}} = 10^{-4}$. If $\tau_{\text{CIS(D')}}$ is zero or negative the XOS includes the full orbital space and a standard CC calculation is reproduced.
+
+   \item{\Key{CCS\_NTO\_THR}}\leavevmode \newline
+      \verb|<CIS-NTO threshold>|\newline
+      Set the $\tau_{\text{CIS}}$  threshold described in Ref. \cite{Baudin2017b}. The default value is $\tau_{\text{CIS}}=10^{-3}$, which was used in Ref. \cite{Baudin2017b}. It is generally not recommended to change this threshold for application runs.
+
+   \item{\Key{FD\_THR}}\leavevmode \newline
+      \verb|<Diagonal Fock matrix threshold>|\newline
+      Set the $\tau_F$ threshold (input in a.u.) described in Ref. \cite{Baudin2017b}. The default value is $\tau_F=1.83747$ a.u., corresponding to 50 eV, which is the value used in Ref. \cite{Baudin2017b}. It is generally not recommended to change this threshold for application runs.
+
+
+\end{description}
+
+
 \vspace{1 cm}
 \noindent
 \textbf{Example test cases for **DEC calculations}: \newline
@@ -2034,6 +2060,10 @@ These test cases illustrate the main features of the DEC scheme. The test cases 
 \textit{lofex\_ccs\_ricc2}: Calculate RI-CC2 excitation energies and oscillator strength using LoFEx and CCS-NTOs.
 \item
 \textit{lofex\_tdhf\_ccsd}: Calculate CCSD excitation energies using LoFEx and TDHF-NTOs. The XOS optimization is also enforced at the CCSD level which is not default.
+\item
+\textit{cornflex\_ricc2}: Calculate RI-CC2 excitation energies using the CorNFLEx procedure.
+\item
+\textit{cornflex\_ricc2\_spectrum}: Calculate RI-CC2 excitation energies and oscillator strengths using the CorNFLEx procedure.
 \end{itemize}
 
 
@@ -2161,7 +2191,7 @@ This section can be used to calculate CC singlet excitation energies and associa
 \begin{description}
    \item[\Key{NEXCIT}] \leavevmode \newline
       Number of excitation energies to be calculated (available for the CCS, RICCS, CC2, RICC2 and CCSD models).
-
+      
    \item[\Key{SPECTRUM}] \leavevmode \newline
       Calculate linear response CC oscillator strengths (in the length gauge by default) \cite{Christiansen1998a}. 
       Only available at the CCS, RICCS, and RICC2 levels.
