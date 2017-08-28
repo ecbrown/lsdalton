@@ -18,7 +18,7 @@ Run the test set:
 $ ctest [-j4]
 ```
 
-Dalton Developer’s Guide: http://dalton-devguide.readthedocs.org
+Dalton Developer’s Guide: http://dalton-devguide.readthedocs.io
 
 
 ## Building the release tarball
