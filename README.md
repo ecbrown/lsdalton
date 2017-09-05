@@ -18,12 +18,4 @@ Run the test set:
 $ ctest [-j4]
 ```
 
-Dalton Developer’s Guide: http://dalton-devguide.readthedocs.org
-
-
-## Building the release tarball
-
-```
-$ wget https://raw.githubusercontent.com/meitar/git-archive-all.sh/master/git-archive-all.sh
-$ bash git-archive-all.sh
-```
+Dalton Developer’s Guide: http://dalton-devguide.readthedocs.io
