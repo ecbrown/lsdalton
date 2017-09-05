@@ -1,5 +1,5 @@
 #!/bin/bash
-#     Tests: MPI, OpenMP,        , Gfortran, Debug  , Check, Int32,    , RSP, PCM, PELIB, GEN1INT, VPOTDAMP, QCMAT, ORSP, Scalapack.
+#     Tests: MPI, OpenMP,        , Gfortran, Debug  , Check, Int32,    , RSP, PCM, GEN1INT, VPOTDAMP, QCMAT, ORSP, Scalapack.
 TMP_DIR=/home/tkjaer/NightlyTestingCdash/tmp/MBGrendellinuxgnuopenmpi201
 SCRATCH_DIR=/tmp/tkjaer/MBGrendellinuxgnuopenmpi201
 rm -rf $TMP_DIR

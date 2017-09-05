@@ -50,7 +50,6 @@ option(ENABLE_OMP            "Enable OpenMP parallelization"                    
 option(ENABLE_LSLIB          "Enable liblsdalton for external linking"          OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
-option(ENABLE_PELIB          "Enable Polarizable Embedding (PE) library"        ON)
 option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         OFF)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
 option(ENABLE_CSR            "Enable MKL compressed sparse row"                 OFF)
@@ -84,7 +83,6 @@ if(ENABLE_OPENRSP)
 endif()
 
 if(ENABLE_CHEMSHELL)
-    set(ENABLE_PELIB OFF)     #Chemshell does not use pelib
     set(ENABLE_PCMSOLVER OFF) #Chemshell does not use pcm
     set(ENABLE_DEC OFF)       #Chemshell does not use dec
 endif()
