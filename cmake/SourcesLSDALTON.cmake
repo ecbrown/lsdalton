@@ -472,6 +472,7 @@ set(LSINT_SOURCES
     src/LSint/ThermiteTensor.F90
     src/LSint/ls_IntegralInterface.F90
     src/LSint/pari.F90
+    src/LSint/pari_aux_basis.F90
     src/LSint/lsmpi.F90
     src/LSint/HODItest.F90
     src/LSint/II_dft_dftd.F90

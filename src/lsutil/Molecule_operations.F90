@@ -79,12 +79,14 @@ WRITE(LUPRI,'(2X,A38,2X,I7)')'CABS basisfunctions                :',MOLECULE%nba
 WRITE(LUPRI,'(2X,A38,2X,I7)')'JK-fit basisfunctions              :',MOLECULE%nbastJK
 WRITE(LUPRI,'(2X,A38,2X,I7)')'ADMM basisfunctions                :',MOLECULE%nbastADMM
 WRITE(LUPRI,'(2X,A38,2X,I7)')'Valence basisfunctions             :',MOLECULE%nbastVAL
+WRITE(LUPRI,'(2X,A38,2X,I7)')'Non-robust PARI aux basis          :',MOLECULE%nbastNRPARIAUX
 WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive Regular basisfunctions   :',MOLECULE%nprimbastREG
 WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive Auxiliary basisfunctions :',MOLECULE%nprimbastAUX
 WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive CABS basisfunctions      :',MOLECULE%nprimbastCABS
 WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive JK-fit basisfunctions    :',MOLECULE%nprimbastJK
 WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive ADMM basisfunctions      :',MOLECULE%nprimbastADMM
 WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive Valence basisfunctions   :',MOLECULE%nprimbastVAL
+WRITE(LUPRI,'(2X,A38,2X,I7)')'Primitive Non-robust PARI aux basis:',MOLECULE%nprimbastNRPARIAUX
 IF(MOLECULE%nSubSystems.NE.0)THEN
    WRITE(LUPRI,'(2X,A38,2X,I7)')'number of Subsystem Labels         :',MOLECULE%nSubSystems
    DO I=1,MOLECULE%nSubSystems
@@ -141,12 +143,14 @@ MOLECULE%nbastCABS = 0
 MOLECULE%nbastJK = 0
 MOLECULE%nbastADMM = 0
 MOLECULE%nbastVAL = 0
+MOLECULE%nbastNRPARIAUX = 0
 MOLECULE%nprimbastREG = 0
 MOLECULE%nprimbastAUX = 0
 MOLECULE%nprimbastCABS = 0
 MOLECULE%nprimbastJK = 0
 MOLECULE%nprimbastADMM = 0
 MOLECULE%nprimbastVAL = 0
+MOLECULE%nprimbastNRPARIAUX = 0
 MOLECULE%pointmolecule = .false.
 MOLECULE%nSubSystems = 0
 NULLIFY(MOLECULE%SubsystemLabel)
@@ -187,6 +191,8 @@ do i=1,n
    ATOMS(I)%nPrimOrbADMM = 0
    ATOMS(I)%nContOrbVAL = 0
    ATOMS(I)%nPrimOrbVAL = 0
+   ATOMS(I)%nContOrbNRPARIAUX = 0
+   ATOMS(I)%nPrimOrbNRPARIAUX = 0
    ATOMS(I)%molecularIndex = 0
    ATOMS(I)%SubSystemIndex = 0
 enddo
@@ -252,6 +258,8 @@ atomicmolecule%nbastADMM     = 0
 atomicmolecule%nPrimbastADMM = 0
 atomicmolecule%nbastVAL     = 0
 atomicmolecule%nPrimbastVAL = 0
+atomicmolecule%nbastNRPARIAUX     = 0
+atomicmolecule%nPrimbastNRPARIAUX = 0
 
 call copy_atom(MOLECULE,Iatom,atomicmolecule,1,lupri)
 atomicmolecule%nelectrons=INT(atomicmolecule%ATOM(1)%Charge)
@@ -292,6 +300,8 @@ molecule%nbastADMM     = 0
 molecule%nPrimbastADMM = 0
 molecule%nbastVAL     = 0
 molecule%nPrimbastVAL = 0
+molecule%nbastNRPARIAUX     = 0
+molecule%nPrimbastNRPARIAUX = 0
 molecule%nelectrons=0
 molecule%charge=0
 molecule%pointmolecule = .false.
@@ -330,6 +340,8 @@ molecule%ATOM(1)%nContOrbADMM=0
 molecule%ATOM(1)%nPrimOrbADMM=0
 molecule%ATOM(1)%nContOrbVAL=0
 molecule%ATOM(1)%nPrimOrbVAL=0
+molecule%ATOM(1)%nContOrbNRPARIAUX=0
+molecule%ATOM(1)%nPrimOrbNRPARIAUX=0
 
 END SUBROUTINE build_empty_molecule
 
@@ -369,6 +381,8 @@ pointmolecule%nbastADMM     = 0
 pointmolecule%nPrimbastADMM = 0
 pointmolecule%nbastVAL     = 0
 pointmolecule%nPrimbastVAL = 0
+pointmolecule%nbastNRPARIAUX     = 0
+pointmolecule%nPrimbastNRPARIAUX = 0
 pointmolecule%nelectrons=0
 pointmolecule%charge=0
 pointmolecule%pointmolecule = .true.
@@ -413,6 +427,8 @@ DO I=1,N
    pointmolecule%ATOM(I)%nPrimOrbADMM=0
    pointmolecule%ATOM(I)%nContOrbVAL=0
    pointmolecule%ATOM(I)%nPrimOrbVAL=0
+   pointmolecule%ATOM(I)%nContOrbNRPARIAUX=0
+   pointmolecule%ATOM(I)%nPrimOrbNRPARIAUX=0
 enddo
 
 END SUBROUTINE build_pointmolecule
@@ -478,6 +494,8 @@ DO I=1,N
    molecule%ATOM(I)%nPrimOrbADMM=0
    molecule%ATOM(I)%nContOrbVAL=0
    molecule%ATOM(I)%nPrimOrbVAL=0
+   molecule%ATOM(I)%nContOrbNRPARIAUX=0
+   molecule%ATOM(I)%nPrimOrbNRPARIAUX=0
 enddo
 
 END SUBROUTINE build_molecule_from_coordlist
@@ -505,12 +523,14 @@ newMOLECULE%nbastCABS = 0
 newMOLECULE%nbastJK = 0
 newMOLECULE%nbastADMM = 0
 newMOLECULE%nbastVAL = 0
+newMOLECULE%nbastNRPARIAUX = 0
 newMOLECULE%nprimbastREG = 0
 newMOLECULE%nprimbastAUX = 0
 newMOLECULE%nprimbastCABS = 0
 newMOLECULE%nprimbastJK = 0
 newMOLECULE%nprimbastADMM = 0
 newMOLECULE%nprimbastVAL = 0
+newMOLECULE%nprimbastNRPARIAUX = 0
 
 call mem_alloc(newMOLECULE%ATOM,newMOLECULE%nAtoms)
 call nullifyAtoms(newmolecule%ATOM)
@@ -586,6 +606,8 @@ FRAGMENT%ATOM(J)%nContOrbADMM=MOLECULE%ATOM(I)%nContOrbADMM
 FRAGMENT%ATOM(J)%nPrimOrbADMM=MOLECULE%ATOM(I)%nPrimOrbADMM
 FRAGMENT%ATOM(J)%nContOrbVAL=MOLECULE%ATOM(I)%nContOrbVAL
 FRAGMENT%ATOM(J)%nPrimOrbVAL=MOLECULE%ATOM(I)%nPrimOrbVAL
+FRAGMENT%ATOM(J)%nContOrbNRPARIAUX=MOLECULE%ATOM(I)%nContOrbNRPARIAUX
+FRAGMENT%ATOM(J)%nPrimOrbNRPARIAUX=MOLECULE%ATOM(I)%nPrimOrbNRPARIAUX
 
 FRAGMENT%nbastREG     = FRAGMENT%nbastREG     + MOLECULE%ATOM(I)%nContOrbREG
 FRAGMENT%nPrimbastREG = FRAGMENT%nPrimbastREG + MOLECULE%ATOM(I)%nPrimOrbREG
@@ -599,6 +621,8 @@ FRAGMENT%nbastADMM     = FRAGMENT%nbastADMM     + MOLECULE%ATOM(I)%nContOrbADMM
 FRAGMENT%nPrimbastADMM = FRAGMENT%nPrimbastADMM + MOLECULE%ATOM(I)%nPrimOrbADMM
 FRAGMENT%nbastVAL     = FRAGMENT%nbastVAL     + MOLECULE%ATOM(I)%nContOrbVAL
 FRAGMENT%nPrimbastVAL = FRAGMENT%nPrimbastVAL + MOLECULE%ATOM(I)%nPrimOrbVAL
+FRAGMENT%nbastNRPARIAUX     = FRAGMENT%nbastNRPARIAUX     + MOLECULE%ATOM(I)%nContOrbNRPARIAUX
+FRAGMENT%nPrimbastNRPARIAUX = FRAGMENT%nPrimbastNRPARIAUX + MOLECULE%ATOM(I)%nPrimOrbNRPARIAUX
 
 END SUBROUTINE copy_atom
 

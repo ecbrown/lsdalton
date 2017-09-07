@@ -4,7 +4,7 @@ use lsparameters
 use ao_typetype, only: aoitem
 use ao_type, only: free_aoitem
 use basis_typetype, only: BASIS_PT,BASISINFO,BASISSETINFO,nBasisBasParam,RegBasParam,AUXBasParam, &
-      &                   CABBasParam,JKBasParam,VALBasParam,GCTBasParam,ADMBasParam
+      &                   CABBasParam,JKBasParam,VALBasParam,GCTBasParam,ADMBasParam,NRPARIBasParam
 
 use molecule_typetype, only: MOLECULE_PT,MOLECULEINFO
 use typeDefType, only: lssetting,lsintscheme
@@ -237,6 +237,8 @@ CASE (AOVAL)
    AObasis => Basis%BINFO(VALBasParam)  !VALENCE Basis
 CASE (AOadmm)
    AObasis => Basis%BINFO(ADMBasParam)  !ADMM Basis
+CASE (AOnrpariaux)
+   AObasis => Basis%BINFO(NRPARIBasParam)  !non-robust pari aux basis
 CASE (AOEmpty)
    emptyAO = .true.
    CALL BUILD_EMPTY_AO(AObatch,LUPRI)

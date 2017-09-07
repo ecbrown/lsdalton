@@ -237,7 +237,7 @@ End interface !Set_Var
 !
 Contains
         !
-	Subroutine Set_Var(PolyOrd,NPoints,WINDOW,FMADim,Const_TS,lupri)
+Subroutine Set_Var(PolyOrd,NPoints,WINDOW,FMADim,Const_TS,lupri)
         ! Sets the size of Fock_matrix_array
         !
         Implicit none

@@ -19,8 +19,7 @@ MODULE ls_Integral_Interface
   use ls_inputAO_mod
   use ao_typetype, only: aoitem
   use ao_type, only: free_aoitem
-  use basis_typetype, only: BASISINFO, BASIS_PT, BASISSETINFO, RegBasParam, &
-       & AUXBasParam,CABBasParam,JKBasParam,VALBasParam,GCTBasParam,ADMBasParam
+  use basis_typetype, only: BASISINFO, BASIS_PT, BASISSETINFO
   use molecule_typetype, only: MOLECULE_PT, MOLECULEINFO
   use lstensor_typetype, only: lstensor
   use lstensorMem,only: set_lstmemrealkbufferpointer
@@ -89,7 +88,7 @@ MODULE ls_Integral_Interface
 
 CONTAINS
 
-!> \brief Does Sherical Transformation 
+!> \brief Does Spherical Transformation
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param SubBlockInt the integrals to be transformed
@@ -100,7 +99,7 @@ CONTAINS
 !> \param ngeoderivcomp level of derivative 
 !> \param iprint level of output printing  
 !> \param lupri Default print unit
-SUBROUTINE ShericalMomentTransformation(SubBlockInt,nbast1,nbast2,ndMAT1,ndmat2,ngeoderivcomp,&
+SUBROUTINE SphericalMomentTransformation(SubBlockInt,nbast1,nbast2,ndMAT1,ndmat2,ngeoderivcomp,&
      &                                  iprint,lupri)
 implicit none
 Type(LSSETTING)     :: SETTING
@@ -115,7 +114,7 @@ CALL SPHERICAL_TRANSFORMATION(SubBlockInt,Integrals2,nbast1,nbast2,ndMAT1,ndmat2
      &                        iprint,lupri)
 call mem_dealloc(SubBlockInt)
 SubBlockInt => Integrals2
-END SUBROUTINE ShericalMomentTransformation
+END SUBROUTINE SphericalMomentTransformation
 
 !> \brief Adds a sub block to a full tensor
 !> \author S. Reine
@@ -284,6 +283,7 @@ END SUBROUTINE addSubGradient2
 !>     DF-JK        AOdfJK          Density-fitting basis set for Fock matrix for F12
 !>     ADMM         AOadmm          Auxiliary Density matrix method basis set
 !>     VALENCE      AOVAL           Regular Level 2  or Valence basis 
+!>                  AOnrpariaux     aux basis for non-robust pari
 !>     Empty        AOEmpty         Empty, used for two and three-center integrals
 !>
 !> AO1 and AO2 belong to electron 1, and AO3 and AO4 to electron 2
@@ -347,6 +347,7 @@ ENDIF
 CALL LS_GETTIM(t1,t2)
 t = 0E0_realk
 #endif
+
 CALL LSTIMER('START',TS,TE,6)
 !IF(Oper .EQ. 'Nucpot' .AND. SETTING%SCHEME%FMM)THEN
 !   CALL LSTIMER('START',TS,TE,LUPRI)
@@ -1748,6 +1749,7 @@ END SUBROUTINE ls_get_coulomb_and_exchange_mat
 !>     DF-JK'       AOdfJK          Density-fitting basis set for Fock matrix for F12
 !>     ADMM         AOadmm          Auxiliary Density matrix method basis set
 !>     VALENCE      AOVAL           Regular Level 2  or Valence basis 
+!>                  AOnrpariaux     aux basis for non-robust pari
 !>     Empty        AOEmpty         Empty, used for two and three-center integrals
 SUBROUTINE ls_jengine(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 implicit none
@@ -1999,6 +2001,7 @@ END SUBROUTINE ls_jengine
 !>     DF-JK'       AOdfJK          Density-fitting basis set for Fock matrix for F12
 !>     ADMM         AOadmm          Auxiliary Density matrix method basis set
 !>     VALENCE      AOVAL           Regular Level 2  or Valence basis 
+!>                  AOnrpariaux     aux basis for non-robust pari
 !>     Empty        AOEmpty         Empty, used for two and three-center integrals
 SUBROUTINE ls_jengine_memdist(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR)
 implicit none

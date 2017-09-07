@@ -264,7 +264,6 @@ logical,intent(out) :: FoundInMem
 TYPE(IOITEM),intent(in)  :: IO
 !TYPE(SCREENITEM),intent(in)  :: SCREEN
 !
-integer :: I
 FoundInMem=.FALSE.
 IF(associated(SCREENFROMLSSCREEN%start))THEN
    call FindFilename(SCREENFROMLSSCREEN%start,Filename,FoundInMem)
@@ -293,7 +292,6 @@ Character(80),intent(in)       :: Filename
 logical,intent(out) :: FoundInMem
 !TYPE(SCREENITEM),intent(in)  :: SCREEN
 !
-integer :: I
 call associateGAB(GAB,SCREENFROMLSSCREEN%start,Filename,FoundInMem)
 IF(.NOT.FoundInMem)THEN
    CALL LSQUIT('Error in SCREEN_ASSOCIATE did not find Gab in screenitem',-1)

@@ -60,11 +60,11 @@ MODULE dal_interface
 #endif
 
 INTERFACE di_GET_GbDs
-	MODULE PROCEDURE di_GET_GbDsSingle, di_GET_GbDsArray
+MODULE PROCEDURE di_GET_GbDsSingle, di_GET_GbDsArray
 END INTERFACE
 
 INTERFACE di_GET_GbDs_and_XC_linrsp
-	MODULE PROCEDURE di_GET_GbDs_and_XC_linrsp_Single, di_GET_GbDs_and_XC_linrsp_Array
+MODULE PROCEDURE di_GET_GbDs_and_XC_linrsp_Single, di_GET_GbDs_and_XC_linrsp_Array
 END INTERFACE
 
 INTERFACE di_get_sigma_xc_cont_lsdalton
@@ -1969,6 +1969,8 @@ CONTAINS
          do idmat=1,ndmat
             Etotal(idmat) = fockenergy_f(F(idmat),D(idmat),H1,ls%input%dalton%unres,ls%input%potnuc,lupri)
          enddo
+
+
       ENDIF
       IF(ls%setting%do_dft) THEN
          nbast = D(1)%nrow

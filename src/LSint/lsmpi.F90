@@ -1292,6 +1292,8 @@ ENDIF
 !        bas(iAO)%p => setting%basis(iAO)%p%BINFO(JKBasParam)
       ELSE IF (AO(iAO).EQ.AOadmm) THEN
 !        bas(iAO)%p => setting%basis(iAO)%p%BINFO(ADMBasParam)
+      ELSE IF (AO(iAO).EQ.AOnrpariaux) THEN
+!       \relax
       ELSE IF (AO(iAO).EQ.AOpCharge) THEN
         nAtoms(iAO) = mol(iAO)%p%nAtoms
         noPart(iAO) = .TRUE.
@@ -1747,6 +1749,8 @@ DO iAO=1,4
 !    bas(iAO)%p => setting%basis(iAO)%p%BINFO(JKBasParam)
   ELSE IF (AO(iAO).EQ.AOadmm) THEN
 !    bas(iAO)%p => setting%basis(iAO)%p%BINFO(ADMBasParam)
+  ELSE IF (AO(iAO).EQ.AOnrpariaux) THEN
+!    \relax
   ELSE IF (AO(iAO).EQ.AOpCharge) THEN
     nAtoms(iAO) = mol(iAO)%p%nAtoms
     noPart(iAO) = .TRUE.
@@ -2118,7 +2122,7 @@ ENDIF
 END SUBROUTINE SetTaskFragments
 
 !> \brief Returns the number of basis funcitons for the two fragments of a task
-!> \author S. Rein
+!> \author S. Reine
 !> \date 2011-10-18
 !> \param orbInfo The orbital information for each molecule
 !> \param task The task - defining the framentation
@@ -2161,9 +2165,9 @@ ELSE
       ELSE
         iatomfull = task%row_atoms(iatom)
       ENDIF
-      IF ((AOA.EQ.AOdfAux).OR.(AOA.EQ.AOdfCABO).OR.(AOA.EQ.AOdfJK).OR.(AOA.EQ.AOadmm)) THEN
+      IF ((AOA.EQ.AOdfAux).OR.(AOA.EQ.AOdfCABO).OR.(AOA.EQ.AOdfJK).OR.(AOA.EQ.AOadmm).OR.(AOA.EQ.aonrpariaux)) THEN
         nbastA = nbastA + orbInfo(iA)%numAtomicOrbitalsAux(iatomfull)
-     ELSEIF (AOA.EQ.AOdfCABS) THEN
+      ELSEIF (AOA.EQ.AOdfCABS) THEN
         IF(iatomfull.GT.size(orbInfo(iA)%numAtomicOrbitalsReg))THEN
            nbastA = nbastA + &
  &orbInfo(iA)%numAtomicOrbitalsAux(iatomfull-size(orbInfo(iA)%numAtomicOrbitalsReg))
@@ -2198,7 +2202,7 @@ ELSE
       ENDIF
       IF ((AOB.EQ.AORegular).OR.(AOB.EQ.AOVAL)) THEN
         nBastB = nBastB + orbInfo(iB)%numAtomicOrbitalsReg(iatomfull)
-      ELSE IF ((AOB.EQ.AOdfAux).OR.(AOB.EQ.AOdfCABO).OR.(AOB.EQ.AOdfJK).OR.(AOB.EQ.AOadmm)) THEN
+      ELSE IF ((AOB.EQ.AOdfAux).OR.(AOB.EQ.AOdfCABO).OR.(AOB.EQ.AOdfJK).OR.(AOB.EQ.AOadmm).OR.(AOA.EQ.aonrpariaux)) THEN
         nBastB = nBastB + orbInfo(iB)%numAtomicOrbitalsAux(iatomfull)
      ELSEIF (AOB.EQ.AOdfCABS) THEN
         IF(iatomfull.GT.size(orbInfo(iB)%numAtomicOrbitalsReg))THEN

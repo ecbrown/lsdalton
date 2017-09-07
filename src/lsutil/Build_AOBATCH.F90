@@ -34,7 +34,7 @@ public :: AOORGANIZER,ORGANIZE, BUILD_AO, init_AOmodel, set_redtype, BUILD_EMPTY
      & DetermineBatchIndexAndSize, build_minimalbatchesOfAOs, build_minimalbatchesOfAOs2, &
      & MPIdistributeAOs, determine_MaxOrbitals, determine_maxBatchOrbitalsize, &
      & SET_AO_EXTENT, SHARES_EXPONENTS, ADD_BATCH, ADD_SEGMENT_AND_CC, &
-     & ADD_SINGLESEGMENT_AND_CC, DIRECT_POINTERS, DETERMINE_nbathces, EXPAND_BATCH, ADD_CC, &
+     & ADD_SINGLESEGMENT_AND_CC, DIRECT_POINTERS, DETERMINE_nbatches, EXPAND_BATCH, ADD_CC, &
      & DIRECT_CC_POINTERS, COPY_FROM_MODEL_AO, BUILD_BASINF, FREE_BASINF, ADD_TO_CC, &
      & SHELL_NUMBER, ORBITAL_DEGENERACY, ATOMIC_ORBITALS, getAObatchExtent, getExtent
 
@@ -46,8 +46,8 @@ CONTAINS
 !> The most general routine which builds the AOitem from the BASISSET
 !> in the BASISINFO and from the molecule 
 !>
-SUBROUTINE BUILD_AO(LUPRI,SCHEME,IPRINT,MOLECULE,BASISINFO,AO&
-     &,UNCONTRACTED,INTNRM,EXTEND,NORMA)
+SUBROUTINE BUILD_AO(LUPRI,SCHEME,IPRINT,MOLECULE,BASISINFO,AO,&
+     UNCONTRACTED,INTNRM,EXTEND,norma)
 implicit none
 !> the logical unit number for the output file
 INTEGER,intent(in)        :: LUPRI
@@ -63,7 +63,7 @@ TYPE(AOITEM),intent(inout):: AO
 INTEGER,intent(in)        :: IPRINT
 !> if the AOitem should be uncontracted
 LOGICAL,intent(in)        :: UNCONTRACTED
-!> if INTERMIDIATE NORMALIZATION shoule be used, USED FOR SCREENING
+!> if INTERMEDIATE NORMALIZATION should be used, USED FOR SCREENING
 LOGICAL,intent(in)        :: INTNRM 
 !> extend (add to) the input AO 
 LOGICAL,intent(in)        :: EXTEND
@@ -84,6 +84,7 @@ INTEGER                   :: tmpprimorbitalindex,primorbitalindex,icharge
 INTEGER                   :: nbat,SUM1,nMODELEXP,itype,offsetAT,II
 INTEGER,pointer           :: MODELEXP(:)
 LOGICAL                   :: NOFAMILY,OLDATOM,NOSEGMENT,NORM
+
 IF(BASISINFO%natomtypes.EQ. 0)THEN
    print*,'Error BUILD_AO called with empty basis'
    print*,'BASISINFO%label        ',BASISINFO%label
@@ -310,11 +311,11 @@ DO I=1,MOLECULE%natoms
          IF(BASISINFO%ATOMTYPE(type)%SHELL(B)%nsegments .EQ. 0)THEN
             !NON OF THESE ORBITALS - DO NOT ADD BATCH            
          ELSE
-            IF(NOSEGMENT)THEN
+           IF(NOSEGMENT)THEN
              IF(IPRINT .GT. 2) WRITE(LUPRI,'(2X,A)')'This is a new segment so we &
                   &increase the number of batches'
              J=1
-             CALL ADD_BATCH(SCHEME,MOLECULE,BASISINFO,AOmodel(L),AOorganize,I,&
+             CALL ADD_BATCH(MOLECULE,BASISINFO,AOmodel(L),AOorganize,I,&
                   &type,B,J,lupri,iprint,nPrimitives,nContracted,&
                   &nbatches,UNCONTRACTED,itype)
              nPrimitives = BASISINFO%ATOMTYPE(type)%SHELL(B)%nprim
@@ -324,7 +325,7 @@ DO I=1,MOLECULE%natoms
                   &INTNRM,MODELEXP,nMODELEXP,NORM)
              CALL DIRECT_POINTERS(AO,AOmodel(L),AOorganize,nContracted,nPrimitives,nbatches,B,&
                   &lupri,iprint,TMPorbitalIndex,TMPprimorbitalIndex,UNCONTRACTED,INTNRM)
-            ELSE
+           ELSE
              DO J=1,BASISINFO%ATOMTYPE(type)%SHELL(B)%nsegments
                IF(IPRINT .GT. 2)  WRITE(LUPRI,'(2X,A,I3,A,I3)')&
                     &'Segment:',J,' of ',&
@@ -353,7 +354,7 @@ DO I=1,MOLECULE%natoms
                   IF(IPRINT .GT. 2) WRITE(LUPRI,'(2X,A)')'This is a new segment so we &
                        &increase the number of batches'
                   
-                  CALL ADD_BATCH(SCHEME,MOLECULE,BASISINFO,AOmodel(L),AOorganize,I,&
+                  CALL ADD_BATCH(MOLECULE,BASISINFO,AOmodel(L),AOorganize,I,&
                        &type,B,J,lupri,iprint,nPrimitives,nContracted,&
                        &nbatches,UNCONTRACTED,itype)
                   CALL ADD_SEGMENT_AND_CC(AO,AOmodel(L),AOorganize,BASISINFO,nbatches,nPrimitives,&
@@ -373,7 +374,7 @@ DO I=1,MOLECULE%natoms
                   !***********************************************************************
                   IF(IPRINT .GT. 2) WRITE(LUPRI,'(2X,A,I3)')&
                        &'SHARES EXPONENTS WITH ',UNIQUE2
-                  CALL DETERMINE_nbathces(AOorganize,I,UNIQUE2,nbat)
+                  CALL DETERMINE_nbatches(AOorganize,I,UNIQUE2,nbat)
                   CALL EXPAND_BATCH(AOmodel(L),AOorganize,basisinfo,type,B,J,nbat,&
                        &A,lupri,UNCONTRACTED)
                   CALL ADD_CC(AO,AOorganize,nbat,nPrimitives,nContracted,lupri,iprint,&
@@ -1117,15 +1118,17 @@ TYPE(MOLECULEINFO),intent(in):: MOLECULE
 TYPE(BASISSETINFO),intent(in) :: BASISINFO
 !> if the AOitem should be uncontracted
 LOGICAL,intent(in)       :: UNCONTRACTED
-!> if INTERMIDIATE NORMALIZATION shoule be used, USED FOR SCREENING
+!> if INTERMEDIATE NORMALIZATION should be used, USED FOR SCREENING
 LOGICAL,intent(in)       :: INTNRM 
 !
 TYPE(AOITEM)              :: AOfull
 CALL BUILD_AO(LUPRI,SCHEME,IPRINT,MOLECULE,BASISINFO,AOfull&
-     &,UNCONTRACTED,INTNRM,.FALSE.)
+     &,UNCONTRACTED,INTNRM,.FALSE.,scheme%dospherical)
 nAObatches = AOfull%nbatches
 call free_aoitem(lupri,AOfull)
 end SUBROUTINE determinenAObatches
+
+
 !> \brief builds an AOitem with a single shellbatch (an S, or PxPyPz, etc.), or several
 !> \author T. Kjaergaard
 !> \date 2008
@@ -1152,7 +1155,7 @@ TYPE(BASISSETINFO),intent(in) :: BASISINFO
 TYPE(AOITEM),intent(inout) :: AO_output
 !> if the AOitem should be uncontracted
 LOGICAL,intent(in)       :: UNCONTRACTED
-!> if INTERMIDIATE NORMALIZATION shoule be used, USED FOR SCREENING
+!> if INTERMEDIATE NORMALIZATION should be used, USED FOR SCREENING
 LOGICAL,intent(in)       :: INTNRM 
 !> the requested batch index to build the AOitem from
 INTEGER,intent(in)       :: RequestedBatchIndex
@@ -1170,8 +1173,9 @@ integer,pointer :: uniquetypes(:)
 real(realk)               :: SUM
 REAL(REALK),PARAMETER     :: NULL=0.0E0_realk
 extend2 = .FALSE.
+write(*,*)'hello from build_shellbatch'
 CALL BUILD_AO(LUPRI,SCHEME,IPRINT,MOLECULE,BASISINFO,AOfull&
-     &,UNCONTRACTED,INTNRM,extend2)
+     &,UNCONTRACTED,INTNRM,extend2,scheme%dospherical)
 
 IF(AOfull%nbatches.LT.RequestedBatchIndex+SizeRequestedBatch-1)THEN
    CALL LSQUIT('Error in BUILD_SHELLBATCH_AO',-1)
@@ -1331,14 +1335,14 @@ ELSE
    call lsquit('Unknown specification in build_batchesOfAOs',-1)
 ENDIF
 call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-     & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+     & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
 call build_batchesOfAOs1(lupri,maxallowedorbitals,nbast,&
      &MaxOrbitals,batchsize,batchdim,batchindex,nbatches,orbTobatch,AO,0)
 IF(extend)THEN
    extend2 = AO%nbatches
    call free_aoitem(lupri,AO)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_batchesOfAOs1(lupri,maxallowedorbitals,nbast,&
         &MaxOrbitals,batchsize,batchdim,batchindex,nbatches,orbTobatch,AO,extend2)
 ENDIF
@@ -1517,12 +1521,12 @@ Family = setting%SCHEME%NOFAMILY
 setting%SCHEME%NOFAMILY = .TRUE.
 IF(extend)THEN
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ELSE
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ENDIF
 setting%SCHEME%NOFAMILY = Family
 
@@ -1595,12 +1599,12 @@ Family = setting%SCHEME%NOFAMILY
 setting%SCHEME%NOFAMILY = .TRUE.
 IF(extend)THEN
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ELSE
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ENDIF
 setting%SCHEME%NOFAMILY = Family
 
@@ -1699,12 +1703,12 @@ Family = setting%SCHEME%NOFAMILY
 setting%SCHEME%NOFAMILY = .TRUE.
 IF(extend)THEN
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ELSE
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ENDIF
 setting%SCHEME%NOFAMILY = Family
 
@@ -1784,12 +1788,12 @@ Family = setting%SCHEME%NOFAMILY
 setting%SCHEME%NOFAMILY = .TRUE.
 IF(extend)THEN
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ELSE
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ENDIF
 setting%SCHEME%NOFAMILY = Family
 
@@ -1849,12 +1853,12 @@ ENDIF
 lupri = 6
 IF(extend)THEN
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ELSE
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ENDIF
 
 call mem_alloc(load,numnodes)
@@ -1919,12 +1923,12 @@ ENDIF
 MaxOrbitals=0
 IF(extend)THEN
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ELSE
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ENDIF
 
 norbitals = 0
@@ -1979,12 +1983,12 @@ ENDIF
 
 IF(extend)THEN
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,.FALSE.,setting%scheme%dospherical)
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis2,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ELSE
    call build_AO(lupri,setting%scheme,setting%scheme%AOprint,&
-        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend)
+        & setting%molecule(1)%p,AObasis1,AO,uncont,intnrm,extend,setting%scheme%dospherical)
 ENDIF
 
 maxBatchOrbitalsize = 0
@@ -2201,14 +2205,12 @@ END SUBROUTINE SHARES_EXPONENTS
 !> \brief add batch to aoitem
 !> \author T. Kjaergaard
 !> \date 2008
-SUBROUTINE ADD_BATCH(SCHEME,MOLECULE,BASISINFO,AO,AOorganize,iATOM,type,B,J,&
+SUBROUTINE ADD_BATCH(MOLECULE,BASISINFO,AO,AOorganize,iATOM,type,B,J,&
      &lupri,iprint,nPrim,nCont,nbatches,UNCONTRACTED,itype)
 use molecule_type
 implicit none
 !> type index
 INTEGER                   :: itype
-!> contains all info about the integralscheme requested (thresholds,use cartesian,..)
-TYPE(LSINTSCHEME)         :: SCHEME
 !> contains all info about the molecule (atoms, charge,...)
 TYPE(MOLECULEINFO)        :: MOLECULE
 !> contains all info about the basisset (exponents,number of primitives,...)
@@ -2257,7 +2259,7 @@ IF(UNCONTRACTED)THEN
       AO%BATCH(nbatches)%type_Nucleus  = .FALSE.
       AO%BATCH(nbatches)%type_elField = .FALSE.
       AO%BATCH(nbatches)%type_pCharge = .FALSE.
-      AO%BATCH(nbatches)%spherical= SCHEME%DoSpherical
+      AO%BATCH(nbatches)%spherical= basisinfo%spherical
       AO%BATCH(nbatches)%Angmom(1)= B - 1
       AO%BATCH(nbatches)%maxAngmom= B - 1
       AO%BATCH(nbatches)%CENTER(1)=MOLECULE%ATOM(iATOM)%CENTER(1)
@@ -2283,7 +2285,7 @@ ELSE !DEFAULT
    AO%BATCH(nbatches)%type_Nucleus  = .FALSE.
    AO%BATCH(nbatches)%type_elField = .FALSE.
    AO%BATCH(nbatches)%type_pCharge  = .FALSE.
-   AO%BATCH(nbatches)%spherical= SCHEME%DoSpherical
+   AO%BATCH(nbatches)%spherical= basisinfo%spherical
    AO%BATCH(nbatches)%Angmom(1)= B - 1
    AO%BATCH(nbatches)%maxAngmom= B - 1
    AO%BATCH(nbatches)%CENTER(1)=MOLECULE%ATOM(iATOM)%CENTER(1)
@@ -2336,7 +2338,7 @@ INTEGER                   :: UNIQUEMATRIXES
 INTEGER                   :: UNIQUEEXPONENTS
 !> if the AOitem should be uncontracted
 LOGICAL                   :: UNCONTRACTED
-!> if INTERMIDIATE NORMALIZATION shoule be used, USED FOR SCREENING
+!> if INTERMEDIATE NORMALIZATION should be used, USED FOR SCREENING
 LOGICAL                   :: INTNRM 
 !> the number of differents segments of exponents saved in MODELEXP
 INTEGER :: nMODELEXP
@@ -2346,6 +2348,7 @@ LOGICAL,intent(in)       :: NORM
 INTEGER :: MODELEXP(nMODELEXP)
 INTEGER                   :: nbat,I,icont,iprim
 REAL(REALK)               :: PI,EXPO,PIPPI,maxcont,element
+
 PI=3.14159265358979323846E0_realk
 
 IF(UNCONTRACTED)THEN
@@ -2458,7 +2461,7 @@ ELSE !DEFAULT
    ENDIF
 ENDIF
 
-END SUBROuTINE ADD_SEGMENT_AND_CC
+END SUBROUTINE ADD_SEGMENT_AND_CC
 
 !> \brief Does different initializations before get_density is called.
 !> \author T. Kjaergaard
@@ -2501,7 +2504,7 @@ INTEGER                   :: UNIQUEMATRIXES
 INTEGER                   :: UNIQUEEXPONENTS
 !> if the AOitem should be uncontracted
 LOGICAL                   :: UNCONTRACTED
-!> if INTERMIDIATE NORMALIZATION shoule be used, USED FOR SCREENING
+!> if INTERMEDIATE NORMALIZATION should be used, USED FOR SCREENING
 LOGICAL                   :: INTNRM 
 !> the number of differents segments of exponents saved in MODELEXP
 INTEGER :: nMODELEXP
@@ -2624,7 +2627,7 @@ ELSE !DEFAULT
    ENDIF
 ENDIF
 
-END SUBROuTINE ADD_SINGLESEGMENT_AND_CC
+END SUBROUTINE ADD_SINGLESEGMENT_AND_CC
 
 !> \brief Direct pointers to point to the unique exponents and contraction coefficients. 
 !> \author T. Kjaergaard
@@ -2669,10 +2672,10 @@ IF(UNCONTRACTED)THEN
          WRITE(LUPRI,*)'You have at least one atom with many different orbitals&
               & - more than just the normal s, p, d, f, g, h, i, j, k and l&
               & orbitals so you need to increase the maxAOangmom parameter&
-              & in TYPE-DEF.f90 file and recompile. It should be even to or&
+              & in AOType.f90 file and recompile. It should be even to or&
               & greater than the number of different orbitals you need.&
               & Thomas Kjaergaard'
-         CALL LSQUIT('Increase maxAOangmom in TYPE-DEF.f90',lupri)
+         CALL LSQUIT('Increase maxAOangmom in AOType.f90',lupri)
       ENDIF
       AOmodel%BATCH(nbatches)%nContracted(A) = 1
       AOmodel%BATCH(nbatches)%maxContracted  = 1
@@ -2721,10 +2724,10 @@ ELSE
       WRITE(LUPRI,*)'You have at least one atom with many different orbitals&
            & - more than just the normal s, p, d, f, g, h, i, j, k and l&
            & orbitals so you need to increase the maxAOangmom parameter&
-           & in TYPE-DEF.f90 file and recompile. It should be even to or&
+           & in AOType.f90 file and recompile. It should be even to or&
            & greater than the number of different orbitals you need.&
            & Thomas Kjaergaard'
-      CALL LSQUIT('Increase maxAOangmom in TYPE-DEF.f90',lupri)
+      CALL LSQUIT('Increase maxAOangmom in AOType.f90',lupri)
    ENDIF
    IF(INTNRM)THEN
       AOmodel%BATCH(nbatches)%nContracted(A) = nPrim
@@ -2777,7 +2780,7 @@ END SUBROUTINE DIRECT_POINTERS
 !> \brief Determine the number of batches for the atom index atom 
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE DETERMINE_nbathces(AOorganize,atom,UNIQUE,nbatches)
+SUBROUTINE DETERMINE_nbatches(AOorganize,atom,UNIQUE,nbatches)
 implicit none
 TYPE(AOorganizer) :: AOorganize
 INTEGER           :: atom,nbatches,I,UNIQUE
@@ -2791,7 +2794,7 @@ DO I=AOorganize%nbatches,1,-1
    ENDIF
 ENDDO
 
-END SUBROUTINE DETERMINE_nbathces
+END SUBROUTINE DETERMINE_nbatches
 
 !> \brief adding extra angular moments to the already existing BATCH(family basisset)
 !> \author T. Kjaergaard
@@ -2815,10 +2818,10 @@ IF(UNCONTRACTED)THEN
         WRITE(LUPRI,*)'You have at least one atom with many different orbitals&
              & - more than just the normal s, p, d, f, g, h, i, j, k and l&
              & orbitals so you need to increase the maxAOangmom parameter&
-             & in TYPE-DEF.f90 file and recompile. It should be even to or&
+             & in AOType.f90 file and recompile. It should be even to or&
              & greater than the number of different orbitals you need.&
              & Thomas Kjaergaard'
-        CALL LSQUIT('Increase maxAOangmom in TYPE-DEF.f90',lupri)
+        CALL LSQUIT('Increase maxAOangmom in AOType.f90',lupri)
       ENDIF
       AO%BATCH(nbat+I)%nAngmom = A
       AO%BATCH(nbat+I)%Angmom(A)   = B - 1
@@ -2832,10 +2835,10 @@ ELSE
       WRITE(LUPRI,*)'You have at least one atom with many different orbitals&
            & - more than just the normal s, p, d, f, g, h, i, j, k and l&
            & orbitals so you need to increase the maxAOangmom parameter&
-           & in TYPE-DEF.f90 file and recompile. It should be even to or&
+           & in AOType.f90 file and recompile. It should be even to or&
            & greater than the number of different orbitals you need.&
            & Thomas Kjaergaard'
-      CALL LSQUIT('Increase maxAOangmom in TYPE-DEF.f90',lupri)
+      CALL LSQUIT('Increase maxAOangmom in AOType.f90',lupri)
    ENDIF
    AO%BATCH(nbat)%nAngmom = A
    AO%BATCH(nbat)%Angmom(A)   = B - 1
@@ -3126,6 +3129,8 @@ ELSEIF(AORdefault.EQ.AOdfCABS)THEN
    BASIS => SETTING%BASIS(1)%p%BINFO(CABBasParam)
 ELSEIF(AORdefault.EQ.AOadmm)THEN
    BASIS => SETTING%BASIS(1)%p%BINFO(ADMBasParam)
+ELSEIF(AORdefault.EQ.AOnrpariaux)THEN
+   BASIS => SETTING%BASIS(1)%p%BINFO(NRPARIBasParam)
 ELSE
    CALL LSQUIT('ERROR in BASINF unknown AO',-1)
 ENDIF

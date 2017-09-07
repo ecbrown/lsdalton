@@ -476,9 +476,9 @@ ENDDO
 !PGI compiler gives some stange values for P%reducedExponents(i12)*d2 = 728 
             IF (P%reducedExponents(i12)*d2 .GT. 500.0E0_realk) THEN
                P%preExpFac(i12)        = 0.0E0_realk
-            ELSE	    
+            ELSE
                P%preExpFac(i12)        = exp(-P%reducedExponents(i12)*d2)
-            ENDIF	    
+            ENDIF
          ELSEIF(Input%operator .EQ. NucpotOperator)THEN
             P%preExpFac(i12)        = exp(-e1*d2)
          ELSE

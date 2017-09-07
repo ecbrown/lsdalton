@@ -846,10 +846,10 @@ DO I=1,L !number of unique charges in basisset
        WRITE(LUPRI,*)'You have at least one atom with many different orbitals&
             & - more than just the normal s, p, d, f, g, h, i, j, k and l&
             & orbitals so you need to increase the maxAOangmom parameter&
-            & in TYPE-DEF.f90 file and recompile. It should be even to or&
+            & in AOType.f90 file and recompile. It should be even to or&
             & greater than the number of different orbitals you need.&
             & Thomas Kjaergaard'
-       CALL LSQUIT('Increase maxAOangmom in TYPE-DEF.f90',lupri)
+       CALL LSQUIT('Increase maxAOangmom in AOType.f90',lupri)
   ENDIF
 
   IF(nprim .NE. 0)THEN

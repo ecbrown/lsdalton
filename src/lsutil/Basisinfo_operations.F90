@@ -23,7 +23,9 @@ MODULE basis_type
       & init_basissetinfo_elms, &
       & alloc_and_take_subbasissetinfo, &
       & copy_basissetinfo, &
+      & copy_atomtypeitem, &
       & free_basissetinfo, &
+      & free_atomtypeitem, &
       & lsmpi_alloc_basissetinfo, &
       & print_basissetinfo, &
       & freeBrakebasinfo,initBrakebasinfo,&
@@ -197,6 +199,7 @@ DO J=1,BASIS%BINFO(RegBasParam)%nAtomtypes
  ENDDO
 ENDDO
 end subroutine transform_basis_to_GCAO
+
 !> \brief write the basisinfo structure to disk
 !> \author T. Kjaergaard
 !> \date  2010-02-24
@@ -346,7 +349,7 @@ INTEGER,intent(in)            :: natomtype,nAngmom,segments
 BasisInfo%AtomType(natomtype)%nAngmom=nAngmom
 BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%nsegments=segments
 IF(segments .GT. maxBASISsegment) THEN
-   print*,'You have alot of segments you probably use a very&
+   print*,'You have a lot of segments you probably use a very&
         & large basisset which is not generally contracted. This&
         & is okay, but you need to increase the parameter&
         & maxBASISsegment in the lsutil/BasisinfoType.f90 file and recompile.&
@@ -367,35 +370,26 @@ END SUBROUTINE init_basissetinfo_ContractionM
 !> \param nsegments is number of segments in the shell for this angular moment
 !> \param nrow is the number of exponents and the number of rows for the contraction matrix
 !> \param ncol is the number of collums for the contraction matrix
-SUBROUTINE init_basissetinfo_elms(BasisInfo,natomtype,nAngmom,&
-                                                       &segments,nrow,ncol)
+SUBROUTINE init_basissetinfo_elms(BasisInfo,natomtype,nAngmom,segments,nrow,ncol)
 implicit none
 TYPE(BASISSETINFO),intent(inout) :: BasisInfo
 INTEGER,intent(in)            :: natomtype,nAngmom,segments,nrow,ncol
 !
 INTEGER            :: nsize,i
 nsize=nrow*ncol
-BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                                     &segment(segments)%nrow=nrow
-BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                                      &segment(segments)%ncol=ncol
-CALL MEM_ALLOC(BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                                    &segment(segments)%elms,nsize)
-CALL MEM_ALLOC(BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                                    &segment(segments)%UCCelms,nsize)
+BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%nrow=nrow
+BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%ncol=ncol
+CALL MEM_ALLOC(BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%elms,nsize)
+CALL MEM_ALLOC(BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%UCCelms,nsize)
 do i = 1,nsize
-  BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                   &segment(segments)%elms(i) = 0.0E0_realk
+  BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%elms(i) = 0.0E0_realk
 enddo
 do i = 1,nsize
-  BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                   &segment(segments)%UCCelms(i) = 0.0E0_realk
+  BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%UCCelms(i) = 0.0E0_realk
 enddo
-CALL MEM_ALLOC(BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                       &segment(segments)%Exponents,nrow)
+CALL MEM_ALLOC(BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%Exponents,nrow)
 do i = 1,nrow
-   BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%&
-                   &segment(segments)%Exponents(i) = 0.0E0_realk
+   BasisInfo%AtomType(natomtype)%SHELL(nAngmom)%segment(segments)%Exponents(i) = 0.0E0_realk
 enddo
 
 END SUBROUTINE init_basissetinfo_elms
@@ -473,7 +467,7 @@ SUBROUTINE copy_basissetinfo(OLDBAS,NEWBAS)
   TYPE(BASISSETINFO),intent(in)    :: OLDBAS
   TYPE(BASISSETINFO),intent(inout) :: NEWBAS
 !
-  INTEGER            :: I,J,K,nrow,ncol
+  INTEGER            :: I
 
   call nullifyBasisset(NEWBAS)
   NEWBAS%natomtypes = OLDBAS%natomtypes
@@ -491,44 +485,7 @@ SUBROUTINE copy_basissetinfo(OLDBAS,NEWBAS)
   IF(NEWBAS%natomtypes.GT. 0)THEN
      CALL MEM_ALLOC(NEWBAS%ATOMTYPE,NEWBAS%natomtypes)
      DO I = 1,NEWBAS%natomtypes
-        NEWBAS%ATOMTYPE(I)%nAngmom = OLDBAS%ATOMTYPE(I)%nAngmom 
-        NEWBAS%ATOMTYPE(I)%family = OLDBAS%ATOMTYPE(I)%family 
-        NEWBAS%ATOMTYPE(I)%ToTnorb = OLDBAS%ATOMTYPE(I)%ToTnorb
-        NEWBAS%ATOMTYPE(I)%ToTnprim = OLDBAS%ATOMTYPE(I)%ToTnprim
-        NEWBAS%ATOMTYPE(I)%Charge = OLDBAS%ATOMTYPE(I)%Charge
-        NEWBAS%ATOMTYPE(I)%NAME  = OLDBAS%ATOMTYPE(I)%NAME 
-        DO J=1,NEWBAS%ATOMTYPE(I)%nAngmom
-           NEWBAS%ATOMTYPE(I)%SHELL(J)%nprim  = OLDBAS%ATOMTYPE(I)%SHELL(J)%nprim
-           NEWBAS%ATOMTYPE(I)%SHELL(J)%norb  = OLDBAS%ATOMTYPE(I)%SHELL(J)%norb
-           NEWBAS%ATOMTYPE(I)%SHELL(J)%nsegments  = OLDBAS%ATOMTYPE(I)%SHELL(J)%nsegments
-           DO K=1,NEWBAS%ATOMTYPE(I)%SHELL(J)%nsegments
-              nrow = OLDBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%nrow
-              ncol = OLDBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%ncol
-              NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%nrow  = nrow
-              NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%ncol  = ncol
-              CALL MEM_ALLOC(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%elms,nrow*ncol)
-              CALL MEM_ALLOC(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%UCCelms,nrow*ncol)
-              CALL MEM_ALLOC(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%Exponents,nrow)
-              NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%elms(1:nrow*ncol) = &
-                   &OLDBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%elms(1:nrow*ncol)
-              NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%UCCelms(1:nrow*ncol) = &
-                   &OLDBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%UCCelms(1:nrow*ncol)
-              NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%Exponents(1:nrow) = &
-                   &OLDBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%Exponents(1:nrow)
-           ENDDO
-        ENDDO
-        DO J=NEWBAS%ATOMTYPE(I)%nAngmom+1,maxAOangmom
-           NEWBAS%ATOMTYPE(I)%SHELL(J)%nprim = -1
-           NEWBAS%ATOMTYPE(I)%SHELL(J)%norb  = -1
-           NEWBAS%ATOMTYPE(I)%SHELL(J)%nsegments  = -1
-           DO K=1,maxBASISsegment
-              NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%nrow  = -1
-              NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%ncol  = -1
-              NULLIFY(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%elms)
-              NULLIFY(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%UCCelms)
-              NULLIFY(NEWBAS%ATOMTYPE(I)%SHELL(J)%segment(K)%Exponents)
-           ENDDO
-        ENDDO
+       call copy_atomtypeitem(oldbas%atomtype(i),newbas%atomtype(i))
      ENDDO
   ENDIF
   IF(NEWBAS%nChargeindex .NE. 0)THEN
@@ -539,8 +496,58 @@ SUBROUTINE copy_basissetinfo(OLDBAS,NEWBAS)
   ELSE
      NULLIFY(NEWBAS%Chargeindex)
   ENDIF
- 
 END SUBROUTINE copy_basissetinfo
+
+!> \brief copy atomtypeitem to another atomtypeitem
+!> \author lukas wirz, adapted from copy_basissetinfo
+!> \date  2016
+!> \param old_ati is the original atomtypeitem
+!> \param new_ati is the copied atomtypeitem
+SUBROUTINE copy_atomtypeitem(old_ati,new_ati)
+  implicit none
+  TYPE(atomtypeitem),intent(in)    :: old_ati
+  TYPE(atomtypeitem),intent(inout) :: new_ati
+!
+  INTEGER            :: J,K,nrow,ncol
+
+  new_ati%nAngmom = old_ati%nAngmom
+  new_ati%family = old_ati%family
+  new_ati%ToTnorb = old_ati%ToTnorb
+  new_ati%ToTnprim = old_ati%ToTnprim
+  new_ati%Charge = old_ati%Charge
+  new_ati%NAME  = old_ati%NAME
+  DO J=1,new_ati%nAngmom
+     new_ati%SHELL(J)%nprim  = old_ati%SHELL(J)%nprim
+     new_ati%SHELL(J)%norb  = old_ati%SHELL(J)%norb
+     new_ati%SHELL(J)%nsegments  = old_ati%SHELL(J)%nsegments
+     DO K=1,new_ati%SHELL(J)%nsegments
+        nrow = old_ati%SHELL(J)%segment(K)%nrow
+        ncol = old_ati%SHELL(J)%segment(K)%ncol
+        new_ati%SHELL(J)%segment(K)%nrow  = nrow
+        new_ati%SHELL(J)%segment(K)%ncol  = ncol
+        CALL MEM_ALLOC(new_ati%SHELL(J)%segment(K)%elms,nrow*ncol)
+        CALL MEM_ALLOC(new_ati%SHELL(J)%segment(K)%UCCelms,nrow*ncol)
+        CALL MEM_ALLOC(new_ati%SHELL(J)%segment(K)%Exponents,nrow)
+        new_ati%SHELL(J)%segment(K)%elms(1:nrow*ncol) = old_ati%SHELL(J)%segment(K)%elms(1:nrow*ncol)
+        new_ati%SHELL(J)%segment(K)%UCCelms(1:nrow*ncol) = old_ati%SHELL(J)%segment(K)%UCCelms(1:nrow*ncol)
+        new_ati%SHELL(J)%segment(K)%Exponents(1:nrow) = old_ati%SHELL(J)%segment(K)%Exponents(1:nrow)
+     ENDDO
+  ENDDO
+  DO J=new_ati%nAngmom+1,maxAOangmom
+     new_ati%SHELL(J)%nprim = 0
+     new_ati%SHELL(J)%norb  = 0
+     new_ati%SHELL(J)%nsegments  = 0
+     DO K=1,maxBASISsegment
+        new_ati%SHELL(J)%segment(K)%nrow  = 0
+        new_ati%SHELL(J)%segment(K)%ncol  = 0
+        NULLIFY(new_ati%SHELL(J)%segment(K)%elms)
+        NULLIFY(new_ati%SHELL(J)%segment(K)%UCCelms)
+        NULLIFY(new_ati%SHELL(J)%segment(K)%Exponents)
+     ENDDO
+  ENDDO
+END SUBROUTINE copy_atomtypeitem
+
+
 
 !> \brief call mem_dealloc BASISSETINFO
 !> \author T. Kjaergaard
@@ -550,33 +557,11 @@ SUBROUTINE free_basissetinfo(BasisInfo)
 implicit none
 TYPE(BASISSETINFO),intent(inout) :: BasisInfo
 !
-INTEGER  :: J,K,L,natomtypes,nAngmom,nsegments!,nsize,nrow,ncol
+INTEGER  :: J,natomtypes
 natomtypes=BASISINFO%natomtypes
 IF(natomtypes.GT. 0)THEN
  DO J=1,natomtypes
-   nangmom=BASISINFO%ATOMTYPE(J)%nAngmom
-   DO K=1,nAngmom
-      nsegments=BASISINFO%ATOMTYPE(J)%SHELL(K)%nsegments
-      IF(nsegments .NE. 0)THEN
-         DO L=1,nsegments
-            if (.not.ASSOCIATED(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%elms)) then
-               print*,'memory previously released!!'
-               call lsquit('Error in FREE_BASISSETINFO1 - memory previously released',-1)
-            endif
-            CALL MEM_DEALLOC(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%elms)
-            if (.not.ASSOCIATED(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%UCCelms)) then
-               print*,'memory previously released!!'
-               call lsquit('Error in FREE_BASISSETINFO1 - memory previously released',-1)
-            endif
-            CALL MEM_DEALLOC(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%UCCelms)
-            if (.not.ASSOCIATED(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%Exponents)) then
-               print*,'memory previously released!!'
-               call lsquit('Error in FREE_BASISSETINFO2 - memory previously released',-1)
-            endif
-            CALL MEM_DEALLOC(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%Exponents)
-         ENDDO
-      ENDIF
-   ENDDO
+   call free_atomtypeitem(BASISINFO%ATOMTYPE(J))
  ENDDO
  if ((natomtypes.NE. 0).AND.(.not.ASSOCIATED(BASISINFO%ATOMTYPE))) then
    print*,'memory previously released!!'
@@ -594,6 +579,42 @@ IF(natomtypes.GT. 0)THEN
  BASISINFO%natomtypes=0
 ENDIF
 END SUBROUTINE free_basissetinfo
+
+
+!> \brief call mem_dealloc atomtypeitem
+!> \author lukas wirz, adapted from free_basissetinfo
+!> \date  2016
+!> \param the atomtypeitem to be mem_dealloc'ed
+subroutine free_atomtypeitem(ati)
+  implicit none
+  type(atomtypeitem),intent(inout) :: ati
+
+  integer  :: K,L,nsegments
+
+  DO K=1,ati%nAngmom
+     nsegments=ati%SHELL(K)%nsegments
+     IF(nsegments .NE. 0) then
+        DO L=1,nsegments
+           if (.not.ASSOCIATED(ati%SHELL(K)%segment(L)%elms)) then
+              print*,'memory previously released!!'
+              call lsquit('Error in FREE_BASISSETINFO1 - memory previously released',-1)
+           endif
+           CALL MEM_DEALLOC(ati%SHELL(K)%segment(L)%elms)
+           if (.not.ASSOCIATED(ati%SHELL(K)%segment(L)%UCCelms)) then
+              print*,'memory previously released!!'
+              call lsquit('Error in FREE_BASISSETINFO1 - memory previously released',-1)
+           endif
+           CALL MEM_DEALLOC(ati%SHELL(K)%segment(L)%UCCelms)
+           if (.not.ASSOCIATED(ati%SHELL(K)%segment(L)%Exponents)) then
+              print*,'memory previously released!!'
+              call lsquit('Error in FREE_BASISSETINFO2 - memory previously released',-1)
+           endif
+           CALL MEM_DEALLOC(ati%SHELL(K)%segment(L)%Exponents)
+        ENDDO
+     ENDIF
+  ENDDO
+END SUBROUTINE free_atomtypeitem
+
 
 !> \brief call mem_alloc BASISSETINFO, from already set values in BASISSETINFO, used in MPI parallelization
 !> \author T. Kjaergaard
@@ -675,8 +696,7 @@ DO J=1,natomtypes
                WRITE(LUPRI,'(2X,I2,A)')K,'-TYPE FUNCTIONS'
             ENDIF
             WRITE(LUPRI,'(A22,I3,A22,I3)')'Exponents BLOCK=',L
-            call LS_OUTPUT(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%&
-                 &Exponents, 1, nPrimitives, 1, 1, nPrimitives, 1, 1, LUPRI)
+            call LS_OUTPUT(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%Exponents,1,nPrimitives,1,1,nPrimitives,1,1,LUPRI)
             WRITE(LUPRI,*)'segment BLOCK=',L
             CALL LS_OUTPUT(BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%elms,1,nPrimitives,1,ncol,nPrimitives,ncol,1,LUPRI)
             WRITE(LUPRI,*)'The unmodified and non normalized segment read from basis set file BLOCK=',L
