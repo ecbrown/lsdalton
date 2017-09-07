@@ -15,6 +15,7 @@ MODULE lsparameters
   integer,parameter :: AOadmm = 10  !ADMM basis
   integer,parameter :: AONuclearSpec = 11 !single Nuclei
   integer,parameter :: AOdfCABO = 12
+  integer,parameter :: AOnrpariaux = 13
 ! THESE ARE STRING SPECIFIERS FOR THE Operator
   integer,parameter :: CoulombOperator = 1
   integer,parameter :: OverlapOperator = 2
@@ -338,9 +339,9 @@ subroutine param_AO_Stringfromparam(AO1,AO1param)
   CASE(AORegular) 
      AO1 = 'Regular '
   CASE(AOEmpty)   
-     AO1 = 'DF-Aux  '
-  CASE(AOdfAux)   
      AO1 = 'Empty   '
+  CASE(AOdfAux)
+     AO1 = 'DF-Aux  '
   CASE(AONuclear) 
      AO1 = 'Nuclear '
   CASE(AOpCharge) 
@@ -357,6 +358,8 @@ subroutine param_AO_Stringfromparam(AO1,AO1param)
      AO1 = 'elField '
   CASE(AOadmm) 
      AO1 = 'ADMM    '
+  CASE(AOnrpariaux)
+     AO1 = 'NRPARI  '
   CASE DEFAULT
      WRITE(6,'(1X,2A)') 'Unknown AO string =',AO1param
      CALL LSQUIT('Unknown Operator II_determineOperatorparameter',-1)

@@ -76,6 +76,8 @@ ELSEIF(AODFdefault.EQ.AOdfJK)THEN
    nBastAux = MOLECULE%nBastJK
 ELSEIF(AODFdefault.EQ.AOadmm)THEN
    nBastAux = MOLECULE%nBastADMM
+ELSEIF(AODFdefault.EQ.AOnrpariaux)THEN
+   nBastAux = MOLECULE%nBastNRPARIAUX
 ELSE
    nBastAux = 0
    CALL LSQUIT('ERROR IN NAUX DETERMINATION in getMolecularDimensions',-1)
@@ -133,6 +135,8 @@ DO iAtom=1,orbitalInfo%nAtoms
       nOrbAux = MOLECULE%ATOM(iAtom)%nContOrbADMM
    ELSEIF(AODFdefault.EQ.AOdfJK)THEN
       nOrbAux = MOLECULE%ATOM(iAtom)%nContOrbJK
+   ELSEIF(AODFdefault.EQ.AOnrpariaux)THEN
+      nOrbAux = MOLECULE%ATOM(iAtom)%nContOrbnrpariaux
    ENDIF
    orbitalInfo%numAtomicOrbitalsReg(iAtom)=nOrbReg
    orbitalInfo%numAtomicOrbitalsAux(iAtom)=nOrbAux
@@ -452,6 +456,8 @@ FRAGMOL%nbastJK=0
 FRAGMOL%nprimbastJK=0
 FRAGMOL%nbastVAL=0
 FRAGMOL%nprimbastVAL=0
+FRAGMOL%nbastNRPARIAUX=0
+FRAGMOL%nprimbastNRPARIAUX=0
 
 FRAGMOL%nSubSystems = DALMOL%nSubSystems
 IF(FRAGMOL%nSubSystems.NE.0)THEN
@@ -549,7 +555,7 @@ TYPE(MOLECULEINFO)  :: MOLECULE
 INTEGER             :: I,TOTcont,TOTprim,R,K,type,lupri,TEMP1,TEMP2,icharge
 LOGICAL,OPTIONAL    :: spherical,UNCONTRACTED
 !
-Logical :: spher, uncont,REG,AUX,VAL,JKAUX,CABS,ADMM
+Logical :: spher, uncont,REG,AUX,VAL,JKAUX,CABS,ADMM,NRPARIAUX
 
 IF(BASINFO%natomtypes.NE.0)THEN
  IF(BASINFO%label(1:9) .NE. 'GCTRANS  ')THEN 
@@ -565,12 +571,14 @@ IF(BASINFO%natomtypes.NE.0)THEN
    JKAUX = .FALSE.
    VAL = .FALSE.
    ADMM = .FALSE.
+   NRPARIAUX = .FALSE.
    IF(BASINFO%label(1:9) .EQ. 'REGULAR  ') REG = .TRUE.
    IF(BASINFO%label(1:9) .EQ. 'AUXILIARY') AUX = .TRUE.
    IF(BASINFO%label(1:9) .EQ. 'CABS     ') CABS = .TRUE.
    IF(BASINFO%label(1:9) .EQ. 'JKAUX    ') JKAUX = .TRUE.
    IF(BASINFO%label(1:9) .EQ. 'ADMM     ') ADMM = .TRUE.
    IF(BASINFO%label(1:9) .EQ. 'VALENCE  ') VAL = .TRUE.
+   IF(BASINFO%label(1:9) .EQ. 'NRPARI   ') NRPARIAUX = .TRUE.
    IF(.NOT.MOLECULE%pointMolecule)THEN
       TOTcont=0
       TOTprim=0
@@ -591,12 +599,14 @@ IF(BASINFO%natomtypes.NE.0)THEN
                IF(JKAUX) MOLECULE%ATOM(I)%nprimOrbJK=BASINFO%ATOMTYPE(type)%Totnprim
                IF(ADMM) MOLECULE%ATOM(I)%nprimOrbADMM=BASINFO%ATOMTYPE(type)%Totnprim
                IF(VAL) MOLECULE%ATOM(I)%nprimOrbVAL=BASINFO%ATOMTYPE(type)%Totnprim
+               IF(NRPARIAUX) MOLECULE%ATOM(I)%nprimOrbNRPARIAUX=BASINFO%ATOMTYPE(type)%Totnprim
                IF(REG) MOLECULE%ATOM(I)%ncontOrbREG=BASINFO%ATOMTYPE(type)%Totnprim
                IF(AUX) MOLECULE%ATOM(I)%ncontOrbAUX=BASINFO%ATOMTYPE(type)%Totnprim
                IF(CABS) MOLECULE%ATOM(I)%ncontOrbCABS=BASINFO%ATOMTYPE(type)%Totnprim
                IF(JKAUX) MOLECULE%ATOM(I)%ncontOrbJK=BASINFO%ATOMTYPE(type)%Totnprim
                IF(ADMM) MOLECULE%ATOM(I)%ncontOrbADMM=BASINFO%ATOMTYPE(type)%Totnprim
                IF(VAL) MOLECULE%ATOM(I)%ncontOrbVAL=BASINFO%ATOMTYPE(type)%Totnprim
+               IF(NRPARIAUX) MOLECULE%ATOM(I)%ncontOrbNRPARIAUX=BASINFO%ATOMTYPE(type)%Totnprim
                TOTprim=TOTcont
             ELSE !DEFAULT
                TOTcont=TOTcont+BASINFO%ATOMTYPE(type)%Totnorb      
@@ -607,12 +617,14 @@ IF(BASINFO%natomtypes.NE.0)THEN
                IF(JKAUX) MOLECULE%ATOM(I)%nprimOrbJK=BASINFO%ATOMTYPE(type)%Totnprim
                IF(ADMM) MOLECULE%ATOM(I)%nprimOrbADMM=BASINFO%ATOMTYPE(type)%Totnprim
                IF(VAL) MOLECULE%ATOM(I)%nprimOrbVAL=BASINFO%ATOMTYPE(type)%Totnprim      
+               IF(NRPARIAUX) MOLECULE%ATOM(I)%nprimOrbNRPARIAUX=BASINFO%ATOMTYPE(type)%Totnprim
                IF(REG) MOLECULE%ATOM(I)%ncontOrbREG=BASINFO%ATOMTYPE(type)%Totnorb      
                IF(AUX) MOLECULE%ATOM(I)%ncontOrbAUX=BASINFO%ATOMTYPE(type)%Totnorb      
                IF(CABS) MOLECULE%ATOM(I)%ncontOrbCABS=BASINFO%ATOMTYPE(type)%Totnorb      
                IF(JKAUX) MOLECULE%ATOM(I)%ncontOrbJK=BASINFO%ATOMTYPE(type)%Totnorb      
                IF(ADMM) MOLECULE%ATOM(I)%ncontOrbADMM=BASINFO%ATOMTYPE(type)%Totnorb      
                IF(VAL) MOLECULE%ATOM(I)%ncontOrbVAL=BASINFO%ATOMTYPE(type)%Totnorb      
+               IF(NRPARIAUX) MOLECULE%ATOM(I)%ncontOrbNRPARIAUX=BASINFO%ATOMTYPE(type)%Totnorb
             ENDIF
          ELSE
             IF(REG) MOLECULE%ATOM(I)%nprimOrbREG=0
@@ -621,12 +633,14 @@ IF(BASINFO%natomtypes.NE.0)THEN
             IF(JKAUX) MOLECULE%ATOM(I)%nprimOrbJK=0
             IF(ADMM) MOLECULE%ATOM(I)%nprimOrbADMM=0
             IF(VAL) MOLECULE%ATOM(I)%nprimOrbVAL=0
+            IF(NRPARIAUX) MOLECULE%ATOM(I)%nprimOrbNRPARIAUX=0
             IF(REG) MOLECULE%ATOM(I)%ncontOrbREG=0
             IF(AUX) MOLECULE%ATOM(I)%ncontOrbAUX=0
             IF(CABS) MOLECULE%ATOM(I)%ncontOrbCABS=0
             IF(JKAUX) MOLECULE%ATOM(I)%ncontOrbJK=0
             IF(ADMM) MOLECULE%ATOM(I)%ncontOrbADMM=0
             IF(VAL) MOLECULE%ATOM(I)%ncontOrbVAL=0
+            IF(NRPARIAUX) MOLECULE%ATOM(I)%ncontOrbNRPARIAUX=0
          ENDIF
       ENDDO
       BASINFO%nbast=TOTcont
@@ -648,6 +662,9 @@ IF(BASINFO%natomtypes.NE.0)THEN
 
       IF(VAL)MOLECULE%nbastVAL=TOTcont
       IF(VAL)MOLECULE%nprimbastVAL=TOTprim
+
+      IF(NRPARIAUX)MOLECULE%nbastNRPARIAUX=TOTcont
+      IF(NRPARIAUX)MOLECULE%nprimbastNRPARIAUX=TOTprim
    ENDIF
  ENDIF
 ENDIF

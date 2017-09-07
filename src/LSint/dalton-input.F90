@@ -34,9 +34,10 @@ use screen_mod, only: screen_init, screen_free
 #ifdef VAR_MPI
 use infpar_module
 #endif
+use pari_auxbase_mod, only: generate_auxBasis_nrpari
 
 private
-public ::  ls_init, ls_free, build_ccfragmentlsitem, dalton_finalize,&
+public :: ls_init, ls_free, build_ccfragmentlsitem, dalton_finalize,&
      & build_atomspecfragmentlsitem
 
 CONTAINS 
@@ -73,6 +74,10 @@ CALL dalton_init(ls%input,lupri,luerr,nbast,integral,dodft,doDEC,doprint)
 CALL typedef_init_setting(ls%setting)
 call screen_init()
 CALL typedef_set_default_setting(ls%setting,ls%input)
+
+if(ls%input%dalton%NON_ROBUST2_PARI_J .or. ls%input%dalton%NON_ROBUST2_PARI_K .or. ls%input%dalton%NON_ROBUST2_MOPARI_K) then
+  call generate_AuxBasis_NRPARI(lupri,luerr,ls)
+endif
 
 
 !!$WRITE(lupri,*)'LS%input%BASIS%BINFO(1)'

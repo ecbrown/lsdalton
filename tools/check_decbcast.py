@@ -35,7 +35,7 @@ def main():
    good = compare_struct_and_its_bcast("../src/lsutil/BasisinfoType.F90","basissetinfo","../src/lsutil/lsmpi-operations.F90","mpicopy_basissetinfo",exceptions=["Chargeindex"])
    all_good = all_good and good
 
-   good = compare_struct_and_its_bcast("../src/lsutil/MoleculeType.F90","moleculeinfo","../src/lsutil/lsmpi-operations.F90","mpicopy_molecule",exceptions=["nbastreg","nbastaux","nbastcabs","nbastjk","nbastadmm","nbastval","nprimbastreg","nprimbastaux","nprimbastcabs","nprimbastjk","nprimbastadmm","nprimbastval","subsystemlabel"])
+   good = compare_struct_and_its_bcast("../src/lsutil/MoleculeType.F90","moleculeinfo","../src/lsutil/lsmpi-operations.F90","mpicopy_molecule",exceptions=["nbastreg","nbastaux","nbastcabs","nbastjk","nbastadmm","nbastval","nbastnrpariaux","nprimbastreg","nprimbastaux","nprimbastcabs","nprimbastjk","nprimbastadmm","nprimbastval","nprimbastnrpariaux","subsystemlabel"])
 
    all_good = all_good and good
 

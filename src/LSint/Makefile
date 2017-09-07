@@ -44,8 +44,9 @@ F90_OBJS = \
         pari.o     \
         lsmpi.o     \
         ReadMolFile.o  \
-	ls_IntegralInterface.o\
-	linsolv_df.o 
+        ls_IntegralInterface.o\
+        linsolv_df.o\
+        pari_aux_basis.o
 F_CPPS = $(F_OBJS:.o=.i)
 
 pre: $(F_CPPS)

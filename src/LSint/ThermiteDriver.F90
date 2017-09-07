@@ -536,7 +536,7 @@ ELSE
    Integral%startDerivativeIndex = 0
    Integral%nDerivComp = input%NGEODERIVCOMP
    Integral%dohodi = startDer.NE.endDer
-   
+
    CALL Build_Integrand(PQ,P,Q,INPUT,ILHS,IRHS,LUPRI,IPRINT)
    !   Hermite 2-electron integral over general operator w
    CALL Build_HermiteTUV(INTEGRAL,INPUT,PQ,LUPRI,IPRINT)
@@ -3129,6 +3129,7 @@ ELSE
       ENDDO
    ENDDO
 ENDIF
+
 
 !WE BUILD THE PART WHICH IS THE SAME FOR ALL PASSES
 DO ip=1, nPrimPassp

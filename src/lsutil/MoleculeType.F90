@@ -45,13 +45,15 @@ INTEGER           :: nContOrbADMM !# contracted orbitals
 INTEGER           :: nPrimOrbADMM !# primitives orbitals
 INTEGER           :: nContOrbVAL !# contracted orbitals for valence basis
 INTEGER           :: nPrimOrbVAL !# primitives orbitals for valence basis
+INTEGER           :: nContOrbNRPARIAUX !# contracted orbitals for non-robust pari aux basis
+INTEGER           :: nPrimOrbNRPARIAUX !# primitive orbitals for non-robust pari aux basis
 INTEGER           :: molecularIndex !# consecutive atomic index (for full the molecule)
 INTEGER           :: SubSystemIndex !(index in Moleculeinfo%SubsystemLabel
 REAL(REALK)       :: PartialCharge
 END TYPE ATOMITEM
 
 TYPE MOLECULEINFO
-TYPE(ATOMITEM), pointer  :: ATOM(:) !length = nAtomtypes
+TYPE(ATOMITEM), pointer  :: ATOM(:) !length = nAtoms
 INTEGER              :: nAtoms
 INTEGER              :: nAtomsNPC !nAtoms NOT including pointcharges
 INTEGER              :: nelectrons
@@ -63,12 +65,14 @@ INTEGER              :: nbastCABS
 INTEGER              :: nbastJK
 INTEGER              :: nbastADMM
 INTEGER              :: nbastVAL
+INTEGER              :: nbastNRPARIAUX
 INTEGER              :: nprimbastREG
 INTEGER              :: nprimbastAUX
 INTEGER              :: nprimbastCABS
 INTEGER              :: nprimbastJK
 INTEGER              :: nprimbastADMM
 INTEGER              :: nprimbastVAL
+INTEGER              :: nprimbastNRPARIAUX
 logical              :: pointMolecule
 INTEGER              :: nSubSystems
 Character(len=22)    :: label

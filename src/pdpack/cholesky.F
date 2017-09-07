@@ -613,3 +613,1749 @@ C THE LOWER HALF OF THE MATRIX IS SUPPOSED TO BE IN VECTOR A.
  1010 FORMAT(1H0,2X,I3,5(1X,E14.7),/,(1H ,5X,5(1X,E14.7)))
       END
 
+
+      SUBROUTINE LEV2PCHOL( UPLO, N, A, LDA, PIV, RANK, TOL, WORK,
+     $                      INFO )
+*
+*     Modified to include pivoting for semidefinite matrices by
+*     Craig Lucas, University of Manchester. January, 2004
+*
+*     Original LAPACK routine DPOTF2
+*     Univ. of Tennessee, Univ. of California Berkeley, NAG Ltd.,
+*     Courant Institute, Argonne National Lab, and Rice University
+*     February 29, 1992
+*
+*     .. Scalar Arguments ..
+      DOUBLE PRECISION   TOL
+      INTEGER            INFO, LDA, N, RANK
+      CHARACTER          UPLO
+*     ..
+*     .. Array Arguments ..
+      DOUBLE PRECISION   A( LDA, * ), WORK( 2*N )
+      INTEGER            PIV( N )
+*     ..
+*
+*  Purpose
+*  =======
+*
+*  LEV2PCHOL computes the Cholesky factorization with complete
+*  pivoting of a real symmetric positive semidefinite matrix A.
+*
+*  The factorization has the form
+*     P' * A * P = U' * U ,  if UPLO = 'U',
+*     P' * A * P = L  * L',  if UPLO = 'L',
+*  where U is an upper triangular matrix and L is lower triangular, and
+*  P is stored as vector PIV.
+*
+*  This algorithm does not attempt to check that A is positive
+*  semidefinite. This version of the algorithm calls level 2 BLAS.
+*
+*  Arguments
+*  =========
+*
+*  UPLO    (input) CHARACTER*1
+*          Specifies whether the upper or lower triangular part of the
+*          symmetric matrix A is stored.
+*          = 'U':  Upper triangular
+*          = 'L':  Lower triangular
+*
+*  N       (input) INTEGER
+*          The order of the matrix A.  N >= 0.
+*
+*  A       (input/output) DOUBLE PRECISION array, dimension (LDA,N)
+*          On entry, the symmetric matrix A.  If UPLO = 'U', the leading
+*          n by n upper triangular part of A contains the upper
+*          triangular part of the matrix A, and the strictly lower
+*          triangular part of A is not referenced.  If UPLO = 'L', the
+*          leading n by n lower triangular part of A contains the lower
+*          triangular part of the matrix A, and the strictly upper
+*          triangular part of A is not referenced.
+*
+*          On exit, if INFO = 0, the factor U or L from the Cholesky
+*          factorization as above.
+*
+*  PIV     (output) INTEGER array, dimension (N)
+*          PIV is such that the nonzero entries are P( PIV(K), K ) = 1.
+*
+*  RANK    (output) INTEGER
+*          The rank of A given by the number of steps the algorithm
+*          completed.
+*
+*  TOL     (input) DOUBLE PRECISION
+*          User defined tolerance. If TOL < 0, then N*U*MAX( A( K,K ) )
+*          will be used. The algorithm terminates at the (K-1)st step
+*          if the pivot <= TOL.
+*
+*  LDA     (input) INTEGER
+*          The leading dimension of the array A.  LDA >= max(1,N).
+*
+*  WORK    DOUBLE PRECISION array, dimension (2*N)
+*          Work space.
+*
+*  INFO    (output) INTEGER
+*          < 0: if INFO = -K, the K-th argument had an illegal value
+*          = 0  algorithm completed successfully.
+*
+*  =====================================================================
+*
+*     .. Parameters ..
+      DOUBLE PRECISION   ONE, ZERO
+      PARAMETER          ( ONE = 1.0D+0, ZERO = 0.0D+0 )
+*     ..
+*     .. Local Scalars ..
+      DOUBLE PRECISION   AJJ, DSTOP, DTEMP, U
+      INTEGER            ITEMP, J, P, PVT
+      LOGICAL            UPPER
+*     ..
+*     .. External Functions ..
+      DOUBLE PRECISION   DLAMCH
+      LOGICAL            LSAME
+      EXTERNAL           DLAMCH, LSAME
+*     ..
+*     .. External Subroutines ..
+      EXTERNAL           DGEMV, DSCAL, DSWAP,XERBLA
+*     ..
+*     .. Intrinsic Functions ..
+      INTRINSIC          MAX, SQRT
+*     ..
+*
+*     Test the input parameters
+*
+      INFO = 0
+      UPPER = LSAME( UPLO, 'U' )
+      IF( .NOT.UPPER .AND. .NOT.LSAME( UPLO, 'L' ) ) THEN
+         INFO = -1
+      ELSE IF( N.LT.0 ) THEN
+         INFO = -2
+      ELSE IF( LDA.LT.MAX( 1, N ) ) THEN
+         INFO = -4
+      END IF
+      IF( INFO.NE.0 ) THEN
+         CALL XERBLA( 'LEV2PC', -INFO )
+         RETURN
+      END IF
+*
+*     Quick return if possible
+*
+      IF( N.EQ.0 )
+     $   RETURN
+*
+*     Initialize PIV
+*
+      DO 10 P = 1, N
+         PIV( P ) = P
+   10 CONTINUE
+*
+*     Get unit roundoff
+*
+      U = DLAMCH( 'E' )
+*
+*     Compute stopping value
+*
+      CALL blas_dmax_val_naive( N, A( 1, 1 ), LDA+1, PVT, DTEMP )
+      AJJ = A( PVT, PVT )
+      IF( AJJ.EQ.ZERO ) THEN
+         RANK = 0
+         GO TO 80
+      END IF
+*
+*     Compute stopping value if not supplied
+*
+      IF( TOL.LT.ZERO ) THEN
+         DSTOP = N*U*AJJ
+      ELSE
+         DSTOP = TOL
+      END IF
+*
+*     Set first half of WORK to zero, holds dot products
+*
+      DO 20 P = 1, N
+         WORK( P ) = 0
+   20 CONTINUE
+*
+      IF( UPPER ) THEN
+*
+*        Compute the Cholesky factorization P' * A * P = U' * U
+*
+         DO 40 J = 1, N
+*
+*        Find pivot, test for exit, else swap rows and columns
+*        Update dot products, compute possible pivots which are
+*        stored in the second half of WORK
+*
+            DO 30 P = J, N
+*
+               IF( J.GT.1 ) THEN
+                  WORK( P ) = WORK( P ) + A( J-1, P )**2
+               END IF
+               WORK( N+P ) = A( P, P ) - WORK( P )
+*
+   30       CONTINUE
+*
+            IF( J.GT.1 ) THEN
+               CALL blas_dmax_val_naive( N-J+1, WORK( N+J ), 1,
+     1               ITEMP, DTEMP )
+               PVT = ITEMP + J - 1
+               AJJ = WORK( N+PVT )
+               IF( AJJ.LE.DSTOP ) THEN
+                  A( J, J ) = AJJ
+                  GO TO 70
+               END IF
+            END IF
+*
+            IF( J.NE.PVT ) THEN
+*
+*              Pivot OK, so can now swap pivot rows and columns
+*
+               A( PVT, PVT ) = A( J, J )
+               CALL DSWAP( J-1, A( 1, J ), 1, A( 1, PVT ), 1 )
+               IF( PVT.LT.N )
+     $            CALL DSWAP( N-PVT, A( J, PVT+1 ), LDA,
+     $                        A( PVT, PVT+1 ), LDA )
+               CALL DSWAP( PVT-J-1, A( J, J+1 ), LDA, A( J+1, PVT ), 1 )
+*
+*              Swap dot products and PIV
+*
+               DTEMP = WORK( J )
+               WORK( J ) = WORK( PVT )
+               WORK( PVT ) = DTEMP
+               ITEMP = PIV( PVT )
+               PIV( PVT ) = PIV( J )
+               PIV( J ) = ITEMP
+            END IF
+*
+            AJJ = SQRT( AJJ )
+            A( J, J ) = AJJ
+*
+*           Compute elements J+1:N of row J
+*
+            IF( J.LT.N ) THEN
+               CALL DGEMV( 'Trans', J-1, N-J, -ONE, A( 1, J+1 ), LDA,
+     $                     A( 1, J ), 1, ONE, A( J, J+1 ), LDA )
+               CALL DSCAL( N-J, ONE / AJJ, A( J, J+1 ), LDA )
+            END IF
+*
+   40    CONTINUE
+*
+      ELSE
+*
+*        Compute the Cholesky factorization P' * A * P = L * L'
+*
+         DO 60 J = 1, N
+*
+*        Find pivot, test for exit, else swap rows and columns
+*        Update dot products, compute possible pivots which are
+*        stored in the second half of WORK
+*
+            DO 50 P = J, N
+*
+               IF( J.GT.1 ) THEN
+                  WORK( P ) = WORK( P ) + A( P, J-1 )**2
+               END IF
+               WORK( N+P ) = A( P, P ) - WORK( P )
+*
+   50       CONTINUE
+*
+            IF( J.GT.1 ) THEN
+               CALL blas_dmax_val_naive( N-J+1, WORK( N+J ), 1,
+     1                                   ITEMP, DTEMP )
+               PVT = ITEMP + J - 1
+               AJJ = WORK( N+PVT )
+               IF( AJJ.LE.DSTOP ) THEN
+                  A( J, J ) = AJJ
+                  GO TO 70
+               END IF
+            END IF
+*
+            IF( J.NE.PVT ) THEN
+*
+*              Pivot OK, so can now swap pivot rows and columns
+*
+               A( PVT, PVT ) = A( J, J )
+               CALL DSWAP( J-1, A( J, 1 ), LDA, A( PVT, 1 ), LDA )
+               IF( PVT.LT.N )
+     $            CALL DSWAP( N-PVT, A( PVT+1, J ), 1, A( PVT+1, PVT ),
+     $                        1 )
+               CALL DSWAP( PVT-J-1, A( J+1, J ), 1, A( PVT, J+1 ), LDA )
+*
+*              Swap dot products and PIV
+*
+               DTEMP = WORK( J )
+               WORK( J ) = WORK( PVT )
+               WORK( PVT ) = DTEMP
+               ITEMP = PIV( PVT )
+               PIV( PVT ) = PIV( J )
+               PIV( J ) = ITEMP
+            END IF
+*
+            AJJ = SQRT( AJJ )
+            A( J, J ) = AJJ
+*
+*           Compute elements J+1:N of column J
+*
+            IF( J.LT.N ) THEN
+               CALL DGEMV( 'No tran', N-J, J-1, -ONE, A( J+1, 1 ), LDA,
+     $                     A( J, 1 ), LDA, ONE, A( J+1, J ), 1 )
+               CALL DSCAL( N-J, ONE / AJJ, A( J+1, J ), 1 )
+            END IF
+*
+   60    CONTINUE
+*
+      END IF
+*
+*     Ran to completion, A has full rank
+*
+      RANK = N
+*
+      GO TO 80
+   70 CONTINUE
+*
+*     Rank is number of steps completed
+*
+      RANK = J - 1
+*
+   80 CONTINUE
+      RETURN
+*
+*     End of LEV2PCHOL
+*
+      END
+
+
+
+
+      SUBROUTINE LEV3PCHOL(UPLO, N, A, LDA, PIV, RANK, TOL, WORK, INFO)
+*
+*     Craig Lucas, University of Manchester. January, 2004
+*     Some code taken from LAPACK routine DPOTF2
+*
+*     .. Scalar Arguments ..
+      DOUBLE PRECISION   TOL
+      INTEGER            INFO, LDA, N, RANK
+      CHARACTER          UPLO
+*     ..
+*     .. Array Arguments ..
+      DOUBLE PRECISION   A( LDA, * ), WORK( 2*N )
+      INTEGER            PIV( N )
+*     ..
+*
+*  Purpose
+*  =======
+*
+*  LEV3PCHOL computes the Cholesky factorization with complete
+*  pivoting of a real symmetric positive semidefinite matrix A.
+*
+*  The factorization has the form
+*     P' * A * P = U' * U ,  if UPLO = 'U',
+*     P' * A * P = L  * L',  if UPLO = 'L',
+*  where U is an upper triangular matrix and L is lower triangular, and
+*  P is stored as vector PIV.
+*
+*  This algorithm does not attempt to check that A is positive
+*  semidefinite. This version of the algorithm calls level 3 BLAS.
+*
+*  Arguments
+*  =========
+*
+*  UPLO    (input) CHARACTER*1
+*          Specifies whether the upper or lower triangular part of the
+*          symmetric matrix A is stored.
+*          = 'U':  Upper triangular
+*          = 'L':  Lower triangular
+*
+*  N       (input) INTEGER
+*          The order of the matrix A.  N >= 0.
+*
+*  A       (input/output) DOUBLE PRECISION array, dimension (LDA,N)
+*          On entry, the symmetric matrix A.  If UPLO = 'U', the leading
+*          n by n upper triangular part of A contains the upper
+*          triangular part of the matrix A, and the strictly lower
+*          triangular part of A is not referenced.  If UPLO = 'L', the
+*          leading n by n lower triangular part of A contains the lower
+*          triangular part of the matrix A, and the strictly upper
+*          triangular part of A is not referenced.
+*
+*          On exit, if INFO = 0, the factor U or L from the Cholesky
+*          factorization as above.
+*
+*  PIV     (output) INTEGER array, dimension (N)
+*          PIV is such that the nonzero entries are P( PIV(K), K ) = 1.
+*
+*  RANK    (output) INTEGER
+*          The rank of A given by the number of steps the algorithm
+*          completed.
+*
+*  TOL     (input) DOUBLE PRECISION
+*          User defined tolerance. If TOL < 0, then N*U*MAX( A(K,K) )
+*          will be used. The algorithm terminates at the (K-1)st step
+*          if the pivot <= TOL.
+*
+*  LDA     (input) INTEGER
+*          The leading dimension of the array A.  LDA >= max(1,N).
+*
+*  WORK    DOUBLE PRECISION array, dimension (2*N)
+*          Work space.
+*
+*  INFO    (output) INTEGER
+*          < 0: if INFO = -K, the K-th argument had an illegal value
+*          = 0  algorithm completed successfully.
+*
+*  =====================================================================
+*
+*     .. Parameters ..
+      DOUBLE PRECISION   ONE, ZERO
+      PARAMETER          ( ONE = 1.0D+0, ZERO = 0.0D+0 )
+*     ..
+*     .. Local Scalars ..
+      DOUBLE PRECISION   AJJ, DSTOP, DTEMP, U
+      INTEGER            ITEMP, J, JB, K, NB, P, PVT
+      LOGICAL            UPPER
+*     ..
+*     .. External Functions ..
+      REAL               DLAMCH
+      INTEGER            ILAENV
+      LOGICAL            LSAME
+      EXTERNAL           DLAMCH, ILAENV, LSAME
+*     ..
+*     .. External Subroutines ..
+      EXTERNAL           DGEMV, DSCAL, DSWAP, DSYRK, XERBLA
+*     ..
+*     .. Intrinsic Functions ..
+      INTRINSIC          MAX, MIN, SQRT
+*     ..
+*
+*     Test the input parameters.
+*
+      INFO = 0
+      UPPER = LSAME( UPLO, 'U' )
+      IF( .NOT.UPPER .AND. .NOT.LSAME( UPLO, 'L' ) ) THEN
+         INFO = -1
+      ELSE IF( N.LT.0 ) THEN
+         INFO = -2
+      ELSE IF( LDA.LT.MAX( 1, N ) ) THEN
+         INFO = -4
+      END IF
+      IF( INFO.NE.0 ) THEN
+         CALL XERBLA( 'LEV3PC', -INFO )
+         RETURN
+      END IF
+*
+*     Quick return if possible
+*
+      IF( N.EQ.0 )
+     $   RETURN
+*
+*     Get block size
+*
+      NB = ILAENV( 1, 'DPOTRF', UPLO, N, -1, -1, -1 )
+      IF( NB.LE.1 .OR. NB.GE.N ) THEN
+*
+*        Use unblocked code
+*
+         CALL LEV2PCHOL( UPLO, N, A( 1, 1 ), LDA, PIV, RANK, TOL, WORK,
+     $                   INFO )
+         GO TO 110
+*
+      ELSE
+*
+*     Initialize PIV
+*
+         DO 10 P = 1, N
+            PIV( P ) = P
+   10    CONTINUE
+*
+*     Get unit roundoff
+*
+         U = DLAMCH( 'E' )
+*
+*     Compute stopping value
+*
+         CALL blas_dmax_val_naive( N, A( 1, 1 ), LDA+1, PVT, DTEMP )
+         AJJ = A( PVT, PVT )
+         IF( AJJ.EQ.ZERO ) THEN
+            RANK = 0
+            GO TO 110
+         END IF
+*
+*     Compute stopping value if not supplied
+*
+         IF( TOL.LT.ZERO ) THEN
+            DSTOP = N*U*AJJ
+         ELSE
+            DSTOP = TOL
+         END IF
+*
+*
+         IF( UPPER ) THEN
+*
+*           Compute the Cholesky factorization P' * A * P = U' * U
+*
+            DO 50 K = 1, N, NB
+*
+*              Account for last block not being NB wide
+*
+               JB = MIN( NB, N-K+1 )
+*
+*              Set relevant part of first half of WORK to zero,
+*              holds dot products
+*
+               DO 20 P = K, N
+                  WORK( P ) = 0
+   20          CONTINUE
+*
+               DO 40 J = K, K + JB - 1
+*
+*              Find pivot, test for exit, else swap rows and columns
+*              Update dot products, compute possible pivots which are
+*              stored in the second half of WORK
+*
+                  DO 30 P = J, N
+*
+                     IF( J.GT.K ) THEN
+                        WORK( P ) = WORK( P ) + A( J-1, P )**2
+                     END IF
+                     WORK( N+P ) = A( P, P ) - WORK( P )
+*
+   30             CONTINUE
+*
+                  IF( J.GT.1 ) THEN
+                     CALL blas_dmax_val_naive( N-J+1, WORK( N+J ), 1,
+     1                                         ITEMP, DTEMP )
+                     PVT = ITEMP + J - 1
+                     AJJ = WORK( N+PVT )
+                     IF( AJJ.LE.DSTOP ) THEN
+                        A( J, J ) = AJJ
+                        GO TO 100
+                     END IF
+                  END IF
+*
+                  IF( J.NE.PVT ) THEN
+*
+*                    Pivot OK, so can now swap pivot rows and columns
+*
+                     A( PVT, PVT ) = A( J, J )
+                     CALL DSWAP( J-1, A( 1, J ), 1, A( 1, PVT ), 1 )
+                     IF( PVT.LT.N )
+     $                  CALL DSWAP( N-PVT, A( J, PVT+1 ), LDA,
+     $                              A( PVT, PVT+1 ), LDA )
+                     CALL DSWAP( PVT-J-1, A( J, J+1 ), LDA,
+     $                           A( J+1, PVT ), 1 )
+*
+*                    Swap dot products and PIV
+*
+                     DTEMP = WORK( J )
+                     WORK( J ) = WORK( PVT )
+                     WORK( PVT ) = DTEMP
+                     ITEMP = PIV( PVT )
+                     PIV( PVT ) = PIV( J )
+                     PIV( J ) = ITEMP
+                  END IF
+*
+                  AJJ = SQRT( AJJ )
+                  A( J, J ) = AJJ
+*
+*                 Compute elements J+1:N of row J.
+*
+                  IF( J.LT.N ) THEN
+                     CALL DGEMV( 'Trans', J-K, N-J, -ONE, A( K, J+1 ),
+     $                           LDA, A( K, J ), 1, ONE, A( J, J+1 ),
+     $                           LDA )
+                     CALL DSCAL( N-J, ONE / AJJ, A( J, J+1 ), LDA )
+                  END IF
+*
+   40          CONTINUE
+*
+*              Update trailing matrix, J already incremented
+*
+               IF( K+JB.LE.N ) THEN
+                  CALL DSYRK( 'Upper', 'Trans', N-J+1, JB, -ONE,
+     $                        A( K, J ), LDA, ONE, A( J, J ), LDA )
+               END IF
+*
+   50       CONTINUE
+*
+         ELSE
+*
+*        Compute the Cholesky factorization P' * A * P = L * L'
+*
+            DO 90 K = 1, N, NB
+*
+*              Account for last block not being NB wide
+*
+               JB = MIN( NB, N-K+1 )
+*
+*              Set relevant part of first half of WORK to zero,
+*              holds dot products
+*
+               DO 60 P = K, N
+                  WORK( P ) = 0
+   60          CONTINUE
+*
+               DO 80 J = K, K + JB - 1
+*
+*              Find pivot, test for exit, else swap rows and columns
+*              Update dot products, compute possible pivots which are
+*              stored in the second half of WORK
+*
+                  DO 70 P = J, N
+*
+                     IF( J.GT.K ) THEN
+                        WORK( P ) = WORK( P ) + A( P, J-1 )**2
+                     END IF
+                     WORK( N+P ) = A( P, P ) - WORK( P )
+*
+   70             CONTINUE
+*
+                  IF( J.GT.1 ) THEN
+                     CALL blas_dmax_val_naive(N-J+1,WORK( N+J ),1,ITEMP,
+     $                                   DTEMP )
+                     PVT = ITEMP + J - 1
+                     AJJ = WORK( N+PVT )
+                     IF( AJJ.LE.DSTOP ) THEN
+                        A( J, J ) = AJJ
+                        GO TO 100
+                     END IF
+                  END IF
+*
+                  IF( J.NE.PVT ) THEN
+*
+*                    Pivot OK, so can now swap pivot rows and columns
+*
+                     A( PVT, PVT ) = A( J, J )
+                     CALL DSWAP( J-1, A( J, 1 ), LDA, A( PVT, 1 ), LDA )
+                     IF( PVT.LT.N )
+     $                  CALL DSWAP( N-PVT, A( PVT+1, J ), 1,
+     $                              A( PVT+1, PVT ), 1 )
+                     CALL DSWAP( PVT-J-1, A( J+1, J ), 1, A( PVT, J+1 ),
+     $                           LDA )
+*
+*                    Swap dot products and PIV
+*
+                     DTEMP = WORK( J )
+                     WORK( J ) = WORK( PVT )
+                     WORK( PVT ) = DTEMP
+                     ITEMP = PIV( PVT )
+                     PIV( PVT ) = PIV( J )
+                     PIV( J ) = ITEMP
+                  END IF
+*
+                  AJJ = SQRT( AJJ )
+                  A( J, J ) = AJJ
+*
+*                 Compute elements J+1:N of column J.
+*
+                  IF( J.LT.N ) THEN
+                     CALL DGEMV( 'No tran', N-J, J-K, -ONE, A( J+1, K ),
+     $                           LDA, A( J, K ), LDA, ONE, A( J+1, J ),
+     $                           1 )
+                     CALL DSCAL( N-J, ONE / AJJ, A( J+1, J ), 1 )
+                  END IF
+*
+   80          CONTINUE
+*
+*              Update trailing matrix, J already incremented
+*
+               IF( K+JB.LE.N ) THEN
+                  CALL DSYRK( 'Lower', 'No Trans', N-J+1, JB, -ONE,
+     $                        A( J, K ), LDA, ONE, A( J, J ), LDA )
+               END IF
+*
+   90       CONTINUE
+*
+         END IF
+      END IF
+*
+*     Ran to completion, A has full rank
+*
+      RANK = N
+*
+      GO TO 110
+  100 CONTINUE
+*
+*     Rank is the number of steps completed
+*
+      RANK = J - 1
+*
+  110 CONTINUE
+      RETURN
+
+      END SUBROUTINE LEV3PCHOL
+
+* The blas function blas_dmax_val has been proposed, is used by some equally tentative blas routines, but not actually shipped by anyone.
+* So, this is my own naive approach.
+* lukas wirz, 2016.
+*
+* functionality: return the largest value in an array and its position
+*
+* N: number of elements to be compared in the array X
+* X: the array
+* INCX: increments from one element to the next in X, must not be 0
+* K: index of largest component
+* R: the largest component
+*
+      SUBROUTINE BLAS_DMAX_VAL_NAIVE (N, X, INCX, K, R)
+      INTEGER           N, INCX, K
+      double precision  X(1+(N-1) * ABS(INCX)), R
+      integer index, i
+
+      if (n.le.0) then
+        k=0
+        r=0.0
+        return
+      endif
+
+      index = 0 ! relative to iterable entries
+      k = 0
+      r = -HUGE(1.0)
+
+      ! i is relative to all entries
+      do i=1, 1+(N-1)*ABS(INCX), incx
+        index = index + 1
+        if(x(i) .gt. r) then
+          r = x(i)
+          k = index
+        endif
+      enddo
+
+      return
+      END SUBROUTINE BLAS_DMAX_VAL_NAIVE
+
+
+
+      SUBROUTINE twostage_LEV2PCHOL( UPLO, N, A, LDA, PIV, RANK, tol1,
+     1                              tol2, indices, n_indices,WORK,INFO)
+      implicit none
+
+*     Modified to include pivoting for semidefinite matrices by
+*     Craig Lucas, University of Manchester. January, 2004
+
+*  two-stage-ified by LNW
+*
+*     Original LAPACK routine DPOTF2
+*     Univ. of Tennessee, Univ. of California Berkeley, NAG Ltd.,
+*     Courant Institute, Argonne National Lab, and Rice University
+*     February 29, 1992
+*
+*     .. Scalar Arguments ..
+      DOUBLE PRECISION   tol1, tol2
+      INTEGER            INFO, LDA, N, RANK, n_indices
+      CHARACTER          UPLO
+*     ..
+*     .. Array Arguments ..
+      DOUBLE PRECISION   A( LDA, * ), WORK( 2*N )
+      INTEGER            PIV( N ), indices(n_indices)
+*     ..
+*
+*  Purpose
+*  =======
+*
+*  LEV2PCHOL computes the Cholesky factorization with complete
+*  pivoting of a real symmetric positive semidefinite matrix A.
+*
+*  The factorization has the form
+*     P' * A * P = U' * U ,  if UPLO = 'U',
+*     P' * A * P = L  * L',  if UPLO = 'L',
+*  where U is an upper triangular matrix and L is lower triangular, and
+*  P is stored as vector PIV.
+*
+*  This algorithm does not attempt to check that A is positive
+*  semidefinite. This version of the algorithm calls level 2 BLAS.
+*
+*  Arguments
+*  =========
+*
+*  UPLO    (input) CHARACTER*1
+*          Specifies whether the upper or lower triangular part of the
+*          symmetric matrix A is stored.
+*          = 'U':  Upper triangular
+*          = 'L':  Lower triangular
+*
+*  N       (input) INTEGER
+*          The order of the matrix A.  N >= 0.
+*
+*  A       (input/output) DOUBLE PRECISION array, dimension (LDA,N)
+*          On entry, the symmetric matrix A.  If UPLO = 'U', the leading
+*          n by n upper triangular part of A contains the upper
+*          triangular part of the matrix A, and the strictly lower
+*          triangular part of A is not referenced.  If UPLO = 'L', the
+*          leading n by n lower triangular part of A contains the lower
+*          triangular part of the matrix A, and the strictly upper
+*          triangular part of A is not referenced.
+*
+*          On exit, if INFO = 0, the factor U or L from the Cholesky
+*          factorization as above.
+*
+*  PIV     (output) INTEGER array, dimension (N)
+*          PIV is such that the nonzero entries are P( PIV(K), K ) = 1.
+*
+*  RANK    (output) INTEGER
+*          The rank of A given by the number of steps the algorithm
+*          completed.
+*
+*  TOL     (input) DOUBLE PRECISION
+*          User defined tolerance. If TOL < 0, then N*U*MAX( A( K,K ) )
+*          will be used. The algorithm terminates at the (K-1)st step
+*          if the pivot <= TOL.
+*
+*  LDA     (input) INTEGER
+*          The leading dimension of the array A.  LDA >= max(1,N).
+*
+*  WORK    DOUBLE PRECISION array, dimension (2*N)
+*          Work space.
+*
+*  INFO    (output) INTEGER
+*          < 0: if INFO = -K, the K-th argument had an illegal value
+*          = 0  algorithm completed successfully.
+*
+*  =====================================================================
+*
+*     .. Parameters ..
+      DOUBLE PRECISION   ONE, ZERO
+      PARAMETER          ( ONE = 1.0D+0, ZERO = 0.0D+0 )
+*     ..
+*     .. Local Scalars ..
+      DOUBLE PRECISION   AJJ, DSTOP, DTEMP, U
+      INTEGER            ITEMP, J, P, PVT, subset_idx, tmp, I
+      INTEGER            J_pos, PVT_pos
+      LOGICAL            UPPER, stage1
+*     ..
+*     .. External Functions ..
+      DOUBLE PRECISION   DLAMCH
+      LOGICAL            LSAME
+      EXTERNAL           DLAMCH, LSAME
+*     ..
+*     .. External Subroutines ..
+      EXTERNAL           DGEMV, DSCAL, DSWAP, XERBLA
+*     ..
+*     .. Intrinsic Functions ..
+      INTRINSIC          MAX, SQRT
+
+
+*     Test the input parameters
+*
+      INFO = 0
+      UPPER = LSAME( UPLO, 'U' )
+      IF( .NOT.UPPER .AND. .NOT.LSAME( UPLO, 'L' ) ) THEN
+         INFO = -1
+      ELSE IF( N.LT.0 ) THEN
+         INFO = -2
+      ELSE IF( LDA.LT.MAX( 1, N ) ) THEN
+         INFO = -4
+      END IF
+      IF( INFO.NE.0 ) THEN
+         CALL XERBLA( 'LEV2PC', -INFO )
+         RETURN
+      END IF
+
+      stage1 = .true.
+*
+*     Quick return if possible
+*
+      IF( N.EQ.0 ) RETURN
+*
+*     Initialize PIV
+*
+      DO P = 1, N
+         PIV( P ) = P
+      enddo
+*
+*     Get unit roundoff
+*
+      U = DLAMCH( 'E' )
+*
+*     Compute stopping value
+*
+      CALL blas_dmax_val_subset( N, 0, A( 1, 1 ), LDA+1, PVT, DTEMP,
+     1                          indices(1), n_indices, subset_idx)
+      AJJ = A( PVT, PVT )
+      IF( AJJ.EQ.ZERO ) THEN
+         RANK = 0
+         GO TO 80
+      END IF
+
+*     Compute stopping value if not supplied
+*
+      IF( TOL1.LT.ZERO ) THEN
+         DSTOP = N*U*AJJ
+      ELSE
+         DSTOP = TOL1
+      END IF
+*
+*     Set first half of WORK to zero, holds dot products
+*
+      DO 20 P = 1, N
+         WORK( P ) = 0
+   20 CONTINUE
+*
+      IF( UPPER ) THEN
+*
+*        Compute the Cholesky factorization P' * A * P = U' * U
+
+         !DO 40 J = 1, N
+         J=1
+         j_loop_u: do while (J.le.N)
+
+*        Find pivot, test for exit, else swap rows and columns
+*        Update dot products, compute possible pivots which are
+*        stored in the second half of WORK
+*
+            DO P = J, N
+              IF( J.GT.1 ) THEN
+                 WORK( P ) = WORK( P ) + A( J-1, P )**2
+              END IF
+              WORK( N+P ) = A( P, P ) - WORK( P )
+            enddo
+
+            IF( J.GT.1 ) THEN
+               if(stage1) then
+                 CALL blas_dmax_val_subset( N-J+1, J-1, WORK( N+J ), 1,
+     1                 ITEMP, DTEMP,
+     2                 indices(J), n_indices-J+1, subset_idx )
+               else
+                 CALL blas_dmax_val_naive( N-J+1, WORK( N+J ), 1,
+     1                                   ITEMP, DTEMP)
+               endif
+               PVT = ITEMP + J - 1
+               AJJ = WORK( N+PVT )
+               IF( AJJ.LE.DSTOP ) THEN
+                  if (stage1) then
+                    stage1 = .false.
+                    dstop = tol2
+                    ! if we reject Ajj based on tol1, it may or may not be rejected
+                    ! with respect to tol2, so the step has to be redone
+                    ! J does not get incremented
+                    cycle j_loop_u
+                  else
+                    A( J, J ) = AJJ
+                    GO TO 70
+                  endif
+               END IF
+            END IF
+
+            if(stage1) then
+              J_pos = 0
+              PVT_pos = 0
+              do i=J, n_indices
+                if (indices(i) .eq. J) J_pos = i
+                if (indices(i) .eq. PVT) PVT_pos = i
+              enddo
+              ! swap not required, because the first value is not ever read again
+              if(J_pos .eq. 0) then
+                indices(PVT_pos) = indices(J)
+              else if (J_pos .ne. J) then
+                indices(J_pos) = indices(J)
+              endif
+            endif
+
+            IF( J.NE.PVT ) THEN
+*
+*              Pivot OK, so can now swap pivot rows and columns
+*
+               A( PVT, PVT ) = A( J, J )
+               CALL DSWAP( J-1, A( 1, J ), 1, A( 1, PVT ), 1 )
+               IF( PVT.LT.N )
+     $            CALL DSWAP( N-PVT, A( J, PVT+1 ), LDA,
+     $                        A( PVT, PVT+1 ), LDA )
+               CALL DSWAP( PVT-J-1, A( J, J+1 ), LDA, A( J+1, PVT ), 1 )
+*
+*              Swap dot products and PIV
+*
+               DTEMP = WORK( J )
+               WORK( J ) = WORK( PVT )
+               WORK( PVT ) = DTEMP
+               ITEMP = PIV( PVT )
+               PIV( PVT ) = PIV( J )
+               PIV( J ) = ITEMP
+            END IF
+*
+            AJJ = SQRT( AJJ )
+            A( J, J ) = AJJ
+*
+*           Compute elements J+1:N of row J
+*
+            IF( J.LT.N ) THEN
+               CALL DGEMV( 'Trans', J-1, N-J, -ONE, A( 1, J+1 ), LDA,
+     $                     A( 1, J ), 1, ONE, A( J, J+1 ), LDA )
+               CALL DSCAL( N-J, ONE / AJJ, A( J, J+1 ), LDA )
+            END IF
+
+            ! if the first stage is completed without hitting the threshold
+            if (stage1 .and. (J.eq.n_indices) ) then
+              stage1 = .false.
+              dstop = tol2
+            endif
+
+            J=J+1
+         enddo j_loop_u
+
+      ELSE
+*
+*        Compute the Cholesky factorization P' * A * P = L * L'
+*
+         !DO 60 J = 1, N
+         J=1
+         j_loop_l: do while (J.le.N)
+
+*
+*        Find pivot, test for exit, else swap rows and columns
+*        Update dot products, compute possible pivots which are
+*        stored in the second half of WORK
+*
+            DO 50 P = J, N
+*
+               IF( J.GT.1 ) THEN
+                  WORK( P ) = WORK( P ) + A( P, J-1 )**2
+               END IF
+               WORK( N+P ) = A( P, P ) - WORK( P )
+   50       CONTINUE
+*
+            IF( J.GT.1 ) THEN
+               if(stage1) then
+                 CALL blas_dmax_val_subset( N-J+1, J-1, WORK( N+J ), 1,
+     1                 ITEMP, DTEMP,
+     2                 indices(J), n_indices-J+1,subset_idx)
+               else
+                 CALL blas_dmax_val_naive( N-J+1, WORK( N+J ), 1,
+     1                                   ITEMP, DTEMP)
+               endif
+               PVT = ITEMP + J - 1
+               AJJ = WORK( N+PVT )
+               IF( AJJ.LE.DSTOP ) THEN
+                  if (stage1) then
+                    stage1 = .false.
+                    dstop = tol2
+                    ! if we reject Ajj based on tol1, it may or may not be rejected
+                    ! with respect to tol2, so the step has to be redone
+                    ! J does not get incremented
+                    cycle j_loop_l
+                  else
+                    A( J, J ) = AJJ
+                    GO TO 70
+                  endif
+               END IF
+            END IF
+
+            if(stage1) then
+              J_pos = 0
+              PVT_pos = 0
+              do i=J, n_indices
+                if (indices(i) .eq. J) J_pos = i
+                if (indices(i) .eq. PVT) PVT_pos = i
+              enddo
+              ! swap not required, because the first value is not ever read again
+              if(J_pos .eq. 0) then
+                indices(PVT_pos) = indices(J)
+              else if (J_pos .ne. J) then
+                indices(J_pos) = indices(J)
+              endif
+            endif
+
+            IF( J.NE.PVT ) THEN
+*
+*              Pivot OK, so can now swap pivot rows and columns
+*
+               A( PVT, PVT ) = A( J, J )
+               CALL DSWAP( J-1, A( J, 1 ), LDA, A( PVT, 1 ), LDA )
+               IF( PVT.LT.N )
+     $            CALL DSWAP( N-PVT, A( PVT+1, J ), 1, A( PVT+1, PVT ),
+     $                        1 )
+               CALL DSWAP( PVT-J-1, A( J+1, J ), 1, A( PVT, J+1 ), LDA )
+*
+*              Swap dot products and PIV
+*
+               DTEMP = WORK( J )
+               WORK( J ) = WORK( PVT )
+               WORK( PVT ) = DTEMP
+               ITEMP = PIV( PVT )
+               PIV( PVT ) = PIV( J )
+               PIV( J ) = ITEMP
+            END IF
+*
+            AJJ = SQRT( AJJ )
+            A( J, J ) = AJJ
+*
+*           Compute elements J+1:N of column J
+*
+            IF( J.LT.N ) THEN
+               CALL DGEMV( 'No tran', N-J, J-1, -ONE, A( J+1, 1 ), LDA,
+     $                     A( J, 1 ), LDA, ONE, A( J+1, J ), 1 )
+               CALL DSCAL( N-J, ONE / AJJ, A( J+1, J ), 1 )
+            END IF
+
+            ! if the first stage is completed without hitting the threshold
+            if (stage1 .and. (J.eq.n_indices) ) then
+              stage1 = .false.
+              dstop = tol2
+            endif
+
+            J=J+1
+         enddo j_loop_l
+
+      END IF
+
+*     Ran to completion, A has full rank
+*
+      RANK = N
+*
+      GO TO 80
+   70 CONTINUE
+*
+*     Rank is number of steps completed
+*
+      RANK = J - 1
+*
+   80 CONTINUE
+      RETURN
+
+      END SUBROUTINE twostage_LEV2PCHOL
+
+
+
+      SUBROUTINE twostage_LEV3PCHOL(UPLO, N, A, LDA, PIV, RANK, tol1,
+     1                              tol2, indices, n_indices,WORK,INFO)
+      implicit none
+*
+*     Craig Lucas, University of Manchester. January, 2004
+*     Some code taken from LAPACK routine DPOTF2
+*
+*  two-stage-ified by LNW
+
+*     .. Scalar Arguments ..
+      DOUBLE PRECISION   TOL1, TOL2
+      INTEGER            INFO, LDA, N, RANK, n_indices
+      CHARACTER          UPLO
+*     ..
+*     .. Array Arguments ..
+      DOUBLE PRECISION   A( LDA, * ), WORK( 2*N )
+      INTEGER            PIV( N ), indices(n_indices)
+
+
+
+*  Purpose
+*  =======
+*
+*  LEV3PCHOL computes the Cholesky factorization with complete
+*  pivoting of a real symmetric positive semidefinite matrix A.
+*
+*  The factorization has the form
+*     P' * A * P = U' * U ,  if UPLO = 'U',
+*     P' * A * P = L  * L',  if UPLO = 'L',
+*  where U is an upper triangular matrix and L is lower triangular, and
+*  P is stored as vector PIV.
+*
+*  This algorithm does not attempt to check that A is positive
+*  semidefinite. This version of the algorithm calls level 3 BLAS.
+*
+*  Arguments
+*  =========
+*
+*  UPLO    (input) CHARACTER*1
+*          Specifies whether the upper or lower triangular part of the
+*          symmetric matrix A is stored.
+*          = 'U':  Upper triangular
+*          = 'L':  Lower triangular
+*
+*  N       (input) INTEGER
+*          The order of the matrix A.  N >= 0.
+*
+*  A       (input/output) DOUBLE PRECISION array, dimension (LDA,N)
+*          On entry, the symmetric matrix A.  If UPLO = 'U', the leading
+*          n by n upper triangular part of A contains the upper
+*          triangular part of the matrix A, and the strictly lower
+*          triangular part of A is not referenced.  If UPLO = 'L', the
+*          leading n by n lower triangular part of A contains the lower
+*          triangular part of the matrix A, and the strictly upper
+*          triangular part of A is not referenced.
+*
+*          On exit, if INFO = 0, the factor U or L from the Cholesky
+*          factorization as above.
+*
+*  PIV     (output) INTEGER array, dimension (N)
+*          PIV is such that the nonzero entries are P( PIV(K), K ) = 1.
+*
+*  RANK    (output) INTEGER
+*          The rank of A given by the number of steps the algorithm
+*          completed.
+*
+*  TOL     (input) DOUBLE PRECISION
+*          User defined tolerance. If TOL < 0, then N*U*MAX( A(K,K) )
+*          will be used. The algorithm terminates at the (K-1)st step
+*          if the pivot <= TOL.
+*
+*  LDA     (input) INTEGER
+*          The leading dimension of the array A.  LDA >= max(1,N).
+*
+*  WORK    DOUBLE PRECISION array, dimension (2*N)
+*          Work space.
+*
+*  INFO    (output) INTEGER
+*          < 0: if INFO = -K, the K-th argument had an illegal value
+*          = 0  algorithm completed successfully.
+*
+*  =====================================================================
+*
+*     .. Parameters ..
+      DOUBLE PRECISION   ONE, ZERO
+      PARAMETER          ( ONE = 1.0D+0, ZERO = 0.0D+0 )
+*     ..
+*     .. Local Scalars ..
+      DOUBLE PRECISION   AJJ, DSTOP, DTEMP, U
+      INTEGER            ITEMP, J, JB, K, NB, P, PVT, subset_idx, tmp, I
+      INTEGER            J_pos, PVT_pos
+      LOGICAL            UPPER, stage1
+*     ..
+*     .. External Functions ..
+      REAL               DLAMCH
+      INTEGER            ILAENV
+      LOGICAL            LSAME
+      EXTERNAL           DLAMCH, ILAENV, LSAME
+*     ..
+*     .. External Subroutines ..
+      EXTERNAL           DGEMV, DSCAL, DSWAP, DSYRK, XERBLA
+*     ..
+*     .. Intrinsic Functions ..
+      INTRINSIC          MAX, MIN, SQRT
+*     ..
+*
+*     Test the input parameters.
+*
+      INFO = 0
+      UPPER = LSAME( UPLO, 'U' )
+      IF( .NOT.UPPER .AND. .NOT.LSAME( UPLO, 'L' ) ) THEN
+         INFO = -1
+      ELSE IF( N.LT.0 ) THEN
+         INFO = -2
+      ELSE IF( LDA.LT.MAX( 1, N ) ) THEN
+         INFO = -4
+      else if (tol1.gt.tol2 .and. tol1.ge.0.d0 .and. tol2.ge.0.d0) then
+         info = -5
+      END IF
+      IF( INFO.NE.0 ) THEN
+         CALL XERBLA( 'LEV3PC', -INFO )
+         RETURN
+      END IF
+
+      stage1 = .true.
+
+*     Quick return if possible
+*
+      IF( N.EQ.0 ) RETURN
+*
+*     Get block size
+*
+      NB = ILAENV( 1, 'DPOTRF', UPLO, N, -1, -1, -1 )
+      IF( NB.LE.1 .OR. NB.GE.N ) THEN
+*
+*        Use unblocked code
+*
+         CALL twostage_LEV2PCHOL( UPLO, N, A( 1, 1 ), LDA, PIV, RANK,
+     1                         tol1, tol2, indices, n_indices,WORK,INFO)
+         GO TO 110
+*
+      ELSE
+*
+*     Initialize PIV
+*
+         DO P = 1, N
+            PIV( P ) = P
+         enddo
+*
+*     Get unit roundoff
+*
+         U = DLAMCH( 'E' )
+*
+*     Compute stopping value
+*
+         CALL blas_dmax_val_subset( N, 0, A( 1, 1 ), LDA+1, PVT, DTEMP,
+     1                             indices(1), n_indices, subset_idx)
+         AJJ = A( PVT, PVT )
+         IF( AJJ.EQ.ZERO ) THEN
+            RANK = 0
+            GO TO 110
+         END IF
+
+*     Compute stopping value if not supplied
+         IF( tol1.LT.ZERO) tol1 = N*U*AJJ
+         IF( tol2.lt.zero) tol2 = 1000.d0 * tol1
+         DSTOP = tol1
+
+         IF( UPPER ) THEN
+*
+*           Compute the Cholesky factorization P' * A * P = U' * U
+*
+            DO 50 K = 1, N, NB
+*
+*              Account for last block not being NB wide
+*
+               JB = MIN( NB, N-K+1 )
+*
+*              Set relevant part of first half of WORK to zero,
+*              holds dot products
+*
+               DO P = K, N
+                  WORK( P ) = 0
+               ENDDO
+*
+               !DO 40 J = K, K + JB - 1
+               J=K
+               j_loop_u: DO while (J.le.K + JB - 1)
+*
+*              Find pivot, test for exit, else swap rows and columns
+*              Update dot products, compute possible pivots which are
+*              stored in the second half of WORK
+*
+                  DO 30 P = J, N
+*
+                    IF( J.GT.K ) THEN
+                      WORK( P ) = WORK( P ) + A( J-1, P )**2
+                    END IF
+                    WORK( N+P ) = A( P, P ) - WORK( P )
+*
+   30             CONTINUE
+*
+                  IF( J.GT.1 ) THEN
+                    if(stage1) then
+                      CALL blas_dmax_val_subset(N-J+1,J-1,WORK(N+J),1,
+     1                        ITEMP, DTEMP, indices(J),
+     2                        n_indices-J+1,subset_idx)
+                    else
+                      CALL blas_dmax_val_naive( N-J+1, WORK( N+J ), 1,
+     1                                        ITEMP, DTEMP)
+                    endif
+                    PVT = ITEMP + J - 1
+                    AJJ = WORK( N+PVT )
+                    IF( AJJ.LE.DSTOP ) THEN
+                      if (stage1) then
+                        stage1 = .false.
+                        dstop = tol2
+                        ! if we reject Ajj based on tol1, it may or may not be rejected
+                        ! with respect to tol2, so the step has to be redone
+                        ! J does not get incremented
+                        cycle j_loop_u
+                      else
+                        A( J, J ) = AJJ
+                        GO TO 100
+                      endif
+                    END IF
+                  END IF
+
+                  if(stage1) then
+                    J_pos = 0
+                    PVT_pos = 0
+                    do i=J, n_indices
+                      if (indices(i) .eq. J) J_pos = i
+                      if (indices(i) .eq. PVT) PVT_pos = i
+                    enddo
+                    ! swap not required, because the first value is not ever read again
+                    if(J_pos .eq. 0) then
+                      indices(PVT_pos) = indices(J)
+                    else if (J_pos .ne. J) then
+                      indices(J_pos) = indices(J)
+                    endif
+                  endif
+
+                  IF( J.NE.PVT ) THEN
+*
+*                    Pivot OK, so can now swap pivot rows and columns
+*
+                     A( PVT, PVT ) = A( J, J )
+                     CALL DSWAP( J-1, A( 1, J ), 1, A( 1, PVT ), 1 )
+                     IF( PVT.LT.N )
+     $                  CALL DSWAP( N-PVT, A( J, PVT+1 ), LDA,
+     $                              A( PVT, PVT+1 ), LDA )
+                     CALL DSWAP( PVT-J-1, A( J, J+1 ), LDA,
+     $                           A( J+1, PVT ), 1 )
+*
+*                    Swap dot products and PIV
+*
+                     DTEMP = WORK( J )
+                     WORK( J ) = WORK( PVT )
+                     WORK( PVT ) = DTEMP
+                     ITEMP = PIV( PVT )
+                     PIV( PVT ) = PIV( J )
+                     PIV( J ) = ITEMP
+                  END IF
+*
+                  AJJ = SQRT( AJJ )
+                  A( J, J ) = AJJ
+*
+*                 Compute elements J+1:N of row J.
+*
+                  IF( J.LT.N ) THEN
+                     CALL DGEMV( 'Trans', J-K, N-J, -ONE, A( K, J+1 ),
+     $                           LDA, A( K, J ), 1, ONE, A( J, J+1 ),
+     $                           LDA )
+                     CALL DSCAL( N-J, ONE / AJJ, A( J, J+1 ), LDA )
+                  END IF
+
+                  ! if the first stage is completed without hitting the threshold
+                  if (stage1 .and. (J.eq.n_indices) ) then
+                    stage1 = .false.
+                    dstop = tol2
+                  endif
+
+                 J = J + 1
+               enddo J_loop_u
+*
+*              Update trailing matrix, J already incremented
+*
+               IF( K+JB.LE.N ) THEN
+                  CALL DSYRK( 'Upper', 'Trans', N-J+1, JB, -ONE,
+     $                        A( K, J ), LDA, ONE, A( J, J ), LDA )
+               END IF
+*
+   50       CONTINUE
+*
+         ELSE
+*
+*        Compute the Cholesky factorization P' * A * P = L * L'
+*
+            DO 90 K = 1, N, NB
+*
+*              Account for last block not being NB wide
+*
+               JB = MIN( NB, N-K+1 )
+*
+*              Set relevant part of first half of WORK to zero,
+*              holds dot products
+*
+               DO 60 P = K, N
+                  WORK( P ) = 0
+   60          CONTINUE
+*
+               !DO 80 J = K, K + JB - 1
+               J=K
+               j_loop_l: DO while (J.le.K + JB - 1)
+*
+*              Find pivot, test for exit, else swap rows and columns
+*              Update dot products, compute possible pivots which are
+*              stored in the second half of WORK
+*
+                  DO 70 P = J, N
+*
+                     IF( J.GT.K ) THEN
+                        WORK( P ) = WORK( P ) + A( P, J-1 )**2
+                     END IF
+                     WORK( N+P ) = A( P, P ) - WORK( P )
+*
+   70             CONTINUE
+*
+                  IF( J.GT.1 ) THEN
+                    if(stage1) then
+                      CALL blas_dmax_val_subset(N-J+1,J-1,WORK(N+J),1,
+     1                        ITEMP, DTEMP, indices(J),
+     2                        n_indices-J+1,subset_idx)
+                    else
+                      CALL blas_dmax_val_naive( N-J+1, WORK( N+J ), 1,
+     1                                        ITEMP, DTEMP)
+                    endif
+                    PVT = ITEMP + J - 1
+                    AJJ = WORK( N+PVT )
+                    IF( AJJ.LE.DSTOP ) THEN
+                      if (stage1) then
+                        stage1 = .false.
+                        dstop = tol2
+                        ! if we reject Ajj based on tol1, it may or may not be rejected
+                        ! with respect to tol2, so the step has to be redone
+                        ! J does not get incremented
+                        cycle j_loop_l
+                      else
+                        A( J, J ) = AJJ
+                        GO TO 100
+                      endif
+                    END IF
+                  END IF
+
+                  if(stage1) then
+                    J_pos = 0
+                    PVT_pos = 0
+                    do i=J, n_indices
+                      if (indices(i) .eq. J) J_pos = i
+                      if (indices(i) .eq. PVT) PVT_pos = i
+                    enddo
+                    ! swap not required, because the first value is not ever read again
+                    if(J_pos .eq. 0) then
+                      indices(PVT_pos) = indices(J)
+                    else if (J_pos .ne. J) then
+                      indices(J_pos) = indices(J)
+                    endif
+                  endif
+
+                  IF( J.NE.PVT ) THEN
+
+*                    Pivot OK, so can now swap pivot rows and columns
+*
+                     A( PVT, PVT ) = A( J, J )
+                     CALL DSWAP( J-1, A( J, 1 ), LDA, A( PVT, 1 ), LDA )
+                     IF( PVT.LT.N )
+     $                  CALL DSWAP( N-PVT, A( PVT+1, J ), 1,
+     $                              A( PVT+1, PVT ), 1 )
+                     CALL DSWAP( PVT-J-1, A( J+1, J ), 1, A( PVT, J+1 ),
+     $                           LDA )
+*
+*                    Swap dot products and PIV
+*
+                     DTEMP = WORK( J )
+                     WORK( J ) = WORK( PVT )
+                     WORK( PVT ) = DTEMP
+                     ITEMP = PIV( PVT )
+                     PIV( PVT ) = PIV( J )
+                     PIV( J ) = ITEMP
+                  END IF
+*
+                  AJJ = SQRT( AJJ )
+                  A( J, J ) = AJJ
+*
+*                 Compute elements J+1:N of column J.
+*
+                  IF( J.LT.N ) THEN
+                     CALL DGEMV( 'No tran', N-J, J-K, -ONE, A( J+1, K ),
+     $                           LDA, A( J, K ), LDA, ONE, A( J+1, J ),
+     $                           1 )
+                     CALL DSCAL( N-J, ONE / AJJ, A( J+1, J ), 1 )
+                  END IF
+
+                  if (stage1 .and. (J.eq.n_indices) ) then
+                    stage1 = .false.
+                    dstop = tol2
+                  endif
+
+                 J=J+1
+               enddo j_loop_l
+*
+*              Update trailing matrix, J already incremented
+*
+               IF( K+JB.LE.N ) THEN
+                  CALL DSYRK( 'Lower', 'No Trans', N-J+1, JB, -ONE,
+     $                        A( J, K ), LDA, ONE, A( J, J ), LDA )
+               END IF
+*
+   90       CONTINUE
+*
+         END IF
+      END IF
+*
+*     Ran to completion, A has full rank
+*
+      RANK = N
+*
+      GO TO 110
+  100 CONTINUE
+*
+*     Rank is the number of steps completed
+*
+      RANK = J - 1
+*
+  110 CONTINUE
+      RETURN
+
+      END SUBROUTINE twostage_LEV3PCHOL
+
+
+* functionality: return the largest value in an array and its position
+*
+* N: number of elements to be compared in the array X
+* J: number of elements to be compared in X that are omitted in the front (offset), 0 or larger
+* X: the array
+* INCX: increments from one element to the next in X, must not be 0
+* K: index of largest component
+* R: the largest component
+* subset: array of indices. only the index-th of the N values to be compared
+* n_subset: number of entries in subset
+* index of chosen entry in subset (required for later swapping)
+
+      SUBROUTINE BLAS_DMAX_VAL_SUBSET(N, J, X, INCX, K, R,
+     1                                subset,n_subset,subset_idx)
+      INTEGER           N, J, INCX, K
+      double precision  X(1+(N-1) * ABS(INCX)), R
+      integer i_all, subset(n_subset), i, subset_idx, ii, jj
+
+      if (n.le.0) then
+        k=0
+        r=0.0
+        return
+      endif
+
+      subset_idx = 0
+      k = 0
+      r = -HUGE(1.0)
+
+      ! iterate through the subset
+      do i=1,n_subset
+        ! find index with respect to X
+        i_all = (subset(i)-1) * (incx-1) + subset(i) - J ! relative to all entries in X (which are passed to this function)
+        if(x(i_all) .gt. r) then
+          r = x(i_all)
+          k = subset(i) - J
+          subset_idx = i
+        endif
+      enddo
+
+      END SUBROUTINE BLAS_DMAX_VAL_SUBSET
+
+
+      SubRoutine CD_InCore_p(X,n,Vec,MxVec,iD,NumCho,Thr,irc)
+*************************************************************
+*
+*   <DOC>
+*     <Name>CD\_InCore\_p</Name>
+*     <Syntax>Call CD\_InCore\_p(X,n,Vec,MxVec,iD,NumCho,Thr,irc)</Syntax>
+*     <Arguments>
+*       \Argument{X}{Matrix to be Cholesky decomposed, dimension
+*                    X(n,n)}{Real*8}{inout}
+*       \Argument{n}{Linear dimension of X}{Integer}{in}
+*       \Argument{Vec}{Storage array for Cholesky vectors, dimension
+*                      Vec(n,MxVec)}{Real*8}{out}
+*       \Argument{MxVec}{Max. number of vectors allowed}{Integer}{in}
+*       \Argument{iD}{Index array for parent diagonals, dimension
+*                     iD(MxVec)}{Integer}{inout}
+*       \Argument{NumCho}{Number of Cholesky vectors}{Integer}{out}
+*       \Argument{Thr}{Decomposition threshold (precision)}
+*                {Real*8}{in}
+*       \Argument{irc}{Return code}{Integer}{out}
+*     </Arguments>
+*     <Purpose>Cholesky decompose the symmetric positive (semi-)
+*              definite matrix X</Purpose>
+*     <Dependencies></Dependencies>
+*     <Author>Francesco Aquilante</Author>
+*     <Modified_by></Modified_by>
+*     <Side_Effects></Side_Effects>
+*     <Description>
+*        The n-by-n matrix X is Cholesky decomposed and the resulting
+*        NumCho Cholesky vectors are returned in array Vec. Note that X
+*        is modified in this routine! The array iD(k) on exit contains
+*        the index of the diagonal from which the k-th Cholesky
+*        vector was generated. A non-zero return code signals
+*        that an error has occured (X might f.ex. be non-positive
+*        (semi-) definite) and the output is ill-defined.
+*     </Description>
+*    </DOC>
+*
+*************************************************************
+
+      Implicit None
+      Integer n, MxVec, NumCho, irc
+      Real*8  X(n,n)
+      Real*8  Vec(n,MxVec)
+      Real*8  Thr
+      Integer iD(MxVec)
+
+      Character*11 SecNam
+      Parameter (SecNam = 'CD_InCore_p')
+
+      Real*8 DefThr
+      Parameter (DefThr = 1.0d-6)
+      Real*8 ThrNeg, ThrFail
+      Parameter (ThrNeg = -1.0d-13, ThrFail = -1.0d-8)
+
+      irc = 0
+      NumCho = 0
+      If (n .lt. 1) Return ! exit (nothing to do)
+      If (Thr .lt. 0.0d0) Thr = DefThr
+
+      If (MxVec .gt. 0) Then
+         Call CD_InCore_1p(X,n,Vec,MxVec,NumCho,Thr,ThrNeg,ThrFail,
+     &                     iD,irc)
+      Else
+         irc = -1
+      End If
+
+      End
+
+
+CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+      SubRoutine CD_InCore_1p(X,n,Vec,MxVec,NumCho,Thr,ThrNeg,ThrFail,
+     &                       iD,irc)
+C
+C Author:   F. Aquilante, March 2006
+C
+C Snicked from CD_InCore_1 :
+C
+C     Thomas Bondo Pedersen, October 2004.
+C
+C     Purpose: Cholesky decompose the n-by-n matrix X.
+C              Vectors are returned in Vec array.
+C
+C     Return code (irc):
+C
+C        0 -- decomposition success.
+C      101 -- negative diagonal encountered (i.e. < ThrFail)
+C      102 -- number of vectors needed exceeds max. allowed (MxVec)
+C
+C     Note: the algorithm is designed for incomplete Cholesky
+C     decomposition, i.e. for semi-definitive matrices, and thus makes
+C     use of level-1 BLAS only.
+C
+C     Feature: In/Out argument iD(MxVec).
+C              iD(k) on exit contains the index of the diagonal
+C                    from which the k-th Cholesky vector was generated
+C
+      Implicit None
+      Integer n, MxVec, NumCho, irc
+      Real*8  X(n,n), Vec(n,MxVec)
+      Real*8  Thr, ThrNeg, ThrFail
+      Integer iD(MxVec)
+
+      Integer i, imax, j
+      Integer iPass
+      Real*8  Xmax, Factor, xFac, Acc
+
+      irc = 0
+
+      NumCho = 0
+      Acc=Min(1.0D-12,thr*1.0D-2)
+      xFac = 0.0D0  ! dummy set
+      Do iPass = 1,n
+
+         Xmax = 0.0d0
+         imax = 0
+         Do i = 1,n
+            If (X(i,i) .lt. ThrNeg) Then
+               If (X(i,i) .lt. ThrFail) Then
+                  irc = 101
+                  Return
+               Else
+                  Do j = 1,n
+                     X(j,i) = 0.0d0
+                     X(i,j) = 0.0d0
+                  End Do
+               End If
+            End If
+            If (X(i,i) .gt. Xmax+Acc) Then
+               Xmax = X(i,i)
+               imax = i
+            End If
+         End Do
+
+         If (Xmax .le. Thr) Return ! converged
+         xFac = 1.0d0/sqrt(abs(Xmax))
+
+         If (NumCho .eq. MxVec) Then ! too many vectors
+            irc = 102
+            Return
+         End If
+
+         Do j = 1,NumCho
+            Factor = -Vec(imax,j)
+            Call dAXPY(n,Factor,Vec(1,j),1,X(1,imax),1)
+         End Do
+         X(imax,imax) = Xmax
+
+         NumCho = NumCho + 1
+         Do i = 1,n
+            If (X(i,i) .eq. 0.0d0) Then
+               Vec(i,NumCho) = 0.0d0
+            Else
+               Vec(i,NumCho) = xFac*X(i,imax)
+            End If
+         End Do
+
+         Do i = 1,n
+            X(i,i) = X(i,i) - Vec(i,NumCho)**2
+         End Do
+         X(imax,imax) = 0.0d0
+         iD(NumCho) = imax
+
+      End Do
+
+      End

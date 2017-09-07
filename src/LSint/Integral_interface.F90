@@ -5,8 +5,7 @@ MODULE IntegralInterfaceMOD
   use LSparameters
   use LSTIMING
   use molecule_typetype, only: MOLECULE_PT, ATOMITEM,MOLECULEINFO
-  use molecule_type, only: build_pointmolecule, DETERMINE_MAXCOOR, &
-       & free_moleculeinfo,build_atomicmolecule
+  use molecule_type
   use integral_type, only: INTEGRALINPUT
   use integraloutput_typetype, only: INTEGRALOUTPUT
   use integraloutput_type!, only: initintegraloutputdims,initintegraloutputpdm
@@ -54,7 +53,6 @@ MODULE IntegralInterfaceMOD
   use screen_mod,only: screen_add_associate_item, screen_init, screen_free
   use f12_module, only: free_ggem, set_ggem, stgfit
   use linsolvdf, only: linsolv_df
-!  use IntegralInterfaceModuleDF, only: ii_get_df_j_gradient, ii_get_df_coulomb_mat, ii_get_df_exchange_mat, ii_get_pari_df_exchange_mat
   use SphCart_Matrices, only: BUILD_CART_TO_SPH_MAT
   use gridgenerationmodule
   use II_XC_interfaceModule
@@ -164,10 +162,10 @@ IF(SETTING%SCHEME%DEBUGOVERLAP)THEN
      sameMolecule = .FALSE.
   ENDIF
 ELSE
-   call initIntegralOutputDims(setting%Output,nbast,1,nbast,1,1)
-   IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,3)
-   CALL ls_getIntegrals(AORdefault,AOempty,AORdefault,AOempty,&
-        &OverlapOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+  call initIntegralOutputDims(setting%Output,nbast,1,nbast,1,1)
+  IF(mat_is_scalapack_type()) call initIntegralOutputPDM(setting%scheme%memdist,setting%Output,nbast,nbast,1,3)
+  CALL ls_getIntegrals(AORdefault,AOempty,AORdefault,AOempty,&
+       &OverlapOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
   IF(ASSOCIATED(setting%molecule(1)%p,setting%molecule(3)%p))THEN
      sameMolecule = .TRUE.
   ELSE
@@ -198,7 +196,7 @@ TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR,IPRINT,AO1,AO2
 LOGICAL               :: GCAO1,GCAO2
 !
-Integer             :: i,j,LU,nbast2,nbast1
+Integer             :: nbast2,nbast1
 logical                    :: sameMolSave(4,4)
 
 !set threshold 
@@ -316,7 +314,6 @@ TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR,AO1,AO2
 !
 TYPE(MATRIX),target :: tmp
-Real(realk)         :: OLDTHRESH
 
 CALL II_get_nucel_mat_mixed(LUPRI,LUERR,SETTING,h,AO1,AO2)
 !write(lupri,*) 'QQQ New mixed h:',mat_dotproduct(h,h)
@@ -370,7 +367,6 @@ TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR
 !
 Integer               :: nbast
-real(realk)           :: OLDTHRESH
 real(realk)         :: TS,TE
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -402,7 +398,6 @@ TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR,AO1,AO3
 !
 Integer               :: nbast1,nbast3
-real(realk)           :: OLDTHRESH
 real(realk)         :: TS,TE
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -441,7 +436,6 @@ INTEGER               :: LUPRI,LUERR,nbast1,nbast3,AO1,AO3
 real(realk)           :: T(nbast1,nbast3)
 TYPE(LSSETTING)       :: SETTING
 !
-real(realk)           :: OLDTHRESH
 real(realk)         :: TS,TE
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -472,7 +466,6 @@ INTEGER               :: LUPRI,LUERR
 !
 Integer             :: nbast
 TYPE(MATRIX)        :: temp
-real(realk)         :: OLDTHRESH
 real(realk)         :: TS,TE
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -558,8 +551,6 @@ TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR,AO1,AO2
 !
 Integer             :: nbast1,nbast2
-TYPE(MATRIX)        :: temp
-real(realk)         :: OLDTHRESH
 real(realk)         :: TS,TE
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -617,7 +608,6 @@ real(realk)           :: h(nbast1,nbast2)
 TYPE(LSSETTING)       :: SETTING
 !
 real(realk),pointer :: temp(:,:)
-real(realk)         :: OLDTHRESH
 real(realk)         :: TS,TE
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -650,7 +640,6 @@ Integer,intent(IN)            :: lupri,luerr
 Type(matrix),intent(INOUT)    :: Sx(3) !Sx,Sy,Sz
 !
 integer             :: nbast,I
-real(realk)         :: OLDTHRESH
 real(realk),parameter ::  D05=0.5E0_realk
 call time_II_operations1()
 !set threshold
@@ -682,7 +671,6 @@ Type(matrix),intent(IN)      :: D(ndmat)
 !
 Type(matrix)       :: Dmat_AO(ndmat)
 integer             :: I
-real(realk)         :: OLDTHRESH
 !set threshold 
 call time_II_operations1()
 IF(ndmat.NE.1)call lsquit('option not verified in II_get_maggradOverlap',-1)
@@ -726,7 +714,6 @@ Integer,intent(IN)            :: lupri,luerr
 Type(matrix),intent(INOUT)    :: Sx(3) !Sx,Sy,Sz
 !
 integer             :: nbast,I
-real(realk)         :: OLDTHRESH
 real(realk),parameter ::  D05=0.5E0_realk
 !set threshold 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
@@ -754,7 +741,6 @@ Integer,intent(IN)            :: lupri,luerr
 Type(matrix),intent(INOUT)    :: Sx(3) !Sx,Sy,Sz
 !
 integer             :: nbast,I
-real(realk)         :: OLDTHRESH
 real(realk),parameter ::  D05=0.5E0_realk
 !set threshold 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
@@ -783,7 +769,6 @@ TYPE(LSSETTING)     :: SETTING
 INTEGER             :: LUPRI,LUERR
 !
 Integer             :: nbast
-real(realk)         :: OLDTHRESH
 type(MOLECULE_PT)   :: temp,Point
 
 CALL mat_zero(Integral)
@@ -820,7 +805,6 @@ INTEGER             :: LUPRI,LUERR
 !
 TYPE(MATRIX)        :: D_AO
 Integer             :: nbast
-real(realk)         :: OLDTHRESH
 type(MOLECULE_PT)   :: temp,Point
 !set threshold 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
@@ -868,7 +852,6 @@ TYPE(LSSETTING)     :: SETTING
 !
 TYPE(matrix)        :: D_AO
 Integer             :: nbast
-real(realk)         :: OLDTHRESH
 type(MOLECULE_PT)   :: temp,Point
 real(realk)         :: TS,TE
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -903,6 +886,7 @@ CALL retrieve_Output(lupri,setting,output,setting%IntegralTransformGC)
 CALL LSTIMER('ElPot ',TS,TE,LUPRI)
 !call print_mol(setting%MOLECULE(3)%p,lupri)
 END SUBROUTINE II_get_ep_integrals3
+
 
 !> \brief Calculates the full molecular gradient
 !> \author T. Kjaergaard
@@ -1620,7 +1604,6 @@ Type(matrixp),intent(IN)      :: Dmat(ndmat)
 !
 Type(matrixp)       :: Dmat_AO(ndmat)
 integer             :: nAtoms,I,nAtomsTmp,nAO,nAuxTmp
-real(realk)         :: OLDTHRESH
 logical :: saveNOSEGMENT,reCalcGab
 call time_II_operations1()
 
@@ -1695,7 +1678,6 @@ Type(matrixp),intent(IN)      :: Dmat(ndmat)
 Type(matrixp)                 :: Dmat_AO(ndmat)
 !
 integer             :: nAtoms,I,nAtomsTmp,nAO,nAuxTmp
-real(realk)         :: OLDTHRESH
 call time_II_operations1()
 IF(ndmat.NE.1)call lsquit('This option in II_get_kinetic_gradient have not been verified',-1)
 !set threshold 
@@ -3844,23 +3826,24 @@ LOGICAL :: IntegralTransformGC,CSintsave,PSintsave,FoundOnDisk
 LOGICAL :: FoundInMem,CS_INT,PS_INT
 INTEGER :: THR,I,ilst,J,K,dummy
 CHARACTER(len=10) :: INTTYPE(2)
-integer :: Oper(9)
+integer :: Oper(10)
 Character(80)       :: Filename
 Character(53)       :: identifier
 Character(22)       :: label1,label2
-real(realk)         :: OLDTHRESH
 real(realk),pointer :: screenMat(:,:)
 Integer   :: natoms,n1,n2
 integer(kind=short) :: GABelm
 integer(kind=short),pointer :: MAT2(:,:)
-logical :: dofit,doF12,doscreen
+logical :: dofit,doF12,doscreen,donrparifit
 integer :: AO1,AO2,AO3,AO4
 dummy=1
 call time_II_operations1()
 
 dofit = SETTING%SCHEME%DENSFIT .OR. SETTING%SCHEME%PARI_J .OR. &
-     & SETTING%SCHEME%PARI_K .OR. SETTING%SCHEME%MOPARI_K .OR. &
-     & SETTING%SCHEME%PreCalcDFscreening
+        SETTING%SCHEME%PARI_K .OR. SETTING%SCHEME%MOPARI_K .OR. &
+        SETTING%SCHEME%PreCalcDFscreening
+
+donrparifit = setting%scheme%non_robust2_pari_j.or.setting%scheme%non_robust2_pari_k.or.setting%scheme%non_robust2_mopari_k
 
 doF12 = SETTING%SCHEME%PreCalcF12screening
 doscreen = SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN &
@@ -3878,27 +3861,29 @@ IF(SETTING%SCHEME%saveGABtoMem)THEN
     Oper(6)=GGemCouOperator
     Oper(7)=GGemGrdOperator
     Oper(8)=CoulombOperator !Density-fitting screening integrals
-    Oper(9)=GGemQuaOperator
+    Oper(9)=CoulombOperator !Density-fitting screening integrals for non-robust aux basis
+    Oper(10)=GGemQuaOperator
     CS_INT = SETTING%SCHEME%CS_SCREEN
     PS_INT = SETTING%SCHEME%PS_SCREEN
     DO J=1,size(Oper)
        IF(J.EQ.3.AND.(.NOT.SETTING%SCHEME%SR_EXCHANGE) )CYCLE
        IF(J.EQ.4.AND.(.NOT.SETTING%SCHEME%CAM) )CYCLE
        IF(doF12)THEN
-          IF((J.EQ.5.OR.J.EQ.6).OR.(J.EQ.7.OR.J.EQ.9))THEN
+          IF((J.EQ.5.OR.J.EQ.6).OR.(J.EQ.7.OR.J.EQ.10))THEN
              call SetGGem(Oper(J),Setting)
           ENDIF
        ELSE
           IF(J.EQ.5)CYCLE
           IF(J.EQ.6)CYCLE
           IF(J.EQ.7)CYCLE
-          IF(J.EQ.9)CYCLE
+          IF(J.EQ.10)CYCLE
        ENDIF
        IF(J.EQ.5.AND.(.NOT.SETTING%GGEM%is_set) )CYCLE
        IF(J.EQ.6.AND.(.NOT.SETTING%GGEM%is_set) )CYCLE
        IF(J.EQ.7.AND.(.NOT.SETTING%GGEM%is_set) )CYCLE
        IF(J.EQ.8.AND.(.NOT.dofit) )CYCLE
-       IF(J.EQ.9.AND.(.NOT.SETTING%GGEM%is_set) )CYCLE
+       IF(J.EQ.9.AND.(.NOT.donrparifit) )CYCLE
+       IF(J.EQ.10.AND.(.NOT.SETTING%GGEM%is_set) )CYCLE
        nullify(GAB)
        THR = ABS(NINT(LOG10(SETTING%SCHEME%intTHRESHOLD)))
        call io_get_CSidentifier(identifier,THR,Setting%MOLECULE(1)%p,&
@@ -3912,6 +3897,11 @@ IF(SETTING%SCHEME%saveGABtoMem)THEN
           AO1 = AODFdefault
           AO2 = AOEmpty
           AO3 = AODFdefault
+          AO4 = AOEmpty
+       ELSE IF (J.eq.9) THEN
+          AO1 = AOnrpariaux
+          AO2 = AOEmpty
+          AO3 = AOnrpariaux
           AO4 = AOEmpty
        ELSE
           AO1 = AORdefault
@@ -4292,7 +4282,6 @@ Logical,intent(IN)            :: GC1,GC2
 !
 Type(matrixp)       :: DFDmat_AO(ndmat)
 integer             :: nAtoms,I,nAtomsTmp,nAO,nAuxTmp
-real(realk)         :: OLDTHRESH
 call time_II_operations1()
 IF(ndmat.NE.1)call lsquit('option not verified in II_get_reorthoNormalization',-1)
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
@@ -4346,7 +4335,6 @@ Type(matrixp),intent(IN)      :: DFDmat(ndmat)
 !
 Type(matrixp)       :: DFDmat_AO(ndmat)
 integer             :: nAtoms,I
-real(realk)         :: OLDTHRESH
 call time_II_operations1()
 IF(ndmat.NE.1)call lsquit('option not verified in II_get_reorthoNormalization',-1)
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
@@ -4393,7 +4381,6 @@ Integer,intent(IN)            :: lupri,luerr,natoms
 Type(matrix),intent(INOUT)    :: Hx(3*natoms) !hx,hy,hz for each atom
 !
 integer             :: nbast
-real(realk)         :: OLDTHRESH
 call time_II_operations1()
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = Hx(1)%nrow
@@ -4421,7 +4408,6 @@ Integer,intent(IN)            :: lupri,luerr,natoms
 Type(matrix),intent(INOUT)    :: Hx(3*natoms) !hx,hy,hz for each atom
 !
 integer             :: nbast,I
-real(realk)         :: OLDTHRESH
 !FIX ME is this necessary 
 do I=1,3*natoms
    CALL mat_zero(hx(I))
@@ -4454,7 +4440,6 @@ Integer,intent(IN)            :: lupri,luerr,natoms
 Type(matrix),intent(INOUT)    :: Sx(3*natoms) !Sx,Sy,Sz for each atom
 !
 integer             :: nbast
-real(realk)         :: OLDTHRESH
 call time_II_operations1()
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = Sx(1)%nrow
@@ -4507,7 +4492,6 @@ Integer,intent(IN)            :: lupri,luerr,natoms
 Type(matrix),intent(INOUT)    :: Sx(3*natoms) !Sx,Sy,Sz for each atom
 !
 integer             :: nbast
-real(realk)         :: OLDTHRESH
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = Sx(1)%nrow
 call initIntegralOutputDims(setting%output,nbast,1,nbast,1,3*natoms)
@@ -4534,7 +4518,7 @@ Type(matrix),intent(INOUT)    :: Kx(3*natoms) !Kx,Ky,Kz for each atom
 Type(matrix)        :: Dmat_AO
 integer   :: Oper
 integer             :: nbast,ndmats
-real(realk)         :: OLDTHRESH,TS,TE
+real(realk)         :: TS,TE
 real(realk),pointer :: DfullRHS(:,:,:)
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -4589,7 +4573,7 @@ Type(matrix),intent(INOUT)    :: Jx(3*natoms) !Kx,Ky,Kz for each atom
 Type(matrix)        :: Dmat_AO
 integer   :: Oper
 integer             :: nbast,ndmats
-real(realk)         :: OLDTHRESH,TS,TE
+real(realk)         :: TS,TE
 real(realk),pointer :: DfullRHS(:,:,:)
 call time_II_operations1()
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -5190,7 +5174,7 @@ Real(realk),pointer   :: integrals(:,:,:,:,:)
 INTEGER               :: a,b,c,d,X
 type(matrix)          :: Dmat,Fx(3),Dmat_AO,TmpFx
 REAL(REALK),pointer   :: Fxfull(:,:,:),Dfull(:,:) 
-real(realk) :: KFAC,JFAC,maxCoor,OLDTHRESH
+real(realk) :: KFAC,JFAC,maxCoor
 Real(realk),pointer   :: integrals2(:,:,:,:,:)
 call time_II_operations1()
 call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBast,nAux)
@@ -5356,7 +5340,7 @@ type(matrix)          :: Dmat(1),Kx(3)
 !
 type(matrix)          :: tempm1,DMAT_AO
 type(matrix),pointer  :: D2(:),Kx2(:)
-real(realk) :: KFAC,maxCoor,OLDTHRESH,TS,TE
+real(realk) :: KFAC,maxCoor,TS,TE
 Real(realk),pointer   :: DFULLRHS(:,:,:)
 integer      :: Oper,isym,ndmat2,idmat,i
 logical,pointer :: symmetricD(:)
@@ -5452,7 +5436,7 @@ logical               :: symmetricD(nDmat)
 !
 type(matrix)          :: tempm1,DMAT_AO(ndmat)
 INTEGER               :: ndmat,idmat
-real(realk) :: KFAC,maxCoor,OLDTHRESH,TS,TE
+real(realk) :: KFAC,maxCoor,TS,TE
 Real(realk),pointer   :: DFULLRHS(:,:,:)
 integer      :: Oper
 IF (ABS(SETTING%SCHEME%exchangeFactor).LT.1.0E0-15_realk)RETURN
@@ -5504,7 +5488,7 @@ INTEGER               :: LUPRI,LUERR
 Integer             :: idmat,incdmat,nrow,ncol
 Real(realk),pointer :: DfullLHS(:,:,:)
 Real(realk),pointer :: DfullRHS(:,:,:)
-Real(realk)         :: fac,KFAC,maxCoor,OLDTHRESH,TS,TE
+Real(realk)         :: fac,KFAC,maxCoor,TS,TE
 integer    :: Oper,dascreen_thrlog
 Logical :: DaLink,LSDaLink,LSDaScreen
 IF (ABS(SETTING%SCHEME%exchangeFactor).LT.1.0E0-15_realk)RETURN
@@ -5632,7 +5616,7 @@ INTEGER               :: LUPRI,LUERR,nbast,ndmat
 type(matrix)          :: Dmat(ndmat),Jx(3*ndmat)
 !
 INTEGER               :: idmat
-real(realk)           :: maxCoor,OLDTHRESH
+real(realk)           :: maxCoor
 type(matrix)          :: Dmat_AO(ndmat)
 
 !The size of the magnetic derivative integral will increase with 
@@ -5681,7 +5665,7 @@ INTEGER               :: LUPRI,LUERR,nbast,ndmat
 type(matrix)          :: Dmat(ndmat),Jx(3*ndmat)
 !
 INTEGER               :: idmat
-real(realk)           :: maxCoor,OLDTHRESH
+real(realk)           :: maxCoor
 type(matrix)          :: Dmat_AO(ndmat)
 
 IF(SETTING%SCHEME%FMM) call lsquit('not tested',-1)
@@ -5820,7 +5804,7 @@ real(realk)           :: modThresh
 !
 Real(realk)  :: Econt2(ndmat)
 integer :: idmat
-real(realk)         :: OLDTHRESH,Kfac
+real(realk)         :: Kfac
 
 IF(setting%IntegralTransformGC)THEN
    call lsquit('IntegralTransformGC in II_get_Econt1 use .NOGCBASIS',-1)
@@ -6566,7 +6550,7 @@ ELSE
    IntegralTransformGC=.FALSE.
 ENDIF
 
-IF (SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J) THEN
+IF (SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J.OR.SETTING%SCHEME%NON_ROBUST2_PARI_J) THEN
   !Consistency testing
   IF ((AO1.NE.AORdefault).OR.(AO2.NE.AORdefault).OR.(AO3.NE.AORdefault).OR.(AO4.NE.AORdefault)&
      &.OR.(Oper.NE.CoulombOperator)) call lsquit('Error in II_get_coulomb_mat_mixed',-1)
@@ -7635,11 +7619,10 @@ IF (setting%scheme%intprint.GT.10) THEN
   ENDDO
 ENDIF
 
-IF (SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J) THEN
+IF (SETTING%SCHEME%DENSFIT.OR.SETTING%SCHEME%PARI_J.OR.SETTING%SCHEME%NON_ROBUST2_PARI_J) THEN
   !Consistency testing
   IF ((AO1.NE.AORdefault).OR.(AO2.NE.AORdefault).OR.(AO3.NE.AORdefault).OR.(AO4.NE.AORdefault)&
      &.OR.(Oper.NE.CoulombOperator)) call lsquit('Error in II_get_coulomb_mat_mixed',-1)
-
   CALL II_get_df_coulomb_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
 ELSE
   CALL II_get_regular_coulomb_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat,AO1,AO2,AO3,AO4,Oper)
@@ -8018,11 +8001,12 @@ IF (SETTING%SCHEME%DF_K) THEN
         CALL LSQUIT('Error in II_get_exchange_mat1. DF_K is only implemented for regular AOs',-1)
 
    CALL II_get_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
-ELSE IF (SETTING%SCHEME%PARI_K.OR.SETTING%SCHEME%MOPARI_K) THEN
+ELSE IF (SETTING%SCHEME%PARI_K.OR.SETTING%SCHEME%MOPARI_K.OR.&
+         SETTING%SCHEME%NON_ROBUST2_PARI_K.or.SETTING%SCHEME%NON_ROBUST2_moPARI_K) THEN
    IF ((AO1.NE.AORdefault).OR.(AO2.NE.AORdefault).OR.&
         (AO3.NE.AORdefault).OR.(AO4.NE.AORdefault)) &
         & CALL LSQUIT('Error in II_get_exchange_mat1. PARI_K is only implemented for regular AOs',-1)
-   CALL II_get_pari_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
+    CALL II_get_pari_df_exchange_mat(LUPRI,LUERR,SETTING,Dmat,F,ndmat)
 ELSE
    IF (((AO1.NE.AORdefault).OR.(AO2.NE.AORdefault).OR.&
         (AO3.NE.AORdefault).OR.(AO4.NE.AORdefault) &
@@ -8030,6 +8014,7 @@ ELSE
         & CALL LSQUIT('Error in II_get_exchange_mat1. Mixed exchange does not work with GC basis',-1)
    CALL II_get_exchange_mat_regular(LUPRI,LUERR,SETTING,Dmat,ndmat,F,AO1,AO3,AO2,AO4,Oper)
 ENDIF
+
 
 IF(IntegralTransformGC)THEN
    DO I=1,ndmat
@@ -8043,6 +8028,8 @@ IF(IntegralTransformGC)THEN
 ENDIF
 
 END SUBROUTINE II_get_exchange_mat1
+
+
 
 !> \brief Calculates the exchange matrix using explicit 4 center 
 !> \author T. Kjaergaard
@@ -8885,6 +8872,7 @@ real(realk),intent(inout) :: CenterAB(3,nbatches,nbatches)
 call II_get_2int_BatchScreenMat(LUPRI,LUERR,SETTING,nbatches,GAB,nbast)
 !call ls_QQRCenterAndExtent(LUPRI,LUERR,SETTING,nbast,ExtentAB,CenterAB)
 END SUBROUTINE II_get_QQRinfo
+
 
 End MODULE IntegralInterfaceMOD
 

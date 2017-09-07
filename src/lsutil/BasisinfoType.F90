@@ -11,7 +11,7 @@ MODULE basis_typetype
  INTEGER, PARAMETER      :: maxBasisSetInLIB=10
  INTEGER, PARAMETER      :: maxNumberOfChargesinLIB=10
 !Remember to modify nBasisBasParam if you add a basis set to the list. 
- Integer,parameter :: nBasisBasParam=7
+ Integer,parameter :: nBasisBasParam=8
  Integer,parameter :: RegBasParam=1
  Integer,parameter :: AUXBasParam=2
  Integer,parameter :: CABBasParam=3
@@ -19,22 +19,23 @@ MODULE basis_typetype
  Integer,parameter :: VALBasParam=5
  Integer,parameter :: GCTBasParam=6
  Integer,parameter :: ADMBasParam=7
+ Integer,parameter :: NRPARIBasParam=8
 
  character(len=9),parameter :: BasParamLABEL(nBasisBasParam) = &
       & (/'REGULAR  ','AUXILIARY','CABS     ','JKAUX    ',&
-      & 'VALENCE  ','GCTRANS  ','ADMM     '/)
+      & 'VALENCE  ','GCTRANS  ','ADMM     ','NRPARIAUX'/)
 
 TYPE segment
 INTEGER                 :: nrow
 INTEGER                 :: ncol
-real(realk),pointer     :: elms(:)     
-real(realk),pointer     :: Exponents(:)  !length=nrow
-real(realk),pointer     :: UCCelms(:) !Unmodified ContractionCoefficients
+real(realk),pointer     :: elms(:) ! length = nrow*ncol
+real(realk),pointer     :: Exponents(:)  !length = nrow
+real(realk),pointer     :: UCCelms(:) !Unmodified ContractionCoefficients, length = nrow*ncol
 END TYPE segment
 
 TYPE SHELL
-INTEGER                 :: nprim  !=#primitives
-INTEGER                 :: norb   !=#orbitals
+INTEGER                 :: nprim  != #primitives, without the number of angular functions
+INTEGER                 :: norb   != #orbitals, contracted but without the number of angular functions
 !TYPE(segment),pointer :: segment(:) 
 TYPE(segment)           :: segment(maxBASISsegment) 
 INTEGER                 :: nsegments
@@ -43,8 +44,8 @@ END TYPE SHELL
 TYPE ATOMTYPEITEM
 LOGICAL                  :: FAMILY !TYPE BASISSET
 INTEGER                  :: nAngmom
-INTEGER                  :: ToTnorb !total number of orbitals
-INTEGER                  :: ToTnprim!total number of primitives
+INTEGER                  :: ToTnprim!total number of primitives, summed over all shells and multiplied with the number of angular functions
+INTEGER                  :: ToTnorb !total number of orbitals, summed over all shells and multiplied with the number of angular functions
 INTEGER                  :: Charge
 !TYPE(ANGMOMITEM),pointer :: ANGMOM(:)
 TYPE(SHELL)              :: SHELL(maxAOangmom)
@@ -133,7 +134,7 @@ END TYPE BRAKEBASINFO
 public ::  maxBASISsegment,maxBasisSetInLIB,maxNumberOfChargesinLIB,&
      & nBasisBasParam,RegBasParam,AUXBasParam,&
      & CABBasParam,JKBasParam,VALBasParam,&
-     & GCTBasParam,ADMBasParam,BasParamLABEL,&
+     & GCTBasParam,ADMBasParam,NRPARIBasParam,BasParamLABEL,&
      & BRAKEBASINFO,BASINF,BASISINFO,BASIS_PT,&
      & BASISSETINFO,BASISSET_PT,SHELL,ATOMTYPEITEM,&
      & segment,nullifyBasisset,nullifyMainBasis,&

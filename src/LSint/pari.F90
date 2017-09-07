@@ -1,12 +1,12 @@
 
-!> @file 
+!> @file
 !> Contains pari-atomic resolution-of-the-identity (PARI) specific routines
 
 !> \brief Contains PARI routines
 MODULE pari_mod
   use precision
-  use Typedef  
-  use TypedefType  
+  use Typedef
+  use TypedefType
   use ls_Integral_Interface
   use AtomSparse
   use mat3d_mod
@@ -25,7 +25,7 @@ MODULE pari_mod
   private
 
   public :: getPariCoefficients,getPariCoeffABC,getPariCoefficientsBlock,&
-       & freePariCoefficients,getHQcoeff,getGQcoeff,getDQcoeff,&
+       & freePariCoefficients,getHQcoeff,getDQcoeff,&
        & getDensityCoefficients,pariK_ThreeCenter,pariK_TwoCenter,&
        & pari_alphaab,pari_alphacd_neighbour,pari_alphacd_full,&
        & pari_alphaBeta,pari_alphaBeta_block,pari_charge_ab,pari_dipole_ab,&
@@ -33,19 +33,18 @@ MODULE pari_mod
        & parik_add_transpose,pari_set_atomic_fragments,&
        & pari_free_atomic_fragments,parik_xalpha_cont,pariSetPairFragment,&
        & pariFreePairFragment,setNeighbourFragment,II_get_eigv_square_mat,&
-       & pari_alphaBetaFull, freeNeighbourFragment, selecteigv
+       & pari_alphaBetaFull,freeNeighbourFragment,selecteigv
 
 CONTAINS
 
-  !> \brief Calculates the PARI (pair-atomic resolution-of-the-identity) fitting coefficients 
+  !> \brief Calculates the PARI (pair-atomic resolution-of-the-identity) fitting coefficients
   !> \latexonly
   !>        $c_\alpha^{ab} = (\alpha|\beta)^{-1} (\beta|ab), \quad \alpha\in{A\cup B},
   !>                         \quad a\in A,\quad b\in B$
   !> \endlatexonly
   !> \author S. Reine and P. Merlot
   !> \date 2010-07-22
-  SUBROUTINE getPariCoefficients(LUPRI,LUERR,SETTING,calpha_ab,orbitalInfo,&
-       regCSfull,auxCSfull) 
+  SUBROUTINE getPariCoefficients(LUPRI,LUERR,SETTING,calpha_ab,orbitalInfo,regCSfull,auxCSfull)
     implicit none
     TYPE(LSSETTING),intent(inout)         :: SETTING
     INTEGER,intent(IN)                    :: LUPRI,LUERR
@@ -54,20 +53,16 @@ CONTAINS
     TYPE(LSTENSOR),pointer                :: regCSfull,auxCSfull
     !
     Integer               :: iAtomA,iAtomB,nRegA,nRegB,nAuxA,nAuxB
-    Integer               :: iAlpha,iGamma,iRegA,iRegB
+    Integer               :: iRegA,iRegB
     Integer               :: startRegA,startRegB,startAuxA,startAuxB
     Integer               :: endRegA,endRegB,endAuxA,endAuxB
     Integer               :: nAux
-    Integer               :: info
     Real(realk),pointer   :: calpha_ab_block(:,:,:)
     !
     TYPE(MOLECULEINFO),pointer :: molecule
     TYPE(MOLECULEINFO),pointer :: ATOMS(:)
-    Integer                    :: nAtoms,iRegAfull,iRegBfull,iBeta
-    Integer,pointer            :: indexAB(:,:)
-    Integer                    :: nRegAB,iRegAB
-    Real(realk)                :: maxAbs
-    Real(realk)                :: threshold = 1E-20_realk 
+    Integer                    :: nAtoms,iRegAfull
+    Real(realk)                :: threshold = 1E-20_realk
     ! 1E-10 NOK while {1E-20, 1E-30} OK
     Character(80)              :: C_filename
     Real(realk)                :: minEigv,maxEigv,conditionNum
@@ -80,7 +75,7 @@ CONTAINS
 
     !write(*,*) 'used PARI_THRES',threshold
     ! --- prepare for re-initialization of SETTING
-    molecule => SETTING%MOLECULE(1)%p      
+    molecule => SETTING%MOLECULE(1)%p
     nAtoms = molecule%nAtoms
     DO iAtomA=1,orbitalInfo%nAtoms
        call getAtomicOrbitalInfo(orbitalInfo,iAtomA,nRegA,startRegA,endRegA,&
@@ -92,7 +87,7 @@ CONTAINS
     IF (io_file_exist(C_filename,setting%IO)) THEN
        call io_read_mat3d(calpha_ab,nAtoms,C_filename,setting%io,lupri,luerr)
     ELSE
-       IF (setting%scheme%pari_dipole) THEN 
+       IF (setting%scheme%pari_dipole) THEN
           write(lupri,'(1X,A)') 'Charge- and dipole-constrained PARI coefficients'
        ELSEIF (setting%scheme%pari_charge) THEN
           write(lupri,'(1X,A)') 'Charge-constrained PARI coefficients'
@@ -121,14 +116,12 @@ CONTAINS
                   calpha_ab_block,orbitalInfo,regCSfull,auxCSfull,molecule,atoms,&
                   minEigV,maxEigV,conditionNum)
 
-             calpha_ab(iAtomA)%elements(:,:,startRegB:endRegB) = &
-                  calpha_ab_block(1:nAuxA,:,:)
+             calpha_ab(iAtomA)%elements(:,:,startRegB:endRegB) = calpha_ab_block(1:nAuxA,:,:)
              IF (iAtomA.NE.iAtomB) then
                 do iRegA=1,nRegA
                    iRegAfull = startRegA+iRegA-1
                    do iRegB=1,nRegB
-                      calpha_ab(iAtomB)%elements(:,iRegB,iRegAfull) = &
-                           calpha_ab_block(nAuxA+1:nAuxA+nAuxB,iRegA,iRegB)
+                      calpha_ab(iAtomB)%elements(:,iRegB,iRegAfull) = calpha_ab_block(nAuxA+1:nAuxA+nAuxB,iRegA,iRegB)
                    enddo
                 enddo
              else
@@ -138,32 +131,18 @@ CONTAINS
        ENDDO !iAtomA
        ! Reset settings to default
 
-#if 0
-       write(lupri,*) &
-            "(alpha|beta): minEigV of all (alpha|beta) local matrices: ",minEigV
-       write(*,*)     &
-            "(alpha|beta): minEigV of all (alpha|beta) local matrices: ",minEigV
-       write(lupri,*) &
-            "(alpha|beta): maxEigV of all (alpha|beta) local matrices: ",maxEigV
-       write(*,*)     &
-            "(alpha|beta): maxEigV of all (alpha|beta) local matrices: ",maxEigV
-       write(lupri,*) &
-            "(alpha|beta) full: Condition Number (abs(max)/abs(min): ",conditionNum
-       write(*,*)     &
-            "(alpha|beta) full: Condition Number (abs(max)/abs(min): ",conditionNum
-#endif
-
        call typedef_setMolecules(setting,molecule,1,2,3,4)
 
        call pari_free_atomic_fragments(ATOMS,nAtoms)
-       deallocate(ATOMS)  
+       deallocate(ATOMS)
        CALL io_add_filename(setting%io,C_filename,lupri)
        CALL io_write_mat3d(calpha_ab,nAtoms,C_filename,setting%io,lupri,luerr)
     ENDIF ! if file CALPHA exists
     !call LSQUIT('Testing eigenvalues of the (alpha|beta) matrices - quitting getPariCoefficients()',-1)
   END SUBROUTINE getPariCoefficients
 
-  !> \brief Returns the PARI fitting coefficients C_Q^mulambda 
+
+  !> \brief Returns the PARI fitting coefficients C_Q^mulambda
   !> Q in Aux(AtomQ), mu in Reg(AtomMu) and lambda in Reg(AtomLambda)
   !> \author E. Rebolini
   !> \date 2015-02
@@ -171,11 +150,11 @@ CONTAINS
   !> \param calpha_ab_mo
   !> \param iAtomQ
   !> \param iAtomMu
-  !> \param iAtomLambda 
+  !> \param iAtomLambda
   !> \param orbitalInfo Information about the molecular orbitals (dimensions)
   !> \param setting Contains information about the integral settings
   !> \param molecule Description of the molecule
-  !> \param atoms Each molecule made of only one atom 
+  !> \param atoms Each molecule made of only one atom
   !> \param regCSfull Screening matrix G_ab = log( sqrt( (ab|ab) ) )
   !> \param auxCSfull Screening matrix G_alpha = log( sqrt( (alpha|alpha) ) )
   !> \param lupri Default print-unit for output
@@ -217,30 +196,30 @@ CONTAINS
     if (.not.((iAtomQ.eq.iAtomMu).or.(iAtomQ.eq.iAtomLambda))) then
        nullify(MatCoeff)
        write(lupri,*) 'Case Q<>mu<>lambda'
-    elseif (iAtomQ.eq.iAtomMu) then       
+    elseif (iAtomQ.eq.iAtomMu) then
        ! mu =< lambda: CQ_mulambda is read from memory
        ! it was calculated during the construction of the GQcoeff
        ! if the pointer is null there is a problem with the indices
        ! As Q = mu, the first half of the auxiliary basis set is spanned
-       if (iAtomMu.le.iAtomLambda) then 
+       if (iAtomMu.le.iAtomLambda) then
           if (associated(calpha_ab_mo(iAtomMu,iAtomLambda)%elements)) then
              MatCoeff=calpha_ab_mo(iAtomMu,iAtomLambda)%elements(1:nAuxQ,:,:)
-          else 
+          else
              write(lupri,*) 'calpha_ab_mo',iAtomMu,iAtomLambda,'not available'
           endif
           ! mu > lambda: CQ_mulambda is obtained by symmetry
-          ! by permutation of mu and lambda   
+          ! by permutation of mu and lambda
           ! As Q = mu, the second half of the auxiliary basis set is spanned
        else
           if (associated(calpha_ab_mo(iAtomLambda,iAtomMu)%elements)) then
              do iRegMu=1,nRegMu
                 do iRegLambda=1,nRegLambda
-                   MatCoeff(:,iRegMu,iRegLambda) = & 
+                   MatCoeff(:,iRegMu,iRegLambda) = &
                         calpha_ab_mo(iAtomLambda,iAtomMu)%elements&
                         (nAuxLambda+1:nAuxLAmbda+nAuxMu,iRegLambda,iRegMu)
                 enddo
              enddo
-          else 
+          else
              write(lupri,*) 'calpha_ab_mo',iAtomMu,iAtomLambda,'not available'
           endif
        endif
@@ -249,26 +228,26 @@ CONTAINS
        ! it was calculated during the construction of the GQcoeff
        ! if the pointer is null there is a problem with the indices
        !As Q = lambda, the second half of the auxiliary basis set is spanned
-       if (iAtomMu.le.iAtomLambda) then 
+       if (iAtomMu.le.iAtomLambda) then
           if (associated(calpha_ab_mo(iAtomMu,iAtomLambda)%elements)) then
              MatCoeff=calpha_ab_mo(iAtomMu,iAtomLambda)%elements&
                   (nAuxMu+1:nAuxMu+nAuxLambda,:,:)
-          else 
+          else
              write(lupri,*) 'calpha_ab_mo',iAtomMu,iAtomLambda,'not available'
           endif
           ! mu > lambda: CQ_mulambda is obtained by symmetry
-          ! by permutation of mu and lambda   
+          ! by permutation of mu and lambda
           ! As Q = lambda, the first half of the auxiliary basis set is spanned
        else
           if (associated(calpha_ab_mo(iAtomLambda,iAtomMu)%elements)) then
              do iRegMu=1,nRegMu
                 do iRegLambda=1,nRegLambda
-                   MatCoeff(:,iRegMu,iRegLambda) = & 
+                   MatCoeff(:,iRegMu,iRegLambda) = &
                         calpha_ab_mo(iAtomLambda,iAtomMu)%elements&
                         (1:nAuxLambda,iRegLambda,iRegMu)
                 enddo
              enddo
-          else 
+          else
              write(lupri,*) 'calpha_ab_mo',iAtomMu,iAtomLambda,'not available'
           endif
        endif
@@ -284,7 +263,7 @@ CONTAINS
   !> \endlatexonly
   !> \author E. Rebolini, S. Reine and P. Merlot
   !> \date 2015-02-13
-  !> For atomic pair AB, returns the block matrix C_alpha^ab 
+  !> For atomic pair AB, returns the block matrix C_alpha^ab
   !> alpha in Aux(A U B)
   !> a in Reg(A)
   !> b in Reg(B)
@@ -319,8 +298,8 @@ CONTAINS
     Integer                    :: info
     Integer,pointer            :: indexAB(:,:)
     Real(realk),pointer        :: alpha_ab(:,:,:)
-    Real(realk),pointer        :: alpha_ab_red(:,:)
-    Real(realk),pointer        :: alphaBeta(:,:),copy_alpBeta(:,:)
+    Real(realk),pointer        :: alpha_ab_red(:,:), alpha_ab_red_bak(:,:)
+    Real(realk),pointer        :: alphaBeta(:,:)
     Real(realk),pointer        :: eigValphaBeta(:)
     Real(realk),pointer        :: lambda_ab(:,:)        ! multipole constraint
     Real(realk),pointer        :: charge_ab(:,:)
@@ -329,14 +308,24 @@ CONTAINS
     Real(realk),pointer        :: alpha_charge(:)
     Real(realk),pointer        :: K_red(:)
     Real(realk),pointer        :: Amat(:,:)
-    Real(realk)                :: minTemp,maxTemp,tempCondNum
     Real(realk)                :: maxAbs
-    Real(realk)                :: threshold = 1E-20_realk 
+    Real(realk)                :: threshold = 1E-20_realk
     Real(realk)                :: charge_diff_max,xdipole_diff_max
     Real(realk)                :: ydipole_diff_max,zdipole_diff_max
-    !Real(realk)                :: ts,te
 
-    !call lstimer('START ',te,ts,lupri)
+    real(realk),pointer        :: S(:), U(:,:), VT(:,:), WORK(:), aux(:,:), auxx(:,:)
+    real(realk),pointer        :: test1(:,:), test2(:,:), alphabeta_bak(:,:), one(:,:), int_tmp(:,:)
+    integer                    :: LWORK, i, j, maux, k
+    real(realk)                :: pchol_thr, svd_thr
+    Real(realk)                :: tc,tw,tc_tot,tw_tot
+    integer :: rank
+    integer,pointer :: piv(:),indices(:)
+    real(realk),pointer        :: alpha_beta_reduced(:,:), alpha_ab_reduced(:,:), alphabeta_mod(:,:)
+    real(realk),pointer        :: lambda_ab_red(:,:), amat_red(:,:), amat_mod(:,:)
+    real(realk),pointer        :: tmp(:,:,:), tmp_inv(:,:,:), ab_beta(:,:,:), ch_vecs(:,:)
+
+    call lstimer('START ',tc,tw,lupri)
+    call lstimer('START ',tc_tot,tw_tot,lupri)
 
     threshold = SETTING%SCHEME%PARI_THRESHOLD*SETTING%SCHEME%THRESHOLD
 
@@ -357,11 +346,12 @@ CONTAINS
     call mem_alloc(alphaBeta,nAux,nAux)
     call ls_dzero(alphaBeta,nAux*nAux)
 
-    ! --- extract (alpha | beta) and (alpha | ab) with 
+    ! --- extract (alpha | beta) and (alpha | ab) with
     ! --- alpha in {A U B}, a in {A}, b in {B} from the full matrices
-    alpha_ab = 0E0_realk
     call pari_alphaab(alpha_ab,setting,molecule,atoms,iAtomA,iAtomB,&
          nAuxA,nAuxB,nRegA,nRegB,regCSfull,auxCSfull,lupri,luerr)
+
+    call lstimer('coeff-block: 3-centre-integrals',tc,tw,lupri)
 
     if (present(alpha_beta_mo)) then
        ! alpha and beta on A
@@ -380,29 +370,12 @@ CONTAINS
                regCSfull,auxCSfull,lupri,luerr)
        endif
     else
-       call pari_alphaBeta(alphaBeta,setting,molecule,atoms,iAtomA,iAtomB,&
-            nAuxA,nAuxB,regCSfull,auxCSfull,lupri,luerr)
+       call pari_alphaBeta(AlphaBeta,setting,molecule,atoms,iAtomA,iAtomB,nAuxA,nAuxB,regCSfull,auxCSfull,lupri,luerr)
     endif
 
-#if 0
-    ! Checking eigenvalues of (alpha|beta) matrices
-    call mem_alloc(copy_alpBeta,nAux,nAux)
-    call ls_dzero(copy_alpBeta,nAux*nAux)
-    call mem_alloc(eigValphaBeta,nAux)
-    call ls_dzero(eigValphaBeta,nAux)
-    copy_alpBeta = alphaBeta
-    call II_get_eigv_square_mat(lupri,luerr,copy_alpBeta,eigValphaBeta,nAux) 
-    !
-    call check_min_max_Array_elem(minTemp,maxTemp,tempCondNum,&
-         eigValphaBeta,nAux,lupri,luerr)
-    minEigV=min(minEigV,minTemp)
-    maxEigV=max(maxEigV,maxTemp)
-    conditionNum = max(conditionNum,tempCondNum)
-    call mem_dealloc(copy_alpBeta)
-    call mem_dealloc(eigValphaBeta)
-#endif
+    call lstimer('coeff-block: 2-centre-integrals',tc,tw,lupri)
 
-    ! --- Solve only for (alpha|ab) > threshold, 
+    ! --- Solve only for (alpha|ab) > threshold,
     ! --- make first reduction of integrals according to
     ! --- size of |(alpha|ab)|
     nRegAB = 0
@@ -419,12 +392,12 @@ CONTAINS
     ENDDO
     IF (nRegAB.GT. 0) THEN
        call mem_alloc(indexAB,2,nRegAB)
-       IF (setting%scheme%pari_dipole) THEN   
-          ! We need 4 additional dimensions when we constrain the dipole 
+       IF (setting%scheme%pari_dipole) THEN
+          ! We need 4 additional dimensions when we constrain the dipole
           ! (charge + dipole-{x,y,z})
           call mem_alloc(lambda_ab,4,nRegAB)
           call mem_alloc(dipole_ab,nRegA,nRegB,4)
-          !  Calculate regular charges and dipoles 
+          !  Calculate regular charges and dipoles
           ! (dipole_ab = {<ab>,<xab>,<yab>,<zab>})
           call pari_dipole_ab(dipole_ab,setting,atoms(iAtomA),&
                atoms(iAtomB),nRegA,nRegB,lupri,luerr)
@@ -440,7 +413,7 @@ CONTAINS
        ENDIF ! if pari_charge or pari_dipole
 
        call mem_alloc(alpha_ab_red,nAux,nRegAB)
-       alpha_ab_red = 0E0_realk
+       call ls_dzero(alpha_ab_red,nAux*nRegAB)
        iRegAB = 0
        DO iRegB=1,nRegB
           DO iRegA=1,nRegA
@@ -454,7 +427,7 @@ CONTAINS
                 indexAB(2,iRegAB) = iRegB
                 alpha_ab_red(:,iRegAB) = alpha_ab(:,iRegA,iRegB)
                 ! Put charge_ab, dipole_ab, ... into lambda_ab
-                IF (setting%scheme%pari_dipole) THEN 
+                IF (setting%scheme%pari_dipole) THEN
                    lambda_ab(1,iRegAB) = dipole_ab(iRegA,iRegB,1) ! charge
                    lambda_ab(2,iRegAB) = dipole_ab(iRegA,iRegB,2) ! x-dipole
                    lambda_ab(3,iRegAB) = dipole_ab(iRegA,iRegB,3) ! y-dipole
@@ -466,15 +439,15 @@ CONTAINS
           ENDDO
        ENDDO
 
-       ! --- Calculate the auxiliary charges and dipoles 
-       ! --- (alpha_dipole={ <alpha>, <xalpha>, <yalpha>, <zalpha>})          
+       ! --- Calculate the auxiliary charges and dipoles
+       ! --- (alpha_dipole={ <alpha>, <xalpha>, <yalpha>, <zalpha>})
        ! --- and store them in additional columns of alpha_ab_red(:,:)
        IF (setting%scheme%pari_dipole) THEN
           call mem_alloc(alpha_dipole,nAux,4)
-          call pari_alpha_dipole(alpha_dipole,setting,molecule,& 
+          call pari_alpha_dipole(alpha_dipole,setting,molecule,&
                atoms,iAtomA,iAtomB,nAuxA,nAuxB,lupri,luerr)
           alpha_ab_red(:,nRegAB)   = alpha_dipole(:,4) ! z-dipole fit
-          alpha_ab_red(:,nRegAB-1) = alpha_dipole(:,3) ! y-dipole fit 
+          alpha_ab_red(:,nRegAB-1) = alpha_dipole(:,3) ! y-dipole fit
           alpha_ab_red(:,nRegAB-2) = alpha_dipole(:,2) ! x-dipole fit
           alpha_ab_red(:,nRegAB-3) = alpha_dipole(:,1) ! charge fit
        ELSE IF (setting%scheme%pari_charge) THEN
@@ -486,16 +459,214 @@ CONTAINS
           alpha_ab_red(:,nRegAB) = alpha_charge
        ENDIF ! if pari_charge or pari_dipole
 
-       ! --- Solve the linear system to find the unconstrained 
+       call mem_alloc(alphabeta_bak,naux,naux)
+       call dcopy(naux*naux, alphabeta, 1, alphabeta_bak ,1)
+       call mem_alloc(alpha_ab_red_bak,nAux,nRegAB)
+       call dcopy(naux*nregab, alpha_ab_red, 1, alpha_ab_red_bak ,1)
+
+       ! --- Solve the linear system to find the unconstrained
        ! --- density-fitting coefficients
        ! --- c_alpha^ab = (alpha|beta)^-1 (beta|ab) with alpha in AUB
        ! --- (here the alpha_ab is changed to be c_alpha^ab)
+#if 0
+       !write(*,*)'solving via Cholesky'
        call DPOSV('U',nAux,nRegAB,alphaBeta,nAux,alpha_ab_red,nAux,info)
        If (info.ne. 0) THEN
           WRITE(LUPRI,'(1X,A,I5)') &
                'DPOSV error in getPariCoefficients 1/2. Info =',info
           call LSQUIT('DPOSV error in getPariCoefficients 1/2',lupri)
        ENDIF
+#elif 0
+       !write(*,*)'solving via svd'
+       call mem_alloc(S,nAux)
+       call mem_alloc(U,nAux,nAux)
+       call mem_alloc(VT,nAux,nAux)
+       call mem_alloc(auxx,nAux,nregab)
+       call ls_dzero(S,nAux)
+       call ls_dzero(U,nAux*nAux)
+       call ls_dzero(VT,nAux*nAux)
+       !call ls_dzero(auxx,nAux*nregab)
+       lwork = -1 ! query first
+       call mem_alloc(WORK,1)
+       call dgesvd('A','A',nAux,nAux,alphaBeta,nAux,S,U,naux,VT,naux,WORK,LWORK,info)
+       lwork = WORK(1)
+       ! write(*,*)'optimal lwork',work(1)
+       call mem_dealloc(WORK)
+       call mem_alloc(WORK,lwork)
+       call ls_dzero(WORK,lwork)
+       call dgesvd('A','A',nAux,nAux,alphaBeta,nAux,S,U,naux,VT,naux,WORK,LWORK,info)
+       If (info.ne. 0) THEN
+          WRITE(LUPRI,'(1X,A,I5)') &
+               'dgesvd error in getPariCoefficients 1/2. Info =',info
+          call LSQUIT('dgesvd error in getPariCoefficients 1/2',lupri)
+       ENDIF
+
+  maux = naux
+#if 0
+  svd_thr = SETTING%SCHEME%PARI_SVD_THRESHOLD
+write(*,*)'condition number reduced to (svd threshold)',svd_thr
+  !find  number of eigenvalues to keep
+  do i=1,naux
+    if(S(i)/S(1) .lt. svd_thr) exit
+    !write(*,*)S(i)/S(1)
+    maux = i
+  enddo
+  write(*,*) 'naux,maux',naux,maux
+#endif
+     call mem_alloc(aux,mAux,nAux)
+     call ls_dzero(aux,mAux*nAux)
+
+       where (S /= 0.0) S = 1.0/S
+
+       do i=1, naux
+          do j=1, maux
+            aux(j,i) = VT(j,i) * S(j)
+          enddo
+       enddo
+       call dgemm('T','T',naux,naux,maux,&
+             1.e0_realk,aux,maux,&
+             U,naux,&
+             0.e0_realk,VT,naux) ! recycle an unused array
+
+
+       call dgemm('N','N',naux,nregab,naux,&
+             1.e0_realk,VT,naux,&
+             alpha_ab_red,naux,&
+             0.e0_realk,auxx,naux)
+       call dcopy(naux*nregab, auxx, 1, alpha_ab_red ,1)
+
+! #if 0
+! ! test if (alpha|beta) * (alpha|beta)^-1 = 1
+!    call mem_alloc(one,naux,naux)
+!    call dgemm('N','N',naux,naux,naux,&
+!          1.e0_realk,VT,naux,&
+!          alphabeta_bak,naux,&
+!          0.e0_realk,one,naux)
+! !write(*,*)'svd, one', one
+! do i=1,naux
+! write(*,*) one(i,i)
+! enddo
+!    call mem_dealloc(one)
+! #endif
+
+       call mem_dealloc(S)
+       call mem_dealloc(U)
+       call mem_dealloc(VT)
+       call mem_dealloc(aux)
+       call mem_dealloc(auxx)
+       call mem_dealloc(WORK)
+
+#elif 1
+   !write(*,*)'solving via pivCholesky'
+
+   pchol_thr = 1.d-13 ! SETTING%SCHEME%PARI_PCHOL_THRESHOLD
+!   write(*,*)'pivChol threshold',pchol_thr
+
+   call mem_alloc(PIV,naux)
+   PIV = 0
+   call mem_alloc(work,2*naux)
+   call ls_dzero(work,2*naux)
+   call mem_alloc(alphabeta_mod,naux,naux)
+   call dcopy(naux*naux, alphabeta, 1, alphabeta_mod ,1)
+   call lev3pchol('U', naux, alphabeta_mod, naux, PIV, rank, pchol_thr, work, info)
+
+! reshuffle (alpha|beta) and (alpha|ab)
+   call mem_alloc(alpha_beta_reduced,rank,rank)
+   call mem_alloc(alpha_ab_reduced,rank,nregab)
+   do i=1,rank
+     alpha_ab_reduced(i,:) = alpha_ab_red(piv(i),:)
+     do j=1,rank
+       alpha_beta_reduced(i,j) = alphabeta(piv(i),piv(j))
+     enddo
+   enddo
+
+! solve lower-rank LSE
+    call DPOSV('U',rank,nRegAB, alpha_Beta_reduced,rank,alpha_ab_reduced,rank,info)
+    If (info.ne. 0) THEN
+       WRITE(LUPRI,'(1X,A,I5)') 'DPOSV error in getPariCoefficients 1/2. Info =',info, &
+                   'You should have chosen a larger Cholesky cutoff.'
+       call LSQUIT('DPOSV error in getPariCoefficients 1/2. You should have chosen a larger Cholesky cutoff.',lupri)
+    ENDIF
+
+! copy back coefficients with the remaining entries zero
+  call ls_dzero(alpha_ab_red,naux*nregab)
+  do i=1,rank
+    alpha_ab_red(piv(i),:) = alpha_ab_reduced(i,:)
+  enddo
+
+  call mem_dealloc(alphabeta_mod)
+  call mem_dealloc(PIV)
+  call mem_dealloc(work)
+  call mem_dealloc(alpha_beta_reduced)
+  call mem_dealloc(alpha_ab_reduced)
+
+#else
+  !write(*,*)'solving via non-magic Cholesky'
+  call mem_alloc(ch_vecs,naux,naux)
+  call mem_alloc(indices,naux)
+  call mem_alloc(alphabeta_mod,naux,naux)
+  call dcopy(naux*naux, alphabeta, 1, alphabeta_mod ,1)
+  write(*,*)'naux,nregab',naux,nregab
+  pchol_thr = 1.d-12
+  call CD_InCore_p(alphabeta_mod, naux, ch_vecs, naux, indices, rank, pchol_thr, info )
+  write(*,*) 'info', info
+  write(*,*) 'rank', rank
+  write(*,*) indices(1:rank)
+
+! reshuffle (alpha|beta) and (alpha|ab)
+   call mem_alloc(alpha_beta_reduced,rank,rank)
+   call mem_alloc(alpha_ab_reduced,rank,nregab)
+   do i=1,rank
+     alpha_ab_reduced(i,:) = alpha_ab_red(indices(i),:)
+     do j=1,rank
+       alpha_beta_reduced(i,j) = alphabeta(indices(i),indices(j))
+     enddo
+   enddo
+
+! solve lower-rank LSE
+    call DPOSV('U',rank,nRegAB, alpha_Beta_reduced,rank,alpha_ab_reduced,rank,info)
+    If (info.ne. 0) THEN
+       WRITE(LUPRI,'(1X,A,I5)') 'DPOSV error in getPariCoefficients 1/2. Info =',info, &
+                   'You should have chosen a larger Cholesky cutoff.'
+       call LSQUIT('DPOSV error in getPariCoefficients 1/2. You should have chosen a larger Cholesky cutoff.',lupri)
+    ENDIF
+
+! copy back coefficients with the remaining entries zero
+  call ls_dzero(alpha_ab_red,naux*nregab)
+  do i=1,rank
+    alpha_ab_red(indices(i),:) = alpha_ab_reduced(i,:)
+  enddo
+
+  call mem_dealloc(ch_vecs)
+  call mem_dealloc(indices)
+#endif
+
+
+! #if 1
+! ! test if (alpha|beta) c_alpha^ab = (alpha|ab)
+!    call mem_alloc(int_tmp,naux,nregab)
+!    call dgemm('N','N',naux,nregab,naux,&
+!          1.e0_realk,alphabeta_bak,naux,&
+!          alpha_ab_red,naux,&
+!          0.e0_realk,int_tmp,naux)
+!    write(*,*) 'maximal error of 3-c-integrals',maxval(dabs(int_tmp - alpha_ab_red_bak))
+!    call mem_dealloc(int_tmp)
+! #endif
+  call mem_dealloc(alpha_ab_red_bak)
+  call mem_dealloc(alphabeta_bak)
+
+! #if 1
+! ! test if any coefficients are very large
+!    write(*,*) 'largest coefficient', maxval(alpha_ab_red)
+!    write(*,*) 'smallest coefficient', minval(alpha_ab_red)
+!    if (maxval(alpha_ab_red) .gt. 5000.0 .or.  minval(alpha_ab_red) .lt. -5000.0) then
+! !     call lsquit('Very large or very small PARI coefficients.',lupri)
+! !                 'This is a strong indication of numerical problems and you should use a higher Cholesky threshold.', lupri)
+!    endif
+! #endif
+
+ call lstimer('coeff-block: solve LSE',tc,tw,lupri)
+
 
        ! --- find the Lagrange multiplier(s)
        IF (setting%scheme%pari_dipole) THEN
@@ -524,15 +695,100 @@ CONTAINS
                      - alpha_dipole(iAux,4)*alpha_ab_red(iAux,iRegAB)
              ENDDO
           ENDDO
+
+#if 1
+          !write(*,*)'solving dipole via Cholesky'
           call DPOSV('U',4,nRegAB-4,Amat,4,lambda_ab,4,info)
           If (info.ne. 0) THEN
              WRITE(LUPRI,'(1X,A,I5)') &
                   'DPOSV error in getPariCoefficients 2/2. Info =',info
              call LSQUIT('DPOSV error in getPariCoefficients 2/2',lupri)
           ENDIF
+#elif 0
+          !write(*,*)'solving dipole via svd'
+          lwork = 10*4 ! documentation says 5*4-4 was the minimum, but more was better
+          call mem_alloc(S,4)
+          call mem_alloc(U,4,4)
+          call mem_alloc(VT,4,4)
+          call mem_alloc(aux,4,4)
+          call mem_alloc(auxx,4,nregab-4)
+          call mem_alloc(WORK,lwork)
+          call ls_dzero(S,4)
+          call ls_dzero(U,4*4)
+          call ls_dzero(VT,4*4)
+          call ls_dzero(aux,4*4)
+          !call ls_dzero(auxx,4*nregab-4)
+          call ls_dzero(WORK,lwork)
+          call dgesvd('A','A',4,4,amat,4,S,U,4,VT,4,WORK,LWORK,info)
+          where (S /= 0.0) S = 1.0/S
+          do i=1, 4
+             do j=1, 4
+               aux(j,i) = VT(j,i) * S(j)
+             enddo
+          enddo
+          call dgemm('T','T',4,4,4,&
+                1.e0_realk,aux,4,&
+                U,4,&
+                0.e0_realk,VT,4) ! recycle an unused array
+          call dgemm('N','N',4,nregab-4,4,&
+                1.e0_realk,VT,4,&
+                lambda_ab,4,&
+                0.e0_realk,auxx,4)
+          call dcopy(4*(nregab-4), auxx, 1, lambda_ab ,1)
+          call mem_dealloc(S)
+          call mem_dealloc(U)
+          call mem_dealloc(VT)
+          call mem_dealloc(aux)
+          call mem_dealloc(auxx)
+          call mem_dealloc(WORK)
 
-          ! --- rewrite the charge-/dipole-constrained fitting coefficients  
-          ! --- in terms of the unconstrained fitting coeff. and the 
+#else
+          write(*,*)'solving dipole via pivCholesky'
+
+          pchol_thr = 1.d-9 ! SETTING%SCHEME%PARI_PCHOL_THRESHOLD
+          !write(*,*)'pivChol threshold',pchol_thr
+
+          call mem_alloc(PIV,4)
+          PIV = 0
+          call mem_alloc(work,2*4)
+          call ls_dzero(work,2*4)
+          call mem_alloc(amat_mod,naux,naux)
+          call dcopy(4*4, amat, 1, amat_mod, 1)
+          call lev3pchol('U', 4, amat_mod, 4, PIV, rank, pchol_thr, work, info)
+
+        ! reshuffle (alpha|beta) and (alpha|ab)
+          call mem_alloc(amat_red,rank,rank)
+          call mem_alloc(lambda_ab_red,rank,nregab-4)
+          do i=1,rank
+            lambda_ab_red(i,:) = lambda_ab(piv(i),:)
+            do j=1,rank
+              amat_red(i,j) = amat(piv(i),piv(j))
+            enddo
+          enddo
+
+        ! solve lower-rank LSE
+          call DPOSV('U',rank,nRegAB-4,amat_red,rank,lambda_ab_red,rank,info)
+          If (info.ne. 0) THEN
+             WRITE(LUPRI,'(1X,A,I5)') 'DPOSV error in getPariCoefficients 1/2. Info =',info, &
+                         'You should have chosen a larger Cholesky cutoff.'
+             call LSQUIT('DPOSV error in getPariCoefficients 1/2. You should have chosen a larger Cholesky cutoff.',lupri)
+          ENDIF
+
+        ! copy back coefficients with the remaining entries zero
+          call ls_dzero(lambda_ab,4*(nregab-4))
+          do i=1,rank
+            lambda_ab(piv(i),:) = lambda_ab_red(i,:)
+          enddo
+
+          call mem_dealloc(PIV)
+          call mem_dealloc(work)
+          call mem_dealloc(amat_red)
+          call mem_dealloc(amat_mod)
+          call mem_dealloc(lambda_ab_red)
+#endif
+
+          ! --- rewrite the charge-/dipole-constrained fitting coefficients
+          ! --- in terms of the unconstrained fitting coeff. and the
           ! --- corrections terms
           DO iRegAB=1,nRegAB-4
              DO iAux=1,nAux
@@ -572,13 +828,13 @@ CONTAINS
           IF (charge_diff_max.GE. 1E-13_realk)  &
                & write(LUPRI,*) &
                'Maximum error in PARI charge-constraint: ',charge_diff_max
-          IF (xdipole_diff_max.GE. 1E-13_realk) & 
+          IF (xdipole_diff_max.GE. 1E-13_realk) &
                & write(LUPRI,*) &
                'Maximum error in PARI x-dipole-constraint: ',xdipole_diff_max
-          IF (ydipole_diff_max.GE. 1E-13_realk) & 
+          IF (ydipole_diff_max.GE. 1E-13_realk) &
                & write(LUPRI,*) &
                'Maximum error in PARI y-dipole-constraint: ',ydipole_diff_max
-          IF (zdipole_diff_max.GE. 1E-13_realk) & 
+          IF (zdipole_diff_max.GE. 1E-13_realk) &
                & write(LUPRI,*) &
                'Maximum error in PARI z-dipole-constraint: ',zdipole_diff_max
           !
@@ -589,13 +845,13 @@ CONTAINS
           nRegAB = nRegAB-4
 
        ELSEIF (setting%scheme%pari_charge) THEN
-          ! --- K_red contrains sum_I <I>c_I^{ab} and sum_I <I> k_I 
+          ! --- K_red contrains sum_I <I>c_I^{ab} and sum_I <I> k_I
           ! --- (needed to obtain lambda_ab)
           call dgemm('N','N',1,nRegAB,nAux,1E0_realk,alpha_charge,1,&
                alpha_ab_red,nAux,0E0_realk,K_red,1)
           lambda_ab(1,:) = lambda_ab(1,:) - K_red(1:nRegAB-1)
           lambda_ab(1,:) = lambda_ab(1,:) / K_red(nRegAB)
-          ! --- rewrite the charge-/dipole-constrained fitting coefficients  
+          ! --- rewrite the charge-/dipole-constrained fitting coefficients
           ! --- in terms of the unconstrained fitting coeff. and the
           ! --- corrections terms
           DO iRegAB=1,nRegAB-1
@@ -632,11 +888,13 @@ CONTAINS
        call mem_dealloc(alpha_ab_red)
     ENDIF ! IF nRegAB >0
 
+
     call mem_dealloc(alpha_ab)
     call mem_dealloc(alphaBeta)
 
-    !call lstimer('coeff_block',te,ts,lupri)
+    call lstimer('coeff-block',tc_tot,tw_tot,lupri)
   end subroutine getPariCoefficientsBlock
+
 
   SUBROUTINE freePariCoefficients(calpha_ab,nAtoms)
     implicit none
@@ -650,6 +908,7 @@ CONTAINS
     ENDDO
   END SUBROUTINE freePariCoefficients
 
+
   !> \brief Compute HQ_nui coefficients for MOPARI-K
   !> from Manzer et al., JCTC, 2015, 11(2), pp 518-527
   !> \latexonly
@@ -660,11 +919,11 @@ CONTAINS
   !> \param MatH_Q Array of coeffs with Q in Aux(A)
   !> \param iAtomA Label of Atom A
   !> \param neighbours List of the significant neighbours of A
-  !> \param MOcoeff MO coeff from Cholesky decomposition of the dens. mat.  
+  !> \param MOcoeff MO coeff from Cholesky decomposition of the dens. mat.
   !> \param orbitalInfo Information about the molecular orbitals (dimensions)
   !> \param setting Contains information about the integral settings
   !> \param molecule Description of the molecule
-  !> \param atoms Each molecule made of only one atom 
+  !> \param atoms Each molecule made of only one atom
   !> \param regCSfull Screening matrix G_ab = log( sqrt( (ab|ab) ) )
   !> \param auxCSfull Screening matrix G_alpha = log( sqrt( (alpha|alpha) ) )
   !> \param lupri Default print-unit for output
@@ -702,20 +961,20 @@ CONTAINS
     integer                    :: iAuxA,iRegB,iRegC,iOcc,nAtoms,nRegFrag,iReg
     Real(realk),pointer        :: GQ_nusigma(:,:,:),GQ_sigmanu(:,:,:)
     Real(realk),pointer        :: matH_Q_trans(:,:,:)
-    Real(realk),pointer        :: tmp(:,:,:),alpha_cd(:,:,:),tmp1(:,:,:),tmp2(:,:,:)
-    !Real(realk)                :: ts,te
-    
-    !call lstimer('START ',te,ts,lupri)
+    Real(realk),pointer        :: tmp(:,:,:),alpha_cd(:,:,:)
+    Real(realk)                :: twtot,tctot
+
+    !call lstimer('START ',tctot,twtot,lupri)
 
     nAtoms = orbitalInfo%nAtoms
     nBastReg = molecule%nBastReg
     !nOcc=molecule%nelectrons/2
 
     call getAtomicOrbitalInfo(orbitalInfo,iAtomA,nRegA,startRegA,endRegA,&
-         nAuxA,startAuxA,endAuxA) 
+         nAuxA,startAuxA,endAuxA)
 
     call mem_alloc(matH_Q_trans,nAuxA,nBastReg,nOcc)
-    matH_Q_trans=0E0_realk
+    call ls_dzero(matH_Q_trans,nAuxA*nBastReg*nOcc)
 
     ! Loop over B
     do iAtomB=1,nAtoms
@@ -729,14 +988,20 @@ CONTAINS
 
        call setMolecularOrbitalInfo(neighbourFrag,orbitalInfoFrag)
 
-       !get three-center integrals (Q|nu sigma) with Q in Aux(A), nu in Reg(B) and 
-       !sigma in Reg(neighbour(B)) 
+       !get three-center integrals (Q|nu sigma) with Q in Aux(A), nu in Reg(B) and
+       !sigma in Reg(neighbour(B))
        call mem_alloc(alpha_cd,nAuxA,nRegB,nRegFrag)
-       
+
+!robust
+#if 1
        call pari_alphacd_neighbour(alpha_cd,orbitalInfo,setting,atoms,iAtomA,iAtomB,&
             neighbourFrag,neighbours,nNeighbour,nAuxA,nRegB,nRegFrag,regCSfull,&
             auxCSfull,lupri,luerr)
-       
+! non robust
+#else
+       !call ls_dzero(alpha_cd,nAuxA*nRegB*nRegFrag)
+#endif
+
        iAtomCfrag=0
        !Loop over C>B (neighbours of B)
        do iAtomC=iAtomB,nAtoms
@@ -757,10 +1022,11 @@ CONTAINS
 
              ! --- Construct HQ_nui Q in Aux(A), nu in Reg(B), i in Occ
              call mem_alloc(tmp,nAuxA,nRegB,nOcc)
-             tmp=0E0_realk
-             call dgemm('N','N',nAuxA*nRegB,nOcc,nRegC,1.0E0_realk,GQ_nusigma,&
-                  nAuxA*nRegB,MOcoeff(StartRegC,1),nBastReg,0.0E0_realk,&
-                  tmp,nAuxA*nRegB)
+             call ls_dzero(tmp,nAuxA*nRegB*nOcc)
+             call dgemm('N','N',nAuxA*nRegB,nOcc,nRegC,&
+                        1.0E0_realk,GQ_nusigma,nAuxA*nRegB,&
+                        MOcoeff(StartRegC,1),nBastReg,&
+                        0.0E0_realk,tmp,nAuxA*nRegB)
              !call dgemm('N','N',nAuxA*nRegB,nOcc,nRegC,1.0E0_realk,GQ_nusigma,&
              !     nAuxA*nRegB,MOcoeff(StartRegC:EndRegC,:),nRegC,1.0E0_realk,&
              !     matH_Q_trans(:,StartRegB:EndRegB,:),nAuxA*nRegB)
@@ -786,11 +1052,11 @@ CONTAINS
                 enddo
                 !write(lupri,*) 'debug: transpose matG'
                 call mem_alloc(tmp,nAuxA,nRegC,nOcc)
-                tmp=0E0_realk
-                call dgemm('N','N',nAuxA*nRegC,nOcc,nRegB,1.0E0_realk,&
-                     GQ_sigmanu,nAuxA*nRegC,MOcoeff(StartRegB,1),&
-                     nBastReg,0.0E0_realk,tmp,&
-                     nAuxA*nRegC)
+                call ls_dzero(tmp,nAuxA*nRegC*nOcc)
+                call dgemm('N','N',nAuxA*nRegC,nOcc,nRegB,&
+                           1.0E0_realk,GQ_sigmanu,nAuxA*nRegC,&
+                           MOcoeff(StartRegB,1),nBastReg,&
+                           0.0E0_realk,tmp,nAuxA*nRegC)
                 !call dgemm('N','N',nAuxA*nRegC,nOcc,nRegB,1.0E0_realk,&
                 !     GQ_sigmanu,nAuxA*nRegC,MOcoeff(StartRegB:EndRegB,:),&
                 !     nRegB,1.0E0_realk,matH_Q_trans(:,StartRegC:EndRegC,:),&
@@ -816,15 +1082,15 @@ CONTAINS
        call freeNeighbourFragment(neighbourFrag,nNeighbour)
        call typedef_setMolecules(setting,molecule,1,2,3,4)
     Enddo !Loop over B
-    
+
     do iReg=1,nBastReg
        do iAuxA=1,nAuxA
-         matH_Q(iReg,iAuxA,:)=matH_Q_trans(iAuxA,iReg,:) 
+         matH_Q(iReg,iAuxA,:)=matH_Q_trans(iAuxA,iReg,:)
        enddo
     enddo
     !write(lupri,*) 'debug: transpose matH'
     call mem_dealloc(matH_Q_trans)
-    !call lstimer('matH',te,ts,lupri)
+    !call lstimer('matH',tctot,twtot,lupri)
   end subroutine getHQcoeff
 
 
@@ -836,7 +1102,7 @@ CONTAINS
   !> \endlatexonly
   !> \author E. Rebolini
   !> \date 2015-02
-  !> \param GQ_nusigma Array of coeffs 
+  !> \param GQ_nusigma Array of coeffs
   !> with Q in Aux(A), nu in Reg(B), sigma in Reg(C)
   !> \param iAtomA
   !> \param iAtomB
@@ -844,7 +1110,7 @@ CONTAINS
   !> \param orbitalInfo Information about the molecular orbitals (dimensions)
   !> \param setting Contains information about the integral settings
   !> \param molecule Description of the molecule
-  !> \param atoms Each molecule made of only one atom 
+  !> \param atoms Each molecule made of only one atom
   !> \param regCSfull Screening matrix G_ab = log( sqrt( (ab|ab) ) )
   !> \param auxCSfull Screening matrix G_alpha = log( sqrt( (alpha|alpha) ) )
   !> \param lupri Default print-unit for output
@@ -882,9 +1148,9 @@ CONTAINS
     real(realk),pointer                   :: QR_mat(:,:)
     real(realk),pointer                   :: calpha_ab_block(:,:,:),tmp(:,:,:)
     Real(realk)                           :: minEigv,maxEigv,conditionNum
-    Real(realk)                           :: ts,te
+    !Real(realk)                           :: tc,tw
 
-    !call lstimer('START ',te,ts,lupri)
+    !call lstimer('START ',tc,tw,lupri)
 
     minEigV = 9999.90E0_realk
     maxEigV = -9999.90E0_realk
@@ -899,7 +1165,7 @@ CONTAINS
 
     nAtoms = orbitalInfo%nAtoms
 
-    
+
     !Get matrix (Q|R) with Q in Aux(A) and R in Aux(B U C)
     if (iAtomA.eq.iAtomB) then
        nAuxAB=nAuxA
@@ -922,16 +1188,16 @@ CONTAINS
 
     call getQR(QR_mat(:,1:nAuxB),alpha_beta_mo,iAtomA,iAtomB,nAuxA,nAuxB,&
          setting,molecule,atoms,regCSfull,auxCSfull,lupri,luerr)
-    
+
     if (.not.(iAtomB.eq.iAtomC)) then
        call getQR(QR_mat(:,nAuxB+1:nAuxBC),alpha_beta_mo,iAtomA,iAtomC,nAuxA,nAuxC,&
          setting,molecule,atoms,regCSfull,auxCSfull,lupri,luerr)
     endif
-    
+
     !Get PARI coefficients C_R^{\nu \sigma} with R in Aux(B U C)
     !nu in Reg(B) and sigma in Reg(C)
     call mem_alloc(calpha_ab_block,nAuxBC,nRegB,nRegC)
-    calpha_ab_block = 0E0_realk
+    call ls_dzero(calpha_ab_block,nAuxBC*nRegB*nRegC)
     if (associated(calpha_ab_mo(iAtomB,iAtomC)%elements)) then
        calpha_ab_block = calpha_ab_mo(iAtomB,iAtomC)%elements
     else
@@ -941,23 +1207,35 @@ CONTAINS
             minEigV,maxEigV,conditionNum,alpha_beta_mo)
        calpha_ab_mo(iAtomB,iAtomC)%elements(:,:,:)=calpha_ab_block(:,:,:)
     endif
-    
-    !Get three-center integrals (Q|nu sigma) with Q in Aux(A), nu in Reg(B) and 
+
+    !Get three-center integrals (Q|nu sigma) with Q in Aux(A), nu in Reg(B) and
     !sigma in Reg(C)
-    
+
     call getAtomicOrbitalInfo(orbitalInfoFrag,iAtomCfrag,nRegCfrag,startRegCfrag,&
          endRegCfrag,nAuxCfrag,startAuxCfrag,endAuxCfrag)
-    
-    GQ_nusigma(:,:,1:nRegC) = alpha_cd(:,:,StartRegCfrag:EndRegCfrag)
-    
-    !Construct GQ_nusigma 
-    call DGEMM('N','N',nAuxA,nRegB*nRegC,nAuxBC,-0.5E0_realk,QR_mat,&
-         &     nAuxA,Calpha_ab_block,nAuxBC,1E0_realk,GQ_nusigma,nAuxA)
 
-    !call lstimer('matG',te,ts,lupri)
+! robust
+#if 1
+    GQ_nusigma(:,:,1:nRegC) = alpha_cd(:,:,StartRegCfrag:EndRegCfrag)
+
+    !Construct GQ_nusigma
+    call DGEMM('N','N',nAuxA,nRegB*nRegC,nAuxBC,&
+               -0.5E0_realk,QR_mat,nAuxA,&
+               Calpha_ab_block,nAuxBC,&
+               1E0_realk,GQ_nusigma,nAuxA)
+! non robust
+#else
+    !Construct GQ_nusigma
+    call DGEMM('N','N',nAuxA,nRegB*nRegC,nAuxBC,&
+               0.5E0_realk,QR_mat,nAuxA,&
+               Calpha_ab_block,nAuxBC,&
+               0E0_realk,GQ_nusigma,nAuxA)
+#endif
+
+
     call mem_dealloc(calpha_ab_block)
     call mem_dealloc(QR_mat)
-
+    !call lstimer('matG',tc,tw,lupri)
   end subroutine getGQcoeff
 
   !> \brief Computes D_Q coefficients with Q in Aux(A) for MO-PARIK
@@ -975,7 +1253,7 @@ CONTAINS
   !> \param OrbitalInfo Information about the molecular orbitals (dimensions)
   !> \param setting Contains information about the integral settings
   !> \param molecule Description of the molecule
-  !> \param atoms Each molecule made of only one atom 
+  !> \param atoms Each molecule made of only one atom
   !> \param regCSfull Screening matrix G_ab = log( sqrt( (ab|ab) ) )
   !> \param auxCSfull Screening matrix G_alpha = log( sqrt( (alpha|alpha) ) )
   !> \param lupri Default print-unit for output
@@ -1006,12 +1284,15 @@ CONTAINS
     integer                    :: iAuxA,iRegA,iRegB,iRegC,nAtoms,iOcc
     Real(realk),pointer        :: calpha_ab_block(:,:,:)
     Real(realk),pointer        :: tmp(:,:,:)
+    !real(realk)                :: tc, tw
+
+    !call lstimer('START ', tc, tw, lupri)
 
     nAtoms = orbitalInfo%nAtoms
     !nOcc=molecule%nelectrons/2
 
     call getAtomicOrbitalInfo(orbitalInfo,iAtomA,nRegA,startRegA,endRegA,&
-         nAuxA,startAuxA,endAuxA) 
+         nAuxA,startAuxA,endAuxA)
 
     ! Loop over B (neighbours of A)
     do iAtomB=1,nAtoms
@@ -1023,7 +1304,7 @@ CONTAINS
              call getAtomicOrbitalInfo(orbitalInfo,iAtomC,nRegC,&
                   startRegC,endRegC,nAuxC,startAuxC,endAuxC)
 
-             if (neighbours(iAtomA,iAtomC).or.neighbours(iAtomC,iAtomA)) then 
+             if (neighbours(iAtomA,iAtomC).or.neighbours(iAtomC,iAtomA)) then
 
                 call mem_alloc(calpha_ab_block,nAuxA,nRegB,nRegC)
                 call getPariCoeffABC(calpha_ab_block,calpha_ab_mo,&
@@ -1049,7 +1330,7 @@ CONTAINS
              endif !C in neighbour(A)
           enddo !Loop overC
 
-       elseif (neighbours(iAtomA,iAtomB).or.neighbours(iAtomB,iAtomA)) then!A<>B 
+       elseif (neighbours(iAtomA,iAtomB).or.neighbours(iAtomB,iAtomA)) then!A<>B
 
           call mem_alloc(calpha_ab_block,nAuxA,nRegB,nRegA)
           call getPariCoeffABC(calpha_ab_block,calpha_ab_mo,&
@@ -1074,6 +1355,7 @@ CONTAINS
 
        endif !B in neighbour(A)
     enddo !Loop over B
+    !call lstimer('matD', tc, tw, lupri)
   end subroutine getDQcoeff
 
   !> \brief Constructs the density coefficients centered on one atom A for PARI-K
@@ -1117,16 +1399,16 @@ END SUBROUTINE getDensityCoefficients
 !> \endlatexonly
 !> \author S. Reine
 !> \date   2010-07-22
-!> \param Kfull      
-!> \param Dfull      
-!> \param dalpha     
-!> \param alpha_beta 
-!> \param alpha_ab   
-!> \param iAtomA     
+!> \param Kfull
+!> \param Dfull
+!> \param dalpha
+!> \param alpha_beta
+!> \param alpha_ab
+!> \param iAtomA
 !> \param orbitalInfo
-!> \param nBastReg   
-!> \param nAtoms     
-!> \param lupri      
+!> \param nBastReg
+!> \param nAtoms
+!> \param lupri
 SUBROUTINE pariK_ThreeCenter(Kfull,Dfull,setting,calpha_ab,dalpha_ad,&
      &                       iAtomA,orbitalInfo,nBastReg,nAtoms,regCSfull,auxCSfull,lupri,luerr)
 implicit none
@@ -1158,13 +1440,13 @@ Integer                    :: iAlpha,iRegA,iRegB,iRegC,iRegD
 !
 TYPE(AtomSparseMat)        :: alphaBeta
 TYPE(MoleculeInfo),pointer :: molecule
-Real(realk)                :: ts,te
+Real(realk)                :: tc,tw
 TYPE(MOLECULEINFO),pointer :: ATOMS(:)
 Integer                    :: iAtom
 Character(len=22)          :: FRAGMENTNAME
 !YPE(LSTENSOR),pointer     :: auxCSatomA
 
-call lstimer('START ',ts,te,lupri)
+call lstimer('START ',tc,tw,lupri)
 
 molecule => SETTING%MOLECULE(1)%p      ! --- prepare for re-initialization of SETTING
 allocate(ATOMS(nAtoms))  ! --- each molecule made of only one atom
@@ -1211,18 +1493,18 @@ DO iAtomC=1,nAtoms
     call mem_alloc(Xalpha_ca,nAuxA,nRegC,nRegA)
     ! --- Contract the density coeff. dalpha_ad and add contributions to K
     ! --- Construct the density-weighted integrals Xalpha_ac and Xalpha_ad
-    
+
 !   Generate K(A,C) += dalpha_ad*alpha_cd
     DO iRegD=1,nRegD
       call sub_dgemm('T','N',nRegA,nRegC,nAuxA,1E0_realk,dalpha_ad(1,1,startRegD+iRegD-1),nAuxA,&
    &             alpha_cd(1,1,iRegD),nAuxA,1E0_realk,Kfull(startRegA,startRegC,1,1,1),nBastReg)
-    ENDDO ! --- end loop iRegD     
+    ENDDO ! --- end loop iRegD
 
 !   Generate Xalpha_ca
     call sub_DGEMM('N','T',nAuxA*nRegC,nRegA,nRegD,1E0_realk,alpha_cd,nAuxA*nRegC,&
    &           Dfull(startRegA,startRegD,1),nBastReg,0E0_realk,Xalpha_ca,nAuxA*nRegC)
 
-!   Make transposition of Xalpha_ca to form Xalpha_ac                                                                                                         
+!   Make transposition of Xalpha_ca to form Xalpha_ac
     call parik_add_transpose(Xalpha_ac,Xalpha_ca,nAuxA,nRegA,nRegC)
     call mem_dealloc(Xalpha_ca)
 
@@ -1234,7 +1516,7 @@ DO iAtomC=1,nAtoms
 !    Contract K(A,D) = K(A,D) + dalpha_ca * alpha_cd
      call sub_dgemm('T','N',nRegA,nRegD,nAuxA*nRegC,1E0_realk,dalpha_ca,nAuxA*nRegC,&
    &            alpha_cd,nAuxA*nRegC,1E0_realk,Kfull(startRegA,startRegD,1,1,1),nBastReg)
-!    
+!
      call mem_dealloc(dalpha_ca)
 !
 !    call mem_alloc(Xalpha_da,nAuxA,nRegD,nRegA)
@@ -1263,7 +1545,7 @@ DO iAtomC=1,nAtoms
     !
   call mem_dealloc(Xalpha_ac)
 
-ENDDO ! --- end loop C  
+ENDDO ! --- end loop C
 DO iAtomB=1,nAtoms
  IF (iAtomA.NE.iAtomB) THEN
   call getAtomicOrbitalInfo(orbitalInfo,iAtomB,nRegB,startRegB,endRegB,nAuxB,startAuxB,endAuxB)
@@ -1272,14 +1554,15 @@ DO iAtomB=1,nAtoms
    &                     nAuxA,nRegA,nRegB,nBastReg,startRegB)
  ENDIF
 ENDDO ! --- end loop B
-call lstimer('3-loop ',ts,te,lupri)
+call lstimer('3-loop ',tc,tw,lupri)
 call mem_dealloc(alpha_cd_full)
 call mem_dealloc(Xalpha_ad)
 CALL pari_free_atomic_fragments(ATOMS,nAtoms)
-deallocate(ATOMS)  
+deallocate(ATOMS)
 ! Return setting to default
 call typedef_setMolecules(setting,molecule,1,2,3,4)
 END SUBROUTINE pariK_ThreeCenter
+
 
 SUBROUTINE pariK_TwoCenter(Kfull,Dfull,calpha_ab,dalpha_ad,alpha_beta,&
      &                 iAtomA,orbitalInfo,nBastReg,nAtoms,lupri)
@@ -1287,7 +1570,7 @@ implicit none
 Real(realk),pointer                   :: Dfull(:,:,:)
 Real(realk),pointer                   :: Kfull(:,:,:,:,:)
 Integer,intent(in)                    :: lupri
-Integer,intent(in)                    :: iAtomA, nAtoms,nBastReg
+Integer,intent(in)                    :: iAtomA,nAtoms,nBastReg
 TYPE(MOLECULARORBITALINFO),intent(in) :: orbitalInfo
 Real(realk),pointer                   :: dalpha_ad(:,:,:)
 Real(realk),pointer                   :: alpha_beta(:,:,:,:,:)
@@ -1302,27 +1585,23 @@ Real(realk),pointer        :: fXalpha_ac(:,:,:)
 Real(realk),pointer        :: fXalpha_ad(:,:,:)
 Real(realk),pointer        :: fXalpha_ca(:,:,:)
 Real(realk),pointer        :: fXalpha_da(:,:,:)
-Real(realk),pointer        :: elms(:),alphaCD(:),Dalpha(:)
 Real(realk),pointer        :: dalpha_da(:,:,:)
 
-Integer                    :: nRegA,nRegB,nRegC,nRegD,nAuxA,nAuxB,nAuxC,nAuxD
-Integer                    :: startRegA,startRegB,startRegC,startRegD,startAuxA,startAuxB,startAuxC,startAuxD
-Integer                    :: endRegA,endRegB,endRegC,endRegD,endAuxA,endAuxB,endAuxC,endAuxD
+Integer                    :: nRegA,nRegB,nRegC,nRegD,nAuxA,nAuxB,nAuxC
+Integer                    :: startRegA,startRegB,startRegC,startAuxA,startAuxB,startAuxC
+Integer                    :: endRegA,endRegB,endRegC,endAuxA,endAuxB,endAuxC
 Integer                    :: iAlpha,iRegA,iRegB,iRegC,iRegD,iAuxA,iAuxC
-!
-TYPE(AtomSparseMat)        :: alphaBeta
-TYPE(MoleculeInfo),pointer :: molecule
-Real(realk)                :: factor,maxElm,tmp
-Real(realk)                :: ts,te
-!
-!
+
+Real(realk)                :: factor
+
+
 call getAtomicOrbitalInfo(orbitalInfo,iAtomA,nRegA,startRegA,endRegA,nAuxA,startAuxA,endAuxA)
 
 call mem_alloc(fXalpha_ad,nAuxA,nRegA,nBastReg)
 call mem_alloc(fXalpha_da,nAuxA,nBastReg,nRegA)
 call mem_alloc(dalpha_da,nAuxA,nBastReg,nRegA)
 
-fXalpha_da = 0E0_realk
+call ls_dzero(fXalpha_da,nAuxA*nBastReg*nRegA)
 
 ! Make transposition of dalpha_ad
 DO iRegD=1,nBastReg
@@ -1332,7 +1611,7 @@ DO iRegD=1,nBastReg
     ENDDO
   ENDDO
 ENDDO
-  
+
 ! --- Loop over atoms C, starting from A since using (alpha|gamma) symmetries
 DO iAtomC=1,iAtomA
   IF (iAtomC.EQ.iAtomA) THEN
@@ -1351,10 +1630,12 @@ DO iAtomC=1,iAtomA
   call mem_alloc(extracted_alpha_dc_onC,nAuxA,nBastReg,nRegC)
 
   ! Calculate the (alpha|fitted cd on c) = (alpha|gamma) c_gamma^cd
-  call sub_DGEMM('N','N',nAuxA,nRegC*nBastReg,nAuxC,1E0_realk,extracted_alpha_gamma,nAuxA,&
-  &              calpha_ab(iAtomC)%elements,nAuxC,0E0_realk,extracted_alpha_cd_onC,nAuxA)
+  call sub_DGEMM('N','N',nAuxA,nRegC*nBastReg,nAuxC,&
+                 1E0_realk,extracted_alpha_gamma,nAuxA,&
+                 calpha_ab(iAtomC)%elements,nAuxC,&
+                 0E0_realk,extracted_alpha_cd_onC,nAuxA)
 
-! Make transposition (alpha|fitted dc on c)
+  ! Make transposition (alpha|fitted dc on c)
   DO iRegD=1,nBastReg
     DO iRegC=1,nRegC
       DO iAuxA=1,nAuxA
@@ -1363,17 +1644,21 @@ DO iAtomC=1,iAtomA
     ENDDO
   ENDDO
 
-! K(A,C) = K(A,C) - d_alpha^{ad} (alpha|cd)
-  call sub_DGEMM('T','N',nRegA,nRegC,nAuxA*nBastReg,factor,dalpha_da,nAuxA*nBastReg,&
-  &              extracted_alpha_dc_onC,nAuxA*nBastReg,1E0_realk,Kfull(startRegA,startRegC,1,1,1),nBastReg)
+  ! K(A,C) = K(A,C) - d_alpha^{ad} (alpha|cd)
+  call sub_DGEMM('T','N',nRegA,nRegC,nAuxA*nBastReg,&
+                 factor,dalpha_da,nAuxA*nBastReg,&
+                 extracted_alpha_dc_onC,nAuxA*nBastReg,&
+                 1E0_realk,Kfull(startRegA,startRegC,1,1,1),nBastReg)
 
   call mem_alloc(fXalpha_ca,nAuxA,nRegC,nRegA)
-! Xalpha_ca = (alpha|cd) D_da
-  call sub_DGEMM('N','T',nAuxA*nRegC,nRegA,nBastReg,1E0_realk,extracted_alpha_cd_onC,nAuxA*nRegC,&
-  &               Dfull(startRegA,1,1),nBastReg,0E0_realk,fXalpha_ca,nAuxA*nRegC)
+  ! Xalpha_ca = (alpha|cd) D_da
+  call sub_DGEMM('N','T',nAuxA*nRegC,nRegA,nBastReg,&
+                 1E0_realk,extracted_alpha_cd_onC,nAuxA*nRegC,&
+                 Dfull(startRegA,1,1),nBastReg,&
+                 0E0_realk,fXalpha_ca,nAuxA*nRegC)
 
   call mem_alloc(fXalpha_ac,nAuxA,nRegA,nRegC)
-! Make Xalpha_ac by taking the transpose of Xalpha_ca with respect to a and c
+  ! Make Xalpha_ac by taking the transpose of Xalpha_ca with respect to a and c
   DO iRegC=1,nRegC
    DO iRegA=1,nRegA
     DO iAlpha=1,nAuxA
@@ -1383,37 +1668,40 @@ DO iAtomC=1,iAtomA
   ENDDO ! --- end loop iRegC
   call mem_dealloc(fXalpha_ca)
 
-! Remove case iAtomC = iAtomD by zeroing out extracted_alpha_cd_onC and extracted_alpha_dc_onC
+  ! Remove case iAtomC = iAtomD by zeroing out extracted_alpha_cd_onC and extracted_alpha_dc_onC
   extracted_alpha_cd_onC(:,:,startRegC:endRegC) = 0E0_realk
   extracted_alpha_dc_onC(:,startRegC:endRegC,:) = 0E0_realk
 
-! Contract K(A,D) = K(A,D) + dalpha_ca * alpha_cd
-  call sub_DGEMM('T','N',nRegA,nBastReg,nAuxA*nRegC,factor,dalpha_da(1,startRegC,1),nAuxA*nBastReg,&
-   &             extracted_alpha_cd_onC,nAuxA*nRegC,1E0_realk,Kfull(startRegA,1,1,1,1),nBastReg)
-
+  ! Contract K(A,D) = K(A,D) + dalpha_ca * alpha_cd
+  call sub_DGEMM('T','N',nRegA,nBastReg,nAuxA*nRegC,&
+                 factor,dalpha_da(1,startRegC,1),nAuxA*nBastReg,&
+                 extracted_alpha_cd_onC,nAuxA*nRegC,&
+                 1E0_realk,Kfull(startRegA,1,1,1,1),nBastReg)
 
 ! X(alpha,A,D) = X(alpha,A,D) + (alpha|CD)*D(A,C)
-  call sub_DGEMM('N','T',nAuxA*nBastReg,nRegA,nRegC,factor,extracted_alpha_dc_onC,nAuxA*nBastReg,&
-  &              Dfull(startRegA,startRegC,1),nBastReg,1E0_realk,fXalpha_da,nAuxA*nBastReg)
+  call sub_DGEMM('N','T',nAuxA*nBastReg,nRegA,nRegC,&
+                 factor,extracted_alpha_dc_onC,nAuxA*nBastReg,&
+                 Dfull(startRegA,startRegC,1),nBastReg,&
+                 1E0_realk,fXalpha_da,nAuxA*nBastReg)
 
   call mem_dealloc(extracted_alpha_cd_onC)
   call mem_dealloc(extracted_alpha_dc_onC)
 
   DO iAtomB=1,nAtoms
-   IF (iAtomB.NE.iAtomA) THEN
-    call getAtomicOrbitalInfo(orbitalInfo,iAtomB,nRegB,startRegB,endRegB,nAuxB,startAuxB,endAuxB)
-    ! --- Contract the "fitted density-weighted integrals" fXalpha_ac and fXalpha_ad with the PARI coeff., and add contributions to K
+    IF (iAtomB.NE.iAtomA) THEN
+      call getAtomicOrbitalInfo(orbitalInfo,iAtomB,nRegB,startRegB,endRegB,nAuxB,startAuxB,endAuxB)
+      ! --- Contract the "fitted density-weighted integrals" fXalpha_ac and fXalpha_ad with the PARI coeff., and add contributions to K
 
-!   K(B,C) = K(B,C) - calpha_ab * Xalpha_ac
-    call sub_DGEMM('T','N',nRegB,nRegC,nAuxA*nRegA,factor,calpha_ab(iAtomA)%elements(1,1,startRegB),nAuxA*nRegA,&
-   &               fXalpha_ac,nAuxA*nRegA,1E0_realk,Kfull(startRegB,startRegC,1,1,1),nBastReg)
-
-   END IF
+      ! K(B,C) = K(B,C) - calpha_ab * Xalpha_ac
+      call sub_DGEMM('T','N',nRegB,nRegC,nAuxA*nRegA,&
+                     factor,calpha_ab(iAtomA)%elements(1,1,startRegB),nAuxA*nRegA,&
+                     fXalpha_ac,nAuxA*nRegA,&
+                     1E0_realk,Kfull(startRegB,startRegC,1,1,1),nBastReg)
+    END IF
   ENDDO ! --- end loop B	
   call mem_dealloc(fXalpha_ac)
-
-  call mem_dealloc(extracted_alpha_gamma)   
-ENDDO ! --- end loop C  
+  call mem_dealloc(extracted_alpha_gamma)
+ENDDO ! --- end loop C
 
 ! Make transposition of fXalpha_da
 DO iRegD=1,nBastReg
@@ -1429,13 +1717,16 @@ DO iAtomB=1,nAtoms
   IF (iAtomB.NE.iAtomA) THEN
     call getAtomicOrbitalInfo(orbitalInfo,iAtomB,nRegB,startRegB,endRegB,nAuxB,startAuxB,endAuxB)
     ! K(B,D) = K(B,D) - calpha_ab * Xalpha_ad
-    call sub_DGEMM('T','N',nRegB,nBastReg,nAuxA*nRegA,1E0_realk,calpha_ab(iAtomA)%elements(1,1,startRegB),nAuxA*nRegA,&
-     &             fXalpha_ad,nAuxA*nRegA,1E0_realk,Kfull(startRegB,1,1,1,1),nBastReg)
+    call sub_DGEMM('T','N',nRegB,nBastReg,nAuxA*nRegA,&
+                   1E0_realk,calpha_ab(iAtomA)%elements(1,1,startRegB),nAuxA*nRegA,&
+                   fXalpha_ad,nAuxA*nRegA,&
+                   1E0_realk,Kfull(startRegB,1,1,1,1),nBastReg)
   END IF
 ENDDO ! --- end loop B	
 call mem_dealloc(fXalpha_ad)
 call mem_dealloc(dalpha_da)
 END SUBROUTINE pariK_TwoCenter
+
 
 !> \brief Compute three-center integrals (alpha|ab) for atomic pair AB
 !>
@@ -1459,15 +1750,14 @@ SUBROUTINE pari_alphaab(alpha_ab,setting,molecule,atoms,iAtomA,iAtomB,&
   TYPE(LSTENSOR),pointer     :: auxCSab,regCSab
   INTEGER                    :: atomsAB(2),dummyAtoms(1)
 
-   
+
   !set threshold
-  SETTING%SCHEME%intTHRESHOLD = &
-       SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%PARI_THRESHOLD
+  SETTING%SCHEME%intTHRESHOLD = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%PARI_THRESHOLD
 
   !build fragment molecule composed only of atoms A and B
   CALL pariSetPairFragment(AB,ABtarget,setting%basis(1)%p,molecule,atoms,&
        molecule%nAtoms,iAtomA,iAtomB,nAuxA,nAuxB,nAux,lupri)
-  
+
   !get screening integrals for the fragment AB
   IF (setting%scheme%CS_SCREEN) THEN
      !NULLIFY(auxCSab)
@@ -1485,7 +1775,7 @@ SUBROUTINE pari_alphaab(alpha_ab,setting,molecule,atoms,iAtomA,iAtomB,&
              nAux,1,.FALSE.)
      ENDIF
   ENDIF
-  
+
   call typedef_setMolecules(setting,AB,1,atoms(iAtomA),3,atoms(iAtomB),4)
   call initIntegralOutputDims(setting%Output,nAux,1,nRegA,nRegB,1)
 
@@ -1505,7 +1795,7 @@ SUBROUTINE pari_alphaab(alpha_ab,setting,molecule,atoms,iAtomA,iAtomB,&
      !nullify(auxCSab)
      !nullify(regCSab)
   ENDIF
-  
+
   CALL pariFreePairFragment(AB,iAtomA,iAtomB)
 
 END SUBROUTINE pari_alphaab
@@ -1518,14 +1808,14 @@ END SUBROUTINE pari_alphaab
 !!$  TYPE(moleculeinfo),pointer    :: atoms(:)
 !!$  Real(realk),intent(in)        :: alpha_cd(nAuxA,nRegC,nRegD)
 !!$  TYPE(LSTENSOR),pointer        :: regCSfull,auxCSfull
-!!$  
+!!$
 !!$  TYPE(LSTENSOR),pointer        :: auxCSa,regCScd
 !!$  Real(realk)                   :: ts,te
-!!$  
-!!$  CALL LSTIMER('START ',te,ts,lupri)
+!!$
+!!$  CALL LSTIMER('START ',tc,tw,lupri)
 !!$  !set threshold
 !!$  SETTING%SCHEME%intTHRESHOLD = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%K_THR
-!!$  
+!!$
 !!$  IF (setting%scheme%CS_SCREEN) THEN
 !!$     NULLIFY(auxCSa)
 !!$     ALLOCATE(auxCSa)
@@ -1534,7 +1824,7 @@ END SUBROUTINE pari_alphaab
 !!$     call ls_subScreenAtomic(regCScd,regCSfull,iAtomC,iAtomD,nRegC,nRegD,.FALSE.)
 !!$     call ls_subScreenAtomic(auxCSa,auxCSfull,iAtomA,1,nAuxA,1,.FALSE.)
 !!$  ENDIF
-!!$  
+!!$
 !!$  call typedef_setMolecules(setting,atoms(iAtomA),1,atoms(iAtomC),3,atoms(iAtomD),4)
 !!$  call initIntegralOutputDims(setting%Output,nAuxA,1,nRegC,nRegD,1)
 !!$  IF (setting%scheme%CS_SCREEN) call ls_attach_gab_to_setting(setting,auxCSa,regCScd)
@@ -1548,7 +1838,7 @@ END SUBROUTINE pari_alphaab
 !!$     DEALLOCATE(auxCSa)
 !!$     DEALLOCATE(regCScd)
 !!$  ENDIF
-!!$  CALL LSTIMER('alphacd ',te,ts,lupri)
+!!$  CALL LSTIMER('alphacd ',tc,tw,lupri)
 !!$END SUBROUTINE pari_alphacd
 
 
@@ -1559,7 +1849,7 @@ END SUBROUTINE pari_alphaab
 !> \param alpha_cd 3-center integrals of dim(AuxA,RegC,RegFrag)
 !> \param orbitalInfo Orbital information
 !> \param setting Contains information about the integral settings
-!> \param atoms Each molecule made of only one atom 
+!> \param atoms Each molecule made of only one atom
 !> \param iAtomA atom on which alpha is centered
 !> \param iAtomC atom on which c in centered
 !> \param neighbourFrag fragment composed of the atomic neighbours of C, on which d is centered
@@ -1583,12 +1873,12 @@ SUBROUTINE pari_alphacd_neighbour(alpha_cd,orbitalInfo,setting,atoms,iAtomA,iAto
   Real(realk),intent(in)        :: alpha_cd(nAuxA,nRegC,nRegFrag)
   TYPE(LSTENSOR),pointer        :: regCSfull,auxCSfull
   Logical,pointer               :: neighbours(:,:)
-  
+
   TYPE(LSTENSOR),pointer        :: auxCSa,regCScd
   Integer                       :: dummyAtoms(1),atoms_cd(nNeighbour)
   Integer                       :: nAtoms,iAtom,i
   !Real(realk)                   :: ts,te
-    
+
   !set threshold
   SETTING%SCHEME%intTHRESHOLD = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%K_THR
   nAtoms = orbitalInfo%nAtoms
@@ -1610,21 +1900,21 @@ SUBROUTINE pari_alphacd_neighbour(alpha_cd,orbitalInfo,setting,atoms,iAtomA,iAto
           1,nNeighbour,nRegC,nRegFrag,.FALSE.)
      call ls_subScreenAtomic(auxCSa,auxCSfull,iAtomA,1,nAuxA,1,.FALSE.)
   ENDIF
-  
+
   call typedef_setMolecules(setting,atoms(iAtomA),1,atoms(iAtomC),3,&
        neighbourFrag,4)
   call initIntegralOutputDims(setting%Output,nAuxA,1,nRegC,nRegFrag,1)
-  
+
   IF (setting%scheme%CS_SCREEN) then
      call ls_attach_gab_to_setting(setting,auxCSa,regCScd)
   endif
 
-  !CALL LSTIMER('START ',te,ts,lupri)
+  !CALL LSTIMER('START ',tc,tw,lupri)
   call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,CoulombOperator,&
        RegularSpec,Contractedinttype,SETTING,LUPRI,LUERR)
-  !CALL LSTIMER('alpha|cd',te,ts,lupri)
+  !CALL LSTIMER('alpha|cd',tc,tw,lupri)
   CALL retrieve_Output(lupri,setting,alpha_cd,.FALSE.)
-  
+
   IF (setting%scheme%CS_SCREEN) THEN
      call ls_free_gab_from_setting(setting,lupri)
      call lstensor_free(auxCSa)
@@ -1645,24 +1935,24 @@ SUBROUTINE pari_alphacd_full(alpha_cd,setting,molecule,atoms,iAtomA,&
   TYPE(moleculeinfo),pointer    :: atoms(:)
   Real(realk),intent(inout)     :: alpha_cd(nAuxA,nRegC,nRegD)
   TYPE(LSTENSOR),pointer        :: regCSfull,auxCSfull
-  
+
   TYPE(LSTENSOR),pointer     :: auxCSatomA
 
   !set threshold
   SETTING%SCHEME%intTHRESHOLD = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%K_THR
-  
+
   IF (setting%scheme%CS_SCREEN) THEN
      allocate(auxCSatomA)
      call ls_subScreenAtomic(auxCSatomA,auxCSfull,iAtomA,1,nAuxA,1,.FALSE.)
      call ls_attach_gab_to_setting(setting,auxCSatomA,regCSfull)
   ENDIF
-  
+
   call typedef_setMolecules(setting,molecule,3,4,atoms(iAtomA),1)
   call initIntegralOutputDims(setting%Output,nAuxA,1,nRegC,nRegD,1)
   call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,CoulombOperator,&
        RegularSpec,Contractedinttype,SETTING,LUPRI,LUERR)
   CALL retrieve_Output(lupri,setting,alpha_cd,.FALSE.)
-  
+
   IF (setting%scheme%CS_SCREEN) THEN
      call ls_free_gab_from_setting(setting,lupri)
      call lstensor_free(auxCSatomA)
@@ -1673,63 +1963,71 @@ END SUBROUTINE pari_alphacd_full
 
 
 SUBROUTINE pari_alphaBeta(alphaBeta,setting,molecule,atoms,iAtomA,iAtomB,&
-     &                    nAuxA,nAuxB,regCSfull,auxCSfull,lupri,luerr)
-implicit none
-TYPE(lssetting),intent(inout) :: setting
-Integer,intent(in)            :: iAtomA,iAtomB,nAuxA,nAuxB,lupri,luerr
-TYPE(moleculeinfo),pointer    :: atoms(:)
-TYPE(moleculeinfo),intent(in) :: molecule
-Real(realk),pointer           :: alphaBeta(:,:) !nAux,nAux
-TYPE(LSTENSOR),pointer        :: regCSfull,auxCSfull
+                          nAuxA,nAuxB,regCSfull,auxCSfull,lupri,luerr)
+  implicit none
+  TYPE(lssetting),intent(inout) :: setting
+  Integer,intent(in)            :: iAtomA,iAtomB,nAuxA,nAuxB,lupri,luerr
+  TYPE(moleculeinfo),pointer    :: atoms(:)
+  TYPE(moleculeinfo),intent(in) :: molecule
+  Real(realk),pointer           :: alphaBeta(:,:) !nAux,nAux
+  TYPE(LSTENSOR),pointer        :: regCSfull,auxCSfull
 
-TYPE(moleculeinfo),pointer :: AB
-TYPE(moleculeinfo),target  :: ABtarget
-Integer                    :: nAux
+  TYPE(moleculeinfo),pointer :: AB
+  TYPE(moleculeinfo),target  :: ABtarget
+  Integer                    :: nAux
 
-TYPE(LSTENSOR),pointer     :: auxCSab
-INTEGER                    :: atomsAB(2),dummyAtoms(1)
+  TYPE(LSTENSOR),pointer     :: auxCSab
+  INTEGER                    :: atomsAB(2),dummyAtoms(1), i
+  !logical :: dospherical_bak
 
-!set threshold
-SETTING%SCHEME%intTHRESHOLD = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%PARI_THRESHOLD
+  !write(*,*)'entering pari_alphabeta'
 
-CALL pariSetPairFragment(AB,ABtarget,setting%basis(1)%p,molecule,atoms,&
-     molecule%nAtoms,iAtomA,iAtomB,nAuxA,nAuxB,nAux,lupri)
+  SETTING%SCHEME%intTHRESHOLD = SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%PARI_THRESHOLD
 
-IF (setting%scheme%CS_SCREEN) THEN
-   NULLIFY(auxCSab)
-   ALLOCATE(auxCSab)
-   IF (iAtomA.EQ.iAtomB) THEN
-      call ls_subScreenAtomic(auxCSab,auxCSfull,iAtomA,1,nAuxA,1,.FALSE.)
-   ELSE
-      atomsAB(1)    = iAtomA
-      atomsAB(2)    = iAtomB
-      dummyAtoms(1) = 1
-      call ls_subScreenFromList(auxCSab,auxCSfull,atomsAB,dummyAtoms,2,1,&
-           nAux,1,.FALSE.)
-   ENDIF
-ENDIF
+  CALL pariSetPairFragment(AB,ABtarget,setting%basis(1)%p,molecule,atoms,&
+       molecule%nAtoms,iAtomA,iAtomB,nAuxA,nAuxB,nAux,lupri)
 
-call typedef_setMolecules(setting,AB,1,3)
-call initIntegralOutputDims(setting%Output,nAux,1,nAux,1,1)
-IF (setting%scheme%CS_SCREEN) call ls_attach_gab_to_setting(setting,auxCSab,auxCSab)
-call ls_getIntegrals(AODFdefault,AOEmpty,AODFdefault,AOEmpty,&
-     CoulombOperator,RegularSpec,Contractedinttype,SETTING,LUPRI,LUERR)
-CALL retrieve_Output(lupri,setting,alphaBeta,.FALSE.)
-IF (setting%scheme%CS_SCREEN) THEN
-   call ls_free_gab_from_setting(setting,lupri)
-   call lstensor_free(auxCSab)
-   DEALLOCATE(auxCSab)
-   nullify(auxCSab)
-ENDIF
-CALL pariFreePairFragment(AB,iAtomA,iAtomB)
+  IF (setting%scheme%CS_SCREEN) THEN
+     NULLIFY(auxCSab)
+     ALLOCATE(auxCSab)
+     IF (iAtomA.EQ.iAtomB) THEN
+        call ls_subScreenAtomic(auxCSab,auxCSfull,iAtomA,1,nAuxA,1,.FALSE.)
+     ELSE
+        atomsAB(1)    = iAtomA
+        atomsAB(2)    = iAtomB
+        dummyAtoms(1) = 1
+        call ls_subScreenFromList(auxCSab,auxCSfull,atomsAB,dummyAtoms,2,1,&
+             nAux,1,.FALSE.)
+     ENDIF
+  ENDIF
 
+  call ls_dzero(alphabeta,naux**2)
+
+  call typedef_setMolecules(setting,AB,1,3)
+  call initIntegralOutputDims(setting%Output,nAux,1,nAux,1,1)
+  IF (setting%scheme%CS_SCREEN) call ls_attach_gab_to_setting(setting,auxCSab,auxCSab)
+  !dospherical_bak = setting%scheme%dospherical
+  !setting%scheme%dospherical = setting%basis(1)%p%binfo(nrparibasparam)%spherical
+  call ls_getIntegrals(AODFdefault,AOEmpty,AODFdefault,AOEmpty,CoulombOperator,RegularSpec,Contractedinttype,SETTING,LUPRI,LUERR)
+  CALL retrieve_Output(lupri,setting,alphaBeta,.FALSE.)
+  !setting%scheme%dospherical = dospherical_bak
+
+  IF (setting%scheme%CS_SCREEN) THEN
+     call ls_free_gab_from_setting(setting,lupri)
+     call lstensor_free(auxCSab)
+     DEALLOCATE(auxCSab)
+     nullify(auxCSab)
+  ENDIF
+  CALL pariFreePairFragment(AB,iAtomA,iAtomB)
+  !write(*,*)'leaving pari_alphabeta'
 END SUBROUTINE pari_alphaBeta
+
 
 !> \brief Returns the two-center integrals (Q|R)
 !> \author E. Rebolini
 !> \date 2015-03
 !>
-!> check if the block has already been computed and either retuen directly 
+!> check if the block has already been computed and either return directly
 !> or compute it, store it and return it
 !>
 !> \param QR_mat matrix of 2-center integrals (Q|R) a specific pair of atoms
@@ -1759,14 +2057,13 @@ subroutine getQR(QR_mat,alpha_beta_mo,iAtomA,iAtomB,nAuxA,nAuxB,&
   if (associated(alpha_beta_mo(iAtomA,iAtomB)%elements)) then
      QR_mat(:,1:nAuxB) = alpha_beta_mo(iAtomA,iAtomB)%elements
   elseif (associated(alpha_beta_mo(iAtomB,iAtomA)%elements)) then
-     QR_mat(:,1:nAuxB) = transpose(alpha_beta_mo(iAtomB,iAtomA)%elements(:,:))
+     QR_mat(:,1:nAuxB) = transpose(alpha_beta_mo(iAtomB,iAtomA)%elements)
   else
      call init_mat2d(alpha_beta_mo(iAtomA,iAtomB),nAuxA,nAuxB)
      call pari_alphaBeta_block(alpha_beta_mo(iAtomA,iAtomB)%elements,setting,&
           molecule,atoms,iAtomA,iAtomB,nAuxA,nAuxB,regCSfull,auxCSfull,lupri,luerr)
      QR_mat(:,1:nAuxB) = alpha_beta_mo(iAtomA,iAtomB)%elements
   endif
-
 end subroutine
 
 !> \brief Compute the two-center integrals (Q|R) for a given pair of atoms
@@ -1798,7 +2095,7 @@ SUBROUTINE pari_alphaBeta_block(alphaBeta,setting,molecule,&
   TYPE(moleculeinfo),pointer :: AB
   TYPE(moleculeinfo),target  :: ABtarget
   Integer                    :: nAux
-  
+
   TYPE(LSTENSOR),pointer     :: auxCSa,auxCSb
   INTEGER                    :: atomsAB(2),dummyAtoms(1)
   !Real(realk)                :: ts,te
@@ -1816,14 +2113,14 @@ SUBROUTINE pari_alphaBeta_block(alphaBeta,setting,molecule,&
      call ls_subScreenAtomic(auxCSa,auxCSfull,iAtomA,1,nAuxA,1,.FALSE.)
      call ls_subScreenAtomic(auxCSb,auxCSfull,iAtomB,1,nAuxB,1,.FALSE.)
   ENDIF
-  
+
   call typedef_setMolecules(setting,atoms(iAtomA),1,atoms(iAtomB),3)
   call initIntegralOutputDims(setting%Output,nAuxA,1,nAuxB,1,1)
   IF (setting%scheme%CS_SCREEN) call ls_attach_gab_to_setting(setting,auxCSa,auxCSb)
-  !CALL LSTIMER('START ',te,ts,lupri)
+  !CALL LSTIMER('START ',tc,tw,lupri)
   call ls_getIntegrals(AODFdefault,AOEmpty,AODFdefault,AOEmpty,&
        CoulombOperator,RegularSpec,Contractedinttype,SETTING,LUPRI,LUERR)
-  !CALL LSTIMER('(al|be)',te,ts,lupri)
+  !CALL LSTIMER('(al|be)',tc,tw,lupri)
   CALL retrieve_Output(lupri,setting,alphaBeta,.FALSE.)
   IF (setting%scheme%CS_SCREEN) THEN
      call ls_free_gab_from_setting(setting,lupri)
@@ -1998,7 +2295,7 @@ TYPE(MOLECULEINFO),pointer :: ATOMS(:)
 !
 Integer                    :: iAtom
 !
-DO iAtom = 1,nAtoms 
+DO iAtom = 1,nAtoms
   call free_MoleculeInfo(ATOMS(iAtom))
 ENDDO
 END SUBROUTINE pari_free_atomic_fragments
@@ -2060,9 +2357,9 @@ ELSE
   !  call init_MoleculeInfo(AB,2,FRAGMENTNAME)
   iAtoms(1) = iAtomA
   iAtoms(2) = iAtomB
-  IF(.NOT.basis%WBASIS(AUXBasParam))&
+  IF(.NOT.(basis%WBASIS(AuxBasParam).or.basis%WBASIS(NRPARIBasParam)))&
        & CALL LSQUIT('Basis Aux error in pariSetPairFragment',-1)
-  call build_fragment(molecule,AB,basis,iAtoms,2,lupri)
+  call build_fragment(molecule,AB,basis,iAtoms,2,lupri) ! 2 because pair
   nAux = nAuxA + nAuxB
 ENDIF
 END SUBROUTINE pariSetPairFragment
@@ -2076,7 +2373,6 @@ IF (iAtomA.NE.iAtomB) THEN
 ENDIF
 END SUBROUTINE pariFreePairFragment
 
-
 !> \brief Construct a molecular fragment with the neighbours of A
 !> \author E. Rebolini
 !> \date 2015-03
@@ -2084,7 +2380,7 @@ END SUBROUTINE pariFreePairFragment
 !> \param neighbourFrag Information on the fragment
 !> \param iAtomA Atom whose neighbours B are considered where B>=A
 !> \param neighbours matrix of neighbourhood relationship
-!> \param nNeighbour nb. of neighbours for Atom A 
+!> \param nNeighbour nb. of neighbours for Atom A
 !> \param basis Basis information
 !> \param molecule Information for the full molecule
 !> \param OrbitalInfo Orbital information for the full molecule
@@ -2108,7 +2404,7 @@ subroutine setNeighbourFragment(neighbourFrag,neighbourFragTarget,&
   Type(molecularorbitalinfo),intent(in) :: orbitalInfo
   Integer,intent(in)                    :: lupri,luerr
   Type(lssetting),intent(inout)         :: setting
-  
+
   Integer,pointer               :: iAtoms(:),tmp(:)
   Integer                       :: nAtoms
   Integer                       :: iAtomB,nRegB,startRegB,endRegB
@@ -2127,13 +2423,13 @@ subroutine setNeighbourFragment(neighbourFrag,neighbourFragTarget,&
         tmp(nNeighbour)=iAtomB
      endif
   enddo
-  
+
   if (nNeighbour.eq.1) then
      neighbourFrag => atoms(iAtomA)
      call mem_dealloc(tmp)
   else
      neighbourFrag => neighbourFragtarget
-     call mem_alloc(iAtoms,nNeighbour) 
+     call mem_alloc(iAtoms,nNeighbour)
      iAtoms(:)=tmp(1:nNeighbour)
      call mem_dealloc(tmp)
      call build_fragment(molecule,neighbourFrag,basis,iAtoms,nNeighbour,lupri)
@@ -2147,7 +2443,7 @@ end subroutine setNeighbourFragment
 !> \date 2015-03
 !>
 !> \param neighbourFrag Information on the fragment
-!> \param nNeighbour nb. of neighbours for Atom A 
+!> \param nNeighbour nb. of neighbours for Atom A
 subroutine freeNeighbourFragment(neighbourFrag,nNeighbour)
   implicit none
   TYPE(moleculeinfo),pointer    :: neighbourFrag
@@ -2195,7 +2491,7 @@ SUBROUTINE II_get_eigv_square_mat(LUPRI,LUERR,A,W,nbast)
   !  write(*,*) '   --- Solve eigenproblem'
   ! DSYEV( JOBZ, UPLO, N, A, LDA, W, WORK, LWORK, INFO )
   CALL DSYEV( 'V', 'U', nbast, A,nbast, W, WORK, LWORK, INFO )
-  ! Check for convergence.                                             
+  ! Check for convergence.
   IF( INFO.GT.0 ) THEN
      WRITE(*,*)'The algorithm failed to compute eigenvalues.'
      STOP
@@ -2220,7 +2516,7 @@ SUBROUTINE II_get_eigv_square_mat(LUPRI,LUERR,A,W,nbast)
   call DGEES( 'N', 'N', SELECTEIGV, nbast, A, nbast, SDIM, W, WI,VS, nbast, WORK, LWORK, BWORK, INFO )
 
   nbZeroEig = 0
-  nbComplexEig = 0 
+  nbComplexEig = 0
   DO iReg=1,nbast
      IF (abs(WI(iReg)) .GT. 1E-10_realk) THEN
         nbComplexEig = nbComplexEig +1
@@ -2264,7 +2560,7 @@ SUBROUTINE II_get_eigv_square_mat(LUPRI,LUERR,A,W,nbast)
   call mem_dealloc(VS)
   !--------------------- DGEES END -------------------------
 #endif
-  !  CALL lstimer('get_eigv_mat',ts,te,6)
+  !  CALL lstimer('get_eigv_mat',tc,tw,6)
 
 END SUBROUTINE II_get_eigv_square_mat
 
@@ -2316,6 +2612,29 @@ SUBROUTINE pari_alphaBetaFull(alphaBetaFull,setting,molecule,lupri,luerr)
   call retrieve_Output(lupri,setting,alphaBetaFull,.FALSE.)
 END SUBROUTINE pari_alphaBetaFull
 
+
+subroutine print_condition_number(lupri,luerr,m,naux,minEigV,maxEigV,conditionNum)
+  implicit none
+  integer, intent(in)            :: naux, lupri,luerr
+  real(realk),pointer,intent(in) :: m(:,:)
+  real(realk),intent(inout)      :: mineigv, maxeigv, conditionnum
+  real(realk),pointer            :: copy(:,:),eigv(:)
+  real(realk)                    :: maxtemp, mintemp, tempcondnum
+  ! Checking eigenvalues of (alpha|beta) matrices
+  call mem_alloc(copy,nAux,nAux)
+  call ls_dzero(copy,nAux*nAux)
+  call mem_alloc(eigV,nAux)
+  call ls_dzero(eigV,nAux)
+  copy = m
+  call II_get_eigv_square_mat(lupri,luerr,copy,eigV,nAux)
+  call check_min_max_Array_elem(minTemp,maxTemp,tempCondNum,eigV,nAux,lupri,luerr)
+  minEigV=min(minEigV,minTemp)
+  maxEigV=max(maxEigV,maxTemp)
+  conditionNum = max(conditionNum,tempCondNum)
+  call mem_dealloc(copy)
+  call mem_dealloc(eigV)
+end subroutine print_condition_number
+
 !> \brief Identifies the max, min values of an array, and their ratio (condition number), typically used for eigenvalues
 !> \author P. Merlot
 !> \date 2012-09-17
@@ -2331,7 +2650,7 @@ SUBROUTINE check_min_max_Array_elem(minEigv,maxEigv,conditionNum,eigVal,nb_eigVa
   INTEGER,INTENT(IN)        :: lupri,luerr,nb_eigVal
   Real(realk),INTENT(IN)    :: eigval(nb_eigVal)
   Real(realk),INTENT(INOUT) :: minEigv,maxEigv,conditionNum
-  !                                    
+  !
   INTEGER                   :: i
   minEigV = eigval(1)
   maxEigV = eigval(1)
@@ -2342,14 +2661,16 @@ SUBROUTINE check_min_max_Array_elem(minEigv,maxEigv,conditionNum,eigVal,nb_eigVa
   ENDDO
   conditionNum = abs(maxEigV)/abs(minEigV)
   write(lupri,*) "minEigV= ",minEigv
-  write(*,*) "minEigV= ",minEigv
+  !write(*,*) "minEigV= ",minEigv
   write(lupri,*) "maxEigV= ",maxEigv
-  write(*,*) "maxEigV= ",maxEigv
-  write(lupri,*) "condition nb.= ",conditionNum
-  write(*,*) "condition nb.= ",conditionNum
+  !write(*,*) "maxEigV= ",maxEigv
+  write(lupri,"(A,(e12.5))") "condition nb.= ",conditionNum
+  !write(*,"(A,(e12.5))") "condition nb.= ",conditionNum
 END SUBROUTINE check_min_max_Array_elem
 
 END MODULE pari_mod
+
+
 
 SUBROUTINE sub_DGEMM(TRANSA, TRANSB, M, N, K, ALPHA, A, LDA, B, LDB, BETA, C, LDC)
 use precision
@@ -2394,8 +2715,8 @@ IF (TRANSA.EQ.'T') THEN
    DO i=1,M
       DO kk=1,K
          tmp = ABS(A(kk,i))
-         maxkA(i)  = MAX(tmp,maxkA(i))  
-         maxiA(kk) = MAX(tmp,maxiA(kk)) 
+         maxkA(i)  = MAX(tmp,maxkA(i))
+         maxiA(kk) = MAX(tmp,maxiA(kk))
          Amax = MAX(maxkA(i),Amax)
       ENDDO
    ENDDO
@@ -2403,7 +2724,7 @@ ELSE
    DO kk=1,K
       DO i=1,M
          tmp = ABS(A(i,kk))
-         maxkA(i)  = MAX(tmp,maxkA(i))  
+         maxkA(i)  = MAX(tmp,maxkA(i))
          maxiA(kk) = MAX(tmp,maxiA(kk))
          Amax = MAX(maxkA(i),Amax)
       ENDDO
@@ -2466,7 +2787,7 @@ ENDDO
 #if 1
 ! Perform DGEMM only when there is a signficant contribution
 IF ((NRED.GT. 0).AND.(MRED.GT. 0).AND.(KRED.GT. 0)) THEN
-  
+
  DO_REGULAR = (1E0_realk*MRED/M.GT.red_fac).AND.(1E0_realk*NRED/N.GT.red_fac).AND.(1E0_realk*KRED/K.GT.red_fac)
  !If reduction is insignificant do it the traditional way
  IF (DO_REGULAR) THEN
@@ -2495,7 +2816,7 @@ IF ((NRED.GT. 0).AND.(MRED.GT. 0).AND.(KRED.GT. 0)) THEN
         ENDDO
      ENDDO
   ENDIF
-  
+
   IF (TRANSB.EQ.'T') THEN
      CALL mem_alloc(Bred,Nred,Kred)
      LDBred = Nred
@@ -2517,14 +2838,14 @@ IF ((NRED.GT. 0).AND.(MRED.GT. 0).AND.(KRED.GT. 0)) THEN
         ENDDO
      ENDDO
   ENDIF
-  
+
   ! Compute the multiplication of the reduced matrices Cred = Ared * Bred
   CALL mem_alloc(Cred,Mred,Nred)
   LDCred = Mred
   CALL DGEMM(TRANSA, TRANSB, Mred, Nred, Kred, ALPHA, Ared, LDAred, Bred, LDBred, 0E0_realk, Cred, LDCred)
-  
-  
-  
+
+
+
   IF (beta.EQ. 0E0_realk) THEN
   ! Zeros in the resulting matrix C
     C(1:M,1:N) = 0E0_realk
@@ -2545,13 +2866,13 @@ IF ((NRED.GT. 0).AND.(MRED.GT. 0).AND.(KRED.GT. 0)) THEN
        ENDDO
     ENDDO
   ENDIF
-  
-  
+
+
   CALL mem_dealloc(Ared)
   CALL mem_dealloc(Bred)
   CALL mem_dealloc(Cred)
  ENDIF
-  
+
 ELSE
   IF (BETA.EQ. 0E0_realk) THEN
     C(1:M,1:N) = 0E0_realk
