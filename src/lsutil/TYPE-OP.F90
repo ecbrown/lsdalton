@@ -3743,7 +3743,6 @@ subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
   !enddo
   !Reorder to Turbomole Format
   !do icoor=1,3
-  write(*,*) "test1"
   
   Write(*,*) "LABELindex", ls%input%BASIS%BINFO(1)%Labelindex
   call TurboMoleReorderMatrix(ls%input%BASIS,ls%input%MOLECULE,Dx%nrow,TMP,XCAODENS)
@@ -3751,7 +3750,6 @@ subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
   !call mem_dealloc(TMP)
   dens_lun=-1
   call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','FORMATTED','APPEND')
-  write(*,*) "test2"
   do j=1,Dx%ncol
      !Scale off diagonal elements with 2.0
      do i=1,j-1
