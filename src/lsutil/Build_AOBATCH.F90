@@ -1173,7 +1173,6 @@ integer,pointer :: uniquetypes(:)
 real(realk)               :: SUM
 REAL(REALK),PARAMETER     :: NULL=0.0E0_realk
 extend2 = .FALSE.
-write(*,*)'hello from build_shellbatch'
 CALL BUILD_AO(LUPRI,SCHEME,IPRINT,MOLECULE,BASISINFO,AOfull&
      &,UNCONTRACTED,INTNRM,extend2,scheme%dospherical)
 
