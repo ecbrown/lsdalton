@@ -404,14 +404,10 @@ add_dependencies(lsdaltonmain rsp_propertieslib)
 add_dependencies(lsdaltonmain rspsolverlib)
 add_dependencies(lsdaltonmain xcfun_interface)
 if(ENABLE_QCMATRIX)
-    add_dependencies(lsdaltonmain
-                          ls_qcmatrix_wrapper
-                          ${LS_QCMATRIX_LIBS})
+    add_dependencies(lsdaltonmain ls_qcmatrix_wrapper)
 endif()
 if(ENABLE_OPENRSP)
-    add_dependencies(lsdaltonmain
-                          ls_openrsp_wrapper
-                          ${OPENRSP_LIBS})
+    add_dependencies(lsdaltonmain ls_openrsp_wrapper)
 endif()
 
 if(ENABLE_PCMSOLVER)
