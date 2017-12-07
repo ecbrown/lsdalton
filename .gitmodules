@@ -10,9 +10,6 @@
 [submodule "external/pcmsolver"]
 	path = external/pcmsolver
 	url = https://github.com/PCMSolver/pcmsolver.git
-[submodule "external/IchorIntegralLibrary"]
-	path = external/IchorIntegralLibrary
-	url = https://gitlab.com/dalton/IchorIntegralLibrary.git
 [submodule "external/ScaTeLib"]
 	path = external/ScaTeLib
 	url = https://gitlab.com/pett/ScaTeLib.git
