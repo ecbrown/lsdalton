@@ -155,9 +155,8 @@ if(ENABLE_CODE_COVERAGE)
     set(EXTERNAL_LIBS ${EXTERNAL_LIBS} gcov)
 endif()
 
-set(CMAKE_Fortran_MODULE_DIRECTORY
-    ${PROJECT_BINARY_DIR}/modules
-    )
+set(CMAKE_Fortran_MODULE_DIRECTORY ${PROJECT_BINARY_DIR}/modules)
+include_directories(${PROJECT_BINARY_DIR}/modules)
 
 if(ENABLE_GPU)
     message(STATUS "Enabling GPU acceleration (OpenACC/CUDA).")
