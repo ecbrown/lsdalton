@@ -38,6 +38,6 @@ def configure(options, input_files, extra_args):
     if extra is not None:
         output_prefix += '_{0}'.format(extra_no_suffix)
 
-    relative_reference_path = 'result'
+    relative_reference_path = 'reference'
 
     return launcher, full_command, output_prefix, relative_reference_path
