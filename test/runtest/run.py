@@ -5,7 +5,7 @@ def run(options, configure, input_files, extra_args=None, filters=None, accepted
     import inspect
     import shlex
     import subprocess
-    from .exceptions import TestFailedError, BadFilterError, FilterKeywordError
+    from .exceptions import FailedTestError, BadFilterError, FilterKeywordError
     from .copy import copy_path
     from .check import check
 
@@ -21,7 +21,6 @@ def run(options, configure, input_files, extra_args=None, filters=None, accepted
         copy_path(caller_dir, options.work_dir)
 
     launcher, command, output_prefix, relative_reference_path = configure(options, input_files, extra_args)
-    _output_prefix = os.path.join(options.work_dir, output_prefix)
 
     launch_script_path = os.path.normpath(os.path.join(options.binary_dir, launcher))
 
@@ -43,13 +42,18 @@ def run(options, configure, input_files, extra_args=None, filters=None, accepted
                                    cwd=options.work_dir,
                                    stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE)
+                                   stderr=subprocess.PIPE,
+                                   universal_newlines=True)
         stdout, stderr = process.communicate()
 
-        with open('{0}.{1}'.format(_output_prefix, 'stdout'), 'w') as f:
+        if output_prefix is None:
+            _output_prefix = os.path.join(options.work_dir, '')
+        else:
+            _output_prefix = os.path.join(options.work_dir, output_prefix) + '.'
+        with open('{0}{1}'.format(_output_prefix, 'stdout'), 'w') as f:
             f.write(stdout.decode('UTF-8'))
 
-        with open('{0}.{1}'.format(_output_prefix, 'stderr'), 'w') as f:
+        with open('{0}{1}'.format(_output_prefix, 'stderr'), 'w') as f:
             f.write(stderr.decode('UTF-8'))
 
         if process.returncode != 0:
@@ -64,10 +68,15 @@ def run(options, configure, input_files, extra_args=None, filters=None, accepted
 
     if filters is None:
         sys.stdout.write('finished (no reference)\n')
+    elif options.no_verification:
+        sys.stdout.write('finished (verification skipped)\n')
     else:
         try:
             for suffix in filters:
-                output = '{0}.{1}'.format(output_prefix, suffix)
+                if output_prefix is None:
+                    output = suffix
+                else:
+                    output = '{0}.{1}'.format(output_prefix, suffix)
                 check(filter_list=filters[suffix],
                       out_name=os.path.join(options.work_dir, output),
                       ref_name=os.path.join(options.work_dir, relative_reference_path, output),
@@ -77,7 +86,7 @@ def run(options, configure, input_files, extra_args=None, filters=None, accepted
         except IOError as e:
             sys.stderr.write('ERROR: could not open file {0}\n'.format(e.filename))
             sys.exit(1)
-        except TestFailedError as e:
+        except FailedTestError as e:
             sys.stderr.write(str(e))
             return 1
         except BadFilterError as e:

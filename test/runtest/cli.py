@@ -4,14 +4,14 @@ def cli():
     import sys
     import os
     import inspect
-    from .version import version
+    from .version import __version__
 
     frame = inspect.stack()[-1]
     module = inspect.getmodule(frame[0])
     caller_file = module.__file__
     caller_dir = os.path.dirname(os.path.realpath(caller_file))
 
-    parser = OptionParser(description='runtest {0} - Numerically tolerant test library.'.format(version))
+    parser = OptionParser(description='runtest {0} - Numerically tolerant end-to-end test library for scientific codes.'.format(__version__))
 
     parser.add_option('--binary-dir',
                       '-b',
@@ -33,9 +33,11 @@ def cli():
                       action='store_true',
                       default=False,
                       help='skip actual calculation(s) [default: %default]')
-    parser.add_option('--log',
-                      action='store',
-                      help='inactive option (kept for backwards compatibility with caller in LSDalton')
+    parser.add_option('--no-verification',
+                      '-n',
+                      action='store_true',
+                      default=False,
+                      help='run calculation(s) but do not verify results [default: %default]')
 
     (options, args) = parser.parse_args(args=sys.argv[1:])
 
