@@ -28,6 +28,16 @@ macro(add_lsdalton_runtest _name _labels)
     endif()
 endmacro()
 
+# v2 of runtest does not have any --log functionality
+macro(add_lsdalton_runtest_v2 _name _labels)
+    add_test(
+        ${_name}
+        python ${CMAKE_SOURCE_DIR}/test/${_name}/test --binary-dir=${PROJECT_BINARY_DIR} --work-dir=${PROJECT_BINARY_DIR}/test/${_name} --verbose)
+    if(NOT "${_labels}" STREQUAL "")
+        set_tests_properties(${_name} PROPERTIES LABELS "${_labels}")
+    endif()
+endmacro()
+
 #Use the LSDALTON_DEVELOPER FLAG TO SET SOME SPECIFIC TESTCASES
 set(LSDALTON_DEV $ENV{LSDALTON_DEVELOPER})
 
@@ -83,7 +93,7 @@ if(ENABLE_LSLIB)
   add_lsdalton_runtest(LSlib/LSlib_cam_reg                         "linsca;lslib")
   add_lsdalton_runtest(LSlib/LSlib_cam_dfJ_admm                    "linsca;lslib")
 endif()
-add_lsdalton_runtest(linsca/linsca_energy                        "linsca;ContinuousIntegration")
+add_lsdalton_runtest_v2(linsca/linsca_energy                        "linsca;ContinuousIntegration")
 add_lsdalton_runtest(linsca/linsca_mwpurifyatomstart             "linsca")
 add_lsdalton_runtest(linsca/linsca_mwpurify                      "linsca")
 add_lsdalton_runtest(linsca/linsca_symtest                       "linsca;ContinuousIntegration")
