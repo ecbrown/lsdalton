@@ -8,7 +8,7 @@ variables:
   CTEST_COMMAND: "ctest --output-on-failure --verbose -L ContinuousIntegration"
 
 mpi-gcc-int64:
-  image: robertodr/ubuntu-16.04_gcc-openmpi-mkl:latest
+  image: robertodr/ubuntu-16.04_gcc5.3.1_openmpi1.10_mkl2017.4.239:latest
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "3"
@@ -21,12 +21,14 @@ mpi-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - source activate lsdalton
+    - virtualenv venv
+    - source venv/bin/activate
+    - pip install numpy matplotlib
     - cmake --version
     - python -V
-    - mpif90 -v
-    - mpicc -v
-    - mpic++ -v
+    - mpif90 --version
+    - mpicc --version
+    - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
     - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
     - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
@@ -53,7 +55,7 @@ mpi-gcc-int64:
       - ${BUILD_NAME}/full_ctest_output.dat
 
 openmp-gcc:
-  image: robertodr/ubuntu-16.04_gcc-openmpi-mkl:latest
+  image: robertodr/ubuntu-16.04_gcc5.3.1_openmpi1.10_mkl2017.4.239:latest
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "1"
@@ -66,12 +68,14 @@ openmp-gcc:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - source activate lsdalton
+    - virtualenv venv
+    - source venv/bin/activate
+    - pip install numpy matplotlib
     - cmake --version
     - python -V
-    - gfortran -v
-    - gcc -v
-    - g++ -v
+    - gfortran --version
+    - gcc --version
+    - g++ --version
     - echo BUILD_NAME=${BUILD_NAME}
     - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
   script:
@@ -96,7 +100,7 @@ openmp-gcc:
       - ${BUILD_NAME}/full_ctest_output.dat
 
 hybrid-gcc-int64:
-  image: robertodr/ubuntu-16.04_gcc-openmpi-mkl:latest
+  image: robertodr/ubuntu-16.04_gcc5.3.1_openmpi1.10_mkl2017.4.239:latest
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "3"
@@ -109,12 +113,14 @@ hybrid-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - source activate lsdalton
+    - virtualenv venv
+    - source venv/bin/activate
+    - pip install numpy matplotlib
     - cmake --version
     - python -V
-    - mpif90 -v
-    - mpicc -v
-    - mpic++ -v
+    - mpif90 --version
+    - mpicc --version
+    - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
     - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
     - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
