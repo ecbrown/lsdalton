@@ -2,7 +2,7 @@
 
 Clone the repository:
 ```
-$ git clone --recursive git@gitlab.com:dalton/lsdalton.git
+$ git clone --recursive https://gitlab.com/dalton/lsdalton.git
 ```
 
 Build the code:
