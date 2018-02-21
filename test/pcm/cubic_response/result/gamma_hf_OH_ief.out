@@ -1,0 +1,1776 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | tommaso
+     Host                     | kiwi
+     System                   | Linux-4.4.0-112-generic
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (Ubuntu 5.4.0-6ubuntu1~16.04.9) 5.4.0 
+                              | 20160609
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (Ubuntu 5.4.0-6ubuntu1~16.04.9) 5.4.0 20160609
+     C++ compiler             | /usr/bin/g++
+     C++ compiler version     | g++ (Ubuntu 5.4.0-6ubuntu1~16.04.9) 5.4.0 20160609
+     BLAS                     | /usr/lib/libblas.so
+     LAPACK                   | /usr/lib/liblapack.so
+     Static linking           | OFF
+     Last Git revision        | e6d11a8067d1097424bf2c95517d7e6cdcec8891
+     Git branch               | MPA-FQPCM
+     Configuration time       | 2018-02-21 12:09:35.211508
+  
+
+
+       Input processing for the Polarizable Continuum Model module
+       -----------------------------------------------------------
+
+  ===== Polarizable Continuum Model calculation set-up =====
+ * Polarizable Continuum Model using PCMSolver external module:
+   1: Converged potentials and charges at tesserae representative points written on file.
+   2: Use total potentials and apparent charges.
+   3: Do not print potentials and charges.
+
+         Start simulation
+     Date and time (Linux)  : Wed Feb 21 15:37:32 2018
+     Host name              : kiwi                                    
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    3-21G                                   
+    OH- 3-21G                               
+    Distance in Angstroms                   
+    Atomtypes=2 NoSymmetry Angstrom Charge=-1                                                                               
+    Charge=8.0 Atoms=1                                                                                                      
+    O      0.00000   0.00000   0.00000                                                                                      
+    Charge=1.0 Atoms=1                                                                                                      
+    H1     0.55168   0.77340   0.00000                                                                                      
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **GENERAL
+    **WAVE FUNCTIONS
+    .HF
+    *DENSOPT
+    .RH
+    .DIIS
+    .CONVTHR
+    1.0d-8
+    **PCM
+    **RESPONS
+    *GAMMA
+    .BFREQ
+    2
+    0.0 0.05
+    .CFREQ
+    2
+    0.0 0.05
+    .DFREQ
+    2
+    0.0 0.05
+    *SOLVER
+    .CONVTHR
+    1.0d-6
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      2
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 O      8.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          2 H1     1.000 3-21G                      3        2 [3s|2s]                                      
+    ---------------------------------------------------------------------
+    total          9                               18       11
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :   -1.0000
+      Regular basisfunctions             :       11
+      Primitive Regular basisfunctions   :       18
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+
+    Density subspace min. method    : DIIS                    
+    Density optimization            : Diagonalization                    
+
+    Maximum size of Fock/density queue in averaging:   10
+
+    Convergence threshold for gradient        :   0.10E-07
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in AO basis
+
+    End of configuration!
+
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on 3-21G Charge   8
+    ================================================
+  
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1    -69.1958692875    0.00000000000    0.00      0.00000    0.00    0.0000000    7.662E+00 ###
+      2    -73.3827432449   -4.18687395742    0.00      0.00000    0.00    0.0000000    3.239E+00 ###
+      3    -73.8637832343   -0.48103998935   -1.00      0.00000    0.00    0.0000000    1.913E-01 ###
+      4    -73.8653859895   -0.00160275526   -1.00      0.00000    0.00    0.0000000    3.255E-02 ###
+      5    -73.8654283554   -0.00004236591   -1.00      0.00000    0.00    0.0000000    7.330E-04 ###
+
+    Level 1 atomic calculation on 3-21G Charge   1
+    ================================================
+  
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1     -0.3362031110    0.00000000000    0.00      0.00000    0.00    0.0000000    1.985E-01 ###
+      2     -0.3429646205   -0.00676150947    0.00      0.00000    0.00    0.0000000    1.316E-02 ###
+      3     -0.3429945468   -0.00002992637   -1.00      0.00000    0.00    0.0000000    3.649E-05 ###
+ 
+    Matrix type: mtype_dense
+
+
+ * PCMSolver, an API for the Polarizable Continuum Model electrostatic problem. Version 1.1.10
+   Main authors: R. Di Remigio, L. Frediani, K. Mozgawa
+    With contributions from:
+     R. Bast            (CMake framework)
+     U. Ekstroem        (automatic differentiation library)
+     J. Juselius        (input parsing library and CMake framework)
+   Theory: - J. Tomasi, B. Mennucci and R. Cammi:
+            "Quantum Mechanical Continuum Solvation Models", Chem. Rev., 105 (2005) 2999
+   PCMSolver is distributed under the terms of the GNU Lesser General Public License.
+
+ * Git last commit hash   : d75230c
+ * Git last commit date   : Tue Feb 20 16:09:00 2018 +0100
+ * Git last commit author : Tommaso Giovannini
+
+
+~~~~~~~~~~ PCMSolver ~~~~~~~~~~
+Using CODATA 2010 set of constants.
+Input parsing done API-side
+========== Cavity 
+Atomic radii set: 
+Cavity type: GePol
+Average tesserae area = 0.3 Ang^2
+Solvent probe radius = 1.385 Ang
+Number of spheres = 2 [initial = 2; added = 0]
+Number of finite elements = 148
+Number of irreducible finite elements = 148
+============ Spheres list (in Angstrom)
+ Sphere   on   Radius   Alpha       X            Y            Z     
+-------- ---- -------- ------- -----------  -----------  -----------
+   1      O    1.5200   1.20     0.000000     0.000000     0.000000  
+   2      H    1.2000   1.20     0.551680     0.773400     0.000000  
+========== Static solver 
+Solver Type: IEFPCM, isotropic
+PCM matrix hermitivitized
+============ Medium 
+Medium initialized from solvent built-in data.
+Solvent name:          Water
+Static  permittivity = 78.39
+Optical permittivity = 1.776
+Solvent radius =       1.385 Ang
+.... Inside 
+Green's function type: vacuum
+.... Outside 
+Green's fu
+nction type: uniform dielectric
+Permittivity = 78.39
+
+ PCMSolver interface correctly initialized
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -74.710137826233
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  1.00000000E-08
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1    -74.8915888891    0.00000000000    0.00      0.00000    0.00    0.0000000    2.639E+00 ###
+      2    -74.9856863721   -0.09409748300    0.00      0.00000    0.00    0.0000000    1.214E+00 ###
+      3    -75.0083111854   -0.02262481331   -1.00      0.00000    0.00    0.0000000    8.682E-02 ###
+      4    -75.0088760451   -0.00056485973   -1.00      0.00000    0.00    0.0000000    2.725E-02 ###
+      5    -75.0089335615   -0.00005751639   -1.00      0.00000    0.00    0.0000000    1.912E-03 ###
+      6    -75.0089337363   -0.00000017475   -1.00      0.00000    0.00    0.0000000    3.247E-04 ###
+      7    -75.0089337414   -0.00000000513   -1.00      0.00000    0.00    0.0000000    1.048E-05 ###
+      8    -75.0089337414   -0.00000000000   -1.00      0.00000    0.00    0.0000000    6.345E-07 ###
+      9    -75.0089337414   -0.00000000000   -1.00      0.00000    0.00    0.0000000    1.383E-08 ###
+     10    -75.0089337414    0.00000000000   -1.00      0.00000    0.00    0.0000000    1.204E-09 ###
+    SCF converged in     10 iterations
+    >>>  CPU Time used in SCF iterations is   0.18 seconds
+    >>> wall Time used in SCF iterations is   0.18 seconds
+
+    Total no. of matmuls in SCF optimization:        162
+
+    Number of occupied orbitals:       5
+    Number of virtual orbitals:        6
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     4 iterations!
+
+    Calculation of virtual orbital energies converged in     5 iterations!
+
+     E(LUMO):                         0.419730 au
+    -E(HOMO):                        -0.251105 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.670835 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.09409748300    0.0000    0.0000    0.0000000
+      3   -0.02262481331   -1.0000    0.0000    0.0000000
+      4   -0.00056485973   -1.0000    0.0000    0.0000000
+      5   -0.00005751639   -1.0000    0.0000    0.0000000
+      6   -0.00000017475   -1.0000    0.0000    0.0000000
+      7   -0.00000000513   -1.0000    0.0000    0.0000000
+      8   -0.00000000000   -1.0000    0.0000    0.0000000
+      9   -0.00000000000   -1.0000    0.0000    0.0000000
+     10    0.00000000000   -1.0000    0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 AO Gradient norm
+    ======================================================================
+        1           -74.89158888907886080233      0.263877752055023D+01
+        2           -74.98568637207577580739      0.121372372341099D+01
+        3           -75.00831118538897612780      0.868169130641216D-01
+        4           -75.00887604511665074369      0.272480762635376D-01
+        5           -75.00893356150805857396      0.191186548745850D-02
+        6           -75.00893373626131221954      0.324706831528074D-03
+        7           -75.00893374139140235002      0.104817607858328D-04
+        8           -75.00893374139377556276      0.634474358475953D-06
+        9           -75.00893374139387503874      0.138313035641577D-07
+       10           -75.00893374139381819532      0.120420075499469D-08
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -75.008933741394
+          PCM polarization energy:                -0.145518390243
+          Nuclear repulsion:                       4.456233116103
+          Electronic energy:                     -79.319648467253
+
+
+
+
+                       Permanent dipole moment
+                       -----------------------
+               au              Debye           10**-30 C m
+           0.434430           1.10421           3.68325    
+
+
+                       Dipole moment components
+                       ------------------------
+               au              Debye           10**-30 C m
+ x         0.252281          0.641234           2.13892    
+ y         0.353672          0.898946           2.99856    
+ z         0.631438E-15      0.160496E-14      0.535355E-14
+
+
+
+
+ Starting cubic response function calculation for: << EL  ; EL  , EL  , EL  >>
+
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       0.97687361
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.595453E+00    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.167945E+00    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.249709E-01    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.959447E-02    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.221384E-02    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.209890E-03    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.918581E-05    and frequency =     0.000000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.668003E-06    and frequency =     0.000000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.30953703
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.834082E+00    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.211788E+00    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.235439E-01    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.802949E-02    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.281004E-02    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.163907E-03    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.958517E-05    and frequency =     0.000000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.796113E-06    and frequency =     0.000000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       0.63225990
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.712977E-01    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.356103E-01    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.293654E-02    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.330419E-03    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.163531E-04    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.151855E-06    and frequency =     0.000000   It =   6 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =      10.82737208
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.122164E+01    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.487437E+00    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.169316E+00    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.491039E-01    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.659660E-02    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.339301E-03    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.299465E-04    and frequency =     0.000000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.513713E-05    and frequency =     0.000000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.413730E-06    and frequency =     0.000000   It =   9 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =      13.71854247
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.136890E+01    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.500207E+00    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.794812E-01    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.341336E-01    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.649183E-02    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.357309E-03    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.193946E-04    and frequency =     0.000000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.305886E-05    and frequency =     0.000000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.279376E-06    and frequency =     0.000000   It =   9 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       0.87091670
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.503649E+00    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.449142E-01    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.382669E-02    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.318095E-03    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.542457E-04    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.105000E-05    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.237315E-07    and frequency =     0.000000   It =   7 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =      31.29992824
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.202487E+01    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.774621E+00    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.196159E+00    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.745726E-01    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.106672E-01    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.483601E-03    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.299654E-04    and frequency =     0.000000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.489065E-05    and frequency =     0.000000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.394790E-06    and frequency =     0.000000   It =   9 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.52099464
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.696536E+00    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.504251E-01    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.402350E-02    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.414885E-03    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.700117E-04    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.145456E-05    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.332625E-07    and frequency =     0.000000   It =   7 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.14349474
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    0.0000000000000000     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.138187E+00    and frequency =     0.000000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.448690E-01    and frequency =     0.000000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.602534E-02    and frequency =     0.000000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.165206E-02    and frequency =     0.000000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.272390E-03    and frequency =     0.000000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.297411E-04    and frequency =     0.000000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.179784E-05    and frequency =     0.000000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    0.0000000000000000     
+Residual norm for vector   1 is:   0.485394E-07    and frequency =     0.000000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+
+ Starting cubic response function calculation for: << EL  ; EL  , EL  , EL  >>
+
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       0.97687361
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.15000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.663639E+00    and frequency =    -0.150000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.218386E+00    and frequency =    -0.150000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.659324E-01    and frequency =    -0.150000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.583146E-01    and frequency =    -0.150000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.183712E-01    and frequency =    -0.150000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.302365E-02    and frequency =    -0.150000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.479345E-03    and frequency =    -0.150000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.359344E-04    and frequency =    -0.150000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.537565E-05    and frequency =    -0.150000   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.718142E-06    and frequency =    -0.150000   It =  10 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.30953703
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.15000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.928536E+00    and frequency =    -0.150000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.269192E+00    and frequency =    -0.150000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.564582E-01    and frequency =    -0.150000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.372304E-01    and frequency =    -0.150000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.203790E-01    and frequency =    -0.150000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.343961E-02    and frequency =    -0.150000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.669078E-03    and frequency =    -0.150000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.412911E-04    and frequency =    -0.150000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.603941E-05    and frequency =    -0.150000   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.611532E-06    and frequency =    -0.150000   It =  10 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       0.63225990
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.15000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.100475E+00    and frequency =    -0.150000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.108747E+00    and frequency =    -0.150000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.183791E-01    and frequency =    -0.150000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.157078E-02    and frequency =    -0.150000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.193648E-03    and frequency =    -0.150000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.754140E-05    and frequency =    -0.150000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.15000000000000002     
+Residual norm for vector   1 is:   0.546384E-14    and frequency =    -0.150000   It =   7 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       0.97687361
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    5.0000000000000003E-002
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.602343E+00    and frequency =     0.050000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.173035E+00    and frequency =     0.050000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.298397E-01    and frequency =     0.050000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.145081E-01    and frequency =     0.050000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.309049E-02    and frequency =     0.050000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.392087E-03    and frequency =     0.050000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.296706E-04    and frequency =     0.050000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.291907E-05    and frequency =     0.050000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.185572E-06    and frequency =     0.050000   It =   9 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.30953703
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    5.0000000000000003E-002
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.843655E+00    and frequency =     0.050000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.217612E+00    and frequency =     0.050000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.275233E-01    and frequency =     0.050000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.113519E-01    and frequency =     0.050000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.395617E-02    and frequency =     0.050000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.421868E-03    and frequency =     0.050000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.352197E-04    and frequency =     0.050000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.398615E-05    and frequency =     0.050000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.232590E-06    and frequency =     0.050000   It =   9 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       0.63225990
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..    5.0000000000000003E-002
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.744000E-01    and frequency =     0.050000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.419552E-01    and frequency =     0.050000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.421948E-02    and frequency =     0.050000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.384029E-03    and frequency =     0.050000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.253786E-04    and frequency =     0.050000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..    5.0000000000000003E-002
+Residual norm for vector   1 is:   0.263486E-06    and frequency =     0.050000   It =   6 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =      14.15424287
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.206876E+01    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.823385E+00    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.442074E+00    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.180251E+00    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.342989E-01    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.463446E-02    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.333633E-03    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.500974E-04    and frequency =    -0.100000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.721725E-05    and frequency =    -0.100000   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.574667E-06    and frequency =    -0.100000   It =  10 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =      16.25556746
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.180131E+01    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.872366E+00    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.144662E+00    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.266695E-01    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.177434E-01    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.285995E-02    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.262204E-03    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.341279E-04    and frequency =    -0.100000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.330513E-05    and frequency =    -0.100000   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.283508E-06    and frequency =    -0.100000   It =  10 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.64994822
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.139417E+01    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.256132E+00    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.239572E-01    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.217543E-02    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.368759E-03    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.248083E-04    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.108516E-05    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.959127E-07    and frequency =    -0.100000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =      16.68005688
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.206850E+01    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.111671E+01    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.348181E+00    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.107824E+00    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.213621E-01    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.334783E-02    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.282694E-03    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.359840E-04    and frequency =    -0.100000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.339348E-05    and frequency =    -0.100000   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.377129E-06    and frequency =    -0.100000   It =  10 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =      38.44573160
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.321659E+01    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.127304E+01    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.572690E+00    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.241527E+00    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.538142E-01    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.810410E-02    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.831361E-03    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.958029E-04    and frequency =    -0.100000   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.123287E-04    and frequency =    -0.100000   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.123194E-05    and frequency =    -0.100000   It =  10 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          11
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.140386E-06    and frequency =    -0.100000   It =  11 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       2.88887696
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.192584E+01    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.303555E+00    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.325440E-01    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.299792E-02    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.513793E-03    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.329659E-04    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.123755E-05    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.851189E-07    and frequency =    -0.100000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.21020976
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.713951E+00    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.220086E+00    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.227260E-01    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.204217E-02    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.167359E-03    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.251704E-04    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.178447E-05    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.737168E-07    and frequency =    -0.100000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       2.02464894
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.104007E+01    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.242022E+00    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.249420E-01    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.252393E-02    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.204332E-03    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.263641E-04    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.136730E-05    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.117902E-06    and frequency =    -0.100000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+    Projecting RHS of RSP SOLVER
+    new Norm of RHS =       1.93761232
+
+
+
+ <<<  SOLVING SETS OF LINEAR EQUATIONS FOR LINEAR RESPONSE PROPERTIES >>>
+
+
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ omega in build_reduc..  -0.10000000000000002     
+ Response convergence threshold is   9.9999999999999995E-007
+Residual norm for vector   1 is:   0.272881E+00    and frequency =    -0.100000   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.815922E-01    and frequency =    -0.100000   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.224034E-01    and frequency =    -0.100000   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.634631E-02    and frequency =    -0.100000   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.614135E-03    and frequency =    -0.100000   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.605611E-04    and frequency =    -0.100000   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.891966E-05    and frequency =    -0.100000   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+ omega in build_reduc..  -0.10000000000000002     
+Residual norm for vector   1 is:   0.785722E-06    and frequency =    -0.100000   It =   8 CONV = T
+
+ *** THE REQUESTED              1 SOLUTION VECTORS CONVERGED
+Write     1 response vectors to disk
+
+
+
+ *********************************************************************
+ *        SECOND HYPERPOLARIZABILITY TENSOR RESULTS (in a.u.)        *
+ *********************************************************************
+
+
+ The isotropically averaged parallel and perpendicular gamma values
+ are calculated in the following way:
+
+ GammaParallel      = 1/15 * SUM_{i,j} ( gamma_{jiij} + gamma_{jiji} + gamma_{jjii} )
+ GammaPerpendicular = 1/15 * SUM_{i,j} ( 2*gamma_{jiij} - gamma_{jjii} )
+
+ where the i and j summations run independently over x,y,z.
+
+
+
+
+ Frequency B =   0.0000    
+ Frequency C =   0.0000    
+ Frequency D =   0.0000    
+ ========================
+
+ Components         2nd hyp.
+ '''''''''''''''''''''''''''
+    XXXX           97.277160    
+    XXXY           85.901200    
+    XXXZ         -0.15820962E-13
+    XXYX           85.901200    
+    XXYY           88.986281    
+    XXYZ         -0.19439224E-13
+    XXZX         -0.15820962E-13
+    XXZY         -0.19439224E-13
+    XXZZ           12.000767    
+    XYXX           85.901200    
+    XYXY           88.986281    
+    XYXZ         -0.19439224E-13
+    XYYX           88.986281    
+    XYYY           123.95625    
+    XYYZ         -0.21644798E-13
+    XYZX         -0.19439224E-13
+    XYZY         -0.21644798E-13
+    XYZZ           15.493030    
+    XZXX         -0.15820962E-13
+    XZXY         -0.19439224E-13
+    XZXZ           12.000767    
+    XZYX         -0.19439224E-13
+    XZYY         -0.21644798E-13
+    XZYZ           15.493030    
+    XZZX           12.000767    
+    XZZY           15.493030    
+    XZZZ          0.20487305E-14
+    YXXX           85.901200    
+    YXXY           88.986280    
+    YXXZ         -0.17368771E-13
+    YXYX           88.986280    
+    YXYY           123.95625    
+    YXYZ         -0.23217409E-13
+    YXZX         -0.17368771E-13
+    YXZY         -0.23217409E-13
+    YXZZ           15.493030    
+    YYXX           88.986280    
+    YYXY           123.95625    
+    YYXZ         -0.23217409E-13
+    YYYX           123.95625    
+    YYYY           241.78119    
+    YYYZ         -0.27108882E-13
+    YYZX         -0.23217409E-13
+    YYZY         -0.27108882E-13
+    YYZZ           22.668986    
+    YZXX         -0.17368771E-13
+    YZXY         -0.23217409E-13
+    YZXZ           15.493030    
+    YZYX         -0.23217409E-13
+    YZYY         -0.27108882E-13
+    YZYZ           22.668986    
+    YZZX           15.493030    
+    YZZY           22.668986    
+    YZZZ          0.31256684E-14
+    ZXXX          0.37344086E-13
+    ZXXY          0.51929127E-13
+    ZXXZ           12.000767    
+    ZXYX          0.51929127E-13
+    ZXYY          0.75171789E-13
+    ZXYZ           15.493030    
+    ZXZX           12.000767    
+    ZXZY           15.493030    
+    ZXZZ         -0.73232673E-15
+    ZYXX          0.51929127E-13
+    ZYXY          0.75171789E-13
+    ZYXZ           15.493030    
+    ZYYX          0.75171789E-13
+    ZYYY          0.11338214E-12
+    ZYYZ           22.668986    
+    ZYZX           15.493030    
+    ZYZY           22.668986    
+    ZYZZ         -0.53602359E-15
+    ZZXX           12.000767    
+    ZZXY           15.493030    
+    ZZXZ         -0.73232673E-15
+    ZZYX           15.493030    
+    ZZYY           22.668986    
+    ZZYZ         -0.53602359E-15
+    ZZZX         -0.73232673E-15
+    ZZZY         -0.53602359E-15
+    ZZZZ           2.8479357    
+
+GammaParallel      =     117.84367    
+GammaPerpendicular =     39.281224    
+
+
+
+
+
+ Frequency B =  0.50000E-01
+ Frequency C =  0.50000E-01
+ Frequency D =  0.50000E-01
+ ========================
+
+ Components         2nd hyp.
+ '''''''''''''''''''''''''''
+    XXXX           143.79963    
+    XXXY           122.83304    
+    XXXZ         -0.12183591E-12
+    XXYX           122.83304    
+    XXYY           114.04363    
+    XXYZ         -0.14783145E-12
+    XXZX         -0.12183591E-12
+    XXZY         -0.14783145E-12
+    XXZZ           15.722743    
+    XYXX           122.83304    
+    XYXY           114.04363    
+    XYXZ         -0.14783145E-12
+    XYYX           114.04363    
+    XYYY           133.73208    
+    XYYZ         -0.20633366E-12
+    XYZX         -0.14783145E-12
+    XYZY         -0.20633366E-12
+    XYZZ           20.032253    
+    XZXX         -0.12183591E-12
+    XZXY         -0.14783145E-12
+    XZXZ           15.722743    
+    XZYX         -0.14783145E-12
+    XZYY         -0.20633366E-12
+    XZYZ           20.032253    
+    XZZX           15.722743    
+    XZZY           20.032253    
+    XZZZ         -0.30570414E-13
+    YXXX           97.564048    
+    YXXY           105.34375    
+    YXXZ         -0.35313601E-13
+    YXYX           105.34375    
+    YXYY           159.00107    
+    YXYZ         -0.60844986E-13
+    YXZX         -0.35313601E-13
+    YXZY         -0.60844986E-13
+    YXZZ           20.032251    
+    YYXX           105.34375    
+    YYXY           159.00107    
+    YYXZ         -0.60844986E-13
+    YYYX           159.00107    
+    YYYY           329.16559    
+    YYYZ         -0.78839483E-13
+    YYZX         -0.60844986E-13
+    YYZY         -0.78839483E-13
+    YYZZ           29.516586    
+    YZXX         -0.35313601E-13
+    YZXY         -0.60844986E-13
+    YZXZ           20.032251    
+    YZYX         -0.60844986E-13
+    YZYY         -0.78839483E-13
+    YZYZ           29.516586    
+    YZZX           20.032251    
+    YZZY           29.516586    
+    YZZZ          0.22481011E-13
+    ZXXX         -0.11136722E-11
+    ZXXY         -0.14666577E-11
+    ZXXZ           24.735149    
+    ZXYX         -0.14666577E-11
+    ZXYY         -0.20120064E-11
+    ZXYZ           32.666743    
+    ZXZX           24.735149    
+    ZXZY           32.666743    
+    ZXZZ         -0.34954823E-13
+    ZYXX         -0.14666577E-11
+    ZYXY         -0.20120064E-11
+    ZYXZ           32.666743    
+    ZYYX         -0.20120064E-11
+    ZYYY         -0.28601880E-11
+    ZYYZ           47.228876    
+    ZYZX           32.666743    
+    ZYZY           47.228876    
+    ZYZZ         -0.46001993E-13
+    ZZXX           24.735149    
+    ZZXY           32.666743    
+    ZZXZ         -0.34954823E-13
+    ZZYX           32.666743    
+    ZZYY           47.228876    
+    ZZYZ         -0.46001993E-13
+    ZZZX         -0.34954823E-13
+    ZZZY         -0.46001993E-13
+    ZZZZ           4.3001393    
+
+GammaParallel      =     162.77122    
+GammaPerpendicular =     54.257072    
+
+
+
+
+
+    >>>  CPU Time used in LSDALTON RSP is   6.62 seconds
+    >>> wall Time used in LSDALTON RSP is   6.62 seconds
+ *****************************************************
+ **     CPU-TIME USED IN LSDALTON RESPONSE:    6.6199999999999992         **
+ *****************************************************
+    Total no. of matmuls used:                      9923
+    Total no. of Fock/KS matrix evaluations:          11
+    PCMSolver interface correctly finalized
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                        913.973 kB
+      Max allocated memory, type(matrix)                 193.600 kB
+      Max allocated memory, real(realk)                  698.672 kB
+      Max allocated memory, integer                       34.653 kB
+      Max allocated memory, logical                        1.092 kB
+      Max allocated memory, character                      3.968 kB
+      Max allocated memory, AOBATCH                       92.672 kB
+      Max allocated memory, ODBATCH                       15.224 kB
+      Max allocated memory, LSAOTENSOR                    46.208 kB
+      Max allocated memory, SLSAOTENSOR                   56.304 kB
+      Max allocated memory, ATOMTYPEITEM                 153.056 kB
+      Max allocated memory, ATOMITEM                      43.776 kB
+      Max allocated memory, LSMATRIX                      10.920 kB
+      Max allocated memory, OverlapT                     336.256 kB
+      Max allocated memory, linkshell                      0.660 kB
+      Max allocated memory, integrand                     64.512 kB
+      Max allocated memory, integralitem                 204.800 kB
+      Max allocated memory, IntWork                       17.480 kB
+      Max allocated memory, Overlap                      388.436 kB
+      Max allocated memory, ODitem                        11.072 kB
+      Max allocated memory, LStensor                      12.686 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is   7.00 seconds
+    >>> wall Time used in LSDALTON is   7.02 seconds
+
+    End simulation
+     Date and time (Linux)  : Wed Feb 21 15:37:39 2018
+     Host name              : kiwi                                    

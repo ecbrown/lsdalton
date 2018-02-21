@@ -1,0 +1,12 @@
+BASIS
+STO-3G
+Formaldehyde STO-3G
+Distance in au
+Atomtypes=3 NoSymmetry Charge=2
+Charge=8.0 Atoms=1
+O     0.0000000000    0.0000000000    2.3054658725
+Charge=1.0 Atoms=2
+H     1.7822044879    0.0000000000   -1.0289558751
+H    -1.7822044879    0.0000000000   -1.0289558751
+Charge=6.0 Atoms=1
+C     0.0000000000    0.0000000000    0.0000000000

@@ -1,3 +1,16 @@
+ChangeLog
+=========
+
+Unreleased
+==========
+
+Added
+-----
+
+- Tests on PCM static and dynamic first hyperpolarizability 
+- Tests on PCM Two Photon Absorption
+- Tests on PCM static and dynamic second hyperpolarizability (only HF)
+
 1.2 (2016-02-08)
 ===================
 
