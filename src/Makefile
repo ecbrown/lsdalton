@@ -1,6 +1,7 @@
 include ./Makefile.config
 # DALTON_LIBS, MODULES and SUBDIRS must be modified at the same time!
 
+
 # VAR_RSP
 #-L../external/openrsp/src -lopenrsp 
 #-L../external/matrix-defop/src -lmatrix-defop 

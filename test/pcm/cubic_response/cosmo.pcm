@@ -1,0 +1,16 @@
+Units = Angstrom
+Medium
+{
+  SolverType = CPCM
+  Solvent = Water
+  nonequilibrium = false
+}
+
+Cavity
+{
+  Type = GePol
+  Area = 0.3
+  Mode = Atoms
+  Atoms = [1, 2]
+  Radii = [1.8, 1.44]
+}
