@@ -39,9 +39,9 @@ mpi-gcc-int64:
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
-        -DENABLE_RSP=OFF
-        -DENABLE_XCFUN=OFF
-        -DENABLE_PCMSOLVER=OFF
+        -DENABLE_RSP=ON
+        -DENABLE_XCFUN=ON
+        -DENABLE_PCMSOLVER=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
@@ -84,9 +84,9 @@ openmp-gcc:
         python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
-        -DENABLE_RSP=OFF
-        -DENABLE_XCFUN=OFF
-        -DENABLE_PCMSOLVER=OFF
+        -DENABLE_RSP=ON
+        -DENABLE_XCFUN=ON
+        -DENABLE_PCMSOLVER=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
@@ -131,9 +131,9 @@ hybrid-gcc-int64:
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
-        -DENABLE_RSP=OFF
-        -DENABLE_XCFUN=OFF
-        -DENABLE_PCMSOLVER=OFF
+        -DENABLE_RSP=ON
+        -DENABLE_XCFUN=ON
+        -DENABLE_PCMSOLVER=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
