@@ -10,38 +10,24 @@ macro(add_external _project)
                        ${PROJECT_SOURCE_DIR}/external/${_project}
     )
 
-    set(_testing_command "${ARGV1}")
+    ExternalProject_Add(${_project}
+        DOWNLOAD_COMMAND echo
+        DOWNLOAD_DIR ${PROJECT_SOURCE_DIR}
+        SOURCE_DIR ${PROJECT_SOURCE_DIR}/external/${_project}
+        BINARY_DIR ${PROJECT_BINARY_DIR}/external/${_project}-build
+        STAMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-stamp
+        TMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-tmp
+        INSTALL_DIR ${PROJECT_BINARY_DIR}/external
+        CMAKE_ARGS ${ExternalProjectCMakeArgs}
+        )
 
-    if("${_testing_command}" STREQUAL "")
-       ExternalProject_Add(${_project}
-           DOWNLOAD_COMMAND echo
-           DOWNLOAD_DIR ${PROJECT_SOURCE_DIR}
-           SOURCE_DIR ${PROJECT_SOURCE_DIR}/external/${_project}
-           BINARY_DIR ${PROJECT_BINARY_DIR}/external/${_project}-build
-           STAMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-stamp
-           TMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-tmp
-           INSTALL_DIR ${PROJECT_BINARY_DIR}/external
-           CMAKE_ARGS ${ExternalProjectCMakeArgs}
-           )
-    else()
-       # For unfathomable reasons, CMake expects the TEST_COMMAND to be ;-separated list...
-       separate_arguments(_testing_command)
-       ExternalProject_Add(${_project}
-           DOWNLOAD_COMMAND echo
-           DOWNLOAD_DIR ${PROJECT_SOURCE_DIR}
-           SOURCE_DIR ${PROJECT_SOURCE_DIR}/external/${_project}
-           BINARY_DIR ${PROJECT_BINARY_DIR}/external/${_project}-build
-           STAMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-stamp
-           TMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-tmp
-           INSTALL_DIR ${PROJECT_BINARY_DIR}/external
-           CMAKE_ARGS ${ExternalProjectCMakeArgs}
-	   TEST_BEFORE_INSTALL 1
-	   TEST_COMMAND "${_testing_command}"
-	   LOG_TEST 1
-           )
-    endif()
-
+    # FIXME/TODO
+    # Listing both lib and lib64 is not the proper solution to this problem
+    # as pointed out by @foeroyingur, submodules and LSDALTON should be using
+    # the GNUInstallDirs.cmake standard module to determine where libraries are
+    # installed.
     link_directories(${PROJECT_BINARY_DIR}/external/lib)
+    link_directories(${PROJECT_BINARY_DIR}/external/lib64)
     link_directories(${PROJECT_BINARY_DIR}/external/${_project}-build/external/lib)
 
     add_dependencies(${_project} check_external_timestamp_${_project})
