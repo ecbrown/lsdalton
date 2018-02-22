@@ -1,5 +1,4 @@
 add_definitions(-DHAS_PCMSOLVER)
-set(PCMSOLVER_TESTS OFF)
 get_filename_component(ZLIB_ROOT ${ZLIB_LIBRARIES} PATH)
 
 # PCMSolver does not know profile
@@ -32,14 +31,9 @@ set(ExternalProjectCMakeArgs
   -DENABLE_DOCS=OFF
   )
 
-if(PCMSOLVER_TESTS)
-  add_external(pcmsolver ${CMAKE_CTEST_COMMAND})
-else()
-  add_external(pcmsolver)
-endif()
+add_external(pcmsolver)
 unset(ExternalProjectCMakeArgs)
 
-link_directories(${PROJECT_BINARY_DIR}/external/lib)
 set(PCMSOLVER_LIBS
   ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}
   pcm
