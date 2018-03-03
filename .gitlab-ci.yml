@@ -23,7 +23,7 @@ mpi-gcc-int64:
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - virtualenv venv
     - source venv/bin/activate
-    - pip install numpy matplotlib
+    - pip install numpy matplotlib docopt
     - cmake --version
     - python -V
     - mpif90 --version
@@ -70,7 +70,7 @@ openmp-gcc:
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - virtualenv venv
     - source venv/bin/activate
-    - pip install numpy matplotlib
+    - pip install numpy matplotlib docopt
     - cmake --version
     - python -V
     - gfortran --version
@@ -115,7 +115,7 @@ hybrid-gcc-int64:
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - virtualenv venv
     - source venv/bin/activate
-    - pip install numpy matplotlib
+    - pip install numpy matplotlib docopt
     - cmake --version
     - python -V
     - mpif90 --version
