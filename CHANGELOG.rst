@@ -19,6 +19,11 @@ Changed
   includes GCC 5.3.1, OpenMPI 1.10 and MKL 2017.4.239.
   The Dockerfile can be found `here <https://github.com/robertodr/dockerfiles/blob/master/Dockerfile.ubuntu-16.04_gcc5.3.1_openmpi1.10_mkl2017.4.239>`_.
 
+Fixed
++++++
+
+- ``setup`` script, test script, compilations framework, and more, compatible with Python 3.
+
 1.2 (2016-02-08)
 ----------------
 

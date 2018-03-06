@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python
 # vim:ft=python
 #
 # primitive frontend to cmake
@@ -8,7 +8,6 @@
 
 import os
 import sys
-import string
 import re
 import subprocess
 import shutil
@@ -28,13 +27,13 @@ default_path = os.path.join(root_directory, 'build')
 def parse_input():
 
     parser = ArgumentParser(description="setup build configurations")
-    
+
     parser.add_argument('builddir', nargs='?',
             action='store',
             default=default_path,
             help='build directory [default: %(default)s]',
             metavar='build path')
-    
+
     group = parser.add_argument_group('basic options')
     group.add_argument('--fc',
             action='store',
@@ -83,7 +82,7 @@ def parse_input():
             default='cmake',
             help='set the cmake command [default: cmake; e.g. --cmake cmake28]',
             metavar='STRING')
-    
+
     group = parser.add_argument_group('parallelization')
     group.add_argument('--mpi',
             action='store_true',
@@ -97,7 +96,7 @@ def parse_input():
             action='store_true',
             default=False,
             help='enable OpenMP [default: %(default)s]')
-    
+
     group = parser.add_argument_group('math libraries')
     group.add_argument('--mkl',
             nargs='?',
@@ -147,7 +146,7 @@ def parse_input():
             action='store_true',
             default=False,
             help='build using Vampirtrace instrumentation [default: %(default)s]')
-    
+
     group = parser.add_argument_group('advanced options')
     group.add_argument('--check',
             action='store_true',
@@ -200,7 +199,7 @@ def parse_input():
             default=None,
             help='extra C++ flags [default: %(default)s]',
             metavar='STRING')
-    
+
     return parser.parse_args()
 
 
@@ -209,7 +208,7 @@ def check_cmake_exists(cmake_command):
             shell=True,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE)
-    if not ('cmake version' in p.communicate()[0]):
+    if not (b'cmake version' in p.communicate()[0]):
         print('   This code is built using CMake')
         print('')
         print('   CMake is not found')
@@ -269,7 +268,7 @@ def gen_cmake_command(args):
         command += ' -DENABLE_AUTO_BLAS=OFF'
     else:
         if not os.path.isfile(args.blas):
-            print('--blas=%s does not exist' % args.blas)
+            print(('--blas=%s does not exist' % args.blas))
             sys.exit(1)
         command += ' -DEXPLICIT_BLAS_LIB=%s' % args.blas
         command += ' -DENABLE_AUTO_BLAS=OFF'
@@ -284,7 +283,7 @@ def gen_cmake_command(args):
         command += ' -DENABLE_AUTO_LAPACK=OFF'
     else:
         if not os.path.isfile(args.lapack):
-            print('--lapack=%s does not exist' % args.lapack)
+            print(('--lapack=%s does not exist' % args.lapack))
             sys.exit(1)
         command += ' -DEXPLICIT_LAPACK_LIB=%s' % args.lapack
         command += ' -DENABLE_AUTO_LAPACK=OFF'
@@ -339,7 +338,7 @@ def gen_cmake_command(args):
 
     command += ' %s' % root_directory
 
-    print('%s\n' % command)
+    print(('%s\n' % command))
     if args.show:
         sys.exit()
     return command
@@ -350,7 +349,7 @@ def print_build_help(build_path):
     if (build_path == default_path):
         print('   $ cd build')
     else:
-        print('   $ cd ' + build_path)
+        print(('   $ cd ' + build_path))
     print('   $ make')
 
 def save_setup_command(argv, command, build_path):
@@ -366,11 +365,11 @@ def setup_build_path(build_path):
     if os.path.isdir(build_path):
         fname = os.path.join(build_path, 'CMakeCache.txt')
         if os.path.exists(fname):
-            print('aborting setup - build directory %s which contains CMakeCache.txt exists already' % build_path)
+            print(('aborting setup - build directory %s which contains CMakeCache.txt exists already' % build_path))
             print('remove the build directory and then rerun setup')
             sys.exit(1)
     else:
-        os.makedirs(build_path, 0755)
+        os.makedirs(build_path, 0o755)
 
 def run_cmake(command, build_path):
     topdir = os.getcwd()
@@ -379,7 +378,7 @@ def run_cmake(command, build_path):
             shell=True,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE)
-    s = p.communicate()[0]
+    s = str(p.communicate()[0])
     # print cmake output to screen
     print(s)
     # write cmake output to file
@@ -422,7 +421,7 @@ def configure_host(args):
             u = os.uname()
         else:
             u = "Windows"
-        host = string.join(u)
+        host = " ".join(u)
     msg = None
     # Generic systems
     if re.search('ubuntu', host, re.I):
@@ -437,7 +436,7 @@ def configure_host(args):
     if msg is None:
         return False
     if not args.show:
-        print msg
+        print(msg)
     return True
 
 
@@ -465,17 +464,17 @@ def configure_default_compilers(args):
             args.mpi = 'on'
 
     if not args.fc:
-        if os.environ.has_key("FC"):
+        if "FC" in os.environ:
             args.fc = os.environ["FC"]
         else:
             args.fc = 'gfortran'
     if not args.cc:
-        if os.environ.has_key("CC"):
+        if "CC" in os.environ:
             args.cc = os.environ["CC"]
         else:
             args.cc = 'gcc'
     if not args.cxx:
-        if os.environ.has_key("CXX"):
+        if "CXX" in os.environ:
             args.cxx = os.environ["CXX"]
         else:
             args.cxx = 'g++'
