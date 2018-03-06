@@ -303,7 +303,7 @@ def check_for_unrecognized_kw(kwargs):
                            'abs_tolerance']
 
     # check for unrecognized keywords
-    for key in kwargs.keys():
+    for key in list(kwargs.keys()):
         if key not in recognized_keywords:
             available_keywords = (', ').join(recognized_keywords)
             message = 'ERROR: keyword "%s" not recognized\n       ' % key
@@ -332,7 +332,7 @@ def check_for_incompatible_kw(kwargs):
                           ('rel_tolerance', 'abs_tolerance')]
 
     for (kw1, kw2) in incompatible_pairs:
-        if kw1 in kwargs.keys() and kw2 in kwargs.keys():
+        if kw1 in list(kwargs.keys()) and kw2 in list(kwargs.keys()):
             raise FilterKeywordError('ERROR: incompatible keywords: "%s" and "%s"\n' % (kw1, kw2))
 
 # ------------------------------------------------------------------------------
@@ -375,7 +375,7 @@ class TestRun:
             command = shlex.split(command)
 
         if self.debug:
-            print('\nlaunching command: %s' % ' '.join(command))
+            print(('\nlaunching command: %s' % ' '.join(command)))
 
         process = subprocess.Popen(command,
                                    stdin=subprocess.PIPE,
@@ -384,9 +384,9 @@ class TestRun:
         stdout, stderr = process.communicate()
 
         if self.debug:
-            print('\nstdout:\n%s' % stdout)
+            print(('\nstdout:\n%s' % stdout))
             if stderr != '':
-                print('\nstderr:\n%s' % stderr)
+                print(('\nstderr:\n%s' % stderr))
 
         for error in accepted_errors:
             if error in stderr:
@@ -396,7 +396,7 @@ class TestRun:
             raise SubprocessError('ERROR: crash during %s\n%s' % (command, stderr))
         if stdout_file_name != '':
             f = open(stdout_file_name, 'w')
-            f.write(stdout)
+            f.write(str(stdout))
             f.close()
 
 
@@ -415,11 +415,11 @@ class _SingleFilter:
         self.ignore_above = kwargs.get('ignore_above', sys.float_info.max)
         self.num_lines = kwargs.get('num_lines', 0)
 
-        if 'rel_tolerance' in kwargs.keys():
+        if 'rel_tolerance' in list(kwargs.keys()):
             self.tolerance = kwargs.get('rel_tolerance')
             self.tolerance_is_relative = True
             self.tolerance_is_set = True
-        elif 'abs_tolerance' in kwargs.keys():
+        elif 'abs_tolerance' in list(kwargs.keys()):
             self.tolerance = kwargs.get('abs_tolerance')
             self.tolerance_is_relative = False
             self.tolerance_is_set = True
@@ -529,8 +529,8 @@ class Filter:
             if len(out_numbers) == len(ref_numbers) and len(out_numbers) > 0:
                 if not f.tolerance_is_set and (any(map(is_float, out_numbers)) or any(map(is_float, ref_numbers))):
                     raise FilterKeywordError('ERROR: for floats you have to specify either rel_tolerance or abs_tolerance\n')
-                l = map(lambda t: tuple_matches(f, t), zip(out_numbers, ref_numbers))
-                matching, errors = zip(*l)  # unzip tuples to two lists
+                l = [tuple_matches(f, t) for t in zip(out_numbers, ref_numbers)]
+                matching, errors = list(zip(*l))  # unzip tuples to two lists
                 if not all(matching):
                     log_diff.write('\n')
                     for k, line in enumerate(out_filtered):

@@ -40,9 +40,9 @@ def main():
    all_good = all_good and good
 
    if all_good:
-      print "TESTSTATUS: GOOD"
+      print("TESTSTATUS: GOOD")
    else:
-      print "TESTSTATUS: FAIL"
+      print("TESTSTATUS: FAIL")
 
 #ALL OK:               returns the status of the test, True means all passed, False, something is wrong
 #filename_with_struct: input the path to the file where the struct is defined relative to the path where the script is stored
@@ -112,7 +112,7 @@ def compare_struct_and_its_bcast(filename_with_struct,struct_name,filename_with_
          break
    
    if( len(variable_name_list) != len(found_in_bcast_list) ):
-      print "SOMETHING WRONG FINDING THE VARIABLES"
+      print("SOMETHING WRONG FINDING THE VARIABLES")
    
    decmpi_file = open(filename_with_bcast,'r')
    decmpi_lines = decmpi_file.readlines()
@@ -133,13 +133,13 @@ def compare_struct_and_its_bcast(filename_with_struct,struct_name,filename_with_
    ALL_FOUND = True
    for var_nr in range(len(found_in_bcast_list)):
       if not found_in_bcast_list[var_nr] :
-         print "VARIABLE:",variable_name_list[var_nr].upper()," DEFINED BUT NOT COMMUNICATED"
+         print("VARIABLE:",variable_name_list[var_nr].upper()," DEFINED BUT NOT COMMUNICATED")
          ALL_FOUND = False
    
    if not ALL_FOUND:
-      print "PROBLEMS DETECTED IN "+struct_name.upper()
-      print "CHECK DEFINITIONS IN "+filename_with_struct
-      print "ALSO CHECK BROADCAST IN "+filename_with_bcast
+      print("PROBLEMS DETECTED IN "+struct_name.upper())
+      print("CHECK DEFINITIONS IN "+filename_with_struct)
+      print("ALSO CHECK BROADCAST IN "+filename_with_bcast)
 
    return ALL_FOUND
 
