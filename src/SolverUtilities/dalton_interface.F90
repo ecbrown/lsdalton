@@ -1861,7 +1861,7 @@ CONTAINS
       logical :: PRINT_EK3,unrest
       real(realk)  :: EcontADMM(5)
 #ifdef HAS_PCMSOLVER
-      type(matrix) :: fockPCM(ndmat)
+      type(matrix) :: fockPCM
       real(realk)  :: Epol, ts_pcm, te_pcm
 #endif
       !
@@ -1982,20 +1982,18 @@ CONTAINS
 #ifdef HAS_PCMSOLVER
       if (pcm_cfg%do_pcm) then
          call lstimer('START ', ts_pcm, te_pcm, lupri)
-         ! ndmat is 1
+         call mat_init(fockPCM, nbast, nbast)
          ! Add PCM contributions to energy and Fock matrix
          do idmat = 1, ndmat
-            call mat_init(fockPCM(idmat), nbast, nbast)
-            call mat_zero(fockPCM(idmat))
-            call pcm_scf_driver(D(idmat), fockPCM(idmat), Epol)
+            call mat_zero(fockPCM)
+            call pcm_scf_driver(D(idmat), fockPCM, Epol)
             ! Update energy
             Etotal(idmat) = Etotal(idmat) + Epol
             ! Update Fock matrix
-            call mat_daxpy(-1.e0_realk, fockPCM(idmat), F(idmat))
-            call mat_free(fockPCM(idmat))
+            call mat_daxpy(-1.e0_realk, fockPCM, F(idmat))
          enddo
+         call mat_free(fockPCM)
          call lstimer('PCM_Fock_matrix', ts_pcm, te_pcm, lupri)
-         !write(lupri, *) ' * Polarization energy: ', Epol
       end if
 #endif
       !** F = h + G
@@ -2124,7 +2122,7 @@ CONTAINS
         TYPE(Matrix), intent(inout)   :: Gxc(nBmat)
         LOGICAL, intent(in)           :: do_dft
 #ifdef HAS_PCMSOLVER
-        type(matrix) :: Gpcm(nBmat)
+        type(matrix) :: Gpcm
         real(realk)  :: ts_pcm, te_pcm
 #endif
         !
@@ -2164,13 +2162,13 @@ CONTAINS
         call lstimer('START ', ts_pcm, te_pcm, lupri)
         if (pcm_cfg%do_pcm) then
            ! Add extra PCM contribution to G
+           call mat_init(Gpcm, nbast, nbast)
            do iBmat = 1, nBmat
-              call mat_init(Gpcm(iBmat), nbast, nbast)
-              call mat_zero(Gpcm(iBmat))
-              call pcm_OITasc_mep(Gpcm(iBmat), Bmat(iBmat))
-              call mat_daxpy(-1e0_realk, Gpcm(iBmat), GbDs(iBmat))
-              call mat_free(Gpcm(iBmat))
+              call mat_zero(Gpcm)
+              call pcm_OITasc_mep(Gpcm, Bmat(iBmat))
+              call mat_daxpy(-1e0_realk, Gpcm, GbDs(iBmat))
            end do
+           call mat_free(Gpcm)
         end if
         call lstimer('PCM_linear_transformation', ts_pcm, te_pcm, lupri)
 #endif
