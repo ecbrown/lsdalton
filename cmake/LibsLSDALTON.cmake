@@ -458,7 +458,7 @@ if(NOT ENABLE_CHEMSHELL)
     if(ENABLE_LSLIB)
         add_dependencies(lsdalton.x lslib_tester.x)
     endif()
-    
+
 
     if(MPI_FOUND)
         # Simen's magic fix for Mac/GNU/OpenMPI
@@ -555,6 +555,7 @@ if(NOT ENABLE_CHEMSHELL) #Do not build executable when building chemshell
         ${LSDALTON_EXTERNAL_LIBS}
         ${USE_GNU_STDCXX_LIB}
         ${PCMSOLVER_LIBS}
+        ${EXTERNAL_LIBS}
         )
      add_dependencies(lsdalton.x CheckLSDALTON)
 endif()
