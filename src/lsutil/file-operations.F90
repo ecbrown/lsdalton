@@ -51,8 +51,9 @@ subroutine lsopen(lunit,filein,statin,formin,posin)
    character(len=*), optional, intent(in) :: posin
    integer       :: FILELEN, STATLEN, FORMLEN, iunit
    integer       :: LENOUT,LENWRK,IOS,i
-   character(len=200) :: filename, filestatus, fileformat 
-   character(len=20) :: outfil,acc_type,pos
+   character(len=200) :: filename, filestatus, fileformat
+   character(len=80) :: outfil
+   character(len=20) :: acc_type,pos
    character(len=200) :: wrkdir
    logical :: fileexists
 
@@ -126,7 +127,7 @@ subroutine lsopen(lunit,filein,statin,formin,posin)
    END IF
 
    IF (filename(1:FILELEN) == 'LSDALTON.OUT') THEN
-      OUTFIL = '                    '
+      OUTFIL = ' '
 #if defined(SYS_T3D)||defined(SYS_T90)
       CALL PXFGETENV ('OUTFIL',6,OUTFIL,LOUTFL,IERR)
 #else 
@@ -134,7 +135,7 @@ subroutine lsopen(lunit,filein,statin,formin,posin)
 #endif
       IF (OUTFIL(1:1) /= ' ') THEN
          LENOUT = 0
-         DO I = 1, 20
+         DO I = 1, 80
             IF (OUTFIL(I:I) .EQ. ' ') exit
             LENOUT = LENOUT + 1
          END DO
