@@ -20,7 +20,8 @@ module dec_tools_module
        & solve_nonsymmetric_eigenvalue_problem_unitoverlap,&
        & init_batch_info,free_batch_info,int_sort,&
        & real_inv_sort_with_tracking,&
-       & integer_inv_sort_with_tracking,GetSortedList,&
+       & integer_inv_sort_with_tracking,integer_inv_sort_with_tracking_model,&
+       & GetSortedList,&
        & set_default_local_argument,tensor_sync_replicated_wrap,normalize_matrix_real
 
   contains
@@ -431,7 +432,93 @@ module dec_tools_module
 
   end subroutine integer_inv_sort_with_tracking
 
+  !> \brief Sort integer vector for multilayer DEC scheme joblist
+  !> \brief High level fragments are listed first, largest to smallest,
+  !> \brief then low level, largest to smallest.
+  !> \author Ashleigh Barnes (based on integer_inv_sort_with_tracking)
+  !> \date January 2018
 
+
+  subroutine integer_inv_sort_with_tracking_model(to_sort,to_track,n,atom1,atom2,natoms,ccmodel_table)
+
+    implicit none
+    !> Dimension of vector to sort
+    integer, intent(in) :: n
+    !> Vector to sort
+    integer, dimension(n), intent(inout) :: to_sort
+    !> List of sorted original indices
+    integer, dimension(n), intent(inout) :: to_track
+    !> List of atom1 and atom2 for each fragment, unsorted
+    integer, dimension(n), intent(in) :: atom1, atom2
+    !> total number of atoms in the system (dimension for ccmodel_table)
+    integer, intent(in) :: natoms
+    !> CCmodels used to separate list into two halves
+    integer, dimension(natoms,natoms), intent(in) :: ccmodel_table
+    integer, dimension(n) :: local_atom1, local_atom2
+    integer :: tmp,tmp1,i,tmp_at1, tmp_at2
+    logical :: swp,cc1,cc2
+
+    ! Set original track order
+    do i=1,n
+       to_track(i)=i
+       !also make copy of atom orders
+       local_atom1(i) = atom1(i)
+       local_atom2(i) = atom2(i)
+    end do
+
+    
+    swp=.true.
+    do while (swp)
+       swp=.false.
+       do i=1,n-1
+          cc1 = (DECinfo%ccmodel_high == ccmodel_table(local_atom1(i),local_atom2(i)))
+          cc2 = (DECinfo%ccmodel_high == ccmodel_table(local_atom1(i+1),local_atom2(i+1)))
+          if(to_sort(i) < to_sort(i+1)) then !reverse order if...
+             !in same layer, or larger value is in higher layer
+             if((cc1 .eqv. cc2) .or. (cc2 .and. (.not. cc1))) then ! reverse order
+                tmp = to_sort(i+1)
+                to_sort(i+1) = to_sort(i)
+                to_sort(i) = tmp
+
+                tmp1 = to_track(i+1)
+                to_track(i+1) = to_track(i)
+                to_track(i) = tmp1
+
+                !Need to keep atom lists in same order as job lists
+                tmp_at1 = local_atom1(i+1)
+                local_atom1(i+1) = local_atom1(i)
+                local_atom1(i) = tmp_at1
+
+                tmp_at2 = local_atom2(i+1)
+                local_atom2(i+1) = local_atom2(i)
+                local_atom2(i) = tmp_at2
+
+                swp=.true.
+             end if
+          else if(cc2 .and. (.not. cc1)) then !reverse order so higher level job is first
+             tmp = to_sort(i+1)
+             to_sort(i+1) = to_sort(i)
+             to_sort(i) = tmp
+
+             tmp1 = to_track(i+1)
+             to_track(i+1) = to_track(i)
+             to_track(i) = tmp1
+
+             !Need to keep atom lists in same order as job lists
+             tmp_at1 = local_atom1(i+1)
+             local_atom1(i+1) = local_atom1(i)
+             local_atom1(i) = tmp_at1
+
+             tmp_at2 = local_atom2(i+1)
+             local_atom2(i+1) = local_atom2(i)
+             local_atom2(i) = tmp_at2
+
+             swp=.true.
+          end if
+       end do
+    end do
+
+  end subroutine integer_inv_sort_with_tracking_model
   !> \brief Get list of atoms sorted according to distance from "MyAtom".
   !> \author Ida-Marie Hoeyvik
   subroutine GetSortedList(ListMyAtom,ListTrack,ToSort,&

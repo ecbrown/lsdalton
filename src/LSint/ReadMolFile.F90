@@ -64,14 +64,18 @@ TYPE(wannier_config), intent(inout) :: wconf
 !
 integer            :: LUINFO
 logical            :: PRINTATOMCOORD,file_exist,Angstrom,Symmetry,dopbc,get_wc
-logical            :: Subsystems
+logical            :: Subsystems, Multilayer
 CHARACTER(len=80)  :: BASISSET(nBasisBasParam)
+CHARACTER(len=1)   :: Level
 integer            :: Atomtypes,Totalnatoms,I,IPOS
 Real(realk)        :: MolecularCharge
 
 BASIS=.FALSE.
 BASIS(RegBasParam) = .TRUE. !a regular basis is required at all times
 ATOMBASIS=.FALSE.
+
+MOLECULE%multilayer = .FALSE.
+
 DO I=1,nBasisBasParam
    call StringInit80(BASISSET(I))
 ENDDO
@@ -129,9 +133,11 @@ CALL READ_COMMENTS(LUPRI,LUINFO,.FALSE.)
 
 CALL READ_LINE4(LUPRI,LUINFO,Atomtypes,DoSpherical,MolecularCharge&
      &,Angstrom,Symmetry,doprint,&
-     &latt_config%setup_pbclatt,Subsystems,wconf%setup_bravais_lattice)
+     &latt_config%setup_pbclatt,Subsystems,wconf%setup_bravais_lattice&
+     &,Multilayer)
 
 Molecule%charge = MolecularCharge
+Molecule%multilayer = Multilayer
 
 IF (Angstrom.AND.doprint)THEN
   WRITE (LUPRI,'(2X,A)')'Coordinates are entered in Angstroms&
@@ -147,7 +153,7 @@ DOPBC=.FALSE.
 
 CALL READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
      &ATOMBASIS,BASIS,Angstrom,MOLECULE,&
-     &PRINTATOMCOORD,doprint,latt_config,Subsystems,wconf)
+     &PRINTATOMCOORD,doprint,latt_config,Subsystems,wconf,Multilayer,Level)
 
 CALL DETERMINE_NELECTRONS(Molecule,Molecule%charge,Molecule%nelectrons)
 
@@ -586,13 +592,14 @@ END SUBROUTINE READ_COMMENTS
 !> \param doprint if we should print this to output files
 SUBROUTINE READ_LINE4(LUPRI,LUINFO,Atomtypes,DoSpherical,MolecularCharge&
                      &,Angstrom,Symmetry,doprint,setup_pbclatt,SubSystems&
-							&,setup_bravais_lattice)
+				&,setup_bravais_lattice,Multilayer)
 ! Read in the fourth molecule.inp line using the new (and old) input scheme
 implicit none
 INTEGER          :: IPOS,IPOS2,Atomtypes,IPSO,MC
 Real(realk)      :: MolecularCharge
 Real(realk)      :: Charge
 LOGICAL          :: DoSpherical,Angstrom,Symmetry,doprint,SubSystems
+LOGICAL          :: Multilayer
 CHARACTER(len=2) :: SYMTXT,ID3
 CHARACTER(len=SmallLine):: LINE 
 CHARACTER(len=LongLine):: LINELongLine 
@@ -685,6 +692,13 @@ call TestLength(LINELongLine,LongLine,LINE,SmallLine)
       SubSystems = .FALSE.
     ENDIF
 
+!     Multilayer DEC Scheme?
+    IPOS = INDEX(LINE,'Mult')
+    IF (IPOS .NE. 0) THEN
+       Multilayer = .TRUE.
+    ELSE
+       Multilayer = .FALSE.
+    ENDIF
 !     
 !     Symmetry generators is disregarded at the moment but the old code to read
 !     is in abacus/herrdn.F in subroutine LINE4
@@ -839,7 +853,7 @@ END SUBROUTINE READ_LINE4
 !>
 SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
      &ATOMBASIS,BASIS,Angstrom,MOLECULE,PRINTATOMCOORD,doprint,&
-     &latt_config,Subsystems,wconf)
+     &latt_config,Subsystems,wconf,Multilayer,Level)
   implicit none
   TYPE(MOLECULEINFO) :: MOLECULE
   TYPE(BASISSETLIBRARYITEM) :: BASISSETLIBRARY(nBasisBasParam)
@@ -849,7 +863,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
   INTEGER            :: I,J,natoms
   CHARACTER(len=4)   :: StringFormat
   LOGICAL            :: ATOMBASIS,BASIS(nBasisBasParam),Angstrom,dopbc,doprint
-  LOGICAL            :: Subsystems
+  LOGICAL            :: Subsystems, Multilayer
   real(realk)        :: AtomicCharge,PartialCharge
   CHARACTER(len=SmallLine)  :: LINE
   CHARACTER(len=80)  :: Atomicbasisset(nBasisBasParam)
@@ -857,6 +871,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
   CHARACTER(len=80)  :: SubsystemLabel
   CHARACTER(len=LongLine) :: LINELongLine
   CHARACTER(len=1)   :: CHRXYZ(3)=(/'x','y','z'/)
+  CHARACTER(len=1)   :: Level !ccmodel for atom within Multilayer DEC Scheme (h or l)
   INTEGER            :: LUPRI
   INTEGER            :: unique1(nBasisBasParam),unique2,uniqueCharge,IPRINT
   LOGICAL            :: PRINTATOMCOORD,pointcharge,phantom,DunningsBasis
@@ -873,7 +888,8 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
   nSubsystemLabels = 0 
   DO I=1,Atomtypes
    CALL READ_LINE5(LUPRI,LUINFO,AtomicCharge,nAtoms,AtomicBasisset,ATOMBASIS,&
-        & BASIS,pointcharge,phantom,PartialCharge,Subsystems,SubsystemLabel)
+        & BASIS,pointcharge,phantom,PartialCharge,Subsystems,SubsystemLabel,&
+        & Multilayer,Level)
    IF(Subsystems)THEN
       Call DetermineUniqueLabel(UniqueLabel,SubsystemLabels,Atomtypes,SubsystemLabel,&
            & nSubsystemLabels,iSubsystemLabels)
@@ -984,6 +1000,7 @@ SUBROUTINE READ_GEOMETRY(LUPRI,LUINFO,IPRINT,BASISSETLIBRARY,Atomtypes,dopbc,&
       MOLECULE%ATOM(atomnumber)%pointCharge = pointCharge
       MOLECULE%ATOM(atomnumber)%Charge=AtomicCharge
       MOLECULE%ATOM(atomnumber)%PartialCharge=PartialCharge
+      MOLECULE%ATOM(atomnumber)%level=Level
       CALL ATTACH_BASISINDEX_AND_BASISLABEL(LUPRI,MOLECULE,&
            &atomnumber,unique1,basissetnumber,BASIS,ATOMBASIS)
       ! Set atomic numbers, isotopes and masses
@@ -1321,14 +1338,15 @@ END SUBROUTINE DETERMINE_UNIQUE_AND_SET_BASIS
 !> \param auxbasisset the auxilliary basisset for this atom
 SUBROUTINE READ_LINE5(LUPRI,LUINFO,AtomicCharge,nAtoms,AtomicBasisset,&
      & ATOMBASIS,BASIS,pointcharge,phantom,PartialCharge,&
-     & Subsystems,SubsystemLabel)
+     & Subsystems,SubsystemLabel,Multilayer,Level)
 implicit none
 INTEGER,intent(in)    :: LUPRI,LUINFO
 INTEGER,intent(inout) :: nAtoms
-LOGICAL,intent(in)    :: Subsystems
+LOGICAL,intent(in)    :: Subsystems, Multilayer
 real(realk),intent(inout)        :: AtomicCharge,PartialCharge
 CHARACTER(len=80),intent(inout)  :: Atomicbasisset(nBasisBasParam)
 CHARACTER(len=80),intent(inout)  :: SubsystemLabel
+CHARACTER(len=1),intent(inout)   :: Level !cc model level to use for atom in multilayer DEC scheme (h or l)
 LOGICAL,intent(inout) :: ATOMBASIS,BASIS(nBasisBasParam),pointcharge,phantom
 !
 LOGICAL :: OLDFORMAT,PartialChargeProvided
@@ -1450,6 +1468,22 @@ IF (SubSystems) THEN
       end if
    ENDIF
 ENDIF
+
+IF (Multilayer) THEN
+   Level=""
+   IPOS = INDEX(TEMPLINE,'Level')
+   IF (IPOS .NE. 0) THEN
+      IPOS2 = INDEX(TEMPLINE(IPOS:),'=')
+      IF (IPOS2 .EQ. 0 .OR. (IPOS2 .GT. 6)) THEN
+         WRITE (LUPRI,'(2X,A40)') 'Incorrect input for choice of Level within Multilayer DEC Scheme'
+         WRITE (LUPRI,'(2X,A40)') 'Format is "Level=high" or "Level=low"'
+         CALL LSQUIT('Incorrect input for choice of Level within Multilayer DEC Scheme',lupri)
+      ELSE
+         READ (TEMPLINE((IPOS+IPOS2):),'(A1)') Level !only reads first letter, h or l
+      ENDIF
+    ENDIF
+ENDIF
+         
 
 !     Multiple basis sets used?
 !         

@@ -250,6 +250,7 @@ contains
       case default
          call lsquit("cc_response_solver: unknown model 2",DECInfo%output)
       end select
+!!!MDS -- how to we fix this for Multilayer DEC scheme? Is it enough to go by the fragment model? 
       use_singles = DECinfo%use_singles
 
       ! Tensor types to use for singles and doubles

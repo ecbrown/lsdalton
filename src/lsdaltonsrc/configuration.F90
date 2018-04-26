@@ -40,7 +40,8 @@ use matrix_operations, only: mat_select_type, matrix_type, &
      & mtype_unres_dense, mtype_csr, mtype_scalapack
 use matrix_operations_aux, only: mat_zero_cutoff, mat_inquire_cutoff
 #ifdef VAR_DEC
-use DEC_settings_mod, only: config_dec_input,check_cc_input, check_dec_input
+use DEC_settings_mod, only: config_dec_input,check_cc_input, check_dec_input, &
+     & config_dec_multilayer
 #endif
 use dec_typedef_module,only: dec_set_default_config, DECinfo,MODEL_MP2,&
      & MODEL_CCSDpT,MODEL_RIMP2
@@ -660,9 +661,19 @@ DO
 #ifdef VAR_DEC
       READWORD=.TRUE.
       config%doDEC = .true.
-      call config_dec_input(lucmd,config%lupri,readword,word,.false.,config%doF12,config%doRIMP2)
+      call config_dec_input(lucmd,config%lupri,readword,word,.false.,config%doF12,config%doRIMP2,config%molecule%multilayer)
       config%integral%PreCalcDFscreening =  config%doRIMP2
       config%integral%PreCalcF12screening =  config%doF12
+      !> See if multilayer was specified in MOLECULE.INP but not LSDALTON.INP
+      If(config%molecule%multilayer .and. (.not. DECinfo%MultiLayer)) then
+          write(DECinfo%output,*) "**WARNING** Multilayer keyword specified on line 4 of MOLECULE.INP however corresponding &
+                                   &keyword not found in LSDALTON.INP."
+          write(DECinfo%output,*) "Calculation will proceed with standard DEC calculation as defined in LSDALTON.INP file."
+          config%molecule%multilayer=.false.
+      end if
+      IF (DECinfo%MultiLayer) THEN
+         call config_dec_multilayer(config%molecule)
+      ENDIF
 #else
       call lsquit('**DEC requires -DVAR_DEC (-DENABLE_DEC=ON) ',-1)
 #endif
@@ -674,7 +685,13 @@ DO
 #ifdef VAR_DEC
       READWORD=.TRUE.
       config%doDEC = .true.
-      call config_dec_input(lucmd,config%lupri,readword,word,.true.,config%doF12,config%doRIMP2)
+      call config_dec_input(lucmd,config%lupri,readword,word,.true.,config%doF12,config%doRIMP2,.false.)
+      If(config%molecule%multilayer) then
+          write(DECinfo%output,*) "**WARNING** Multilayer keyword specified on line 4 of MOLECULE.INP however **CC &
+                                   &indicated in LSDALTON.INP"
+          write(DECinfo%output,*) "Multilayer methods not implemented with **CC keyword. Proceeding with standard CC calculations"
+          config%molecule%multilayer=.false.
+      end if
       config%integral%PreCalcDFscreening =  config%doRIMP2
       config%integral%PreCalcF12screening =  config%doF12
 #else
@@ -1090,25 +1107,51 @@ subroutine DEC_meaningful_input(config)
   ! a full CC calculation
   DECcalculation: if(config%doDEC) then
 
-     if(DECinfo%ccmodel == MODEL_CCSDpT) then
-        if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
-     endif
+     IF(.not. DECinfo%MultiLayer) then
+       if(DECinfo%ccmodel == MODEL_CCSDpT) then
+          if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
+       endif
 
-     ! CCSD does not work for SCALAPACK, Hubi please fix!     
-     if(matrix_type==mtype_scalapack .and. &
-          & .NOT.(DECinfo%ccmodel.EQ.MODEL_MP2.OR.DECinfo%ccmodel.EQ.MODEL_RIMP2))then
-        call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
-     end if
-     ! CCSD does not work for CSR, Thomas/Hubi please fix - make not matrix type
-     ! subroutines
-     if(config%opt%cfg_prefer_CSR .and. (DECinfo%ccmodel/=MODEL_MP2) ) then
-        call lsquit('Error in input: Coupled-cluster beyond MP2 is not implemented for .CSR!',-1)
-     end if
-     if(DECinfo%ccmodel.EQ.MODEL_RIMP2 .AND. (.NOT. config%integral%basis(AuxBasParam)))then
-        WRITE(config%LUPRI,'(/A)') &
-             &     'You have specified .RIMP2 in the input but not supplied a fitting basis set'
-        CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
-     endif
+       ! CCSD does not work for SCALAPACK, Hubi please fix!     
+       if(matrix_type==mtype_scalapack .and. &
+            & .NOT.(DECinfo%ccmodel.EQ.MODEL_MP2.OR.DECinfo%ccmodel.EQ.MODEL_RIMP2))then
+          call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
+       end if
+       ! CCSD does not work for CSR, Thomas/Hubi please fix - make not matrix type
+       ! subroutines
+       if(config%opt%cfg_prefer_CSR .and. (DECinfo%ccmodel/=MODEL_MP2) ) then
+          call lsquit('Error in input: Coupled-cluster beyond MP2 is not implemented for .CSR!',-1)
+       end if
+
+       if(DECinfo%ccmodel.EQ.MODEL_RIMP2 .AND. (.NOT. config%integral%basis(AuxBasParam)))then
+          WRITE(config%LUPRI,'(/A)') &
+               &     'You have specified .RIMP2 in the input but not supplied a fitting basis set'
+          CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
+       endif
+     ELSE
+       if(DECinfo%ccmodel_low == MODEL_CCSDpT .or. DECinfo%ccmodel_high == MODEL_CCSDpT) then
+          if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
+       endif
+       ! CCSD does not work for SCALAPACK, Hubi please fix!     
+       if(matrix_type==mtype_scalapack .and. &
+            & .NOT.(DECinfo%ccmodel_high.EQ.MODEL_MP2.OR.DECinfo%ccmodel_high.EQ.MODEL_RIMP2))then
+          call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
+       end if
+       ! CCSD does not work for CSR, Thomas/Hubi please fix - make not matrix type
+       ! subroutines
+       if(config%opt%cfg_prefer_CSR) then
+          call lsquit('Error in input: Multilayer DEC is not implemented for .CSR!',-1)
+       end if
+
+       if((DECinfo%ccmodel_low.EQ.MODEL_RIMP2 .or. DECinfo%ccmodel_high.EQ.MODEL_RIMP2) .AND. &
+          &(.NOT. config%integral%basis(AuxBasParam)))then
+          WRITE(config%LUPRI,'(/A)') &
+               &     'You have specified .RIMP2 in the input but not supplied a fitting basis set'
+          CALL lsquit('MP2 RI input inconsitensy: add fitting basis set',config%lupri)
+       endif
+
+     END IF
+
      ! DEC and response do not go together right now...
      ! Except with LoFEx which requires NTOs from **RESPONS
      if(config%response%tasks%doResponse .and. (.not. DECinfo%CCexci)) then
@@ -1150,6 +1193,15 @@ subroutine DEC_meaningful_input(config)
         ! Modify DECinfo to calculate first order properties (gradient) for RI-MP2 and MP2
         DECinfo%gradient=.true.
         DECinfo%first_order=.true.
+
+        ! Multilayer DEC scheme for geometry optimizations is not implemented
+        if (DECinfo%MultiLayer) then
+           write(DECinfo%output,*) "WARNING: Multilayer DEC scheme not implemented for geometry optimization"
+           write(DECinfo%output,*) "WARNING: We are switching to DEC-MP2. Levels will be ignored!"
+           DECinfo%MultiLayer = .false.
+           DECinfo%ccmodel = MODEL_MP2
+        end if
+
         if (DECinfo%ccmodel /= MODEL_MP2 .and. DECinfo%ccmodel /= MODEL_RIMP2) then
            write(DECinfo%output,*) "WARNING: DEC Geometry optimization only available for MP2"
            write(DECinfo%output,*) "WARNING: We are switching to DEC-MP2  !!!"

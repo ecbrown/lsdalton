@@ -117,7 +117,7 @@ public :: dec_time_evaluate_efficiency_frag, &
      & print_total_energy_summary_lupri, print_all_fragment_energies, &
      & print_fragment_energies_full, print_atomic_fragment_energies, &
      & print_pair_fragment_energies, print_spec_pair_fragment_energies, &
-     & get_occfragenergies, get_virtfragenergies, &
+     & print_all_fragment_energies_and_model, get_occfragenergies, get_virtfragenergies, &
      & get_estimated_energy_error, fragment_basis_point_to_FOs, &
      & fragment_basis_point_to_LOs, fragment_init_dimension_pointers, &
      & get_combined_SingleDouble_amplitudes, &
@@ -4077,7 +4077,6 @@ end function max_batch_dimension
           end do
        end if
     end do
-
   end subroutine add_dec_energies
 
   !> Add estimated DEC energies for pairs which are skipped from the calculation
@@ -4106,7 +4105,9 @@ end function max_batch_dimension
        if(orbitals_assigned(P)) then
           do Q=1,P-1
              if(orbitals_assigned(Q) .and. MyMolecule%ccmodel(P,Q)==MODEL_NONE ) then
-                E = E + FragEnergies(P,Q)
+                if(.not. (DECinfo%MultiLayer .and. DECinfo%ccmodel_low==MODEL_NONE)) then
+                   E = E + FragEnergies(P,Q)
+                 end if
              end if
           end do
        end if
@@ -4379,6 +4380,9 @@ end function max_batch_dimension
   !> (Necessary to place here because it is used both for DEC and for full calculation).
   !> \author Kasper Kristensen
   !> \date April 2013
+  !> MODIFIED September 2017
+  !> \brief Add input variable ccmodel and changed references to DECinfo%ccmodel to allow for correct printing for multilayer DEC scheme
+  !> \modified by: Ashleigh Barnes
   subroutine print_total_energy_summary_lupri(EHF,Edft,Ecorr,EF12sing,&
        & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,lupri,doSOS)
     implicit none
@@ -4463,6 +4467,7 @@ end function max_batch_dimension
 
     ! Print total energy with model label
     ! ***********************************
+    if(.not. DECinfo%MultiLayer) then
     select case(DECinfo%ccmodel)
     case(MODEL_MP2)
        if (DECinfo%F12) then
@@ -4546,6 +4551,9 @@ end function max_batch_dimension
           & DECinfo%cc_models(DECinfo%ccmodel)
        call lsquit('Unknown Energy DECinfo%ccmodel',DECinfo%output)
     end select
+    else if(DECinfo%MultiLayer) then
+       call print_energy('Total energy from Multilayer DEC Scheme', Etotal,lupri)
+    endif
 
     ! skip error print for full calculation (0 by definition)
     if(.not.DECinfo%full_molecular_cc)then  
@@ -4577,7 +4585,11 @@ end function max_batch_dimension
     if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled)then
        if(.NOT.DECinfo%F12) then
           if(DECinfo%ScaledOppositeSpin)THEN
+            if(.not. DECinfo%multilayer) then
              call model_string_from_MODEL(DECinfo%ccmodel,myword)
+            else
+             myword='Multilayer DEC        '
+            end if
              write(lupri,'(5X,A)') 'The scaled opposite spin SOS energies: '
              Esos = DECinfo%SOS_COS*Ecos
              call print_energy('SOS Correlation energy',Esos,lupri)
@@ -4586,8 +4598,12 @@ end function max_batch_dimension
              write(lupri,*)
              call ls_flshfo(lupri)
           endif
-          IF(DECinfo%SpinComponentsScaled) then       
+          IF(DECinfo%SpinComponentsScaled) then
+            if(.not. DECinfo%multilayer) then
              call model_string_from_MODEL(DECinfo%ccmodel,myword)
+            else
+             myword='Multilayer DEC        '  
+            end if       
              write(lupri,'(5X,A)') 'The spin component scaled SCS energies: '
              Escs = DECinfo%SCS_COS*Ecos + DECinfo%SCS_CSS*Ecss
              call print_energy('SCS Correlation energy',Escs,lupri)
@@ -4683,12 +4699,11 @@ end function max_batch_dimension
 
   end subroutine print_energy
 
-
   !> \brief Print all fragment energies for given CC model.
   !> \author Kasper Kristensen
   !> \date March 2013
   subroutine print_all_fragment_energies(natoms,FragEnergies,dofrag,&
-       & DistanceTable,energies)
+       & DistanceTable,energies,multi,ccmodel)
     implicit none
     !> Number of atoms in full molecule
     integer,intent(in) :: nAtoms
@@ -4696,28 +4711,56 @@ end function max_batch_dimension
     real(realk),intent(in) :: FragEnergies(natoms,natoms,ndecenergies)
     !> Which atoms are associated with a fragment?
     logical,intent(in) :: dofrag(natoms)
-    !> Distances between all atoms (not changed at output, is intent(inout) for MPI purposes)
+    !> Distances between all atoms (not changed at output, is intent(inout) for
+    !MPI purposes)
     real(realk),intent(inout) :: DistanceTable(natoms,natoms)
     !> Total DEC energies (sum of frag energies)
     real(realk),intent(in) :: energies(ndecenergies)
+    !> Is this from a Multilayer DEC calculation?
+    logical,intent(in) :: multi
+    !> ccmodel to use when multi=false (if not DECinfo%ccmodel)
+    integer, intent(in), optional :: ccmodel
     !local variables 
     character(len=30) :: CorrEnergyString
     integer :: iCorrLen
     logical :: print_pair
+    integer :: nmodel, n
+    integer, dimension(:), allocatable :: model
 
     ! Print Header:
     write(DECinfo%output,*)
     write(DECinfo%output,*)
-    write(DECinfo%output,*) '             ==============================================='
-    write(DECinfo%output,*) '             |   Print single and pair fragment energies   |'
-    write(DECinfo%output,*) '             ==============================================='
+    write(DECinfo%output,*) ' ==============================================='
+    write(DECinfo%output,*) ' |   Print single and pair fragment energies   |'
+    write(DECinfo%output,*) ' ==============================================='
     write(DECinfo%output,*)
 
     CorrEnergyString = 'correlation energy            '
     iCorrLen = 18
     print_pair = count(dofrag)>1 .and. (.not. DECinfo%no_pairs)
+   
+    !determine models to use if Multilayer DEC scheme 
+    if(.not. multi) then
+      nmodel = 1
+      allocate (model(nmodel))
+      if(present(ccmodel)) then
+          model = ccmodel
+      else 
+          model = DECinfo%ccmodel
+      endif
+    else
+      nmodel = 2
+      allocate (model(nmodel))
+      model(1) = DECinfo%ccmodel_low
+      model(2) = DECinfo%ccmodel_high
+    endif
     
-    select case(DECinfo%ccmodel)
+    !cycle through models (if more than one)
+    do n = 1, nmodel
+    select case(model(n))
+    case(MODEL_NONE)
+       ! Only possible for ML-DEC
+       ! Nothing to print
     case(MODEL_MP2)
        if(.not.DECinfo%onlyvirtpart) then  
           call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_OCCMP2),dofrag,&
@@ -4740,7 +4783,7 @@ end function max_batch_dimension
           call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_VIRTMP2),dofrag,&
                & DistanceTable, 'MP2 virtual pair energies','PF_MP2_VIR')          
        endif
-       if((.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart)).and.print_pair) then  
+       if((.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart)).and.print_pair)then  
           call print_pair_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_LAGMP2),dofrag,&
                & DistanceTable, 'MP2 Lagrangian pair energies','PF_MP2_LAG')
        end if
@@ -4779,10 +4822,10 @@ end function max_batch_dimension
        end if
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CC2 occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CC2 occupied ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCCC2)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CC2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CC2 virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTCC2)
        end if
        write(DECinfo%output,*)
@@ -4807,10 +4850,10 @@ end function max_batch_dimension
        end if
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 occupied ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCRICC2)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RI-CC2 virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTRICC2)
        end if
        write(DECinfo%output,*)
@@ -4836,10 +4879,10 @@ end function max_batch_dimension
        endif
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX occupied ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCSOS)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTSOS)
        end if
        write(DECinfo%output,*)
@@ -4865,10 +4908,10 @@ end function max_batch_dimension
        endif
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'dRPA occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'dRPA occupied ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCRPA)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'dRPA virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'dRPA virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTRPA)
        end if
        write(DECinfo%output,*)
@@ -4893,10 +4936,10 @@ end function max_batch_dimension
        endif
 
        write(DECinfo%output,*)
-       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX occupied ',CorrEnergyString(1:iCorrLen),' : ', &
             & energies(FRAGMODEL_OCCSOS)
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'SOSEX virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTSOS)
        end if
        write(DECinfo%output,*)
@@ -4923,11 +4966,11 @@ end function max_batch_dimension
 
           write(DECinfo%output,*)
           if(.not.DECinfo%onlyvirtpart) then  
-             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD occupied ',CorrEnergyString(1:iCorrLen),' : ', &
                   & energies(FRAGMODEL_OCCCCSD)
           endif
           if(.not.DECinfo%onlyoccpart) then
-             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                   & energies(FRAGMODEL_VIRTCCSD)
           end if
           write(DECinfo%output,*)
@@ -4951,10 +4994,10 @@ end function max_batch_dimension
           end if
 
           write(DECinfo%output,*)
-          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD occupied ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_OCCCCSD)
           if(.not.DECinfo%onlyoccpart) then
-             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+             write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                   & energies(FRAGMODEL_VIRTCCSD)
           end if
           write(DECinfo%output,*)
@@ -5040,16 +5083,16 @@ end function max_batch_dimension
        if(.not.DECinfo%onlyvirtpart) then  
           write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD occupied ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_OCCCCSD)
-          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied correlation energy  : ', energies(FRAGMODEL_OCCpT)
-          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 4th order energy    : ', energies(FRAGMODEL_OCCpT4)
-          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 5th order energy    : ', energies(FRAGMODEL_OCCpT5)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied correlation energy : ', energies(FRAGMODEL_OCCpT)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 4th order energy : ', energies(FRAGMODEL_OCCpT4)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 5th order energy : ', energies(FRAGMODEL_OCCpT5)
        endif
        if(.not.DECinfo%onlyoccpart) then
-          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD virtual  ',CorrEnergyString(1:iCorrLen),' : ', &
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD virtual ',CorrEnergyString(1:iCorrLen),' : ', &
                & energies(FRAGMODEL_VIRTCCSD)
-          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  correlation energy  : ', energies(FRAGMODEL_VIRTpT)
-          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  4th order energy    : ', energies(FRAGMODEL_VIRTpT4)
-          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  5th order energy    : ', energies(FRAGMODEL_VIRTpT5)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  correlation energy : ', energies(FRAGMODEL_VIRTpT)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  4th order energy : ', energies(FRAGMODEL_VIRTpT4)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  5th order energy : ', energies(FRAGMODEL_VIRTpT5)
        end if
        write(DECinfo%output,*)
        if(.not.DECinfo%onlyvirtpart) then  
@@ -5215,13 +5258,13 @@ end function max_batch_dimension
        ! If you implement new model, please print the fragment energies here,
        ! see FRAGMODEL_* definitions in dec_typedef.F90.
        write(DECinfo%output,*) 'WARNING: print_all_fragment_energies needs implementation &
-            & for model: ', DECinfo%ccmodel
+            & for model: ', model(n)
     end select
-
+    
     ! MODIFY FOR NEW CORRECTION
     if(DECInfo%F12) then
 
-       select case(DECinfo%ccmodel)
+       select case(model(n))
 
        case(MODEL_RIMP2)
           call print_atomic_fragment_energies(natoms,FragEnergies(:,:,FRAGMODEL_RIMP2f12),dofrag,&
@@ -5231,7 +5274,7 @@ end function max_batch_dimension
              & DistanceTable, 'RIMP2f12 occupied pair energies','PF_MP2F12f12_OCC')
           
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'DEC RIMP2 CORRELATION ENERGY:       ', energies(FRAGMODEL_OCCRIMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC RIMP2 CORRELATION ENERGY: ', energies(FRAGMODEL_OCCRIMP2)  
           write(DECinfo%output,'(4X,a,f20.10)') 'DEC F12 CORRECTION TO RIMP2 ENERGY: ', energies(FRAGMODEL_RIMP2f12)
           write(DECinfo%output,'(4X,a,f20.10)') 'DEC RIMP2-F12 CORRELATION ENERGY:   ', &
              & energies(FRAGMODEL_OCCRIMP2) + energies(FRAGMODEL_RIMP2f12)
@@ -5244,9 +5287,9 @@ end function max_batch_dimension
              & DistanceTable, 'MP2f12 occupied pair energies','PF_MP2F12f12_OCC')
          
           write(DECinfo%output,*)   
-          write(DECinfo%output,'(4X,a,f20.10)') 'DEC MP2 CORRELATION ENERGY:       ', energies(FRAGMODEL_OCCMP2)  
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC MP2 CORRELATION ENERGY: ', energies(FRAGMODEL_OCCMP2)  
           write(DECinfo%output,'(4X,a,f20.10)') 'DEC F12 CORRECTION TO MP2 ENERGY: ', energies(FRAGMODEL_RIMP2f12)
-          write(DECinfo%output,'(4X,a,f20.10)') 'DEC MP2-F12 CORRELATION ENERGY:   ', &
+          write(DECinfo%output,'(4X,a,f20.10)') 'DEC MP2-F12 CORRELATION ENERGY: ', &
              & energies(FRAGMODEL_OCCMP2) + energies(FRAGMODEL_MP2f12)
           write(DECinfo%output,*)       
 
@@ -5260,7 +5303,7 @@ end function max_batch_dimension
              & DistanceTable, 'CCSDf12IterA occupied pair energies','PF_CCSDf12IterA_OCC')
 
              write(DECinfo%output,*)   
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRELATION ENERGY:              ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRELATION ENERGY: ', energies(FRAGMODEL_OCCCCSD)
              write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD[F12] CORRECTION TO CCSD ENERGY:  ', energies(FRAGMODEL_RICCSDF12)
              write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD[F12] CORRELATION ENERGY:         ', &
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_CCSDF12IterA)
@@ -5274,7 +5317,7 @@ end function max_batch_dimension
              & DistanceTable, 'RICCSDf12 occupied pair energies','PF_RICCSDf12_OCC')
 
              write(DECinfo%output,*)   
-             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRELATION ENERGY:                   ', energies(FRAGMODEL_OCCCCSD)
+             write(DECinfo%output,'(4X,a,f20.10)') 'DEC CCSD CORRELATION ENERGY: ', energies(FRAGMODEL_OCCCCSD)
              write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRECTION TO CCSD ENERGY: ', energies(FRAGMODEL_RICCSDF12)
              write(DECinfo%output,'(4X,a,f20.10)') 'DEC RI CCSD(2)_/F12 CORRELATION ENERGY:        ', &
              & energies(FRAGMODEL_OCCCCSD) + energies(FRAGMODEL_RICCSDF12)
@@ -5285,15 +5328,16 @@ end function max_batch_dimension
          endif
 
        end select
-
        endif
+     enddo
+
+    deallocate (model)
 
     write(DECinfo%output,*)
     write(DECinfo%output,*)
     write(DECinfo%output,'(4X,A)') '============================================================================='
 
   end subroutine print_all_fragment_energies
-
 
   !> \brief: print out solver fragment and pair interaction energies for full molecule 
   !          calculation. This routine should print the information in the same 
@@ -5805,6 +5849,209 @@ end function max_batch_dimension
   end subroutine print_spec_pair_fragment_energies
 
 
+  !> \brief Print fragment energies for both models in MultiLayer DEC scheme
+  !> to insure that only energies from one model are added to Ecorr.
+  !> \author Ashleigh Barnes
+  !> September 2017
+
+  subroutine print_all_fragment_energies_and_model(nAtoms,FragEnergies,dofrag,DistanceTable,energies,ccmodel)
+    implicit none
+    !> Number of atoms in full molecule
+    integer,intent(in) :: nAtoms
+    ! Fragment energies as listed in decfrag type def "energies"
+    real(realk),intent(in) :: FragEnergies(natoms,natoms,ndecenergies)
+    !> Which atoms are associated with a fragment?
+    logical,intent(in) :: dofrag(natoms)
+    !> Distances between all atoms (not changed at output, is intent(inout) for MPI purposes)
+    real(realk),intent(in) :: DistanceTable(natoms,natoms)
+    !> Total DEC energies (sum of frag energies)
+    real(realk),intent(in) :: energies(ndecenergies)
+    !> Models used for fragment calculations
+    integer, intent(in) :: ccmodel(natoms, natoms)
+    !local variables 
+    character(len=30) :: CorrEnergyString, model_low
+    character(len=4) :: tag1, tag2
+    integer :: iCorrLen, i, j
+    real(realk) :: Eoccl(natoms,natoms), Eocch(natoms,natoms), Evirtl(natoms,natoms)
+    real(realk) :: Evirth(natoms,natoms), Elagl(natoms,natoms), Elagh(natoms,natoms)
+
+    CorrEnergyString = 'correlation energy            '
+    iCorrLen = 18
+
+    if (DECinfo%ccmodel_low == MODEL_NONE) then
+       model_low = "NONE (HF only)"
+    else
+       model_low = DECinfo%cc_models(DECinfo%ccmodel_low)
+    end if
+
+    ! Print Header:
+    write(DECinfo%output,*)
+    write(DECinfo%output,*)
+    write(DECinfo%output,*) '             ==============================================='
+    write(DECinfo%output,*) '             |   Print single and pair fragment energies   |'
+    write(DECinfo%output,*) '             |           Multilayer DEC Scheme             |'
+    write(DECinfo%output,*) '             ==============================================='
+    write(DECinfo%output,*)
+    write(DECinfo%output,*) 'CC Model (low) = ', model_low, ' and CC model (high) = ', DECinfo%cc_models(DECinfo%ccmodel_high)
+    write(DECinfo%output,*)
+    if(DECinfo%ccmodel_low == MODEL_NONE .and. DECinfo%ccmodel_high==DECinfo%fragopt_red_model) then
+      write(DECinfo%output,*) "Low level model is HF however atomic fragments have already been evaluated at ", &
+                           & DECinfo%cc_models(DECinfo%ccmodel_high), " level of theory. These energies will be &
+                           & added to the total correlation energy and included in the summary below."
+    end if
+    write(DECinfo%output,'(4X,a)') 'Atom1  Atom2       Eocc_low              Evirt_low            Elag_low              &
+                                   &Eocc_high             Evirt_high            Elag_high            Model requested/used '
+
+    select case(DECinfo%ccmodel_low)
+       case(MODEL_NONE)
+           Eoccl = 0.0E0_realk
+           Evirtl = 0.0E0_realk
+           Elagl = 0.0E0_realk
+       case(MODEL_MP2)
+           Eoccl = FragEnergies(:,:,FRAGMODEL_OCCMP2)
+           Evirtl = FragEnergies(:,:,FRAGMODEL_VIRTMP2)
+           Elagl = FragEnergies(:,:,FRAGMODEL_LAGMP2)
+       case(MODEL_RIMP2)
+           Eoccl = FragEnergies(:,:,FRAGMODEL_OCCRIMP2)
+           Evirtl = FragEnergies(:,:,FRAGMODEL_VIRTRIMP2)
+           Elagl = FragEnergies(:,:,FRAGMODEL_LAGRIMP2)
+       case(MODEL_CCSD)
+           Eoccl = FragEnergies(:,:,FRAGMODEL_OCCCCSD)
+           Evirtl = FragEnergies(:,:,FRAGMODEL_VIRTCCSD)
+           Elagl = 0.0E0_realk
+       case(MODEL_CCSDpT)
+           Eoccl = FragEnergies(:,:,FRAGMODEL_OCCCCSD)+FragEnergies(:,:,FRAGMODEL_OCCpT)
+           Evirtl = FragEnergies(:,:,FRAGMODEL_VIRTCCSD)+FragEnergies(:,:,FRAGMODEL_VIRTpT)
+           Elagl = 0.0E0_realk
+    end select
+
+    select case(DECinfo%ccmodel_high)
+       case(MODEL_MP2)
+           Eocch = FragEnergies(:,:,FRAGMODEL_OCCMP2)
+           Evirth = FragEnergies(:,:,FRAGMODEL_VIRTMP2)
+           Elagh = FragEnergies(:,:,FRAGMODEL_LAGMP2)
+       case(MODEL_RIMP2)
+           Eocch = FragEnergies(:,:,FRAGMODEL_OCCRIMP2)
+           Evirth = FragEnergies(:,:,FRAGMODEL_VIRTRIMP2)
+           Elagh = FragEnergies(:,:,FRAGMODEL_LAGRIMP2)
+       case(MODEL_CCSD)
+           Eocch = FragEnergies(:,:,FRAGMODEL_OCCCCSD)
+           Evirth = FragEnergies(:,:,FRAGMODEL_VIRTCCSD)
+           Elagh = 0.0E0_realk
+       case(MODEL_CCSDpT)
+           Eocch = FragEnergies(:,:,FRAGMODEL_OCCCCSD)+FragEnergies(:,:,FRAGMODEL_OCCpT)
+           Evirth = FragEnergies(:,:,FRAGMODEL_VIRTCCSD)+FragEnergies(:,:,FRAGMODEL_VIRTpT)
+           Elagh = 0.0E0_realk
+    end select
+    
+    do i = 1, natoms
+       if(.not. dofrag(i)) cycle
+       do j = i, natoms
+          if(.not. dofrag(j)) cycle
+          if(DECinfo%cctable(i,j)==MODEL_NONE) then
+             tag1 = "none"
+          else    
+             tag1 = DECinfo%cc_models(DECinfo%cctable(i,j))
+          end if
+          if (ccmodel(i,j) == MODEL_NONE) then
+             if(i==j .and. DECinfo%ccmodel_high==DECinfo%fragopt_red_model) then !already have atomic fragments at high level
+               tag2 =DECinfo%cc_models(DECinfo%ccmodel_high)
+             else
+               tag2 = 'none'
+             end if
+          else 
+             tag2 = DECinfo%cc_models(ccmodel(i,j))
+          end if
+          write(DECinfo%output,'(4X,I6,2X,I6,6(2X,g20.10),2x,3a)') &
+             & i,j, Eoccl(i,j), Evirtl(i,j), Elagl(i,j), Eocch(i,j), Evirth(i,j), Elagh(i,j), tag1, '/', tag2
+       end do
+    end do
+     
+    write(DEcinfo%output,*) 
+    write(DECinfo%output,*) '             ==============================================='
+    write(DECinfo%output,*) '             |        Correlation energy summary           |'
+    write(DECinfo%output,*) '             |           Multilayer DEC Scheme             |'
+    write(DECinfo%output,*) '             ==============================================='
+    write(DECinfo%output,*)
+   
+    if(DECinfo%ccmodel_low == MODEL_MP2 .or. DECinfo%ccmodel_high == MODEL_MP2) then
+       write(DECinfo%output,*)
+       write(DECinfo%output,*) "MP2 energy summary"
+       if(.not.DECinfo%onlyvirtpart) then
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+               & 'MP2 occupied   ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_OCCMP2)
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'MP2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_VIRTMP2)
+       endif
+       if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart)) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'MP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_LAGMP2)
+       end if
+       write(DECinfo%output,*)
+    end if
+
+     if(DECinfo%ccmodel_low == MODEL_RIMP2 .or. DECinfo%ccmodel_high == MODEL_RIMP2) then
+       write(DECinfo%output,*)
+       write(DECinfo%output,*) "RIMP2 energy summary"
+       if(.not.DECinfo%onlyvirtpart) then
+          write(DECinfo%output,'(4X,A,A,A,g20.10)') &
+               & 'RIMP2 occupied   ',CorrEnergyString(1:iCorrLen),' : ',energies(FRAGMODEL_OCCRIMP2)
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RIMP2 virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_VIRTRIMP2)
+       endif
+       if(.not.(DECinfo%onlyoccpart.or.DECinfo%onlyvirtpart)) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'RIMP2 Lagrangian ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_LAGRIMP2)
+       end if
+       write(DECinfo%output,*)
+    end if
+
+    if(DECinfo%ccmodel_low == MODEL_CCSD .or. DECinfo%ccmodel_high == MODEL_CCSD) then
+       write(DECinfo%output,*)
+       write(DECinfo%output,*) "CCSD energy summary"
+       write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD occupied   ',CorrEnergyString(1:iCorrLen),' : ', &
+            & energies(FRAGMODEL_OCCCCSD)
+       if(.not.DECinfo%onlyoccpart) then
+           write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCD virtual    ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_VIRTCCSD)
+       end if
+       write(DECinfo%output,*)
+    end if
+
+    if(DECinfo%ccmodel_low == MODEL_CCSDpT .or. DECinfo%ccmodel_high == MODEL_CCSDpT) then
+       write(DECinfo%output,*)
+       write(DECinfo%output,*) "CCSD(T) energy summary"
+       if(.not.DECinfo%onlyvirtpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD occupied ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_OCCCCSD)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied correlation energy  : ', energies(FRAGMODEL_OCCpT)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 4th order energy    : ', energies(FRAGMODEL_OCCpT4)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) occupied 5th order energy    : ', energies(FRAGMODEL_OCCpT5)
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'CCSD virtual  ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_VIRTCCSD)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  correlation energy  : ', energies(FRAGMODEL_VIRTpT)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  4th order energy    : ', energies(FRAGMODEL_VIRTpT4)
+          write(DECinfo%output,'(4X,a,g20.10)') '(T) virtual  5th order energy    : ', energies(FRAGMODEL_VIRTpT5)
+       end if
+       write(DECinfo%output,*)
+       if(.not.DECinfo%onlyvirtpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'Total CCSD(T) occupied ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_OCCCCSD)+energies(FRAGMODEL_OCCpT)
+       endif
+       if(.not.DECinfo%onlyoccpart) then
+          write(DECinfo%output,'(4X,a,a,a,g20.10)') 'Total CCSD(T) virtual  ',CorrEnergyString(1:iCorrLen),' : ', &
+               & energies(FRAGMODEL_VIRTCCSD)+energies(FRAGMODEL_VIRTpT)
+       end if
+       write(DECinfo%output,*)
+    end if
+ 
+  end subroutine print_all_fragment_energies_and_model
   !> \brief Get total number of atomic fragments + pair fragments
   !> \author Kasper Kristensen
   !> \date October 2013
@@ -5849,16 +6096,21 @@ end function max_batch_dimension
   !> from set of all fragment energies.
   !> \author Kasper Kristensen
   !> \date October 2013
-  subroutine get_occfragenergies(natoms,ccmodel,FragEnergiesAll,FragEnergies)
+  subroutine get_occfragenergies(natoms,ccmodel,FragEnergiesAll,FragEnergies,multi,ccmodel2)
     implicit none
     !> Number of atoms in molecule
     integer,intent(in) :: natoms
     !> CC model according to MODEL_* conventions in dec_typedef.F90
+    !> For multilayer DEC scheme this will be the lower level model by convention
     integer,intent(in) :: ccmodel
     !> Fragment energies for all models (see FRAGMODEL_* in dec_typedef.F90)
     real(realk),intent(in) :: FragEnergiesAll(natoms,natoms,ndecenergies)
     !> Fragment energies for occupied partitioning for given CC model
     real(realk),intent(inout) :: FragEnergies(natoms,natoms)
+    !> Fragement energies from multilayer DEC scheme?
+    logical, intent(in) :: multi
+    !> Higher level of theory from multilayer DEC scheme (optional)
+    integer, intent(in), optional :: ccmodel2
 
     ! MODIFY FOR NEW MODEL
     select case(ccmodel)
@@ -5901,22 +6153,76 @@ end function max_batch_dimension
        call lsquit('get_occfragenergies: Model needs implementation!',-1)
     end select
 
+    
+    if(multi) then
+       if(.not. present(ccmodel2)) then
+          call lsquit('Multilayer DEC scheme selected but no second model sent &
+                       &to get_occfragenergies', DECinfo%output)
+       end if
+       select case(ccmodel2)
+       case(MODEL_NONE)
+         !No correlation energy to add
+       case(MODEL_MP2)
+         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCMP2)
+
+!       case(MODEL_RICC2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCRICC2)
+
+!       case(MODEL_CC2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCCC2)
+
+!       case(MODEL_RPA)
+
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCRPA)
+
+!       case(MODEL_SOSEX)
+
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCSOS)
+
+       case(MODEL_CCSD)
+         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCCCSD)
+
+       case(MODEL_CCSDpT)
+         ! CCSD(T): Add CCSD and (T) contributions using occupied partitioning
+          FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCCCSD) &
+              & + FragEnergiesAll(:,:,FRAGMODEL_OCCpT)
+
+       case(MODEL_RIMP2)
+         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCRIMP2)
+!       case(MODEL_SOSRIMP2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCSOSRIMP2)
+!       case(MODEL_LSTHCRIMP2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_OCCLSTHCRIMP2)
+!       case(MODEL_LAOMP2)
+!         print*,'Laplace Transformed AO MP2 only implemented for *CC '
+!         call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
+       case default
+         print *, 'Model is: ', ccmodel2
+         call lsquit('get_occfragenergies: Model needs implementation in ML-DEC!',-1)
+      end select
+    end if
+
   end subroutine get_occfragenergies
 
   !> \brief Extract fragment energies for occupied partitioning for given CC model
   !> from set of all fragment energies.
   !> \author Kasper Kristensen - TK
   !> \date October 2013
-  subroutine get_virtfragenergies(natoms,ccmodel,FragEnergiesAll,FragEnergies)
+  subroutine get_virtfragenergies(natoms,ccmodel,FragEnergiesAll,FragEnergies,multi,ccmodel2)
     implicit none
     !> Number of atoms in molecule
     integer,intent(in) :: natoms
     !> CC model according to MODEL_* conventions in dec_typedef.F90
+    !> For multilayer DEC scheme this will be the lower level model
     integer,intent(in) :: ccmodel
     !> Fragment energies for all models (see FRAGMODEL_* in dec_typedef.F90)
     real(realk),intent(in) :: FragEnergiesAll(natoms,natoms,ndecenergies)
     !> Fragment energies for occupied partitioning for given CC model
     real(realk),intent(inout) :: FragEnergies(natoms,natoms)
+    !> Fragment energies from multilayer DEC scheme?
+    logical, intent(in) :: multi
+    !> Higher level of theory from multilayer DEC scheme (optional)
+    integer,intent(in), optional :: ccmodel2
 
     ! MODIFY FOR NEW MODEL
     select case(ccmodel)
@@ -5961,12 +6267,62 @@ end function max_batch_dimension
        call lsquit('get_virtfragenergies: Model needs implementation!',-1)
     end select
 
+    if(multi) then
+      if(.not. present(ccmodel2)) then
+          call lsquit('Multilayer DEC scheme selected but no second model sent &
+                       &to get_virtfragenergies', DECinfo%output)
+       end if
+      ! MODIFY FOR NEW MODEL
+      select case(ccmodel2)
+      case(MODEL_NONE)
+          !No correlation energy to add
+      case(MODEL_MP2)
+         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTMP2)
+
+!       case(MODEL_RICC2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTRICC2)
+
+!       case(MODEL_CC2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTCC2)
+
+!       case(MODEL_RPA)
+
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTRPA)
+
+!       case(MODEL_SOSEX)
+
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTSOS)
+
+       case(MODEL_CCSD)
+         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTCCSD)
+
+       case(MODEL_CCSDpT)
+         ! CCSD(T): Add CCSD and (T) contributions using occupied partitioning
+         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTCCSD) &
+               & + FragEnergiesAll(:,:,FRAGMODEL_VIRTpT)
+
+       case(MODEL_RIMP2)
+         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTRIMP2)
+
+!       case(MODEL_SOSRIMP2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTSOSRIMP2)
+!       case(MODEL_LSTHCRIMP2)
+!         FragEnergies=FragEnergies+FragEnergiesAll(:,:,FRAGMODEL_VIRTLSTHCRIMP2)
+
+!       case(MODEL_LAOMP2)
+!         print*,'Laplace Transformed AO MP2 only implemented for *CC '
+!         call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
+       case default
+         print *, 'Model is: ', ccmodel2
+         call lsquit('get_virtfragenergies: Model needs implementation in ML-DEC scheme!',-1)
+       end select
+    end if
   end subroutine get_virtfragenergies
 
   !> \brief Estimate (absolute) energy error in DEC calculation.
   !> \author Kasper Kristensen
   !> \date October 2013
-  subroutine get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2,doSOS)
+  subroutine get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2,doSOS,ccmodel)
     implicit none
     !> Number of actual fragments in molecule
     integer,intent(in) :: nfrags_actual
@@ -5975,13 +6331,21 @@ end function max_batch_dimension
     !> Estimated (absolute) energy error
     real(realk),intent(inout) :: dE_est1,dE_est2
     logical,intent(in),optional :: doSOS
+    integer,intent(in),optional :: ccmodel
     real(realk) :: Eocc,Evirt
     logical :: SOS
+    integer :: model
+
+    if(present(ccmodel)) then
+       model = ccmodel
+    else
+       model = DECinfo%ccmodel
+    end if
 
     SOS = .false.
     if(present(doSOS)) SOS=doSOS
     ! MODIFY FOR NEW MODEL
-    select case(DECinfo%ccmodel)
+    select case(model)
     case(MODEL_MP2)
        ! Energy error = max difference between occ,virt, and Lag energies
        dE_est1 = max(energies(FRAGMODEL_LAGMP2),energies(FRAGMODEL_OCCMP2),energies(FRAGMODEL_VIRTMP2)) &
@@ -6034,8 +6398,12 @@ end function max_batch_dimension
        call lsquit('Laplace Transformed AO MP2 only implemented for *CC ',-1)
 
     case default
-       print *, 'Model is: ', DECinfo%ccmodel
-       call lsquit('get_estimated_energy_error: Model needs implementation!',-1)
+       if(DECinfo%MultiLayer .and. model==MODEL_NONE) then
+          ! No energy to estimate
+       else
+          print *, 'Model is: ', model
+          call lsquit('get_estimated_energy_error: Model needs implementation!',-1)
+       end if
     end select
 
     dE_est2 = 2.0E0_realk * nfrags_actual * DECinfo%FOT
@@ -6227,7 +6595,7 @@ end function max_batch_dimension
   !> u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)
   !> \author Kasper Kristensen
   !> \date January 2012
-  subroutine get_combined_SingleDouble_amplitudes_oldarr(t1,t2,u)
+  subroutine get_combined_SingleDouble_amplitudes_oldarr(t1,t2,u,use_singles)
      implicit none
      !> Singles amplitudes t1(a,i)
      type(array2),intent(in) :: t1
@@ -6235,6 +6603,8 @@ end function max_batch_dimension
      type(array4),intent(in) :: t2
      !> Combined single+double amplitudes
      type(array4),intent(inout) :: u
+     !> use singles (needed for Multilayer DEC)
+     logical,intent(in) :: use_singles
      integer :: i,j,a,b,nocc,nvirt
 
      ! Number of occupied/virtual orbitals assuming index ordering given above
@@ -6244,7 +6614,7 @@ end function max_batch_dimension
      ! Init combined amplitudes
      u = array4_init(t2%dims)
 
-     if(DECinfo%use_singles)then
+     if(use_singles)then
         do j=1,nocc
            do b=1,nvirt
               do i=1,nocc
@@ -6271,7 +6641,7 @@ end function max_batch_dimension
   !> u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)
   !> \author Patrick Ettenhuber adapted from Kasper Kristensen
   !> \date January 2014
-  subroutine get_combined_SingleDouble_amplitudes_newarr(t1,t2,u)
+  subroutine get_combined_SingleDouble_amplitudes_newarr(t1,t2,u,use_singles)
      implicit none
      !> Singles amplitudes t1(a,i)
      type(tensor),intent(inout) :: t1
@@ -6279,6 +6649,8 @@ end function max_batch_dimension
      type(tensor),intent(inout) :: t2
      !> Combined single+double amplitudes
      type(tensor),intent(inout) :: u
+     !> use singles (needed for Multilayer DEC)
+     logical,intent(in) :: use_singles
      type(tensor) :: tmp
      integer :: i,j,a,b,nocc,nvirt
      logical :: bg,local
@@ -6292,7 +6664,7 @@ end function max_batch_dimension
 
      call tensor_init(u,t2,bg=bg )
 
-     if( DECinfo%use_singles )then
+     if( use_singles )then
 
         ! Make a copy of the T1 amplitudes
         call tensor_sync_replicated_wrap(local,t1)

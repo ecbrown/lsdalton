@@ -268,7 +268,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
 
         if(.not. config%latt_config%testcase) THEN
-
           lsint_fock_data%ls => ls
           lsint_fock_data%H1 => H1
           lsint_fock_data%lupri = lupri
@@ -339,12 +338,12 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call TestLinearDependenciesOfBasis(S,lupri)
            endif
            ndim=nbast
+           WRITE(ls%lupri,*) "ndim =", ndim
         endif
         CALL LSTIMER('*S    ',TIMSTR,TIMEND,lupri)
         
         CALL Print_Memory_info(lupri,'after II_get_overlap')
         IF (config%integral%debugLSlib) THEN
-           print*,'Lslib_debug'
            call Lslib_debug(lupri,luerr,ls%setting,nbast)
         ENDIF
         IF (config%integral%debugGGem) THEN
@@ -768,10 +767,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
      endif do_pbc
   end if SkipHF
-
   ! Read in already optimized HF orbitals, and localize
   OnlyLoc:  if (config%davidOrbLoc%OnlyLocalize) then
-           CALL Print_Memory_info(lupri,'before LOCALIZING ORBITALS L3')
+          ndim=nbast !Added March 2018 to fix restarting of localization
+          CALL Print_Memory_info(lupri,'before LOCALIZING ORBITALS L3')
            ! read orbitals
            gcbasis2 = .FALSE.
            lun = -1
