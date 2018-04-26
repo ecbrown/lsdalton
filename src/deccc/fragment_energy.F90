@@ -187,7 +187,7 @@ contains
     ! timings are allocated and deallocated behind the curtains
     real(realk),pointer :: times_ccsd(:), times_pt(:), h(:), t2p(:,:,:,:), t1p(:,:)
     logical :: print_frags,abc,pair,get_mp2, use_bg,CalculateEnergy,DecTimeEvalCCSD
-    logical :: SpecialTreatmentNonOverlappingPairs,Do_OSRIMP2,saveNAF
+    logical :: SpecialTreatmentNonOverlappingPairs,Do_OSRIMP2,saveNAF,use_singles
     integer :: a,b,i,j,k,l, ccmodel, nvA,noA,nvE,noE
 
     integer :: ax, bx,ix, jx
@@ -229,7 +229,7 @@ contains
     WhichCCmodel: select case(MyFragment%ccmodel)
 
     case(MODEL_NONE) ! SKip calculation
-
+       !if(pair) print *, "Skipping pair energy calculation because ccmodel= MODEL_NONE"
        return
 
     case(MODEL_MP2) ! MP2 calculation
@@ -571,8 +571,16 @@ contains
 
        ! Calculate combined single+doubles amplitudes
        ! ********************************************
-       ! u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)          
-       call get_combined_SingleDouble_amplitudes(t1,t2,u)
+       ! u(a,i,b,j) = t2(a,i,b,j) + t1(a,i)*t1(b,j)     
+       !need to pass 'use_singles' as a variable if multilayer DEC scheme
+       use_singles=.false. 
+       if(DECinfo%MultiLayer) then
+          if(MyFragment%ccmodel == DECinfo%ccmodel_high) use_singles = DECinfo%use_singles_high
+          if(MyFragment%ccmodel == DECinfo%ccmodel_low) use_singles = DECinfo%use_singles_low     
+       else
+          use_singles = DECinfo%use_singles
+       endif
+       call get_combined_SingleDouble_amplitudes(t1,t2,u,use_singles)
 
        if (DECinfo%DECNP) then
           ! Extract EOS indices for amplitudes and integrals
@@ -606,7 +614,8 @@ contains
        ! free stuff
        ! **********
        call tensor_free(u)
-       if(DECinfo%use_singles)then
+!       if(DECinfo%use_singles)then
+       if(use_singles) then
           call tensor_free(t1)
        endif
        ! the order of deallocation is important!
@@ -752,6 +761,8 @@ contains
        ! **********************
        if(DECinfo%first_order) then
           if(DECinfo%ccmodel == MODEL_CCSD)then
+           !To implement Multilayer DEC scheme:
+!          if(DECinfo%ccmodel_low == MODEL_CCSD) then
              if(pair) then
                 ! Pair fragment
                 !call pair_calculate_CCSDgradient_driver&
@@ -769,7 +780,9 @@ contains
                 !call tensor_free(m2virt)
              endif
           endif
+          !Must Change for multilayer DEC scheme. 
           if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then
+!          if(DECinfo%ccmodel_low == MODEL_MP2 .or. DECinfo%ccmodel_low == MODEL_RIMP2) then 
              if(pair) then
                 ! Pair fragment
                 call pair_calculate_mp2gradient_driver(Fragment1,Fragment2,MyFragment,&
@@ -807,7 +820,9 @@ contains
        call tensor_free(t2virt)
 
        if(DECinfo%first_order) then
+          !Must change for multilayer DEC scheme.
           if(DECinfo%ccmodel == MODEL_MP2.OR.DECinfo%ccmodel == MODEL_RIMP2)then
+!          if(MyFragment%ccmodel == MODEL_MP2 .or. MyFragment%ccmodel == MODEL_RIMP2) then
              if(.not. DECinfo%unrelaxed) then
                 call tensor_free(VOOO)
                 call tensor_free(VOVV)
@@ -1995,6 +2010,7 @@ end subroutine AddF12CcouplingCorrection
 
 
     ! Run calculation using input fragment
+    !print *, "PairFragment ", Fragment1%EOSatoms(1), Fragment2%EOSatoms(1), " model = ", PairFragment%ccmodel
     call fragment_energy_and_prop(PairFragment,Fragment1=Fragment1,Fragment2=Fragment2,&
          & grad=grad)
 
@@ -2916,7 +2932,7 @@ end subroutine AddF12CcouplingCorrection
      !> Timings for frag opt
      real(realk), pointer :: times_fragopt(:)  
      !> number of core orbitals
-     integer :: nc
+     integer :: nc, model_orig
      integer :: idx,i,a,expit,redit,nInitAuxbasis
      real(realk), dimension(ndecenergies) :: Eexp
      logical :: add_MP2_opt, comb_list
@@ -2931,6 +2947,10 @@ end subroutine AddF12CcouplingCorrection
      call dec_fragment_time_init(times_fragopt)
      add_MP2_opt = .false.
      Eexp = 0E0_realk
+     
+     !save initial fragment cc model to restore after expansion/reduction if necessary
+     !(Needed for multilayer DEC scheme)
+     model_orig = MyMolecule%ccmodel(MyAtom,MyAtom)
 
      expit=0
      redit=0
@@ -2951,7 +2971,8 @@ end subroutine AddF12CcouplingCorrection
      if( (nocc_per_atom(MyAtom) == 0) .and. (nvir_per_atom(MyAtom) == 0) ) then
         IF(DECinfo%PL > 1)write(DECinfo%output,*) 'FOP Skipping optimization of fragment ', MyAtom
         AtomicFragment%energies = 0E0_realk
-        AtomicFragment%ccmodel  = DECinfo%ccmodel
+!        AtomicFragment%ccmodel  = DECinfo%ccmodel
+        AtomicFragment%ccmodel = model_orig
 
         ! Get final timings before quiting
         call dec_fragment_time_get(times_fragopt)
@@ -2974,6 +2995,8 @@ end subroutine AddF12CcouplingCorrection
      end if
 
      ! Overwrite ccmodel for myatom with the expansion required ccmodel
+     ! This is necessary even for ML-DEC calculations were some fragments are set to MODEL_NONE
+     ! because optimized fragments are needed for pair fragment calculations. 
      MyMolecule%ccmodel(MyAtom,Myatom) = DECinfo%fragopt_exp_model
      select case(DECinfo%fragopt_exp_model)
      case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT)
@@ -3147,6 +3170,7 @@ end subroutine AddF12CcouplingCorrection
 
      ! For DECNP no pairs are calculated so we do reduction only if:
      !    CC-model /= Exp-model .and. CC-model /= Red-model
+     ! Note that DECNP is not currently set up to work with Multilayer DEC scheme
      dored = .true.
      if (DECinfo%DECNP) dored = ( (DECinfo%ccmodel/=DECinfo%fragopt_exp_model) .and. &
         & (DECinfo%ccmodel/=DECinfo%fragopt_red_model) )
@@ -3193,14 +3217,19 @@ end subroutine AddF12CcouplingCorrection
 
      ! Restore the original CC model 
      ! (only relevant if expansion and/or reduction was done using the MP2 model, but it doesn't hurt)
-     MyMolecule%ccmodel(MyAtom,Myatom) = DECinfo%ccmodel
+     !This won't work for multilayer DEC scheme. Need to reset to correct level.
+!     MyMolecule%ccmodel(MyAtom,Myatom) = DECinfo%ccmodel
+      MyMolecule%ccmodel(MyAtom,MyAtom) = model_orig
 
      ! Fragment has been optimized
      AtomicFragment%isopt = .true.
 
      IF(DECinfo%AFOC)THEN
-        AtomicFragment%E_AFOC = get_occ_energy_fragopt(Eexp,DECinfo%ccmodel) &
-             & - get_occ_energy_fragopt(AtomicFragment%energies,DECinfo%ccmodel)
+!        AtomicFragment%E_AFOC = get_occ_energy_fragopt(Eexp,DECinfo%ccmodel) &
+!             & - get_occ_energy_fragopt(AtomicFragment%energies,DECinfo%ccmodel)
+        AtomicFragment%E_AFOC = get_occ_energy_fragopt(Eexp,MyMolecule%ccmodel(MyAtom,MyAtom)) &
+             & - get_occ_energy_fragopt(AtomicFragment%energies,MyMolecule%ccmodel(MyAtom,MyAtom))
+
      ELSE
         AtomicFragment%E_AFOC = 0.0E0_realk
      ENDIF
@@ -4422,7 +4451,8 @@ end subroutine AddF12CcouplingCorrection
     !> t1 amplitudes for full molecule to be updated (only used when DECinfo%SinglesPolari is set)
     type(array2),intent(inout),optional :: t1full
     type(tensor) :: g, t2
-
+    !
+    integer :: model_orig
     IF(DECinfo%PL>1)THEN
        write(DECinfo%output,*) 'FOP Fragment includes all orbitals and fragment optimization is skipped'
     ENDIF
@@ -4435,6 +4465,8 @@ end subroutine AddF12CcouplingCorrection
     FullFragAdapt: if(DECinfo%fragadapt) then
 
        ! Set model to be MP2
+       !Save original cc model in case we are performing Multilayer DEC scheme
+       model_orig = MyMolecule%ccmodel(MyAtom,MyAtom)
        MyMolecule%ccmodel(MyAtom,MyAtom) = MODEL_MP2
 
        ! Integrals (ai|bj)
@@ -4453,8 +4485,10 @@ end subroutine AddF12CcouplingCorrection
        ! Set MO coefficient matrices corresponding to fragment-adapted orbitals
        call fragment_adapted_transformation_matrices(AtomicFragment)
 
-       ! Restore the original CC model 
-       MyMolecule%ccmodel(MyAtom,MyAtom) = DECinfo%ccmodel
+       ! Restore the original CC model
+       ! In multilayer DEC scheme this is not the same as DECinfo%ccmodel 
+!       MyMolecule%ccmodel(MyAtom,MyAtom) = DECinfo%ccmodel
+        MyMolecule%ccmodel(MyAtom,MyAtom) = model_orig
 
     end if FullFragAdapt
 
@@ -4776,6 +4810,7 @@ end subroutine AddF12CcouplingCorrection
     !> SOS cont
     logical,intent(in),optional :: doSOS
     logical :: SOS
+    integer :: i, j
 
     !initalize SOS
     SOS = .false.
@@ -4785,14 +4820,28 @@ end subroutine AddF12CcouplingCorrection
     ! according to the CC model used for the fragment
     call put_fragment_energy_contribs(MyFragment%ccmodel,Eocc,Evirt,MyFragment%energies,SOS)
 
-
     ! Special case: When some pairs are treated at the MP2 level, while the
     ! actual CC model is higher in the hierarchy (e.g. CCSD), we need to 
     ! put the MP2 fragment energies into the energy array for the more accurate model.
-    if(MyFragment%ccmodel==MODEL_MP2 .and. DECinfo%ccmodel/=MODEL_MP2) then
-       call put_fragment_energy_contribs(DECinfo%ccmodel,Eocc,Evirt,MyFragment%energies,SOS)
+       !When using Multilayer DEC Scheme, we do not want to do this. Some fragment pairs will be
+       !evaluated at a lower level than requested due to pair estimates. 
+    if(.not. DECinfo%MultiLayer) then
+       if(MyFragment%ccmodel==MODEL_MP2 .and. DECinfo%ccmodel/=MODEL_MP2) then
+          call put_fragment_energy_contribs(DECinfo%ccmodel,Eocc,Evirt,MyFragment%energies,SOS)
+        end if
+    else 
+!       if(MyFragment%nEOSatoms==1) then
+!          i=MyFragment%EOSatoms(1)
+!          j = i
+!       else if(MyFragment%nEOSatoms==2) then
+!          i = MyFragment%EOSatoms(1)
+!          j = MyFragment%EOSatoms(2)
+!       end if
+!       if(MyFragment%ccmodel/=DECinfo%cctable(i,j)) then
+!         call put_fragment_energy_contribs(DECinfo%cctable(i,j)&
+!              &,Eocc,Evirt,MyFragment%energies,SOS)
+!       end if
     end if
-
   end subroutine put_fragment_energy_contribs_wrapper
 
 
@@ -4812,7 +4861,7 @@ end subroutine AddF12CcouplingCorrection
     real(realk),intent(inout) :: energies(ndecenergies)
     !> SOS cont
     logical,intent(in) :: SOS
-
+    
     ! Put energies into their proper place in the energies array
     select case(ccmodel)
     case(MODEL_MP2)
@@ -4866,7 +4915,6 @@ end subroutine AddF12CcouplingCorrection
     case default
        call lsquit('case unknown in put_fragment_energy_contribs',-1)
     end select
-
   end subroutine put_fragment_energy_contribs
 
 

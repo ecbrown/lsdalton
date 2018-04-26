@@ -178,8 +178,10 @@ contains
     ! Set model to use for fragment calculation (see define_pair_calculations for details)
     if(fragment%pairfrag) then
        fragment%ccmodel = MyMolecule%ccmodel(fragment%EOSatoms(1),fragment%EOSatoms(2))
+!       print *, "setting model for pair ", fragment%EOSatoms(1), fragment%EOSatoms(2), " to ", DECinfo%cc_models(fragment%ccmodel)
     else
        fragment%ccmodel = MyMolecule%ccmodel(MyAtom,MyAtom)
+!       print *, "setting model for atom ", MyAtom, " to ", DECinfo%cc_models(fragment%ccmodel)
     end if
 
 
@@ -6161,7 +6163,7 @@ end if NotDECCO
     ! All other members of job list were set appropriately by the call to init_joblist.
 
   end subroutine create_dec_joblist_fragopt
-
+ 
 
   !> \brief Create job list for DEC calculations remaining after fragment optimization.
   !> \author Kasper Kristensen
@@ -6542,7 +6544,20 @@ end if NotDECCO
     ! --------------------------
     if(calcAF) then
        ! Calculate atomic fragments: Both atomic and pair frags
-       njobs = nsingle+npair
+       !for Multilayer DEC scheme, we only want to recalculate atomic fragments
+       !where MyMolecule%ccmodel(i,j) /= DECinfo%fragopt_red_model
+       if(.not. DECinfo%MultiLayer)then
+          njobs = nsingle+npair
+       else
+          njobs = npair !includes only pairs where ccmodel/=MODEL_NONE
+          do i = 1, natoms
+             if(.not. which_fragments(i)) cycle
+             if(MyMolecule%ccmodel(i,i) /= DECinfo%fragopt_red_model .and. &
+                 & MyMolecule%ccmodel(i,i) /= MODEL_NONE) then
+                 njobs = njobs+1
+             end if
+          end do
+       end if
     else
        ! Atomic fragments are already done - only do pairs
        njobs = npair
@@ -6574,19 +6589,34 @@ end if NotDECCO
        write(DECinfo%output,*)
        if(DECinfo%DECCO) then
           write(DECinfo%output,'(5x,a)') 'JobIndex         Jobsize         Occ EOS orbitals    #occ    #virt   #basis  #auxbasis'
-       else
+       else if(.not. DECinfo%MultiLayer) then
           write(DECinfo%output,'(5x,a)') 'JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis'
+       else
+          write(DECinfo%output,'(5x,a)') 'JobIndex         Jobsize         Atom(s) involved    #occ    #virt   #basis  #auxbasis &
+                                         &CC_model'
        end if
 
 
        do i=1,njobs
-          if(jobs%atom1(i)==jobs%atom2(i)) then ! single
-             write(DECinfo%output,'(5X,i8,1X,i15,7X,i8,11X,i6,3X,i6,3X,i6,3X,i6)') &
-                  &i,jobs%jobsize(i),jobs%atom1(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
-          else ! pair
-             write(DECinfo%output,'(5X,i8,1X,i15,7X,2i8,3X,i6,3X,i6,3X,i6,3X,i6)') &
-                  &i,jobs%jobsize(i),jobs%atom1(i),jobs%atom2(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
-          end if
+          if(.not. DECinfo%MultiLayer) then
+             if(jobs%atom1(i)==jobs%atom2(i)) then ! single
+                write(DECinfo%output,'(5X,i8,1X,i15,7X,i8,11X,i6,3X,i6,3X,i6,3X,i6)') &
+                     &i,jobs%jobsize(i),jobs%atom1(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
+             else ! pair
+                write(DECinfo%output,'(5X,i8,1X,i15,7X,2i8,3X,i6,3X,i6,3X,i6,3X,i6)') &
+                     &i,jobs%jobsize(i),jobs%atom1(i),jobs%atom2(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i)
+             end if
+           else !MultiLayer, want to show model for each fragment to make sure sorting is right
+             if(jobs%atom1(i)==jobs%atom2(i)) then ! single
+                write(DECinfo%output,'(5X,i8,1X,i15,7X,i8,11X,i6,3X,i6,3X,i6,3X,i6,3X,a)') &
+                     &i,jobs%jobsize(i),jobs%atom1(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i),&
+                     & DECinfo%cc_models(MyMolecule%ccmodel(jobs%atom1(i),jobs%atom1(i)))
+             else ! pair
+                write(DECinfo%output,'(5X,i8,1X,i15,7X,2i8,3X,i6,3X,i6,3X,i6,3X,i6,3X,a)') &
+                     &i,jobs%jobsize(i),jobs%atom1(i),jobs%atom2(i),jobs%nocc(i),jobs%nvirt(i),jobs%nbasis(i),jobs%nauxbasis(i),&
+                     & DECinfo%cc_models(MyMolecule%ccmodel(jobs%atom1(i),jobs%atom2(i)))
+             end if
+           end if
        end do
        write(DECinfo%output,*)
        write(DECinfo%output,*)
@@ -6596,7 +6626,18 @@ end if NotDECCO
        ! Number of single jobs that will actually be done
        if(calcAF) then
           ! We calculate atomic fragments
-          nsingle_actual = nsingle
+          if(.not. DECinfo%MultiLayer)then
+            nsingle_actual = nsingle
+          else
+            nsingle_actual = 0
+            do i = 1, natoms
+              if(.not. which_fragments(i)) cycle
+               if(MyMolecule%ccmodel(i,i) /= DECinfo%fragopt_red_model .and. &
+                  & MyMolecule%ccmodel(i,i) /= MODEL_NONE) then
+                 nsingle_actual= nsingle_actual+1
+               end if
+            end do
+          end if
        else
           ! We do not calculate atomic fragments
           nsingle_actual = 0
@@ -6605,6 +6646,9 @@ end if NotDECCO
        !               unless DECinfo%OnlyPairEstimate is set
        if(esti .and. (.not. DECinfo%OnlyPairEstimate)) then
           nsingle_actual = nsingle
+          if(DECinfo%MultiLayer .and. DECinfo%ccmodel_low==MODEL_NONE) then
+             if(.not. DECinfo%HF_mldec_no_skip) nsingle_actual = count(which_fragments)
+          end if
        end if
 
 
@@ -6968,7 +7012,7 @@ end if NotDECCO
 
        ! Repeat atomic fragments if requested
        if(calcAF) then
-
+        if(.not. DECinfo%MultiLayer)then
           ! Set atom indices for single fragment job
           k=k+1
           atom1(k) = i
@@ -6981,9 +7025,24 @@ end if NotDECCO
           tmpnvirt(k)  = count(MyvirtAOS1)
           tmpnbasis(k)  = count(MyFragBasis1)
           IF(nauxbasis.GT.0) tmpnauxbasis(k)  = count(MyFragAuxBasis1)
+        else
+          if (MyMolecule%ccmodel(i,i) /= DECinfo%fragopt_red_model .and. &
+              & MyMolecule%ccmodel(i,i) /= MODEL_NONE) then
+            k=k+1
+            atom1(k) = i
+            atom2(k) = i   ! Same index for both atoms to distinguish single from pair jobs
 
+            ! Job size is defined as occupied AOS * virtupied AOS dimensions *
+            ! nbasis
+            jobs%jobsize(k) = count(MyOccAOS1)*count(MyvirtAOS1)&
+                 &*count(MyFragBasis1)
+            tmpnocc(k)    = count(MyOccAOS1)
+            tmpnvirt(k)  = count(MyvirtAOS1)
+            tmpnbasis(k)  = count(MyFragBasis1)
+            IF(nauxbasis.GT.0) tmpnauxbasis(k)  = count(MyFragAuxBasis1)
+          end if
+        end if
        end if
-
        ! Pair loop
        do j=i+1,natoms
           if(.not. which_fragments(j)) cycle ! No fragment for atom j
@@ -7075,8 +7134,11 @@ end if NotDECCO
 
     ! Sort job list according to size (largest elements first)
     call mem_alloc(order,njobs)
-    call integer_inv_sort_with_tracking(jobs%jobsize,order,njobs)
-
+    if(.not. DECinfo%MultiLayer) then
+       call integer_inv_sort_with_tracking(jobs%jobsize,order,njobs)
+    else
+       call integer_inv_sort_with_tracking_model(jobs%jobsize,order,njobs,atom1,atom2,natoms,MyMolecule%ccmodel)
+    end if
     ! Arrange job info in correct order and put into job structure
     ! (Jobs%jobsize has already been reordered)
     IF(nauxbasis.GT.0)THEN
@@ -7257,6 +7319,7 @@ end if NotDECCO
     type(joblist),intent(inout) :: jobs
     type(joblist) :: oldjobs
     integer :: i,j,nsingle,npairold,npairnew,npairdelta, nold,nnew,k,nbasisFragment,n
+    integer :: nsingle_notmp2
     integer,pointer :: atom1(:), atom2(:), jobsize(:),order(:)
     logical,pointer :: occAOS(:,:), virtAOS(:,:)
     logical,pointer :: occpairAOS(:), virtpairAOS(:)
@@ -7265,12 +7328,15 @@ end if NotDECCO
     ! Counting: Number of single fragments, old pairs, and new pairs
     ! **************************************************************
     nsingle=0
+    nsingle_notmp2=0
     npairold=0
     npairnew=0
     do i=1,natoms
        if(.not. dofrag(i)) cycle ! atom "i" is not central atom in a  fragment
        nsingle = nsingle +1 ! number of single  fragments
-
+       if(DECinfo%MultiLayer) then
+          if(MyMolecule%ccmodel(i,i) /= MODEL_MP2) nsingle_notmp2 = nsingle_notmp2+1
+       end if
        do j=i+1,natoms
           if(.not. dofrag(j)) cycle ! atom "j" is not central atom in a  fragment
 
@@ -7285,12 +7351,20 @@ end if NotDECCO
 
     ! Number of jobs in job list (for MP2 energy calculations atomic frags are not
     ! included in job list because they have already been determined during fragment optimization)
-    if(DECinfo%ccmodel==MODEL_MP2 .and. .not. DECinfo%first_order) then
-       n = npairold
+    ! Modified to account for Multilayer DEC scheme
+    if(.not. DECinfo%MultiLayer) then
+       if(DECinfo%ccmodel==MODEL_MP2 .and. .not. DECinfo%first_order) then
+          n = npairold
+       else
+          n = nsingle+npairold
+       end if
     else
-       n = nsingle+npairold
-    end if
-
+        if((DECinfo%ccmodel_low==MODEL_MP2 .or. DECinfo%ccmodel_low==MODEL_MP2) .and. .not. DECinfo%first_order) then
+           n = npairold+nsingle_notmp2
+        else
+           n = nsingle+npairold
+        end if
+     end if
 
     ! Sanity check 1: Number current jobs should be sum of single jobs + old pairs
     if( jobs%njobs /= n ) then
@@ -8780,7 +8854,7 @@ end if NotDECCO
     !> (i.e., which atoms to consider in atomic fragment calculations)
     logical,intent(in) :: dofrag(natoms)
     !> Estimated fragment energies
-    real(realk),intent(in) :: FragEnergies(natoms,natoms)
+    real(realk),intent(inout) :: FragEnergies(natoms,natoms)
     !> Full molecule structure
     type(fullmolecule),intent(inout) :: MyMolecule
     !> Estimated correlation energy from estimated pair fragments
@@ -8793,7 +8867,8 @@ end if NotDECCO
     integer,dimension(natoms) :: atomindices
     integer,dimension(natoms,2) :: lastpair
     integer,pointer :: npairsRED(:)
-
+    integer :: npairslowered, nlow, nhigh,i
+    character(len=7) :: myccmodel
 
     ! ****************************************************************************************
     !            DIFFERENT TREATMENT OF PAIR FRAGMENTS BASED ON ENERGY ESTIMATES
@@ -8835,7 +8910,21 @@ end if NotDECCO
     !
 
     ! Init stuff
-    MyMolecule%ccmodel = DECinfo%ccmodel  ! use original CC model for all pairs
+    IF (DECinfo%MultiLayer) THEN
+        MyMolecule%ccmodel = DECinfo%cctable !use table of high and low level cc models for Multilayer scheme.
+        if(DECinfo%ccmodel_low == MODEL_NONE .and. (.not. DECinfo%HF_mldec_no_skip)) then 
+           !Exclude any pairs with unoptimized atomic fragments
+           !This should happen by default because pair_distance_threshold is used as cutoff criterion
+           !But this is just a safety check.
+           do i = 1,natoms
+             if (DECinfo%opt_skip(i)) then
+                 MyMolecule%ccmodel(:,i) = MODEL_NONE
+             end if
+          end do
+        end if  
+    ELSE
+        MyMolecule%ccmodel = DECinfo%ccmodel  ! use original CC model for all pairs
+    ENDIF
     MyMolecule%PairFOTlevel = 0   ! initialize to use main FOT for all pairs - modify below
     lastpair = 1
 
@@ -8859,6 +8948,8 @@ end if NotDECCO
 
 
        ! Step 2 above: Find which pairs to skip
+       ! For MLDS, we never skip pairs requested at high level (unless no orbitals assigned
+       ! but instead drop them down to the lower level of theory
        ! **************************************
        Eref = DECinfo%FOT  ! reference energy = FOT
        Eacc = 0.0_realk
@@ -8873,7 +8964,18 @@ end if NotDECCO
           Eacc = Eacc + EPQ(Q)
           if(Eacc < Eref) then
              ! Accumulated value smaller than ref energy --> (P,Qidx) can be skipped!
-             MyMolecule%ccmodel(P,Qidx)=MODEL_NONE
+             ! or reduced to low level model if currently at high level
+             if(DECinfo%MultiLayer) then
+               if(MyMolecule%ccmodel(P,Qidx)==DECinfo%ccmodel_high) then
+                   if(DECinfo%No_Lowering) cycle
+                   MyMolecule%ccmodel(P,Qidx)=DECinfo%ccmodel_low
+!                   write(DECinfo%output, '(4x,a,I3,2x,I3,a)') "Changing pair ", P, Qidx, " from high to low level"
+               else
+                   MyMolecule%ccmodel(P,Qidx)=MODEL_NONE
+               end if
+             else
+                MyMolecule%ccmodel(P,Qidx)=MODEL_NONE
+             end if
           else
              ! Not possible to skip (P,Q). Save current counter value.
              Qquit = Q
@@ -8928,6 +9030,9 @@ end if NotDECCO
     Qmax=0
     npairsskip=0
     npairsFOT=0
+    npairslowered=0
+    nlow = 0
+    nhigh = 0 
     if(DECinfo%nFRAGSred>0) then
        call mem_alloc(npairsRED,DECinfo%nFRAGSred)
        npairsRED=0
@@ -8940,10 +9045,21 @@ end if NotDECCO
           ! Count pairs
           Dopair: if(MyMolecule%ccmodel(P,Q)==MODEL_NONE) then
              ! Skip pairs
-             npairsskip = npairsskip+1
-
+             if(.not. DECinfo%MultiLayer) then
+               npairsskip = npairsskip+1
+             else if(DECinfo%MultiLayer .and. (DECinfo%ccmodel_low /= MODEL_NONE)) then
+               npairsskip = npairsskip+1
+             else if(DECinfo%MultiLayer .and. (DECinfo%ccmodel_low == MODEL_NONE)) then
+                if(DECinfo%cctable(P,Q)/=MODEL_NONE) npairslowered=npairslowered+1
+             end if
           else ! Do pair at some level
-
+             ! For MLDS, determine how many pairs are evlaulated at high and low levels
+             if(DECinfo%MultiLayer) then
+                if(MyMolecule%ccmodel(P,Q)==DECinfo%ccmodel_low .and. &
+                   &DECinfo%cctable(P,Q)==DECinfo%ccmodel_high) npairslowered=npairslowered+1
+                if(MyMolecule%ccmodel(P,Q)==DECinfo%ccmodel_low) nlow=nlow+1
+                if(MyMolecule%ccmodel(P,Q)==DECinfo%ccmodel_high) nhigh=nhigh+1
+             end if
              if(MyMolecule%PairFOTlevel(P,Q)==0) then
                 ! Do pair using union of fragments at main FOT level
                 npairsFOT = npairsFOT +1
@@ -8975,8 +9091,13 @@ end if NotDECCO
     ! (only relevant for debug molecules)
     if(npairscalc==0) then
        ! Simply calculate the pair with the largest (absolute) estimated energy
-       MyMolecule%ccmodel(Pmax,Qmax) = DECinfo%ccmodel
-       MyMolecule%ccmodel(Qmax,Pmax) = DECinfo%ccmodel
+       if (DECinfo%MultiLayer) then
+          MyMolecule%ccmodel(Pmax,Qmax) = DECinfo%cctable(Pmax,Qmax)
+          MyMolecule%ccmodel(Qmax,Pmax) = DECinfo%cctable(Qmax,Pmax)
+       else
+          MyMolecule%ccmodel(Pmax,Qmax) = DECinfo%ccmodel
+          MyMolecule%ccmodel(Qmax,Pmax) = DECinfo%ccmodel
+       end if
        npairsFOT = 1
        npairsskip = npairsskip-1
        npairscalc=1
@@ -9001,6 +9122,11 @@ end if NotDECCO
     write(DECinfo%output,'(4X,a,i10)') 'Total number of pairs:                ', npairstot
     write(DECinfo%output,'(4X,a,i10)') 'Number of pairs to calculate:         ', npairscalc
     write(DECinfo%output,'(4X,a,i10)') 'Pairs to be skipped from calculation  ', npairsskip
+    if(DECinfo%MultiLayer)then
+       write(DECinfo%output,'(4X,a,i10)') 'Pairs dropped from high to low level  ', npairslowered
+       write(DECinfo%output,'(4X,a,i10)') 'Pairs evaluated at low level          ', nlow
+       write(DECinfo%output,'(4X,a,i10)') 'Pairs evaluated at high level         ', nhigh
+    end if
     write(DECinfo%output,*)
     write(DECinfo%output,'(4X,a,i10)') 'Pairs to be treated using input FOT   ', npairsFOT
     do n=1,DECinfo%nFRAGSred
@@ -9011,7 +9137,6 @@ end if NotDECCO
     write(DECinfo%output,'(4X,a,g20.10)') 'Estimated contribution from skipped pairs: ', Eskip_est
     write(DECinfo%output,*)
 
-    ! Also print estimated pair fragment energies. Maybe this should be removed at some point
     if(DECinfo%PairEstimateIgnore) then
       call print_spec_pair_fragment_energies(natoms,natoms,lastpair,FragEnergies,dofrag,&
            & MyMolecule%DistanceTable, 'Last pairs included for each atomic center','PF_LASTPAIR')
@@ -9030,12 +9155,30 @@ end if NotDECCO
           if(.not. dofrag(P)) cycle
           do Q=1,natoms
              if(.not. dofrag(Q)) cycle
-             MyMolecule%ccmodel(P,Q)=DECinfo%ccmodel
+             if(DECinfo%MultiLayer) then
+               MyMolecule%ccmodel(P,Q)=DECinfo%cctable(P,Q)
+             else
+               MyMolecule%ccmodel(P,Q)=DECinfo%ccmodel
+             end if
           end do
        end do
     end if
 
     if(DECinfo%nFRAGSred>0) call mem_dealloc(npairsRED)
+
+!  if(DECinfo%MultiLayer) then
+!      write(DECinfo%output, '(a)') "Atom 1   Atom 2    Model Requested    Model Used"
+!      do P = 1, natoms-1
+!        do Q = P, natoms
+!          if(MyMolecule%ccmodel(P,Q) == MODEL_NONE) then
+!             myccmodel = "NONE"
+!          else
+!             myccmodel = DECinfo%cc_models(MyMolecule%ccmodel(P,Q))
+!          end if
+!          write(DECinfo%output, '(3x,I2,7x,I2,6x,a5,15x,a5)') P,Q, DECinfo%cc_models(DECinfo%cctable(P,Q)), myccmodel
+!        end do
+!      end do
+!    end if
 
   End subroutine define_pair_calculations
 
@@ -9063,8 +9206,13 @@ end if NotDECCO
 
           ! Check whether model defined by (P,Q) is different from that defined by (Q,P)
           ModelInconsistency: if(MyMolecule%ccmodel(P,Q) /= MyMolecule%ccmodel(Q,P)) then
-             MyMolecule%ccmodel(P,Q)=DECinfo%ccmodel
-             MyMolecule%ccmodel(Q,P)=DECinfo%ccmodel
+             if(DECinfo%MultiLayer) then
+               MyMolecule%ccmodel(P,Q)=DECinfo%cctable(P,Q)
+               MyMolecule%ccmodel(Q,P)=DECinfo%cctable(Q,P)
+             else
+               MyMolecule%ccmodel(P,Q)=DECinfo%ccmodel
+               MyMolecule%ccmodel(Q,P)=DECinfo%ccmodel
+             end if
           end if ModelInconsistency
 
 

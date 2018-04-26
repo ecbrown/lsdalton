@@ -1722,7 +1722,7 @@ call LS_MPI_BUFFER(MOLECULE%nAtoms,Master)
 call LS_MPI_BUFFER(MOLECULE%nAtomsNPC,Master)
 call LS_MPI_BUFFER(MOLECULE%nelectrons,Master)
 call LS_MPI_BUFFER(MOLECULE%charge,Master)
-
+call LS_MPI_BUFFER(MOLECULE%multilayer,Master)
 IF(SLAVE)THEN
    MOLECULE%nbastREG = 0
    MOLECULE%nbastAUX = 0
@@ -1793,6 +1793,8 @@ call LS_MPI_BUFFER(MOLECULE%ATOM(I)%molecularIndex,Master)
 call LS_MPI_BUFFER(MOLECULE%ATOM(I)%SubsystemIndex,Master)
 call LS_MPI_BUFFER(MOLECULE%ATOM(I)%Charge,Master)
 call LS_MPI_BUFFER(MOLECULE%ATOM(I)%PartialCharge,Master)
+call LS_MPI_BUFFER(MOLECULE%ATOM(I)%ccModel,Master)
+call LS_MPI_BUFFER(MOLECULE%ATOM(I)%level,Master)
 !call LS_MPI_BUFFER(MOLECULE%ATOM(I)%nbasis,Master)
 do K = 1,nBasisBasParam!MOLECULE%ATOM(I)%nbasis
    call LS_MPI_BUFFER(MOLECULE%ATOM(I)%basislabel(K),len(MOLECULE%ATOM(I)%basislabel(K)),Master)

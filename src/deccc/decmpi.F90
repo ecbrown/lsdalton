@@ -2681,6 +2681,7 @@ contains
     call ls_mpi_buffer(DECitem%DECCO,Master)
     call ls_mpi_buffer(DECitem%DECNP,Master)
     call ls_mpi_buffer(DECitem%UNREST,Master)
+    call ls_mpi_buffer(DECitem%MultiLayer,Master)
     call ls_mpi_buffer(DECitem%frozencore,Master)
     call ls_mpi_buffer(DECitem%full_molecular_cc,Master)
     call ls_mpi_buffer(DECitem%use_canonical,Master)
@@ -2690,7 +2691,29 @@ contains
     call ls_mpi_buffer(DECitem%use_system_memory_info,Master)
     call dec_set_model_names(DECitem)
     call ls_mpi_buffer(DECitem%ccModel,Master)
+    call ls_mpi_buffer(DECitem%ccmodel_low,Master)
+    call ls_mpi_buffer(DECitem%ccmodel_high,Master)
+    call ls_mpi_buffer(DECitem%natoms,Master)
+    call ls_mpi_buffer(DECitem%No_Lowering,Master)
+    call ls_mpi_buffer(DECitem%mlds_test,Master)
+    if(DECitem%MultiLayer) then
+       if(.not. AddToBuffer) then
+           call mem_alloc(DECitem%cctable,DECitem%natoms,DECitem%natoms)
+       end if
+       call ls_mpi_buffer(DECitem%cctable,DECitem%natoms,DECitem%natoms,Master)
+       call ls_mpi_buffer(DECinfo%HF_mldec_no_skip,Master)
+       call ls_mpi_buffer(DECitem%mpisplit_high,Master)
+       call ls_mpi_buffer(DECitem%mpisplit_low,Master)
+       if(DECinfo%ccmodel_low == MODEL_NONE .and. (.not. DECinfo%HF_mldec_no_skip)) then
+          if(.not. AddToBuffer) then
+             call mem_alloc(DECitem%opt_skip,DECitem%natoms)
+           end if
+           call ls_mpi_buffer(DECitem%opt_skip,DECitem%natoms,Master)
+       end if
+    end if 
     call ls_mpi_buffer(DECitem%use_singles,Master)
+    call ls_mpi_buffer(DECitem%use_singles_low,Master)
+    call ls_mpi_buffer(DECitem%use_singles_high,Master)
     call ls_mpi_buffer(DECitem%gcbasis,Master)
     call ls_mpi_buffer(DECitem%HFrestart,Master)
     call ls_mpi_buffer(DECitem%NOHFenergy,Master)
@@ -2715,6 +2738,8 @@ contains
     call ls_mpi_buffer(DECitem%convert32to64,Master)
     call ls_mpi_buffer(DECitem%CCSDnosaferun,Master)
     call ls_mpi_buffer(DECitem%solver_par,Master)
+    call ls_mpi_buffer(DECitem%solver_par_low,Master)
+    call ls_mpi_buffer(DECitem%solver_par_high,Master)
     call ls_mpi_buffer(DECitem%force_scheme,Master)
     call ls_mpi_buffer(DECitem%ccintforce,Master)
     call ls_mpi_buffer(DECitem%ccintscheme,Master)
@@ -2815,6 +2840,7 @@ contains
     call ls_mpi_buffer(DECitem%mpisplit,Master)
     call ls_mpi_buffer(DECitem%rimpisplit,Master)
     call ls_mpi_buffer(DECitem%MPIgroupsize,Master)
+    call ls_mpi_buffer(DECitem%MPIgroupsize_fragopt,Master)
     call ls_mpi_buffer(DECitem%manual_batchsizes,Master)
     call ls_mpi_buffer(DECitem%ccsdAbatch,Master)
     call ls_mpi_buffer(DECitem%ccsdGbatch,Master)

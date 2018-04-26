@@ -304,8 +304,12 @@ contains
     !> Which model to use for different pair calculations?
     !> At this initialization step - use the input CC model for all pairs
     call mem_alloc(molecule%ccmodel,molecule%nfrags,molecule%nfrags,'ccmodel')
-    molecule%ccmodel = DECinfo%ccmodel
-    
+    if(DECinfo%MultiLayer) then
+      molecule%ccmodel = DECinfo%cctable
+    else
+      molecule%ccmodel = DECinfo%ccmodel
+    endif
+
      !> FOT level to use for each pair calculation
      !>  0: Use input FOT
      !>  n>0: Use AOS information from fragment%REDfrags(n)

@@ -300,6 +300,9 @@ module dec_typedef_module
      integer :: ccModel ! 1 - MP2, 2 - CC2, 3 - CCSD, 4 - CCSD(T), 5 - RPA
      !> Use singles
      logical :: use_singles
+     !> Multilayer DEC scheme: need separate use_singles value for each level
+     logical :: use_singles_low
+     logical :: use_singles_high
      !> is the density and other matrices in the grand-canonical basis?
      logical :: gcbasis
      !> DEC-CC orbital-based (DECCO)
@@ -309,7 +312,24 @@ module dec_typedef_module
      !> Unrestricted DEC
      logical :: UNREST
 
-
+     !> Mulitlayer DEC settings
+     !> ***********************
+     !> Multilayer DEC?
+     logical :: MultiLayer
+     !> Prevent lowering of fragment from high level to low level?
+     logical :: No_Lowering
+     !> ML-DEC test calculation?
+     logical :: mlds_test
+     !> Requested Levels in Multilayer DEC Scheme
+     integer :: ccmodel_high, ccmodel_low
+     !> Number of atoms in molecule (needed to correctly pass cctable)
+     integer :: natoms
+     !> Table of ccmodels to use for Multilayer DEC Scheme
+     integer, pointer :: cctable(:,:)
+     !> List of skipped atomic optimizations for HF/CCx ML-DEC calcualtions
+     logical, pointer :: opt_skip(:)
+     !> Force optimization of all atomic fragments in HF/CCx ML-DEC calculations
+     logical :: HF_mldec_no_skip
 
      !> Restart options
      !> ***************
@@ -389,6 +409,9 @@ module dec_typedef_module
      logical :: CCSDnosaferun
      !> Use parallel CCSD solver
      logical :: solver_par
+     !> Use parallel CCSD solver for multilayer DEC scheme
+     logical :: solver_par_low
+     logical :: solver_par_high
      !> forcing one or the other scheme in get_coubles residual integral_driven
      logical :: force_scheme
      logical :: dyn_load
@@ -597,8 +620,14 @@ module dec_typedef_module
      !> ************
      !> Factor determining when MPI groups should split
      integer :: mpisplit
+     !> For ML-DEC scheme, want to allow different mpisplit values for high and low levels
+     integer :: mpisplit_high
+     integer :: mpisplit_low
      !> Manually set starting group size for local MPI group
      integer(kind=ls_mpik) :: MPIgroupsize
+     !> Manually set the starting group size for the local MPI group for fragment optimization
+     !> and pair estimate calculations (if not provided, taken to be MPIgroupsize
+     integer(kind=ls_mpik) :: MPIgroupsize_fragopt
      !> set whether to distribute the data in the full molecule structure
      logical :: distribute_fullmolecule,force_distribution
      !> BlockSize to be used to distribute the data in the full molecule struct
@@ -1936,6 +1965,10 @@ CONTAINS
     DECinfo%frozencore         = .false.
     DECinfo%ncalc              = 0
     DECinfo%only_generate_DECorbs = .false.
+    DECinfo%MultiLayer         = .false.
+    DECinfo%No_Lowering        = .false.
+    DECinfo%mlds_test          = .false.
+    DECinfo%HF_mldec_no_skip   = .false.
     call dec_set_model_names(DECinfo)
 
 
@@ -1959,6 +1992,8 @@ CONTAINS
     DECinfo%hack                    = .false.
     DECinfo%hack2                   = .false.
     DECinfo%mpisplit                = 10
+    DECinfo%mpisplit_high           = 10
+    DECinfo%mpisplit_low            = 10
     DECinfo%RIMPIsplit              = 8000
 #ifdef VAR_MPI
     DECinfo%dyn_load                = LSMPIASYNCP
@@ -2084,6 +2119,11 @@ CONTAINS
     DECinfo%ccMaxIter                = 100
     DECinfo%ccMaxDIIS                = 3
     DECinfo%ccModel                  = MODEL_MP2 ! see parameter-list in dec_typedef.f90
+    DECinfo%cctable                  => null()
+    DECinfo%cctable                  => null()
+    DECinfo%natoms                   = 0
+    DECinfo%ccmodel_low              = MODEL_NONE
+    DECinfo%ccmodel_high             = MODEL_NONE
     
     ! F12 options
     DECinfo%F12                            = .false.
@@ -2181,6 +2221,7 @@ CONTAINS
 
     !> MPI (undefined by default)
     DECinfo%MPIgroupsize=0
+    DECinfo%MPIgroupsize_fragopt=0
 
     ! Stripped down keywords
     DECinfo%noaofock=.false.

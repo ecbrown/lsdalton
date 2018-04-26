@@ -1012,7 +1012,7 @@ C THE LOWER HALF OF THE MATRIX IS SUPPOSED TO BE IN VECTOR A.
       LOGICAL            UPPER
 *     ..
 *     .. External Functions ..
-      REAL               DLAMCH
+      DOUBLE PRECISION   DLAMCH
       INTEGER            ILAENV
       LOGICAL            LSAME
       EXTERNAL           DLAMCH, ILAENV, LSAME
@@ -1805,7 +1805,7 @@ C THE LOWER HALF OF THE MATRIX IS SUPPOSED TO BE IN VECTOR A.
       LOGICAL            UPPER, stage1
 *     ..
 *     .. External Functions ..
-      REAL               DLAMCH
+      DOUBLE PRECISION   DLAMCH
       INTEGER            ILAENV
       LOGICAL            LSAME
       EXTERNAL           DLAMCH, ILAENV, LSAME
