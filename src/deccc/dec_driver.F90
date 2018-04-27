@@ -240,7 +240,8 @@ contains
     !> (:,:,5): Occupied E[5] contribution;  (:,:,6): Virtual E[5] contribution
     logical :: calcAF,ForcePrintTime,found
     integer(kind=ls_mpik) :: master,IERR,comm,sender
-    real(realk) :: Edft,dE_est2,Eskip_est,Ecos,Ecss,EF12correction
+    real(realk) :: Ecorr1, Ecorr2, dE_est1_1, dE_est1_2
+    real(realk) :: Edft,dE_est2,Eskip_est,Ecos,Ecss,EF12correction, EF12correction1, EF12correction2
 #ifdef VAR_MPI
     INTEGER(kind=ls_mpik) :: MPISTATUS(MPI_STATUS_SIZE), DUMMYSTAT(MPI_STATUS_SIZE)
 #endif
@@ -276,6 +277,11 @@ contains
     ! Which fragments should we consider
     call which_fragments_to_consider(MyMolecule%ncore,nocc,nvirt,nfrags_pot,&
          & OccOrbitals,virtOrbitals,dofrag,MyMolecule%PhantomAtom)
+    if(DECinfo%MultiLayer .and. DECinfo%ccmodel_low == MODEL_NONE) then
+          if(.not. DECinfo%HF_mldec_no_skip) then
+             call which_atomic_fragopt_to_skip(nfrags_pot,MyMolecule%DistanceTable,dofrag)
+          end if
+    end if 
     ! Number of fragments to actually calculate 
     nfrags_actual=count(dofrag)
 
@@ -363,7 +369,9 @@ contains
     call fragopt_and_estimated_frags(nOcc,nvirt,OccOrbitals,virtOrbitals, &
          & MyMolecule,mylsitem,dofrag,esti,AtomicFragments,FragEnergies, &
          & AFset,Eskip_est)
-
+   
+    ! After fragopt_and_estimated_frags subroutine call, MyMolecule%ccmodel is now correct even for 
+    ! Multilayer DEC scheme. 
     ! Send CC models and pair FOTs to use for all pairs based on estimates
     if(esti) then
 #ifdef VAR_MPI
@@ -395,7 +403,12 @@ contains
              ! However, if the target model is CCSD, then we of course need to use the original
              ! model for the subsequent atomic fragment calculations.
              if(DECinfo%RepeatAF) then
-                AtomicFragments(i)%ccmodel = DECinfo%ccmodel
+                ! Account for multilayer DEC scheme. 
+                if(DECinfo%MultiLayer) then
+                   AtomicFragments(i)%ccmodel = DECinfo%cctable(i,i)
+                else
+                   AtomicFragments(i)%ccmodel = DECinfo%ccmodel
+                end if
              end if
 
           end if
@@ -428,6 +441,9 @@ contains
     calcAF = DECinfo%RepeatAF
     ! Always calculate atomic fragment energies if AFset is true
     if(AFset) calcAF=.true.
+    ! Always calculate atomic fragment energies at non MP2 level if using
+    ! Multilayer DEC scheme
+    if(DECinfo%MultiLayer) calcAF= .true.
     !This is a hack to specify that only pair fragment jobs should be done
     if(DECinfo%only_pair_frag_jobs) calcAF = .false.
     !This is a hack
@@ -449,7 +465,34 @@ contains
 
     ! Zero fragment energies if they are recalculated
     if(calcAF) then
-       FragEnergies = 0.0E0_realk
+       if(.not. DECinfo%MultiLayer)then
+          FragEnergies = 0.0E0_realk
+       else
+          !For multilayer DEC scheme calculations, also need to zero
+          !AtomicFragments(i)%energies not calculated at their target level
+          ! Exception: if low level is MODEL_NONE (HF), keep energy at
+          ! fragopt_red_model because you have already spent time on this,
+          ! why throw it away?
+          do i = 1, nfrags_pot
+            if(DECinfo%cctable(i,i) /= DECinfo%fragopt_red_model) then
+             if(DECinfo%cctable(i,i) /= MODEL_NONE) then
+!              print *, "resetting FragEnergies for atomic fragment: ", i
+               do j = 1, ndecenergies
+                  FragEnergies(i,i,j) = 0.0E0_realk
+                  AtomicFragments(i)%energies(j) = 0.0E0_realk
+               end do
+             !Zero atomic energies if the fragment wasn't optimized (should be zero anyways)
+             else if(.not. DECinfo%HF_mldec_no_skip) then
+               if(DECinfo%opt_skip(i)) then
+                  do j = 1, ndecenergies
+                     FragEnergies(i,i,j) = 0.0E0_realk
+                     AtomicFragments(i)%energies(j) = 0.0E0_realk
+                  end do
+               end if
+             end if
+            end if
+          end do
+       end if
     end if
 
     ! Initialize matrices used for MP2 gradient or density if requested
@@ -519,7 +562,7 @@ contains
        ! ************************************************************************
        ! Calculate pair fragments (and also atomic fragments if DECinfo%RepeatAF)
        ! ************************************************************************
-
+       !For Debugging purposes only, comment out later
        ! Restart?
        if(DECinfo%DECrestart) then
           if(DECinfo%first_order) then ! density or gradient
@@ -551,11 +594,11 @@ contains
        call fragment_jobs(nocc,nvirt,nfrags_pot,MyMolecule,mylsitem,&
             & OccOrbitals,virtOrbitals,jobs,AtomicFragments,&
             & FragEnergies,esti,mastertime,fullgrad=fullgrad,t1old=t1old,t1new=t1new)
-
        ! Compare amplitudes from single fragment calculations
        ! to amplitudes from  fragment (single+pair) calculations
        redo=.false.  ! never redo unless singles correction is requested
        if(DECinfo%SinglesPolari) then
+          print *, "using singles polarization"
           call redo_fragment_calculations(t1old,t1new,redo)
 
           ! If we need to redo, then the current t1new takes the role of
@@ -567,17 +610,16 @@ contains
              call array2_free(t1new)
           end if
        end if
-
     end do MainFragLoop
-
 
     ! Plot pair interaction energies using occ. partitioning scheme
     ! *************************************************************
-    if (.not. DECinfo%no_pairs) then 
+    if(.not. DECinfo%MultiLayer) then
+     if (.not. DECinfo%no_pairs) then 
        IF(DECinfo%onlyVirtPart)THEN
-          call get_virtfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
+          call get_virtfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc,.false.)
        ELSE
-          call get_occfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc)
+          call get_occfragenergies(nfrags_pot,DECinfo%ccmodel,FragEnergies,FragEnergiesOcc,.false.)
        ENDIF
        IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
           call PrintPairInfo(nfrags_pot,jobs,FragEnergiesOcc,MyMolecule%DistanceTable,.FALSE.)
@@ -586,6 +628,22 @@ contains
           call plot_pair_energies(nfrags_pot,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
                & MyMolecule,dofrag)
        ENDIF
+     end if
+    else
+     if (.not. DECinfo%no_pairs) then
+       IF(DECinfo%onlyVirtPart)THEN
+          call get_virtfragenergies(nfrags_pot,DECinfo%ccmodel_high,FragEnergies,FragEnergiesOcc,.true.,DECinfo%ccmodel_low)
+       ELSE
+          call get_occfragenergies(nfrags_pot,DECinfo%ccmodel_high,FragEnergies,FragEnergiesOcc,.true.,DECinfo%ccmodel_low)
+       ENDIF
+       IF(DECinfo%NONOVERLAPPINGPAIRS.OR.DECinfo%PrintDegreeOfOverlap)THEN
+          call PrintPairInfo(nfrags_pot,jobs,FragEnergiesOcc,MyMolecule%DistanceTable,.FALSE.)
+       ENDIF
+       IF(DECinfo%SELECTNPAIRFRAGMENTS.EQ.0)THEN
+          call plot_pair_energies(nfrags_pot,DECinfo%pair_distance_threshold,FragEnergiesOcc,&
+               & MyMolecule,dofrag)
+       ENDIF
+     end if
     end if
 
     call LSTIMER('START',tcpu2,twall2,DECinfo%output)
@@ -615,14 +673,46 @@ contains
     end do
 
     ! Print all fragment energies
-    call print_all_fragment_energies(nfrags_pot,FragEnergies,dofrag,mymolecule%DistanceTable,energies)
-
+    if(.not. DECinfo%MultiLayer)then
+        call print_all_fragment_energies(nfrags_pot,FragEnergies,dofrag,mymolecule%DistanceTable,&
+             &energies,DECinfo%MultiLayer)
+    elseif(DECinfo%MultiLayer .and. (DECinfo%ccmodel_high==DECinfo%ccmodel_low)) then
+        call print_all_fragment_energies(nfrags_pot,FragEnergies,dofrag,mymolecule%DistanceTable,&
+             &energies,.false.,DECinfo%ccmodel_low)
+        call print_all_fragment_energies_and_model(nfrags_pot,FragEnergies,dofrag,mymolecule%DistanceTable,&
+             &energies,mymolecule%ccmodel)
+    else
+        call print_all_fragment_energies(nfrags_pot,FragEnergies,dofrag,mymolecule%DistanceTable,&
+             &energies,DECinfo%MultiLayer)
+        call print_all_fragment_energies_and_model(nfrags_pot,FragEnergies,dofrag,mymolecule%DistanceTable,&
+             &energies,mymolecule%ccmodel)
+    end if
     call mem_dealloc(FragEnergies)
     !Obtain The Correlation Energy from the list energies
-    call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Ecorr,EF12correction)
-    if(DECinfo%ccmodel == MODEL_RPA) then
-       call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Esos,EF12correction,.true.)
-    endif
+    !Edited to account for Multilayer DEC scheme
+    if(.not. DECinfo%MultiLayer) then
+       call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Ecorr,EF12correction)
+       if(DECinfo%ccmodel == MODEL_RPA) then
+          call ObtainModelEnergyFromEnergies(DECinfo%ccmodel,energies,Esos,EF12correction,.true.)
+       endif
+    else
+       !Test case where ccmodel_low=ccmodel_high (only for debugging purposes)
+       if(DECinfo%ccmodel_low == DECinfo%ccmodel_high) then
+         call ObtainModelEnergyFromEnergies(DECinfo%ccmodel_low,energies,Ecorr,EF12correction)
+       !currently we have not enforced an ordering in the high and low level
+       !models
+       else if((.not. (DECinfo%ccmodel_low==MODEL_CCSD .and. DECinfo%ccmodel_high==MODEL_CCSDpT)) &
+         & .and. (.not. (DECinfo%ccmodel_low==MODEL_CCSDpT .and. DECinfo%ccmodel_high==MODEL_CCSD)))then
+         call ObtainModelEnergyFromEnergies(DECinfo%ccmodel_low,energies,Ecorr1,EF12correction1)
+         call ObtainModelEnergyFromEnergies(DECinfo%ccmodel_high,energies,Ecorr2,EF12correction2)
+         Ecorr = Ecorr1+Ecorr2
+         print *, "Ecorr1, Ecorr2, Ecorr = ", Ecorr1, Ecorr2, Ecorr
+         EF12correction = EF12correction1+EF12correction2
+       else !dont double count CCSD energy
+         call ObtainModelEnergyFromEnergies(MODEL_CCSDpT,energies,Ecorr,EF12correction)
+       end if
+    end if
+
     if(DECinfo%ScaledOppositeSpin.OR.DECinfo%SpinComponentsScaled) then       
        Ecos = energies(FRAGMODEL_COS)
     else
@@ -662,6 +752,14 @@ contains
        write(DECinfo%output,*) 'WARNING: SKIPPING FULL MOLECULAR PART &
             & OF DENSITY/GRADIENT CALCULATION!'
     else
+       !> For Multilayer DEC Scheme, perform calculation at lowest level of theory with warning. 
+       if(DECinfo%MultiLayer) then
+          write(DECinfo%output,*) 'WARNING: Multilayer DEC Scheme selected and full molecular &
+            & part of density/gradient calculation not skipped. Proceeding with full molecular &
+            & calculation at the lowest level of theory specified for Multilayer DEC scheme.'
+          !This should already be set, but just in case:
+          DECinfo%ccmodel = DECinfo%ccmodel_low
+       end if
        if(DECinfo%first_order) then
          if(DECinfo%ccmodel == MODEL_CCSD)then
            fullgrad%EHF = EHF
@@ -684,12 +782,26 @@ contains
     call free_joblist(jobs)
 
     ! Estimate energy error
-    call get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2)
-    if(DECinfo%ccmodel == MODEL_RPA) then
-       call get_estimated_energy_error(nfrags_actual,energies,Eerrs,dE_est2,.true.)
-    endif
+    ! Edited to account for Multilayer DEC scheme
+    if(.not. DECinfo%MultiLayer) then
+       call get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2)
+       if(DECinfo%ccmodel == MODEL_RPA) then
+          call get_estimated_energy_error(nfrags_actual,energies,Eerrs,dE_est2,.true.)
+       endif
+    else
+       !CCSD(T) error includes CCSD error. So far we have not enforced order of
+       !the models in any real way
+       if((DECinfo%ccmodel_low ==MODEL_CCSD .and. DECinfo%ccmodel_high==MODEL_CCSDpT) .or. &
+         &(DECinfo%ccmodel_low ==MODEL_CCSDpT .and. DECinfo%ccmodel_high==MODEL_CCSD)) then
+          call get_estimated_energy_error(nfrags_actual,energies,dE_est1,dE_est2,ccmodel=MODEL_CCSDpT)
+       else
+          call get_estimated_energy_error(nfrags_actual,energies,dE_est1_1,dE_est2,ccmodel=DECinfo%ccmodel_high)
+          call get_estimated_energy_error(nfrags_actual,energies,dE_est1_2,dE_est2,ccmodel=DECinfo%ccmodel_low)
+          dE_est1 = dE_est1_1 + dE_est1_2
+       end if
+    end if
     call mem_dealloc(energies)
-
+    
     if(DECinfo%NaturalLinearScalingF12Terms) then       
        WRITE(DECinfo%output,'(4X,A)')'NaturalLinearScalingTerms:'
        WRITE(DECinfo%output,'(4X,A,g22.12)')'add NaturalLinearScalingTerms: EF12correction      =',EF12correction
@@ -703,11 +815,19 @@ contains
 
     ! Print short summary
     call print_total_energy_summary(EHF,Edft,Ecorr,MyMolecule%EF12singles,&
-         & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction)
+      & dE_est1,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction)
+    !Multilayer DEC scheme not compatibale with RPA yet. Choice of this model will cause program
+    !To terminate before this point
     if(DECinfo%ccmodel==MODEL_RPA)then
        call print_total_energy_summary(EHF,Edft,Esos,MyMolecule%EF12singles,&
             &  Eerrs,dE_est2,Eskip_est,E_AFOC,Ecos,Ecss,EF12correction,doSOS=.true.)
     endif
+    if(DECinfo%MultiLayer) then
+       call mem_dealloc(DECinfo%cctable)
+       if(DECinfo%ccmodel_low == MODEL_NONE .and. (.not. DECinfo%HF_mldec_no_skip)) then
+          call mem_dealloc(DECinfo%opt_skip)
+       end if
+    end if
     call LSTIMER('DEC FINAL',tcpu,twall,DECinfo%output,ForcePrintTime)
 
   end subroutine main_fragment_driver
@@ -789,7 +909,8 @@ contains
     SOS = .false.
     EF12correction = 0.0E0_realk
     if(present(doSOS)) SOS = doSOS
-    select case(DECinfo%ccmodel)
+!    select case(DECinfo%ccmodel)
+    select case(ccmodel)
     case(MODEL_MP2)
        ! MP2, use occ energy
        IF(DECinfo%onlyVirtPart)THEN
@@ -907,8 +1028,12 @@ contains
           call lsquit('F12 correction to DEC-CCSD(T) not implemented',-1)  
        endif
     case default
-       write(DECinfo%output,*) 'main_fragment_driver: Needs implementation for model ', DECinfo%ccmodel
-       call lsquit('main_fragment_driver: Needs implementation for model!',-1)
+       if(DECinfo%MultiLayer .and. ccmodel==MODEL_NONE) then
+          Ecorr=0.0E0_realk!No correlation energy to obtain
+       else
+          write(DECinfo%output,*) 'main_fragment_driver: Needs implementation for model ', ccmodel  
+          call lsquit('main_fragment_driver: Needs implementation for model!',-1)
+       end if
     end select
   end subroutine ObtainModelEnergyFromEnergies
 
@@ -1006,6 +1131,7 @@ subroutine print_dec_info()
   ENDIF
   write(LU,*)
 
+  IF(.not. DECinfo%MultiLayer) THEN
   IF(DECinfo%ccModel.EQ.MODEL_RIMP2)THEN
      write(LU,'(/,4X,a)') '--------------------------'
      write(LU,'(4X,a)')   '  RI-MP2 input            '
@@ -1043,12 +1169,60 @@ subroutine print_dec_info()
              & DECinfo%AuxReductionThresh
      ENDIF
   ENDIF
+  ELSE
+  IF(DECinfo%ccmodel_high.EQ.MODEL_RIMP2 .or. (DECinfo%ccmodel_low .eq. MODEL_RIMP2)) THEN
+     write(LU,'(/,4X,a)') '--------------------------'
+     write(LU,'(4X,a)')   '  RI-MP2 input            '
+     write(LU,'(4X,a,/)') '--------------------------'
+     write(LU,'(4X,a,A5)') 'Full Molecular Auxiliary Atomic Extent              =           ',&
+          & LogicString(Log2It(DECinfo%FullAuxAtomicExtent))
+     write(LU,'(4X,a,A5)') 'Use Natural Auxiliary Functions (NAF)               =           ',&
+          & LogicString(Log2It(DECinfo%NAF))
+     write(LU,'(4X,a,A5)') 'Use Laplace Transform                               =           ',&
+          & LogicString(Log2It(DECinfo%RIMP2_Laplace))
+     IF(DECinfo%RIMP2_Laplace)THEN
+        write(LU,'(4X,a,i5)') 'Number of Laplace quadrature points                 =           ',&
+             & DECinfo%RIMP2_nLaplace
+        write(LU,'(4X,a,A5)') 'Use Minimax algorithm (JCP 129, 044112(2008))       =           ',&
+             & LogicString(Log2It(DECinfo%MinimaxLaplace))
+     ENDIF
+     write(LU,'(4X,a,A5)') 'Calculate Scaled opposite spin (SOS) RIMP2          =           ',&
+          & LogicString(Log2It(DECinfo%ScaledOppositeSpin))
+     IF(DECinfo%ScaledOppositeSpin)THEN
+        write(lu,'(4X,A,F15.2)') 'SOS scaling factor for the opposite-spin component  = ',&
+             & DECinfo%SOS_COS
+     ENDIF
+     write(LU,'(4X,a,A5)') 'Calculate Spin components scaled (SCS) RIMP2        =           ',&
+          & LogicString(Log2It(DECinfo%SpinComponentsScaled))
+     IF(DECinfo%SpinComponentsScaled)THEN
+        write(lu,'(4X,A,F15.2)') 'SCS scaling factor for the opposite-spin component  = ',&
+             & DECinfo%SCS_COS
+        write(lu,'(4X,A,F15.2)') 'SCS scaling factor for the same-spin component      = ',&
+             & DECinfo%SCS_CSS
+     ENDIF
+     write(LU,'(4X,a,A5)') 'Use Auxiliary Functions Reduction Procedure         =           ',&
+          & LogicString(Log2It(DECinfo%AuxReduction))
+     IF(DECinfo%AuxReduction)THEN
+        write(lu,'(4X,A,F15.2)') '      with threshold relative to FOT                = ',&
+             & DECinfo%AuxReductionThresh
+     ENDIF
+  ENDIF
+  ENDIF
 
   ! print cc parameters
   write(LU,'(/,4X,a)') '--------------------------'
   write(LU,'(4X,a)')   '  Coupled-cluster input   '
   write(LU,'(4X,a,/)') '--------------------------'
+if(.not. DECinfo%MultiLayer) then
   write(LU,'(4X,a,A)')      'Wave function                =           ',DECinfo%cc_models(DECinfo%ccModel)
+else
+  if(DECinfo%ccmodel_low == MODEL_NONE) then
+     write(LU,'(4X,a,A)')      'Wave function (low level)    =           ', "NONE (HF only)"
+  else
+     write(LU,'(4X,a,A)')      'Wave function (low level)    =           ',DECinfo%cc_models(DECinfo%ccmodel_low)
+  end if
+     write(LU,'(4X,a,A)')      'Wave function (high level)   =           ',DECinfo%cc_models(DECinfo%ccmodel_high)
+endif
   write(LU,'(4X,a,i5)')     'Maximum number of iterations =           ',DECinfo%ccMaxIter
   write(LU,'(4X,a,g15.3)')  'Convergence threshold        = ',DECinfo%ccConvergenceThreshold
   write(LU,'(4X,a,A5)')     'Use CROP                     =           ',LogicString(Log2It(DECinfo%use_crop))
@@ -1056,7 +1230,12 @@ subroutine print_dec_info()
   write(LU,'(4X,a,A5)')     'Use Preconditioner           =           ',LogicString(Log2It(DECinfo%use_preconditioner))
   write(LU,'(4X,a,A5)')     'Precond. B                   =           ',LogicString(Log2It(DECinfo%use_preconditioner_in_b))
   write(LU,'(4X,a,A5)')     'Debug mode                   =           ',LogicString(Log2It(DECinfo%cc_driver_debug))
+if(.not. DECinfo%MultiLayer) then
   write(LU,'(4X,a,A5)')     'CC Solver distributes Memory =           ',LogicString(Log2It(DECinfo%solver_par))
+else
+  write(LU,'(4X,a,A)')      'CC Solver distributes Memory (low level)    =           ',LogicString(Log2It(DECinfo%solver_par_low))
+  write(LU,'(4X,a,A)')      'CC Solver distributes Memory (high level)   =           ',LogicString(Log2It(DECinfo%solver_par_high))
+endif 
   write(LU,'(4X,a,F16.2)')  'Memory Usage Allowed(GB)     =',DECinfo%memory
   write(LU,'(4X,a,F16.2)')  'Backup Time Interval(s)      =',DECinfo%TimeBackup
   write(LU,'(4X,a,A5)')     'Use F12 correction           =           ',LogicString(Log2It(DECinfo%F12))
@@ -1209,13 +1388,28 @@ subroutine print_dec_info()
 
     ! MPI local group size: 64 or number of slaves
     ! --> this should done in a more sophisticated manner...
-    if(DECinfo%MPIgroupsize>0) then
-       ! group size was defined explicitly in input
-       groupsize=DECinfo%MPIgroupsize
-    else
-       groupsize=min(64,nworkers)
-    end if
 
+    ! A few tests have shown that fragment optimization tasks are not scaling well with MPIgroupsize.
+    ! Therefore, want to allow us to change group size for fragment optimization independently.
+    ! If MPIgroupsize_fragopt isn't specified, defaults to values for MPIgroupsize as usual.
+    if(dofragopt) then
+       if(DECinfo%MPIgroupsize_fragopt>0) then
+          ! group size for fragment optimization was defined explicitly in input
+          groupsize=DECinfo%MPIgroupsize_fragopt
+       else if(DECinfo%MPIgroupsize>0) then
+          ! MPI group size was specified, but fragopt group size was not
+          groupsize=DECinfo%MPIgroupsize
+       else
+          groupsize=min(64,nworkers)
+       end if
+    else
+       if(DECinfo%MPIgroupsize>0) then
+          ! group size was defined explicitly in input
+          groupsize=DECinfo%MPIgroupsize
+       else
+          groupsize=min(64,nworkers)
+       end if
+    end if
     write(DECinfo%output,*) '*** MPI GROUPSIZE SET TO ', groupsize
 
 
@@ -1298,7 +1492,6 @@ subroutine print_dec_info()
 
           end if FragoptCheck1
 
-
           ! Save fragment energy (symmetric for pairs)
           do j=1,ndecenergies
              if(atomA==atomB) then
@@ -1308,7 +1501,6 @@ subroutine print_dec_info()
                 FragEnergies(atomB,atomA,j) = fragenergy(j)
              end if
           end do
-
        end if ReceiveJob
 
        ! Send new job task to local master
@@ -1385,9 +1577,17 @@ subroutine print_dec_info()
 
           if(DECinfo%first_order) then  ! density and/or gradient
            !Update the CCSD density
-           if(DECinfo%ccmodel == MODEL_CCSD)then
-             call update_CCSDdensity(AtomicFragments(atomA),grad,fullgrad)
-           endif
+           !account for Multilayer DEC scheme -- first order properties calculated from lower level
+           if(DECinfo%MultiLayer) then
+              !Not yet implemented
+      !       if(DECinfo%ccmodel_low == MODEL_CCSD) then
+      !         call update_CCSDdensity(AtomicFragments(atomA),grad,fullgrad)
+      !       end if
+           else
+             if(DECinfo%ccmodel == MODEL_CCSD)then
+                call update_CCSDdensity(AtomicFragments(atomA),grad,fullgrad)
+             endif
+           end if
           endif
 
           ! Copy fragment information into joblist
@@ -1459,8 +1659,16 @@ subroutine print_dec_info()
 
           if(DECinfo%first_order) then  ! density and/or gradient
            !Update the CCSD density
-           if(DECinfo%ccmodel == MODEL_CCSD)then
-            call update_CCSDdensity(PairFragment,grad,fullgrad)
+           !Account for Multilayer DEC Scheme
+           if(DECInfo%MultiLayer) then
+             !not yet implemented
+    !          if(DECinfo%ccmodel_low == MODEL_CCSD) then
+    !             call update_CCSDdensity(PairFragment,grad,fullgrad)
+    !           endif
+           else 
+               if(DECinfo%ccmodel == MODEL_CCSD)then
+                  call update_CCSDdensity(PairFragment,grad,fullgrad)
+               end if
            endif
           endif
 
@@ -1477,9 +1685,17 @@ subroutine print_dec_info()
 !          call update_full_CCSDgradient(grad,fullgrad)
 !          call free_mp2grad(grad)
 !        endif
-        if(DECinfo%ccmodel == MODEL_MP2 .or. DECinfo%ccmodel == MODEL_RIMP2) then
-          call update_full_mp2gradient(grad,fullgrad)
-          call free_mp2grad(grad)
+        !Account for multilayer DEC scheme, not necessarily same for single and pair
+        if(.not. DECinfo%Multilayer) then
+          if(DECinfo%ccmodel == MODEL_MP2 .or. DECinfo%ccmodel == MODEL_RIMP2) then
+            call update_full_mp2gradient(grad,fullgrad)
+            call free_mp2grad(grad)
+          end if
+        else
+          if(DECinfo%ccmodel_low == MODEL_MP2 .or. DECinfo%ccmodel_low == MODEL_RIMP2) then
+            call update_full_mp2gradient(grad,fullgrad)
+            call free_mp2grad(grad)
+          end if
         end if
        end if
 
@@ -1617,7 +1833,7 @@ subroutine print_dec_info()
     !> Information about DEC virtupied orbitals
     type(decorbital), dimension(nvirt), intent(in) :: virtOrbitals
     !> List of which atoms have orbitals assigned
-    logical,intent(in),dimension(MyMolecule%nfrags) :: dofrag
+    logical,intent(inout),dimension(MyMolecule%nfrags) :: dofrag
     !> Is this a calculation with predefined small orbital spaces used to estimate frag energies?
     !> (This is effectively intent(in), only intent(inout) in practice for MPI purposes).
     logical,intent(inout) :: esti
@@ -1636,9 +1852,10 @@ subroutine print_dec_info()
     logical :: DoBasis,calcAF
     real(realk) :: init_radius,tcpu1,twall1,tcpu2,twall2,Epair_est,EcorrAF
     real(realk) :: mastertime,mastertime0
-    integer :: nfrags,i,j,k
+    integer :: nfrags,i,j,k,P,Q
     type(joblist) :: jobs,fragoptjobs,estijobs
     integer(kind=ls_mpik) :: master
+    character(len=7) :: myccmodel
 
 
     master=0
@@ -1656,7 +1873,7 @@ subroutine print_dec_info()
 
     ! Initialize job list for atomic fragment optimizations
     call create_dec_joblist_fragopt(nfrags,nocc,nvirt,MyMolecule%ncore,MyMolecule%DistanceTable,&
-         & OccOrbitals, virtOrbitals, dofrag, mylsitem,fragoptjobs)
+            & OccOrbitals, virtOrbitals, dofrag, mylsitem,fragoptjobs)
 
     ! If atomic fragments have already been set, we do not carry out fragment optimization
     ! We therefore say that the job has already been done
@@ -1686,16 +1903,25 @@ subroutine print_dec_info()
 
 
     UseEstimatedFragments: if(esti) then
-
        ! fragment opt. AND estimate pair fragments
        ! *****************************************
 
        ! Which model to use for pair estimate calculations?
        ! (MyMolecule%ccmodel is later redefined based on these estimates)
+       ! For Multilayer DEC Scheme, currently set up to use same PairEstimateModel for both layers
+         ! Unless low layer ccmodel is "NONE", in which case no estimation is performed.
        do i=1,nfrags
           do j=i+1,nfrags
-             MyMolecule%ccmodel(i,j) = DECinfo%PairEstimateModel
-             MyMolecule%ccmodel(j,i) = DECinfo%PairEstimateModel
+             if (.not. DECinfo%MultiLayer) then
+                 MyMolecule%ccmodel(i,j) = DECinfo%PairEstimateModel
+                 MyMolecule%ccmodel(j,i) = DECinfo%PairEstimateModel
+             else if(DECinfo%MultiLayer .and. DECinfo%cctable(i,j)/= MODEL_NONE) then
+                 MyMolecule%ccmodel(i,j) = DECinfo%PairEstimateModel
+                 MyMolecule%ccmodel(j,i) = DECinfo%PairEstimateModel
+             else if(DECinfo%MultiLayer .and. DECinfo%cctable(i,j) == MODEL_NONE) then
+                 MyMolecule%ccmodel(i,j) = MODEL_NONE
+                 MyMolecule%ccmodel(j,i) = MODEL_NONE
+             end if
           end do
        end do
 
@@ -1757,11 +1983,13 @@ subroutine print_dec_info()
 
     if(esti) then
        ! Get estimated pair fragment energies for occupied partitioning scheme
+       ! Want to be careful here with ML-DEC scheme. If low level model is MODEL_NONE (HF) then we don't
+       ! want to spend the time calculating a pair estimate for any pairs in the low level layer. 
        call mem_alloc(FragEnergiesPart,nfrags,nfrags)
        IF(DECinfo%onlyVirtPart)THEN
-          call get_virtfragenergies(nfrags,DECinfo%PairEstimateModel,FragEnergies,FragEnergiesPart)
+          call get_virtfragenergies(nfrags,DECinfo%PairEstimateModel,FragEnergies,FragEnergiesPart,.false.)
        ELSE
-          call get_occfragenergies(nfrags,DECinfo%PairEstimateModel,FragEnergies,FragEnergiesPart)
+          call get_occfragenergies(nfrags,DECinfo%PairEstimateModel,FragEnergies,FragEnergiesPart,.false.)
        ENDIF
        ! We do not want to consider atomic fragment energies now so zero them
        ! (they might be zero already but in this way we avoid wrong print out below).
@@ -1770,6 +1998,7 @@ subroutine print_dec_info()
        end do
        ! Define which model to use in each pair calculation (info stored in MyMolecule%ccmodel)
        ! (Also calculate estimated correlation energy and estimated error by skipping pairs).
+       ! This is where we get the correct models for the multilayer DEC scheme
        call define_pair_calculations(nfrags,dofrag,FragEnergiesPart,MyMolecule,Epair_est,Eskip_est)
        IF(DECinfo%fragopt_red_model.EQ.DECinfo%PairEstimateModel)THEN          
           SELECT CASE(DECinfo%fragopt_red_model)

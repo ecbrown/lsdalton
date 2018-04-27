@@ -17,6 +17,7 @@ MODULE DEC_settings_mod
   use matrix_module
   use matrix_operations
   use lsparameters
+  use molecule_typetype
 #ifdef VAR_MPI
   use infpar_module
   use lsmpi_param, only: LSMPIASYNCP
@@ -26,7 +27,8 @@ MODULE DEC_settings_mod
   public ::  check_dec_input,check_cc_input,FullMemoryError,&
        & DEC_settings_print,set_geoopt_FOTs,&
        & find_model_number_from_input, free_decinfo,&
-       & config_dec_input
+       & config_dec_input, config_dec_multilayer,&
+       & set_ml_model, read_ml_input
 
   private
 
@@ -36,7 +38,7 @@ contains
   !> configuration structure accordingly.
   !> \author Kasper Kristensen
   !> \date September 2010
-  SUBROUTINE config_dec_input(input,output,readword,word,fullcalc,doF12,doRI)
+  SUBROUTINE config_dec_input(input,output,readword,word,fullcalc,doF12,doRI,multilayer)
     implicit none
     !> Logical for keeping track of when to read
     LOGICAL,intent(inout)                :: READWORD
@@ -46,7 +48,7 @@ contains
     integer,intent(in) :: output
     !> Word read from input
     character(len=80),intent(inout) :: word
-    character(len=80) :: myword
+    character(len=80) :: myword, myword2
     !> Is this a full calculation (fullcalc=true, input **CC) 
     !> or a DEC calculation (fullcalc=false, input=**DEC)
     logical,intent(in) :: fullcalc
@@ -54,8 +56,11 @@ contains
     logical,intent(inout) :: doF12
     !> is a AUX basis required?
     logical,intent(inout) :: doRI
+    !> Is the "Multilayer" keyword included in the MOLECULE.INP file?
+    logical,intent(in) :: multilayer
     logical,save :: already_called = .false.
     integer :: nworkers
+    logical :: use_laplace
     Frag_Init_SizeNotset = .TRUE.
     ! Sanity check that this routine is only called once for either **DEC OR **CC
     if(already_called) then
@@ -303,7 +308,7 @@ contains
           DECinfo%HFrestart=.true.           
           DECinfo%DECrestart=.true.           
           DECinfo%EnforceRestart=.true.           
-
+       
        case('.NOTABSORBH')
           !> Do not absorb H atoms when assigning orbitals
           DECinfo%AbsorbHatoms=.false.
@@ -372,6 +377,25 @@ contains
           DECinfo%OnlyVirtPart=.true.
 
 
+       ! Read Multilayer DEC scheme keywords
+       ! -----------------------------------        
+       case('*MULTILAYER')
+          !> See if Multilayer keyword is included in MOLECULE.INP
+          if(multilayer) then
+          !> Perform multilayer DEC scheme
+             DECinfo%MultiLayer=.true.
+             call read_ml_input(word,input,readword,doRI,use_laplace)
+             if(DECinfo%ccmodel_low == MODEL_RIMP2 .or. DECinfo%ccmodel_high == MODEL_RIMP2) then
+                 DECinfo%RIMP2_laplace = use_laplace
+             end if
+          !> Otherwise quit
+          else
+             write(DECinfo%output,*) "*MULTILAYER keyword specified in LSDALTON.INP however corresponding &
+                                      &keyword not found in MOLECULE.INP."
+             write(DECinfo%output,*) "Add 'Multilayer' to end of line 4 in MOLECULE.INP and assign 'Level=high' &
+                                      &or 'Level=low' to each atom type."
+             call lsquit("Inconsistent specification of 'Multilayer' in LSDALTON.INP and MOLECULE.INP",-1)
+          end if
        ! Read CC response keywords
        ! -------------------------
        case('*CCRESPONSE')
@@ -438,12 +462,23 @@ contains
        case('.MANUAL_OCCBATCHSIZES') 
           DECinfo%manual_occbatchsizes=.true.
           read(input,*) DECinfo%batchOccI, DECinfo%batchOccJ
-       case('.MPISPLIT'); read(input,*) DECinfo%MPIsplit
+       case('.MPISPLIT')
+           read(input,*) DECinfo%MPIsplit
+           !initialize MPIsplit_high and MPIsplit_low in case this is ML-DEC calculation (ignored otherwise)
+           DECinfo%MPIsplit_high = DECinfo%MPIsplit
+           DECinfo%MPIsplit_low = DECinfo%MPIsplit
        case('.RIMPISPLIT'); read(input,*) DECinfo%RIMPIsplit
        case('.MPIGROUPSIZE') 
           read(input,*) DECinfo%MPIgroupsize
 #ifndef VAR_MPI
           print *, 'WARNING: You have specified MPI groupsize - but this is a serial run!'
+          print *, '--> Hence, this keyword has no effect.'
+          print *
+#endif
+       case('.MPIGROUPSIZE_FRAGOPT')
+          read(input,*) DECinfo%MPIgroupsize_fragopt
+#ifndef VAR_MPI
+          print *, 'WARNING: You have specified MPIgroupsize_fragopt - but this is a serial run!'
           print *, '--> Hence, this keyword has no effect.'
           print *
 #endif
@@ -979,6 +1014,229 @@ contains
 
   END SUBROUTINE config_dec_input
 
+  !> \brief Read *MULTILAYER part of LSDALTON.INP file and set DECinfo_low
+  !>        and DECinfo_high accordinly. (Only model-dependent information should
+  !>        change here
+  !> \author: Ashleigh Barnes
+  !> \date: Sep. 2017
+  subroutine read_ml_input(word,input,readword,doRI,use_laplace)
+ 
+     implicit none
+     !> Word read from input
+     character(len=80),intent(inout) :: word
+     !> Logical unit number for LSDALTON.INP
+     integer, intent(in) :: input
+     !> Logical for keeping track of when to read
+     logical, intent(inout) :: readword,doRI,use_laplace
+     !
+     character(len=80) :: myword, myword2
+     logical :: use_singles, solver_par
+
+     doRI = .false.
+     use_laplace=.false.
+     do ! loop over input keywords
+
+        if(readword) then
+           read(input, '(a80)') word
+           call capitalize_string(word)
+           readword=.true.
+        endif
+
+        if ((word(1:1) .eq. '!') .or. (word(1:1) .eq. '#')) cycle
+
+        if(word(1:1) == '*') then
+           backspace(input)
+           exit
+        end if
+
+        select case(word)
+        case('.HIGH')
+            read(input,*) myword
+            call set_ml_model(myword,DECinfo%ccmodel_high,use_singles,solver_par,doRI)
+            DECinfo%use_singles_high=use_singles
+            DECinfo%solver_par_high=solver_par
+        case('.LOW')
+            read(input,*) myword
+            call set_ml_model(myword,DECinfo%ccmodel_low,use_singles,solver_par,doRI) 
+            DECinfo%use_singles_low=use_singles
+            DECinfo%solver_par_low=solver_par
+        case('.RIMP2_LAPLACE')    
+            use_laplace = .true.
+        case('.TEST')
+            DECinfo%mlds_test = .true.
+        case('.NOLOWERING') 
+            DECinfo%no_lowering=.true.
+        case('.NO_OPT_SKIP')
+            DECinfo%HF_mldec_no_skip = .true.
+        case('.MPISPLIT_HIGH')
+            read(input,*) DECinfo%MPIsplit_high
+        case('.MPISPLIT_LOW')
+            read(input,*) DECinfo%MPIsplit_low
+        case default
+           write(DECinfo%output,*) "Undefined keyword in *MULTILAYER input: ",word
+           write(DECinfo%output,*) ".HIGH (model), .LOW (model), RIMP2_LAPLACE, TEST, and NOLOWERING"
+           write(DECinfo%output,*) "All other keywords must be set in **DEC section before *MULTILAYER subsection"
+           write(DECinfo%output,*) "and will apply to all layers."
+           call lsquit("Undefined keyword in *MULTILAYER input",DECinfo%output)
+        end select
+       
+     end do
+     
+  end subroutine read_ml_input
+
+  !> \brief Select model for given layer of multilayer DEC scheme and set type appropriately
+  !> \author: Ashleigh Barnes
+  !> \date: Sep. 2017
+  subroutine set_ml_model(word,DECitem_model,use_singles,solver_par,doRI)
+
+      implicit none
+      integer,intent(inout)  :: DECitem_model
+      character(len=80),intent(in)     :: word
+      logical, intent(inout) :: use_singles,solver_par,doRI
+
+      use_singles =.false.
+      solver_par = .false.
+      doRI=.false.
+      select case(word)
+       !For now only allowing HF(NONE), MP2, CCSD, and CCSD(T)
+       case('.NONE', '.HF') 
+          DECitem_model = MODEL_NONE
+       case('.MP2')
+          call find_model_number_from_input(word, DECitem_model)
+       case('.RIMP2')
+         call find_model_number_from_input(word, DECitem_model)
+          use_singles = .false.
+          doRI = .TRUE. !we need an Aux basis 
+!       case('.SOSRIMP2')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles = .false.   !Not used
+!          doRI = .TRUE. !we need an Aux basis 
+!          DECinfo%RIMP2_Laplace = .true. !We need laplace transform
+!       case('.LSTHCRIMP2')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles = .false.
+!          doRI = .TRUE. !we need an Aux basis 
+!       case('.CC2')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles=.true.
+!       case('.CCS','.CIS')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles=.true.
+!       case('.RICCS','.RICIS')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles=.true.
+!          doRI = .TRUE. !we need an Aux basis 
+!       case('.CIS(D)','.CPSD2')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles=.true.
+!          doRI = .true.
+!       case('.CPSD3')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles=.true.
+!          doRI = .true.
+!       case('.RICC2')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles=.true.
+!          doRI = .TRUE. !we need an Aux basis 
+!       case('.CCD')
+!          call find_model_number_from_input(word, DECitem_model)
+!          DECinfo%CCDhack=.true.
+!          use_singles=.true.
+!          solver_par=.true.
+       case('.CCSD')
+          call find_model_number_from_input(word, DECitem_model)
+          use_singles=.true.; solver_par=.true.
+       case('.CCSD(T)')
+          call find_model_number_from_input(word, DECitem_model)
+          use_singles=.true.; solver_par=.true.
+!       case('.RPA')
+!          call find_model_number_from_input(word, DECitem_model)
+!          DECitem%use_singles=.false.
+!          DECitem%solver_par=.true.
+!           write(DECitem%output,*) ".RPA model selected within Multilayer DEC Scheme (MDS), &
+!                                   & however RPA model is not yet implemented with MDS. Quitting."
+!           call lsquit("RPA model selected -- not yet been implemented in Multilayer DEC Scheme",DECitem%output)
+!       case('.SOSEX')
+!          call find_model_number_from_input(word, DECitem_model)
+!          use_singles=.false.
+!          solver_par=.true.
+!       case('.MP3')
+!           write(DECitem%output,*) ".MP3 model selected within Multilayer DEC Scheme (MDS), &
+!                                   & however MP3 model is not yet implemented with MDS. Quitting."
+!           call lsquit("MP3 model selected -- not yet been implemented in Multilayer DEC Scheme",DECitem%output)
+!       case('.RIMP3')
+!            write(DECitem%output,*) ".RIMP3 model selected within Multilayer DEC Scheme (MDS), &
+!                                   & however RIMP3 model is not yet implemented with MDS. Quitting."
+!           call lsquit("RIMP3 model selected -- not yet been implemented in Multilayer DEC Scheme",DECitem%output) 
+        case default
+           write(DECinfo%output,*) "Model ",word," not yet implemented in Multilayer DEC Scheme. &
+                                    & Only MP2, RIMP2, CCSD, and CCSD(T) are currently implemented."
+           call lsquit("Model selected that has not yet been implemented in Multilayer DEC Scheme",DECinfo%output)
+      end select
+
+       ! Only necessary if we start adding other RI methods, currently you cannot select these.
+!      if(doRI) then
+!        if(DECitem_model /= MODEL_RIMP2)then 
+!           write(DECinfo%output,*) "RI model other than RIMP2 selected within Multilayer DEC Scheme (ML-DEC), &
+!                       & however only RIMP2 is implemented with ML-DEC at this time. Quitting."
+!        call lsquit("RI model selected which has not yet been implemented in Multilayer DEC Scheme",DECinfo%output)
+!        end if
+!      end if
+
+  end subroutine set_ml_model
+
+  !> \brief Sets up DECinfo%cctable for Multilayer DEC Scheme calculations based on 
+  !>         atom levels read in from MOLECULE.INP file. Also saves cc model for each
+  !>         atom to the molecule data structure for debugging output.
+  !> \author: Ashleigh Barnes
+  !> \date: Sep. 2017
+  subroutine config_dec_multilayer(molecule)
+ 
+      implicit none
+      type(MOLECULEINFO),intent(inout) :: molecule
+      !
+      integer        :: natoms, i, j
+ 
+      natoms = molecule%nAtoms
+      DECinfo%natoms = natoms
+      call mem_alloc(DECinfo%cctable,DECinfo%natoms,DECinfo%natoms)
+
+      !If low level model is HF, set up opt_skip array to keep track of atoms whose optimization we can skip
+      if (DECinfo%ccmodel_low == MODEL_NONE .and. (.not. DECinfo%HF_mldec_no_skip)) then
+          call mem_alloc(DECinfo%opt_skip,DECinfo%natoms)
+          !Initialize DECinfo%opt_skip
+          do i=1,natoms
+             if(molecule%ATOM(i)%level .eq. 'l') then
+                DECinfo%opt_skip(i)=.true. !skip optimization (initially)
+             else
+                DECinfo%opt_skip(i)=.false. !don't skip
+             end if
+          end do
+      end if
+
+      !Determine which pairs to evaluate at each level of theory. Goes by higher level requested for the two atoms
+      do i = 1, natoms
+         molecule%ATOM(i)%ccModel = DECinfo%ccmodel_low
+         if (molecule%ATOM(i)%level .eq. 'h') then
+             molecule%ATOM(i)%ccModel = DECinfo%ccmodel_high
+         end if
+       
+         do j = i, natoms
+            molecule%ATOM(j)%ccModel = DECinfo%ccmodel_low
+            if (molecule%ATOM(j)%level .eq. 'h') molecule%ATOM(j)%ccModel = DECinfo%ccmodel_high
+            !if atoms in pair have different levels of theory, evaluate pair energy with higher level of theory
+            if (molecule%ATOM(i)%ccModel /= molecule%ATOM(j)%ccModel) then
+               DECinfo%cctable(i,j) = DECinfo%ccmodel_high
+               DECinfo%cctable(j,i) = DECinfo%ccmodel_high
+            else
+               DECinfo%cctable(i,j) = molecule%ATOM(i)%ccModel
+               DECinfo%cctable(j,i) = molecule%ATOM(i)%ccmodel
+            end if
+         end do
+      end do
+
+   end subroutine config_dec_multilayer
+
 
   !> \brief: Read *CCRESPONSE part of LSDALTON.INP file and set type accordingly
   !> \author: Pablo Baudin
@@ -1223,6 +1481,7 @@ contains
     implicit none
     integer :: nodtot
     logical :: ChangeDefault
+    character(len=17) :: model_low
     nodtot = 1
 #ifdef VAR_MPI
     nodtot = infpar%nodtot
@@ -1289,9 +1548,15 @@ contains
           call lsquit("SNOOP and DECNP are not compatible yet!",DECinfo%output)
        end if
 
+       ! DECNP and MultiLayer are not compatible yet
+       if (DECinfo%MultiLayer) then
+          call lsquit("Multilayer DEC scheme and DECNP are not compatible yet!",DECinfo%output)
+       end if
     end if
 
-    if ((.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel==MODEL_RIMP2) then
+    if ((.not.DECinfo%full_molecular_cc) .and. (DECinfo%ccmodel==MODEL_RIMP2 .or.&
+        & (DECinfo%MultiLayer .and. (DECinfo%ccmodel_low==MODEL_RIMP2 .or.&
+        &  DECinfo%ccmodel_high==MODEL_RIMP2)))) then
        !MODIFY FOR NEW MODEL (maybe) - remember MP2 is default 
        ChangeDefault = .TRUE.
        !In case of RI-MP2 as the final model, SOS-RIMP2 can be used for fragopt,pair est.  
@@ -1319,7 +1584,11 @@ contains
        DECinfo%RepeatAF=.true.
 
        ! - The model used in fragment reduction is different from the target CC model
-    else if (DECinfo%ccmodel/=DECinfo%fragopt_red_model) then
+    else if ((.not. DECinfo%MultiLayer) .and. DECinfo%ccmodel/=DECinfo%fragopt_red_model) then
+       DECinfo%RepeatAF=.true.
+
+       ! - always repeat for multilayer calculations, because one of the levels will not be MP2
+    else if (DECinfo%MultiLayer) then
        DECinfo%RepeatAF=.true.
 
        ! - MODIFY FOR NEW CORRECTION: A corection is requested in the target CC model (F12)
@@ -1424,6 +1693,9 @@ contains
           Decinfo%distribute_fullmolecule = .false.
        endif
 
+       if(DECinfo%MultiLayer) then
+          call lsquit('SNOOP and MultiLayer DEC Scheme are not compatible yet!',-1)
+       end if
     end if
 
 
@@ -1451,7 +1723,10 @@ contains
        if (DECinfo%ccresp%ccs_hack.and.(DECinfo%ccmodel/=MODEL_RICC2)) then
           write(DECinfo%output,'(4X,A)') "WARNING: the .CCS_HACK keyword will have no effect"
        end if
-
+ 
+       if(DECinfo%MultiLayer) then
+          call lsquit('*CCRESPONSE not compatible with Multilayer DEC Scheme!',-1)
+       end if
        RightTransfo: if(.not. DECinfo%ccresp%LHTR) then
 
           if(DECinfo%ccmodel==MODEL_MP2 .or. DECinfo%ccmodel==MODEL_CC2 &
@@ -1504,7 +1779,9 @@ contains
        if(matrix_type/=mtype_dense) then
           call lsquit('LOFEX is only implemented for dense matrices!',-1)
        end if
-
+       if(DECinfo%MultiLayer) then
+          call lsquit('LOFEX is not compatible with Multilayer DEC Scheme yet!',-1)
+       end if
        select case(DECinfo%ccmodel)
        case(MODEL_RICC2,MODEL_CCSD)
           !everything is fine
@@ -1615,6 +1892,10 @@ contains
           call lsquit('DECCO is not implemented for singles polarization effects!',DECinfo%output)
        end if
 
+       ! Multilayer DEC scheme not implemented
+       if(DECinfo%MultiLayer) then
+          call lsquit('DECCO is not implemented in Multilayer DEC Scheme yet!',DECinfo%output)
+       end if
     end if DoDECCO
 
 
@@ -1622,24 +1903,31 @@ contains
     ! Check that array4OnFile is only called for the cases where it is implemented
     ArraysOnFile: if(DECinfo%array4OnFile) then
 
+       if(.not. DECinfo%MultiLayer) then
        ! Only for MP2 so far
-       if(DECinfo%ccModel /= MODEL_MP2) then
-          call lsquit('Storing arrays on file only implemented for MP2. &
+         if(DECinfo%ccModel /= MODEL_MP2) then
+            call lsquit('Storing arrays on file only implemented for MP2. &
                & Suggestion: Remove .array4OnFile keyword!', DECinfo%output)
+         end if
+         if(DECinfo%use_singles) then
+            call lsquit('Storing arrays on file not implemented for singles. &
+                & Suggestion: Remove .array4OnFile keyword!', DECinfo%output)
+         end if
+       else
+         call lsquit('Storing arrays on file not implemented for Multilayer DEC scheme. &
+                & Suggestion: Remove .array4OnFile keyword!', DECinfo%output)
        end if
-
-       if(DECinfo%use_singles) then
-          call lsquit('Storing arrays on file not implemented for singles. &
-               & Suggestion: Remove .array4OnFile keyword!', DECinfo%output)
-       end if
-
 
     end if ArraysOnFile
 
 
     IF(DECinfo%full_molecular_cc)THEN
+       IF(DECinfo%MultiLayer) THEN
+          call lsquit('Full molecular calculations are not yet implemented in the Multilayer DEC scheme!', DECinfo%output)
+       ENDIF
+
        IF(DECinfo%print_frags.AND.DECinfo%ccModel .EQ. MODEL_RIMP2)THEN
-          call lsquit('A full molecular RIMP2 calculation do not construct the amplitudes and integrals. &
+          call lsquit('A full molecular RIMP2 calculation does not construct the amplitudes and integrals. &
                & It is therefore not possible to print the fragment energies. &
                & Suggestion: Remove .PRINTFRAGS keyword!', DECinfo%output)
        ENDIF
@@ -1656,6 +1944,7 @@ contains
        call lsquit('The Laplace transform AO based MP2 method is only implemented for **CC', DECinfo%output)
     ENDIF
 
+    IF(.not. DECinfo%MultiLayer) THEN
     FirstOrderModel: if(DECinfo%ccModel /= MODEL_MP2.and.DECinfo%ccModel /= MODEL_CCSD.and.DECinfo%ccModel /= MODEL_RIMP2) then
 
        if(DECinfo%density) then
@@ -1667,7 +1956,19 @@ contains
        end if
 
     end if FirstOrderModel
+    ELSE
+!      if(DECinfo%ccmodel_low /= MODEL_MP2.and.DECinfo%ccmodel_low /= MODEL_CCSD.and.DECinfo%ccmodel_low /= MODEL_RIMP2) then
 
+       if(DECinfo%density) then
+          call lsquit('Calculation of density matrix is not yet implemented for Multilayer DEC Scheme!', DECinfo%output)
+       end if
+
+       if(DECinfo%gradient) then
+          call lsquit('Calculation of molecular gradient is not yet implemented for Multilayer DEC Scheme!', DECinfo%output)
+       end if
+
+ !   end if
+    ENDIF
     MP2gradientCalculation: if(DECinfo%first_order) then
 
        if(DECinfo%full_molecular_cc.and.DECinfo%ccmodel==MODEL_MP2) then
@@ -1696,6 +1997,9 @@ contains
     ! If simulate full calculation, the full molecule must be included in "fragments"
     SimulateFullCalc: if(DECinfo%simulate_full) then
        DECinfo%InclFullMolecule = .true.
+       if(DECinfo%MultiLayer) then
+          call lsquit('Full molecule simulation not yet implemented in Multilayer DEC Scheme!',DECinfo%output)
+       end if
     end if SimulateFullCalc
 
     ! Never ignores pairs when full molecule is included in fragments
@@ -1749,6 +2053,9 @@ contains
     
     !F12
     IF(DECinfo%F12)THEN
+       if(DECinfo%MultiLayer) then
+          call lsquit('F12 correction not yet implemented in Multilayer DEC Scheme.',DECinfo%output)
+       end if
        if( DECinfo%ccmodel == MODEL_CCSD)then
           !Deactivates term C3 in Eq. A5 of JCP 144, 204112
           !The C coupling - This is not part of the non iterative 
@@ -1855,7 +2162,7 @@ contains
        DECinfo%CCSDnosaferun = .true.
     endif
 
-    if( (.not.DECinfo%full_molecular_cc) .and. DECinfo%ccmodel == MODEL_MP2 .and. &
+    if( ((.not.DECinfo%full_molecular_cc) .and. (.not. DECinfo%MultiLayer)) .and. DECinfo%ccmodel == MODEL_MP2 .and. &
          &(    DECinfo%fragopt_exp_model == MODEL_CC2 &
          &.or. DECinfo%fragopt_red_model == MODEL_CC2 &
          &.or. DECinfo%fragopt_exp_model == MODEL_CCSD &
@@ -1864,7 +2171,15 @@ contains
          &.or. DECinfo%fragopt_red_model == MODEL_CCSDpT )                          ) then
        call lsquit('The specification of .MP2 and .FRAGEXPMODEL > .MP2 or .FRAGREDMODEL > .MP2&
             & does not make sense, please change input!',-1)
-
+    else if(((.not.DECinfo%full_molecular_cc) .and. DECinfo%MultiLayer) .and. DECinfo%ccmodel_low == MODEL_MP2 .and. &
+         &(    DECinfo%fragopt_exp_model == MODEL_CC2 &
+         &.or. DECinfo%fragopt_red_model == MODEL_CC2 &
+         &.or. DECinfo%fragopt_exp_model == MODEL_CCSD &
+         &.or. DECinfo%fragopt_red_model == MODEL_CCSD &
+         &.or. DECinfo%fragopt_exp_model == MODEL_CCSDpT &
+         &.or. DECinfo%fragopt_red_model == MODEL_CCSDpT )                          ) then
+       call lsquit('The specification of .MP2 and .FRAGEXPMODEL > .MP2 or .FRAGREDMODEL > .MP2&
+            & does not make sense, please change input!',-1)
     endif
 
     if((.not.DECinfo%full_molecular_cc).and.DECinfo%force_scheme)then
@@ -1883,8 +2198,8 @@ contains
     if(DECinfo%RIMPIsplit<1) then
        call lsquit('RIMPISPLIT must be larger than zero!',-1)
     end if
-
-
+ 
+    IF (.not. DECinfo%MultiLayer) then
     if(DECinfo%ccModel.NE.MODEL_SOSRIMP2)THEN       
        if(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
           WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
@@ -1893,8 +2208,19 @@ contains
        if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
           WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
           WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment reduction procedure'
-       ENDIF
+       endif
     endif
+    ELSE
+       !Currently ML-DEC cannot use SOSRIMP2 for either of the ccmodels
+       if(DECinfo%fragopt_exp_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment expansion procedure'
+       endif
+       if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
+          WRITE(DECinfo%output,'(4X,A)')'WARNING A modified SOS energy (multiplied by a factor 0.5)'
+          WRITE(DECinfo%output,'(4X,A)')'        is used for the the Fragment reduction procedure'
+       endif
+    END IF
 
 !    if(DECinfo%fragopt_red_model.EQ.MODEL_SOSRIMP2)THEN
 !       IF(DECinfo%Frag_RedOcc_Scheme.EQ.1.OR.DECinfo%Frag_RedVir_Scheme.EQ.1)THEN
@@ -1950,11 +2276,24 @@ contains
           call lsquit('NOAOFOCK keyword does not work for full molecular calculation!',-1)
        end if
        ! The fock matrix is required in the ccsolver
-       select case(DECinfo%ccmodel)
-       case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX)
-          call lsquit("The CC solver require the fock matrix to be stored. Remove &
-               & .NOAOFOCK keyword from input.",DECinfo%output)
-       end select
+       if(.not. DECinfo%MultiLayer) then
+          select case(DECinfo%ccmodel)
+          case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX)
+             call lsquit("The CC solver require the fock matrix to be stored. Remove &
+                  & .NOAOFOCK keyword from input.",DECinfo%output)
+          end select
+       else
+          select case(DECinfo%ccmodel_low)
+          case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX)
+             call lsquit("The CC solver require the fock matrix to be stored. Remove &
+                  & .NOAOFOCK keyword from input.",DECinfo%output)
+          end select
+          select case(DECinfo%ccmodel_high)
+          case(MODEL_CC2,MODEL_CCSD,MODEL_CCSDpT,MODEL_RPA,MODEL_SOSEX)
+             call lsquit("The CC solver require the fock matrix to be stored. Remove &
+                  & .NOAOFOCK keyword from input.",DECinfo%output)
+          end select
+      end if
     end if
 
     ! MP3 testing
@@ -1992,6 +2331,7 @@ contains
     end if
 
     ! CCS
+    IF(.not. DECinfo%MultiLayer) then
     if (DECinfo%ccmodel==MODEL_CCS) then
        if (.not.DECinfo%full_molecular_cc) then
           call lsquit('CCS doesnot work with DEC!',-1)
@@ -2004,6 +2344,11 @@ contains
           call lsquit('CCS model requires .NEXCIT under *CCRESPONSE',DECinfo%output)
        end if
     end if
+    ELSE
+    if (DECinfo%ccmodel_low==MODEL_CCS .or. DECinfo%ccmodel_high==MODEL_CCS) then
+       call lsquit('CCS does not work with DEC!',-1)
+    end if
+    ENDIF
 
     IF(DECinfo%DecEnergyOnly)THEN
        IF(.NOT.DECinfo%ScaledOppositeSpin)THEN
@@ -2035,6 +2380,73 @@ contains
           call lsquit('Removing linear dep. is only implemented for canonical orbitals or LoFEx!',-1)
        end if
     end if
+
+    IF(DECinfo%MultiLayer) then
+      if(DECinfo%doRI .and. (DECinfo%ccmodel_low /= MODEL_RIMP2 .and. DECinfo%ccmodel_high /= MODEL_RIMP2)) then
+         call lsquit('Some RI methods not yet implemented in Multilayer DEC scheme!',DECinfo%output)
+      end if
+      if(DECinfo%first_order) then
+         write(DECinfo%output) "WARNING: First order properties not yet compatible with Multilayer DEC Scheme."
+         call lsquit('First order properties not yet implemented in multilayer DEC scheme', DECinfo%output)
+      end if
+      !Check if high and low level models are the same, if so, do not perform MLDS unless testing
+      if((DECinfo%ccmodel_high == DECinfo%ccmodel_low) .and. (.not. (DECinfo%mlds_test .or. DECinfo%no_lowering))) then
+          DECinfo%MultiLayer=.false.
+          DECinfo%ccmodel=DECinfo%ccmodel_low
+          write(DECinfo%output,*) "Multilayer DEC scheme: High and Low level models are the same but this is not&
+                                     & a test run. Disabling Multilayer DEC scheme and proceeding with standard DEC."
+          write(DECinfo%output,*) "To enforce ML-DEC scheme, add .TEST. keyword to *MULTILAYER subsection."
+      else
+          write(DECinfo%output,*) " ========================================== "
+          write(DECinfo%output,*) "     Multilayer DEC Scheme Simulation       "
+          write(DECinfo%output,*) " ========================================== "
+          write(DECinfo%output,*) ""
+          write(DECinfo%output,*) " This is a Multilayer DEC scheme simulation. If ccmodel was previously selected before  &
+                             & *MULTILAYER subsection, that model will be ignored."
+          write(DECinfo%output,*) ""
+          write(DECinfo%output,*) " Skipping all full-molecule calculations (not &
+                             &yet implemented with MLDS)."
+          write(DECinfo%output,*) ""
+          write(DECinfo%output,*) " Setting Multilayer DEC scheme defaults: "
+          write(DECinfo%output,*) " ---------------------------------------- "
+          write(DECinfo%output,*) " DECinfo%simulate_full    = .false."
+          write(DECinfo%output,*) " DECinfo%InclFullMolecule = .false."
+          write(DECinfo%output,*) " DECinfo%first_order      = .false."
+          write(DECinfo%output,*) " DECinfo%SkipFull         = .true."
+          DECinfo%simulate_full = .false.
+          DECinfo%InclFullMolecule = .false.
+          DECinfo%first_order = .false.
+          DECinfo%SkipFull = .true.
+          write(DECinfo%output,*) ""
+          if (DECinfo%ccmodel_low == MODEL_NONE) then
+              model_low = "NONE (HF only)"
+          else 
+              model_low = DECinfo%cc_models(DECinfo%ccmodel_low)
+          end if
+          write(DECinfo%output,*) " ML-DEC models: "
+          write(DECinfo%output,*) " -------------- "
+          write(DECinfo%output,*) " High = ", DECinfo%cc_models(DECinfo%ccmodel_high)          
+          write(DECinfo%output,*) " Low  = ", model_low
+          write(DECinfo%output,*) ""
+
+          if(DECinfo%ccmodel_low == MODEL_NONE .and. (.not. DECinfo%HF_mldec_no_skip)) then
+             write(DECinfo%output,*) "ML-DEC calculation selected with low level ccmodel = HF."
+             write(DECinfo%output,*) "Atomic optimization will be skipped for all low level atoms"
+             write(DECinfo%output,*) "outside of pair distance threshold from all high level atoms."
+             write(DECinfo%output,*) "Pair distance threshold = ", DECinfo%pair_distance_threshold, " bohr."
+             write(DECinfo%output,*) ""
+             write(DECinfo%output,*) "Override atomic fragment optimization skipping with the .NO_OPT_SKIP &
+                                     & keyword in the *MULTILAYER section."
+             write(DECinfo%output,*) "Pair distance threshold can be changed with the .PAIRTHR or PAIRTHRANGSTROM &
+                                     & keywords in the main **DEC section."
+             write(DECinfo%output,*) ""
+          else if(DECinfo%ccmodel_low == MODEL_NONE .and. DECinfo%HF_mldec_no_skip) then
+            write(DECinfo%output,*) "ML-DEC calculation selected with low level ccmodel = HF."
+            write(DECinfo%output,*) ".NO_OPT_SKIP keyword has been selected so all atomic fragments will be optimized."
+            write(DECinfo%output,*) ""
+          end if
+       end if
+    ENDIF
 
   end subroutine check_dec_input
 
@@ -2265,6 +2677,18 @@ contains
     write(lupri,*) 'lindep ', DECitem%lindep
     write(lupri,*) 'lindepthr ', DECitem%lindepthr
 
+    if(DECitem%MultiLayer) then
+      write(lupri,*) 'Multilayer DEC Settings'
+      write(lupri,*) 'ccmodel_high', DECitem%ccmodel_high
+      write(lupri,*) 'ccmodel_low', DECitem%ccmodel_low
+      write(lupri,*) 'mpisplit_high', DECitem%MPIsplit_high
+      write(lupri,*) 'mpisplit_low', DECitem%MPIsplit_low
+      write(lupri,*) 'use_singles_high', DECitem%use_singles_high
+      write(lupri,*) 'use_singles_low', DECitem%use_singles_low
+      write(lupri,*) 'solver_par_low', DECitem%solver_par_low
+      write(lupri,*) 'solver_par_high', DECitem%solver_par_high
+    endif
+
   end subroutine DEC_settings_print
 
 
@@ -2387,6 +2811,5 @@ contains
     end SELECT
 
   end subroutine find_lofex_list_from_input
-
 
 end MODULE DEC_settings_mod

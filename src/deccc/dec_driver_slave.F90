@@ -104,6 +104,11 @@ contains
     call mem_alloc(dofrag,nfrags)
     call which_fragments_to_consider(MyMolecule%ncore,nocc,nvirt,&
          & nfrags,OccOrbitals,virtOrbitals,dofrag,MyMolecule%PhantomAtom)
+    if(DECinfo%MultiLayer .and. DECinfo%ccmodel_low == MODEL_NONE) then
+        if(.not. DECinfo%HF_mldec_no_skip) then
+          call which_atomic_fragopt_to_skip(nfrags,MyMolecule%DistanceTable,dofrag)
+        end if
+    end if 
 
     IF(DECinfo%StressTest)THEN
      call StressTest_mod_dofrag(MyMolecule%nfrags,nocc,nvirt,MyMolecule%ncore,&
@@ -263,7 +268,7 @@ contains
           ! Receive CC models and pair FOT levels to use for each pair based on estimates
           call ls_mpibcast(MyMolecule%ccmodel,nfrags,nfrags,master,MPI_COMM_LSDALTON)
           call ls_mpibcast(MyMolecule%pairfotlevel,nfrags,nfrags,master,MPI_COMM_LSDALTON)
-
+!          print *, "Model selected for fragment 1 after opt:", MyMolecule%ccmodel(1,1)
        end if CleanupAndUpdateCCmodel
 
 
@@ -287,6 +292,12 @@ contains
     call mem_dealloc(OccOrbitals)
     call mem_dealloc(virtOrbitals)
     call mem_dealloc(dofrag)
+    if(DECinfo%MultiLayer)  then
+        call mem_dealloc(DECinfo%cctable)
+        if(DECinfo%ccmodel_low == MODEL_NONE .and. (.not. DECinfo%HF_mldec_no_skip)) then
+           call mem_dealloc(DECinfo%opt_skip)
+        end if
+    end if
     call ls_free(MyLsitem)
 
     call molecule_finalize(MyMolecule,.false.)
@@ -673,10 +684,11 @@ contains
 
 
        end if DoJob
-   
+       print *, "Finished loop DoJob in dec_driver_slave.F90" 
 
     end do AskForJob
 
+    print *, "Finshe loop AskForJob in dec_driver_slave.F90"
 
     call free_joblist(singlejob)
 
@@ -748,10 +760,19 @@ contains
     else
 
        ! Not RIMP2
-       if( (ntasks .LE. infpar%lg_nodtot*DECinfo%MPIsplit) ) then
-          dividegroup=.true.
+       if(.not. DECinfo%MultiLayer) then
+          if( (ntasks .LE. infpar%lg_nodtot*DECinfo%MPIsplit) ) then
+             dividegroup=.true.
+          end if
+       else if(ccmodel == DECinfo%ccmodel_high) then
+           if( (ntasks .LE. infpar%lg_nodtot*DECinfo%MPIsplit_high) ) then
+             dividegroup=.true.
+          end if
+       else if(ccmodel == DECinfo%ccmodel_low) then
+          if( (ntasks .LE. infpar%lg_nodtot*DECinfo%MPIsplit_low) ) then
+             dividegroup=.true.
+          end if
        end if
-
     end if WHichModel
 
 
@@ -759,7 +780,13 @@ contains
     if(infpar%lg_nodtot==1) dividegroup=.false.
 
     ! Never split if MPIsplit is set to zero (even for RIMP2)
-    if(DECinfo%MPIsplit==0) dividegroup=.false.
+    if(.not. DECinfo%MultiLayer) then
+       if(DECinfo%MPIsplit==0) dividegroup=.false.
+    else if(ccmodel == DECinfo%ccmodel_high) then
+       if(DECinfo%MPIsplit_high==0) dividegroup=.false.
+    else if(ccmodel == DECinfo%ccmodel_low) then
+       if(DECinfo%MPIsplit_low==0) dividegroup=.false.
+    end if
 
   end function divideMPIgroup
 
@@ -809,6 +836,10 @@ subroutine get_number_of_integral_tasks_for_mpi(MyFragment,ntasks)
      ccsdtasks = .FALSE.
   elseif(MyFragment%ccmodel==MODEL_LSTHCRIMP2) then ! LS-THC-RIMP2
      !do nothing
+     ccsdtasks = .FALSE.
+  !> Added for multilayer DEC scheme when some fragments are set to MODEL_NONE:
+  elseif(MyFragment%ccmodel==MODEL_NONE) then !HF only
+     !do noting
      ccsdtasks = .FALSE.
   else  ! CC2 or CCSD
      mpi_split = .true.

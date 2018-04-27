@@ -155,10 +155,10 @@ subroutine compute_mep_asc(density_matrix)
            write(pcm_global%global_print_unit, '(I6, 2(20X, F20.12))') i, mep(i), asc(i)
          end do
          write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of apparent surface charges ', tot_chg
+         ! Write to file MEP and ASC
+         call pcm_write_file(int(pcm_global%nr_points), mep, asc)
       end if PrintoutTotal
 
-      ! Write to file MEP and ASC
-      call pcm_write_file(int(pcm_global%nr_points), mep, asc)
    else SeparateMEPandASC
       ! Allocation
       allocate(nuc_pot(pcm_global%nr_points))
@@ -206,6 +206,8 @@ subroutine compute_mep_asc(density_matrix)
          write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of nuclear apparent charges ', tot_nuc_chg
          write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of electronic apparent charges ', tot_ele_chg
          write(pcm_global%global_print_unit, '(A, F20.12)') 'Sum of apparent surface charges ', tot_nuc_chg + tot_ele_chg
+         ! Write to file MEP and ASC
+         call pcm_write_file_separate(int(pcm_global%nr_points), nuc_pot, nuc_pol_chg, ele_pot, ele_pol_chg)
       end if PrintoutSeparate
 
       ! Obtain vector of total MEP
@@ -215,9 +217,6 @@ subroutine compute_mep_asc(density_matrix)
       ! Obtain vector of total polarization charges
       asc(:) = nuc_pol_chg(:) + ele_pol_chg(:)
       call pcmsolver_set_surface_function(context_, pcm_global%nr_points, asc, asc_tot)
-
-      ! Write to file MEP and ASC
-      call pcm_write_file_separate(int(pcm_global%nr_points), nuc_pot, nuc_pol_chg, ele_pot, ele_pol_chg)
 
       deallocate(nuc_pot)
       deallocate(nuc_pol_chg)

@@ -161,9 +161,10 @@ subroutine pcm_finalize()
    if (.not. is_initialized) then
        call lsquit('Error: PCM was never initialized.', -1)
    else
+       call pcmsolver_save_surface_functions(context_)
        ! Free the memory taken from the free store both in Fortran and in C++
        deallocate(pcm_global%tess_cent)
-       !call pcmsolver_delete(context_)
+       call pcmsolver_delete(context_)
    end if
 
    is_initialized = .false.

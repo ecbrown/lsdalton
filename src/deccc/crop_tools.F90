@@ -487,8 +487,15 @@ module crop_tools_module
             end select
             if(DECinfo%CCDhack)then
                write(DECinfo%output,'(a,a)')      'Wave function    = ','CCD'
-            else
+            else if((.not. DECinfo%MultiLayer))then
                write(DECinfo%output,'(a,a)')      'Wave function    = ',DECinfo%cc_models(ccModel)
+            else
+               if(DECinfo%ccmodel_low == MODEL_NONE) then
+                  write(DECinfo%output,'(a,a)')      'Wave function(low) = ',"NONE (HF only)"
+               else
+                  write(DECinfo%output,'(a,a)')      'Wave function(low) = ',DECinfo%cc_models(DECinfo%ccmodel_low)
+               end if
+                  write(DECinfo%output,'(a,a)')      'Wave function(high)= ',DECinfo%cc_models(DECinfo%ccmodel_high)
             endif
             write(DECinfo%output,'(a,i4)')     'MaxIter          = ',DECinfo%ccMaxIter
             write(DECinfo%output,'(a,i4)')     'Num. b.f.        = ',nbasis
@@ -501,14 +508,26 @@ module crop_tools_module
             write(DECinfo%output,'(a,i4)')     'CROP subspace    = ',maxsub
             write(DECinfo%output,'(a,l4)')     'Preconditioner   = ',DECinfo%use_preconditioner
             write(DECinfo%output,'(a,l4)')     'Precond. B       = ',DECinfo%use_preconditioner_in_b
-            write(DECinfo%output,'(a,l4)')     'Singles          = ',DECinfo%use_singles
+            if((.not. DECinfo%MultiLayer))then
+               write(DECinfo%output,'(a,l4)')     'Singles          = ',DECinfo%use_singles
+            else
+               write(DECinfo%output,'(a,l4)')     'Singles (low)    = ',DECinfo%use_singles_low
+               write(DECinfo%output,'(a,l4)')     'Singles (high)   = ',DECinfo%use_singles_high
+            end if
          else
             write(DECinfo%output,'(/,a)') '  Coupled-cluster energy  -> Fragment job '
             write(DECinfo%output,'(a)')   '------------------------------------------'
             if(DECinfo%CCDhack)then
                write(DECinfo%output,'(a,a)')      'Wave function    = ','CCD'
-            else
+            else if((.not. DECinfo%MultiLayer))then
                write(DECinfo%output,'(a,a)')      'Wave function    = ',DECinfo%cc_models(ccModel)
+            else
+               if(DECinfo%ccmodel_low == MODEL_NONE) then
+                  write(DECinfo%output,'(a,a)')      'Wave function(low) = ',"NONE (HF only)"
+               else
+                  write(DECinfo%output,'(a,a)')      'Wave function(low) = ',DECinfo%cc_models(DECinfo%ccmodel_low)
+               end if
+                  write(DECinfo%output,'(a,a)')      'Wave function(high)= ',DECinfo%cc_models(DECinfo%ccmodel_high)
             endif
             write(DECinfo%output,'(4x,a,l4)')     'Debug mode       = ',DECinfo%cc_driver_debug
             write(DECinfo%output,'(a,i4,$)')      'MaxIter          = ',DECinfo%ccMaxIter

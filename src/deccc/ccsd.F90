@@ -4113,7 +4113,7 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
     integer :: scheme, nbas, nocc, nvir, MinAObatch, iter
     integer :: dimMO, nMObatch, ntot,os,vs
     integer(kind=8) :: dummy, nbg_buf
-    logical :: mo_ccsd, local_moccsd, mpi_split, bg
+    logical :: mo_ccsd, local_moccsd, mpi_split, bg, solver_par
     integer :: bs, nnod
     nnod=1
 #ifdef VAR_MPI
@@ -4163,9 +4163,15 @@ function precondition_doubles_memory(omega2,ppfock,qqfock) result(prec)
       call get_symm_tensor_segmenting_simple(nnod,nocc,nvir,os,vs,DECinfo%cc_solver_tile_mem,DECinfo%tensor_segmenting_scheme)
       call determine_maxBatchOrbitalsize(DECinfo%output,MyFragment%MyLsItem%setting,MinAObatch,'R')
       call get_currently_available_memory(MemFree)
+      if(DECinfo%MultiLayer) then
+         if(MyFragment%ccmodel==DECinfo%ccmodel_low) solver_par = DECinfo%solver_par_low
+         if(MyFragment%ccmodel==DECinfo%ccmodel_high) solver_par = DECinfo%solver_par_high
+      else
+         solver_par = DECinfo%solver_par
+      endif
       call get_max_batch_sizes(scheme,MyFragment%nbasis,bs,nvir,vs,nocc,os,bat%MaxAllowedDimAlpha, &
            & bat%MaxAllowedDimGamma,MinAObatch,DECinfo%manual_batchsizes,iter,MemFree,nbg_buf, &
-           & .true.,dummy,(.not.DECinfo%solver_par),mpi_split,MyFragment%mylsitem%setting,['R','R','R','R','C'])
+           & .true.,dummy,(.not.solver_par),mpi_split,MyFragment%mylsitem%setting,['R','R','R','R','C'])
     end if
 
   end subroutine wrapper_get_ccsd_batch_sizes

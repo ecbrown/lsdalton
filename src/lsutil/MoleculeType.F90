@@ -24,6 +24,9 @@ real(realk)       :: Charge        !Atomic Charge
 Character(len=9)  :: basislabel(nBasisBasParam) 
 !which set in the BASISSETLIBRARY
 INTEGER           :: Basisindex(nBasisBasParam) 
+!which CC model used (only if Multilayer DEC scheme is requested)
+INTEGER           :: ccModel !this attribute not necessary in standard DEC scheme
+CHARACTER(len=1)  :: level !h or l corresponding to high or low level in Multilayer DEC Scheme
 !A unique identifier - identifying the type
 INTEGER           :: IDtype(nBasisBasParam) 
 LOGICAL           :: Phantom !true if basisfunction but no actual atom 
@@ -74,6 +77,7 @@ INTEGER              :: nprimbastADMM
 INTEGER              :: nprimbastVAL
 INTEGER              :: nprimbastNRPARIAUX
 logical              :: pointMolecule
+logical              :: multilayer
 INTEGER              :: nSubSystems
 Character(len=22)    :: label
 Character(len=80),pointer :: SubsystemLabel(:)

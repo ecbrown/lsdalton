@@ -29,7 +29,8 @@ module orbital_operations
   public :: GenerateOrbitals_driver,copy_orbital,&
        & get_number_of_orbitals_per_atom, which_fragments_to_consider,&
        & check_lcm_against_canonical, force_occupied_subsystemlocality,&
-       & check_occupied_subsystemlocality, Get_matrix_for_lowdin_analysisFull,GetLowdinVector
+       & check_occupied_subsystemlocality, Get_matrix_for_lowdin_analysisFull,&
+       & GetLowdinVector, which_atomic_fragopt_to_skip
 
 contains
 
@@ -3315,5 +3316,64 @@ contains
     endif
 
   end subroutine which_atoms_have_orbitals_assigned
+  
+  !> \brief Correct dofrag to account for atomic fragments which may be skipped in HF/CCx
+  !>        ML-DEC calculations using pair_distance_threshold as cutoff
+  !> \author Ashleigh Barnes 
+  !> \date February 2018
+    subroutine which_atomic_fragopt_to_skip(natoms,DistanceTable,dofrag)
+    implicit none
+
+    !> Number of atoms in full molecule
+    integer, intent(in) :: nAtoms
+    !> Distance table for all atoms in the molecule
+    real(realk), dimension(natoms,natoms), intent(inout) :: DistanceTable
+    !> Logical vector telling which atoms have orbitals assigned
+    logical,dimension(natoms),intent(inout) :: dofrag
+    integer,dimension(natoms) :: high_list
+    integer :: i,j,nhigh
+
+    ! First need to figure out minimum distance from a high level atom
+    ! Get list of high level atoms. If atom is one of those, definitely optimize,
+    ! otherwise check pair distance table to determine minimum distance from high level atoms.
+    ! If minimum distance > pair_distance_threshold, do not optimize fragment.
+
+    nhigh=0
+    high_list=0
+    !$omp parallel default(shared) private(i,j) 
+    !$omp do schedule(guided)
+    do i=1,nAtoms
+       if(DECinfo%cctable(i,i) == DECinfo%ccmodel_high) then
+          !$omp critical
+          nhigh=nhigh+1
+          high_list(nhigh) = i
+          !$omp end critical
+       end if
+    end do
+    !$omp end do
+
+    !$omp do schedule(guided)
+    do i=1,nAtoms
+       if(DECinfo%cctable(i,i)==DECinfo%ccmodel_high) then
+         cycle !high level atom automatically included
+       end if
+
+       do j = 1,nhigh !cycle through high_list and determine distances
+          if(DistanceTable(i,high_list(j))<=DECinfo%pair_distance_threshold) then
+              DECinfo%opt_skip(i)=.false. !Do not skip optimization
+              cycle !Don't need to keep going once we determine we have to optimize
+          end if
+       end do
+       if (DECinfo%opt_skip(i)) then
+          write(DECinfo%output,*) "Skipping atomic fragment optimization for atom = ", i
+          dofrag(i)=(.false.)
+       else
+          !Don't change dofrag
+       end if
+    end do
+    !$omp end do
+    !$omp end parallel
+
+ end subroutine which_atomic_fragopt_to_skip
 
 end module orbital_operations
