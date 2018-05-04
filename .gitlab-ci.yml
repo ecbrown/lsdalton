@@ -8,7 +8,7 @@ variables:
   CTEST_COMMAND: "ctest --output-on-failure --verbose -L ContinuousIntegration"
 
 mpi-gcc-int64:
-  image: robertodr/ubuntu-16.04_gcc5.3.1_openmpi1.10_mkl2017.4.239:latest
+  image: devcafe/ubuntu16.04-gcc5.3.1-openmpi1.10-mkl2017.4.239:latest
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "3"
@@ -55,7 +55,7 @@ mpi-gcc-int64:
       - ${BUILD_NAME}/full_ctest_output.dat
 
 openmp-gcc:
-  image: robertodr/ubuntu-16.04_gcc5.3.1_openmpi1.10_mkl2017.4.239:latest
+  image: devcafe/ubuntu16.04-gcc5.3.1-openmpi1.10-mkl2017.4.239:latest
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "1"
@@ -100,7 +100,7 @@ openmp-gcc:
       - ${BUILD_NAME}/full_ctest_output.dat
 
 hybrid-gcc-int64:
-  image: robertodr/ubuntu-16.04_gcc5.3.1_openmpi1.10_mkl2017.4.239:latest
+  image: devcafe/ubuntu16.04-gcc5.3.1-openmpi1.10-mkl2017.4.239:latest
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "3"
