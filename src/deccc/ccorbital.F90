@@ -3365,7 +3365,7 @@ contains
           end if
        end do
        if (DECinfo%opt_skip(i)) then
-          write(DECinfo%output,*) "Skipping atomic fragment optimization for atom = ", i
+       !   write(DECinfo%output,*) "Skipping atomic fragment optimization for atom = ", i
           dofrag(i)=(.false.)
        else
           !Don't change dofrag
