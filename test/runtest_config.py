@@ -23,11 +23,15 @@ def configure(options, input_files, extra_args):
     command = []
     command.append(launcher_full_path)
     command.append('-noarch')
-    command.append(inp_no_suffix)
-    command.append(mol_no_suffix)
+    command.append('-dal {0}'.format(inp))
+    command.append('-mol {0}'.format(mol))
     if extra is not None:
-        extra_no_suffix = path.splitext(extra)[0]
-        command.append(extra_no_suffix)
+        # if extra is potential input file
+        if path.splitext(extra)[1] == '.pot':
+            command.append('-pot {0}'.format(extra))
+        # else if extra is PCM input file
+        elif path.splitext(extra)[1] == '.pcm':
+            command.append('-pcm {0}'.format(extra))
 
     if extra_args is not None:
         command.append(extra_args)
