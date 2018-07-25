@@ -2393,14 +2393,17 @@ contains
       if((DECinfo%ccmodel_high == DECinfo%ccmodel_low) .and. (.not. (DECinfo%mlds_test .or. DECinfo%no_lowering))) then
           DECinfo%MultiLayer=.false.
           DECinfo%ccmodel=DECinfo%ccmodel_low
+          if(DECinfo%PL > 3) then
           write(DECinfo%output,*) "Multilayer DEC scheme: High and Low level models are the same but this is not&
                                      & a test run. Disabling Multilayer DEC scheme and proceeding with standard DEC."
           write(DECinfo%output,*) "To enforce ML-DEC scheme, add .TEST. keyword to *MULTILAYER subsection."
+         end if
       else
           write(DECinfo%output,*) " ========================================== "
           write(DECinfo%output,*) "     Multilayer DEC Scheme Simulation       "
           write(DECinfo%output,*) " ========================================== "
           write(DECinfo%output,*) ""
+         if(DECinfo%PL >3) then
           write(DECinfo%output,*) " This is a Multilayer DEC scheme simulation. If ccmodel was previously selected before  &
                              & *MULTILAYER subsection, that model will be ignored."
           write(DECinfo%output,*) ""
@@ -2413,6 +2416,7 @@ contains
           write(DECinfo%output,*) " DECinfo%InclFullMolecule = .false."
           write(DECinfo%output,*) " DECinfo%first_order      = .false."
           write(DECinfo%output,*) " DECinfo%SkipFull         = .true."
+         end if
           DECinfo%simulate_full = .false.
           DECinfo%InclFullMolecule = .false.
           DECinfo%first_order = .false.
@@ -2429,6 +2433,7 @@ contains
           write(DECinfo%output,*) " Low  = ", model_low
           write(DECinfo%output,*) ""
 
+         if(DECinfo%PL >3) then
           if(DECinfo%ccmodel_low == MODEL_NONE .and. (.not. DECinfo%HF_mldec_no_skip)) then
              write(DECinfo%output,*) "ML-DEC calculation selected with low level ccmodel = HF."
              write(DECinfo%output,*) "Atomic optimization will be skipped for all low level atoms"
@@ -2445,6 +2450,7 @@ contains
             write(DECinfo%output,*) ".NO_OPT_SKIP keyword has been selected so all atomic fragments will be optimized."
             write(DECinfo%output,*) ""
           end if
+         end if
        end if
     ENDIF
 
