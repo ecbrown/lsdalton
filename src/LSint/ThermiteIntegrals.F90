@@ -2066,6 +2066,8 @@ SUBROUTINE initTUVitem(sharedTUV,Input,OD_LHS,OD_RHS,LUPRI,IPRINT)
     maxJ = maxJ+2
  ELSE IF(INPUT%Operator.EQ.DipoleOperator)THEN
     maxJ = maxJ+1
+ ELSE IF(INPUT%Operator.EQ.epOperator)THEN
+    maxJ = maxJ+INPUT%EPorder
  ENDIF
  IF(INPUT%PropRequireBoys.GT.-1)maxJ = maxJ+INPUT%PropRequireBoys
  NTABFJ000=NODES*(MAXJ+ORDER)
@@ -2078,6 +2080,7 @@ SUBROUTINE initTUVitem(sharedTUV,Input,OD_LHS,OD_RHS,LUPRI,IPRINT)
  IF(INPUT%Operator .EQ. ErfcOperator) TABULATE_BOYS = .TRUE.
  IF(INPUT%Operator .EQ. ErfOperator) TABULATE_BOYS = .TRUE.
  IF(INPUT%Operator .EQ. GGemCouOperator) TABULATE_BOYS = .TRUE.
+ IF(INPUT%Operator .EQ. epOperator) TABULATE_BOYS = .TRUE.
  IF(TABULATE_BOYS)THEN
     !Pretabulate Gammafunction/Boysfunction 
     NULLIFY(sharedTUV%TABFJW)  !MXQN=13     MAXJ = 4*(MXQN - 1) + 2 
@@ -2210,6 +2213,7 @@ SUBROUTINE freeTUVitem(sharedTUV,Input)
  IF(INPUT%Operator .EQ. ErfcOperator) TABULATE_BOYS = .TRUE.
  IF(INPUT%Operator .EQ. ErfOperator ) TABULATE_BOYS = .TRUE.
  IF(INPUT%Operator .EQ. GGemCouOperator) TABULATE_BOYS = .TRUE.
+ IF(INPUT%Operator .EQ. epOperator) TABULATE_BOYS = .TRUE.
 
  IF(TABULATE_BOYS) CALL MEM_DEALLOC(sharedTUV%TABFJW)
  CALL MEM_DEALLOC(SharedTUV%TUVindex)

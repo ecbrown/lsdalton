@@ -121,6 +121,7 @@ do I=1,n
    AO%BATCH(I)%atom = 0
    AO%BATCH(I)%molecularIndex = 0
    AO%BATCH(I)%batch = 0
+   AO%BATCH(I)%batchfull = 0
    AO%BATCH(I)%maxContracted = 1
    AO%BATCH(I)%maxAngmom = 0
    nullify(AO%BATCH(I)%pExponents)
@@ -165,6 +166,7 @@ AO%nExp=1
 CALL MEM_ALLOC(AO%BATCH,1)
 call nullifyAOBATCH(AO)
 AO%BATCH(1)%batch=1
+AO%BATCH(1)%batchfull=1
 AO%BATCH(1)%nAngmom=1
 AO%BATCH(1)%nContracted(1)=1
 AO%BATCH(1)%startOrbital(1)=1
@@ -227,6 +229,7 @@ AO2%nPrimitives = AO1%nPrimitives
 AO2%atom= AO1%atom
 AO2%molecularIndex = AO1% molecularIndex
 AO2%batch = AO1%batch
+AO2%batchfull = AO1%batchfull
 AO2%maxContracted = AO1%maxContracted
 AO2%maxAngmom = AO1%maxAngmom
 AO2%nAngmom = AO1%nAngmom

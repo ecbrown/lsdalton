@@ -18,6 +18,12 @@ module ls_openrsp_wrapper
     use OpenRSP_f
     use ls_openrsp_perturbations
 
+    use Matrix_module, only: Matrix, &
+                             Matrixp
+
+    use response_wrapper_type_module, only: RSPSOLVERinputitem
+    use decompMod, only: DecompItem
+
     implicit none
 
     ! Input information for general response functions
@@ -31,7 +37,7 @@ module ls_openrsp_wrapper
         ! Ordered list of perturbation labels (perturbation tuple) for each
         ! property, size is sum(len_tuple), the first label of each property is
         ! the perturbation $a$
-        integer(kind=INTK), pointer :: pert_tuple(:)
+        integer(kind=QcPertInt), pointer :: pert_tuple(:)
         ! Number of different frequency configurations for each property, size
         ! is num_props
         integer(kind=INTK), pointer :: num_freq_configs(:)
@@ -44,6 +50,15 @@ module ls_openrsp_wrapper
         ! Number $k$ for the $(k, n)$ rule for each property (OpenRSP will
         ! determine the number $n$), size is the number of properties (num_props)
         integer(kind=INTK), pointer :: kn_rules(:)
+        ! Restarting flag for resuming incomplete runs - currently supported values:
+        ! 0 (default): Do not use any existing restarting information and do not
+        ! save any new restarting information
+        ! 3: Use any available restarting information and save all new restarting
+        ! information
+        integer(kind=INTK) :: r_flag = 0
+        ! (Absolute) value threshold for printing element of result tensor
+        ! MaR: Default is 1e-10 for now - change to zero before release
+        real(kind=realk) :: write_threshold = 1e-10
     end type rspfun_input_t
 
     ! Input information for general residues
@@ -70,7 +85,7 @@ module ls_openrsp_wrapper
         ! Ordered list of perturbation labels (perturbation tuple) for each
         ! property, size is sum(len_tuple), the first label of each property is
         ! the perturbation $a$
-        integer(kind=INTK), pointer :: pert_tuple(:)
+        integer(kind=QcPertInt), pointer :: pert_tuple(:)
         ! For each property and each excitation energy in the tuple, the number
         ! of perturbation labels whose sum of frequencies equals to that
         ! excitation energy, size is ``order_residue`` :math:`\times`
@@ -101,6 +116,15 @@ module ls_openrsp_wrapper
         ! Number $k$ for the $(k, n)$ rule for each property (OpenRSP will
         ! determine the number $n$), size is the number of properties (num_props)
         integer(kind=INTK), pointer :: kn_rules(:)
+        ! Restarting flag for resuming incomplete runs - currently supported values:
+        ! 0 (default): Do not use any existing restarting information and do not
+        ! save any new restarting information
+        ! 3: Use any available restarting information and save all new restarting
+        ! information
+        integer(kind=INTK) :: r_flag = 0
+        ! (Absolute) value threshold for printing element of result tensor
+        ! MaR: Default is 1e-10 for now - change to zero before release
+        real(kind=realk) :: write_threshold = 1e-10
     end type residue_input_t
 
     ! information read from LSDALON.INP for calculations using the OpenRSP library
@@ -117,7 +141,19 @@ integer(kind=INTK) :: max_mat = 0
         type(rspfun_input_t), pointer :: ls_rspfun_input
         ! Input information for general residues
         type(residue_input_t), pointer :: ls_residue_input
+        ! Input information for response equation solver
+        type(RSPSOLVERinputitem) ls_solver_input
+        ! Settings for decomposition and OAO decomposed overlap
+        type(decompItem), pointer :: ls_decomp
     end type openrsp_input_t
+
+!FIXME: Gao: temporary solution to circumvent the missing array of pointers in
+!Fortran language; in the future, type(Matrix) will be the host matrix instead
+!of type(Matrixp) that means QcMatrix library will be changed in the future
+    type, private :: MatrixpArray
+        private
+        type(Matrixp), pointer :: ptr_matp
+    end type MatrixpArray
 
     public :: ls_openrsp_init
     public :: ls_openrsp_read
@@ -132,11 +168,16 @@ integer(kind=INTK) :: max_mat = 0
     !> \brief Initializes the context of calculations using OpenRSP library
     !> \author Bin Gao
     !> \date 2015-02-20
+    !> \param decomp Contains settings for decomposition and OAO decomposed overlap
     !> \return ls_openrsp_input Context of calculations using OpenRSP library
-    subroutine ls_openrsp_init(ls_openrsp_input)
+    subroutine ls_openrsp_init(ls_openrsp_input, ls_decomp)
+        use response_wrapper_op_module, only: RSPSOLVERiputitem_set_default_config
         type(openrsp_input_t), intent(inout) :: ls_openrsp_input
+        type(decompItem), target, intent(in) :: ls_decomp
         nullify(ls_openrsp_input%ls_rspfun_input)
         nullify(ls_openrsp_input%ls_residue_input)
+        call RSPSOLVERiputitem_set_default_config(ls_openrsp_input%ls_solver_input)
+        ls_openrsp_input%ls_decomp => ls_decomp
     end subroutine ls_openrsp_init
 
     !> \brief Reads the input file LSDALTON.INP
@@ -249,7 +290,9 @@ integer(kind=INTK) :: max_mat = 0
                                                      ls_openrsp_input%ls_rspfun_input%pert_tuple,       &
                                                      ls_openrsp_input%ls_rspfun_input%num_freq_configs, &
                                                      ls_openrsp_input%ls_rspfun_input%pert_freqs,       &
-                                                     ls_openrsp_input%ls_rspfun_input%kn_rules)
+                                                     ls_openrsp_input%ls_rspfun_input%kn_rules,         &
+                                                     ls_openrsp_input%ls_rspfun_input%r_flag,           &
+                                                     ls_openrsp_input%ls_rspfun_input%write_threshold)
                     end if
                 ! keywords for general residues
                 case ('*RESIDUE')
@@ -404,6 +447,8 @@ integer(kind=INTK) :: max_mat = 0
                                                          ls_openrsp_input%ls_residue_input%num_freq_configs, &
                                                          ls_openrsp_input%ls_residue_input%pert_freqs,       &
                                                          ls_openrsp_input%ls_residue_input%kn_rules,         &
+                                                         ls_openrsp_input%ls_residue_input%r_flag,           &
+                                                         ls_openrsp_input%ls_residue_input%write_threshold,  &
                                                          ls_openrsp_input%ls_residue_input%residue_num_pert, &
                                                          ls_openrsp_input%ls_residue_input%residue_idx_pert, &
                                                          ls_openrsp_input%ls_residue_input%order_residue,    &
@@ -414,6 +459,87 @@ integer(kind=INTK) :: max_mat = 0
                         deallocate(ls_openrsp_input%ls_residue_input)
                         nullify(ls_openrsp_input%ls_residue_input)
                     end if
+                ! Input for response equation solver, simply modified from the
+                ! subroutine config_rsp_input() in lsdaltonsrc/configuration.F90
+                case ('*SOLVER')
+                    do
+                        read(lucmd,'(A40)') word
+                        if(word(1:1) == '!' .or. word(1:1) == '#') cycle
+                        if(word(1:1) == '*') then ! New property or *END OF INPUT
+                            backspace(lucmd)
+                            exit
+                        end if
+                        select case(word)
+                        case('.COMPLEX')
+                            ls_openrsp_input%ls_solver_input%rsp_complex = .true.
+                            read(lucmd,*) ls_openrsp_input%ls_solver_input%rsp_gamma
+                        case('.CONVTHR')
+                            read(lucmd,*) ls_openrsp_input%ls_solver_input%rsp_thresh
+                        case('.SYM_SOLVER')
+                            ls_openrsp_input%ls_solver_input%rsp_stdnew = .true.
+                            ls_openrsp_input%ls_solver_input%rsp_cmplxnew = .true.
+                            ls_openrsp_input%ls_solver_input%rsp_cpp = .false.
+                        case('.PAIR_SOLVER')
+                            ls_openrsp_input%ls_solver_input%rsp_cmplxnew = .false.
+                            ls_openrsp_input%ls_solver_input%rsp_cpp = .false.
+                        case('.MAXIT')
+                            read(lucmd,*) ls_openrsp_input%ls_solver_input%rsp_maxit
+                            ls_openrsp_input%ls_solver_input%rsp_maxred &
+                                = 2*ls_openrsp_input%ls_solver_input%rsp_maxit
+                        case('.MAXRED')
+                            read(lucmd,*) ls_openrsp_input%ls_solver_input%rsp_maxred
+                        case('.CONVDYN')
+                            read(lucmd,*) ls_openrsp_input%ls_solver_input%rsp_convdyn_type
+                            ls_openrsp_input%ls_solver_input%rsp_convdyn =.true.
+                            select case(ls_openrsp_input%ls_solver_input%rsp_convdyn_type)
+                            case('VTIGH')
+                                ls_openrsp_input%ls_solver_input%rsp_conv_factor = 1.0E-4_realk
+                            case('TIGHT')
+                                ls_openrsp_input%ls_solver_input%rsp_conv_factor = 1.0E-3_realk
+                            case('STAND')
+                                ls_openrsp_input%ls_solver_input%rsp_conv_factor = 1.0E-2_realk
+                            case('SLOPP')
+                                ls_openrsp_input%ls_solver_input%rsp_conv_factor = 1.0E-1_realk
+                            case default
+                                write(lupri,200) ' Keyword "'// &
+                                                 ls_openrsp_input%ls_solver_input%rsp_convdyn_type// &
+                                                 '" not recognized with .CONVDYN'
+                                write(lupri,200) ' Options are TIGHT, STANDARD, and SLOPPY.'
+                                call lsquit('ls_openrsp_read>> Illegal keyword with .CONVDYN', lupri)
+                            end select
+                        case('.QUIET')
+                            ls_openrsp_input%ls_solver_input%rsp_quiet = .true.
+                        case('.AOPREC')
+                            ls_openrsp_input%ls_solver_input%rsp_mo_precond = .false.
+                        case('.AOSTART')
+                            ls_openrsp_input%ls_solver_input%rsp_mostart = .false.
+                        case('.NOPREC')
+                            ls_openrsp_input%ls_solver_input%rsp_no_precond = .true.
+                        case('.EXCVECLINEQ')
+                            !use excitation vectors as additional initial guess for lineq
+                            ls_openrsp_input%ls_solver_input%UseExcitationVecs = .true.
+                        case('.SVD')
+                            !use SVD decomposition on the Residual in order to improve conv.
+                            ls_openrsp_input%ls_solver_input%doSVD = .true.
+                            !This is not fully tested more test on bigger systems required.
+                        case('.RESTEXC')
+                            read (lucmd,*) ls_openrsp_input%ls_solver_input%rsp_restart_nexci
+                            ls_openrsp_input%ls_solver_input%rsp_restart_exci = .true.
+                        case ('.NSTART')
+                            read(lucmd,*) ls_openrsp_input%ls_solver_input%rsp_no_of_startvectors
+                            ls_openrsp_input%ls_solver_input%rsp_startvectors = .true.
+                            ls_openrsp_input%ls_decomp%cfg_startvectors = .true.
+                            ls_openrsp_input%ls_decomp%cfg_no_of_startvectors &
+                                = ls_openrsp_input%ls_solver_input%rsp_no_of_startvectors
+                        case('.DTHR')
+                            !threshold for when excited states is considered degenerate
+                            read(lucmd,*) ls_openrsp_input%ls_solver_input%degenerateTHR
+                        case default
+                            write (lupri,200) ' Keyword "'//trim(word)// &
+                                              '" not recognized in *SOLVER.'
+                            call lsquit('ls_openrsp_read>> Illegal keyword in *SOLVER.', lupri)
+                        end select
+                    end do
                 case default
                     write(lupri,200) ' Keyword "'//trim(word)// &
                                      '" not recognized in **OPENRSP.'
@@ -711,6 +837,8 @@ integer(kind=INTK) :: max_mat = 0
                                        num_freq_configs, &
                                        pert_freqs,       &
                                        kn_rules,         &
+                                       r_flag,           &
+                                       write_thres,      &
                                        residue_num_pert, &
                                        residue_idx_pert, &
                                        order_residue,    &
@@ -720,11 +848,13 @@ integer(kind=INTK) :: max_mat = 0
         integer, intent(in) :: lucmd
         integer, intent(in) :: lupri
         logical, intent(inout) :: readword
+        integer(kind=INTK), intent(inout) :: r_flag
+        real(kind=realk), intent(inout) :: write_thres
         character(80), intent(inout) :: word
         integer(kind=INTK), intent(in) :: num_props
         integer(kind=INTK), intent(in) :: max_len_tuple
         integer(kind=INTK), intent(inout) :: len_tuple(:)
-        integer(kind=INTK), intent(inout) :: pert_tuple(:)
+        integer(kind=QcPertInt), intent(inout) :: pert_tuple(:)
         integer(kind=INTK), intent(inout) :: num_freq_configs(:)
         real(kind=realk), intent(inout) :: pert_freqs(:)
         integer(kind=INTK), intent(inout) :: kn_rules(:)
@@ -778,7 +908,12 @@ integer(kind=INTK) :: max_mat = 0
                 cycle
             else if (word(1:1)=='*') then
                 exit
+            else if (trim(word)=='$RESTART_FLAG') then
+                read(lucmd,*,err=908,end=908) r_flag
+            else if (trim(word)=='$WRITE_THRES') then
+                read(lucmd,*,err=909,end=909) write_thres
             else if (trim(word)=='$PROPERTY') then
+
                 iprop = iprop+1
                 ! reads information of a property
                 frequency_got = .false.
@@ -820,6 +955,7 @@ integer(kind=INTK) :: max_mat = 0
                                        ifreq = afreq+1
                                        pert_freqs(ifreq) = 0.0
                                        do jpert = 2, len_tuple(iprop)
+                                       
                                           ifreq = ifreq+1
                                           if (static_pert(jpert)) then
                                               pert_freqs(ifreq) = 0.0
@@ -923,6 +1059,12 @@ integer(kind=INTK) :: max_mat = 0
 907     write(lupri,200) '(Prop.,Pert.,Order) of '//trim(job_name), iprop, jpert, iorder
         call lsquit('ls_openrsp_read_general>> failed to read residue_idx_pert', &
                     lupri)
+908     write(lupri,200) 'Job name '//trim(job_name)
+        call lsquit('ls_openrsp_read_general>> failed to read restart setup flag', &
+                    lupri)
+909     write(lupri,200) 'Job name '//trim(job_name)
+        call lsquit('ls_openrsp_read_general>> failed to read result tensor element write threshold', &
+                    lupri)
 100     format(A)
 200     format(A,3I6)
     end subroutine ls_openrsp_read_general
@@ -936,8 +1078,6 @@ integer(kind=INTK) :: max_mat = 0
 !FIXME: LSDalton developers should know what mol_info exactly is
     !> \param mol_info
     !> \param ls_setting Integral evalualtion settings
-    !> \param decomp Contains settings for decomposition and OAO decomposed overlap
-    !> \param rspsolverinput General information for response solver
     !> \param ls_openrsp_input Context of calculations using OpenRSP library
     !> \param F Fock matrix
     !> \param D Density matrix
@@ -947,19 +1087,15 @@ integer(kind=INTK) :: max_mat = 0
                               luerr,            &
                               mol_info,         &
                               ls_setting,       &
-                              decomp,           &
-                              rspsolverinput,   &
                               ls_openrsp_input, &
                               F,                &
                               D,                &
                               S)
+        use, intrinsic :: iso_c_binding
         use molecule_typetype, only: MOLECULEINFO
         use molecule_type, only: molecule_get_num_atoms
         use TYPEDEFTYPE, only: LSSETTING
-        use decompMod, only: DecompItem
         use response_wrapper_type_module, only: RSPSOLVERinputitem
-        use Matrix_module, only: Matrix, &
-                                 Matrixp
         use matrix_operations, only: mat_init, &
                                      mat_free
         use matrixp_operations, only: Matrixp_SetMat,    &
@@ -1004,8 +1140,6 @@ integer(kind=INTK) :: max_mat = 0
         integer, intent(in) :: luerr
         type(MOLECULEINFO), intent(in) :: mol_info
         type(LSSETTING), target, intent(in) :: ls_setting
-        type(decompItem), intent(in) :: decomp
-        type(RSPSOLVERinputitem), intent(in) :: rspsolverinput
         type(openrsp_input_t), intent(in) :: ls_openrsp_input
         type(Matrix), target, intent(in) :: F
         type(Matrix), target, intent(in) :: D
@@ -1013,14 +1147,11 @@ integer(kind=INTK) :: max_mat = 0
         ! number of atoms
         integer num_atoms
         ! configuration for linear response equation/response eigenvalue solvers
-        type(openrsp_solver_cfg_t) ls_rsp_solver_cfg
+        type(openrsp_solver_cfg_t), pointer :: ls_rsp_solver_cfg
         ! configuration for nuclear Hamiltonian
-        type(openrsp_nucham_cfg_t) ls_nucham_cfg
+        type(openrsp_nucham_cfg_t), pointer :: ls_nucham_cfg
         ! configuration for integrals
-        type(openrsp_integral_cfg_t) ls_integral_cfg
-        ! encoded user context
-        integer(kind=INTK) len_user_ctx
-        character(len=1), allocatable :: user_ctx(:)
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! context of response theory calculations
         type(OpenRSP) open_rsp
         ! number of components of perturbations up to their maximal orders
@@ -1058,7 +1189,7 @@ integer(kind=INTK) :: max_mat = 0
         ! ``[num_excit][order_residue]`` so that each eigenvector has its
         ! corresponding excitation energy in ``excit_energy``
         type(Matrix), pointer :: eigen_vector_read(:)
-        type(Matrixp), pointer :: eigen_vector_matrixp(:)
+        type(MatrixpArray), pointer :: eigen_vector_matrixp(:)
         type(QcMat), pointer :: eigen_vector(:)
         ! incremental recorders
         integer(kind=INTK) iext, jext, kext, iorder
@@ -1070,26 +1201,32 @@ integer(kind=INTK) :: max_mat = 0
             call molecule_get_num_atoms(mol_info, num_atoms)
             ! sets the configurations for linear response equation/response
             ! eigenvalue solvers and integrals
-            call ls_openrsp_init_cfg(num_atoms,         &
-                                     nbast,             &
-                                     lupri,             &
-                                     luerr,             &
-                                     ls_setting,        &
-                                     decomp,            &
-                                     rspsolverinput,    &
-                                     F,                 &
-                                     D,                 &
-                                     S,                 &
-                                     ls_rsp_solver_cfg, &
-                                     ls_nucham_cfg,     &
+            allocate(ls_rsp_solver_cfg)
+            allocate(ls_nucham_cfg)
+            allocate(ls_integral_cfg)
+            call ls_openrsp_init_cfg(num_atoms,                        &
+                                     nbast,                            &
+                                     lupri,                            &
+                                     luerr,                            &
+                                     ls_setting,                       &
+                                     ls_openrsp_input%ls_decomp,       &
+                                     ls_openrsp_input%ls_solver_input, &
+                                     F,                                &
+                                     D,                                &
+                                     S,                                &
+                                     ls_rsp_solver_cfg,                &
+                                     ls_nucham_cfg,                    &
                                      ls_integral_cfg)
             ! creates the context of response theory calculations
-            ierr = OpenRSPCreate_f(open_rsp)
+            !FIXME: num_atoms will be removed, probably in next release
+            ierr = OpenRSPCreate_f(open_rsp, num_atoms)
             if (ierr/=QSUCCESS) then
                 write(lupri,100) ierr
                 call lsquit('ls_openrsp_run>> call OpenRSPCreate_f()', &
                             lupri)
             end if
+            ! Temporary solution for printing
+            call OpenRSPSetUserOutput_f(lupri)
             ! sets the information of perturbations
             allocate(pert_num_comps(sum(OPENRSP_PERT_MAX_ORDERS)), stat=ierr)
             if (ierr/=0) then
@@ -1102,7 +1239,7 @@ integer(kind=INTK) :: max_mat = 0
                                              OPENRSP_PERT_LABELS,     &
                                              OPENRSP_PERT_MAX_ORDERS, &
                                              pert_num_comps,          &
-                                             (/'F','I','X','M','E'/), &
+                                             C_NULL_PTR,              &
                                              ls_openrsp_get_pert_concatenation)
             if (ierr/=QSUCCESS) then
                 write(lupri,100) ierr
@@ -1110,44 +1247,24 @@ integer(kind=INTK) :: max_mat = 0
                             lupri)
             end if
             deallocate(pert_num_comps)
-            ! encodes the configuration of nuclear Hamiltonian
-            len_user_ctx = size(transfer(ls_nucham_cfg, user_ctx))
-            allocate(user_ctx(len_user_ctx), stat=ierr)
-            if (ierr/=0) then
-                write(lupri,100) ierr
-                call lsquit('ls_openrsp_run>> memory for the configuration of nuclear Hamiltonian', &
-                            lupri)
-            end if
-            user_ctx = transfer(ls_nucham_cfg, user_ctx)
-            ! sets the nuclear Hamiltonian
-            ierr = OpenRSPSetNucHamilton_f(open_rsp,                   &
-                                           OPENRSP_NUCHAM_NUM_PERT,    &
-                                           OPENRSP_NUCHAM_PERT_LABELS, &
-                                           OPENRSP_NUCHAM_PERT_ORDERS, &
-                                           user_ctx,                   &
-                                           ls_openrsp_get_nuc_contrib, &
-                                           num_atoms)
+            ! adds the nuclear Hamiltonian
+            ierr = OpenRSPAddZeroOper_f(open_rsp,                   &
+                                        OPENRSP_NUCHAM_NUM_PERT,    &
+                                        OPENRSP_NUCHAM_PERT_LABELS, &
+                                        OPENRSP_NUCHAM_PERT_ORDERS, &
+                                        c_loc(ls_nucham_cfg),       &
+                                        ls_openrsp_get_nuc_contrib)
             if (ierr/=QSUCCESS) then
                 write(lupri,100) ierr
-                call lsquit('ls_openrsp_run>> call OpenRSPSetNucHamilton_f()', &
+                call lsquit('ls_openrsp_run>> call OpenRSPAddZeroOper_f()', &
                             lupri)
             end if
-            deallocate(user_ctx)
-            ! encodes the configuration of integral calculations
-            len_user_ctx = size(transfer(ls_integral_cfg, user_ctx))
-            allocate(user_ctx(len_user_ctx), stat=ierr)
-            if (ierr/=0) then
-                write(lupri,100) ierr
-                call lsquit('ls_openrsp_run>> memory for the configuration of integral calculations', &
-                            lupri)
-            end if
-            user_ctx = transfer(ls_integral_cfg, user_ctx)
             ! sets the context of overlap operator
             ierr = OpenRSPSetOverlap_f(open_rsp,                    &
                                        OPENRSP_OVERLAP_NUM_PERT,    &
                                        OPENRSP_OVERLAP_PERT_LABELS, &
                                        OPENRSP_OVERLAP_PERT_ORDERS, &
-                                       user_ctx,                    &
+                                       c_loc(ls_integral_cfg),      &
                                        ls_openrsp_overlap_mat,      &
                                        ls_openrsp_overlap_exp)
             if (ierr/=QSUCCESS) then
@@ -1160,7 +1277,7 @@ integer(kind=INTK) :: max_mat = 0
                                        OPENRSP_ONEOPER_NUM_PERT,    &
                                        OPENRSP_ONEOPER_PERT_LABELS, &
                                        OPENRSP_ONEOPER_PERT_ORDERS, &
-                                       user_ctx,                    &
+                                       c_loc(ls_integral_cfg),      &
                                        ls_openrsp_one_oper_mat,     &
                                        ls_openrsp_one_oper_exp)
             if (ierr/=QSUCCESS) then
@@ -1173,7 +1290,7 @@ integer(kind=INTK) :: max_mat = 0
                                        OPENRSP_TWOOPER_NUM_PERT,    &
                                        OPENRSP_TWOOPER_PERT_LABELS, &
                                        OPENRSP_TWOOPER_PERT_ORDERS, &
-                                       user_ctx,                    &
+                                       c_loc(ls_integral_cfg),      &
                                        ls_openrsp_two_oper_mat,     &
                                        ls_openrsp_two_oper_exp)
             if (ierr/=QSUCCESS) then
@@ -1186,7 +1303,7 @@ integer(kind=INTK) :: max_mat = 0
                                      OPENRSP_XCFUN_NUM_PERT,    &
                                      OPENRSP_XCFUN_PERT_LABELS, &
                                      OPENRSP_XCFUN_PERT_ORDERS, &
-                                     user_ctx,                  &
+                                     c_loc(ls_integral_cfg),    &
                                      ls_openrsp_xc_mat,         &
                                      ls_openrsp_xc_exp)
             if (ierr/=QSUCCESS) then
@@ -1194,26 +1311,15 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> call OpenRSPAddXCFun_f()', &
                             lupri)
             end if
-            deallocate(user_ctx)
-            ! encodes the configuration of linear response equation solver
-            len_user_ctx = size(transfer(ls_rsp_solver_cfg, user_ctx))
-            allocate(user_ctx(len_user_ctx), stat=ierr)
-            if (ierr/=0) then
-                write(lupri,100) ierr
-                call lsquit('ls_openrsp_run>> memory for the configuration of linear response equation solver', &
-                            lupri)
-            end if
-            user_ctx = transfer(ls_rsp_solver_cfg, user_ctx)
             ! sets the context of linear response equation solver
-            ierr = OpenRSPSetLinearRSPSolver_f(open_rsp, &
-                                               user_ctx, &
+            ierr = OpenRSPSetLinearRSPSolver_f(open_rsp,                 &
+                                               c_loc(ls_rsp_solver_cfg), &
                                                ls_openrsp_linear_rsp_solver)
             if (ierr/=QSUCCESS) then
                 write(lupri,100) ierr
                 call lsquit('ls_openrsp_run>> call OpenRSPSetLinearRSPSolver_f()', &
                             lupri)
             end if
-            deallocate(user_ctx)
             ! assembles the context of response theory calculations
             ierr = OpenRSPAssemble_f(open_rsp)
             if (ierr/=QSUCCESS) then
@@ -1314,6 +1420,8 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> failed to allocate val_props', &
                             lupri)
             end if
+            
+            
             ! run the calculations using OpenRSP library
             ierr = OpenRSPGetRSPFun_f(open_rsp,                                          &
                                       F_unpert,                                          &
@@ -1325,6 +1433,8 @@ integer(kind=INTK) :: max_mat = 0
                                       ls_openrsp_input%ls_rspfun_input%num_freq_configs, &
                                       ls_openrsp_input%ls_rspfun_input%pert_freqs,       &
                                       ls_openrsp_input%ls_rspfun_input%kn_rules,         &
+                                      ls_openrsp_input%ls_rspfun_input%r_flag,           &
+                                      ls_openrsp_input%ls_rspfun_input%write_threshold,  &
                                       size_props,                                        &
                                       val_props)
             if (ierr/=QSUCCESS) then
@@ -1334,7 +1444,7 @@ integer(kind=INTK) :: max_mat = 0
 !FIXME: check if closed shell restricted calculation
             write(lupri,'()')
             write(lupri,'(A)') '<<Response functions from OpenRSP>>='
-            write(lupri,300) 2.0_realk*val_props(1:2*size_props)
+            write(lupri,300) val_props(1:2*size_props)
             write(lupri,'(A)') '@'
             write(lupri,'()')
             deallocate(val_props)
@@ -1345,9 +1455,9 @@ integer(kind=INTK) :: max_mat = 0
         if (associated(ls_openrsp_input%ls_residue_input)) then
             ! checks the validity of excitations
             num_excit_read = maxval(ls_openrsp_input%ls_residue_input%idx_excit)
-            if (decomp%cfg_rsp_nexcit<num_excit_read) then
+            if (ls_openrsp_input%ls_decomp%cfg_rsp_nexcit<num_excit_read) then
                 write(lupri,200) 'number of solved excited states', &
-                                 decomp%cfg_rsp_nexcit
+                                 ls_openrsp_input%ls_decomp%cfg_rsp_nexcit
                 write(lupri,200) 'required excited states for residues', &
                                  ls_openrsp_input%ls_residue_input%idx_excit
                 call lsquit('ls_openrsp_run>> insufficient number of solved excited states', &
@@ -1411,7 +1521,8 @@ integer(kind=INTK) :: max_mat = 0
             end if
             ! we first save the Matrix of each excitation into a Matrixp type
             do iext = 1, num_excit_read
-                call Matrixp_SetMat(eigen_vector_matrixp(iext), &
+                allocate(eigen_vector_matrixp(iext)%ptr_matp)
+                call Matrixp_SetMat(eigen_vector_matrixp(iext)%ptr_matp, &
                                     eigen_vector_read(iext))
             end do
             ! then set the Matrixp type of each excitation as an external matrix
@@ -1438,7 +1549,7 @@ integer(kind=INTK) :: max_mat = 0
                                                  idx_block_row=IDX_BLOCKS(1), &
                                                  idx_block_col=IDX_BLOCKS(2), &
                                                  data_type=QREALMAT,          &
-                                                 A_ext=eigen_vector_matrixp(kext))
+                                                 A_ext=eigen_vector_matrixp(kext)%ptr_matp)
                     if (ierr/=QSUCCESS) then
                         write(lupri,100) ierr, jext, kext
                         call lsquit('ls_openrsp_run>> call QcMatSetExternalMat_f(eigen_vector)', &
@@ -1464,8 +1575,8 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> failed to allocate val_props', &
                             lupri)
             end if
+            
             ! run the calculations using OpenRSP library
-#if defined(OPENRSP_WITH_RESIDUE)
             ierr = OpenRSPGetResidue_f(open_rsp,                                           &
                                        F_unpert,                                           &
                                        D_unpert,                                           &
@@ -1482,13 +1593,14 @@ integer(kind=INTK) :: max_mat = 0
                                        ls_openrsp_input%ls_residue_input%num_freq_configs, &
                                        ls_openrsp_input%ls_residue_input%pert_freqs,       &
                                        ls_openrsp_input%ls_residue_input%kn_rules,         &
+                                       ls_openrsp_input%ls_residue_input%r_flag,           &
+                                       ls_openrsp_input%ls_residue_input%write_threshold,  &
                                        size_props,                                         &
                                        val_props)
             if (ierr/=QSUCCESS) then
                 write(lupri,100) ierr
                 call lsquit('ls_openrsp_run>> call OpenRSPGetResidue_f()', lupri)
             end if
-#endif
             ! cleans up
             do iext = 1, size(eigen_vector)
                 ierr = QcMatDestroy_f(A=eigen_vector(iext))
@@ -1502,7 +1614,9 @@ integer(kind=INTK) :: max_mat = 0
             nullify(eigen_vector)
             do iext = 1, num_excit_read
                 call mat_free(eigen_vector_read(iext))
-                call Matrixp_Nullify(eigen_vector_matrixp(iext))
+                call Matrixp_Nullify(eigen_vector_matrixp(iext)%ptr_matp)
+                deallocate(eigen_vector_matrixp(iext)%ptr_matp)
+                nullify(eigen_vector_matrixp(iext)%ptr_matp)
             end do
             deallocate(eigen_vector_read)
             nullify(eigen_vector_read)
@@ -1513,7 +1627,7 @@ integer(kind=INTK) :: max_mat = 0
 !FIXME: check if closed shell restricted calculation
             write(lupri,'()')
             write(lupri,'(A)') '<<Residues from OpenRSP>>='
-            write(lupri,300) 2.0_realk*val_props(1:2*size_props)
+            write(lupri,300) val_props(1:2*size_props)
             write(lupri,'(A)') '@'
             write(lupri,'()')
             deallocate(val_props)
@@ -1551,6 +1665,9 @@ integer(kind=INTK) :: max_mat = 0
                 write(lupri,100) ierr
                 call lsquit('ls_openrsp_run>> call OpenRSPDestroy_f()', lupri)
             end if
+            deallocate(ls_nucham_cfg)
+            deallocate(ls_integral_cfg)
+            deallocate(ls_rsp_solver_cfg)
         end if
 100     format('ls_openrsp_run>> ',8I8)
 200     format('ls_openrsp_run>> ',A,60I8)

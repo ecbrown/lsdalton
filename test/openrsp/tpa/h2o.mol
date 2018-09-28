@@ -1,0 +1,10 @@
+BASIS
+3-21G
+Wasser ohne Symmetrie und mit derselben Geometrie wie in Wasser_01
+mit SVP
+Atomtypes=2 Nosymmetry
+Charge=8.0 Atoms=1
+O    0.00000000000000    0.00000000000000    -0.12178983933899         
+Charge=1.0 Atoms=2                                                 
+H    1.41713420892173    0.00000000000000     0.96657854674257       
+H   -1.41713420892173    0.00000000000000     0.96657854674257     

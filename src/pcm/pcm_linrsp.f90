@@ -8,7 +8,7 @@ use pcm_config, only: pcmtype, PCM, pcm_cfg, pcm_global, context_
 use pcm_precision
 use pcmsolver
 use pcm_integrals, only: get_electronic_mep
-use integralinterfacemod, only: II_get_ep_ab
+use integralinterfacemod, only: II_get_ep_mat
 use matrix_module
 use lstiming, only: lstimer
 
@@ -42,7 +42,7 @@ contains
 !> a nonequilibrium formulation.
 subroutine pcm_OITasc_mep(Gpcm, Bmat)
 
-   type(matrix), intent(inout) :: Gpcm
+   type(matrix), dimension(1), intent(inout) :: Gpcm
    type(matrix), intent(in)    :: Bmat
 
    integer(4)   :: irrep
@@ -75,13 +75,13 @@ subroutine pcm_OITasc_mep(Gpcm, Bmat)
    call lstimer('OITASC', ts_asc, te_asc, pcm_global%global_print_unit)
 
    call lstimer('START ', ts_oper, te_oper, pcm_global%global_print_unit)
-   call II_get_ep_ab(pcm_global%global_print_unit, &
-                     pcm_global%global_error_unit, &
-                     pcm_global%integral_settings, &
-                     Gpcm,                         &
-                     int(pcm_global%nr_points),    &
-                     pcm_global%tess_cent,         &
-                     asc)
+   call II_get_ep_mat(pcm_global%global_print_unit, &
+                      pcm_global%global_error_unit, &
+                      pcm_global%integral_settings, &
+                      Gpcm,                         &
+                      int(pcm_global%nr_points),    &
+                      pcm_global%tess_cent,         &
+                      asc,0,0,1)
    call lstimer('OITPCM', ts_oper, te_oper, pcm_global%global_print_unit)
 
    deallocate(mep)

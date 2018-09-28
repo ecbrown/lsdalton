@@ -7,7 +7,7 @@ use typedeftype, only: lssetting
 use pcm_config, only: pcmtype, pcm_cfg, PCM, pcm_global, context_
 use pcm_precision
 use pcmsolver
-use integralinterfacemod, only: II_get_ep_ab
+use integralinterfacemod, only: II_get_ep_mat
 use matrix_module
 use lstiming, only: lstimer
 use pcm_integrals, only: get_nuclear_mep, get_electronic_mep, get_mep
@@ -45,8 +45,8 @@ contains
 !> apparent surface charge specified by the charge_name variable.
 subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
 
-   type(matrix),      intent(in) :: density_matrix
-   type(matrix),   intent(inout) :: fock_matrix
+   type(matrix), intent(in) :: density_matrix
+   type(matrix), dimension(1), intent(inout) :: fock_matrix
    real(c_double), intent(inout) :: pol_ene
 
    real(c_double), allocatable :: asc(:)
@@ -71,13 +71,13 @@ subroutine pcm_scf_driver(density_matrix, fock_matrix, pol_ene)
    allocate(asc(pcm_global%nr_points))
    asc = 0.0_dp
    call pcmsolver_get_surface_function(context_, pcm_global%nr_points, asc, asc_tot)
-   call II_get_ep_ab(pcm_global%global_print_unit, &
-                     pcm_global%global_error_unit, &
-                     pcm_global%integral_settings, &
-                     fock_matrix,                  &
-                     int(pcm_global%nr_points),    &
-                     pcm_global%tess_cent,         &
-                     asc)
+   call II_get_ep_mat(pcm_global%global_print_unit, &
+                      pcm_global%global_error_unit, &
+                      pcm_global%integral_settings, &
+                      fock_matrix,                  &
+                      int(pcm_global%nr_points),    &
+                      pcm_global%tess_cent,         &
+                      asc,0,0,1)
    deallocate(asc)
    call lstimer('PCMFCK', ts_fock, te_fock, pcm_global%global_print_unit)
 

@@ -9,7 +9,7 @@ use matrix_module
 use matrix_operations
 use molecule_typetype, only: moleculeinfo, atomitem
 use pcm_utils, only: get_molecule
-use integralinterfacemod, only: II_get_ep_integrals3, II_get_ep_ab
+use integralinterfacemod, only: II_get_ep_potential
 
 implicit none
 
@@ -104,13 +104,13 @@ subroutine get_electronic_mep(nr_points, centers, mep, density_matrix, setting, 
    integer,         intent(in)  :: lupri, luerr
    integer(kind=regint_k)       :: ipoint
 
-   call II_get_ep_integrals3(lupri,          &
-                             luerr,          &
-                             setting,        &
-                             centers,        &
-                             nr_points,      &
-                             density_matrix, &
-                             mep)
+   call II_get_ep_potential(lupri,          &
+                            luerr,          &
+                            setting,        &
+                            centers,        &
+                            nr_points,      &
+                            density_matrix, &
+                            mep,0,0,1)
    ! Change the sign
    mep = -1.0 * mep
 

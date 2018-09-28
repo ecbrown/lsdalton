@@ -776,7 +776,7 @@ contains
     !$OMP END PARALLEL DO
 
     !   Electronic contribution
-    call II_get_ep_integrals3(ls%lupri,ls%luerr,ls%setting,R,nGRIDPOINTS,D,emoorb)
+    call II_get_ep_potential(ls%lupri,ls%luerr,ls%setting,R,nGRIDPOINTS,D,emoorb,0,0,1)
     !   Add the two
     deallocate(R)
 

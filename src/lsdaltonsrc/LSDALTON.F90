@@ -104,6 +104,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use II_XC_interfaceModule, only: II_get_AbsoluteValue_overlap, &
        & II_get_AbsoluteValue_overlapSame
   use infpar_module
+  use ThermiteTensor, only: tt_test
 #ifdef VAR_DEC
   use dec_main_mod
 #endif
@@ -178,6 +179,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
         
   ! Timing of individual steps
   CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
+  IF (config%integral%debugTT) THEN
+    call tt_test(ls%setting,nbast,lupri,luerr)
+!    RETURN
+  ENDIF
   IF(config%papitest)THEN
 #ifdef VAR_PAPI
      call papi_example(LUPRI)
@@ -704,8 +709,6 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                                 luerr,                          &
                                 ls%INPUT%MOLECULE,              &
                                 ls%setting,                     &
-                                config%decomp,                  &
-                                config%response%rspsolverinput, &
                                 config%ls_openrsp_input,        &
 !FIXME: unrestricted??
                                 F(1),                           &
