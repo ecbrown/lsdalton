@@ -34,8 +34,6 @@ set(ExternalProjectCMakeArgs
     -DLANG_F_MODULE=qcmatrix_backend
     -DLANG_F_MATRIX=Matrixp
     -DQCMATRIX_Fortran_API=F03
-    -DBLAS_LIBRARIES=None
-    -DLAPACK_LIBRARIES=None
     -DPARENT_MODULE_DIR=${CMAKE_Fortran_MODULE_DIRECTORY}
    )
 add_external(qcmatrix)

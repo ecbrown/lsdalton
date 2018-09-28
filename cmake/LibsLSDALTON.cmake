@@ -144,7 +144,6 @@ if(ENABLE_RSP)
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
         -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
         -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
-        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-matrix-defop)
     unset(ExternalProjectCMakeArgs)
@@ -304,7 +303,6 @@ if(ENABLE_RSP)
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
         -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
         -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
-        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-openrsp)
     unset(ExternalProjectCMakeArgs)
