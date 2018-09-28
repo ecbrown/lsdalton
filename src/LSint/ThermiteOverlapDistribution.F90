@@ -15,51 +15,34 @@ use OverlapType
 use integral_type
 use lstensor_typetype
 use memory_handling
-TYPE Allocitem
-Integer        :: maxPrimAngmomLHS(20)    !used for Rtuv-tensor
-Integer        :: maxPrimAngmomRHS(20)    !used for Rtuv-tensor
-!========================================= 
-Integer,pointer        :: maxPrimLHSA(:)      !used for integrals+overlap 
-Integer,pointer        :: maxPrimTUVLHSA(:)   !used for integrals+overlap 
-Integer,pointer        :: maxnAngLHSA(:)      !used for overlap 
-Integer,pointer        :: maxContLHSA(:)      !used for orbital 
-Integer,pointer        :: maxAngmomOrbLHSA(:) !used for orbital 
-Integer,pointer        :: maxTUVLHSA(:)       !used for F-type overlap 
-Integer,pointer        :: maxTotOrbLHSA(:)    !used for temporary array (PQ) 
-Integer,pointer        :: maxijkLHSA(:)       !used for temporary array (PQ) 
-Integer,pointer        :: maxETUVlenLHSA(:)   !used for overlap (Ecoeff)
-!========================================= 
-Integer,pointer        :: maxPrimRHSA(:) 
-Integer,pointer        :: maxPrimTUVRHSA(:) 
-Integer,pointer        :: maxnAngRHSA(:) 
-Integer,pointer        :: maxContRHSA(:) 
-Integer,pointer        :: maxAngmomOrbRHSA(:) 
-Integer,pointer        :: maxTUVRHSA(:) 
-Integer,pointer        :: maxTotOrbRHSA(:) 
-Integer,pointer        :: maxijkRHSA(:) 
-Integer,pointer        :: maxETUVlenRHSA(:) 
-!========================================== 
-Integer                :: maxPrimLHS       !used for integrals+overlap
-Integer                :: maxPrimTUVLHS    !used for integrals+overlap
-Integer                :: maxnAngLHS       !used for overlap
-Integer                :: maxContLHS       !used for orbital
-Integer                :: maxAngmomOrbLHS  !used for orbital
-Integer                :: maxAngmomLHS     !used for overlap
-Integer                :: maxTUVLHS        !used for F-type overlap
-Integer                :: maxTotOrbLHS     !used for temporary array (PQ)
-Integer                :: maxijkLHS        !used for temporary array (PQ)
-Integer                :: maxETUVlenLHS
 
-Integer                :: maxPrimRHS
-Integer                :: maxPrimTUVRHS
-Integer                :: maxnAngRHS
-Integer                :: maxContRHS
-Integer                :: maxAngmomOrbRHS
-Integer                :: maxAngmomRHS
-Integer                :: maxTUVRHS
-Integer                :: maxTotOrbRHS
-Integer                :: maxijkRHS
-Integer                :: maxETUVlenRHS
+TYPE AllocOverlapItem
+Integer                :: maxPrim       !maximal # of primitives (overlap)
+Integer                :: maxPrimTUV    !maximal # of primitive tuv's (overlap)
+Integer                :: maxnAng       !maximal # of angular momenta (overlap)
+Integer                :: maxCont       !maximal # of contracted functions (overlap)
+Integer                :: maxAngmomOrb  !maximal # of angular momenta in AO batch (ORBITAL)
+Integer                :: maxAngmom     !maximal # of angular momenta in OD batch (overlap)
+Integer                :: maxTUV        !maximal # of tuv's (overlap)
+Integer                :: maxTotOrb     !maximal # of orbitals (overlap)
+Integer                :: maxijk        !maximal # of ijk components (overlap)
+Integer                :: maxETUVlen    !maximal Etuv length (overlap)
+END TYPE AllocOverlapItem
+
+TYPE Allocitem
+
+Integer        :: maxPrimAngmomLHS(20)         !maximal number of primitives for each angular momenta
+Integer        :: maxPrimAngmomRHS(20)         !maximal number of primitives for each angular momenta
+Integer        :: nLHStype                     !number of LHS types
+Integer        :: nRHStype                     !number of RHS types
+Integer        :: maxGeoLHS                    !max geometrical derivative order of LHS (upto maxGeo)
+Integer        :: maxGeoRHS                    !max geometrical derivative order of RHS (upto maxGeo)
+TYPE(AllocOverlapItem)         :: LHSmax       !maximal values for the LHS
+TYPE(AllocOverlapItem)         :: RHSmax       !maximal values for the RHS
+TYPE(AllocOverlapItem),pointer :: LHStype(:,:) !LHS max values for each ODtype and geometrical derivative order
+TYPE(AllocOverlapItem),pointer :: RHStype(:,:) !RHS max values for each ODtype and geometrical derivative order
+Logical        :: LHStype_allocated
+Logical        :: RHStype_allocated
 END TYPE Allocitem
 
 !Simen Should remove all explicit dependence on IntegralItem from this file
@@ -155,7 +138,7 @@ Real(realk)         :: e1,e2,d2,signP,DMATmax
 !Character(len=80)   :: t1,t2
 Type(lstensor),pointer :: DMAT2
 Type(lstensor),pointer :: GAB2
-LOGICAL             :: LHS, DMATscreen,useFTUV,doscreen,screen,DMATpermute
+LOGICAL             :: LHS, DMATscreen,useFTUV,doscreen,screen,DMATpermute,nucpot
 Integer :: ndmat,idmat,indexETUV,l,nETUV,nTUV,maxangmom,minangmom,offset2
 Integer :: iA12,iA1,iA2,startA2,maxnp,norder,nOperatorComp,maxBat,maxAng,offset1
 Integer,pointer     :: lenEtuv(:)
@@ -165,6 +148,7 @@ integer :: iDer
 integer(kind=short) :: maxPrimGab,maxPrimGabElm,Dmatmax2
 integer(kind=short),pointer :: primgabmat(:,:)
 !
+nucpot = Input%operator .EQ. NucpotOperator .OR. Input%operator .EQ. epOperator
 maxPrimGabElm=shortzero
 DMATscreen = .FALSE.
 NULLIFY(DMAT2)
@@ -195,7 +179,6 @@ IF(IELECTRON.EQ. 1)THEN
    ndim5=INPUT%nMagDerivCompP
    P%startGeoORder = 0
    P%endGeoOrder = Input%geoDerOrderP
-   P%nCartesianMomentComp=1
    CMorder = 0
    signP=1.0E0_realk
    P%DO_MULMOM  = .FALSE.
@@ -221,10 +204,9 @@ ELSE
       ENDIF
    ENDIF
    LHS=.FALSE.
-   ndim5=INPUT%nCartesianMomentComp*INPUT%nMagDerivCompQ
+   ndim5=INPUT%nOperatorComp*INPUT%nMagDerivCompQ
    P%startGeoORder = 0
    P%endGeoOrder = input%geoDerOrderQ
-   P%nCartesianMomentComp=INPUT%nCartesianMomentComp
    CMorder = INPUT%CMorder
    signP=-1.0E0_realk
    IF(INPUT%OPERATOR .EQ.MulmomOperator) THEN
@@ -242,9 +224,11 @@ IF(DoAlloc)THEN
  CALL ALLOC_ORBITAL(P%orbital2,ODB%AO(2)%p%nprimitives,1,ODB%AO(2)%p%nAngmom,ODB%AO(2)%p%maxAngmom,.FALSE.,IELECTRON)
  call mem_ODpointer_alloc(P%Orb1atom,1,IELECTRON)
  call mem_ODpointer_alloc(P%Orb1batch,1,IELECTRON)
+ call mem_ODpointer_alloc(P%Orb1batchfull,1,IELECTRON)
  call mem_ODpointer_alloc(P%Orb1mol,1,IELECTRON)
  call mem_ODpointer_alloc(P%Orb2atom,1,IELECTRON)
  call mem_ODpointer_alloc(P%Orb2batch,1,IELECTRON)
+ call mem_ODpointer_alloc(P%Orb2batchfull,1,IELECTRON)
  call mem_ODpointer_alloc(P%Orb2mol,1,IELECTRON)
 ENDIF
 
@@ -257,9 +241,13 @@ P%Orb2mol(1) = ODB%AO(2)%p%molecularIndex
 IF(.NOT.(Input%CS_int).OR.Input%RealGabMatrix)THEN !default
    P%Orb1batch(1) = ODB%AO(1)%p%batch
    P%Orb2batch(1) = ODB%AO(2)%p%batch
+   P%Orb1batchfull(1) = ODB%AO(1)%p%batchfull
+   P%Orb2batchfull(1) = ODB%AO(2)%p%batchfull
 ELSE !Screening integrals 
    P%Orb1batch(1) = ODB%IA 
    P%Orb2batch(1) = ODB%IB
+   P%Orb1batchfull(1) = ODB%AO(1)%p%batchfull
+   P%Orb2batchfull(1) = ODB%AO(2)%p%batchfull
 ENDIF
 !==========================================================================
 !                     Determine overlap type
@@ -460,7 +448,7 @@ ENDDO
          P%center(1+offset) = (e1*P%orbital1%center(1) + e2*P%orbital2%center(1))/(e1+e2)
          P%center(2+offset) = (e1*P%orbital1%center(2) + e2*P%orbital2%center(2))/(e1+e2)
          P%center(3+offset) = (e1*P%orbital1%center(3) + e2*P%orbital2%center(3))/(e1+e2)
-       ELSEIF(Input%operator .EQ. NucpotOperator)THEN
+       ELSEIF(nucpot)THEN
          P%reducedExponents(i12) = e1
          P%center(1+offset)         = P%orbital1%center(1)
          P%center(2+offset)         = P%orbital1%center(2)
@@ -479,7 +467,7 @@ ENDDO
             ELSE
                P%preExpFac(i12)        = exp(-P%reducedExponents(i12)*d2)
             ENDIF
-         ELSEIF(Input%operator .EQ. NucpotOperator)THEN
+         ELSEIF(nucpot)THEN
             P%preExpFac(i12)        = exp(-e1*d2)
          ELSE
             P%preExpFac(i12)        = 1.0E0_realk
@@ -697,7 +685,6 @@ IF (INPUT%DO_JENGINE .AND. IELECTRON.EQ. 2) THEN
   P%nOrbitals(1)   = 1
   P%totOrbitals(:) = ndmat
   P%nGeoDerivComp  = 1
-  P%nCartesianMomentComp  = 1
   P%nOrbComp(1)    = 1
   P%nContracted(1) = 1
 ENDIF
@@ -730,7 +717,7 @@ DO IRHS=1,OD%nbatches
         & OD%BATCH(IRHS)%AO(1)%p%maxAngmom,.FALSE.,nrealk,nint)
    CALL MEM_ORBITAL(np2,1,OD%BATCH(IRHS)%AO(2)%p%nAngmom,&
         & OD%BATCH(IRHS)%AO(2)%p%maxAngmom,.FALSE.,nrealk,nint)
-   nint = nint + 6
+   nint = nint + 8
    maxangmom = OD%BATCH(IRHS)%AO(1)%p%maxAngmom + OD%BATCH(IRHS)%AO(2)%p%maxAngmom + extraAngmom
    nTUV = (maxAngmom+1)*(maxAngmom+2)*(maxAngmom+3)/6
    maxAngmom = OD%BATCH(IRHS)%nAngmom
@@ -776,7 +763,7 @@ CALL MEM_ORBITAL(np1,1,OD%BATCH(IRHS)%AO(1)%p%nAngmom,&
      & OD%BATCH(IRHS)%AO(1)%p%maxAngmom,.FALSE.,nrealk,nint)
 CALL MEM_ORBITAL(np2,1,OD%BATCH(IRHS)%AO(2)%p%nAngmom,&
      & OD%BATCH(IRHS)%AO(2)%p%maxAngmom,.FALSE.,nrealk,nint)
-nint = nint + 6
+nint = nint + 8
 maxangmom = OD%BATCH(IRHS)%AO(1)%p%maxAngmom + OD%BATCH(IRHS)%AO(2)%p%maxAngmom + extraAngmom
 nTUV = (maxAngmom+1)*(maxAngmom+2)*(maxAngmom+3)/6
 nAngmom = OD%BATCH(IRHS)%nAngmom
@@ -863,8 +850,8 @@ TYPE(Overlap)       :: P
 TYPE(IntegralInput) :: Input
 TYPE(AllocItem)     :: Alloc
 Integer             :: maxprim,maxtuv,maxnangmom,geoOrder
-Integer             :: MAXETUVLEN,maxA
-LOGICAL           :: LHS,hermiteSingle,useFTUV 
+Integer             :: MAXETUVLEN,maxA,iGeo
+LOGICAL             :: LHS,hermiteSingle,useFTUV 
 
 IF(IELECTRON.EQ.1)THEN
    LHS=.TRUE.
@@ -875,36 +862,46 @@ ELSE
    CALL LSQUIT('Wrong case in INIT_OVERLAP',lupri)
 END IF
 
+maxprim    = 0
+maxnAngmom = 0
+maxA       = 0
+maxTUV     = 0
+MAXETUVLEN = 0
+
 IF(LHS)THEN
    IF(iAlloc.NE. 0)THEN 
-      maxprim = Alloc%maxPrimLHSA(iAlloc) 
-      maxnAngmom = Alloc%maxnAngLHSA(iAlloc) 
-      maxA = Alloc%maxAngmomOrbLHSA(iAlloc) 
-      maxTUV = Alloc%maxTUVLHSA(iAlloc) 
-      MAXETUVLEN = Alloc%maxetuvlenLHSA(iAlloc) 
+     DO iGeo=0,Alloc%maxGeoLHS
+       maxprim    = max(maxprim    ,Alloc%LHStype(iAlloc,iGeo+1)%maxPrim)
+       maxnAngmom = max(maxnAngmom ,Alloc%LHStype(iAlloc,iGeo+1)%maxnAng)
+       maxA       = max(maxA       ,Alloc%LHStype(iAlloc,iGeo+1)%maxAngmomOrb)
+       maxTUV     = max(maxTUV     ,Alloc%LHStype(iAlloc,iGeo+1)%maxTUV)
+       MAXETUVLEN = max(MAXETUVLEN ,Alloc%LHStype(iAlloc,iGeo+1)%maxetuvlen)
+     ENDDO
    ELSE 
-      maxprim = Alloc%maxPrimLHS 
-      maxnAngmom = Alloc%maxnAngLHS 
-      maxA = Alloc%maxAngmomOrbLHS 
-      maxTUV = Alloc%maxTUVLHS 
-      MAXETUVLEN = Alloc%maxetuvlenLHS 
+     maxprim    = max(maxprim    ,Alloc%LHSmax%maxPrim)
+     maxnAngmom = max(maxnAngmom ,Alloc%LHSmax%maxnAng)
+     maxA       = max(maxA       ,Alloc%LHSmax%maxAngmomOrb)
+     maxTUV     = max(maxTUV     ,Alloc%LHSmax%maxTUV)
+     MAXETUVLEN = max(MAXETUVLEN ,Alloc%LHSmax%maxetuvlen)
    ENDIF
    IF(maxnAngmom .EQ. 0)maxnAngmom=1
    IF(MAXETUVLEN .EQ. 0)MAXETUVLEN=1
    geoOrder = input%geoDerOrderP
 ELSE
    IF(iAlloc.NE. 0)THEN 
-      maxprim = Alloc%maxPrimRHSA(iAlloc) 
-      maxnAngmom = Alloc%maxnAngRHSA(iAlloc) 
-      maxA = Alloc%maxAngmomOrbRHSA(iAlloc) 
-      maxTUV = Alloc%maxTUVRHSA(iAlloc) 
-      MAXETUVLEN = Alloc%maxetuvlenRHSA(iAlloc) 
+     DO iGeo=0,Alloc%maxGeoRHS
+       maxprim    = max(maxprim    ,Alloc%RHStype(iAlloc,iGeo+1)%maxPrim)
+       maxnAngmom = max(maxnAngmom ,Alloc%RHStype(iAlloc,iGeo+1)%maxnAng)
+       maxA       = max(maxA       ,Alloc%RHStype(iAlloc,iGeo+1)%maxAngmomOrb)
+       maxTUV     = max(maxTUV     ,Alloc%RHStype(iAlloc,iGeo+1)%maxTUV)
+       MAXETUVLEN = max(MAXETUVLEN ,Alloc%RHStype(iAlloc,iGeo+1)%maxetuvlen)
+     ENDDO
    ELSE 
-      maxprim = Alloc%maxPrimRHS 
-      maxnAngmom = Alloc%maxnAngRHS 
-      maxA = Alloc%maxAngmomOrbRHS 
-      maxTUV = Alloc%maxTUVRHS 
-      MAXETUVLEN = Alloc%maxetuvlenRHS 
+     maxprim    = max(maxprim    ,Alloc%RHSmax%maxPrim)
+     maxnAngmom = max(maxnAngmom ,Alloc%RHSmax%maxnAng)
+     maxA       = max(maxA       ,Alloc%RHSmax%maxAngmomOrb)
+     maxTUV     = max(maxTUV     ,Alloc%RHSmax%maxTUV)
+     MAXETUVLEN = max(MAXETUVLEN ,Alloc%RHSmax%maxetuvlen)
    ENDIF
    IF(maxnAngmom .EQ. 0)maxnAngmom=1
    IF(MAXETUVLEN .EQ. 0)MAXETUVLEN=1
@@ -916,9 +913,11 @@ CALL ALLOC_ORBITAL(P%orbital2,maxprim,1,maxnangmom,maxA,.FALSE.,IELECTRON)
 call mem_ODpointer_alloc(P%Orb1atom,1,ielectron)
 call mem_ODpointer_alloc(P%Orb1mol,1,ielectron)
 call mem_ODpointer_alloc(P%Orb1batch,1,ielectron)
+call mem_ODpointer_alloc(P%Orb1batchfull,1,ielectron)
 call mem_ODpointer_alloc(P%Orb2atom,1,ielectron)
 call mem_ODpointer_alloc(P%Orb2mol,1,ielectron)
 call mem_ODpointer_alloc(P%Orb2batch,1,ielectron)
+call mem_ODpointer_alloc(P%Orb2batchfull,1,ielectron)
 
 ! hermiteSingle = input%hermiteEcoeff.AND.&
 !      & ((.NOT.ODbat%BATCH(1)%AO(1)%p%type_Empty.AND.ODbat%BATCH(1)%AO(2)%p%type_Empty).OR.&
@@ -944,7 +943,7 @@ Implicit none
 INTEGER             :: lupri,IPRINT,IELECTRON,iAlloc
 TYPE(IntegralInput) :: Input
 TYPE(AllocItem)     :: Alloc
-Integer             :: maxprim,maxtuv,maxnangmom,maxgeoorder
+Integer             :: maxprim,maxtuv,maxnangmom,maxgeoorder,iGeo
 Integer             :: MAXETUVLEN,maxA
 LOGICAL           :: LHS,hermiteSingle,useFTUV
 integer(kind=long) :: nint,nrealk
@@ -959,36 +958,46 @@ ELSE
    CALL LSQUIT('Wrong case in MEM_INIT_OVERLAP',lupri)
 END IF
 
+maxprim    = 0
+maxnAngmom = 0
+maxA       = 0
+maxTUV     = 0
+MAXETUVLEN = 0
+
 IF(LHS)THEN
    IF(iAlloc.NE. 0)THEN 
-      maxprim = Alloc%maxPrimLHSA(iAlloc) 
-      maxnAngmom = Alloc%maxnAngLHSA(iAlloc) 
-      maxA = Alloc%maxAngmomOrbLHSA(iAlloc) 
-      maxTUV = Alloc%maxTUVLHSA(iAlloc) 
-      MAXETUVLEN = Alloc%maxetuvlenLHSA(iAlloc) 
+     DO iGeo=0,Alloc%maxGeoLHS
+       maxprim    = max(maxprim    ,Alloc%LHStype(iAlloc,iGeo+1)%maxPrim)
+       maxnAngmom = max(maxnAngmom ,Alloc%LHStype(iAlloc,iGeo+1)%maxnAng)
+       maxA       = max(maxA       ,Alloc%LHStype(iAlloc,iGeo+1)%maxAngmomOrb)
+       maxTUV     = max(maxTUV     ,Alloc%LHStype(iAlloc,iGeo+1)%maxTUV)
+       MAXETUVLEN = max(MAXETUVLEN ,Alloc%LHStype(iAlloc,iGeo+1)%maxetuvlen)
+     ENDDO
    ELSE 
-      maxprim = Alloc%maxPrimLHS 
-      maxnAngmom = Alloc%maxnAngLHS 
-      maxA = Alloc%maxAngmomOrbLHS 
-      maxTUV = Alloc%maxTUVLHS 
-      MAXETUVLEN = Alloc%maxetuvlenLHS 
+      maxprim    = Alloc%LHSmax%maxPrim
+      maxnAngmom = Alloc%LHSmax%maxnAng
+      maxA       = Alloc%LHSmax%maxAngmomOrb
+      maxTUV     = Alloc%LHSmax%maxTUV
+      MAXETUVLEN = Alloc%LHSmax%maxetuvlen
    ENDIF
    IF(maxnAngmom .EQ. 0)maxnAngmom=1
    IF(MAXETUVLEN .EQ. 0)MAXETUVLEN=1
    maxgeoorder = input%geoDerOrderP
 ELSE
    IF(iAlloc.NE. 0)THEN 
-      maxprim = Alloc%maxPrimRHSA(iAlloc) 
-      maxnAngmom = Alloc%maxnAngRHSA(iAlloc) 
-      maxA = Alloc%maxAngmomOrbRHSA(iAlloc) 
-      maxTUV = Alloc%maxTUVRHSA(iAlloc) 
-      MAXETUVLEN = Alloc%maxetuvlenRHSA(iAlloc) 
+     DO iGeo=0,Alloc%maxGeoRHS
+       maxprim    = max(maxprim    ,Alloc%RHStype(iAlloc,iGeo+1)%maxPrim)
+       maxnAngmom = max(maxnAngmom ,Alloc%RHStype(iAlloc,iGeo+1)%maxnAng)
+       maxA       = max(maxA       ,Alloc%RHStype(iAlloc,iGeo+1)%maxAngmomOrb)
+       maxTUV     = max(maxTUV     ,Alloc%RHStype(iAlloc,iGeo+1)%maxTUV)
+       MAXETUVLEN = max(MAXETUVLEN ,Alloc%RHStype(iAlloc,iGeo+1)%maxetuvlen)
+     ENDDO
    ELSE 
-      maxprim = Alloc%maxPrimRHS 
-      maxnAngmom = Alloc%maxnAngRHS 
-      maxA = Alloc%maxAngmomOrbRHS 
-      maxTUV = Alloc%maxTUVRHS 
-      MAXETUVLEN = Alloc%maxetuvlenRHS 
+      maxprim    = Alloc%RHSmax%maxPrim
+      maxnAngmom = Alloc%RHSmax%maxnAng
+      maxA       = Alloc%RHSmax%maxAngmomOrb
+      maxTUV     = Alloc%RHSmax%maxTUV
+      MAXETUVLEN = Alloc%RHSmax%maxetuvlen
    ENDIF
    IF(maxnAngmom .EQ. 0)maxnAngmom=1
    IF(MAXETUVLEN .EQ. 0)MAXETUVLEN=1
@@ -997,7 +1006,7 @@ ENDIF
 
 CALL MEM_ORBITAL(maxprim,1,maxnangmom,maxA,.FALSE.,nrealk,nint)
 CALL MEM_ORBITAL(maxprim,1,maxnangmom,maxA,.FALSE.,nrealk,nint)
-nint = nint + 6
+nint = nint + 8
 useFTUV = INPUT%DO_JENGINE .AND. IELECTRON.EQ. 2
 CALL MEM_OVERLAP1(maxprim,1,maxnAngmom,useFTUV,maxTUV,maxgeoorder,Input%NDMAT_RHS,nrealk,nint)
 call MAX_BUFCOUNTERS(ielectron,nint,nrealk)
@@ -1215,7 +1224,6 @@ PassP%type_FTUV             = P%type_FTUV
 
 PassP%single                = P%single
 PassP%nGeoDerivComp         = P%nGeoDerivComp
-PassP%nCartesianMomentComp  = P%nCartesianMomentComp
 
 PassP%sphericalEcoeff   = P%sphericalEcoeff
 PassP%sameAO            = P%sameAO
@@ -1725,7 +1733,6 @@ ENDIF
  WRITE(IUNIT,'(5X,A,I3)') 'startGeoOrder    =', P%startGeoOrder
  WRITE(IUNIT,'(5X,A,I3)') 'endGeoOrder      =', P%endGeoOrder
  WRITE(IUNIT,'(5X,A,I3)') 'nGeoDerivComp    =', P%nGeoDerivComp
- WRITE(IUNIT,'(5X,A,I3)') 'nCartesianMomentComp=', P%nCartesianMomentComp
  WRITE(IUNIT,'(5X,A,L1)') 'do_mulmom        =', P%do_mulmom
  WRITE(IUNIT,'(5X,A,I3)') 'magderiv         =', P%magderiv
  WRITE(IUNIT,'(5X,A,I3)') 'mmorder          =', P%mmorder
@@ -3252,13 +3259,13 @@ DO I = 1,OD%nbatches
 ENDDO
 NFTUVbatches = nUnique
 
-Alloc%maxPrimRHS    = 0
-Alloc%maxPrimTUVRHS = 0
+Alloc%RHSmax%maxPrim    = 0
+Alloc%RHSmax%maxPrimTUV = 0
 DO I=1,NFTUVbatches
   np =  FTUVprim(I)
   nTUV =  FTUVnTUV(I)
-  Alloc%maxPrimRHS    = max(np,Alloc%maxPrimRHS,FTUVprimPass(I))
-  Alloc%maxPrimTUVRHS = max(np*nTUV,FTUVprimPass(I)*nTUV,Alloc%maxPrimTUVRHS)
+  Alloc%RHSmax%maxPrim    = max(Alloc%RHSmax%maxPrim,   np,FTUVprimPass(I))
+  Alloc%RHSmax%maxPrimTUV = max(Alloc%RHSmax%maxPrimTUV,np*nTUV,FTUVprimPass(I)*nTUV)
 ENDDO
 
 call mem_dealloc(FTUVprimPass)
@@ -3385,9 +3392,11 @@ CALL ALLOC_ORBITAL(F%orbital2,1,1,1,1,.TRUE.,ielec)
 call mem_ODpointer_alloc(F%Orb1atom,1,ielec)
 call mem_ODpointer_alloc(F%Orb1mol,1,ielec)
 call mem_ODpointer_alloc(F%Orb1batch,1,ielec)
+call mem_ODpointer_alloc(F%Orb1batchfull,1,ielec)
 call mem_ODpointer_alloc(F%Orb2atom,1,ielec)
 call mem_ODpointer_alloc(F%Orb2mol,1,ielec)
 call mem_ODpointer_alloc(F%Orb2batch,1,ielec)
+call mem_ODpointer_alloc(F%Orb2batchfull,1,ielec)
 CALL ALLOC_OVERLAP(F,nprim,1,1,.TRUE.,nTUV,0,ndmat,ielec)
 
 F%TYPE_Empty = .FALSE.
@@ -3412,7 +3421,6 @@ F%startAngmom              = minAng
 F%startGeoOrder            = 0
 F%endGeoOrder              = 0
 F%ngeoderivcomp            = 1
-F%nCartesianMomentComp     = 1
 F%endAngmom                = maxAng
 F%nTUV                     = nTUV
 F%totOrbitals(:)           = ndmat
@@ -3459,7 +3467,7 @@ nrealk=0
 nint=0
 CALL MEM_ORBITAL(1,1,1,1,.TRUE.,nrealk,nint)
 CALL MEM_ORBITAL(1,1,1,1,.TRUE.,nrealk,nint)
-nint = nint + 6
+nint = nint + 8
 CALL MEM_OVERLAP1(nprim,1,1,.TRUE.,nTUV,0,ndmat,nrealk,nint)
 call ADD_BUFCOUNTERS(ielec,nint,nrealk)
 END SUBROUTINE MemFTUVbatches
@@ -3497,11 +3505,11 @@ Logical       :: spher1,spher2,type_hermite_single,spherE,unique,sameAO,single
 Logical       :: type_empty,LHS
 integer :: NgeoDERIVcomp,NMOM,maxijk,totorbitals,nETUV,i1,i2,start2
 integer :: l1,l2,l,ijk1,ijk2,ijk,ijkcart,nTUV,maxangmom,minangmom,ndim5
-integer :: startangmom,endangmom,np,nprimp,CMorder,nCartesianMomentComp
+integer :: startangmom,endangmom,np,nprimp,CMorder
 Type(lstensor),pointer :: GAB
 Integer :: batchA,batchB,atomA,atomB,Gindex,nprim1,nprim2,iprim12,iDprim12,nprim
 integer :: geoderivorder,nOrb1,maxnprim,maxncont,maxangid,IntsameAO
-integer :: maxCCidentifier,magderiv,nOperatorComp,s1,s2,n1
+integer :: maxCCidentifier,magderiv,nOperatorComp,s1,s2,n1,iGeo
 integer(kind=short) :: maxgab,maxelm
 IF (Side.EQ.'LHS') THEN
    !We only devide the LHS overlaps into passes for allocation purposes 
@@ -3680,23 +3688,22 @@ ENDIF
 NMOM = 1
 IF (LHS) THEN
    geoderivorder = INPUT%geoderOrderP
-   nCartesianMomentComp = 1
    ndim5 = INPUT%ngeoderivcompP*INPUT%nmagderivcompP
    Magderiv = Input%MagderOrderP
 ELSE
    geoderivorder = INPUT%geoderOrderQ
-   nCartesianMomentComp = INPUT%nCartesianMomentComp
-   ndim5 = INPUT%ngeoderivcompQ*nCartesianMomentComp*INPUT%nmagderivcompQ 
+   ndim5 = INPUT%ngeoderivcompQ*Input%nOperatorComp*INPUT%nmagderivcompQ 
    IF(INPUT%OPERATOR .EQ.MulmomOperator) THEN
       NMOM         = INPUT%nMultipoleMomentComp
    ENDIF
    Magderiv = Input%MagderOrderQ
 ENDIF
 
-call Allocitem_alloc(Alloc,nODTypes,SIDE)
+call Allocitem_alloc(Alloc,nODTypes,geoderivorder,SIDE)
 nOperatorComp = 1
 IF(Magderiv.EQ.1)nOperatorComp = 3
-DO iODtype=1,nODTypes
+DO iGeo=0,geoderivorder
+  DO iODtype=1,nODTypes
    I=TypeOverlapindex(IODtype)%elms(1)
    single = ODB%BATCH(I)%AO(1)%p%type_empty.OR.ODB%BATCH(I)%AO(2)%p%type_empty
    type_hermite_single=input%hermiteEcoeff.AND.&
@@ -3714,11 +3721,15 @@ DO iODtype=1,nODTypes
       DO i2=1,ODB%BATCH(I)%AO(2)%p%nAngmom
          l1   = ODB%BATCH(I)%AO(1)%p%angmom(i1)
          l2   = ODB%BATCH(I)%AO(2)%p%angmom(i2)
-         l  = l1+l2+geoderivorder+CMorder+magderiv
+         l  = l1+l2+iGeo+CMorder+magderiv
          nTUV = ((l+1)*(l+2)*(l+3)/6)!including nEFG if any
-         CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,geoderivorder,single)
-         maxijk = max(maxijk,ijkcart,ijk)*nOperatorComp
+         CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,iGeo,single)
+         maxijk = max(maxijk,ijkcart*nOperatorComp,ijk*nOperatorComp)
          nETUV = nETUV + nTUV*max(ijkcart,ijk)*np*nOperatorComp
+         IF (iGeo.GE.1) THEN !For extract differentiated
+           CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,0,single)
+           maxijk = max(maxijk,max(ijkcart,ijk)*nOperatorComp*getODgeoComp(iGeo,.FALSE.))
+         ENDIF
          maxangmom = MAX(maxangmom,l)
          minangmom = MIN(minangmom,l)
          totOrbitals = totOrbitals + ndim5*NMOM*(nOrb1*ODB%BATCH(I)%AO(2)%p%nOrbitals(i2))
@@ -3735,28 +3746,29 @@ DO iODtype=1,nODTypes
    IF (Side.EQ.'LHS') THEN
       IF (endAngmom+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS SelectODTypesFromODbatch',lupri)
       alloc%maxPrimAngmomLHS(endAngmom+1) = max(alloc%maxPrimAngmomLHS(endAngmom+1),np)
-      alloc%maxPrimLHSA(iODtype) = np
-      alloc%maxPrimTUVLHSA(iODtype) = MAX(np*nTUV,totOrbitals,np*maxijk)
-      Alloc%maxContLHSA(iODtype) = ODB%BATCH(I)%AO(1)%p%maxContracted*ODB%BATCH(I)%AO(2)%p%maxContracted
-      Alloc%maxnAngLHSA(iODtype) = ODB%BATCH(I)%nAngmom
-      Alloc%maxangmomOrbLHSA(iODtype) = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
-      Alloc%maxTUVLHSA(iODtype) = nTUV
-      Alloc%maxTotOrbLHSA(iODtype) = totOrbitals
-      Alloc%maxijkLHSA(iODtype) = maxijk
-      Alloc%maxETUVlenLHSA(iODtype) = nETUV
+      alloc%LHStype(iODtype,iGeo+1)%maxPrim      = np
+      alloc%LHStype(iODtype,iGeo+1)%maxPrimTUV   = MAX(np*nTUV,totOrbitals,np*maxijk)
+      Alloc%LHStype(iODtype,iGeo+1)%maxCont      = ODB%BATCH(I)%AO(1)%p%maxContracted*ODB%BATCH(I)%AO(2)%p%maxContracted
+      Alloc%LHStype(iODtype,iGeo+1)%maxnAng      = ODB%BATCH(I)%nAngmom
+      Alloc%LHStype(iODtype,iGeo+1)%maxangmomOrb = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
+      Alloc%LHStype(iODtype,iGeo+1)%maxTUV       = nTUV
+      Alloc%LHStype(iODtype,iGeo+1)%maxTotOrb    = totOrbitals
+      Alloc%LHStype(iODtype,iGeo+1)%maxijk       = maxijk
+      Alloc%LHStype(iODtype,iGeo+1)%maxETUVlen   = nETUV
    ELSE
       IF (endAngmom+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomRHS SelectODTypesFromODbatch',lupri)
       alloc%maxPrimAngmomRHS(endAngmom+1) = max(alloc%maxPrimAngmomRHS(endAngmom+1),np)
-      alloc%maxPrimRHSA(iODtype) = np
-      alloc%maxPrimTUVRHSA(iODtype) = MAX(np*nTUV,totOrbitals,np*maxijk)
-      Alloc%maxContRHSA(iODtype) = ODB%BATCH(I)%AO(1)%p%maxContracted*ODB%BATCH(I)%AO(2)%p%maxContracted
-      Alloc%maxnAngRHSA(iODtype) = ODB%BATCH(I)%nAngmom
-      Alloc%maxangmomOrbRHSA(iODtype) = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
-      Alloc%maxTUVRHSA(iODtype) = nTUV
-      Alloc%maxTotOrbRHSA(iODtype) = totOrbitals
-      Alloc%maxijkRHSA(iODtype) = maxijk
-      Alloc%maxETUVlenRHSA(iODtype) = nETUV
+      alloc%RHStype(iODtype,iGeo+1)%maxPrim      = np
+      alloc%RHStype(iODtype,iGeo+1)%maxPrimTUV   = MAX(np*nTUV,totOrbitals,np*maxijk)
+      Alloc%RHStype(iODtype,iGeo+1)%maxCont      = ODB%BATCH(I)%AO(1)%p%maxContracted*ODB%BATCH(I)%AO(2)%p%maxContracted
+      Alloc%RHStype(iODtype,iGeo+1)%maxnAng      = ODB%BATCH(I)%nAngmom
+      Alloc%RHStype(iODtype,iGeo+1)%maxangmomOrb = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
+      Alloc%RHStype(iODtype,iGeo+1)%maxTUV       = nTUV
+      Alloc%RHStype(iODtype,iGeo+1)%maxTotOrb    = totOrbitals
+      Alloc%RHStype(iODtype,iGeo+1)%maxijk       = maxijk
+      Alloc%RHStype(iODtype,iGeo+1)%maxETUVlen   = nETUV
    ENDIF
+  ENDDO
 ENDDO
 call Allocitem_collect(Alloc,SIDE)
 call mem_dealloc(UniqeIdentfiers)
@@ -3858,19 +3870,19 @@ SELECT CASE(SIDE)
 CASE('LHS')
    LHS=.TRUE.
 !ORBITAL
-   np = Alloc%maxPrimLHSA(iAlloc) 
-   na = Alloc%maxnAngLHSA(iAlloc) 
-   mc = Alloc%maxContLHSA(iAlloc) 
-   ma = Alloc%maxAngmomOrbLHSA(iAlloc) 
    ng = Input%geoDerOrderP
+   np = Alloc%LHStype(iAlloc,ng+1)%maxPrim
+   na = Alloc%LHStype(iAlloc,ng+1)%maxnAng
+   mc = Alloc%LHStype(iAlloc,ng+1)%maxCont
+   ma = Alloc%LHStype(iAlloc,ng+1)%maxAngmomOrb
    IELECTRON = 1
 CASE('RHS')
    LHS=.FALSE.
-   np = Alloc%maxPrimRHSA(iAlloc)  
-   na = Alloc%maxnAngRHSA(iAlloc)  
-   mc = Alloc%maxContRHSA(iAlloc) 
-   ma = Alloc%maxAngmomOrbRHSA(iAlloc) 
    ng = Input%geoDerOrderQ
+   np = Alloc%RHStype(iAlloc,ng+1)%maxPrim
+   na = Alloc%RHStype(iAlloc,ng+1)%maxnAng
+   mc = Alloc%RHStype(iAlloc,ng+1)%maxCont
+   ma = Alloc%RHStype(iAlloc,ng+1)%maxAngmomOrb
    IELECTRON = 2
 CASE DEFAULT
    WRITE(LUPRI,'(1X,2A)') 'Wrong case in SET_INITIALIZED_OVERLAP =',SIDE
@@ -3882,20 +3894,20 @@ CALL ALLOC_ORBITAL(PassP%Orbital2,np,maxpasses,na,ma,.FALSE.,ielectron)
 call mem_ODpointer_alloc(PassP%Orb1atom,maxpasses,ielectron)
 call mem_ODpointer_alloc(PassP%Orb1mol,maxpasses,ielectron)
 call mem_ODpointer_alloc(PassP%Orb1batch,maxpasses,ielectron)
+call mem_ODpointer_alloc(PassP%Orb1batchfull,maxpasses,ielectron)
 call mem_ODpointer_alloc(PassP%Orb2atom,maxpasses,ielectron)
 call mem_ODpointer_alloc(PassP%Orb2mol,maxpasses,ielectron)
 call mem_ODpointer_alloc(PassP%Orb2batch,maxpasses,ielectron)
+call mem_ODpointer_alloc(PassP%Orb2batchfull,maxpasses,ielectron)
   
 IF(LHS)THEN !OVERLAP
-   mp = Alloc%maxPrimLHSA(iAlloc)*maxPasses
-   np = Alloc%maxPrimLHSA(iAlloc)  
-   na = Alloc%maxnAngLHSA(iAlloc)  
-!   lenETUV = Alloc%maxetuvlenLHSA(iAlloc) 
+   mp = Alloc%LHStype(iAlloc,ng+1)%maxPrim*maxPasses
+   np = Alloc%LHStype(iAlloc,ng+1)%maxPrim  
+   na = Alloc%LHStype(iAlloc,ng+1)%maxnAng  
 ELSE
-   mp = Alloc%maxPrimRHSA(iAlloc)*maxPasses
-   np = Alloc%maxPrimRHSA(iAlloc)  
-   na = Alloc%maxnAngRHSA(iAlloc) 
-!   lenETUV = Alloc%maxetuvlenRHSA(iAlloc)
+   mp = Alloc%RHStype(iAlloc,ng+1)%maxPrim*maxPasses
+   np = Alloc%RHStype(iAlloc,ng+1)%maxPrim  
+   na = Alloc%RHStype(iAlloc,ng+1)%maxnAng 
 ENDIF
 !type_hermite_single = input%hermiteEcoeff.AND.&
 !     & ((.NOT.ODbat%BATCH(1)%AO(1)%p%type_empty .AND. ODbat%BATCH(1)%AO(2)%p%type_empty) &
@@ -4039,7 +4051,7 @@ Character(len=69),pointer  :: UniqeIdentfiers(:)
 Integer       :: angmomIdentifier1,angmomIdentifier2,CCidentifier1,CCidentifier2
 Logical       :: spher1,spher2,type_hermite_single,unique,sameAO,spherE,succes
 !
-integer :: maxnp,maxijk,i1,start2,i2,l1,l2,l,ijk1,ijk2,ijk,ijkcart
+integer :: maxnp,maxijk,i1,start2,i2,l1,l2,l,ijk1,ijk2,ijk,ijkcart,iGeo
 integer :: ipass,dim,N,nETUV,nTUV,totorb,ip,iprim12,CMorder,nOperatorComp
 CMorder = input%CMorder
 call mem_alloc(UniqeIdentfiers,nBatches)
@@ -4103,9 +4115,10 @@ ENDDO
 
 nOperatorComp = 1
 IF(Q(1)%magderiv.EQ.1)nOperatorComp = 3
-call Allocitem_alloc(Alloc,nPassTypes,'RHS')
+call Allocitem_alloc(Alloc,nPassTypes,Q(1)%endGeoOrder,'RHS')
 DO ipass=1,npassTypes
  DO I=1,nBatches
+  DO iGeo=0,Q(I)%endGeoOrder
   nPrim   = Q(I)%nPrimitives
   IF(nPrim.GT. 0)THEN
    IF(ipass .EQ. ODpassesIndex(I))THEN
@@ -4119,26 +4132,31 @@ DO ipass=1,npassTypes
          DO i2=1,Q(I)%orbital2%nAngmom
             l1   = Q(I)%orbital1%angmom(i1)
             l2   = Q(I)%orbital2%angmom(i2)
-            l = l1+l2+Q(I)%endGeoOrder+CMorder+Q(I)%magderiv
+            l = l1+l2+iGeo+CMorder+Q(I)%magderiv
             nTUV = (l+1)*(l+2)*(l+3)/6 !including nEFG if any
-            CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,Q(I)%sphericalEcoeff,Q(I)%endGeoOrder,Q(I)%single)
+            CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,Q(I)%sphericalEcoeff,iGeo,Q(I)%single)
             maxijk = max(maxijk,ijk)*nOperatorComp
             nETUV = nETUV + nTUV*ijkcart*maxnp*nOperatorComp
          ENDDO
       ENDDO
-      alloc%maxPrimRHSA(ipass) = maxnp
       totorb = Q(I)%orbital1%totOrbitals*Q(I)%orbital2%totOrbitals
-      alloc%maxPrimTUVRHSA(iPass) = MAX(maxnp*Q(I)%nTUV,totOrb,maxnp*maxijk)
-      Alloc%maxContRHSA(ipass) = Q(I)%Orbital1%maxContracted*Q(I)%Orbital2%maxContracted
-      Alloc%maxnAngRHSA(ipass) = Q(I)%nAngmom
-      Alloc%maxangmomOrbRHSA(ipass) = max(Q(I)%Orbital1%maxAngmom,Q(I)%Orbital2%maxAngmom)
-      Alloc%maxTUVRHSA(ipass) = Q(I)%nTUV
-      Alloc%maxTotOrbRHSA(ipass) = Q(I)%totOrbitals(Q(I)%endGeoOrder+1)
-      Alloc%maxijkRHSA(ipass) = maxijk      
-      Alloc%maxETUVlenRHSA(ipass) = nETUV
-      EXIT
+      alloc%RHStype(ipass,iGeo+1)%maxPrim      = maxnp
+      alloc%RHStype(ipass,iGeo+1)%maxPrimTUV   = MAX(maxnp*Q(I)%nTUV,totOrb,maxnp*maxijk)
+      Alloc%RHStype(ipass,iGeo+1)%maxCont      = Q(I)%Orbital1%maxContracted*Q(I)%Orbital2%maxContracted
+      Alloc%RHStype(ipass,iGeo+1)%maxnAng      = Q(I)%nAngmom
+      Alloc%RHStype(ipass,iGeo+1)%maxangmomOrb = max(Q(I)%Orbital1%maxAngmom,Q(I)%Orbital2%maxAngmom)
+      Alloc%RHStype(ipass,iGeo+1)%maxTUV       = Q(I)%nTUV
+!     Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = Q(I)%totOrbitals(Q(I)%endGeoOrder+1)
+      IF (iGeo.GE.Q(I)%startGeoOrder) THEN
+        Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = Q(I)%totOrbitals(iGeo+1)
+      ELSE
+        Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = 0
+      ENDIF
+      Alloc%RHStype(ipass,iGeo+1)%maxijk       = maxijk      
+      Alloc%RHStype(ipass,iGeo+1)%maxETUVlen   = nETUV
    ENDIF
   ENDIF
+  ENDDO
  ENDDO
 ENDDO
 call Allocitem_collect(Alloc,'RHS')
@@ -4190,62 +4208,39 @@ END SUBROUTINE SelectODPassTypes2
 subroutine Allocitem_free(Alloc,Side)
 type(allocitem) :: Alloc
 Character*(*)      :: Side
+Integer :: iGeo,iType
 
-IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'LHS') THEN
-   call mem_dealloc(alloc%maxPrimLHSA)
-   call mem_dealloc(alloc%maxPrimTUVLHSA)
-   call mem_dealloc(alloc%maxnAngLHSA)
-   call mem_dealloc(alloc%maxContLHSA)
-   call mem_dealloc(alloc%maxAngmomOrbLHSA)
-   call mem_dealloc(alloc%maxTUVLHSA)
-!   call mem_dealloc(alloc%maxPrimTUVijkLHSA)
-   call mem_dealloc(alloc%maxTotOrbLHSA)
-   call mem_dealloc(alloc%maxijkLHSA)
-   call mem_dealloc(alloc%maxETUVlenLHSA)
-ENDIF
-IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'RHS') THEN
-   call mem_dealloc(alloc%maxPrimRHSA)
-   call mem_dealloc(alloc%maxPrimTUVRHSA)
-   call mem_dealloc(alloc%maxnAngRHSA)
-   call mem_dealloc(alloc%maxContRHSA)
-   call mem_dealloc(alloc%maxAngmomOrbRHSA)
-   call mem_dealloc(alloc%maxTUVRHSA)
-!   call mem_dealloc(alloc%maxPrimTUVijkRHSA)
-   call mem_dealloc(alloc%maxTotOrbRHSA)
-   call mem_dealloc(alloc%maxijkRHSA)
-   call mem_dealloc(alloc%maxETUVlenRHSA)
+IF (SIDE.EQ.'Both') THEN
+  DEALLOCATE(alloc%LHStype)
+  DEALLOCATE(alloc%RHStype)
+  alloc%LHStype_allocated=.FALSE.
+  alloc%RHStype_allocated=.FALSE.
+ELSE IF (SIDE.EQ.'LHS') THEN
+  DEALLOCATE(alloc%LHStype)
+  alloc%LHStype_allocated=.FALSE.
+ELSE IF (SIDE.EQ.'RHS') THEN
+  DEALLOCATE(alloc%RHStype)
+  alloc%RHStype_allocated=.FALSE.
 ENDIF
 
 end subroutine Allocitem_free
 
-subroutine Allocitem_alloc(Alloc,nsize,SIDE)
+subroutine Allocitem_alloc(Alloc,nType,nGeoOrder,SIDE)
 type(allocitem) :: Alloc
 integer :: nsize
 Character*(*)      :: Side
 
-IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'LHS') THEN
-   call mem_alloc(alloc%maxPrimLHSA,nsize)
-   call mem_alloc(alloc%maxPrimTUVLHSA,nsize)
-   call mem_alloc(alloc%maxnAngLHSA,nsize)
-   call mem_alloc(alloc%maxContLHSA,nsize)
-   call mem_alloc(alloc%maxAngmomOrbLHSA,nsize)
-   call mem_alloc(alloc%maxTUVLHSA,nsize)
-!   call mem_alloc(alloc%maxPrimTUVijkLHSA,nsize)
-   call mem_alloc(alloc%maxTotOrbLHSA,nsize)
-   call mem_alloc(alloc%maxijkLHSA,nsize)
-   call mem_alloc(alloc%maxETUVlenLHSA,nsize)
+IF (SIDE.EQ.'LHS'.OR.SIDE.EQ.'Both') THEN
+  ALLOCATE(alloc%LHStype(nType,nGeoOrder+1))
+  alloc%LHStype_allocated=.TRUE.
+  alloc%nLHStype = nType
+  alloc%maxGeoLHS = nGeoOrder
 ENDIF
-IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'RHS') THEN
-   call mem_alloc(alloc%maxPrimRHSA,nsize)
-   call mem_alloc(alloc%maxPrimTUVRHSA,nsize)
-   call mem_alloc(alloc%maxnAngRHSA,nsize)
-   call mem_alloc(alloc%maxContRHSA,nsize)
-   call mem_alloc(alloc%maxAngmomOrbRHSA,nsize)
-   call mem_alloc(alloc%maxTUVRHSA,nsize)
-!   call mem_alloc(alloc%maxPrimTUVijkRHSA,nsize)
-   call mem_alloc(alloc%maxTotOrbRHSA,nsize)
-   call mem_alloc(alloc%maxijkRHSA,nsize)
-   call mem_alloc(alloc%maxETUVlenRHSA,nsize)
+IF (SIDE.EQ.'RHS'.OR.SIDE.EQ.'Both') THEN
+  ALLOCATE(alloc%RHStype(nType,nGeoOrder+1))
+  alloc%RHStype_allocated=.TRUE.
+  alloc%nRHStype = nType
+  alloc%maxGeoRHS = nGeoOrder
 ENDIF
 
 end subroutine Allocitem_alloc
@@ -4262,44 +4257,42 @@ implicit none
 TYPE(Allocitem)    :: Alloc
 Character*(*)      :: Side
 !
-integer :: nsize,I 
+integer :: iGeo,iType 
 
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'LHS') THEN
 !  LHS
-   nsize = size(Alloc%maxPrimLHSA)
-   call Allocitem_zero(Alloc,'LHS')
-   DO I = 1,nsize
-      alloc%maxPrimLHS = MAX(alloc%maxPrimLHS,alloc%maxPrimLHSA(I))
-      alloc%maxPrimTUVLHS = MAX(alloc%maxPrimTUVLHS,alloc%maxPrimTUVLHSA(I))
-      alloc%maxnAngLHS = MAX(alloc%maxnAngLHS,alloc%maxnAngLHSA(I))
-      alloc%maxContLHS = MAX(alloc%maxContLHS,alloc%maxContLHSA(I))
-      alloc%maxAngmomOrbLHS = MAX(alloc%maxAngmomOrbLHS,alloc%maxAngmomOrbLHSA(I))
-      alloc%maxTUVLHS = MAX(alloc%maxTUVLHS,alloc%maxTUVLHSA(I))
-!      alloc%maxPrimTUVijkLHS = MAX(alloc%maxPrimTUVijkLHS,alloc%maxPrimTUVijkLHSA(I))
-      alloc%maxTotOrbLHS = MAX(alloc%maxTotOrbLHS,alloc%maxTotOrbLHSA(I))
-      alloc%maxijkLHS = MAX(alloc%maxijkLHS,alloc%maxijkLHSA(I))
-      alloc%maxETUVlenLHS = MAX(alloc%maxETUVlenLHS,alloc%maxETUVlenLHSA(I))
+   call AllocOverlapItem_zero(Alloc%LHSmax)
+   DO iGeo = 0,Alloc%maxGeoLHS
+     DO iType = 1,Alloc%nLHStype
+       call AllocOverlapItem_collect(alloc%LHSmax,alloc%LHStype(iType,iGeo+1))
+     ENDDO
    ENDDO
 ENDIF
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'RHS') THEN
-!  LHS
-   nsize = size(Alloc%maxPrimRHSA)
-   call Allocitem_zero(Alloc,'RHS')
-   DO I = 1,nsize
-      alloc%maxPrimRHS = MAX(alloc%maxPrimRHS,alloc%maxPrimRHSA(I))
-      alloc%maxPrimTUVRHS = MAX(alloc%maxPrimTUVRHS,alloc%maxPrimTUVRHSA(I))
-      alloc%maxnAngRHS = MAX(alloc%maxnAngRHS,alloc%maxnAngRHSA(I))
-      alloc%maxContRHS = MAX(alloc%maxContRHS,alloc%maxContRHSA(I))
-      alloc%maxAngmomOrbRHS = MAX(alloc%maxAngmomOrbRHS,alloc%maxAngmomOrbRHSA(I))
-      alloc%maxTUVRHS = MAX(alloc%maxTUVRHS,alloc%maxTUVRHSA(I))
-!      alloc%maxPrimTUVijkRHS = MAX(alloc%maxPrimTUVijkRHS,alloc%maxPrimTUVijkRHSA(I))
-      alloc%maxTotOrbRHS = MAX(alloc%maxTotOrbRHS,alloc%maxTotOrbRHSA(I))
-      alloc%maxijkRHS = MAX(alloc%maxijkRHS,alloc%maxijkRHSA(I))
-      alloc%maxETUVlenRHS = MAX(alloc%maxETUVlenRHS,alloc%maxETUVlenRHSA(I))
+!  RHS
+   call AllocOverlapItem_zero(Alloc%RHSmax)
+   DO iGeo = 0,Alloc%maxGeoRHS
+     DO iType = 1,Alloc%nRHStype
+       call AllocOverlapItem_collect(alloc%RHSmax,alloc%RHStype(iType,iGeo+1))
+     ENDDO
    ENDDO
 ENDIF
 
 END SUBROUTINE ALLOCITEM_COLLECT
+
+SUBROUTINE AllocOverlapItem_collect(AllocMax,Alloc)
+implicit none
+TYPE(AllocOverlapItem)    :: AllocMax,Alloc
+AllocMax%maxPrim      = MAX(AllocMax%maxPrim,     Alloc%maxPrim)
+AllocMax%maxPrimTUV   = MAX(AllocMax%maxPrimTUV,  Alloc%maxPrimTUV)
+AllocMax%maxnAng      = MAX(AllocMax%maxnAng,     Alloc%maxnAng)
+AllocMax%maxCont      = MAX(AllocMax%maxCont,     Alloc%maxCont)
+AllocMax%maxAngmomOrb = MAX(AllocMax%maxAngmomOrb,Alloc%maxAngmomOrb)
+AllocMax%maxTUV       = MAX(AllocMax%maxTUV,      Alloc%maxTUV)
+AllocMax%maxTotOrb    = MAX(AllocMax%maxTotOrb,   Alloc%maxTotOrb)
+AllocMax%maxijk       = MAX(AllocMax%maxijk,      Alloc%maxijk)
+AllocMax%maxETUVlen   = MAX(AllocMax%maxETUVlen,  Alloc%maxETUVlen)
+END SUBROUTINE AllocOverlapItem_collect
 
 !> \brief initialise the allocitem 
 !> \author S. Reine and T. Kjaergaard
@@ -4313,29 +4306,17 @@ implicit none
 TYPE(Allocitem)    :: Alloc
 Integer            :: LUPRI,IPRINT
 Character*(*)      :: Side
+Alloc%LHStype_allocated = .FALSE.
+Alloc%RHStype_allocated = .FALSE.
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'LHS') THEN
-   call Allocitem_zero(Alloc,SIDE)
-   nullify(alloc%maxPrimLHSA)
-   nullify(alloc%maxPrimTUVLHSA)
-   nullify(alloc%maxnAngLHSA)
-   nullify(alloc%maxContLHSA)
-   nullify(alloc%maxAngmomOrbLHSA)
-   nullify(alloc%maxTUVLHSA)
-   nullify(alloc%maxTotOrbLHSA)
-   nullify(alloc%maxijkLHSA)
-   nullify(alloc%maxETUVlenLHSA)
+   Alloc%maxPrimAngmomLHS = 0
+   call AllocOverlapItem_zero(Alloc%LHSmax)
+   nullify(alloc%LHStype)
 ENDIF
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'RHS') THEN
-   call Allocitem_zero(Alloc,SIDE)
-   nullify(alloc%maxPrimRHSA)
-   nullify(alloc%maxPrimTUVRHSA)
-   nullify(alloc%maxnAngRHSA)
-   nullify(alloc%maxContRHSA)
-   nullify(alloc%maxAngmomOrbRHSA)
-   nullify(alloc%maxTUVRHSA)
-   nullify(alloc%maxTotOrbRHSA)
-   nullify(alloc%maxijkRHSA)
-   nullify(alloc%maxETUVlenRHSA)
+   Alloc%maxPrimAngmomRHS = 0
+   call AllocOverlapItem_zero(Alloc%RHSmax)
+   nullify(alloc%RHStype)
 ENDIF
 END SUBROUTINE Allocitem_init
 
@@ -4346,46 +4327,38 @@ END SUBROUTINE Allocitem_init
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
 !> \param SIDE either both if both side should be initialised or LHS,RHS if only one side
-SUBROUTINE Allocitem_zero(Alloc,SIDE)
+SUBROUTINE AllocItem_zero(Alloc,Side)
 implicit none
-TYPE(Allocitem)    :: Alloc
-Integer            :: LUPRI,IPRINT
+TYPE(AllocItem)    :: Alloc
 Character*(*)      :: Side
+
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'LHS') THEN
-!  LHS
-   Alloc%maxPrimAngmomLHS = 0
-   Alloc%maxPrimLHS    = 0
-   Alloc%maxPrimTUVLHS = 0
-!   Alloc%maxPrimLHSpass    = 0
-!   Alloc%maxPrimTUVLHSpass = 0
-   Alloc%maxnAngLHS     = 0
-   Alloc%maxContLHS    = 0
-   Alloc%maxAngmomLHS = 0
-   Alloc%maxAngmomOrbLHS = 0
-   Alloc%maxTUVLHS = 0
-!   Alloc%maxPrimTUVijkLHS = 0
-   Alloc%maxTotOrbLHS = 0
-   Alloc%maxijkLHS = 0
-   Alloc%maxETUVlenLHS = 0
+   call AllocOverlapItem_zero(Alloc%LHSmax)
 ENDIF
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'RHS') THEN
-   Alloc%maxPrimAngmomRHS = 0
-   Alloc%maxPrimRHS    = 0 
-   Alloc%maxPrimTUVRHS = 0 
-!   Alloc%maxPrimRHSpass    = 0 
-!   Alloc%maxPrimTUVRHSpass = 0 
-   Alloc%maxnAngRHS     = 0
-   Alloc%maxContRHS    = 0
-   Alloc%maxAngmomRHS = 0
-   Alloc%maxAngmomOrbRHS = 0
-   Alloc%maxTUVRHS = 0
-!   Alloc%maxPrimTUVijkRHS = 0
-   Alloc%maxTotOrbRHS = 0
-   Alloc%maxijkRHS = 0
-   Alloc%maxETUVlenRHS = 0
+   call AllocOverlapItem_zero(Alloc%RHSmax)
 ENDIF
+END SUBROUTINE AllocItem_zero
 
-END SUBROUTINE Allocitem_zero
+!> \brief initialise the allocitem 
+!> \author S. Reine
+!> \date 2018-07-05
+!> \param Alloc the allocOverlapItem, which contain info about maximum values required for allocation
+SUBROUTINE AllocOverlapItem_zero(Alloc)
+implicit none
+TYPE(AllocOverlapItem)    :: Alloc
+Integer                   :: LUPRI,IPRINT
+Alloc%maxPrim       = 0
+Alloc%maxPrimTUV    = 0
+Alloc%maxnAng       = 0
+Alloc%maxCont       = 0
+Alloc%maxAngmom     = 0
+Alloc%maxAngmomOrb  = 0
+Alloc%maxTUV        = 0
+Alloc%maxTotOrb     = 0
+Alloc%maxijk        = 0
+Alloc%maxETUVlen    = 0
+END SUBROUTINE AllocOverlapItem_zero
 
 subroutine Allocitem_print(Alloc,SIDE,lupri)
 type(allocitem) :: Alloc
@@ -4393,54 +4366,62 @@ integer :: lupri
 Character*(*)      :: Side
 
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'LHS') THEN
-   IF(associated(alloc%maxPrimLHSA))THEN
-      WRITE(lupri,*)'size(alloc%maxPrimLHSA)',size(alloc%maxPrimLHSA)
-      DO I=1,size(alloc%maxPrimLHSA)
-         WRITE(lupri,*)'alloc%maxPrimLHSA(',I,')     ',alloc%maxPrimLHSA(I)
-         WRITE(lupri,*)'alloc%maxPrimTUVLHSA(',I,')  ',alloc%maxPrimTUVLHSA(I)
-         WRITE(lupri,*)'alloc%maxnAngLHSA(',I,')     ',alloc%maxnAngLHSA(I)
-         WRITE(lupri,*)'alloc%maxContLHSA(',I,')     ',alloc%maxContLHSA(I)
-         WRITE(lupri,*)'alloc%maxAngmomOrbLHSA(',I,')',alloc%maxAngmomOrbLHSA(I)
-         WRITE(lupri,*)'alloc%maxTUVLHSA(',I,')      ',alloc%maxTUVLHSA(I)
-         WRITE(lupri,*)'alloc%maxTotOrbLHSA(',I,')   ',alloc%maxTotOrbLHSA(I)
-         WRITE(lupri,*)'alloc%maxijkLHSA(',I,')      ',alloc%maxijkLHSA(I)
-         WRITE(lupri,*)'alloc%maxETUVlenLHSA(',I,')  ',alloc%maxETUVlenLHSA(I)
+   WRITE(lupri,*)'*LHS allocitem'
+   IF(alloc%LHStype_allocated)THEN
+      WRITE(lupri,*)'nLHStype',alloc%nLHStype
+      WRITE(lupri,*)'maxGeoLHS',alloc%maxGeoLHS
+      DO iGeo=1,alloc%maxGeoLHS
+        DO iType=1,alloc%nLHStype
+          WRITE(lupri,*)'maxPrim(',     iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxPrim
+          WRITE(lupri,*)'maxPrimTUV(',  iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxPrimTUV
+          WRITE(lupri,*)'maxnAng(',     iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxnAng
+          WRITE(lupri,*)'maxCont(',     iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxCont
+          WRITE(lupri,*)'maxAngmomOrb(',iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxAngmomOrb
+          WRITE(lupri,*)'maxTUV(',      iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxTUV
+          WRITE(lupri,*)'maxTotOrb(',   iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxTotOrb
+          WRITE(lupri,*)'maxijk(',      iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxijk
+          WRITE(lupri,*)'maxETUVlen(',  iType,',',iGeo,')',alloc%LHStype(iType,iGeo+1)%maxETUVlen
+        ENDDO
       ENDDO
    ENDIF
-   write(lupri,*)'alloc%maxPrimLHS',alloc%maxPrimLHS
-   write(lupri,*)'alloc%maxPrimTUVLHS',alloc%maxPrimTUVLHS
-   write(lupri,*)'alloc%maxnAngLHS',alloc%maxnAngLHS
-   write(lupri,*)'alloc%maxContLHS',alloc%maxContLHS
-   write(lupri,*)'alloc%maxAngmomOrbLHS',alloc%maxAngmomOrbLHS
-   write(lupri,*)'alloc%maxTUVLHS',alloc%maxTUVLHS
-   write(lupri,*)'alloc%maxTotOrbLHS',alloc%maxTotOrbLHS
-   write(lupri,*)'alloc%maxijkLHS',alloc%maxijkLHS
-   write(lupri,*)'alloc%maxETUVlenLHS',alloc%maxETUVlenLHS
+   write(lupri,*)'maxPrim',     alloc%LHSmax%maxPrim
+   write(lupri,*)'maxPrimTUV',  alloc%LHSmax%maxPrimTUV
+   write(lupri,*)'maxnAng',     alloc%LHSmax%maxnAng
+   write(lupri,*)'maxCont',     alloc%LHSmax%maxCont
+   write(lupri,*)'maxAngmomOrb',alloc%LHSmax%maxAngmomOrb
+   write(lupri,*)'maxTUV',      alloc%LHSmax%maxTUV
+   write(lupri,*)'maxTotOrb',   alloc%LHSmax%maxTotOrb
+   write(lupri,*)'maxijk',      alloc%LHSmax%maxijk
+   write(lupri,*)'maxETUVlen',  alloc%LHSmax%maxETUVlen
 ENDIF
 IF (SIDE.EQ.'Both'.OR.SIDE.EQ.'RHS') THEN
-   IF(associated(alloc%maxPrimRHSA))THEN
-      WRITE(lupri,*)'size(alloc%maxPrimRHSA)',size(alloc%maxPrimRHSA)
-      DO I=1,size(alloc%maxPrimRHSA)
-         WRITE(lupri,*)'alloc%maxPrimRHSA(',I,')     ',alloc%maxPrimRHSA(I)
-         WRITE(lupri,*)'alloc%maxPrimTUVRHSA(',I,')  ',alloc%maxPrimTUVRHSA(I)
-         WRITE(lupri,*)'alloc%maxnAngRHSA(',I,')     ',alloc%maxnAngRHSA(I)
-         WRITE(lupri,*)'alloc%maxContRHSA(',I,')     ',alloc%maxContRHSA(I)
-         WRITE(lupri,*)'alloc%maxAngmomOrbRHSA(',I,')',alloc%maxAngmomOrbRHSA(I)
-         WRITE(lupri,*)'alloc%maxTUVRHSA(',I,')      ',alloc%maxTUVRHSA(I)
-         WRITE(lupri,*)'alloc%maxTotOrbRHSA(',I,')   ',alloc%maxTotOrbRHSA(I)
-         WRITE(lupri,*)'alloc%maxijkRHSA(',I,')      ',alloc%maxijkRHSA(I)
-         WRITE(lupri,*)'alloc%maxETUVlenRHSA(',I,')  ',alloc%maxETUVlenRHSA(I)
+   WRITE(lupri,*)'*RHS allocitem'
+   IF(alloc%RHStype_allocated)THEN
+      WRITE(lupri,*)'nRHStype',alloc%nRHStype
+      WRITE(lupri,*)'maxGeoRHS',alloc%maxGeoRHS
+      DO iGeo=1,alloc%maxGeoRHS
+        DO iType=1,alloc%nRHStype
+          WRITE(lupri,*)'maxPrim(     ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxPrim
+          WRITE(lupri,*)'maxPrimTUV(  ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxPrimTUV
+          WRITE(lupri,*)'maxnAng(     ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxnAng
+          WRITE(lupri,*)'maxCont(     ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxCont
+          WRITE(lupri,*)'maxAngmomOrb(',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxAngmomOrb
+          WRITE(lupri,*)'maxTUV(      ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxTUV
+          WRITE(lupri,*)'maxTotOrb(   ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxTotOrb
+          WRITE(lupri,*)'maxijk(      ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxijk
+          WRITE(lupri,*)'maxETUVlen(  ',iType,',',iGeo,')',alloc%RHStype(iType,iGeo+1)%maxETUVlen
+        ENDDO
       ENDDO
    ENDIF
-   write(lupri,*)'alloc%maxPrimRHS',alloc%maxPrimRHS
-   write(lupri,*)'alloc%maxPrimTUVRHS',alloc%maxPrimTUVRHS
-   write(lupri,*)'alloc%maxnAngRHS',alloc%maxnAngRHS
-   write(lupri,*)'alloc%maxContRHS',alloc%maxContRHS
-   write(lupri,*)'alloc%maxAngmomOrbRHS',alloc%maxAngmomOrbRHS
-   write(lupri,*)'alloc%maxTUVRHS',alloc%maxTUVRHS
-   write(lupri,*)'alloc%maxTotOrbRHS',alloc%maxTotOrbRHS
-   write(lupri,*)'alloc%maxijkRHS',alloc%maxijkRHS
-   write(lupri,*)'alloc%maxETUVlenRHS',alloc%maxETUVlenRHS
+   write(lupri,*)'maxPrim',     alloc%RHSmax%maxPrim
+   write(lupri,*)'maxPrimTUV',  alloc%RHSmax%maxPrimTUV
+   write(lupri,*)'maxnAng',     alloc%RHSmax%maxnAng
+   write(lupri,*)'maxCont',     alloc%RHSmax%maxCont
+   write(lupri,*)'maxAngmomOrb',alloc%RHSmax%maxAngmomOrb
+   write(lupri,*)'maxTUV',      alloc%RHSmax%maxTUV
+   write(lupri,*)'maxTotOrb',   alloc%RHSmax%maxTotOrb
+   write(lupri,*)'maxijk',      alloc%RHSmax%maxijk
+   write(lupri,*)'maxETUVlen',  alloc%RHSmax%maxETUVlen
 ENDIF
 
 end subroutine Allocitem_print
@@ -4466,7 +4447,7 @@ Character*(*)       :: side
 !
 Integer             :: i1,i2,l1,l2,ijk1,ijk2,ijk,maxijk,I,nprim
 Integer             :: angMom,maxangmom,totOrbitals,maxtotorbitals,NGEODERIVCOMP,NMOM
-Integer             :: maxprim,endangmom,maxtuv,maxcont,maxnangmom,nOperatorComp
+Integer             :: maxprim,endangmom,maxtuv,maxcont,maxnangmom,nMagComp
 Integer             :: MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK,MAXnTUV,l,nTUV
 Integer             :: MAXPRIMTUVIJK,maxA,maxB,start,maxijk2,maxlenETUV
 Integer             :: nDer,iDer,ijk1der,ijk2der,ijkcart,magderiv,NMAGDERIVCOMP
@@ -4513,8 +4494,8 @@ maxTotorb=0
 maxijk2=0
 maxlenETUV=0
 ngeoderivcomp = 1
-nOperatorComp=1
-IF(magderiv.EQ.1)nOperatorComp=3
+nMagComp=1
+IF(magderiv.EQ.1)nMagComp=3
 DO I=1,ODbat%nbatches
    CALL GET_NPRIM_FROM_ODBATCH(nPrim,ODBat%BATCH(I),INPUT,SIDE,lupri)
    !In case of fragmentation and other things the number of nprim on the 
@@ -4544,8 +4525,8 @@ DO I=1,ODbat%nbatches
          l  = l1+l2+nDer+input%CMorder+magderiv
          nTUV = ((l+1)*(l+2)*(l+3)/6) !including nEFG if any
          CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,nDer,single)
-         maxlenETUV = maxlenETUV + nTUV*ijkcart*nPrim*nOperatorComp
-         maxijk = max(maxijk,ijk)*nOperatorComp
+         maxlenETUV = maxlenETUV + nTUV*ijkcart*nPrim*nMagComp
+         maxijk = max(maxijk,ijk)*nMagComp
          angMom = max(angMom,l1+l2)
          totOrbitals = totOrbitals + &
 & ODbat%BATCH(I)%AO(1)%p%nOrbitals(i1)*ODbat%BATCH(I)%AO(2)%p%nOrbitals(i2)*NGEODERIVCOMP*NMOM*NMAGDERIVCOMP
@@ -4572,31 +4553,27 @@ DO I=1,ODbat%nbatches
 ENDDO
 
 IF(LHS)THEN
-!   Alloc%maxJLHS = maxAngmom 
-   Alloc%maxPrimLHS    = maxprim
-   Alloc%maxPrimTUVLHS = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
-   Alloc%maxnAngLHS     = maxnAngmom
-   Alloc%maxContLHS    = maxCont
-   Alloc%maxAngmomOrbLHS  = max(maxA,maxB,Alloc%maxAngmomOrbLHS)
-   Alloc%maxAngmomLHS     = max(maxAngmom,Alloc%maxAngmomLHS)
-   Alloc%maxTUVLHS        = max(maxTUV,Alloc%maxTUVLHS)
-!   Alloc%maxPrimTUVijkLHS = max(MAXPRIMTUVIJK,Alloc%maxPrimTUVijkLHS) 
-   Alloc%maxTotOrbLHS = max(maxTotorb,Alloc%maxTotOrbLHS)
-   Alloc%maxijkLHS = max(maxijk2,Alloc%maxijkLHS)
-   Alloc%maxETUVlenLHS = MAXPRIMTUVIJK!maxlenETUV
+   Alloc%LHSmax%maxPrim       = maxprim
+   Alloc%LHSmax%maxPrimTUV    = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
+   Alloc%LHSmax%maxnAng       = maxnAngmom
+   Alloc%LHSmax%maxCont       = maxCont
+   Alloc%LHSmax%maxAngmomOrb  = max(maxA,maxB, Alloc%LHSmax%maxAngmomOrb)
+   Alloc%LHSmax%maxAngmom     = max(maxAngmom, Alloc%LHSmax%maxAngmom)
+   Alloc%LHSmax%maxTUV        = max(maxTUV,    Alloc%LHSmax%maxTUV)
+   Alloc%LHSmax%maxTotOrb     = max(maxTotorb, Alloc%LHSmax%maxTotOrb)
+   Alloc%LHSmax%maxijk        = max(maxijk2,   Alloc%LHSmax%maxijk)
+   Alloc%LHSmax%maxETUVlen    = MAXPRIMTUVIJK!maxlenETUV
 ELSE
-!   Alloc%maxJRHS = maxAngmom 
-   Alloc%maxPrimRHS    = maxprim
-   Alloc%maxPrimTUVRHS = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
-   Alloc%maxnAngRHS     = maxnAngmom
-   Alloc%maxContRHS    = maxCont
-   Alloc%maxAngmomOrbRHS  = max(maxA,maxB,Alloc%maxAngmomOrbRHS)
-   Alloc%maxAngmomRHS     = max(maxAngmom,Alloc%maxAngmomRHS)
-   Alloc%maxTUVRHS        = max(maxTUV,Alloc%maxTUVRHS)
-!   Alloc%maxPrimTUVijkRHS = max(MAXPRIMTUVIJK,Alloc%maxPrimTUVijkRHS) 
-   Alloc%maxTotOrbRHS = max(maxTotorb,Alloc%maxTotOrbRHS)
-   Alloc%maxijkRHS = max(maxijk2,Alloc%maxijkRHS)
-   Alloc%maxETUVlenRHS = MAXPRIMTUVIJK!maxlenETUV
+   Alloc%RHSmax%maxPrim       = maxprim
+   Alloc%RHSmax%maxPrimTUV    = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
+   Alloc%RHSmax%maxnAng       = maxnAngmom
+   Alloc%RHSmax%maxCont       = maxCont
+   Alloc%RHSmax%maxAngmomOrb  = max(maxA,maxB, Alloc%RHSmax%maxAngmomOrb)
+   Alloc%RHSmax%maxAngmom     = max(maxAngmom, Alloc%RHSmax%maxAngmom)
+   Alloc%RHSmax%maxTUV        = max(maxTUV,    Alloc%RHSmax%maxTUV)
+   Alloc%RHSmax%maxTotOrb     = max(maxTotorb, Alloc%RHSmax%maxTotOrb)
+   Alloc%RHSmax%maxijk        = max(maxijk2,   Alloc%RHSmax%maxijk)
+   Alloc%RHSmax%maxETUVlen    = MAXPRIMTUVIJK!maxlenETUV
 ENDIF
 
 
@@ -4633,9 +4610,11 @@ CALL ALLOC_ORBITAL(PassQ%orbital2,np,maxpasses,na,ma,.FALSE.,3)
 call mem_ODpointer_alloc(PassQ%Orb1atom,maxpasses,3)
 call mem_ODpointer_alloc(PassQ%Orb1mol,maxpasses,3)
 call mem_ODpointer_alloc(PassQ%Orb1batch,maxpasses,3)
+call mem_ODpointer_alloc(PassQ%Orb1batchfull,maxpasses,3)
 call mem_ODpointer_alloc(PassQ%Orb2atom,maxpasses,3)
 call mem_ODpointer_alloc(PassQ%Orb2mol,maxpasses,3)
 call mem_ODpointer_alloc(PassQ%Orb2batch,maxpasses,3)
+call mem_ODpointer_alloc(PassQ%Orb2batchfull,maxpasses,3)
 np = Q%nPrimitives
 mp = np*maxpasses
 na = Q%nAngmom
@@ -4673,7 +4652,7 @@ np = Q%Orbital2%nPrimitives
 na = Q%Orbital2%nAngmom
 ma = Q%Orbital2%maxAngmom
 CALL MEM_ORBITAL(np,maxpasses,na,ma,.FALSE.,nrealk,nint)
-nint = nint + 6*maxpasses
+nint = nint + 8*maxpasses
 np = Q%nPrimitives
 mp = np*maxpasses
 na = Q%nAngmom
@@ -4726,24 +4705,26 @@ ENDDO
 END FUNCTION getODgeoComp
 
 
-SUBROUTINE get_orbital_atom_batch_numbering(P,iPassP,batchA,atomA,fullAtomA,batchB,atomB,fullAtomB)
+SUBROUTINE get_orbital_atom_batch_numbering(P,iPassP,batchA,batchfullA,atomA,fullAtomA,batchB,batchfullB,atomB,fullAtomB)
 implicit none  
 TYPE(Overlap),intent(IN) :: P
 INTEGER,intent(IN)       :: iPassP
-INTEGER,intent(OUT)      :: batchA,atomA,fullAtomA,batchB,atomB,fullAtomB
+INTEGER,intent(OUT)      :: batchA,batchfullA,atomA,fullAtomA,batchB,batchfullB,atomB,fullAtomB
 !
 logical :: nucleiP
 
 nucleiP = (P%orbital1%type_nucleus.AND.P%orbital2%type_empty).OR. &
      &    (P%orbital1%type_empty.AND.P%orbital2%type_nucleus)
 
-batchA    = P%orb1batch(iPassP)
-atomA     = P%orb1atom(iPassP)
-fullAtomA = P%orb1mol(iPassP)
+batchA     = P%orb1batch(iPassP)
+batchfullA = P%orb1batchfull(iPassP)
+atomA      = P%orb1atom(iPassP)
+fullAtomA  = P%orb1mol(iPassP)
 
-batchB    = P%orb2batch(iPassP)
-atomB     = P%orb2atom(iPassP)
-fullAtomB = P%orb2mol(iPassP)
+batchB     = P%orb2batch(iPassP)
+batchfullB = P%orb2batchfull(iPassP)
+atomB      = P%orb2atom(iPassP)
+fullAtomB  = P%orb2mol(iPassP)
 
 IF (nucleiP) THEN
   atomA = 1

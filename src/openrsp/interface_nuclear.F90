@@ -1,5 +1,12 @@
+!> @file
+!> Module: Various routines involved in calc. of "nuclear potential" contribs. to rsp. funcs.
+!> \author Andreas J. Thorvaldsen, Bin Gao
+!> \date 2018-09-03
+
+
 ! This file is copied from OpenRSP repository, for temporary use; it will be
 ! replaced by another libary soon
+
 
 module interface_nuclear
 
@@ -13,7 +20,15 @@ module interface_nuclear
 
 contains
 
-  !> (derivatives of) nuclear repulsion and nuclei--field interaction
+  !> \brief Routine to calculate (derivatives of) nuclear repulsion and nuclei--field interaction
+  !> \author Andreas J. Thorvaldsen and Bin Gao
+  !> \date 2018-09-04
+  !> \param deriv Order of geometry derivative requested
+  !> \param ncor Number of geometry coordinates
+  !> \param ls_setting Integral evaluation settings
+  !> \param field External potential labels, or 'NONE'
+  !> \param ncomp Number of components of the field (must be all, ie. 1/3/6)
+  !> \return nucpot The calculated nuclear potential contributions
   subroutine nuclear_potential(deriv, ncor, ls_setting, field, ncomp, nucpot)
     !> order of geometry derivative requested
     integer,      intent(in)  :: deriv
@@ -55,7 +70,14 @@ contains
     end if
   end subroutine
 
-  ! derivatives of nuclear repulsion energy
+  
+  !> \brief Calculate derivatives of nuclear repulsion energy
+  !> \author Andreas J. Thorvaldsen and Bin Gao
+  !> \date 2018-09-04
+  !> \param na Number of atoms
+  !> \param ls_setting Integral evaluation settings
+  !> \param deriv Requested order of geometry derivative
+  !> \return nucrep The calculated nuclear repulsion derivative contributions
   subroutine nucrep_deriv(na, ls_setting, deriv, nucrep)
 
     integer, intent(in)  :: na, deriv
@@ -95,6 +117,12 @@ contains
 
   contains
 
+  
+    !> \brief Remove traces from displacement power
+    !> \author Andreas J. Thorvaldsen and Bin Gao
+    !> \date 2018-09-04
+    !> \param m Requested order of geometry derivative
+    !> \return a Power with all traces removed, i.e. all sum(a(..,i,..,i,..),i=1,3) are zero
     recursive subroutine remove_traces(m,a)
       integer, intent(in)    :: m
       real(8), intent(inout) :: a(3**(m-2),3,3)
@@ -111,6 +139,15 @@ contains
       end do
     end subroutine
 
+    !> \brief Subtract (usually the trace) from a diagonal of tensor
+    !> \author Andreas J. Thorvaldsen and Bin Gao
+    !> \date 2018-09-04
+    !> \param denom Inverse scale factor for b
+    !> \param l Leading dimension
+    !> \param m Middle dimension
+    !> \param t Trailing dimension
+    !> \param b Trace tensor to subtract from the diagonal of a
+    !> \return a Tensor with b/denom subtracted from diagonal
     subroutine subtract_from_diag(denom, l, m, t, b, a)
       integer, intent(in)    :: denom, l, m, t
       real(8), intent(in)    :: b(l,m,t)
@@ -120,6 +157,10 @@ contains
       a(:,3,:,3,:) = a(:,3,:,3,:) - b(:,:,:)/denom
     end subroutine
 
+    !> \brief Place/add the derivative of one bi-nuclear repulsion at all locations
+    !>        where it contributes in the full molecular geometry derivative tensor
+    !> \author Andreas J. Thorvaldsen and Bin Gao
+    !> \date 2018-09-04
     subroutine place_power_tensor
       integer offset, i, j, y, z, k, s
       logical neg
@@ -173,6 +214,13 @@ contains
 
   end subroutine
 
+  
+    !> \brief Get the nuclear contribution to the dipole gradient
+    !> \author Andreas J. Thorvaldsen and Bin Gao
+    !> \date 2018-09-04
+    !> \param nr_atoms Number of atoms
+    !> \param ls_setting Integral evaluation settings
+    !> \return dipole_gradient Nuclear contribution to the dipole gradient
    subroutine get_nuc_dipole_gradient(nr_atoms, ls_setting, dipole_gradient)
 
       integer, intent(in)  :: nr_atoms
@@ -195,10 +243,12 @@ contains
    end subroutine
 
 
-   !> Nuclear contribution to the atomic axial tenaor (AAT),
-   !> needed for vibrational circular dichroism (VCD)
-   !> In the quasienergy formalism, the AAT is:
-   !> d^3E/dR(-w)dB(w)dw |w=0
+   !> \brief Nuc. contrib. to the atomic axial tensor (AAT), for vib. circ. dichroism (VCD)
+   !> \author Andreas J. Thorvaldsen and Bin Gao
+   !> \date 2018-09-04
+   !> \param na Number of atoms
+   !> \param ls_setting Integral evaluation settings
+   !> \return tensor The nuclei--field contribution to the atomic axial tensor
    subroutine aatnuc_ifc(na, ls_setting, tensor)
 
       integer, intent(in)  :: na
@@ -209,6 +259,11 @@ contains
       integer :: lc(3, 3)
       real(8) :: flc(3, 3)
 
+      !> Nuclear contribution to the atomic axial tensor (AAT),
+      !> needed for vibrational circular dichroism (VCD)
+      !> In the quasienergy formalism, the AAT is:
+      !> d^3E/dR(-w)dB(w)dw |w=0
+      
       lc = 0
       lc(1, 2) = 3
       lc(2, 1) = 3

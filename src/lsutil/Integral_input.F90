@@ -16,7 +16,7 @@ CONTAINS
 !> \date 2009 
 !>
 !> This routine initiate the INTEGRALINPUT structure and should always be 
-!> call before the MAIN_INTEGRAL_DRIVER is called. In most cases the 
+!> called before the MAIN_INTEGRAL_DRIVER is called. In most cases the 
 !> values are set equal to values contained in the setting%scheme
 !> but other values are set to the default values and can then be changed
 !> after this call
@@ -147,11 +147,21 @@ INTINPUT%NGeoDerivCompP = 1
 INTINPUT%NGeoDerivCompQ = 1
 INTINPUT%NmagDerivCompP = 1
 INTINPUT%NmagDerivCompQ = 1
+INTINPUT%nOperatorComp  = 1
 INTINPUT%nMultipoleMomentComp = 1
 INTINPUT%nCartesianMomentComp = 1
+!Electrostatic potential (EP) - order: 0 charges, 1 dipoles, 2 quadropoles, etc.
+!If start=order, only calculate integrals for a given component. If start < order
+!calculate components for all orders from start to order
+INTINPUT%nEPcomp = 1
+INTINPUT%EPstart = 0
+INTINPUT%EPorder = 0
 ! Second the order of derivative 
+INTINPUT%GEODERIVORDER = 0
 INTINPUT%GeoderOrderP = 0
 INTINPUT%GeoderOrderQ = 0
+nullify(INTINPUT%packIndex)
+INTINPUT%MAGDERIVORDER = 0
 INTINPUT%MagderOrderP = 0
 INTINPUT%MagderOrderQ = 0
 INTINPUT%doMagScreen = .FALSE.
@@ -159,8 +169,6 @@ INTINPUT%MMorder  = 0
 INTINPUT%CMstart  = 0
 INTINPUT%CMorder  = 0
 INTINPUT%CMimat   = 0
-INTINPUT%GEODERIVORDER = 0
-INTINPUT%MAGDERIVORDER = 0
 
 INTINPUT%AddToIntegral = .FALSE.
 INTINPUT%OD_MOM = SETTING%SCHEME%OD_MOM

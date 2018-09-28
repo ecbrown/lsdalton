@@ -33,7 +33,7 @@ endif()
 
 if(CMAKE_C_COMPILER_ID MATCHES Intel)
     set(CMAKE_C_FLAGS         "-g -wd981 -wd279 -wd383 -vec-report0 -wd1572 -wd1777 -restrict -DRESTRICT=restrict")
-    set(CMAKE_C_FLAGS_DEBUG   "-O0")
+    set(CMAKE_C_FLAGS_DEBUG   "-O0 -g -traceback")
     set(CMAKE_C_FLAGS_RELEASE "-O3 -ip")
     set(CMAKE_C_FLAGS_PROFILE "${CMAKE_C_FLAGS_RELEASE} -g -pg")
     set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} -shared-intel")
@@ -45,6 +45,12 @@ if(CMAKE_C_COMPILER_ID MATCHES Intel)
     if(ENABLE_OMP)
         set(CMAKE_C_FLAGS
             "${CMAKE_C_FLAGS} -openmp"
+            )
+    endif()
+
+    if(ENABLE_BOUNDS_CHECK)
+        set(CMAKE_Fortran_FLAGS
+            "${CMAKE_Fortran_FLAGS} -check all -traceback -debug all -fpstkchk -ftrapuv"
             )
     endif()
 endif()

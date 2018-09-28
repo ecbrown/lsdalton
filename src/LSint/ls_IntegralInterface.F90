@@ -48,6 +48,9 @@ MODULE ls_Integral_Interface
   use files,only: lsclose, lsopen
   use SphCart_Matrices, only: spherical_transformation
   use Thermite_OD, only: getTotalGeoComp,getDerivComp
+  use thermite_distributeGen, only: full_index
+  use math_fun, only: facult
+  use thermiteTensor, only: tt_print_contraction
 #if VAR_MPI
   use lsmpi_Bcast, only: ls_mpibcast
   use lsmpi_reductionMod, only:  lsmpi_reduction
@@ -74,7 +77,7 @@ MODULE ls_Integral_Interface
                     & ls_attachDmatToSetting_matarrayp,&
                     & ls_attachDmatToSetting_full
   END INTERFACE
-  public::  ls_getIntegrals,ls_get_exchange_mat,ls_get_exchange_mat_serial,&
+  public::  tt_getIntegrals,ls_getIntegrals,ls_get_exchange_mat,ls_get_exchange_mat_serial,&
        & ls_get_coulomb_mat, ls_get_coulomb_and_exchange_mat, ls_jengine,&
        & ls_multipolemoment, ls_attachDmatToSetting, ls_freeDmatFromSetting,&
        & ls_same_mats, ls_jengineclassicalgrad, ls_getnucscreenintegrals,&
@@ -292,12 +295,12 @@ END SUBROUTINE addSubGradient2
 !> AO1-4, the fifth dimension is an added index allowing for example for 
 !> different derivative integrals.
 !>
-SUBROUTINE ls_getIntegrals(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR,geoDerivOrder)
+SUBROUTINE ls_getIntegrals(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR,geoDerivOrder,EPparam)
 implicit none
 Integer              :: LUPRI,LUERR
 type(matrix)         :: tmp
 integer              :: AO1,AO2,AO3,AO4,Oper,intType,Spec
-integer,optional     :: geoDerivOrder
+integer,optional     :: geoDerivOrder,EPparam(3)
 !
 Type(LSSETTING)      :: SETTING
 Integer              :: I,J
@@ -309,10 +312,10 @@ Real(realk),pointer  :: SubBlockTrans(:,:)
 Real(realk),pointer  :: DblockLHS(:,:,:),DblockRHS(:,:,:)
 Logical              :: FRAGMENT_SAVE,permuteLHS,permuteRHS,IntegralTransformGC
 Real(realk)          :: ts,te
-integer              :: ndim2(5),natoms1,natoms2,natoms3,natoms4,geoOrder
+integer              :: ndim2(5),natoms1,natoms2,natoms3,natoms4,geoOrder,EP(3)
 type(lstensor), pointer :: resultTensor
 Logical                 :: rhsCS_created,lhsCS_created
-Logical                 :: lhs_created,rhs_created,PermuteResultTensor,doscreen,dohodi
+Logical                 :: lhs_created,rhs_created,PermuteResultTensor,doscreen
 
 !
 type(lstensor),pointer  :: dmat_lhs,dmat_rhs,result_tensor
@@ -340,6 +343,7 @@ real(realk)                :: t(8),t1,t2,t3,t4
 real(realk)                :: part(2)
 Logical                    :: SMasterWakeSlaves
 integer(kind=ls_mpik)      :: Snode,SNumnodes,SComm
+
 IF(.NOT.setting%scheme%doMPI)THEN
  call deactivateIntegralMPI(Setting,Snode,SNumnodes,SComm,SMasterWakeSlaves)
 ENDIF
@@ -348,7 +352,13 @@ CALL LS_GETTIM(t1,t2)
 t = 0E0_realk
 #endif
 
+
 CALL LSTIMER('START',TS,TE,6)
+
+IF (setting%output%do_tt_cont) THEN
+  call tt_print_contraction(setting%output%tt_contract,lupri,setting%scheme%intprint)
+ENDIF
+
 !IF(Oper .EQ. 'Nucpot' .AND. SETTING%SCHEME%FMM)THEN
 !   CALL LSTIMER('START',TS,TE,LUPRI)
 !ENDIF
@@ -373,11 +383,11 @@ CALL ls_create_lstensor_full(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      & PermuteResultTensor,doscreen,lupri,luerr,.FALSE.,.TRUE.)
 
 geoOrder = 0
-dohodi   = .false.
 IF(present(geoDerivOrder)) THEN
    geoOrder = geoDerivOrder
-   dohodi   = geoOrder.GE.1
 ENDIF
+EP = (/0,0,1/)
+IF(present(EPparam)) EP = EPparam
 
 #ifdef VAR_MPI
 
@@ -395,7 +405,7 @@ IF (setting%scheme%MasterWakeSlaves.AND.setting%node.EQ.infpar%master) THEN
    !if gradient test that all molecules are same otherwise quit. 
    !   Brano: Spawn here!
    call ls_mpibcast(LSGETINT,infpar%master,setting%comm)
-   call lsmpi_getIntegrals_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR)
+   call lsmpi_getIntegrals_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,EP,SETTING,LUPRI,LUERR)
 !write(6,*) 'timer for ',setting%node
 !CALL LSTIMER('ls_master',TS,TE,6)
 ENDIF
@@ -410,7 +420,8 @@ t(8) = t(8) + t4 - t2 !Node wall time += task wall time
 CALL LS_GETTIM(t1,t2)
 !CALL LSTIMER('START',TS,TE,6)
 BOTHpartioning = .FALSE.
-CALL lsmpi_set_task_manager(tasks,'JENGINE',AO1,AO2,AO3,AO4,Spec,intType,setting,BOTHpartioning,lupri,luerr,dohodi)
+CALL lsmpi_set_task_manager(tasks,'JENGINE',AO1,AO2,AO3,AO4,Spec,intType,setting,BOTHpartioning,lupri,luerr,&
+                            setting%output%do_tt_cont)
 CALL lsmpi_set_MPI_task_list(task_list,tasks,setting,lupri,luerr)
 
 part(1) = 0E0_realk
@@ -477,11 +488,12 @@ DO itask=1,task_list%numMPItasks
   ! ***************************************************************************
   ! *       Actual calculation of integrals (Both Serial and for MPI)         *
   ! ***************************************************************************
-  CALL ls_attach_lstensors_to_setting(setting,result_tensor,dmat_lhs,dmat_rhs,lhs_created,rhs_created)
+  IF (.not.setting%output%do_tt_cont) CALL ls_attach_lstensors_to_setting(setting,result_tensor,&
+     &  dmat_lhs,dmat_rhs,lhs_created,rhs_created)
   CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)
   !*** CALCULATE INTEGRALS: tensor sub-block for MPI ***
-  CALL ls_getIntegrals1(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR)
-  call ls_free_lstensors_from_setting(setting,lupri)
+  CALL ls_getIntegrals1(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR,EPparam=EP)
+  IF (.not.setting%output%do_tt_cont) call ls_free_lstensors_from_setting(setting,lupri)
   CALL ls_free_gab_from_setting(setting,lupri)
 #ifdef VAR_MPI
   CALL LS_GETTIM(t3,t4)
@@ -623,9 +635,426 @@ IF(.NOT.setting%scheme%doMPI)THEN
 ENDIF
 
 ENDIF
+
 #endif
 
 END SUBROUTINE ls_getIntegrals
+
+!> \brief Generalized integral wrapper routine for using tt-contraction 
+!> \author S. Reine
+!> \date 2018-09-01
+!> \param AO1 the type of the basis AORegular,AOEmpty,AOdfAux,AONuclear,AOpCharge on center 1
+!> \param AO2 the type of the basis AORegular,AOEmpty,AOdfAux,AONuclear,AOpCharge on center 2
+!> \param AO3 the type of the basis AORegular,AOEmpty,AOdfAux,AONuclear,AOpCharge on center 3
+!> \param AO4 the type of the basis AORegular,AOEmpty,AOdfAux,AONuclear,AOpCharge on center 4
+!> \param Oper the label for the operator like Coulomb,Overlap,Kinetic)
+!> \param Spec the label for the type of calc Regular or Gradient
+!> \param intType the label for primitive or contracted calc
+!> \param SETTING Integral evalualtion settings
+!> \param LUPRI logical unit number of the Default output file
+!> \param LUERR logical unit number of the Default error file
+!> Generalized routine to get explicit integrals for given operator Oper 
+!>
+!>     Coulomb       1/r_12
+!>     Overlap       dirac_delta(r_1-r_2)
+!>     Kinetic       -1/2 nabla
+!>
+!> and with given AOs according to AO1,AO2,AO3 and AO4:
+!>      Name    int parameter 
+!>     Regular      AORegular       Regular basis
+!>     DF-Aux       AOdfAux         Auxiliary basis for density-fitting
+!>     DF-CABS      AOdfCABS        Complementary Auxiliary basis for F12
+!>     DF-JK        AOdfJK          Density-fitting basis set for Fock matrix for F12
+!>     ADMM         AOadmm          Auxiliary Density matrix method basis set
+!>     VALENCE      AOVAL           Regular Level 2  or Valence basis 
+!>                  AOnrpariaux     aux basis for non-robust pari
+!>     Empty        AOEmpty         Empty, used for two and three-center integrals
+!>
+!> AO1 and AO2 belong to electron 1, and AO3 and AO4 to electron 2
+!>
+!> First four dimensions of Integrals should correspond to the dimensions of 
+!> AO1-4, the fifth dimension is an added index allowing for example for 
+!> different derivative integrals.
+!>
+SUBROUTINE tt_getIntegrals(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR,geoDerivOrder,EPparam)
+implicit none
+integer,intent(IN)            :: AO1,AO2,AO3,AO4,Oper,intType,Spec
+Type(LSSETTING),intent(INOUT) :: SETTING
+Integer,intent(IN)            :: LUPRI,LUERR
+integer,optional              :: geoDerivOrder,EPparam(3)
+!
+Logical                 :: IntegralTransformGC
+Real(realk)             :: ts,te
+integer                 :: ndim2(5),geoOrder,EP(3)
+Logical                 :: rhsCS_created,lhsCS_created,doscreen
+Logical                 :: lhs_created,rhs_created,PermuteResultTensor
+type(lstensor),pointer  :: dmat_lhs,dmat_rhs,result_tensor
+type(lstensor),pointer  :: dmat_lhs_full,dmat_rhs_full,result_tensor_full
+type(lstensor),pointer  :: gabCS_rhs,gabCS_lhs
+type(lstensor),pointer  :: gabCS_rhs_full,gabCS_lhs_full
+character(len=7)        :: LSTYPE
+!
+CALL LSTIMER('START',TS,TE,6)
+
+call tt_print_contraction(setting%output%tt_contract,lupri,setting%scheme%intprint)
+
+ndim2 = setting%output%ndim
+IntegralTransformGC = .FALSE.
+CALL ls_setDefaultFragments(setting)
+
+LSTYPE = 'FULLINT'
+
+CALL tt_create_lstensor_full(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+     & result_tensor_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
+     & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
+     & PermuteResultTensor,doscreen,lupri,luerr,.FALSE.,.TRUE.)
+
+EP = (/0,0,1/)
+geoOrder = 0
+
+IF(present(EPparam)) EP = EPparam
+IF(present(geoDerivOrder)) THEN
+   geoOrder = geoDerivOrder
+ENDIF
+
+result_tensor => result_tensor_full
+gabCS_rhs     => gabCS_rhs_full
+gabCS_lhs     => gabCS_lhs_full
+
+CALL ls_attach_gab_to_setting(setting,gabCS_lhs,gabCS_rhs)
+
+CALL ls_getIntegrals1(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR,EPparam=EP)
+
+CALL ls_free_gab_from_setting(setting,lupri)
+
+CALL ls_free_lstensors(dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created)
+if (doscreen) Call ls_free_screeninglstensors(gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created)
+CONTAINS
+
+!> \brief Set up lstensor density and result matrices (before parallell loop)
+!> \author Simen Reine
+!> \date 2018-09-01
+!> \param SETTING Integral evalualtion settings
+!> \param AO1 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 1
+!> \param AO2 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 2
+!> \param AO3 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 3
+!> \param AO4 the type of the basis ('Regular','DF-Aux',AOEmpty) on center 4
+!> \param Oper specifies the operator
+!> \param Spec integral specifier ('Regular','Gradient')
+!> \param intType the label for primitive or contracted calc
+!> \param result_tensor the tensor to store the results
+!> \param dmat_lhs the tensor for "lhs" density-matrices (lhs AOs (1,2) for Coulomb, 
+!>        AOs (1,3) for exchange, etc.)
+!> \param dmat_rhs the tensor for "rhs" density-matrices (rhs AOs (3,4) for Coulomb, 
+!>        AOs (2,4) for exchange, etc.)
+!> \param lhs_created specifies whether the lhs dmat was created or not
+!> \param rhs_created specifies whether the rhs dmat was created or not
+!> \param CS_rhs_full the rhs CAUCHY-SCHWARZ (CS) screening tensor
+!> \param CS_lhs_full the lhs CAUCHY-SCHWARZ (CS) screening tensor
+!> \param PS_rhs_full the rhs Primitive CAUCHY-SCHWARZ (PS) screening tensor
+!> \param PS_lhs_full the lhs Primitive CAUCHY-SCHWARZ (PS) screening tensor
+!> \param rhsCS_created specifies whether the rhs CS tensor was created or not
+!> \param lhsCS_created specifies whether the lhs CS tensor was created or not
+!> \param rhsPS_created specifies whether the rhs PS tensor was created or not
+!> \param lhsPS_created specifies whether the lhs PS tensor was created or not
+!> \param LUPRI logical unit number of the default output file
+!> \param LUERR logical unit number of the default error file
+SUBROUTINE tt_create_lstensor_full(setting,lstype,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
+     &                             result_tensor,dmat_lhs,dmat_rhs,lhs_created,rhs_created,&
+     &                             CS_rhs_full,CS_lhs_full,rhsCS_created,lhsCS_created,&
+     &                             PermuteResultTensor,doscreen,lupri,luerr,exchangeOrder,&
+     &                             UseMPI)
+implicit none
+Type(LSSETTING),intent(inout) :: SETTING
+Character*(*)                 :: lstype
+integer                       :: AO1,AO2,AO3,AO4,Oper,intType,Spec
+TYPE(LSTENSOR),pointer        :: result_tensor,dmat_lhs,dmat_rhs
+TYPE(LSTENSOR),pointer        :: CS_rhs_full,CS_lhs_full
+INTEGER,intent(IN)            :: lupri,luerr
+Logical,intent(OUT)           :: lhs_created,rhs_created
+Logical,intent(OUT)           :: rhsCS_created,lhsCS_created
+Logical,intent(OUT)           :: PermuteResultTensor,doscreen
+Logical,intent(IN)            :: ExchangeOrder,UseMPI
+!
+TYPE(INTEGRALINPUT)  :: INT_INPUT
+TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
+Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
+integer              :: ndim2(5),nmat
+Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
+Logical              :: MBIE_SCREENINT,LHSGAB,LinK,MEMDISTMATRIX
+type(matrix)         :: tmp
+integer              :: AO_order(4)
+
+ODscreen13 = .FALSE.
+LinK = lstype.EQ.'AC_TYPE'
+
+NULLIFY(result_tensor)
+NULLIFY(dmat_lhs)
+NULLIFY(dmat_rhs)
+
+ndim2 = setting%output%ndim
+nmat = setting%output%ndim(5)
+CALL init_integral_input(INT_INPUT,SETTING)
+
+Int_input%OD_SCREEN = SETTING%SCHEME%OD_SCREEN
+Int_input%CS_SCREEN = SETTING%SCHEME%CS_SCREEN
+Int_input%PS_SCREEN = SETTING%SCHEME%PS_SCREEN
+
+INT_INPUT%operator = Oper
+
+IF(INT_INPUT%DO_PROP)CALL SET_PROPINFO1(Oper,INT_INPUT)
+
+! Set up AOs for the full system
+CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+
+!call lstimer('cr-ini',ts,te,6)
+! Set up the input densities (if any)
+ODscreen = .FALSE.
+IF (lstype.EQ.'AB_TYPE')ODscreen = .TRUE.
+
+CALL ls_setIntegralInputDensities(INT_INPUT,setting,lupri,.TRUE.,.TRUE.,LinK,ODscreen)
+
+lhs_created = INT_INPUT%uselst_DLHS
+rhs_created = INT_INPUT%uselst_DRHS
+dmat_lhs => INT_INPUT%lst_DLHS
+dmat_rhs => INT_INPUT%lst_DRHS
+
+! Specifies if integrals are limited to one ore more AO-batches
+batchOnly = (setting%batchindex(1).NE. 0).OR.(setting%batchindex(2).NE. 0) &
+     &      .OR.(setting%batchindex(3).NE. 0).OR.(setting%batchindex(4).NE. 0)
+
+! Screen only when calculationg three- and four-center integrals
+! Currently turned off when calculating integrals only for a specific batch
+doscreen = ((Oper.EQ.CoulombOperator).OR.(Oper.EQ.NucpotOperator)) &
+     & .AND.(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN)
+doscreen = doscreen.OR.(((Oper.EQ.GGemCouOperator).OR.(Oper.EQ.GGemOperator).OR.(Oper.EQ.GGemGrdOperator).OR.&
+     &(Oper.EQ.ErfcOperator).OR.(Oper.EQ.CAMOperator).OR.(Oper.EQ.GGemQuaOperator)).AND.SETTING%SCHEME%MBIE_SCREEN)
+
+IF(SETTING%SCHEME%QQR_SCREEN)THEN
+   IF(.NOT.SETTING%SCHEME%CS_SCREEN)call lsquit('QQR requires Cauchy-Schwarz screening integrals',-1)
+ENDIF
+
+IF(INT_INPUT%DO_PROP)doscreen=.FALSE.
+IF(SETTING%SCHEME%CS_INT.OR.SETTING%SCHEME%PS_INT)doscreen=.FALSE.
+
+IF (doscreen) THEN
+   Int_input%CS_SCREEN = SETTING%SCHEME%CS_SCREEN
+   Int_input%PS_SCREEN = SETTING%SCHEME%PS_SCREEN
+   Int_input%MBIE_SCREEN = .FALSE.
+   IF(Oper .EQ. CoulombOperator.OR.Oper .EQ. ErfcOperator.OR.Oper.EQ.CAMOperator)&
+        & Int_input%MBIE_SCREEN = SETTING%SCHEME%MBIE_SCREEN
+!  Set up the screening tensors (if any)
+   CALL AttachScreeningMatricesToInput(INT_INPUT,AO1,AO2,AO3,AO4,Oper,SETTING,LUPRI,LUERR)
+   setting%output%ndim = ndim2
+   IF(.NOT.associated(INT_INPUT%LST_GAB_RHS))THEN
+      CALL LSQUIT('RHS GAB ERROR in ls_create_lstensor_full',-1)
+   ENDIF
+!  If pointers are used in AttachScreeningMatricesToInput make a copy here before symmetrizing below
+   IF (INT_Input%GAB_RHSusePointer) THEN
+     NULLIFY(CS_rhs_full)
+     ALLOCATE(CS_rhs_full)
+     call copy_lstensor_to_lstensor(INT_INPUT%LST_GAB_RHS,CS_rhs_full)
+     rhsCS_created               = .TRUE.
+     INT_Input%GAB_RHSusePointer = .FALSE.
+   ELSE
+     CS_rhs_full => INT_INPUT%LST_GAB_RHS
+     rhsCS_created = .TRUE.
+   ENDIF
+   IF (INT_Input%GAB_LHSusePointer) THEN
+     NULLIFY(CS_lhs_full)
+     ALLOCATE(CS_lhs_full)
+     call copy_lstensor_to_lstensor(INT_INPUT%LST_GAB_LHS,CS_lhs_full)
+     lhsCS_created               = .TRUE.
+     INT_Input%GAB_LHSusePointer = .FALSE.
+   ELSE
+     CS_lhs_full => INT_INPUT%LST_GAB_LHS
+     lhsCS_created = .TRUE.
+   ENDIF
+ELSE
+   nullify(CS_lhs_full)
+   nullify(CS_rhs_full)
+   lhsCS_created = .FALSE.
+   rhsCS_created = .FALSE.
+ENDIF
+
+fiveDim  = .FALSE.
+IF (lstype.EQ.'AB_TYPE') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .TRUE.
+  useAO(3) = .FALSE.
+  useAO(4) = .FALSE.
+ELSE IF (lstype.EQ.'CD_TYPE') THEN
+  useAO(1) = .FALSE.
+  useAO(2) = .FALSE.
+  useAO(3) = .TRUE.
+  useAO(4) = .TRUE.
+ELSE IF (lstype.EQ.'AC_TYPE') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .TRUE.
+  useAO(3) = .FALSE.
+  useAO(4) = .FALSE.
+ELSE IF (lstype.EQ.'FULLINT') THEN
+  useAO(1) = .TRUE.
+  useAO(2) = .TRUE.
+  useAO(3) = .TRUE.
+  useAO(4) = .TRUE.
+ELSE
+  write(lupri,*) 'Error in tt_create_lstensor_full, no corresponding case for lstype =',lstype
+  CALL LSQUIT('Error in tt_create_lstensor_full, no corresponding case for lstype',-1)
+ENDIF
+ODscreen = SETTING%SCHEME%OD_SCREEN
+
+!call lstimer('cr-B',ts,te,6)
+! Set up result tensor based on Spec and AOs
+SELECT CASE(Spec)
+CASE(RegularSpec)
+   fiveDim = .TRUE.
+  !Default undifferentiated case
+
+!WARNING THIS SHOULD BE SET BETTER SOMEWHERE ELSE
+   !<a|c>
+   IF (ODscreen) THEN
+     IF( ((AO1.EQ.AORdefault).AND.(AO2.EQ.AOEmpty)).AND.((AO3.EQ.AORdefault).AND.(AO4.EQ.AOEmpty)))THEN
+        IF((Oper.EQ.OverlapOperator).OR.(Oper.EQ.KineticOperator).OR.(Oper.EQ.DipoleOperator))THEN
+           ODscreen13 = .TRUE.
+        ENDIF
+     ENDIF
+     !<alpha|cd>
+     IF( ((AO1.EQ.AODFdefault).AND.(AO2.EQ.AOEmpty)).AND.((AO3.EQ.AORdefault).AND.(AO4.EQ.AORdefault)))THEN
+        IF(Oper.EQ.OverlapOperator.OR.(Oper.EQ.DipoleOperator))THEN
+           ODscreen13 = .TRUE.
+        ENDIF
+     ENDIF
+   ELSE
+     ODscreen13 = .FALSE.
+   ENDIF
+CASE(pChargeSPec)
+   call init_pcharge_lstensor(result_tensor,ndim2(1),nmat,lupri)
+  !Default undifferentiated case
+   PermuteResultTensor = .FALSE.
+CASE(GradientSpec)
+   nAtoms1 =  setting%fragment(1)%p%nAtoms
+   nAtoms2 =  setting%fragment(2)%p%nAtoms
+   nAtoms3 =  setting%fragment(3)%p%nAtoms
+   nAtoms4 =  setting%fragment(4)%p%nAtoms
+   call SET_SAMEALLFRAG(sameAllFrag,setting%sameFrag,setting%nAO)
+   call init_gradientlstensor(result_tensor,nAtoms1,nAtoms2,nAtoms3,nAtoms4,sameAllFrag,&
+        & nmat,3,.FALSE.,lupri)
+  PermuteResultTensor = .FALSE.
+CASE(GeoDerivLHSSpec)
+   ODscreen = .FALSE.
+   fiveDim = .TRUE.
+   IF (Oper.EQ.KineticOperator) INT_INPUT%sameODs = .FALSE.
+CASE(GeoDerivRHSSpec)
+   ODscreen = .FALSE.
+   fiveDim = .TRUE.
+   IF (Oper.EQ.KineticOperator) INT_INPUT%sameODs = .FALSE.
+CASE(GeoDerivSpec)
+   ODscreen = .FALSE.
+   fiveDim = .TRUE.
+   IF (Oper.EQ.KineticOperator) INT_INPUT%sameODs = .FALSE.
+CASE(GeoDerivCoulombSpec)
+   ODscreen = .FALSE.
+   fiveDim = .TRUE.
+   INT_INPUT%sameODs = .FALSE.
+   useAO(1) = .TRUE.
+   useAO(2) = .TRUE.
+   useAO(3) = .FALSE.
+   useAO(4) = .FALSE.
+CASE(MagGradSpec)
+   call init_gradientlstensor(result_tensor,1,1,1,1,.TRUE.,nmat,1,.TRUE.,lupri)
+   IF(Oper.EQ.OverlapOperator)THEN
+      INT_INPUT%sameLHSAOs  = .FALSE.
+   ENDIF
+   INT_INPUT%sameODs  = .FALSE.
+CASE(MagDerivSpec)
+   fiveDim = .TRUE.
+   INT_INPUT%sameODs  = .FALSE.
+CASE(MagDerivLSpec)
+   fiveDim = .TRUE.
+   INT_INPUT%sameODs  = .FALSE.
+CASE(MagDerivRSpec)
+   fiveDim = .TRUE.
+   INT_INPUT%sameLHSAOs  = .FALSE.
+   INT_INPUT%sameODs  = .FALSE.
+CASE (EcontribSpec)
+   call init_lstensor_1dim(result_tensor,ndim2(5),lupri)
+   PermuteResultTensor = .FALSE.
+CASE (magderivEcontribSpec)
+   call init_lstensor_1dim(result_tensor,ndim2(5),lupri)
+   PermuteResultTensor = .FALSE.
+CASE DEFAULT
+  CALL LSQUIT('Error in ls_create_lstensor_full. Wrong Spec case',lupri)
+END SELECT
+
+LHSGAB=.TRUE.
+IF(.NOT.ExchangeOrder)THEN
+   AO_order(1) = 1
+   AO_order(2) = 2
+   AO_order(3) = 3
+   AO_order(4) = 4
+ELSE
+   AO_order(1) = 1
+   AO_order(2) = 3
+   AO_order(3) = 2
+   AO_order(4) = 4
+   ODscreen=.FALSE.
+   ODscreen13=.FALSE.
+ENDIF
+
+MBIE_SCREENINT = Setting%scheme%MBIE_SCREEN.AND.(Oper.EQ.CoulombOperator.OR.Oper.EQ.ErfcOperator.OR.Oper.EQ.CAMOperator)
+IF((AO1.EQ.AOEmpty).OR.(AO2.EQ.AOEmpty))MBIE_SCREENINT=.false.
+IF (setting%scheme%cs_int.OR.setting%scheme%ps_int)THEN
+   CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
+   IF(setting%scheme%cs_int)THEN   
+      CALL SetInputAO(INT_INPUT,AO1,AO2,AO1,AO2,Contractedinttype,AObuild2,nAObuilds2,SETTING,LUPRI,LUERR,LHSGAB)
+      call init_cs_lstensor(result_tensor,Int_Input%AO(1)%p,&
+           &Int_Input%AO(2)%p,INT_INPUT%AOdim(1),INT_INPUT%AOdim(2),INT_INPUT%OD_SCREEN,lupri)
+      CALL FreeInputAO(AObuild2,nAObuilds2,LUPRI)
+   ENDIF
+   IF(setting%scheme%ps_int)THEN
+      CALL SetInputAO(INT_INPUT,AO1,AO2,AO1,AO2,Primitiveinttype,AObuild2,nAObuilds2,SETTING,LUPRI,LUERR,LHSGAB)
+      call init_ps_lstensor(result_tensor,Int_Input%AO(1)%p,&
+           &Int_Input%AO(2)%p,INT_INPUT%AOdim(1),INT_INPUT%AOdim(2),INT_INPUT%OD_SCREEN,lupri)
+      call set_lst_maxprimgab(result_tensor)
+      CALL FreeInputAO(AObuild2,nAObuilds2,LUPRI)
+   ENDIF
+   IF(MBIE_SCREENINT)THEN
+      CALL SetInputAO(INT_INPUT,AO1,AO2,AOEmpty,AOEmpty,Contractedinttype,AObuild2,nAObuilds2,SETTING,LUPRI,LUERR,LHSGAB)
+      call init_MBIE_lstensor_5dim(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,.FALSE.,lupri)
+      CALL FreeInputAO(AObuild2,nAObuilds2,LUPRI)
+   ENDIF
+   CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,&
+        & SETTING,LUPRI,LUERR,.TRUE.)
+ELSE
+   IF (fiveDim) THEN
+      MEMDISTMATRIX = setting%output%memdistMatrix
+      !IF memdist no actual memory allocation       
+      IF (.not.setting%output%do_tt_cont) THEN
+        call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
+             & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
+             & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
+      ENDIF
+      IF(useAO(1))THEN
+         IF(Int_Input%AO(AO_order(1))%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor AO(1)',-1)
+      ENDIF
+      IF(useAO(2))THEN
+         IF(Int_Input%AO(AO_order(2))%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor AO(2)',-1)
+      ENDIF
+      IF(useAO(3))THEN
+         IF(Int_Input%AO(AO_order(3))%p%nbast.NE.ndim2(3))call lsquit('dim mismatch lstensor AO(3)',-1)
+      ENDIF
+      IF(useAO(4))THEN
+         IF(Int_Input%AO(AO_order(4))%p%nbast.NE.ndim2(4))call lsquit('dim mismatch lstensor AO(4)',-1)
+      ENDIF
+   ENDIF
+ENDIF
+
+! Do not free the input densities, this should be done in ls_free_lstensor_full
+CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
+setting%output%ndim = ndim2
+END SUBROUTINE tt_create_lstensor_full
+END SUBROUTINE tt_getIntegrals
 
 subroutine DeactivateIntegralMPI(Setting,Savenode,SaveNumnodes,SaveComm,&
      & SaveMasterWakeSlaves)
@@ -674,6 +1103,8 @@ END subroutine ReactivateIntegralMPI
 !> \param Oper the label for the operator like ('Coulomb','Overlap','Kinetic')
 !> \param Spec the label for the type of calc 'Regular' or 'Gradient'
 !> \param intType the label for primitive or contracted calc
+!> \param geoOrder the geometrical-derivative order for hodi-type integrals
+!> \param EPparam the parameter for EP-type integrals ( startOrder, endOrder, nEPcomp )
 !> \param SETTING Integral evalualtion settings
 !> \param LUPRI logical unit number of the Default output file
 !> \param LUERR logical unit number of the Default error file
@@ -696,9 +1127,10 @@ END subroutine ReactivateIntegralMPI
 !> AO1-4, the fifth dimension is an added index allowing for example for 
 !> different derivative integrals.
 !>
-SUBROUTINE ls_getIntegrals1(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR)
+SUBROUTINE ls_getIntegrals1(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR,EPparam)
 implicit none
 integer              :: AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder
+integer,optional     :: EPparam(3)
 Type(LSSETTING)      :: SETTING
 Integer              :: LUPRI,LUERR
 !
@@ -707,7 +1139,7 @@ TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: nAObuilds,nMAT,nAtoms,iMol
 Logical              :: Classical,buildGab,doscreen,primScreen,batchOnly
 Real(realk),pointer  :: derivativeIntegrals(:,:,:,:,:)
-integer :: ndim2(5),nAtoms1,nAtoms2,nAtoms3,nAtoms4,I,J,ndim25,CMorder
+integer :: ndim2(5),I,J,ndim25,CMorder
 logical :: sameAllFrag,MBIE_SCREENINT,dograd,FullAlphaCD
 
 FullAlphaCD = setting%output%FullAlphaCD
@@ -740,7 +1172,7 @@ batchOnly = (setting%batchindex(1).NE. 0).OR.(setting%batchindex(2).NE. 0) &
 ! Currently turned off when calculating integrals only for a specific batch
 doscreen = ((((Oper.EQ.CoulombOperator).OR.(Oper.EQ.NucleiOperator)).OR.((Oper.EQ.NucpotOperator).OR.(Oper.EQ.ErfcOperator)))&
      & .OR.(Oper.EQ.CAMOperator)).OR.(Oper.EQ.GGemOperator).OR.(Oper.EQ.GGemCouOperator).OR.(Oper.EQ.GGemGrdOperator) &
-     & .OR. (Oper.EQ.GGemQuaOperator) &
+     & .OR. (Oper.EQ.GGemQuaOperator).OR.(Oper.EQ.epOperator) &
      & .AND.(SETTING%SCHEME%CS_SCREEN.OR.SETTING%SCHEME%PS_SCREEN)
 
 IF(INT_INPUT%DO_PROP)doscreen=.FALSE.
@@ -799,7 +1231,8 @@ ENDIF
 
 IF(INT_INPUT%DO_PROP)CALL SET_PROPINFO2(setting%scheme%propoper,INT_INPUT)
 
-call set_input_from_spec(INT_INPUT,SPEC,AO1,AO2,AO3,AO4,Oper,lupri,dograd,.TRUE.,geoOrder)
+nAtoms = setting%molecule(1)%p%nAtoms
+call set_input_from_spec(INT_INPUT,SPEC,AO1,AO2,AO3,AO4,Oper,lupri,dograd,.TRUE.,geoOrder,nAtoms,EPparam)
 setting%output%dograd = dograd
 
 IF (Spec.EQ.EcontribSpec) THEN
@@ -816,6 +1249,7 @@ setting%output%FullAlphaCD = FullAlphaCD
 
 call MAIN_INTEGRAL_DRIVER(LUPRI,SETTING%SCHEME%INTPRINT,INT_INPUT,setting%OUTPUT)
 
+IF (associated(INT_INPUT%packIndex)) call mem_dealloc(INT_INPUT%packIndex)
 IF(FullAlphaCD)CAll mem_dealloc(setting%output%postprocess)
 
 CALL FreeInputAO(AObuild,nAObuilds,LUPRI)
@@ -1230,7 +1664,7 @@ Integer              :: LUPRI,LUERR
 !
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4)
-Integer              :: nAObuilds,idmat,idmat2,lupdmat
+Integer              :: nAObuilds,idmat,idmat2,lupdmat,nAtoms
 logical              :: dograd,unrest2
 
 CALL init_integral_input(INT_INPUT,SETTING)
@@ -1340,6 +1774,7 @@ CALL AttachScreeningMatricesToInput(INT_INPUT,AO1,AO3,AO2,AO4,Oper,SETTING,LUPRI
 IF(Oper .EQ. NucpotOperator) INT_INPUT%AddToIntegral = .TRUE.
 INT_INPUT%operator = Oper
 CALL SetInputAO(INT_INPUT,AO1,AO3,AO2,AO4,intType,AObuild,nAObuilds,SETTING,LUPRI,LUERR,.TRUE.)
+nAtoms = setting%molecule(1)%p%nAtoms
 call set_input_from_spec(INT_INPUT,SPEC,AO1,AO3,AO2,AO4,Oper,lupri,dograd,.FALSE.)
 CALL ls_setDensityDimensions(int_input,setting,lupri)
 IF(.NOT.(INT_INPUT%sameODs.AND.INT_INPUT%sameLHSaos.AND.INT_INPUT%sameRHSaos))THEN
@@ -1352,25 +1787,36 @@ CALL free_screening_matrices(INT_INPUT,SETTING,LUPRI,LUERR)
 
 END SUBROUTINE ls_get_exchange_mat1
 
-subroutine set_input_from_spec(INT_INPUT,SPEC,AO1,AO2,AO3,AO4,Oper,lupri,dograd,getint,geoDerivOrder)
+subroutine set_input_from_spec(INT_INPUT,SPEC,AO1,AO2,AO3,AO4,Oper,lupri,dograd,getint,geoDerivOrder,nAtoms,EPparam)
 implicit none
 integer              :: AO1,AO2,AO3,AO4,lupri,Oper
-integer,optional     :: geoDerivOrder
+integer,optional     :: geoDerivOrder,nAtoms,EPparam(3)
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 integer,intent(in)   :: spec
 logical,intent(out)  :: dograd
 logical,intent(IN)   :: getint
 !
-integer :: I,geoOrder
+integer :: I,geoOrder,N
 logical :: emptyP,emptyQ,singleP,singleQ
 
 geoOrder = 1
 IF (present(geoDerivOrder)) geoOrder = geoDerivOrder
+
 dograd  = .false.
 emptyP  = (AO1.EQ.AOEmpty).AND.(AO2.EQ.AOEmpty)
 emptyQ  = (AO3.EQ.AOEmpty).AND.(AO4.EQ.AOEmpty)
 singleP = ((AO1.EQ.AOEmpty).OR.(AO2.EQ.AOEmpty)).AND..NOT.emptyP
 singleQ = ((AO3.EQ.AOEmpty).OR.(AO4.EQ.AOEmpty)).AND..NOT.emptyQ
+
+IF (Oper.EQ.epOperator) THEN
+  IF (present(EPparam)) THEN
+    INT_INPUT%EPstart = EPparam(1)
+    INT_INPUT%EPorder = EPparam(2)
+    INT_INPUT%nEPcomp = EPparam(3)
+  ELSE
+    CALL LSQUIT('Error in set_input_from_spec. EP-operator but no params provided',lupri)
+  ENDIF
+ENDIF
 
 SELECT CASE(Spec)
 CASE(RegularSpec)
@@ -1396,25 +1842,26 @@ CASE(GradientSpec)
    IF (Oper.EQ.KineticOperator) INT_INPUT%sameODs = .FALSE.
 CASE(GeoDerivLHSSpec)
    IF (emptyP) CALL LSQUIT('Error in set_input_from_spec. GeoDerivLHSSpec and AO1=AO2="Empty"',-1)
-   INT_INPUT%geoderOrderP  = 1
+   INT_INPUT%geoderOrderP  = geoOrder
    INT_INPUT%geoderOrderQ  = 0
    INT_INPUT%sameODs       = .FALSE.
-   INT_INPUT%NGEODERIVCOMP = getTotalGeoComp(1,.TRUE.,.FALSE.,singleP,singleQ,emptyP,emptyQ)
+   INT_INPUT%NGEODERIVCOMP = getTotalGeoComp(geoOrder,.TRUE.,.FALSE.,singleP,singleQ,emptyP,emptyQ)
    INT_INPUT%AddToIntegral = .TRUE.
    INT_INPUT%GEODERIVORDER = max(INT_INPUT%geoderOrderP,INT_INPUT%geoderOrderQ)
 CASE(GeoDerivRHSSpec)
    IF (emptyQ) CALL LSQUIT('Error in set_input_from_spec. GeoDerivRHSSpec and AO3=AO4="Empty"',-1)
    INT_INPUT%geoderOrderP  = 0
-   INT_INPUT%geoderOrderQ  = 1
+   INT_INPUT%geoderOrderQ  = geoOrder
    INT_INPUT%sameODs       = .FALSE.
-   INT_INPUT%NGEODERIVCOMP = getTotalGeoComp(1,.FALSE.,.TRUE.,singleP,singleQ,emptyP,emptyQ)
+   INT_INPUT%NGEODERIVCOMP = getTotalGeoComp(geoOrder,.FALSE.,.TRUE.,singleP,singleQ,emptyP,emptyQ)
    INT_INPUT%AddToIntegral = .TRUE.
    INT_INPUT%GEODERIVORDER = max(INT_INPUT%geoderOrderP,INT_INPUT%geoderOrderQ)
 CASE(GeoDerivSpec)
    IF (emptyP.AND.emptyQ) CALL LSQUIT('Error in set_input_from_spec. GeoDerivSpec and AO1=AO2=AO3=AO4="Empty"',-1)
    INT_INPUT%geoderOrderP  = geoOrder
    INT_INPUT%geoderOrderQ  = geoOrder
-!  INT_INPUT%sameODs       = .FALSE.
+   IF (emptyP) INT_INPUT%geoderOrderP = 0
+   IF (emptyQ) INT_INPUT%geoderOrderQ = 0
    INT_INPUT%NGEODERIVCOMP = getTotalGeoComp(geoOrder,.TRUE.,.TRUE.,singleP,singleQ,emptyP,emptyQ)
    INT_INPUT%AddToIntegral = .TRUE.
    INT_INPUT%GEODERIVORDER = max(INT_INPUT%geoderOrderP,INT_INPUT%geoderOrderQ)
@@ -1572,13 +2019,172 @@ CASE DEFAULT
    CALL LSQUIT('Wrong case in set_input_from_spec',lupri)
 END SELECT
 
+!Set up mapping between full and packed geometrical-derivative indecing 
+IF (geoOrder.GE.2) THEN
+  IF (present(nAtoms)) THEN
+    N=3*nAtoms
+  ELSE
+    call lsquit('Error in set_input_from_spec. geoOrder>1 and nAtoms argument missing',-1)
+  ENDIF
+  call mem_alloc(INT_INPUT%packIndex,N**geoOrder)
+  call get_packIndex(INT_INPUT%packIndex,N,geoOrder)
+ENDIF
+
+INT_INPUT%nOperatorComp = INT_INPUT%nCartesianMomentComp*INT_INPUT%nMultipoleMomentComp&
+    &                    *INT_INPUT%nEPcomp
+
 IF (INT_INPUT%geoderOrderP.GE.1) THEN
   call getDerivComp(INT_INPUT%NGEODERIVCOMPP,INT_INPUT%geoderOrderP,.FALSE.,singleP)
 ENDIF
 
-IF (INT_INPUT%geoderOrderQ.EQ.1) THEN
+IF (INT_INPUT%geoderOrderQ.GE.1) THEN
   call getDerivComp(INT_INPUT%NGEODERIVCOMPQ,INT_INPUT%geoderOrderQ,.FALSE.,singleQ)
 ENDIF
+
+contains 
+  !> \brief Calculates the full to packed index for given geometrical derivative order
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param packindex Returns the packed index for each full index entry
+  !> \param N the dimension (3*nAtoms)
+  !> \param Order The geometrical derivative order
+  !> Sets up a mapping between the full (3N,3N,3N,etc.) geometrical derivative index
+  !> and the actually stored (3N+order)!/3N!/order! components
+  !> The packed format runs over first component first, second from first to 3N, third from
+  !> second to 3N, etc.
+  !> Eg. second order, two atoms A and B
+  !> AxAx, AxAy, AxAz, AxBx, AxBy, AxBz, AyAy, AyAz, AyBx, etc.
+  SUBROUTINE get_packIndex(packindex,N,Order)
+  implicit none
+  INTEGER,intent(IN)    :: Order
+  INTEGER,intent(IN)    :: N
+  INTEGER,pointer       :: packindex(:)
+  !
+  Integer :: I(Order),iPack
+  integer,pointer :: Ndim(:)
+  
+  call mem_alloc(Ndim,order)
+  Ndim(:) = N
+  
+  iPack = 0
+  call DO_pack(packindex,I,1,Ndim,Order,Order,iPack,full_dimension(Ndim,order))
+  
+  call mem_dealloc(Ndim)
+  END SUBROUTINE get_packIndex
+  
+  !> \brief Recursive subroutine to make the triangular/packed loop
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param packindex Returns the packed index for each full index entry
+  !> \param I the full index
+  !> \param j the start index of the current entry
+  !> \param N the dimensions of each entry (3*nAtoms)
+  !> \param curr The current entry
+  !> \param Order The geometrical derivative order
+  !> \param iPack packed index
+  !> \param nPack # of packed indeces
+  RECURSIVE SUBROUTINE DO_pack(packindex,I,j,N,curr,Order,iPack,nPack)
+  implicit none
+  INTEGER,intent(IN)    :: j,Order,curr,nPack
+  INTEGER,intent(IN)    :: N(Order)
+  INTEGER,intent(INOUT) :: packindex(nPack)
+  INTEGER,intent(INOUT) :: iPack,I(Order)
+  !
+  integer         :: nPerm,iPerm,k
+  integer,pointer :: full(:)
+  
+  IF (curr.EQ.1) THEN
+    nPerm = facult(Order)
+    call mem_alloc(full,nPerm)
+    DO k=j,N(curr)
+      I(curr) = k
+      iPack = iPack + 1
+      iPerm = 0
+      ! Sets the full index for each permutation of indeces in I
+      call get_perm_full(full,iPerm,nPerm,I,N,Order,Order)
+      DO iPerm=1,nPerm
+        packIndex(full(iPerm)) = iPack
+      ENDDO
+    ENDDO
+    call mem_dealloc(full)
+  ELSE
+    DO k=j,N(curr)
+      I(curr) = k
+      CALL DO_pack(packindex,I,k,N,curr-1,Order,iPack,nPack)
+    ENDDO
+  ENDIF
+  END SUBROUTINE DO_pack
+  
+  !> \brief Return the full index of each permutation of the input index
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param full packed index for each permutation of the inpup full index
+  !> \param iPerm permutation index
+  !> \param nPerm # of permutations
+  !> \param I the full index
+  !> \param N the dimensions of each entry (3*nAtoms)
+  !> \param Order The geometrical derivative order
+  !> \param curr The current entry
+  RECURSIVE SUBROUTINE get_perm_full(full,iPerm,nPerm,I,N,Order,curr)
+  implicit none
+  integer,intent(IN)    :: nPerm,Order,curr
+  integer,intent(INOUT) :: iPerm
+  integer,intent(INOUT) :: full(nPerm)
+  Integer,intent(INOUT) :: I(order)
+  Integer,intent(IN)    :: N(order)
+  !
+  Integer :: k
+  
+  DO k=1,curr
+    call circulate_left(I,curr,order)
+    IF (curr.GT.2) THEN
+      call get_perm_full(full,iPerm,nPerm,I,N,Order,curr-1)
+    ELSE
+      iPerm = iPerm+1
+      full(iPerm) = full_index(I,N,order)
+    ENDIF
+  ENDDO
+  
+  END SUBROUTINE get_perm_full
+  
+  !> \brief Left-circulates the first m indeces to the left
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param I the full index
+  !> \param m the number of indeces to circulate
+  !> \param N the dimensions of I
+  SUBROUTINE circulate_left(I,m,N)
+  implicit none
+  Integer,intent(IN)    :: m,N
+  Integer,intent(INOUT) :: I(N)
+  !
+  Integer :: i1,ii
+  
+  i1 = I(1)
+  DO ii=1,m-1
+    I(ii) = I(ii+1)
+  ENDDO
+  I(m) = i1
+  END SUBROUTINE circulate_left
+    
+  !> \brief Returns the product of all elements
+  !> \author S. Reine
+  !> \date 2016-05-28
+  !> \param N the vector
+  !> \param d the dimensions of N
+  INTEGER FUNCTION full_dimension(N,d)
+  implicit none
+  integer,intent(IN) :: d
+  integer,intent(IN) :: N(d)
+  !
+  Integer :: id
+  
+  full_dimension = N(1)
+  DO id=2,d
+    full_dimension = full_dimension * N(id)
+  ENDDO
+  
+  END FUNCTION full_dimension
 
 end subroutine set_input_from_spec
 
@@ -2805,7 +3411,7 @@ Integer              :: LUPRI,LUERR
 TYPE(INTEGRALINPUT)    :: INT_INPUT
 TYPE(AOITEM),target    :: AObuild(4)
 Integer                :: nAObuilds,idmat,nAtoms,iMol,nmat
-integer                :: nAtoms1,nAtoms2,nAtoms3,nAtoms4,ndmat
+integer                :: ndmat
 Logical                :: SameAllFrag,dograd
 type(lstensor),pointer :: result_tensor_save
 real(realk)            :: ts,te
@@ -3032,6 +3638,9 @@ Type(LSSETTING)      :: SETTING
 Integer              :: LUPRI,LUERR
 !logical              :: family
 integer              :: AO1,AO2,AO3,AO4,Oper
+logical              :: nucpot
+
+nucpot = (Oper.EQ.NucpotOperator).OR.(Oper.EQ.epOperator)
 
 INPUT%sameODs    = (AO1.EQ.AO3) .AND. (AO2.EQ.AO4).AND.setting%samefrag(1,3).AND.setting%samefrag(2,4)
 !clean 
@@ -3044,14 +3653,13 @@ ENDIF
 IF((Input%CS_SCREEN.OR.Input%PS_SCREEN).OR.Input%MBIE_SCREEN)THEN
   IF(SETTING%SCHEME%INTPRINT .GT. 10) WRITE(LUPRI,'(2X,A)')&
           &'call GET_GAB_MATRIX - the  screening matrix (THE BOOK 9.12.26)'
-  IF (Oper.EQ.NucpotOperator.AND.AO1.EQ.AORdefault) THEN
-!???????? SIMEN ???????? Alternatives to Coulomb here?
+  IF (nucpot.AND.AO1.EQ.AORdefault) THEN
     CALL AttachScreenMatrixToInput('LHS',Input,AO1,AO2,CoulombOperator,SETTING,LUPRI,LUERR)
     CALL AttachScreenMatrixToInput('RHS',Input,AO3,AO4,NucleiOperator,SETTING,LUPRI,LUERR)
-  ELSEIF (Oper.EQ.NucpotOperator.AND.AO1.EQ.AOdfCABS) THEN
+  ELSEIF (nucpot.AND.AO1.EQ.AOdfCABS) THEN
     CALL AttachScreenMatrixToInput('LHS',Input,AO1,AO2,CoulombOperator,SETTING,LUPRI,LUERR)
     CALL AttachScreenMatrixToInput('RHS',Input,AO3,AO4,NucleiOperator,SETTING,LUPRI,LUERR)
-  ELSEIF (Oper.EQ.NucpotOperator.AND.AO3.EQ.AORdefault) THEN
+  ELSEIF (nucpot.AND.AO3.EQ.AORdefault) THEN
     CALL AttachScreenMatrixToInput('LHS',Input,AO1,AO2,NucleiOperator,SETTING,LUPRI,LUERR)
     CALL AttachScreenMatrixToInput('RHS',Input,AO3,AO4,CoulombOperator,SETTING,LUPRI,LUERR)
   ELSE
@@ -3167,6 +3775,17 @@ logical             :: FoundInMem,recalcGab,MBIE_SCREENINT
 real(realk)         :: tstart,tend
 integer,pointer     :: postprocess(:)
 integer(kind=short),pointer :: MAT2(:,:)
+
+IF (setting%scheme%intprint.GT.5) THEN
+  write(LUPRI,'(A)') 'Attaching screening matrix to input for'
+  write(LUPRI,'(2X,A,A3)') 'Side:       ',integralSide
+  write(LUPRI,'(2X,A,I3)') 'AO1:        ',AO1
+  write(LUPRI,'(2X,A,I3)') 'AO2:        ',AO2
+  write(LUPRI,'(2X,A,I3)') 'Oper:       ',Oper
+  write(LUPRI,'(2X,A,I3)') 'Type:       ',Contractedinttype
+  write(LUPRI,'(2X,A,L3)') 'CS-screen:  ',Input%CS_SCREEN
+  write(LUPRI,'(2X,A,L3)') 'PS-screen:  ',Input%PS_SCREEN
+ENDIF
 ndim2 = setting%output%ndim
 ! Multipole Based Integral Estimate Screening   
 MBIE_SCREENINT = setting%scheme%MBIE_SCREEN.AND.(Oper.EQ.CoulombOperator.OR.Oper.EQ.ErfcOperator.OR.Oper.EQ.CAMOperator)
@@ -3178,6 +3797,7 @@ attach_to_input=.true.
 ! if that is the case, we point the inputGab to the settingGab
 IF(LHS)THEN
    IF(associated(setting%LST_GAB_LHS))THEN      
+      IF (setting%scheme%intprint.GT.5) write(LUPRI,'(A)') '  LHS screening matrix from setting'
       input%LST_GAB_LHS => setting%LST_GAB_LHS
       IF(Input%PS_SCREEN)Input%PS_MAXELM_LHS = setting%PS_MAXELM_LHS 
       IF(Input%CS_SCREEN)Input%CS_MAXELM_LHS = setting%CS_MAXELM_LHS 
@@ -3186,6 +3806,7 @@ IF(LHS)THEN
    ENDIF
 ELSE
    IF(associated(setting%LST_GAB_RHS))THEN
+      IF (setting%scheme%intprint.GT.5) write(LUPRI,'(A)') '  RHS screening matrix from setting'
       input%LST_GAB_RHS => setting%LST_GAB_RHS
       IF(Input%PS_SCREEN)Input%PS_MAXELM_RHS = setting%PS_MAXELM_RHS 
       IF(Input%CS_SCREEN)Input%CS_MAXELM_RHS = setting%CS_MAXELM_RHS 
@@ -3242,22 +3863,17 @@ IF(attach_to_input)THEN
       IF (intType.EQ.Primitiveinttype)CALL LSQUIT('PrimScreening and batchindex not implemented',lupri)
    ENDIF
 
-   IF (iprint.gt. 5) THEN
-      WRITE(LUPRI,'(1X,A)') 'Output from AttachScreenMatrixToInput'
-      WRITE(LUPRI,'(3X,A,I3)')   'AO1:          ',AO1
-      WRITE(LUPRI,'(3X,A,I3)')   'AO2:          ',AO2
-      WRITE(LUPRI,'(3X,A,I3)')   'intType:      ',intType
-      WRITE(LUPRI,'(3X,2A)')   'integralSide: ',integralSide
-      WRITE(LUPRI,'(3X,A,I3)') 'n1:           ',n1
-      WRITE(LUPRI,'(3X,A,I3)') 'n2:           ',n2
-      WRITE(LUPRI,'(3X,A,I3)') 's1:           ',s1
-      WRITE(LUPRI,'(3X,A,I3)') 's2:           ',s2
-      WRITE(LUPRI,'(3X,A,I3)') 'Oper          ',Oper
-   ENDIF
-
    !determine if we can use a pointer to the LHS GAB for the RHS GAB 
    !we only do this for the right hand side, and if sameOD and if LHS is associated 
    call determine_RHSGABusePointer(RHSGABusePointer,LHS,Input,intType,Oper)
+
+   IF (iprint.gt. 5) THEN
+      WRITE(LUPRI,'(2X,A,I8)') 'n1:         ',n1
+      WRITE(LUPRI,'(2X,A,I8)') 's1:         ',s1
+      WRITE(LUPRI,'(2X,A,I8)') 'n2:         ',n2
+      WRITE(LUPRI,'(2X,A,I8)') 's2:         ',s2
+      WRITE(LUPRI,'(2X,A,L3)') 'RHS => LHS: ',RHSGABusePointer
+   ENDIF
 
    IF(RHSGABusePointer)THEN
       input%LST_GAB_RHS => input%LST_GAB_LHS
@@ -3290,14 +3906,22 @@ IF(attach_to_input)THEN
             call determine_lst_in_screenlist(Filename,FoundInMem,SETTING%IO)
          ENDIF
       ENDIF
+      IF (iprint.gt. 5) THEN
+         WRITE(LUPRI,'(2X,A,G14.3)') 'intTHRESHOLD:',SETTING%SCHEME%intTHRESHOLD
+         WRITE(LUPRI,'(2X,A,I3)') 'Log 10 thr:  ',thr
+         WRITE(LUPRI,'(2X,A,A)')  'Filename:    ',Filename
+         WRITE(LUPRI,'(2X,A,L3)')  'File in mem: ',FoundInMem
+      ENDIF
       if(FoundInMem.AND..NOT.ReCalcGab)then 
          !IF FoundInMem We have already calculated this so set pointers
          IF(LHS)THEN
+            IF (iprint.gt. 5) WRITE(LUPRI,'(2X,A)') 'LHS screening matrix from memory'
             call screen_associate(input%LST_GAB_LHS,Filename,FoundInMem)
             iF(Input%PS_SCREEN)Input%PS_MAXELM_LHS = input%LST_GAB_LHS%maxprimGabElm
             iF(Input%CS_SCREEN)Input%CS_MAXELM_LHS = input%LST_GAB_LHS%maxGabElm
             Input%GAB_LHSusePointer = .TRUE.
          ELSE
+            IF (iprint.gt. 5) WRITE(LUPRI,'(2X,A)') 'RHS screening matrix from memory'
             call screen_associate(input%LST_GAB_RHS,Filename,FoundInMem)
             iF(Input%PS_SCREEN)Input%PS_MAXELM_RHS = input%LST_GAB_RHS%maxprimGabElm
             iF(Input%CS_SCREEN)Input%CS_MAXELM_RHS = input%LST_GAB_RHS%maxGabElm
@@ -3342,16 +3966,19 @@ IF(attach_to_input)THEN
             Setting%basis(2)%p => Setting%basis(4)%p
          ENDIF
          IF ((AO1.EQ.AOEmpty).AND.(AO2.EQ.AOEmpty)) THEN
+            IF (iprint.gt. 5) WRITE(LUPRI,'(2X,A)') 'Empty - screening matrix set to unity'
             call mem_alloc(screenMat,n1,n2)
             screenMat(1,1) = 1.0E0_realk
             call build_Nuclearlstensor(ScreenMat,GAB,1)
             call mem_dealloc(screenMat)
          ELSEIF (Oper.EQ.NucleiOperator) THEN
+            IF (iprint.gt. 5) WRITE(LUPRI,'(2X,A)') 'Nuclei screening matrix'
             call mem_alloc(screenMat,n1,n2)
             CALL ls_getNucScreenIntegrals(GAB,ScreenMat,Filename,AO1,AO2,Oper,&
                  & SETTING,LUPRI,LUERR,LHS)
             call mem_dealloc(screenMat)
          ELSE
+            IF (iprint.gt. 5) WRITE(LUPRI,'(2X,A)') 'General screening matrix'
             call mem_alloc(postprocess,size(setting%Output%postprocess))
             postprocess = setting%Output%postprocess
             setting%Output%postprocess = 0
@@ -3384,11 +4011,13 @@ IF(attach_to_input)THEN
          ENDIF
          IF(saveGABtoMem.AND..NOT.ReCalcGab)then
             IF(LHS)THEN
+               IF (iprint.gt. 5) WRITE(LUPRI,'(2X,A)') 'Saving LHS screening matrix to memory'
                call screen_associate(input%LST_GAB_LHS,Filename,FoundInMem)
                IF(Input%PS_SCREEN)Input%PS_MAXELM_LHS = input%LST_GAB_LHS%maxprimGabElm
                IF(Input%CS_SCREEN)Input%CS_MAXELM_LHS = input%LST_GAB_LHS%maxGabElm
                Input%GAB_LHSusePointer = .TRUE.
             ELSE      
+               IF (iprint.gt. 5) WRITE(LUPRI,'(2X,A)') 'Saving RHS screening matrix to memory'
                call screen_associate(input%LST_GAB_RHS,Filename,FoundInMem)
                IF(Input%PS_SCREEN)Input%PS_MAXELM_RHS = input%LST_GAB_RHS%maxprimGabElm
                IF(Input%CS_SCREEN)Input%CS_MAXELM_RHS = input%LST_GAB_RHS%maxGabElm
@@ -3399,6 +4028,20 @@ IF(attach_to_input)THEN
    ENDIF
 ENDIF
 setting%output%ndim = ndim2
+
+IF (setting%scheme%intprint.GT.5) THEN
+  IF (LHS) THEN
+    GAB => input%LST_GAB_LHS
+  ELSE
+    GAB => input%LST_GAB_RHS
+  ENDIF
+  IF(Input%CS_SCREEN) write(lupri,'(2X,A,I3)') 'Max CS elm: ',GAB%maxGabElm
+  IF(Input%PS_SCREEN) write(lupri,'(2X,A,I3)') 'Max PS elm: ',GAB%maxprimGabElm
+  IF (iprint.GT.10) THEN
+    write(lupri,'(2X,A)') '***The Screening matrix'
+    call lstensor_print(GAB,lupri)
+  ENDIF
+ENDIF
 
 END SUBROUTINE AttachScreenMatrixToInput
 
@@ -4124,6 +4767,7 @@ INT_INPUT%MM_NOSCREEN = SETTING%SCHEME%MM_NOSCREEN
 MMORDER               = SETTING%SCHEME%MM_LMAX
 INT_INPUT%MMORDER     = MMORDER
 INT_INPUT%nMultipoleMomentComp = (MMORDER+1)*(MMORDER+2)*(MMORDER+3)/6
+INT_INPUT%nOperatorComp        = INT_INPUT%nMultipoleMomentComp
 
 INT_INPUT%GEODERORDERP   = 0
 INT_INPUT%GEODERORDERQ   = 0
@@ -5379,8 +6023,10 @@ ELSE
    rhsCS_created = .FALSE.
 ENDIF
 
-allocate(result_tensor)
-call LSTENSOR_nullify(result_tensor)
+IF (.not.setting%output%do_tt_cont) THEN
+  allocate(result_tensor)
+  call LSTENSOR_nullify(result_tensor)
+ENDIF
 
 fiveDim  = .FALSE.
 IF (lstype.EQ.'AB_TYPE') THEN
@@ -5535,20 +6181,22 @@ ELSE
    IF (fiveDim) THEN
       MEMDISTMATRIX = setting%output%memdistMatrix
       !IF memdist no actual memory allocation       
-      call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
-           & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
-           & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
+      IF (.not.setting%output%do_tt_cont) THEN
+        call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
+             & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
+             & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
+      ENDIF
       IF(useAO(1))THEN
-         IF(Int_Input%AO(AO_order(1))%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor',-1)
+         IF(Int_Input%AO(AO_order(1))%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor AO(1)',-1)
       ENDIF
       IF(useAO(2))THEN
-         IF(Int_Input%AO(AO_order(2))%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor',-1)
+         IF(Int_Input%AO(AO_order(2))%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor AO(2)',-1)
       ENDIF
       IF(useAO(3))THEN
-         IF(Int_Input%AO(AO_order(3))%p%nbast.NE.ndim2(3))call lsquit('dim mismatch lstensor',-1)
+         IF(Int_Input%AO(AO_order(3))%p%nbast.NE.ndim2(3))call lsquit('dim mismatch lstensor AO(3)',-1)
       ENDIF
       IF(useAO(4))THEN
-         IF(Int_Input%AO(AO_order(4))%p%nbast.NE.ndim2(4))call lsquit('dim mismatch lstensor',-1)
+         IF(Int_Input%AO(AO_order(4))%p%nbast.NE.ndim2(4))call lsquit('dim mismatch lstensor AO(4)',-1)
       ENDIF
    ENDIF
 ENDIF
@@ -7148,7 +7796,7 @@ END SUBROUTINE ls_subScreenAtomic
 END MODULE ls_Integral_Interface
 
 #ifdef VAR_MPI
-SUBROUTINE lsmpi_getIntegrals_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,SETTING,LUPRI,LUERR)
+SUBROUTINE lsmpi_getIntegrals_masterToSlave(AO1,AO2,AO3,AO4,Oper,Spec,intType,geoOrder,EP,SETTING,LUPRI,LUERR)
 use lsmpi_op, only: mpicopy_setting
 use lsparameters
 use lsmpi_Buffer, only: ls_mpiFinalizeBuffer, ls_mpiInitBuffer, ls_mpi_buffer
@@ -7157,10 +7805,10 @@ use infpar_module
 use typedeftype, only: lssetting
 implicit none
 Integer,intent(in)            :: LUPRI,LUERR
-integer                       :: AO1,AO2,AO3,AO4,Oper,intType,Spec,geoOrder
+integer                       :: AO1,AO2,AO3,AO4,Oper,intType,Spec,geoOrder,EP(3)
 Type(LSSETTING),intent(inout) :: SETTING
 !
-Integer :: Input(10)
+Integer :: Input(13)
 
 call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,setting%comm)
 Input(1) = AO1
@@ -7173,7 +7821,10 @@ Input(7) = spec
 Input(8) = geoOrder
 Input(9) = LUPRI
 Input(10)= LUERR
-CALL ls_mpi_buffer(Input,10,infpar%master)
+Input(11)= EP(1)
+Input(12)= EP(2)
+Input(13)= EP(3)
+CALL ls_mpi_buffer(Input,13,infpar%master)
 CALL mpicopy_setting(setting,setting%comm,.FALSE.)
 call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,setting%comm)
 
@@ -7190,13 +7841,13 @@ use ls_Integral_Interface, only: ls_getIntegrals
 implicit none
 Integer         :: LUPRI,LUERR
 integer(kind=ls_mpik) :: comm
-integer:: AO1,AO2,AO3,AO4,Oper,intType,Spec,geoOrder
+integer:: AO1,AO2,AO3,AO4,Oper,intType,Spec,geoOrder,EP(3)
 Type(LSSETTING) :: SETTING
 !
-Integer :: Input(10)
+Integer :: Input(13)
 call ls_mpiInitBuffer(infpar%master,LSMPIBROADCAST,comm)
 
-CALL ls_mpi_buffer(Input,10,infpar%master)
+CALL ls_mpi_buffer(Input,13,infpar%master)
 AO1 = Input(1)
 AO2 = Input(2)
 AO3 = Input(3)
@@ -7207,10 +7858,13 @@ Spec = Input(7)
 geoOrder = Input(8)
 LUPRI = Input(9)
 LUERR = Input(10)
+EP(1) = Input(11)
+EP(2) = Input(12)
+EP(3) = Input(13)
 CALL mpicopy_setting(setting,comm,.FALSE.)
 call ls_mpiFinalizeBuffer(infpar%master,LSMPIBROADCAST,comm)
 
-call ls_getIntegrals(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR,geoOrder)
+call ls_getIntegrals(AO1,AO2,AO3,AO4,Oper,Spec,intType,SETTING,LUPRI,LUERR,geoOrder,EP)
 
 END SUBROUTINE lsmpi_getIntegrals_Slave
 

@@ -1,9 +1,16 @@
+!> @file
+!> Module for testing the HODI (and ThermiteTensor) framework
+!> \author S. Reine
+!> \date 2016-2018
 MODULE HODItest_module
   use precision
   use TYPEDEFTYPE, only: LSSETTING
   use LSTIMING
   use memory_handling, only: mem_alloc, mem_dealloc
-  use IntegralInterfaceMOD
+  use IntegralInterfaceMOD, only: II_get_hodi_1el_contract,II_get_hodi_1el_mat,&
+       &                          II_get_hodi_eri_contract1,II_get_hodi_eri_contract2_old,&
+       &                          II_get_hodi_eri_contract2
+
   use matrix_module
   use matrix_operations, only: mat_dotproduct, matrix_type, mtype_unres_dense,&
        & mat_daxpy, mat_init, mat_free, mat_write_to_disk, mat_print, mat_zero,&
@@ -14,6 +21,16 @@ MODULE HODItest_module
   private
 CONTAINS
 
+!> \brief Routine to test the the HODI (and ThermiteTensor) framework
+!> \author S. Reine
+!> \date 2016-2018
+!> \param lupri   Default print unit (typically LSDALTON.OUT)
+!> \param luerr   Default error print unit (typically LSDALTON.ERR)
+!> \param setting setting the integral setting structure
+!> \param D       Matrix to form contractions with integrals
+!> \param nbast   The number of nasis functions
+!> \param nAtoms  The number of atoms
+!> \param order   Maximal geometrical derivative order
 SUBROUTINE debugTestHODI(lupri,luerr,setting,D,nbast,nAtoms,order)
 implicit none
 Integer,intent(IN)            :: lupri,luerr,nbast,nAtoms,order
@@ -21,11 +38,13 @@ TYPE(LSSETTING),intent(INOUT) :: setting
 TYPE(Matrix),intent(IN)       :: D
 !
 Integer,parameter        :: ncontract = 2
-Integer                  :: i
+Integer                  :: i,nComp
 TYPE(Matrix)             :: ContractMat1(ncontract)
 Real(realk),parameter    :: D1=1.E0_realk
 Real(realk),parameter    :: D2=2.E0_realk
 Logical                  :: doMPI_save
+
+nComp=1
 
 DO i=1,ncontract
   call mat_init(ContractMat1(i),nbast,nbast)
@@ -48,6 +67,13 @@ call debugTestHodiContract1(LUPRI,LUERR,SETTING,ContractMat1,ncontract,3,4,nbast
 !Exchange-type matrix - first-order geometrical derivative
 call debugTestHodiContract1(LUPRI,LUERR,SETTING,ContractMat1,ncontract,2,4,nbast,nAtoms,1,.FALSE.,D1,&
      &'first-order geometrical-derivative exchange matrix')
+
+nComp=3
+!Dipole integral matrix - first-order geometrical derivative
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'dipole',ContractMat1,ncontract,nbast,nAtoms,nComp,1,.FALSE.,D1,&
+     &'first-order dipole-moment integrals contribution')
+nComp=1
+
 ENDIF
 
 !******** Second order *********
@@ -72,23 +98,23 @@ call debugTestHodiContract1(LUPRI,LUERR,SETTING,ContractMat1,ncontract,2,4,nbast
      &'third-order geometrical-derivative exchange matrix')
 
 !Coulomb-type expectation - third-order geometrical derivative, double contraction
-call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,2,3,4,nbast,nAtoms,3,.FALSE.,D2,&
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,2,1,3,4,nbast,nAtoms,3,.FALSE.,D2,&
      &'third-order geometrical-derivative Coulomb expectation')
 
 !Exchange-type expectation - third-order geometrical derivative, double contraction
-call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,3,2,4,nbast,nAtoms,3,.FALSE.,D1,&
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,3,1,2,4,nbast,nAtoms,3,.FALSE.,D1,&
      &'third-order geometrical-derivative exchange expectation')
 
 !Overlap-type matrix - third-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,3,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,nComp,3,.FALSE.,D1,&
      &'third-order overlap derivative matrix')
 
 !Nuclear-electron repulsion-type matrix - third-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,3,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,nComp,3,.FALSE.,D1,&
      &'third-order nuclear-electron repulsion derivative matrix')
 
 !kinetic-integral type matrix - third-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,3,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,nComp,3,.FALSE.,D1,&
      &'third-order kinetic-integral derivative matrix')
 
 !Overlap-type matrix type expectation - third-order geometrical derivative
@@ -115,23 +141,23 @@ call debugTestHodiContract1(LUPRI,LUERR,SETTING,ContractMat1,ncontract,2,4,nbast
      &'fourth-order geometrical-derivative exchange matrix')
 
 !Coulomb-type expectation - fourth-order geometrical derivative, double contraction
-call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,2,3,4,nbast,nAtoms,4,.FALSE.,D2,&
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,2,1,3,4,nbast,nAtoms,4,.FALSE.,D2,&
      &'fourth-order geometrical-derivative Coulomb expectation')
 
 !Exchange-type expectation - fourth-order geometrical derivative, double contraction
-call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,3,2,4,nbast,nAtoms,4,.FALSE.,D1,&
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,3,1,2,4,nbast,nAtoms,4,.FALSE.,D1,&
      &'fourth-order geometrical-derivative exchange expectation')
 
 !Overlap-type matrix - fourth-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,4,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,nComp,4,.FALSE.,D1,&
      &'fourth-order overlap derivative matrix')
 
 !Nuclear-electron repulsion-type matrix - fourth-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,4,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,nComp,4,.FALSE.,D1,&
      &'fourth-order nuclear-electron repulsion derivative matrix')
 
 !kinetic-integral type matrix - fourth-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,4,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,nComp,4,.FALSE.,D1,&
      &'fourth-order kinetic-integral derivative matrix')
 
 !Overlap-type matrix type expectation - fourth-order geometrical derivative
@@ -158,23 +184,23 @@ call debugTestHodiContract1(LUPRI,LUERR,SETTING,ContractMat1,ncontract,2,4,nbast
      &'fifth-order geometrical-derivative exchange matrix')
 
 !Coulomb-type expectation - fifth-order geometrical derivative, double contraction
-call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,2,3,4,nbast,nAtoms,5,.FALSE.,D2,&
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,2,1,3,4,nbast,nAtoms,5,.FALSE.,D2,&
      &'fifth-order geometrical-derivative Coulomb expectation')
 
 !Exchange-type expectation - fifth-order geometrical derivative, double contraction
-call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,1,3,2,4,nbast,nAtoms,5,.FALSE.,D1,&
+call debugTestHodiContract2(LUPRI,LUERR,SETTING,ContractMat1,ContractMat1,ncontract,3,1,2,4,nbast,nAtoms,5,.FALSE.,D1,&
      &'fifth-order geometrical-derivative exchange expectation')
 
 !Overlap-type matrix - fifth-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'overlap',ContractMat1,ncontract,nbast,nAtoms,nComp,5,.FALSE.,D1,&
      &'fifth-order overlap derivative matrix')
 
 !Nuclear-electron repulsion-type matrix - fifth-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'nucel',ContractMat1,ncontract,nbast,nAtoms,nComp,5,.FALSE.,D1,&
      &'fifth-order nuclear-electron repulsion derivative matrix')
 
 !kinetic-integral type matrix - fifth-order geometrical derivative
-call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,5,.FALSE.,D1,&
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,nComp,5,.FALSE.,D1,&
      &'fifth-order kinetic-integral derivative matrix')
 
 !Overlap-type matrix type expectation - fifth-order geometrical derivative
@@ -199,6 +225,25 @@ setting%scheme%doMPI = doMPI_save
 
 END SUBROUTINE debugTestHODI
 
+!> \brief Routine to test singly-contracted derivative ERI integrals
+!> \author S. Reine
+!> \date 2016-2018
+!> \param lupri        Default print unit (typically LSDALTON.OUT)
+!> \param luerr        Default error print unit (typically LSDALTON.ERR)
+!> \param setting      setting the integral setting structure
+!> \param ContractMat1 Matrices to contract with ERI integrals
+!> \param ncontract    The number of matrices to contract with
+!> \param contract1    First AO index to contract with
+!> \param contract2    Second AO index to contract with
+!> \param nbast        The number of nasis functions
+!> \param nAtoms       The number of atoms
+!> \param geoderiv     Geometrical derivative order
+!> \param add          Specifies if the contractions should be added to a single
+!>                     matrix (per derivative component), or separate
+!>                     contributions
+!> \param factor       Contraction factor (like 2 for closed-shell Coulomb
+!>                     contribution, and -1 for exchange type contribution
+!> \param txt          Text specifying type on contribution (for printing)
 SUBROUTINE debugTestHODIcontract1(lupri,luerr,setting,ContractMat1,ncontract,contract1,contract2,&
      &                            nbast,nAtoms,geoderiv,add,factor,txt)
 implicit none
@@ -254,6 +299,28 @@ DEALLOCATE(ResultMat)
 
 END SUBROUTINE debugTestHODIcontract1
 
+!> \brief Routine to test doubly singly-contracted derivative ERI integrals
+!> \author S. Reine
+!> \date 2016-2018
+!> \param lupri        Default print unit (typically LSDALTON.OUT)
+!> \param luerr        Default error print unit (typically LSDALTON.ERR)
+!> \param setting      setting the integral setting structure
+!> \param ContractMat1 Matrices#1 to contract with ERI integrals
+!> \param ContractMat2 Matrices#2 to contract with ERI integrals
+!> \param ncontract    The number of matrices to contract with
+!> \param contract1    First AO index to contract with matrices#1 with
+!> \param contract2    Second AO index to contract with matrices#1 with
+!> \param contract3    First AO index to contract with matrices#2 with
+!> \param contract4    Second AO index to contract with matrices#2 with
+!> \param nbast        The number of nasis functions
+!> \param nAtoms       The number of atoms
+!> \param geoderiv     Geometrical derivative order
+!> \param add          Specifies if the contractions should be added to a single
+!>                     matrix (per derivative component), or separate
+!>                     contributions
+!> \param factor       Contraction factor (like 2 for closed-shell Coulomb
+!>                     contribution, and -1 for exchange type contribution
+!> \param txt          Text specifying type on contribution (for printing)
 SUBROUTINE debugTestHODIcontract2(lupri,luerr,setting,ContractMat1,ContractMat2,ncontract,contract1,contract2,&
      &                            contract3,contract4,nbast,nAtoms,geoderiv,add,factor,txt)
 implicit none
@@ -278,8 +345,9 @@ call ls_dzero(expectation,nGeoderivComp*nc)
 
 call mem_alloc(RMS,nc)
 
-call II_get_hodi_eri_contract2(LUPRI,LUERR,SETTING,expectation,ContractMat1,ContractMat2,ncontract,contract1,contract2,&
-     &                         contract3,contract4,nbast,nbast,nbast,nbast,nGeoderivComp,geoderiv,add)
+call II_get_hodi_eri_contract2(LUPRI,LUERR,SETTING,expectation,2,(/1,1/),(/1,1/),ContractMat1,ContractMat2,&
+     &                         contract1,contract2,contract3,contract4,nbast,nbast,nbast,nbast,&
+     &                         nGeoderivComp,geoderiv,add)
 
 call ls_dzero(RMS,nc)
 i=0
@@ -299,9 +367,31 @@ call mem_dealloc(RMS)
 
 END SUBROUTINE debugTestHODIcontract2
 
-SUBROUTINE debugTestHODIone(lupri,luerr,setting,oneElType,ContractMat,ncontract,nbast,nAtoms,geoderiv,add,factor,txt)
+!> \brief Routine to test derivative one-elctron integrals components
+!> \author S. Reine
+!> \date 2016-2018
+!> \param lupri        Default print unit (typically LSDALTON.OUT)
+!> \param luerr        Default error print unit (typically LSDALTON.ERR)
+!> \param setting      setting the integral setting structure
+!> \param oneElType    The type of the one-electron contribution (see
+!>                     II_get_hodi_1el_mat)
+!> \param ContractMat  Matrices to contract with the one-electron contributions
+!>                     after they have been calculated
+!> \param ncontract    The number of matrices to contract with
+!> \param nbast        The number of nasis functions
+!> \param nAtoms       The number of atoms
+!> \param nComp        The number of operator components
+!> \param geoderiv     Geometrical derivative order
+!> \param add          Specifies if the contractions should be added to a single
+!>                     matrix (per derivative component), or separate
+!>                     contributions
+!> \param factor       Contraction factor (like 2 for closed-shell Coulomb
+!>                     contribution, and -1 for exchange type contribution
+!> \param txt          Text specifying type on contribution (for printing)
+SUBROUTINE debugTestHODIone(lupri,luerr,setting,oneElType,ContractMat,ncontract,nbast,nAtoms,nComp,&
+     &                      geoderiv,add,factor,txt)
 implicit none
-Integer,intent(IN)            :: lupri,luerr,nbast,nAtoms,geoderiv,ncontract
+Integer,intent(IN)            :: lupri,luerr,nbast,nAtoms,geoderiv,ncontract,nComp
 TYPE(Matrix),intent(IN)       :: ContractMat(ncontract)
 TYPE(LSSETTING),intent(INOUT) :: setting
 Logical,intent(IN)            :: add
@@ -316,22 +406,22 @@ nGeoderivComp = debugTestHODI_nGeoderivPack(geoderiv,3*nAtoms)
 
 nc=ncontract
 IF (add) nc=1
-call mem_alloc(expectation,nc*nGeoderivComp)
+call mem_alloc(expectation,nc*nGeoderivComp*nComp)
 call mem_alloc(RMS,nc)
-call ls_dzero(expectation,nc*nGeoderivComp)
+call ls_dzero(expectation,nc*nGeoderivComp*nComp)
 call ls_dzero(RMS,nc)
 
-allocate(oneElMat(nGeoderivComp))
-DO n=1,nGeoderivComp
+allocate(oneElMat(nGeoderivComp*nComp))
+DO n=1,nGeoderivComp*nComp
   CALL mat_init(oneElMat(n),nbast,nbast)
   CALL mat_zero(oneElMat(n))
 ENDDO
 
-call II_get_hodi_1el_mat(LUPRI,LUERR,SETTING,oneElMat,oneElType,nbast,nbast,nGeoderivComp,geoderiv)
+call II_get_hodi_1el_mat(LUPRI,LUERR,SETTING,oneElMat,oneElType,nbast,nbast,nGeoderivComp*nComp,geoderiv)
 
 mn=0
 DO m=1,ncontract
-  DO n=1,nGeoderivComp
+  DO n=1,nGeoderivComp*nComp
     mn=mn+1
     IF (add) mn=n
     expectation(mn)= expectation(mn) + factor*mat_trab(ContractMat(m),oneElMat(n))
@@ -340,17 +430,17 @@ ENDDO
 
 mn=0
 DO m=1,nc
-  DO n=1,nGeoderivComp
+  DO n=1,nGeoderivComp*nComp
     mn=mn+1
     write(lupri,'(5X,I3,F19.8)') mn,expectation(mn)
     RMS(m)= RMS(m) + expectation(mn)*expectation(mn)
   ENDDO
-  write(lupri,'(1X,A,A,X,F19.8)') 'RMS value for ',txt,sqrt(RMS(m)/nGeoderivComp)
+  write(lupri,'(1X,A,A,X,F19.8)') 'RMS value for ',txt,sqrt(RMS(m)/nGeoderivComp/nComp)
 ENDDO
 
 call mem_dealloc(expectation)
 call mem_dealloc(RMS)
-DO n=1,nGeoderivComp
+DO n=1,nGeoderivComp*nComp
   CALL mat_free(oneElMat(n))
 ENDDO
 
@@ -359,6 +449,27 @@ ENDDO
 
 END SUBROUTINE debugTestHODIone
 
+!> \brief Routine to test contracted derivative one-elctron integrals components
+!> \author S. Reine
+!> \date 2016-2018
+!> \param lupri        Default print unit (typically LSDALTON.OUT)
+!> \param luerr        Default error print unit (typically LSDALTON.ERR)
+!> \param setting      setting the integral setting structure
+!> \param oneElType    The type of the one-electron contribution (see
+!>                     II_get_hodi_1el_mat)
+!> \param ContractMat  Matrices to contract with the one-electron contributions
+!>                     inside the integral routines
+!> \param ncontract    The number of matrices to contract with
+!> \param nbast        The number of nasis functions
+!> \param nAtoms       The number of atoms
+!> \param nComp        The number of operator components
+!> \param geoderiv     Geometrical derivative order
+!> \param add          Specifies if the contractions should be added to a single
+!>                     matrix (per derivative component), or separate
+!>                     contributions
+!> \param factor       Contraction factor (like 2 for closed-shell Coulomb
+!>                     contribution, and -1 for exchange type contribution
+!> \param txt          Text specifying type on contribution (for printing)
 SUBROUTINE debugTestHODIoneContract(lupri,luerr,setting,oneElType,ContractMat,ncontract,nbast,nAtoms,geoderiv,add,factor,txt)
 implicit none
 Integer,intent(IN)            :: lupri,luerr,nbast,nAtoms,geoderiv,ncontract
@@ -401,6 +512,11 @@ END SUBROUTINE debugTestHODIoneContract
 
 ! Number of triangularly packed geometrical components
 ! n(n+1)(n+2)...(n+g-1)/g!
+!> \brief Routine to calculate the number of geometrical derivative components
+!> \author S. Reine
+!> \date 2016-2018
+!> \param g The geometrical derivaitve order
+!> \param n The number of 1D components (typically 3*nAtoms)
 FUNCTION debugTestHODI_nGeoderivPack(g,n)
 implicit none
 integer,intent(in) :: g,n

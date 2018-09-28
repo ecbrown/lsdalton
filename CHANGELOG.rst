@@ -8,6 +8,11 @@ Unreleased
 Added
 +++++
 
+- General-order electric and geometrical derivatives though a combination 
+  of the OpenRSP library and HODI integral routnes (only HF)
+- Single residues of electric dipole response properties for calculation 
+  of MPA strengths, currently tested for 2PA and 3PA
+- General-order electrostatic-potential integral-derivative components
 - Tests on PCM static and dynamic first hyperpolarizability
 - Tests on PCM Two Photon Absorption
 - Tests on PCM static and dynamic second hyperpolarizability (only HF)

@@ -470,6 +470,7 @@ set(LSINT_SOURCES
     src/LSint/linsolv_df.F90
     src/LSint/ls_BuildInputAO.F90
     src/LSint/ThermiteTensor.F90
+    src/LSint/ThermiteTensorContract.F90
     src/LSint/ls_IntegralInterface.F90
     src/LSint/pari.F90
     src/LSint/pari_aux_basis.F90

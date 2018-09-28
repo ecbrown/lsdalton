@@ -801,6 +801,9 @@ else
       ls -sltr
       exit 2
    fi
+   if [ -e rsp_tensor ]; then
+      cp rsp_tensor $WRKDIR/$outnam.rsp_tensor
+   fi
 fi
 
 cd $WRKDIR

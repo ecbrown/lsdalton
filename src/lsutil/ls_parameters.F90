@@ -3,10 +3,10 @@
 MODULE lsparameters
   use precision
 ! THESE ARE STRING SPECIFIERS FOR THE AOs
-  integer,parameter :: AORegular = 1
-  integer,parameter :: AOEmpty = 2
-  integer,parameter :: AOdfAux = 3
-  integer,parameter :: AONuclear = 4
+  integer,parameter :: AORegular = 1     !Default Gaussian-type AO (BASIS or Bas)
+  integer,parameter :: AOEmpty = 2       !Empty AO
+  integer,parameter :: AOdfAux = 3       !DF auxiliary basis
+  integer,parameter :: AONuclear = 4     !DF auxiliary basis
   integer,parameter :: AOpCharge = 5
   integer,parameter :: AOdfCABS = 6
   integer,parameter :: AOdfJK = 7
@@ -49,6 +49,7 @@ MODULE lsparameters
   integer,parameter :: DCM2Operator = 30
   integer,parameter :: GGemQuaOperator = 31
   integer,parameter :: DipoleOperator = 32
+  integer,parameter :: epOperator = 33 !Electrostatic potential and its derivatives
 ! THESE ARE STRING SPECIFIERS FOR THE integralType
   integer,parameter :: ContractedInttype = 1
   integer,parameter :: PrimitiveInttype = 2
@@ -251,6 +252,8 @@ subroutine param_oper_paramfromString(Oper,Operparam)
      operparam = DCM1Operator
   CASE('D-CM2  ') 
      operparam = DCM2Operator
+  CASE('EP     ') 
+     operparam = epOperator
   CASE DEFAULT
      WRITE(6,'(1X,2A)') 'Unknown Operator =',Oper
      CALL LSQUIT('Param_oper_paramfromString',-1)
@@ -324,6 +327,8 @@ subroutine param_oper_Stringfromparam(Oper,Operparam)
      oper = 'D-CM1  '
   CASE(DCM2Operator) 
      oper= 'D-CM2  '
+  CASE(epOperator) 
+     oper= 'EP     '
   CASE DEFAULT
      WRITE(6,'(1X,2A)') 'Unknown Operator parameter =',Operparam
      CALL LSQUIT('Unknown Operator Param_oper_Stringfromparam',-1)

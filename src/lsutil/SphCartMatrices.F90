@@ -335,16 +335,17 @@ END SUBROUTINE SPHERICAL_TRANSFORMATION
 !> \param ELM the size of dimension 1
 !> \param nMAT the size of input dimension 2 (number of cartesian comp) 
 !> \param nSPHMAT the size of output dimension 2 (number of spherical comp) 
+!> \param n3 the size of dimension 3
 !> \param nangmom the number of angular moments
 !> \param IPRINT the printlevel, determining how much output should be generated
 !> \param LUPRI the logical unit number for the output file
-SUBROUTINE SPHERICAL_TRANSFORMATION3(TEMP,SPHINT,ELM,nMAT,nSPHMAT,nANGMOM,iprint,lupri)
+SUBROUTINE SPHERICAL_TRANSFORMATION3(TEMP,SPHINT,ELM,n3,nMAT,nSPHMAT,nANGMOM,iprint,lupri)
 IMPLICIT NONE
-INTEGER     :: ANGMOM,nANGMOM,nLM,nXYZ,lupri,ELM,nMAT,nSPHMAT,iprint,TSIZE
-REAL(REALK) :: TEMP(nMAT,ELM),SPHINT(nSPHMAT,ELM),COEF
+INTEGER     :: ANGMOM,nANGMOM,nLM,nXYZ,lupri,ELM,n3,nMAT,nSPHMAT,iprint,TSIZE
+REAL(REALK) :: TEMP(ELM,nMAT,n3),SPHINT(ELM,nSPHMAT,n3),COEF
 REAL(REALK),pointer :: TRANSMAT(:)
 REAL(REALK),PARAMETER :: D0 = 0E0_realk, D1 = 1E0_realk, D2 = 2E0_realk, D3 = 3.0E0_realk
-INTEGER     :: STARTI,STARTJ,I,J,K
+INTEGER     :: STARTI,STARTJ,I,J,K,L
 nLM  = 2*nANGMOM + 1
 nXYZ = (nANGMOM + 1)*(nANGMOM + 2)/2
 !CALL MEM_ALLOC(TRANSMAT,nXYZ*nLM)
@@ -360,9 +361,11 @@ DO ANGMOM=0,nANGMOM
       DO J = 1, nXYZ
          COEF = TRANSMAT(J+(I-1)*nXYZ)
          IF (ABS(COEF) .GT. D0) THEN
+           DO L=1,n3
             DO K = 1, ELM
-               SPHINT(STARTI+I,K) = SPHINT(STARTI+I,K) + COEF*TEMP(STARTJ+J,K)
+               SPHINT(K,STARTI+I,L) = SPHINT(K,STARTI+I,L) + COEF*TEMP(K,STARTJ+J,L)
             ENDDO
+           ENDDO
          END IF
       ENDDO
    ENDDO

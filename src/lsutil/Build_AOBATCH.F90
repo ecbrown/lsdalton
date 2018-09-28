@@ -105,7 +105,7 @@ IF(EXTEND)THEN
 
    IF(IPRINT .GT. 20) THEN
       WRITE(LUPRI,*)'The Copyied AO '
-      CALL PRINT_AO(LUPRI,AOTMP)      
+      CALL PRINT_AO(LUPRI,AOTMP)
    ENDIF
 ENDIF
 call nullifyAOITEM(AO)
@@ -115,16 +115,20 @@ ELSE
    NORM=.TRUE.
 ENDIF
 J=0
-DO I=1,MOLECULE%natoms  
+
+DO I=1,MOLECULE%natoms
    IF(MOLECULE%ATOM(I)%pointcharge)CYCLE 
    J=J+1
 ENDDO
+
 AO%natoms = J
 IF(EXTEND)THEN
    AO%natoms = AOTMP%natoms + J
 ENDIF
+
 CALL MEM_ALLOC(AO%ATOMICnORB,AO%natoms)
 CALL MEM_ALLOC(AO%ATOMICnBATCH,AO%natoms)
+
 J=0
 offsetAT = 0
 IF(EXTEND)THEN
@@ -174,6 +178,7 @@ ELSE !DEFAULT
    ENDDO
 ENDIF
 IF(SUM .EQ. 0) THEN
+
    WRITE(lupri,*)'BUILD_AO CALLED BUT NO BATCHES - SOMETHING WRONG&
         & This may be because you want to use densityfitting but&
         & have not specified a auxillary basis set in the molecule input file'
@@ -210,6 +215,7 @@ DO I=1,aobatches
    AOorganize%ORG(I)%atom=0
 ENDDO
 IF(EXTEND)THEN
+
    CALL MEM_ALLOC(AO%CC,AOTMP%nCC+SUM*AOmodelbat)
    CALL MEM_ALLOC(AO%Exponents,AOTMP%nEXP+SUM*AOmodelbat)
    CALL MEM_ALLOC(AO%angmom,AOTMP%nCC+SUM*AOmodelbat)
@@ -245,6 +251,7 @@ IF(EXTEND)THEN
    orbitalIndex = AOTMP%nbast + 1
    primorbitalIndex = AOTMP%nprimbast + 1
 ELSE
+
    CALL MEM_ALLOC(AO%CC,SUM*AOmodelbat)
    CALL MEM_ALLOC(AO%Exponents,SUM*AOmodelbat)
    CALL MEM_ALLOC(AO%angmom,SUM*AOmodelbat)
@@ -615,6 +622,7 @@ AO%BATCH(1)%spherical=.false.
 AO%BATCH(1)%atom=1
 AO%BATCH(1)%molecularIndex=1
 AO%BATCH(1)%batch=1
+AO%BATCH(1)%batchfull = 1
 AO%BATCH(1)%CENTER(1)=0E0_realk
 AO%BATCH(1)%CENTER(2)=0E0_realk
 AO%BATCH(1)%CENTER(3)=0E0_realk
@@ -744,6 +752,7 @@ DO J=1,MOLECULE%natoms
    AO%BATCH(I)%atom=J
    AO%BATCH(I)%molecularIndex=MOLECULE%ATOM(J)%molecularIndex
    AO%BATCH(I)%batch=1
+   AO%BATCH(I)%batchfull = I
    AO%BATCH(I)%CENTER(1)=MOLECULE%ATOM(J)%CENTER(1)
    AO%BATCH(I)%CENTER(2)=MOLECULE%ATOM(J)%CENTER(2)
    AO%BATCH(I)%CENTER(3)=MOLECULE%ATOM(J)%CENTER(3)
@@ -836,6 +845,7 @@ AO%BATCH(I)%spherical=.false.
 AO%BATCH(I)%atom=IATOM
 AO%BATCH(I)%molecularIndex=MOLECULE%ATOM(IATOM)%molecularIndex
 AO%BATCH(I)%batch=1
+AO%BATCH(I)%batchfull = I
 AO%BATCH(I)%CENTER(1)=MOLECULE%ATOM(IATOM)%CENTER(1)
 AO%BATCH(I)%CENTER(2)=MOLECULE%ATOM(IATOM)%CENTER(2)
 AO%BATCH(I)%CENTER(3)=MOLECULE%ATOM(IATOM)%CENTER(3)
@@ -959,6 +969,7 @@ DO J=1,MOLECULE%natoms
    AO%BATCH(I)%atom=J
    AO%BATCH(I)%molecularIndex=MOLECULE%ATOM(J)%molecularIndex
    AO%BATCH(I)%batch=1
+   AO%BATCH(I)%batchfull = I
    AO%BATCH(I)%CENTER(1)=MOLECULE%ATOM(J)%CENTER(1)
    AO%BATCH(I)%CENTER(2)=MOLECULE%ATOM(J)%CENTER(2)
    AO%BATCH(I)%CENTER(3)=MOLECULE%ATOM(J)%CENTER(3)
@@ -1004,7 +1015,7 @@ INTEGER                   :: LUPRI
 INTEGER                   :: aobatches,I,ncharges,J,NEWCHARGE
 REAL(REALK),pointer       :: CHARGES(:)
 
-AO%natoms = 1!MOLECULE%NATOMS
+AO%natoms = MOLECULE%NATOMS
 CALL MEM_ALLOC(AO%ATOMICnORB,AO%natoms)       
 CALL MEM_ALLOC(AO%ATOMICnBATCH,AO%natoms)
 DO I=1,AO%natoms     
@@ -1015,6 +1026,7 @@ AO%nbast = MOLECULE%NATOMS
 AO%nprimbast = MOLECULE%NATOMS    
 
 AO%empty=.TRUE.
+AO%empty=.FALSE.
 aobatches=MOLECULE%natoms
 AO%nbatches=aobatches
 !AO%nCC=1
@@ -1046,7 +1058,7 @@ CALL MEM_ALLOC(AO%CC,nCharges)
 CALL MEM_ALLOC(AO%angmom,nCharges)
 DO I=1,nCharges
    CALL lsmat_dense_init(AO%CC(I),1,1)
-   AO%CC(I)%elms(1)=-CHARGES(I)
+   AO%CC(I)%elms(1)=1.D0
    AO%angmom(I) = 0
 ENDDO
 
@@ -1074,6 +1086,7 @@ DO I=1,MOLECULE%natoms
    AO%BATCH(I)%atom=I
    AO%BATCH(I)%molecularIndex = MOLECULE%ATOM(I)%molecularIndex
    AO%BATCH(I)%batch=1
+   AO%BATCH(I)%batchfull = I
    AO%BATCH(I)%CENTER(1)=MOLECULE%ATOM(I)%CENTER(1)
    AO%BATCH(I)%CENTER(2)=MOLECULE%ATOM(I)%CENTER(2)
    AO%BATCH(I)%CENTER(3)=MOLECULE%ATOM(I)%CENTER(3)
@@ -1085,7 +1098,7 @@ DO I=1,MOLECULE%natoms
    AO%BATCH(I)%extent=0.0E0_realk
    AO%BATCH(I)%ANGMOM(1)=0
    AO%BATCH(I)%nContracted(1)=1
-   AO%BATCH(I)%startOrbital(1)=1
+   AO%BATCH(I)%startOrbital(1)=I
    AO%BATCH(I)%startprimOrbital(1)=I
    AO%BATCH(I)%nOrbComp(1)=1
    AO%BATCH(I)%nPrimOrbComp(1)=1
@@ -1234,6 +1247,7 @@ DO I=1,SizeRequestedBatch
    call copy_aobatch2(AOfull%BATCH(Ifull),AO_output%BATCH(I))
    BATCH = BATCH + 1 
    AO_output%BATCH(I)%batch = BATCH
+   AO_output%BATCH(I)%batchfull = BATCH
    AO_output%BATCH(I)%atom = IATOM
    nprim = AO_output%BATCH(I)%nPrimitives
    DO A=1,AO_output%BATCH(I)%nAngmom
@@ -3041,6 +3055,7 @@ DO I=1,AOmodel%nbatches
    AO%BATCH(bat)%atom = offsetAT+II
    AO%BATCH(bat)%molecularIndex = MOLECULE%ATOM(iATOM)%molecularIndex
    AO%BATCH(bat)%batch = I
+   AO%BATCH(bat)%batchfull = bat
    AO%BATCH(bat)%itype = AOmodel%BATCH(I)%itype
    AO%BATCH(bat)%type_empty = AOmodel%BATCH(I)%type_empty
    AO%BATCH(bat)%type_nucleus = AOmodel%BATCH(I)%type_nucleus

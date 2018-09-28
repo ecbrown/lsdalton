@@ -381,8 +381,6 @@ if(ENABLE_OPENRSP)
     set(LSDALTON_EXTERNAL_LIBS
         ${OPENRSP_LIBS}
         ${LSDALTON_EXTERNAL_LIBS})
-    include_directories(${OPENRSP_HEADER_DIR})
-    link_directories(${OPENRSP_LIB_DIR})
 endif()
 
 add_library(

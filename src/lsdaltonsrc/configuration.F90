@@ -885,7 +885,8 @@ DO
    if (WORD=='**OPENRSP') then
        config%do_openrsp = .true.
        ! initializes the OpenRSP interface
-       call ls_openrsp_init(config%ls_openrsp_input)
+       call ls_openrsp_init(config%ls_openrsp_input, &
+                            config%decomp)
        ! processes input
        READWORD = .true.
        call ls_openrsp_read(config%ls_openrsp_input, &
@@ -1617,6 +1618,8 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.AOPRINT');  READ(LUCMD,*) INTEGRAL%AOPRINT
         CASE ('.BASPRINT');  READ(LUCMD,*) INTEGRAL%BASPRINT
         CASE ('.ForceRIMP2memReduced'); INTEGRAL%ForceRIMP2memReduced = .TRUE.
+        CASE ('.DEBUGTT')
+           INTEGRAL%DEBUGTT = .TRUE.
         CASE ('.DEBUGPROP');  INTEGRAL%DEBUGPROP = .TRUE.
         CASE ('.DEBUGGEN1INT')
 #ifdef BUILD_GEN1INT_LSDALTON
@@ -4519,10 +4522,23 @@ ENDIF
 #endif
    endif
 
+#ifdef ENABLE_LS_OPENRSP
+   IF (config%do_openrsp) THEN
+     write(config%lupri,'(4X,A)') 'Response properties will be calcuated using OpenRSP'
+     IF (config%solver%do_dft) THEN
+       call lsquit('Input error - OpenRSP cannot run with DFT type calculations yet, only HF.',config%lupri)
+     ENDIF
+     IF (config%decomp%cfg_unres) THEN
+       call lsquit('Input error - OpenRSP cannot run unrestriced type calculations yet.',config%lupri)
+     ENDIF
+   ENDIF
+#endif
+
    write(config%lupri,*)
    write(config%lupri,'(4X,A)') 'End of configuration!'
    write(config%lupri,*)
    ls%setting%GPUMAXMEM = config%GPUMAXMEM
+
 end subroutine set_final_config_and_print
 
 SUBROUTINE TRIM_STRING(string,n,words)

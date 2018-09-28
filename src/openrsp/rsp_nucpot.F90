@@ -1,14 +1,25 @@
+!> @file
+!> Module: Routines for calculation of nuc. repulsion/nuc.-field attraction to rsp. functions
+!> \author Andreas J. Thorvaldsen, Bin Gao and Magnus Ringholm
+!> \date 2018-09-03
+
+
 ! This file is modified from OpenRSP repository, for temporary use; it will be
 ! replaced by another libary soon
-
-  ! MaR: Seems to work properly, but memory usage is not tensor symmetry nonredundant
-  !> Contribution from nuclear repulsion and nuclei--field interaction
-  !> to response functions. Fields (type rsp_field) are here in arbitrary order.
-  !> (in normal mode) Fields are sorted, component ranges extended to what
-  !> rsp_backend expects (currently only full ranges). Then the call is then relayed
-  !> to rsp_backend's nuclear_potential, which computes and returns the requested real
-  !> tensor in standard order. The requested ranges of this tensor is then reordered
-  !> and added to rspfunc
+ 
+  
+  !> \brief Routine to manage calculation of "nuclear potential" contributions to rsp. functions
+  !> \author Andreas J. Thorvaldsen, Bin Gao and Magnus Ringholm
+  !> \date 2018-09-03
+  !> \param nuc_num_pert Total number of perturbations
+  !> \param nuc_order_geo Number of geometrical perturbations
+  !> \param num_atoms Number of atoms in system
+  !> \param ls_setting Integral evaluation settings
+  !> \param ext_label Labels of external potential perts., or 'NONE' if no such perturbations
+  !> \param ext_ncomp Number of components in external potential perts. (=1 for 'NONE')
+  !> \param pert_idx_order Pos. of perts. in return tensor acc. to ordering of nuclear_potential
+  !> \param propsize Size of the response function contribution to be returned
+  !> \return rspfunc_output The calculated contributions to the response function
   subroutine rsp_nucpot(nuc_num_pert,   &
                         nuc_order_geo,  &
                         num_atoms,      &
@@ -39,6 +50,17 @@
     !> tmp tensor, to which nuclear contribution is *ADDED*
     real(kind=realk), allocatable :: rspfunc(:)
     ! use inner to avoid allocate'ing 'nucpot' below
+
+  ! Contribution from nuclear repulsion and nuclei--field interaction
+  ! to response functions. Fields (type rsp_field) are here in arbitrary order.
+  ! (in normal mode) Fields are sorted, component ranges extended to what
+  ! rsp_backend expects (currently only full ranges). Then the call is then relayed
+  ! to rsp_backend's nuclear_potential, which computes and returns the requested real
+  ! tensor in standard order. The requested ranges of this tensor is then reordered
+  ! and added to rspfunc
+  
+  ! MaR: Seems to work properly, but memory usage is not tensor symmetry nonredundant
+    
     num_coord = 1
     if (nuc_order_geo>0) num_coord = num_atoms*3
     do i = 1, nuc_order_geo
@@ -200,8 +222,6 @@
 
             if (nuc_num_pert == 2) then
 
-               write(*,*) 'rsp_nucpot warning: Generally untested support for one non-geo. field with nuc_num_pert = 2'
-
                h = 0
                do i = 1, num_coord
                   do j = 1, 3
@@ -231,19 +251,18 @@
        end subroutine
   end subroutine
 
-  !> Add the average contribution 'ave', with dimensions 'dima' to response tensor
-  !> 'rsp', with dimensions 'dimr', but where dimensions are permuted by 'perm'.
-  !> 'idxr' selects (if >0) which starting components in 'ave' for each dim in 'rsp',
-  !> or (if <0) index of a density matrix dimension.
-  !> @prefac  sign or prefactor: rsp = rsp + prefac * ave
-  !> @ndim    number of dimensions
-  !> @perm    ordering of dimensions. For each dim in ave, the corresponding dim in rsp
-  !> @idxr    starting component in ave for each dim in rsp, or if negative, the index
-  !>          of a density dimension in rsp
-  !> @dima    dimensions of ave. Density dimensions must have dim 1
-  !> @dimr    dimensions of rsp
-  !> @ave     real array of integral averages, as from integral program
-  !> @rsp     complex respons function tensor
+  !> \brief Add the average contribution 'ave', with dimensions 'dima' to response tensor
+  !> \author Andreas J. Thorvaldsen, Bin Gao
+  !> \date 2018-09-04
+  !> \param prefac Sign or prefactor: rsp = rsp + prefac * ave
+  !> \param ndim Number of dimensions
+  !> \param perm Ordering of dimensions. For each dim in ave, the corresponding dim in rsp
+  !> \param idxr Starting component in ave for each dim in rsp, or if negative, the index
+  !>             of a density dimension in rsp
+  !> \param dima Dimensions of ave. Density dimensions must have dim 1
+  !> \param dimr Dimensions of rsp
+  !> \param ave Real array of integral averages, as from integral program
+  !> \return rsp Complex response function contribution
   subroutine permute_selcomp_add(prefac, ndim, perm, idxr, dima, dimr, ave, rsp)
     use precision, only: INTK, realk
     implicit none
