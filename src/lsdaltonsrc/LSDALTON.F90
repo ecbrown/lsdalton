@@ -118,6 +118,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use pcm_config, only: pcm_initialize, pcm_finalize
 #endif
   use wannier_main, only: wannier_driver, wannier_get_startguess
+#ifdef ENABLE_FRAME
+  use ls_frame, only: ls_frame_initialize, ls_frame_define_core, &
+                      ls_frame_terminate
+#endif
   implicit none
   logical, intent(in) :: OnMaster
   logical, intent(inout):: meminfo_slaves
@@ -176,7 +180,14 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call lstimer('PCMSolver_init', ts_pcm, te_pcm, lupri)
         end if
 #endif
-        
+
+#ifdef ENABLE_FRAME
+  if (config%doFraME) then
+        call ls_frame_initialize(lupri, luerr, nbast, ls%setting)
+        call ls_frame_define_core(ls%input%Molecule)
+  end if
+#endif
+
   ! Timing of individual steps
   CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
   IF (config%integral%debugTT) THEN
@@ -710,6 +721,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                                 ls%INPUT%MOLECULE,              &
                                 ls%setting,                     &
                                 config%ls_openrsp_input,        &
+                                config%doFraME,                 &
 !FIXME: unrestricted??
                                 F(1),                           &
                                 D(1),                           &
@@ -909,6 +921,12 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      ! Now finalize PCM
      call pcm_finalize
      write (lupri,'(4X,A)') 'PCMSolver interface correctly finalized'
+  end if
+#endif
+
+#ifdef ENABLE_FRAME
+  if (config%doFraME) then
+        call ls_frame_terminate()
   end if
 #endif
 

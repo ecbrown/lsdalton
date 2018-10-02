@@ -1,0 +1,534 @@
+     THIS IS A DEBUG BUILD
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | magnus
+     Host                     | foeroyar
+     System                   | Linux-4.16.15-300.fc28.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (GCC) 8.1.1 20180502 (Red Hat 8.1.1-1)
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (GCC) 8.1.1 20180502 (Red Hat 8.1.1-1)
+     C++ compiler             | /usr/bin/g++
+     C++ compiler version     | g++ (GCC) 8.1.1 20180502 (Red Hat 8.1.1-1)
+     BLAS                     | /lib64/libopenblas.so
+     LAPACK                   | /lib64/liblapack.so
+     Static linking           | OFF
+     Last Git revision        | 988c5da930776721eef15017c1746ecdebe18423
+     Git branch               | frame-openrsp
+     Configuration time       | 2018-06-27 17:48:42.228732
+  
+
+         Start simulation
+     Date and time (Linux)  : Wed Jun 27 17:51:10 2018
+     Host name              : foeroyar                                
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    STO-3G                                  
+    Acrolein                                
+    ------------------------                
+    AtomTypes=3 NoSymmetry Angstrom                                                                                         
+    Charge=6.0 Atoms=3                                                                                                      
+    C             -0.145335   -0.546770    0.000607                                                                         
+    C              1.274009   -0.912471   -0.000167                                                                         
+    C              1.630116   -2.207690   -0.000132                                                                         
+    Charge=8.0 Atoms=1                                                                                                      
+    O             -0.560104    0.608977    0.000534                                                                         
+    Charge=1.0 Atoms=4                                                                                                      
+    H             -0.871904   -1.386459    0.001253                                                                         
+    H              2.004448   -0.101417   -0.000710                                                                         
+    H              0.879028   -3.000685    0.000484                                                                         
+    H              2.675323   -2.516779   -0.000673                                                                         
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **GENERAL
+    .NOGCBASIS
+    **FraME
+    **INTEGRALS
+    .NO SCREEN
+    **WAVE FUNCTIONS
+    .HF
+    **RESPONSE
+    .NEXCIT
+    5
+    *SOLVER
+    .CONVDYN
+    TIGHT
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      8
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 C      6.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          2 C      6.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          3 C      6.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          4 O      8.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          5 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          6 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          7 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          8 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+    ---------------------------------------------------------------------
+    total         30                               72       24
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       24
+      Primitive Regular basisfunctions   :       72
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+
+    Maximum size of subspace in ARH linear equations:       2
+
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+
+    Maximum size of Fock/density queue in averaging:   10
+
+    Convergence threshold for gradient        :   0.10E-03
+    We perform the calculation in the standard input basis
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+
+    End of configuration!
+
+ ndim =          24
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:     -195.317866148368
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1   -188.1528759874    0.00000000000    0.00      0.00000    0.00    4.884E-01 ###
+      2   -188.2162945097   -0.06341852226    0.00      0.00000   -0.00    4.272E-01 ###
+      3   -188.3147473525   -0.09845284274    0.00      0.00000   -0.00    4.560E-02 ###
+      4   -188.3172320405   -0.00248468804    0.00      0.00000   -0.00    1.036E-02 ###
+      5   -188.3173865858   -0.00015454534    0.00      0.00000   -0.00    5.145E-03 ###
+      6   -188.3174053207   -0.00001873486    0.00      0.00000   -0.00    1.386E-03 ###
+      7   -188.3174084305   -0.00000310976    0.00      0.00000   -0.00    4.267E-04 ###
+      8   -188.3174086699   -0.00000023945    0.00      0.00000   -0.00    8.689E-05 ###
+    SCF converged in      8 iterations
+    >>>  CPU Time used in SCF iterations is   2.53 seconds
+    >>> wall Time used in SCF iterations is   2.54 seconds
+
+    Total no. of matmuls in SCF optimization:        617
+ Postponing calculation of HOMO-LUMO gap to response part...
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.06341852226    0.0000   -0.0000    0.0000000
+      3   -0.09845284274    0.0000   -0.0000    0.0000000
+      4   -0.00248468804    0.0000   -0.0000    0.0000000
+      5   -0.00015454534    0.0000   -0.0000    0.0000000
+      6   -0.00001873486    0.0000   -0.0000    0.0000000
+      7   -0.00000310976    0.0000   -0.0000    0.0000000
+      8   -0.00000023945    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1          -188.15287598744652086680      0.488395126346915D+00
+        2          -188.21629450970874586346      0.427185384668264D+00
+        3          -188.31474735245291185493      0.456028739158269D-01
+        4          -188.31723204049592368392      0.103593734930146D-01
+        5          -188.31738658583330447982      0.514519105928163D-02
+        6          -188.31740532069443361252      0.138596312704179D-02
+        7          -188.31740843045889732821      0.426727336372125D-03
+        8          -188.31740866991071925440      0.868876797277087D-04
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                      -188.317408669911
+          Nuclear repulsion:                     102.664846375494
+          Electronic energy:                    -290.982255045405
+
+
+
+
+                       Permanent dipole moment
+                       -----------------------
+               au              Debye           10**-30 C m
+            1.06873           2.71645           9.06110    
+
+
+                       Dipole moment components
+                       ------------------------
+               au              Debye           10**-30 C m
+ x         0.520639           1.32334           4.41416    
+ y        -0.933341          -2.37232          -7.91320    
+ z        -0.402455E-04     -0.102294E-03     -0.341215E-03
+
+
+
+
+
+
+ <<< EXCITATION ENERGIES AND TRANSITION MOMENT CALCULATION (LSTDHF) >>>
+
+
+ Use MO orbital energy differences to find  first guess for eigenvectors/values
+  ** RSP_SOLVER MICROITERATION NUMBER           1
+ Dynamic response convergence threshold set to   1.9642733775024370E-004
+Residual norm for vector   1 is:   0.161967E+00    and eigenvalue =   0.22201077   It =   1 CONV = F
+ MO preconditioning
+Residual norm for vector   2 is:   0.205448E+00    and eigenvalue =   0.35294912   It =   1 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.134539E+00    and eigenvalue =   0.41861962   It =   1 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.187259E+00    and eigenvalue =   0.47608563   It =   1 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.292924E+00    and eigenvalue =   0.50619574   It =   1 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           2
+Residual norm for vector   1 is:   0.886045E-01    and eigenvalue =   0.16687007   It =   2 CONV = F
+ MO preconditioning
+Residual norm for vector   2 is:   0.626267E-01    and eigenvalue =   0.31614904   It =   2 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.116195E+00    and eigenvalue =   0.39669564   It =   2 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.696184E-01    and eigenvalue =   0.42603131   It =   2 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.469093E-01    and eigenvalue =   0.46660156   It =   2 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           3
+Residual norm for vector   1 is:   0.377972E-01    and eigenvalue =   0.15796310   It =   3 CONV = F
+ MO preconditioning
+Residual norm for vector   2 is:   0.405312E-01    and eigenvalue =   0.31009725   It =   3 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.524714E-01    and eigenvalue =   0.38018363   It =   3 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.637691E-01    and eigenvalue =   0.41752566   It =   3 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.461559E-01    and eigenvalue =   0.46254420   It =   3 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           4
+Residual norm for vector   1 is:   0.140937E-01    and eigenvalue =   0.15647157   It =   4 CONV = F
+ MO preconditioning
+Residual norm for vector   2 is:   0.741195E-02    and eigenvalue =   0.30859858   It =   4 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.475611E-01    and eigenvalue =   0.37745038   It =   4 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.165073E-01    and eigenvalue =   0.41364517   It =   4 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.165877E+00    and eigenvalue =   0.45314625   It =   4 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           5
+Residual norm for vector   1 is:   0.420576E-02    and eigenvalue =   0.15629068   It =   5 CONV = F
+ MO preconditioning
+Residual norm for vector   2 is:   0.284098E-02    and eigenvalue =   0.30855637   It =   5 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.631333E-01    and eigenvalue =   0.37402571   It =   5 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.758630E-02    and eigenvalue =   0.41347014   It =   5 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.121324E+00    and eigenvalue =   0.42206341   It =   5 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           6
+Residual norm for vector   1 is:   0.116579E-02    and eigenvalue =   0.15627813   It =   6 CONV = F
+ MO preconditioning
+Residual norm for vector   2 is:   0.121905E-02    and eigenvalue =   0.30854629   It =   6 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.172469E+00    and eigenvalue =   0.34559940   It =   6 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.107629E+00    and eigenvalue =   0.38664157   It =   6 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.851018E-01    and eigenvalue =   0.40900198   It =   6 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           7
+Residual norm for vector   1 is:   0.363771E-03    and eigenvalue =   0.15627681   It =   7 CONV = F
+ MO preconditioning
+Residual norm for vector   2 is:   0.415903E-03    and eigenvalue =   0.30854517   It =   7 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.107935E+00    and eigenvalue =   0.33203936   It =   7 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.492601E-01    and eigenvalue =   0.38295741   It =   7 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.821001E-01    and eigenvalue =   0.39979597   It =   7 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           8
+Residual norm for vector   1 is:   0.950583E-04    and eigenvalue =   0.15627677   It =   8 CONV = T
+Residual norm for vector   2 is:   0.175170E-03    and eigenvalue =   0.30854503   It =   8 CONV = T
+Residual norm for vector   3 is:   0.777488E-01    and eigenvalue =   0.32344210   It =   8 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.399203E-01    and eigenvalue =   0.38127628   It =   8 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.505732E-01    and eigenvalue =   0.39663019   It =   8 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER           9
+Residual norm for vector   1 is:   0.538465E-04    and eigenvalue =   0.15627677   It =   9 CONV = T
+Residual norm for vector   2 is:   0.174803E-03    and eigenvalue =   0.30854503   It =   9 CONV = T
+Residual norm for vector   3 is:   0.227292E-01    and eigenvalue =   0.32239758   It =   9 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.167410E-01    and eigenvalue =   0.38092543   It =   9 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.246823E-01    and eigenvalue =   0.39580668   It =   9 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          10
+Residual norm for vector   1 is:   0.334711E-04    and eigenvalue =   0.15627677   It =  10 CONV = T
+Residual norm for vector   2 is:   0.174927E-03    and eigenvalue =   0.30854503   It =  10 CONV = T
+Residual norm for vector   3 is:   0.187016E-01    and eigenvalue =   0.32204412   It =  10 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.182277E-01    and eigenvalue =   0.38073046   It =  10 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.150421E-01    and eigenvalue =   0.39557204   It =  10 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          11
+Residual norm for vector   1 is:   0.395510E-04    and eigenvalue =   0.15627677   It =  11 CONV = T
+Residual norm for vector   2 is:   0.175007E-03    and eigenvalue =   0.30854503   It =  11 CONV = T
+Residual norm for vector   3 is:   0.421037E-02    and eigenvalue =   0.32199621   It =  11 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.455229E-02    and eigenvalue =   0.38069043   It =  11 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.308955E-02    and eigenvalue =   0.39554895   It =  11 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          12
+Residual norm for vector   1 is:   0.205710E-04    and eigenvalue =   0.15627677   It =  12 CONV = T
+Residual norm for vector   2 is:   0.177349E-03    and eigenvalue =   0.30854503   It =  12 CONV = T
+Residual norm for vector   3 is:   0.734836E-03    and eigenvalue =   0.32199317   It =  12 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.103396E-02    and eigenvalue =   0.38068718   It =  12 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.216575E-02    and eigenvalue =   0.39554457   It =  12 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          13
+Residual norm for vector   1 is:   0.146306E-04    and eigenvalue =   0.15627677   It =  13 CONV = T
+Residual norm for vector   2 is:   0.193182E-03    and eigenvalue =   0.30854502   It =  13 CONV = T
+Residual norm for vector   3 is:   0.350380E-03    and eigenvalue =   0.32199301   It =  13 CONV = F
+ MO preconditioning
+Residual norm for vector   4 is:   0.537633E-03    and eigenvalue =   0.38068683   It =  13 CONV = F
+ MO preconditioning
+Residual norm for vector   5 is:   0.424426E-03    and eigenvalue =   0.39554366   It =  13 CONV = F
+ MO preconditioning
+  ** RSP_SOLVER MICROITERATION NUMBER          14
+Residual norm for vector   1 is:   0.293179E-05    and eigenvalue =   0.15627677   It =  14 CONV = T
+Residual norm for vector   2 is:   0.221174E-03    and eigenvalue =   0.30854502   It =  14 CONV = F
+ MO preconditioning
+Residual norm for vector   3 is:   0.224632E-04    and eigenvalue =   0.32199300   It =  14 CONV = T
+Residual norm for vector   4 is:   0.443852E-04    and eigenvalue =   0.38068681   It =  14 CONV = T
+Residual norm for vector   5 is:   0.356626E-04    and eigenvalue =   0.39554365   It =  14 CONV = T
+  ** RSP_SOLVER MICROITERATION NUMBER          15
+Residual norm for vector   1 is:   0.283790E-05    and eigenvalue =   0.15627677   It =  15 CONV = T
+Residual norm for vector   2 is:   0.595046E-04    and eigenvalue =   0.30854500   It =  15 CONV = T
+Residual norm for vector   3 is:   0.225023E-04    and eigenvalue =   0.32199300   It =  15 CONV = T
+Residual norm for vector   4 is:   0.444774E-04    and eigenvalue =   0.38068681   It =  15 CONV = T
+Residual norm for vector   5 is:   0.324749E-04    and eigenvalue =   0.39554365   It =  15 CONV = T
+
+ *** THE REQUESTED              5 SOLUTION VECTORS CONVERGED
+Write     5 excitation vectors to disk
+
+ The following excitation energies are used for the response calculation:
+
+           1  0.15627676835548418     
+           2  0.30854499735648483     
+           3  0.32199299681344840     
+           4  0.38068680599090660     
+           5  0.39554364639689693     
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+ Starting linear response function calculation for: << EL  ; EXCI>>
+
+
+
+
+
+  ******************************************************************************
+  *                   ONE-PHOTON ABSORPTION RESULTS (in a.u.)                  *
+  ******************************************************************************
+
+
+
+      Excitation              Transition Dipole Moments               Oscillator
+       Energies            x               y               z           Strengths
+ ===============================================================================
+      0.15627677      0.00002061     -0.00001707      0.00599869      0.00000375
+      0.30854500      0.92298204     -1.59387520     -0.00025079      0.69779180
+      0.32199300      0.00033546     -0.00037988      0.15191129      0.00495382
+      0.38068681      0.00001097     -0.00006325     -0.00422017      0.00000452
+      0.39554365      0.00003632      0.00000121      0.07661612      0.00154790
+
+
+
+
+  End of excitation energy calculation
+    >>>  CPU Time used in LSDALTON RSP is   7.36 seconds
+    >>> wall Time used in LSDALTON RSP is   7.38 seconds
+ *****************************************************
+ **     CPU-TIME USED IN LSDALTON RESPONSE:    7.3625949999999998         **
+ *****************************************************
+    Total no. of matmuls used:                      2597
+    Total no. of Fock/KS matrix evaluations:           9
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):    654336 byte Should be zero, otherwise a leakage is present
+      Allocated memory (type(matrix)):         654336 byte  - Should be zero - otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                          4.238 MB
+      Max allocated memory, type(matrix)                 916.968 kB
+      Max allocated memory, real(realk)                    4.228 MB
+      Max allocated memory, integer                       54.306 kB
+      Max allocated memory, logical                        0.960 kB
+      Max allocated memory, character                      3.904 kB
+      Max allocated memory, AOBATCH                       44.200 kB
+      Max allocated memory, ODBATCH                       13.728 kB
+      Max allocated memory, LSAOTENSOR                    49.152 kB
+      Max allocated memory, ATOMTYPEITEM                 150.792 kB
+      Max allocated memory, ATOMITEM                       6.216 kB
+      Max allocated memory, LSMATRIX                       5.616 kB
+      Max allocated memory, OverlapT                     267.840 kB
+      Max allocated memory, linkshell                      3.600 kB
+      Max allocated memory, integrand                     64.512 kB
+      Max allocated memory, integralitem                   2.304 MB
+      Max allocated memory, IntWork                       27.448 kB
+      Max allocated memory, Overlap                        1.679 MB
+      Max allocated memory, ODitem                         9.984 kB
+      Max allocated memory, LStensor                     116.482 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is  10.22 seconds
+    >>> wall Time used in LSDALTON is  10.24 seconds
+
+    End simulation
+     Date and time (Linux)  : Wed Jun 27 17:51:21 2018
+     Host name              : foeroyar                                

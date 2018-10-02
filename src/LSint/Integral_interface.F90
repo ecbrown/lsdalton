@@ -587,7 +587,7 @@ molecule => setting%MOLECULE(1)%p
 call typedef_setMolecules(setting,molecule,1,2,point,3)
 CALL ls_setDefaultFragments(setting)
 
-IF (do_nuc.AND.(geoOrder.EQ.0)) THEN
+IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.setting%scheme%frame%df_matrix)) THEN
   !Calculate the integrals and contract with the charges: sum_N (ab|R(N)) charge(N)
   call II_get_nucel_mat(LUPRI,LUERR,SETTING,ep(1))
 ELSE
@@ -597,10 +597,18 @@ ELSE
   nofamily = setting%scheme%nofamily
   setting%scheme%nofamily = .TRUE.
 
-  AO1 = AORdefault
-  AO2 = AORdefault
-  n1  = nbasis
-  n2  = nbasis
+  IF (setting%scheme%frame%df_matrix) THEN
+    naux = getNbasis(AODFdefault,ContractedintType,SETTING%MOLECULE(1)%p,LUPRI)
+    AO1  = AODFdefault
+    AO2  = AOempty
+    n1   = naux
+    n2   = 1
+  ELSE
+    AO1 = AORdefault
+    AO2 = AORdefault
+    n1  = nbasis
+    n2  = nbasis
+  ENDIF
 
 #if 0
   !Calculate EP integrals contracted with multipole moments: sum_N \sum_m (ab|R(N)) moments(N,m)
@@ -625,7 +633,12 @@ ELSE
   CALL tt_getIntegrals(AO1,AO2,AOpCharge,AOempty,epOperator,intSpec,ContractedInttype, &
        &               setting,lupri,luerr,geoDerivOrder=geoOrder,EPparam=(/startOrder,endOrder,nEPcomp/))
 
-  call II_tt_to_mat(setting%output%tt_contract%output(1)%p,ep,nGeoDeriv)
+  IF (setting%scheme%frame%df_matrix) THEN
+    ! And so we code, in debug mode...
+    call lsquit('EP moment df_matrix not yet implemented. /SR',lupri)
+  ELSE
+    call II_tt_to_mat(setting%output%tt_contract%output(1)%p,ep,nGeoDeriv)
+  ENDIF
 
   call freeIntegralOutputDims(setting%output)
   call tt_free(tmom)
@@ -651,6 +664,45 @@ ELSE
 CALL LSTIMER('EP-int ',TS,TE,LUPRI)
   ep_integrals(1:n1,1:n2,1:npoints,1:nEPcomp*nGeoDeriv) => ep_elements(:)
 
+
+  IF (setting%scheme%frame%df_matrix) THEN
+    ! And so we code, in debug mode...
+    call mem_alloc(alpha_ep,naux,nGeoDeriv)
+    DO i=1,naux
+!       tmp = 0E0_realk
+      ll = 0
+      DO g=1,nGeoDeriv
+        tmp = 0E0_realk ! KAREN
+        DO l=1,nEPcomp
+        ll = g+(l-1)*nGeoDeriv
+          DO k=1,npoints
+            tmp = tmp + ep_integrals(i,1,k,ll)*moments(k,l)
+          ENDDO
+        ENDDO
+        alpha_ep(i,g) = tmp
+      ENDDO
+    ENDDO
+CALL LSTIMER('alp-ep ',TS,TE,LUPRI)
+    call mem_dealloc(ep_elements)
+    call mat_init(fit_ep,naux,nGeoDeriv)
+    call mat_set_from_full(alpha_ep,1E0_realk,fit_ep)
+
+    write(Filename,'(A6,I3)') 'fit_ep',nGeoDeriv
+    call II_solve_calpha(fit_ep,naux,SETTING,Filename,LUPRI,LUERR)
+
+CALL LSTIMER('solve  ',TS,TE,LUPRI)
+    CALL ls_attachDmatToSetting(fit_ep,nGeoDeriv,setting,'RHS',3,4,.TRUE.,lupri)
+    call initIntegralOutputDims(setting%Output,nbasis,nbasis,1,1,1)
+    call typedef_setMolecules(setting,molecule,1,2,3,4)
+    call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
+                    SETTING,LUPRI,LUERR)
+
+CALL LSTIMER('jengine',TS,TE,LUPRI)
+    CALL retrieve_Output(lupri,setting,ep,setting%IntegralTransformGC)
+    call mat_free(fit_ep)
+    CALL ls_freeDmatFromSetting(setting)
+  ELSE
+
     call mem_alloc(ep_ab,nbasis,nbasis,nGeoDeriv)
     DO j=1,nbasis
       DO i=1,nbasis
@@ -669,8 +721,13 @@ CALL LSTIMER('EP-int ',TS,TE,LUPRI)
       ENDDO
     ENDDO
 
-    IF (setting%scheme%intprint.GE.2) THEN
-      write(lupri,*) 'EP integrals from LSDALTON'
+
+    IF (setting%scheme%intprint.GE.5) THEN
+      IF (setting%scheme%frame%df_matrix) THEN
+        write(lupri,*) 'DF-EP integrals from LSDALTON'
+      ELSE
+        write(lupri,*) 'EP integrals from LSDALTON'
+      ENDIF
       k=1
       ll = 0
       DO g=1,nGeoDeriv
@@ -698,6 +755,7 @@ CALL LSTIMER('EP-int ',TS,TE,LUPRI)
     ENDDO
     call mem_dealloc(ep_elements)
     call mem_dealloc(ep_ab)
+  ENDIF
 
 #endif
 
@@ -1153,10 +1211,17 @@ ENDIF
 nbasis = getNbasis(AORdefault,ContractedintType,molecule,LUPRI)
 naux   = getNbasis(AODFdefault,ContractedintType,molecule,LUPRI)
 
-AO1 = AORdefault
-AO2 = AORdefault
-n1  = nbasis
-n2  = nbasis
+IF (setting%scheme%frame%df_potential) THEN
+  AO1 = AODFdefault
+  AO2 = AOempty
+  n1  = naux
+  n2  = 1
+ELSE
+  AO1 = AORdefault
+  AO2 = AORdefault
+  n1  = nbasis
+  n2  = nbasis
+ENDIF
 
 IF(setting%IntegralTransformGC)THEN
    CALL mat_init(D_AO,D%nrow,D%ncol)
@@ -1170,7 +1235,8 @@ call build_pointMolecule(Point,R,npoints,lupri)
 
 do_nuc = endOrder.EQ.0
 
-IF (do_nuc.AND.(geoOrder.EQ.0)) THEN
+IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.setting%scheme%frame%df_potential)) THEN
+
   call initIntegralOutputDims(setting%output,npoints,1,1,1,1)
   CALL ls_attachDmatToSetting(D_GC,1,setting,'RHS',3,4,.TRUE.,lupri)
   call typedef_setMolecules(setting,molecule,3,4,point,1)
@@ -1196,20 +1262,40 @@ ELSE
 
   ep_integrals(1:n1,1:n2,1:npoints,1:nEPcomp*nGeoDeriv) => ep_elements(:)
 
-  call mem_alloc(Dab,nbasis,nbasis)
-  call mat_to_full(D_GC,1E0_realk,Dab)
-  DO l=1,nEPcomp*nGeoDeriv
-    DO k=1,npoints
-      tmp = 0E0_realk
-      DO j=1,nbasis
-        DO i=1,nbasis
-          tmp = tmp + ep_integrals(i,j,k,l)*Dab(i,j)
+  IF (setting%scheme%frame%df_potential) THEN
+    call mat_init(calpha,naux,1)
+    write(Filename,'(A8,I3)') 'LSCALPHA',1
+    IF (.not.io_file_exist(Filename,SETTING%IO)) call lsquit('Error in II_get_ep_potential. CALPHA does not exsit!',-1)
+    call io_read_mat(calpha,Filename,Setting%IO,lupri,luerr)
+    call mem_alloc(c,naux)
+    call mat_to_full(calpha,1E0_realk,c)
+    DO l=1,nEPcomp*nGeoDeriv
+      DO k=1,npoints
+        tmp = 0E0_realk
+        DO i=1,naux
+          tmp = tmp + ep_integrals(i,1,k,l)*c(i)
         ENDDO
+        output(k+(l-1)*npoints) = tmp
       ENDDO
-      output(k+(l-1)*npoints) = tmp*2E0_realk
     ENDDO
-  ENDDO
-  call mem_dealloc(Dab)
+    call mem_dealloc(c)
+    call mat_free(calpha)
+  ELSE
+    call mem_alloc(Dab,nbasis,nbasis)
+    call mat_to_full(D_GC,1E0_realk,Dab)
+    DO l=1,nEPcomp*nGeoDeriv
+      DO k=1,npoints
+        tmp = 0E0_realk
+        DO j=1,nbasis
+          DO i=1,nbasis
+            tmp = tmp + ep_integrals(i,j,k,l)*Dab(i,j)
+          ENDDO
+        ENDDO
+        output(k+(l-1)*npoints) = tmp*2E0_realk
+      ENDDO
+    ENDDO
+    call mem_dealloc(Dab)
+  ENDIF
 
   call mem_dealloc(ep_elements)
   setting%scheme%nofamily = nofamily
@@ -1239,13 +1325,17 @@ END SUBROUTINE II_get_ep_potential
 !> \param D density matrix
 !> \param setting Integral evaluation settings
 !> \param dodft is it a DFT or HF calc
+!> \param doFraME is it a FraME embedding calculation
 !> \param doprint should we print the gradient
-subroutine II_get_molecular_gradient(GRAD,lupri,F,D,setting,dodft,doprint)
+subroutine II_get_molecular_gradient(GRAD,lupri,F,D,setting,dodft,doFraME,doprint)
+#ifdef ENABLE_FRAME
+  use frame_api, only: frame_molecular_gradient
+#endif
   implicit none
   integer,intent(in)        :: lupri
   type(Matrix),intent(in)   :: F,D
   TYPE(LSSETTING)           :: SETTING
-  logical                   :: dodft,doprint
+  logical                   :: dodft,doFraME,doprint
 !
   type(matrixp)               :: Dmat(1)
   type(Matrix),target         :: tempm1,tempm3
@@ -1299,6 +1389,12 @@ subroutine II_get_molecular_gradient(GRAD,lupri,F,D,setting,dodft,doprint)
   if(doprint)CALL LS_PRINT_GRADIENT(lupri,setting%molecule(1)%p,tmpGRAD,natom,'kinetic')
   CALL DAXPY(3*natom,1E0_realk,tmpGrad,1,Grad,1)
   call lstimer('kin-grad',ts,te,lupri)
+#ifdef ENABLE_FRAME
+  if (doFraME) then
+     write(lupri,*) 'Calling frame_molecular_gradient.'
+     call frame_molecular_gradient()
+  end if
+#endif
   call mat_init(tempm2,nbast,nbast)
   call mat_init(tempm3,nbast,nbast)
   call mat_mul(tempm1,F,'n','n',1E0_realk,0E0_realk,tempm2)

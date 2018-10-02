@@ -40,6 +40,7 @@ option(ENABLE_OMP            "Enable OpenMP parallelization"                    
 option(ENABLE_LSLIB          "Enable liblsdalton for external linking"          OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
+option(ENABLE_FRAME          "Enable FraME library"                             ON)
 option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         OFF)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
 option(ENABLE_CSR            "Enable MKL compressed sparse row"                 OFF)
@@ -67,8 +68,8 @@ option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         
 #external dependent option
 option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
 
-# Gen1Int interface, OpenRSP needs QcMatrix library
-if(ENABLE_OPENRSP)
+# Gen1Int interface, OpenRSP and FraME need QcMatrix library
+if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
     set(ENABLE_QCMATRIX ON)
 endif()
 
@@ -79,6 +80,7 @@ endif()
 
 set(EXTERNAL_LIBS)
 
+include(GNUInstallDirs)
 include(ConfigVersion)
 include(SourcesLSDALTON)
 include(ConfigArchitecture)

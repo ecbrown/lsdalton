@@ -1618,6 +1618,9 @@ call LS_MPI_BUFFER(scheme%AONuclearSpecID,Master)
 call LS_MPI_BUFFER(scheme%PreCalcDFscreening,Master)
 call LS_MPI_BUFFER(scheme%PreCalcF12screening,Master)
 
+call LS_MPI_BUFFER(scheme%FraME%df_potential, Master)
+call LS_MPI_BUFFER(scheme%FraME%df_matrix, Master)
+
 END SUBROUTINE mpicopy_scheme
 
 #ifdef VAR_MPI

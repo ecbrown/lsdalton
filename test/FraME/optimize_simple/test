@@ -1,0 +1,18 @@
+#!/usr/bin/env python
+
+import os
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(__file__), '../..'))
+from runtest_lsdalton import Filter, TestRun
+
+test = TestRun(__file__, sys.argv)
+
+f = Filter()
+f.add(string = 'Final HF energy:', abs_tolerance = 1.0e-8)
+f.add(string = 'Nuclear repulsion:', abs_tolerance = 1.0e-8)
+f.add(string = 'Electronic energy:', abs_tolerance = 1.0e-8)
+
+test.run(['frame.dal'], ['acrolein.mol'], {'out': f}, args='-put frame.json')
+
+sys.exit(test.return_code)

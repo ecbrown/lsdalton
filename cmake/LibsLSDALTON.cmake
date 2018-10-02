@@ -415,6 +415,14 @@ if(ENABLE_PCMSOLVER)
     add_dependencies(lspcm lsutillib lsintlib)
 endif()
 
+if(ENABLE_FRAME)
+    add_definitions(-DENABLE_FRAME)
+endif()
+add_subdirectory(src/FraME ${CMAKE_BINARY_DIR}/external/FraME)
+set(LSDALTON_EXTERNAL_LIBS
+    ${FraME_LIBS}
+    ${LSDALTON_EXTERNAL_LIBS})
+
 if(ENABLE_CUDA)
     find_package(CUDA)
 endif()

@@ -50,6 +50,10 @@ MODULE dal_interface
    ! debug cgto_diff_eri_host
    use cgto_diff_eri_host_interface, only: cgto_diff_eri_DGD_Econt
 #endif
+#ifdef ENABLE_FRAME
+   use ls_frame, only: use_frame, ls_frame_scf_driver, &
+                       ls_frame_response_driver
+#endif
 
 !WARNING "USE MODULE" STATEMENTS must be here NOT in the subroutines
 !Therefor I moved these use statements. TK
@@ -1864,6 +1868,10 @@ CONTAINS
       type(matrix), dimension(1) :: fockPCM
       real(realk)  :: Epol, ts_pcm, te_pcm
 #endif
+#ifdef ENABLE_FRAME
+      type(matrix) :: frame_fock
+      real(realk) :: frame_energy
+#endif
       !
       PRINT_EK3 = ls%setting%scheme%PRINT_EK3
       nbast = D(1)%nrow
@@ -1996,6 +2004,18 @@ CONTAINS
          call lstimer('PCM_Fock_matrix', ts_pcm, te_pcm, lupri)
       end if
 #endif
+#ifdef ENABLE_FRAME
+      if (use_frame) then
+         call mat_init(frame_fock, nbast, nbast)
+         do idmat = 1, ndmat
+            frame_energy = 0.0_realk
+            call ls_frame_scf_driver(D(idmat), frame_fock, frame_energy)
+            call mat_daxpy(1.0_realk, frame_fock, F(idmat))
+            Etotal(idmat) = Etotal(idmat) + frame_energy
+         end do
+         call mat_free(frame_fock)
+      end if
+#endif
       !** F = h + G
       do idmat=1,ndmat
          call mat_daxpy(1E0_realk,H1,F(idmat))
@@ -2125,6 +2145,9 @@ CONTAINS
         type(matrix), dimension(1) :: Gpcm
         real(realk)  :: ts_pcm, te_pcm
 #endif
+#ifdef ENABLE_FRAME
+        type(matrix) :: Gframe
+#endif
         !
         INTEGER                       :: iBmat
         LOGICAL                       :: ADMMexchange
@@ -2171,6 +2194,17 @@ CONTAINS
            call mat_free(Gpcm(1))
         end if
         call lstimer('PCM_linear_transformation', ts_pcm, te_pcm, lupri)
+#endif
+#ifdef ENABLE_FRAME
+      if (use_frame) then
+         call mat_init(Gframe, nbast, nbast)
+         do iBmat = 1, nBmat
+            call mat_zero(Gframe)
+            call ls_frame_response_driver(Bmat(iBmat), Gframe)
+            call mat_daxpy(1.0_realk, Gframe, GbDs(iBmat))
+         end do
+         call mat_free(Gframe)
+      end if
 #endif
     END SUBROUTINE di_GET_GbDs_and_XC_linrsp_Array
 
