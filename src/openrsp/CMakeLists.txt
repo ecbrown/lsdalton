@@ -4,7 +4,8 @@ add_library(ls_openrsp_wrapper
             interface_nuclear.F90
             rsp_nucpot.F90
             ls_openrsp_callback.F90
-            ls_openrsp_wrapper.F90)
+            ls_openrsp_wrapper.F90
+            ls_openrsp_frame_callback.F90)
 
 # Because QcMatrix library generates a header file in its build directory,
 # and OpenRSP needs this header file and other header files in the

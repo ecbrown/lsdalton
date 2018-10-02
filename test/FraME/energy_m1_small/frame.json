@@ -1,0 +1,113 @@
+{
+"core_fragment": {
+    "use_multipoles": false,
+    "num_nuclei": 8,
+    "nuclei": [{
+        "index": 1,
+        "element": "C",
+        "charge": 6.0,
+        "coordinate": [-0.145335,  -0.546770,   0.000607]
+        }, {
+        "index": 2,
+        "element": "C",
+        "charge": 6.0,
+        "coordinate": [ 1.274009,  -0.912471,  -0.000167]
+        }, {
+        "index": 3,
+        "element": "C",
+        "charge": 6.0,
+        "coordinate": [ 1.630116,  -2.207690,  -0.000132]
+        }, {
+        "index": 4,
+        "element": "O",
+        "charge": 8.0,
+        "coordinate": [-0.560104,   0.608977,   0.000534]
+        }, {
+        "index": 5,
+        "element": "H",
+        "charge": 1.0,
+        "coordinate": [-0.871904,  -1.386459,   0.001253]
+        }, {
+        "index": 6,
+        "element": "H",
+        "charge": 1.0,
+        "coordinate": [ 2.004448,  -0.101417,  -0.000710]
+        }, {
+        "index": 7,
+        "element": "H",
+        "charge": 1.0,
+        "coordinate": [ 0.879028,  -3.000685,   0.000484]
+        }, {
+        "index": 8,
+        "element": "H",
+        "charge": 1.0,
+        "coordinate": [ 2.675323,  -2.516779,  -0.000673]
+        }]
+    },
+    "number_of_fragments": 1,
+    "fragments": [
+        {
+            "index": 1,
+            "name": "one water molecules",
+            "charge": 0,
+            "number_of_sites": 3,
+            "internal_polarization": false,
+            "sites": [
+                {
+                    "index": 0,
+                    "element": "O",
+                    "coordinate": [
+                        -3.328551,
+                        -0.10323,
+                        -0.000416
+                    ],
+                    "has_multipoles": true,
+                    "multipole_order": 1,
+                    "multipoles": [
+                        -0.7423294438,
+                        0.03035393,
+                        0.3280749969,
+                        8.94127e-05
+                    ],
+                    "has_polarizabilities": false
+                },
+                {
+                    "index": 1,
+                    "element": "H",
+                    "coordinate": [
+                        -2.503795,
+                        0.413221,
+                        0.000339
+                    ],
+                    "has_multipoles": true,
+                    "multipole_order": 1,
+                    "multipoles": [
+                        0.3699305781,
+                        -0.1005787187,
+                        -0.0557286568,
+                        -9.06399e-05
+                    ],
+                    "has_polarizabilities": false
+                },
+                {
+                    "index": 2,
+                    "element": "H",
+                    "coordinate": [
+                        -4.039214,
+                        0.546729,
+                        -0.00085
+                    ],
+                    "has_multipoles": true,
+                    "multipole_order": 1,
+                    "multipoles": [
+                        0.3723988657,
+                        0.0911510444,
+                        -0.0729658327,
+                        5.75297e-05
+                    ],
+                    "has_polarizabilities": false
+                }
+            ]
+        }
+    ]
+}

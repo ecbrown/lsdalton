@@ -1,0 +1,34 @@
+{
+"core_fragment": {
+    "use_multipoles": false,
+    "num_nuclei": 2,
+    "nuclei": [{
+        "index": 1,
+        "element": "H",
+        "charge": 1.0,
+        "coordinate": [-0.871904, -1.386459,  0.001253]
+        }, {
+        "index": 2,
+        "element": "H",
+        "charge": 1.0,
+        "coordinate": [ 2.004448, -0.101417, -0.000710]
+        }
+    ]},
+"number_of_fragments": 1,
+"fragments": [{
+    "index": 1,
+    "name": "H2O",
+    "charge": 0,
+    "number_of_sites": 1,
+    "internal_polarization": false,
+    "sites": [{
+        "index": 1,
+        "element": "O",
+        "coordinate": [-3.3285510, -0.1032300, -0.0004160],
+        "has_multipoles": true,
+        "multipole_order": 3,
+        "multipoles": [-0.7423294438, 0.0303539300, 0.3280749969, 0.0000894127, -3.9516312016, -0.0561791973,  0.0008348984, -4.5778807726,  0.0000430036, -5.0206878337, -0.0150265431, -0.0987395310, -0.0000662324,  0.0267925411, -0.0002404801,  0.0219905017,  0.0316173819, -0.0000537894,  0.2063402594,  0.0001754735],
+        "has_polarizabilities": false
+    }]
+}]
+}

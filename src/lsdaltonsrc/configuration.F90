@@ -82,6 +82,7 @@ use wannier_settings, only: wanniertypes_set_default, wannier_read_dalton_input
 use basis_typetype
 use Densitypurificationmod
 use purificationtype
+use ls_frame_input_module
 private
 public :: config_set_default_config, config_read_input, config_shutdown,&
      & config_free, set_final_config_and_print
@@ -157,6 +158,8 @@ implicit none
   ! Polarizable Continuum Model
   call pcm_configure(config%pcm)
 #endif
+  ! Embedding through FraME
+  call ls_frame_configure(config%integral%frame_input)
   !Only for testing new sparse matrix library, should be removed afterwards!
   config%sparsetest = .false.
   config%mpi_mem_monitor = .false.
@@ -190,6 +193,7 @@ implicit none
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
   config%GIMIC = .FALSE.
+  config%doFraME = .false.
   call set_default_purificationinfo(config%purifyItem)
 end subroutine config_set_default_config
 
@@ -260,6 +264,10 @@ SUBROUTINE read_dalton_input(LUPRI,config)
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: ls_openrsp_init, &
                               ls_openrsp_read
+#endif
+#ifdef ENABLE_FRAME
+use ls_frame, only: use_frame
+use ls_frame_input_module, only: ls_frame_read
 #endif
 use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
 
@@ -896,6 +904,18 @@ DO
                             WORD)
    end if
 #endif
+
+   ! FraME: Fragment-based Multiscale Embedding
+   if (word == '**FraME') then
+#ifdef ENABLE_FRAME
+      config%doFraME = .true.
+      use_frame = .true.
+      call ls_frame_read(config%integral%frame_input,LUCMD,LUPRI,WORD)
+      READWORD = .false.
+#else
+      call lsquit('Error: **FraME input section, but code built without FraME enabled',lupri)
+#endif
+   end if
 
    IF (WORD == '*END OF INPUT') THEN
       DONE=.TRUE.

@@ -228,7 +228,7 @@ contains
 !> \date 2012-27-02
   Subroutine Get_Gradient(E,Eerr,lupri,NAtoms,S,F,D,ls,config,C,Gradient)
     !
-    ! Calls II_get_molecular_gradient  
+    ! Calls II_get_molecular_gradient
     !
     Implicit none
     Integer :: lupri,NAtoms,i,j,nbast
@@ -258,7 +258,7 @@ contains
          call GET_EXCITED_STATE_GRADIENT(ls,config,F,D,S,Gradient,Natoms)
       else
          ! HF or DFT gradient
-         Call II_get_molecular_gradient(Gradient,lupri,F,D,ls%setting,ls%input%do_dft,.TRUE.)
+         Call II_get_molecular_gradient(Gradient,lupri,F,D,ls%setting,ls%input%do_dft,config%doFraME,.TRUE.)
       Endif
     ELSE !Numerical gradient
       step = 1E-5_realk

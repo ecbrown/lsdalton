@@ -1088,6 +1088,8 @@ integer(kind=INTK) :: max_mat = 0
                               mol_info,         &
                               ls_setting,       &
                               ls_openrsp_input, &
+! TODO add logical to frame wrapper that can be used here instead of passing logical
+                              doFraME,          &
                               F,                &
                               D,                &
                               S)
@@ -1135,12 +1137,20 @@ integer(kind=INTK) :: max_mat = 0
                                        ls_openrsp_xc_mat,            &
                                        ls_openrsp_xc_exp,            &
                                        ls_openrsp_linear_rsp_solver
+        ! Karen
+        use ls_openrsp_frame_callback, only: ls_openrsp_frame_zero_exp, &
+                                             ls_openrsp_frame_one_mat,  &
+                                             ls_openrsp_frame_one_exp,  &
+                                             ls_openrsp_frame_two_mat,  &
+                                             ls_openrsp_frame_two_exp
+
         integer, intent(in) :: nbast
         integer, intent(in) :: lupri
         integer, intent(in) :: luerr
         type(MOLECULEINFO), intent(in) :: mol_info
         type(LSSETTING), target, intent(in) :: ls_setting
         type(openrsp_input_t), intent(in) :: ls_openrsp_input
+        logical, intent(in) :: doFraME
         type(Matrix), target, intent(in) :: F
         type(Matrix), target, intent(in) :: D
         type(Matrix), target, intent(in) :: S
@@ -1259,6 +1269,21 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> call OpenRSPAddZeroOper_f()', &
                             lupri)
             end if
+            !Karen: insert call to ls_openrsp_frame_zero_exp
+            if (doFraME) then
+                !Karen: adds the density independent parts of the embedding contribution to the expectation value
+                ierr = OpenRSPAddZeroOper_f(open_rsp,                   &
+                                            OPENRSP_NUCHAM_NUM_PERT,    &
+                                            OPENRSP_NUCHAM_PERT_LABELS, &
+                                            OPENRSP_NUCHAM_PERT_ORDERS, &
+                                            c_loc(ls_nucham_cfg),       &
+                                            ls_openrsp_frame_zero_exp)
+                if (ierr/=QSUCCESS) then
+                    write(lupri,100) ierr
+                    call lsquit('ls_openrsp_run>> call OpenRSPAddZeroOper_f()', &
+                                lupri)
+                end if
+            end if
             ! sets the context of overlap operator
             ierr = OpenRSPSetOverlap_f(open_rsp,                    &
                                        OPENRSP_OVERLAP_NUM_PERT,    &
@@ -1285,6 +1310,21 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> call OpenRSPAddOneOper_f()', &
                             lupri)
             end if
+            !Karen: adds embedding contribs with single density dependence
+            if (doFraME) then
+                ierr = OpenRSPAddOneOper_f(open_rsp,                    &
+                                           OPENRSP_ONEOPER_NUM_PERT,    &
+                                           OPENRSP_ONEOPER_PERT_LABELS, &
+                                           OPENRSP_ONEOPER_PERT_ORDERS, &
+                                           c_loc(ls_integral_cfg),      &
+                                           ls_openrsp_frame_one_mat,    &
+                                           ls_openrsp_frame_one_exp)
+                if (ierr/=QSUCCESS) then
+                    write(lupri,100) ierr
+                    call lsquit('ls_openrsp_run>> call OpenRSPAddOneOper_f()', &
+                                lupri)
+                end if
+            end if
             ! adds two-electron integrals
             ierr = OpenRSPAddTwoOper_f(open_rsp,                    &
                                        OPENRSP_TWOOPER_NUM_PERT,    &
@@ -1297,6 +1337,21 @@ integer(kind=INTK) :: max_mat = 0
                 write(lupri,100) ierr
                 call lsquit('ls_openrsp_run>> call OpenRSPAddTwoOper_f()', &
                             lupri)
+            end if
+            !Karen: adds embedding contribs with double density dependence
+            if (doFraME) then
+                ierr = OpenRSPAddTwoOper_f(open_rsp,                    &
+                                           OPENRSP_TWOOPER_NUM_PERT,    &
+                                           OPENRSP_TWOOPER_PERT_LABELS, &
+                                           OPENRSP_TWOOPER_PERT_ORDERS, &
+                                           c_loc(ls_integral_cfg),    &
+                                           ls_openrsp_frame_two_mat,    &
+                                           ls_openrsp_frame_two_exp)
+                if (ierr/=QSUCCESS) then
+                    write(lupri,100) ierr
+                    call lsquit('ls_openrsp_run>> call OpenRSPAddTwoOper_f()', &
+                                lupri)
+               end if
             end if
             ! adds XC functionals
             ierr = OpenRSPAddXCFun_f(open_rsp,                  &

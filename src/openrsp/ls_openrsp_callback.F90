@@ -55,7 +55,6 @@ module ls_openrsp_callback
     end type openrsp_solver_cfg_t
 
     type, public :: openrsp_nucham_cfg_t
-        private
         integer lupri
         integer luerr
         integer(kind=INTK) num_atoms
@@ -64,7 +63,6 @@ module ls_openrsp_callback
 
     ! configurations for integral evaluation
     type, public :: openrsp_integral_cfg_t
-        private
         integer nbast
         integer lupri
         integer luerr

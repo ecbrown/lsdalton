@@ -18,6 +18,7 @@ MODULE TYPEDEFTYPE
 #ifdef VAR_MPI
  use infpar_module
 #endif
+ use ls_frame_input_module, only: ls_frame_input
 TYPE INTEGERP
 INTEGER,pointer :: p
 END TYPE INTEGERP
@@ -217,6 +218,8 @@ REAL(REALK) :: CAMbeta
 REAL(REALK) :: CAMmu
 !DFT PARAMETERS
 TYPE(DFTparam) :: DFT
+!> Input options for the FraME interface 
+type(ls_frame_input) :: frame_input
 !EXCHANGE FACTOR
 REAL(REALK) :: exchangeFactor
 !MOLECULE INFO
@@ -395,6 +398,7 @@ REAL(REALK) :: CAMmu
 REAL(REALK) :: exchangeFactor !EXCHANGE FACTOR
 !DFT PARAMETERS
 TYPE(DFTparam) :: DFT
+TYPE(ls_frame_input) :: frame !Electrostatic potential through FraME
 
 LOGICAL :: INCREMENTAL !Use incremental scheme (density-difference KS-matrix build)
   

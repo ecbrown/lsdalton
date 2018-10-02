@@ -27,6 +27,7 @@ MODULE TYPEDEF
  use memory_handling
  use GCtransMod
  use f12_module
+ use ls_frame_input_module, only : ls_frame_copy_input, ls_frame_print_input
 #ifdef VAR_MPI
  use infpar_module
  use lsmpi_param
@@ -1138,6 +1139,8 @@ WRITE(LUPRI,'(2X,A35,F16.8)') 'CAMmu',DALTON%CAMmu
 
 !DFT PARAMETERS
 call WRITE_FORMATTET_DFT_param(LUPRI,DALTON%DFT)
+!FraME PARAMETERS
+call ls_frame_print_input(dalton%frame_input,LUPRI)
 !EXCHANGE FACTOR
 WRITE(LUPRI,'(2X,A35,F16.8)') 'exchangeFactor',DALTON%exchangeFactor
 WRITE(LUPRI,'(2X,A35,7X,L1)')'ForceRIMP2memReduced ',DALTON%ForceRIMP2memReduced
@@ -3048,6 +3051,9 @@ scheme%PreCalcF12screening    = dalton_inp%PreCalcF12screening
 !DFT parameters 
 call dft_setIntegralSchemeFromInput(scheme%DFT,dalton_inp%DFT)
 
+!FraME parameters
+call ls_frame_copy_input(scheme%frame,dalton_inp%frame_input)
+
 scheme%INCREMENTAL  = .FALSE.
 scheme%DO_PROP      = .FALSE.
 scheme%PropOper     = -1
@@ -3185,6 +3191,7 @@ WRITE(IUNIT,'(3X,A22,G14.2)') 'CAMbeta               ', scheme%CAMbeta
 WRITE(IUNIT,'(3X,A22,G14.2)') 'CAMmu                 ', scheme%CAMmu
 WRITE(IUNIT,'(3X,A22,G14.2)') 'exchangeFactor        ', scheme%exchangeFactor
 call WRITE_FORMATTET_DFT_PARAM(IUNIT,scheme%DFT)
+call ls_frame_print_input(scheme%frame,IUNIT)
 WRITE(IUNIT,'(3X,A22,L7)')'INCREMENTAL           ', scheme%INCREMENTAL
 WRITE(IUNIT,'(3X,A22,L7)')'DO_PROP               ', scheme%DO_PROP
 WRITE(IUNIT,'(3X,A22,I7)')'PropOper              ', scheme%PropOper
