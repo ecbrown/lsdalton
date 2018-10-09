@@ -4583,9 +4583,6 @@ ENDIF
 #ifdef ENABLE_LS_OPENRSP
    IF (config%do_openrsp) THEN
      write(config%lupri,'(4X,A)') 'Response properties will be calcuated using OpenRSP'
-     IF (config%solver%do_dft) THEN
-       call lsquit('Input error - OpenRSP cannot run with DFT type calculations yet, only HF.',config%lupri)
-     ENDIF
      IF (config%decomp%cfg_unres) THEN
        call lsquit('Input error - OpenRSP cannot run unrestriced type calculations yet.',config%lupri)
      ENDIF
