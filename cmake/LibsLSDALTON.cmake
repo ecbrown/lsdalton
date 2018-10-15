@@ -378,6 +378,7 @@ if(ENABLE_OPENRSP)
     add_subdirectory(src/openrsp ${CMAKE_BINARY_DIR}/openrsp)
     add_definitions(-DENABLE_LS_OPENRSP)
     add_dependencies(linearslib ls_openrsp_wrapper)
+    include_directories(${OPENRSP_HEADER_DIR})
     set(LSDALTON_EXTERNAL_LIBS
         ${OPENRSP_LIBS}
         ${LSDALTON_EXTERNAL_LIBS})
