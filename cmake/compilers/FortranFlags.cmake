@@ -59,9 +59,11 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES Intel)
             )
     endif()
     if(ENABLE_OMP)
-        set(CMAKE_Fortran_FLAGS
-            "${CMAKE_Fortran_FLAGS} -openmp"
-            )
+        if("${CMAKE_Fortran_COMPILER_VERSION}" VERSION_LESS "15.0.0.20140528")
+          set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -openmp")
+        else()
+          set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -qopenmp")
+        endif()
     endif()
     if(ENABLE_64BIT_INTEGERS)
         set(CMAKE_Fortran_FLAGS

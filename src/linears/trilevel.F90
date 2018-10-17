@@ -1302,7 +1302,7 @@ type(matrix) :: DtmpS,StmpS
     ENDIF    
  enddo
 
- call mat_plugin_diagonal(occ,D)
+ call mat_diagonal(occ,D)
  call mem_dealloc(occ)
 end subroutine trilevel_ATOMS_density
 

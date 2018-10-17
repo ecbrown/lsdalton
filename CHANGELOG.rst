@@ -17,6 +17,7 @@ Added
 - Tests on PCM Two Photon Absorption
 - Tests on PCM static and dynamic second hyperpolarizability (only HF)
 - Polarizable embedding through FraME library
+- SVD solver option for df-J
 
 Changed
 +++++++
@@ -29,6 +30,7 @@ Fixed
 +++++
 
 - ``setup`` script, test script, compilations framework, and more, compatible with Python 3.
+- fix for ADMM in combination with ScaLapack
 
 1.2 (2016-02-08)
 ----------------

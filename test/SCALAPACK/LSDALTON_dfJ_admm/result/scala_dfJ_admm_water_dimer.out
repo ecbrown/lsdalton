@@ -1,0 +1,792 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton 1.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
+    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
+    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
+    Sonia Coriani,          University of Trieste,     Italy    (Response)
+    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
+    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,        Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
+    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
+    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
+    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
+    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
+    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
+    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,        Norway   (FMM)
+    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+   This is an MPI run using       4 processes.
+ 
+     Who compiled             | simensr
+     Host                     | login-1-2.fram.sigma2.no
+     System                   | Linux-3.10.0-862.3.2.el7.x86_64
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | ON
+     Fortran compiler         | /cluster/software/impi/2018.1.163-iccifort-2018.1.
+                              | 163-GCC-6.4.0-2.28/bin64/mpiifort
+     Fortran compiler version | unknown
+     C compiler               | /cluster/software/impi/2018.1.163-iccifort-2018.1.
+                              | 163-GCC-6.4.0-2.28/bin64/mpiicc
+     C compiler version       | unknown
+     C++ compiler             | /cluster/software/impi/2018.1.163-iccifort-2018.1.
+                              | 163-GCC-6.4.0-2.28/bin64/mpiicpc
+     C++ compiler version     | unknown
+     BLAS                     | -Wl,--start-group;/cluster/software/imkl/2018.1.16
+                              | 3-iimpi-2018a/mkl/lib/intel64/libmkl_scalapack_lp6
+                              | 4.so;/cluster/software/imkl/2018.1.163-iimpi-2018a
+                              | /mkl/lib/intel64/libmkl_intel_lp64.so;/cluster/sof
+                              | tware/imkl/2018.1.163-iimpi-2018a/mkl/lib/intel64/
+                              | libmkl_intel_thread.so;/cluster/software/imkl/2018
+                              | .1.163-iimpi-2018a/mkl/lib/intel64/libmkl_core.so;
+                              | /cluster/software/imkl/2018.1.163-iimpi-2018a/mkl/
+                              | lib/intel64/libmkl_blacs_intelmpi_lp64.so;/usr/lib
+                              | 64/libpthread.so;/usr/lib64/libm.so;-qopenmp;-Wl,-
+                              | -end-group
+     LAPACK                   | -Wl,--start-group;/cluster/software/imkl/2018.1.16
+                              | 3-iimpi-2018a/mkl/lib/intel64/libmkl_lapack95_lp64
+                              | .a;/cluster/software/imkl/2018.1.163-iimpi-2018a/m
+                              | kl/lib/intel64/libmkl_intel_lp64.so;-qopenmp;-Wl,-
+                              | -end-group
+     Static linking           | OFF
+     Last Git revision        | 2ffe9b1a3bdac911e41234810d7fa65a881a204b
+     Git branch               | Simen/robustLineqSolver
+     Configuration time       | 2018-09-11 16:58:36.169719
+  
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains an exact exchange contribution
+    with the weight:  2.00000000E-01
+
+         Start simulation
+     Date and time (Linux)  : Thu Sep 13 11:08:17 2018
+     Host name              : login-1-2.fram.sigma2.no                
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    3-21G Aux=df-def2 ADMM=admm-1           
+    Two nearby H2O                          
+                                            
+    Atomtypes=2 Angstrom Nosymmetry                                                                                         
+    Charge=1. Atoms=4                                                                                                       
+    H                  9.241330    0.571501   -2.493601                                                                     
+    H                 10.146266    0.571501   -3.774055                                                                     
+    H                  7.134485    0.659897   -2.982496                                                                     
+    H                  8.039421    0.659897   -4.262951                                                                     
+    Charge=8. Atoms=2                                                                                                       
+    O                  9.241330    0.571501   -3.453601                                                                     
+    O                  7.134485    0.659897   -3.942496                                                                     
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **GENERAL
+    .SCALAPACK
+    .SCALAPACKBLOCKSIZE
+    9
+    **INTEGRALS
+    .ADMM2
+    .DENSFIT
+    **WAVE FUNCTION
+    .DFT
+     B3LYP
+    *DENSOPT
+    .VanLenthe
+    .START
+    H1DIAG
+    **INFO
+    .DEBUG_MPI_MEM
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          2 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          3 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          4 H      1.000 3-21G                      3        2 [3s|2s]                                      
+          5 O      8.000 3-21G                     15        9 [6s3p|3s2p]                                  
+          6 O      8.000 3-21G                     15        9 [6s3p|3s2p]                                  
+    ---------------------------------------------------------------------
+    total         20                               42       26
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  AUXILIARY is on R =   2
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 H      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          2 H      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          3 H      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          4 H      1.000 df-def2                   20       18 [4s2p2d|2s2p2d]                              
+          5 O      8.000 df-def2                   97       77 [14s10p6d2f1g|10s8p4d2f1g]                   
+          6 O      8.000 df-def2                   97       77 [14s10p6d2f1g|10s8p4d2f1g]                   
+    ---------------------------------------------------------------------
+    total         20                              274      226
+    ---------------------------------------------------------------------
+                      
+                      
+    Atoms and basis sets
+      Total number of atoms        :      6
+      THE  ADMM      is on R =   7
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 H      1.000 admm-1                     2        2 [2s|2s]                                      
+          2 H      1.000 admm-1                     2        2 [2s|2s]                                      
+          3 H      1.000 admm-1                     2        2 [2s|2s]                                      
+          4 H      1.000 admm-1                     2        2 [2s|2s]                                      
+          5 O      8.000 admm-1                     9        8 [3s2p|2s2p]                                  
+          6 O      8.000 admm-1                     9        8 [3s2p|2s2p]                                  
+    ---------------------------------------------------------------------
+    total         20                               26       24
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       26
+      Auxiliary basisfunctions           :      226
+      ADMM basisfunctions                :       24
+      Primitive Regular basisfunctions   :       42
+      Primitive Auxiliary basisfunctions :      274
+      Primitive ADMM basisfunctions      :       26
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is an OpenMP calculation using   2 threads.
+    This is an MPI calculation using   4 processes
+    The Functional chosen is a GGA type functional
+    The Functional chosen contains a exact exchange contribution
+    with the weight:  2.00000000E-01
+     
+    The Exchange-Correlation Grid specifications:
+    Radial Quadrature : Treutler-Ahlrichs M4-T2 scheme
+                        (J. Chem. Phys. (1995) 102, 346).
+                        Implies also that the angular integration quality becomes Z-dependant
+    Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme
+                        Chem. Phys. Lett. (1996) vol. 213 page 257,
+                        Combined with a blockwise handling of grid points
+                        J. Chem. Phys. (2004) vol 121, page 2915.
+                        Useful for large molecules.
+ 
+    We use grid pruning according to Mol. Phys. (1993) vol 78 page 997
+ 
+     DFT LSint Radial integration threshold:   0.5012D-13
+     DFT LSint integration order range     :   [  5:  35]
+     Hardness of the partioning function   :   3
+     DFT LSint screening thresholds        :   0.10D-08   0.20D-09   0.20D-11
+     Threshold for number of electrons     :   0.10D-02
+     The Exact Exchange Factor             : 0.2000D+00
+ 
+    Density subspace min. method    : Van Lenthe modified DIIS
+    Density optimization            : Diagonalization                    
+     with Van Lenthe fixed level shifts      
+ 
+    Maximum size of Fock/density queue in averaging:    7
+ 
+    Convergence threshold for gradient        :   0.10E-03
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    This is an MPI calculation using   4 processes combined
+    with SCALAPACK for memory distribution and parallelization.
+ 
+    Matrix type: mtype_scalapack
+    Scalapack GroupSize From Input =     4
+    Scalapack Grid initiation Block Size =     9
+    Scalapack Grid initiation nprow      =     2
+    Scalapack Grid initiation npcol      =     2
+    The SCF Convergence Criteria is applied to the gradnorm in AO basis
+ 
+    End of configuration!
+ 
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+ 
+    Level 1 atomic calculation on 3-21G Charge   1
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using  2 threads.
+    Total Number of grid points:       10026
+ 
+    Max allocated memory, Grid                  785.488 kB
+ 
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1     -0.4346854736    0.00000000000    0.00      0.00000    0.00    0.0000000    8.296E-02 ###
+      2     -0.4359224029   -0.00123692931    0.00      0.00000    0.00    0.0000000    5.520E-03 ###
+      3     -0.4359279332   -0.00000553036   -1.00      0.00000    0.00    0.0000000    2.332E-05 ###
+ 
+    Level 1 atomic calculation on 3-21G Charge   8
+    ================================================
+  
+    This is an OpenMP Gridgeneration calculation using  2 threads.
+    Total Number of grid points:       14368
+ 
+    Max allocated memory, Grid                    1.069 MB
+ 
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1    -70.0119502629    0.00000000000    0.00      0.00000    0.00    0.0000000    7.590E+00 ###
+      2    -73.1931430793   -3.18119281635    0.00      0.00000    0.00    0.0000000    5.067E+00 ###
+      3    -74.4673129882   -1.27416990890   -1.00      0.00000    0.00    0.0000000    4.111E-01 ###
+      4    -74.4744784151   -0.00716542696   -1.00      0.00000    0.00    0.0000000    9.722E-03 ###
+      5    -74.4744826311   -0.00000421596   -1.00      0.00000    0.00    0.0000000    1.090E-03 ###
+      6    -74.4744826806   -0.00000004955   -1.00      0.00000    0.00    0.0000000    9.145E-05 ###
+ 
+    Matrix type: mtype_scalapack
+    Scalapack GroupSize From Input =     4
+    Scalapack Grid initiation Block Size =     9
+    Scalapack Grid initiation nprow      =     2
+    Scalapack Grid initiation npcol      =     2
+ ndim =          26
+ 
+    Optimize first density for H1 operator
+ 
+    Preparing to do S^1/2 decomposition...
+  
+ smallest accepted overlap:  0.975000000000000     
+ maximum accepted ratio in dorth:  3.000000000000000E-002
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+ The Coulomb energy contribution    170.629752612674     
+    The Functional chosen is a GGA type functional
+    This is an OpenMP Gridgeneration calculation using  2 threads.
+    Total Number of grid points:       68840
+ 
+    Max allocated memory, Grid                    3.868 MB
+ 
+    The Functional chosen is a GGA type functional
+ ADMM exchange energy contribution:    38.3788030827196     
+ ADMM EdXC:    4.54863800665650     
+ ADMM exchange energy contribution:   -4.42012856393841     
+    This is an OpenMP Gridgeneration calculation using  2 threads.
+    Total Number of grid points:       68840
+ 
+    Max allocated memory, Grid                    3.868 MB
+ 
+    *********************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift       RHinfo  AO gradient ###
+    *********************************************************************************** ###
+      1   -132.7935879492    0.00000000000    0.00      0.00000    0.00    0.0000000    2.634E+01 ###
+ Used simple averaging
+ diag%cfg_lshift:           5
+ The Coulomb energy contribution    95.6455295147125     
+ ADMM exchange energy contribution:    39.7190065382518     
+ ADMM EdXC:    3.10798694941868     
+ ADMM exchange energy contribution:   -3.07992510840619     
+      2   -143.5701496123  -10.77656166308    0.00      0.00000    1.00    0.0000000    1.410E+01 ###
+ config%decomp%nocc, nbast:          10          26
+ Fov maxelm  0.840499322120959     
+ Used simple averaging
+ diag%cfg_lshift:           5
+ The Coulomb energy contribution    116.110126840985     
+ ADMM exchange energy contribution:    39.3356844272679     
+ ADMM EdXC:    3.49241566057264     
+ ADMM exchange energy contribution:   -3.46324721939015     
+      3   -151.3030586426   -7.73290903024    0.00      0.00000    1.00    0.0000000    5.562E+00 ###
+ config%decomp%nocc, nbast:          10          26
+ Fov maxelm  0.659640240147489     
+ Used simple averaging
+ diag%cfg_lshift:           5
+ The Coulomb energy contribution    117.532160412001     
+ ADMM exchange energy contribution:    39.3073874743158     
+ ADMM EdXC:    3.51862507993196     
+ ADMM exchange energy contribution:   -3.49154417234217     
+      4   -151.7611385942   -0.45807995166    0.00      0.00000    1.00    0.0000000    1.544E+00 ###
+ config%decomp%nocc, nbast:          10          26
+ Fov maxelm  0.144902578779445     
+ Used simple averaging
+ diag%cfg_lshift:           5
+ The Coulomb energy contribution    118.041698471297     
+ ADMM exchange energy contribution:    39.2966943283741     
+ ADMM EdXC:    3.52828460805330     
+ ADMM exchange energy contribution:   -3.50223731828393     
+      5   -151.8084011260   -0.04726253178    0.00      0.00000    1.00    0.0000000    7.111E-01 ###
+ config%decomp%nocc, nbast:          10          26
+ Fov maxelm  3.572682851006403E-002
+ Queue flushed!
+ Used simple averaging
+ diag%cfg_lshift:           5
+ The Coulomb energy contribution    118.210034076886     
+ ADMM exchange energy contribution:    39.2924143020677     
+ ADMM EdXC:    3.53167559523152     
+ ADMM exchange energy contribution:   -3.50651734459032     
+      6   -151.8233871272   -0.01498600123    0.00      0.00000    1.00    0.0000000    4.821E-01 ###
+ Used simple averaging
+ diag%cfg_lshift:           5
+ The Coulomb energy contribution    118.271588384497     
+ ADMM exchange energy contribution:    39.2902932282241     
+ ADMM EdXC:    3.53307487459314     
+ ADMM exchange energy contribution:   -3.50863841843389     
+      7   -151.8313542422   -0.00796711492    0.00      0.00000    1.00    0.0000000    3.679E-01 ###
+ Used DIIS averaging
+ The Coulomb energy contribution    118.371209178344     
+ ADMM exchange energy contribution:    39.2842577736754     
+ ADMM EdXC:    3.53616629721698     
+ ADMM exchange energy contribution:   -3.51467387298266     
+      8   -151.8464923022   -0.01513806006   -1.00      0.00000    0.00    0.0000000    2.033E-02 ###
+ Used DIIS averaging
+ The Coulomb energy contribution    118.341908742754     
+ ADMM exchange energy contribution:    39.2846172017207     
+ ADMM EdXC:    3.53575510670107     
+ ADMM exchange energy contribution:   -3.51431444493730     
+      9   -151.8465161071   -0.00002380487   -1.00      0.00000    0.00    0.0000000    1.544E-02 ###
+ Used DIIS averaging
+ The Coulomb energy contribution    118.363163264938     
+ ADMM exchange energy contribution:    39.2842270672280     
+ ADMM EdXC:    3.53615878810678     
+ ADMM exchange energy contribution:   -3.51470457943000     
+     10   -151.8465195573   -0.00000345017   -1.00      0.00000    0.00    0.0000000    3.576E-03 ###
+ Used DIIS averaging
+ The Coulomb energy contribution    118.359821123056     
+ ADMM exchange energy contribution:    39.2842888308003     
+ ADMM EdXC:    3.53609335592498     
+ ADMM exchange energy contribution:   -3.51464281585771     
+     11   -151.8465197599   -0.00000020266   -1.00      0.00000    0.00    0.0000000    3.864E-04 ###
+ Used DIIS averaging
+ The Coulomb energy contribution    118.359965649670     
+ ADMM exchange energy contribution:    39.2842853967716     
+ ADMM EdXC:    3.53609691074559     
+ ADMM exchange energy contribution:   -3.51464624988640     
+     12   -151.8465197635   -0.00000000357   -1.00      0.00000    0.00    0.0000000    2.158E-05 ###
+    SCF converged in     12 iterations
+    >>>  CPU Time used in SCF iterations is   2.43 seconds
+    >>> wall Time used in SCF iterations is   1.22 seconds
+ 
+    Total no. of matmuls in SCF optimization:        275
+ 
+    Number of occupied orbitals:      10
+    Number of virtual orbitals:       16
+ 
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+ 
+ 
+    Calculation of HOMO-LUMO gap
+    ============================
+ 
+    Calculation of occupied orbital energies converged in    10 iterations!
+ 
+    Calculation of virtual orbital energies converged in     7 iterations!
+ 
+     E(LUMO):                         0.065286 au
+    -E(HOMO):                        -0.184493 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.249778 au
+ 
+ 
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2  -10.77656166308    0.0000    1.0000    0.0000000
+      3   -7.73290903024    0.0000    1.0000    0.0000000
+      4   -0.45807995166    0.0000    1.0000    0.0000000
+      5   -0.04726253178    0.0000    1.0000    0.0000000
+      6   -0.01498600123    0.0000    1.0000    0.0000000
+      7   -0.00796711492    0.0000    1.0000    0.0000000
+      8   -0.01513806006   -1.0000    0.0000    0.0000000
+      9   -0.00002380487   -1.0000    0.0000    0.0000000
+     10   -0.00000345017   -1.0000    0.0000    0.0000000
+     11   -0.00000020266   -1.0000    0.0000    0.0000000
+     12   -0.00000000357   -1.0000    0.0000    0.0000000
+ 
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 AO Gradient norm
+    ======================================================================
+        1          -132.79358794924721109965      0.263437627778262D+02
+        2          -143.57014961232940208902      0.140983330224908D+02
+        3          -151.30305864257047687715      0.556205189931180D+01
+        4          -151.76113859423128360504      0.154396293296272D+01
+        5          -151.80840112601106284274      0.711088407483611D+00
+        6          -151.82338712724396145859      0.482055488519426D+00
+        7          -151.83135424216203546166      0.367850020744742D+00
+        8          -151.84649230222424876047      0.203336807509771D-01
+        9          -151.84651610709457258963      0.154403224552653D-01
+       10          -151.84651955726468486318      0.357550933225736D-02
+       11          -151.84651975992812822369      0.386396258982162D-03
+       12          -151.84651976350011182149      0.215843980235967D-04
+ 
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+ 
+ 
+          Final DFT energy:                     -151.846519763500
+          Nuclear repulsion:                      42.798931646658
+          Electronic energy:                    -194.645451410158
+ 
+    Total no. of matmuls used:                       283
+    Total no. of Fock/KS matrix evaluations:          12
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                          3.651 MB
+      Max allocated memory, Type(matrix) on Master node  366.464 kB
+      Max allocated memory, Type(matrix) on all nodes      1.314 MB
+      Max allocated memory, real(realk)                    2.409 MB
+      Max allocated memory, integer                      505.732 kB
+      Max allocated memory, logical                      276.000 kB
+      Max allocated memory, character                    147.360 kB
+      Max allocated memory, AOBATCH                      177.664 kB
+      Max allocated memory, ODBATCH                       14.256 kB
+      Max allocated memory, LSAOTENSOR                    31.104 kB
+      Max allocated memory, SLSAOTENSOR                   39.936 kB
+      Max allocated memory, ATOMTYPEITEM                 450.112 kB
+      Max allocated memory, ATOMITEM                       5.920 kB
+      Max allocated memory, LSMATRIX                      22.240 kB
+      Max allocated memory, OverlapT                     423.360 kB
+      Max allocated memory, linkshell                      6.144 kB
+      Max allocated memory, integrand                    129.024 kB
+      Max allocated memory, integralitem                 409.600 kB
+      Max allocated memory, IntWork                       40.880 kB
+      Max allocated memory, Overlap                        1.680 MB
+      Max allocated memory, ODitem                        10.368 kB
+      Max allocated memory, LStensor                     454.309 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+    The total memory used across all MPI nodes
+      Max allocated memory, TOTAL                         18.568 MB
+    time spent in unlock:        0.0000000000
+    Largest memory allocated on a single MPI slave node (including Master)
+      Max allocated memory, TOTAL                          4.979 MB
+    Largest memory allocated on a single MPI slave node (exclusing Master)
+      Max allocated memory, TOTAL                          4.979 MB
+      Memory statistics for MPI node number         1 
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (type(matrix)):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MPI):                     0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (complex):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (character):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (AOBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSAOTENSOR):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (SLSAOTENSOR):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (GLOBALLSAOTENSOR):        0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMTYPEITEM):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMITEM):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSMATRIX):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECORBITAL):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECFRAG):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlapType):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (BATCHTOORB):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECAOBATCHINFO):          0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MYPOINTER):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (fragmentAOS):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY2):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY4):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (PNOSpaceInfo):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2DENS):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (TRACEBACK):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2GRAD):                 0 byte  - Should be zero - otherwise a leakage is present
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Additional Memory information          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (IntWork):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lvec_data):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lattice_cell):            0 byte  - Should be zero - otherwise a leakage is present
+      Max allocated memory, TOTAL                          4.978 MB
+      Max allocated memory, Type(matrix) on Master node  325.656 kB
+      Max allocated memory, Type(matrix) on all nodes      1.314 MB
+      Max allocated memory, real(realk)                    2.414 MB
+      Max allocated memory, integer                      505.732 kB
+      Max allocated memory, logical                      275.800 kB
+      Max allocated memory, character                     75.088 kB
+      Max allocated memory, AOBATCH                      256.512 kB
+      Max allocated memory, ODBATCH                       22.440 kB
+      Max allocated memory, LSAOTENSOR                    31.104 kB
+      Max allocated memory, SLSAOTENSOR                   39.936 kB
+      Max allocated memory, ATOMTYPEITEM                   1.800 MB
+      Max allocated memory, ATOMITEM                       8.880 kB
+      Max allocated memory, LSMATRIX                      30.240 kB
+      Max allocated memory, OverlapType                  608.384 kB
+      Max allocated memory, linkshell                      6.144 kB
+      Max allocated memory, integrand                    129.024 kB
+      Max allocated memory, integralitem                   1.311 MB
+      Max allocated memory, Overlap                        1.120 MB
+      Max allocated memory, ODitem                        16.320 kB
+      Max allocated memory, LStensor                     904.418 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+      Memory statistics for MPI node number         2 
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (type(matrix)):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MPI):                     0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (complex):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (character):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (AOBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSAOTENSOR):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (SLSAOTENSOR):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (GLOBALLSAOTENSOR):        0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMTYPEITEM):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMITEM):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSMATRIX):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECORBITAL):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECFRAG):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlapType):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (BATCHTOORB):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECAOBATCHINFO):          0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MYPOINTER):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (fragmentAOS):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY2):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY4):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (PNOSpaceInfo):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2DENS):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (TRACEBACK):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2GRAD):                 0 byte  - Should be zero - otherwise a leakage is present
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Additional Memory information          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (IntWork):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lvec_data):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lattice_cell):            0 byte  - Should be zero - otherwise a leakage is present
+      Max allocated memory, TOTAL                          4.979 MB
+      Max allocated memory, Type(matrix) on Master node  326.528 kB
+      Max allocated memory, Type(matrix) on all nodes      1.314 MB
+      Max allocated memory, real(realk)                    2.414 MB
+      Max allocated memory, integer                      505.732 kB
+      Max allocated memory, logical                      275.800 kB
+      Max allocated memory, character                     75.088 kB
+      Max allocated memory, AOBATCH                      169.984 kB
+      Max allocated memory, ODBATCH                       11.880 kB
+      Max allocated memory, LSAOTENSOR                    31.104 kB
+      Max allocated memory, SLSAOTENSOR                   39.936 kB
+      Max allocated memory, ATOMTYPEITEM                   1.800 MB
+      Max allocated memory, ATOMITEM                       8.880 kB
+      Max allocated memory, LSMATRIX                      22.240 kB
+      Max allocated memory, OverlapType                  423.360 kB
+      Max allocated memory, linkshell                      6.144 kB
+      Max allocated memory, integrand                    129.024 kB
+      Max allocated memory, integralitem                 409.600 kB
+      Max allocated memory, Overlap                        1.680 MB
+      Max allocated memory, ODitem                         8.640 kB
+      Max allocated memory, LStensor                     454.309 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+      Memory statistics for MPI node number         3 
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (TOTAL):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (type(matrix)):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (real):                    0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MPI):                     0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (complex):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integer):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (logical):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (character):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (AOBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODBATCH):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSAOTENSOR):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (SLSAOTENSOR):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (GLOBALLSAOTENSOR):        0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMTYPEITEM):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ATOMITEM):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (LSMATRIX):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECORBITAL):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECFRAG):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlapType):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (BATCHTOORB):              0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (DECAOBATCHINFO):          0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MYPOINTER):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (fragmentAOS):             0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY2):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY4):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ARRAY):                   0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (PNOSpaceInfo):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2DENS):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (TRACEBACK):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (MP2GRAD):                 0 byte  - Should be zero - otherwise a leakage is present
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Additional Memory information          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated MPI memory (linkshell):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integrand):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (integralitem):            0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (IntWork):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (overlap):                 0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (ODitem):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lstensor):                0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (FMM   ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (XC    ):                  0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lvec_data):               0 byte  - Should be zero - otherwise a leakage is present
+      Allocated MPI memory (lattice_cell):            0 byte  - Should be zero - otherwise a leakage is present
+      Max allocated memory, TOTAL                          4.959 MB
+      Max allocated memory, Type(matrix) on Master node  295.512 kB
+      Max allocated memory, Type(matrix) on all nodes      1.314 MB
+      Max allocated memory, real(realk)                    2.414 MB
+      Max allocated memory, integer                      505.732 kB
+      Max allocated memory, logical                      275.800 kB
+      Max allocated memory, character                     75.088 kB
+      Max allocated memory, AOBATCH                      172.544 kB
+      Max allocated memory, ODBATCH                       11.880 kB
+      Max allocated memory, LSAOTENSOR                    31.104 kB
+      Max allocated memory, SLSAOTENSOR                   39.936 kB
+      Max allocated memory, ATOMTYPEITEM                   1.800 MB
+      Max allocated memory, ATOMITEM                       8.880 kB
+      Max allocated memory, LSMATRIX                      22.240 kB
+      Max allocated memory, OverlapType                  423.360 kB
+      Max allocated memory, linkshell                      6.144 kB
+      Max allocated memory, integrand                     86.016 kB
+      Max allocated memory, integralitem                 358.400 kB
+      Max allocated memory, Overlap                      933.104 kB
+      Max allocated memory, ODitem                         8.640 kB
+      Max allocated memory, LStensor                     454.309 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+ 
+      Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    >>>  CPU Time used in LSDALTON is   3.51 seconds
+    >>> wall Time used in LSDALTON is   1.96 seconds
+
+    End simulation
+     Date and time (Linux)  : Thu Sep 13 11:08:19 2018
+     Host name              : login-1-2.fram.sigma2.no                
