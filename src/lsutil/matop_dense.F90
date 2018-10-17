@@ -80,6 +80,7 @@ public :: mat_dense_report_sparsity
 public :: mat_dense_insert_section
 public :: mat_dense_get_elm
 public :: mat_dense_diagAB
+public :: mat_dense_dpoequ
 private
 
   contains
@@ -2141,5 +2142,28 @@ end subroutine mat_dense_insert_section
 
        sparsity = nnz/(A%ncol*A%nrow)
   end subroutine mat_dense_report_sparsity
+
+!> \brief Pick up the reciprocal diagonal square roots
+!> \author Simen Reine
+!> \date 2018-07-31
+!> \param A The Cholesky factors of a positive-semi definite matrix (obtained through mat_dpotrf)
+!> \param reciDia The reciprocal diagonal square roots, 1/sqrt(A_ii)
+SUBROUTINE mat_dense_dpoequ(A,reciDia)
+implicit none
+Type(matrix),intent(IN) :: A
+Real(realk),intent(OUT) :: reciDia(A%ncol)
+!
+real(realk)             :: cond,amax
+integer                 :: info
+
+call dpoequ(A%nrow,A%elms,A%nrow,reciDia,cond,amax,info)
+IF (info.NE.0) THEN
+   write(*,*) 'Error in mat_dense_dpoequ, info = ', info
+   call lsquit('Error in mat_dense_dpoequ, info .ne. 0',-1)
+ENDIF
+
+END SUBROUTINE mat_dense_dpoequ
+
+
 
 end module matrix_operations_dense

@@ -3416,6 +3416,30 @@ module matrix_operations_scalapack
     call mem_dealloc(IWORK)
     
     IF(INFO.NE. 0)THEN
+#ifndef VAR_PDSYGVX_SAFE
+       IF (MOD(INFO/2,2).NE.0)  THEN
+         ! Unless VAR_PDSYGVX_SAFE is provided at build-time, we allow
+         ! the eigenvalues to not be fulle reorthonormalize
+         !
+         ! eigenvectors corresponding to one or more clusters of 
+         ! eigenvalues could not be reorthogonalized because of 
+         ! insufficient workspace. The indices of the clusters 
+         ! are stored in the array ICLUSTR.         
+         !
+         print*,'WARNING: ignoring lack of orthogonal eigenvectors from PDSYGVX. ', &
+     &          'Safe but slow version activated with -DVAR_PDSYGVX_SAFE.'
+
+         INFO = 0
+
+       ENDIF
+#else
+       ! For VAR_PDSYGVX_SAFE we increase the workarray and try again.
+       ! By default this option is turned off, because its application
+       ! is typically slower than a serial run, and because strick
+       ! reorthogonalization does not typically influence the result in 
+       ! any way. If you would still like to confirm this, activate 
+       ! VAR_PDSYGVX_SAFE, to go for the slow and safe option
+       !
        print*,'PDSYGVX Failed: Increasing WorkArray INFO',INFO
        INFO = 0 
        !For PDSYGVX, the computed eigenvectors may not be orthogonal 
@@ -3440,6 +3464,7 @@ module matrix_operations_scalapack
             & ifail,iclustr,gap,INFO)
        call mem_dealloc(WORK)
        call mem_dealloc(IWORK)
+#endif
     ENDIF
     IF(INFO.NE. 0)THEN
        print*,'PDSYGVX Failed: INFO',INFO
@@ -3708,7 +3733,7 @@ module matrix_operations_scalapack
     CALL PDM_SYNC(Job_inv,A)
     CALL PDM_DSCINIT(DESC_A,A)
     call mat_scalapack_inv_aux(A,DESC_A)
-    call mat_scalapack_setlowertriangular_zero(A)
+!   call mat_scalapack_setlowertriangular_zero(A)
 #endif
   end subroutine mat_scalapack_inv
 

@@ -534,7 +534,7 @@ type(tt_type)              :: tmom
 
 logical              :: do_nuc, dogeoderiv, nofamily, IntegralTransformGC
 integer              :: geoOrder, intSpec, nGeoDeriv, AO1, AO2, n1, n2, naux
-character(80)        :: Filename
+character(80)        :: fitname
 type(matrix)         :: fit_ep
 
 CALL LSTIMER('START ',TS,TE,LUPRI)
@@ -687,8 +687,8 @@ CALL LSTIMER('alp-ep ',TS,TE,LUPRI)
     call mat_init(fit_ep,naux,nGeoDeriv)
     call mat_set_from_full(alpha_ep,1E0_realk,fit_ep)
 
-    write(Filename,'(A6,I3)') 'fit_ep',nGeoDeriv
-    call II_solve_calpha(fit_ep,naux,SETTING,Filename,LUPRI,LUERR)
+    write(fitname,'(A6,I3)') 'fit_ep',nGeoDeriv
+    call II_solve_calpha(fit_ep,naux,SETTING,fitname,LUPRI,LUERR)
 
 CALL LSTIMER('solve  ',TS,TE,LUPRI)
     CALL ls_attachDmatToSetting(fit_ep,nGeoDeriv,setting,'RHS',3,4,.TRUE.,lupri)
@@ -1171,7 +1171,7 @@ real(realk),pointer        :: ep_elements(:)
 real(realk),pointer        :: ep_integrals(:,:,:,:)
 logical                    :: do_nuc, dogeoderiv, nofamily
 integer                    :: geoOrder, intSpec, nGeoDeriv, naux, AO1, AO2, n1, n2
-Character(80)              :: Filename
+Character(80)              :: fitname
 
 CALL LSTIMER('START ',TS,TE,LUPRI)
 !set threshold
@@ -1264,9 +1264,9 @@ ELSE
 
   IF (setting%scheme%frame%df_potential) THEN
     call mat_init(calpha,naux,1)
-    write(Filename,'(A8,I3)') 'LSCALPHA',1
-    IF (.not.io_file_exist(Filename,SETTING%IO)) call lsquit('Error in II_get_ep_potential. CALPHA does not exsit!',-1)
-    call io_read_mat(calpha,Filename,Setting%IO,lupri,luerr)
+    write(fitname,'(A8,I3)') 'LSCALPHA',1
+    IF (.not.io_file_exist(fitname,SETTING%IO)) call lsquit('Error in II_get_ep_potential. CALPHA does not exsit!',-1)
+    call io_read_mat(calpha,fitname,Setting%IO,lupri,luerr)
     call mem_alloc(c,naux)
     call mat_to_full(calpha,1E0_realk,c)
     DO l=1,nEPcomp*nGeoDeriv
