@@ -1921,12 +1921,14 @@ OpenRSP, and this section has the following general structure:
 \begin{description}
   \item[\Keyinfo{**OPENRSP}]
   \item[\Keyinfo{*RESPONSE FUNCTION}]
+  \item[\Keyinfo{.Optional flags}]
   \item[\Keyinfo{\$PROPERTY}]
   \item[\Keyinfo{.Information for property 1}]
   \item[\Keyinfo{\$PROPERTY}]
   \item[\Keyinfo{.Information for property 2}]
   \item[\Keyinfo{...}]
   \item[\Keyinfo{*RESIDUE}]
+  \item[\Keyinfo{.Optional flags}]
   \item[\Keyinfo{.General information for residues}]
   \item[\Keyinfo{\$PROPERTY}]
   \item[\Keyinfo{.Information for residue property 1}]
@@ -1974,7 +1976,7 @@ the ``\Keyinfo{.Information for property i}'' as shown in Section \ref{sec:openr
 a given property. This input section has a general structure as follows:
 
 \begin{description}
-  \item[\Key{\$PROPERTY}]
+  \item[\Keyinfo{\$PROPERTY}]
   \item[\Key{PERTURBATION}]~\newline
     \verb|<Number of perturbations>|\newline
     \verb|<Label of perturbation 1>|\newline
@@ -2153,6 +2155,9 @@ the following two keywords:
     Eq.~(\ref{eq-openrsp-residues}). For the time being, OpenRSP only supports
     1 excitation tuple.
 \end{description}
+These two keywords, taken together, constitute the ``General information for residues''
+as this term is used in the general \Key{OPENRSP} input section overview in Section \ref{sec:openrsp}.
+
 
 Similar to the case of response functions, each property for residues is also
 grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
@@ -2198,7 +2203,7 @@ grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
 
 \subsection{Format of returned data from OpenRSP}\label{subsec:openrsp-return-data}
 
-The data from OpenRSP will be returned as the file \verb|rsp_tensor| which has the following general structure:
+The final results from OpenRSP will be returned as the file \verb|rsp_tensor| which has the following general structure:
  \newline
 
  \verb|VERSION|\newline
@@ -2238,12 +2243,51 @@ The data from OpenRSP will be returned as the file \verb|rsp_tensor| which has t
  \verb|NEW_PROPERTY [Header to mark start of data for a new property (if applicable)] |\newline
  \verb|...|\newline
 
-Note that values below a given threshold will not be printed in the output file. Please also note %verify
+Note that if the \Keyinfo{\$WRITE\_THRES} optional keyword (described in Section \ref{subsubsec:openrsp-write-threshold} was used, elements with absolute value below the threshold thus given will not be printed to \verb|rsp_tensor|. Please also note %verify
 that for tensor values that are equal by symmetry induced by equivalence between two or more perturbations --- equivalence in this case meaning that both the perturbing operators and the associated frequencies are equal ---
 the output file will only output a value for the first (i.e. lowest-numbered) tensor index associated with such
 a collection of elements. For example, for the case of the cubic force constants in the example shown in
-Section \ref{subsec:openrsp-rspfun-example}, the \verb|123|, \verb|132|, \verb|213|, \verb|231|, \verb|312|, and \verb|321| elements are all equal by such symmetry, and thus, only the \verb|123| element will be printed (if it is larger than the threshold value).
+Section \ref{subsec:openrsp-rspfun-example}, the \verb|123|, \verb|132|, \verb|213|, \verb|231|, \verb|312|, and \verb|321| elements are all equal by such symmetry, and thus, out of these elements, only the \verb|123| element will be printed (unless the \Keyinfo{\$WRITE\_THRES} optional keyword was used and the absolute value of this element happens to be smaller than the threshold thus specified, in which case none of the elements listed here will be printed).
 
+\subsection{OpenRSP optional input}\label{subsec:openrsp-optional-input}
+
+It is possible to specify one or more pieces of optional input for the calculation. If the calculation concerns response properties, this input, if it is to be given, must be entered directly following the \Keyinfo{*RESPONSE FUNCTION} keyword. For residue calculations (i.e. calculations using the \Keyinfo{*RESIDUE} keyword), the correct position to place this optional input is after the \Key{ORDER} and \Key{EXCITATION} keyword sections. In both of these cases, the optional input should therefore be entered directly before the first instance of the \Keyinfo{\$PROPERTY} keyword.
+
+\subsubsection{\$RESTART\_FLAG}\label{subsubsec:openrsp-restart-flag}
+
+Specify the use or non-use of intermediate result storage and retrieval. Default: Non-use. Usage:
+\newline
+
+ \verb|$RESTART_FLAG|\newline
+ \verb|<Integer flag: 0 or 3>|\newline
+
+\textsc{OpenRSP} may be set up to store intermediate results obtained during the calculation, and to retrieve these results and resume the calculation from the nearest possible point if the execution was interrupted (as e.g. may happen if the calculation runs out of time on a batch queueing system).
+
+The \Keyinfo{\$RESTART\_FLAG} keyword specifies if this restarting and intermediate result storage functionality is to be used. There are two valid values:
+
+\verb|0| (default): Do not use any existing restarting information and do not save any intermediate results. If the \Keyinfo{\$RESTART\_FLAG} keyword is not used, this will be the default option.
+
+\verb|3|: Save intermediate results and use any existing such stored results. Please note the following requirements and limitations when this option is used:
+
+\begin{itemize}
+\item The intermediate results will be written to files inside a subdirectory of the directory from which the execution of \textsc{LSDalton} was started. The name of this subdirectory is \verb|openrsp_cache/|.
+\item The number of such stored intermediate result files may grow quite large and the extent of hard drive I/O associated with this storage (and retrieval) may have a noticeable impact on the calculation time and other concurrent hard drive I/O taking place on the computer system.
+\item For the purpose of retrieving such stored information, \textsc{OpenRSP} will only attempt to find such information in the \verb|openrsp_cache/| subdirectory introduced above. The user must take care to have this folder be available at the time of execution. On a batch queueing system using a separate ``scratch'' space for calculation jobs, this may entail having a run script copy a \verb|openrsp_cache/| subdirectory containing previously obtained intermediate results to the directory from where a subsequent execution of \textsc{LSDalton} is to be carried out.
+\item \textsc{OpenRSP} makes no attempt to verify that any information retrieved from \verb|openrsp_cache/| is correct in the context of the present execution. The user must make sure that the setup for the calculation for which resumption is desired is identical to the one for which the information in \verb|openrsp_cache/| was created.
+\item In a typical execution involving \textsc{OpenRSP}, there will be many calls to routines invoked by but external to \textsc{OpenRSP}. The majority of the computation time will typically take place in these external routines and a few of these calls will frequently be the ones in which the most computation time is spent. Any calculation progress made inside such external routines is not available to store for \textsc{OpenRSP} until their execution is finished and the results are returned to \textsc{OpenRSP}. If the execution was interrupted during such an external call, any progress made during this call will therefore not be possible to later retrieve from \verb|openrsp_cache/| and the loss that this entails may possibly constitute a large part of the spent computation time in the execution that was interrupted.
+\end{itemize}
+
+
+
+\subsubsection{WRITE\_THRES}\label{subsubsec:openrsp-write-threshold}
+
+Specify a threshold value for the printing of response tensor elements. Default: No threshold. Usage:
+\newline
+
+ \verb|$WRITE_THRES|\newline
+ \verb|<Floating point number: Tensor element write threshold>|\newline
+
+The file \verb|rsp_tensor| containing the final results from \textsc{OpenRSP} was described in Section \ref{subsec:openrsp-return-data}. If desired, the printing of elements of the resulting response tensor may be suppressed if their absolute value is lower than a threshold as specified with the \Keyinfo{\$WRITE\_THRES} keyword. Any elements whose value is greater than or equal to this threshold will still be printed. If the \Keyinfo{\$WRITE\_THRES} keyword is not used, then the default option of no threshold will be applied and there will therefore be no suppression of printing of tensor elements based on their value.
 
 \subsection{OpenRSP test cases}\label{subsec:openrsp-tests}
 
