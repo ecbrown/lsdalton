@@ -1478,7 +1478,9 @@ any of these properties. \newline
 
 \subsection{*SOLVER}\label{subsec:responsesolver}
 General information related to the way response equations are solved to
-obtain a given property.
+obtain a given property. Please note that for calculations that involve \textsc{OpenRSP},
+these settings should be specified inside the \verb|**OPENRSP| input 
+section as described in Sections \ref{sec:openrsp} and \ref{subsec:openrsp-solver}.
 By default, standard and eigenvalue response equations are solved using the
 algorithm with paired trial vectors~\cite{coriani:2007}, whereas damped
 (complex) response equations are solved using the algorithm with
@@ -1918,8 +1920,11 @@ of the tensors may potentially be used in the calculation of the other.
 The keyword **OPENRSP signifies the beginning of the input section for calculations using
 OpenRSP, and this section has the following general structure:
 
+
 \begin{description}
   \item[\Keyinfo{**OPENRSP}]
+  \item[\Keyinfo{*SOLVER} (optional)]
+  \item[\Keyinfo{.Response solver flags} (optional)]
   \item[\Keyinfo{*RESPONSE FUNCTION}]
   \item[\Keyinfo{.Optional flags}]
   \item[\Keyinfo{\$PROPERTY}]
@@ -1945,7 +1950,13 @@ the molecular polarizability $\alpha_{\alpha \beta}(-\omega;\omega)$ is defined 
  of the corresponding response property, i.e.
 $\alpha_{\alpha \beta}(-\omega;\omega) = - \langle\langle\hat{\mu_{\alpha}};\hat{\mu_{\beta}}
 \rangle\rangle_{\omega}$, and the response tensor returned by OpenRSP must therefore be multiplied
-by $-1$ to obtain the polarizability tensor.
+by $-1$ to obtain the polarizability tensor. Please note that only one of the \verb|*RESPONSE FUNCTION| or \verb|*RESIDUE| keywords may be used in a given execution of \textsc{LSDalton}.
+
+\subsection{*SOLVER}\label{subsec:openrsp-solver}
+
+Optional section to set various options associated with the solution of response equations when such solution is requested by \textsc{OpenRSP}. The input structure for this section is identical to the one described in Section \ref{subsec:responsesolver} but please be advised that not all of the keywords described there may be valid for use with \textsc{OpenRSP}. However, using the \verb|.CONVTHR| keyword to set the equation solution convergence threshold is valid and this is typically the most relevant keyword for use with \textsc{OpenRSP}. Note that if a \verb|*SOLVER| section is entered outside the \verb|**OPENRSP| keyword section of the input file, this may result in the settings entered in that \verb|*SOLVER| section not being passed on to \textsc{OpenRSP}.
+
+Default settings will be used if the \verb|*SOLVER| section is omitted. Please note that the default solution convergence threshold is $10^{-4}$ and that this may be insufficient for satisfactory precision for high-order response properties.
 
 \subsection{*RESPONSE FUNCTION}\label{subsec:openrsp-rspfun}
 
