@@ -2263,7 +2263,7 @@ the output file will only output a value for the first (i.e. lowest-numbered) te
 a collection of elements. %verify
 For example, for the case of the cubic force constants in the example shown in
 Section \ref{subsec:openrsp-rspfun-example}, the \verb|123|, \verb|132|, \verb|213|, \verb|231|, \verb|312|, and \verb|321| elements are all equal by such symmetry, and thus, out of these elements, only the \verb|123| element will be printed (unless the \Keyinfo{\$WRITE\_THRES} optional keyword was used and the absolute value of this element happens to be smaller than the threshold thus specified, in which case none of the elements listed here will be printed).
-\item The values of the calculated response properties/residues will be printed with tensor ranks ordered with respect to \textsc{OpenRSP}'s internal ordering of perturbations. This ordering concerns both the type of perturbing operator and its associated frequency. The way the operators were sorted according to this ordering is shown in the \verb|OPERATORS| section of the output file for each property. The sub-ordering of perturbations according to the frequency associated with each perturbing operator is shown in each \verb|CONFIGURATION| section of the \verb|FREQUENCIES| section for the property in question. Note that this ordering may not not correspond to the order in which the perturbations were entered in the input file.
+\item WRITE ENTRY ABOUT ORDERING OF TENSOR RANKS
 \end{itemize}
 
 
