@@ -2235,10 +2235,10 @@ The final results from OpenRSP will be returned as the file \verb|rsp_tensor| wh
  \verb|<Number of components for perturbation 2> |\newline
  \verb|... |\newline
  \verb|FREQUENCIES [Header to mark start of frequency information]|\newline
- \verb|CONFIGURATION [Header to mark start of frequency configuration|\newline
+ \verb|CONFIGURATION [Header to mark start of frequency configuration]|\newline
  \verb|<Frequency corresponding to perturbation 1|\newline     
  \verb|<Frequency corresponding to perturbation 2|\newline     
- \verb|CONFIGURATION [Header to mark start of next frequency configuration (if applicable)|\newline
+ \verb|CONFIGURATION [Header to mark start of next frequency configuration (if applicable)]|\newline
  \verb|<Frequency corresponding to perturbation 1|\newline     
  \verb|<Frequency corresponding to perturbation 2|\newline     
  \verb|...|\newline     
@@ -2262,10 +2262,22 @@ Please note the following about the information in the \verb|rsp_tensor| file:
 the output file will only output a value for the first (i.e. lowest-numbered) tensor index associated with such
 a collection of elements. %verify
 For example, for the case of the cubic force constants in the example shown in
-Section \ref{subsec:openrsp-rspfun-example}, the \verb|123|, \verb|132|, \verb|213|, \verb|231|, \verb|312|, and \verb|321| elements are all equal by such symmetry, and thus, out of these elements, only the \verb|123| element will be printed (unless the \Keyinfo{\$WRITE\_THRES} optional keyword was used and the absolute value of this element happens to be smaller than the threshold thus specified, in which case none of the elements listed here will be printed).
-\item WRITE ENTRY ABOUT ORDERING OF TENSOR RANKS
+Section \ref{subsec:openrsp-rspfun-example}, the \verb|123|, \verb|132|, \verb|213|, \verb|231|, \verb|312|, and \verb|321| elements are all equal by such symmetry, and thus, out of these elements, only the \verb|123| element will be printed (unless the \Keyinfo{\$WRITE\_THRES} optional keyword was used and the absolute value of this element happens to be smaller than the threshold thus specified, in which case none of the elements listed here would be printed).
+\item The perturbations in the tuple making up the perturbations with respect to which a response tensor is calculated will be sorted by \textsc{OpenRSP} and the indices preceding each printed tensor element value follow this sorted ordering. Please note that this order may differ from the one used in a given input file.
+\begin{itemize}
+\item The ordering can be described as follows:
+\begin{enumerate}
+\item A perturbation of greater dimension will be listed before a perturbation of lower dimension.
+\item If two perturbations have equal dimension but have differing perturbation labels, they will be sorted in alphabetical order.
+\item If two perturbations are equivalent in the two preceding respects, they will be sorted in increasing order of frequency value (negative to positive).
+\end{enumerate}
+\item The ordering of perturbations used for each tensor printed in \verb|rsp_tensor| can be found as follows:
+\begin{itemize}
+\item The tuple of perturbation labels is ordered according to the order of printing in the appropriate \verb|OPERATORS| section.
+\item For each frequency configuration for a given tuple of perturbations, the associated frequencies of the perturbations are ordered according to the order of printing in the appropriate \verb|CONFIGURATION| subsection of the \verb|FREQUENCIES| section.
 \end{itemize}
-
+\end{itemize}
+\end{itemize}
 
 \subsection{Other optional \textsc{OpenRSP} input}\label{subsec:openrsp-optional-input}
 
