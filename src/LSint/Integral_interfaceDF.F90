@@ -198,8 +198,11 @@ contains
     !IF ((ndlhs.GT. 1).OR.(ndrhs.GT. 1)) CALL lsQUIT('Error in II_get_df_J_gradient. Only working for ndmat = 1!',-1)
     DO idmat=1,ndlhs
        CALL mat_init(calpha(idmat),naux,1)
-       write(Filename,'(A8,I3)') 'LSCALPHA',idmat
-       IF (.not.io_file_exist(Filename,SETTING%IO)) call lsquit('Error in II_get_df_J_gradient. CALPHA does not exsit!',-1)
+       write(Filename,'(A6,I3)') 'CALPHA',idmat
+       IF (.not.io_file_exist(Filename,SETTING%IO)) THEN
+         write(lupri,'(2A)') 'Error in II_get_df_J_gradient. CALPHA does not exsit with filename ',Filename
+         call lsquit('Error in II_get_df_J_gradient. CALPHA does not exsit!',-1)
+       ENDIF
        call io_read_mat(calpha(idmat),Filename,Setting%IO,lupri,luerr)
     ENDDO
 

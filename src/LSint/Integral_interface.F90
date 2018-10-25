@@ -1264,7 +1264,7 @@ ELSE
 
   IF (setting%scheme%frame%df_potential) THEN
     call mat_init(calpha,naux,1)
-    write(fitname,'(A8,I3)') 'LSCALPHA',1
+    write(fitname,'(A6,I3)') 'CALPHA',1
     IF (.not.io_file_exist(fitname,SETTING%IO)) call lsquit('Error in II_get_ep_potential. CALPHA does not exsit!',-1)
     call io_read_mat(calpha,fitname,Setting%IO,lupri,luerr)
     call mem_alloc(c,naux)
