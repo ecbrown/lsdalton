@@ -47,9 +47,11 @@ if (CMAKE_CXX_COMPILER_ID MATCHES Intel)
     endif()
 
     if(ENABLE_OMP)
-        set(CMAKE_CXX_FLAGS
-            "${CMAKE_CXX_FLAGS} -openmp"
-            )
+        if("${CMAKE_CXX_COMPILER_VERSION}" VERSION_LESS "15.0.0.20140528")
+          set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -openmp")
+        else()
+          set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -qopenmp")
+        endif()
     endif()
 endif ()
 

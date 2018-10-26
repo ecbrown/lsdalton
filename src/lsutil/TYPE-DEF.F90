@@ -19,6 +19,13 @@ MODULE TYPEDEFTYPE
  use infpar_module
 #endif
  use ls_frame_input_module, only: ls_frame_input
+
+Integer,parameter :: df_solver_cholesky           = 1  ! Default for solving fitting equations
+Integer,parameter :: df_solver_svd                = 2
+Integer,parameter :: df_solver_svd_regularization = 3
+
+public :: df_solver_cholesky,df_solver_svd,df_solver_svd_regularization
+
 TYPE INTEGERP
 INTEGER,pointer :: p
 END TYPE INTEGERP
@@ -46,6 +53,8 @@ LOGICAL  :: CFG_LSDALTON !.RUN LINSCA SPECIFIED
 LOGICAL  :: TRILEVEL
 LOGICAL  :: DOPASS
 LOGICAL  :: DENSFIT
+INTEGER  :: DENSFIT_SOLVER !Cholesky or SVD (cut-off or regularization)
+REAL(REALK) :: DENSFIT_SVD_THRESHOLD !Threshold for SVD
 LOGICAL  :: DF_K
 LOGICAL  :: LINSCA
 LOGICAL  :: MATRICESINMEMORY
@@ -246,6 +255,8 @@ LOGICAL  :: noOMP
 LOGICAL  :: CFG_LSDALTON
 LOGICAL  :: DOPASS
 LOGICAL  :: DENSFIT
+INTEGER  :: DENSFIT_SOLVER !Cholesky or SVD (cut-off or regularization)
+REAL(REALK) :: DENSFIT_SVD_THRESHOLD !Threshold for SVD
 LOGICAL  :: DF_K
 LOGICAL  :: MATRICESINMEMORY
 LOGICAL  :: MEMDIST

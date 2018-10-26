@@ -42,8 +42,8 @@ MODULE matrix_operations_aux
         & MAT_TO_VEC, mat_report_sparsity, mat_inquire_cutoff, mat_dmul,&
         & mat_hmul, mat_hdiv, mat_dger, mat_dhmul, mat_zero_cutoff,&
         & mat_dE_dmu, mat_column_norm, mat_sum, mat_Condition_Number,&
-        & mat_plugin_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd, mat_vecmul,&
-        & mat_diagAB, mat_random
+        & mat_diagonal, mat_swaprow, mat_dgemm, mat_dgesvd, mat_vecmul,&
+        & mat_diagAB, mat_random, mat_dpoequ
    contains
 
 SUBROUTINE Mat_Condition_Number(A,ConditionNumber)
@@ -396,7 +396,7 @@ END SUBROUTINE mat_to_full2
 !> \date 2015
 !> \param A The type(matrix) input
 !> \param diag vector to hold the diagonal
-subroutine mat_plugin_diagonal(diag,A)
+subroutine mat_diagonal(diag,A)
   implicit none
   type(Matrix), intent(inout) :: A
   real(realk), intent(in) :: diag(A%nrow)
@@ -409,11 +409,11 @@ subroutine mat_plugin_diagonal(diag,A)
      call mat_scalapack_zero(A)
      call mat_scalapack_add_to_diagonal(diag,A)
   case default
-     call mat_plugin_diagonal_fallback(diag,A)
+     call mat_diagonal_fallback(diag,A)
   end select
   
 contains 
-  subroutine mat_plugin_diagonal_fallback(diag,A)
+  subroutine mat_diagonal_fallback(diag,A)
     implicit none
     type(Matrix), intent(inout) :: A
     real(realk), intent(in) :: diag(A%nrow)
@@ -427,8 +427,8 @@ contains
     enddo
     call mat_set_from_full(Afull,1.0E0_realk,A,unres3=.true.)
     call mem_dealloc(Afull)
-  end subroutine mat_plugin_diagonal_fallback
-end subroutine mat_plugin_diagonal
+  end subroutine mat_diagonal_fallback
+end subroutine mat_diagonal
 
    
 !> \brief Traces of alpha- and beta-part of matrix-product AB
@@ -1768,6 +1768,38 @@ CONTAINS
     call random_number(afull)
   end subroutine mat_random_full
 end subroutine mat_random
+
+!> \brief Pick up the reciprocal diagonal square roots
+!> \author Simen Reine
+!> \date 2018-07-31
+!> \param A The Cholesky factors of a positive-semi definite matrix (obtained through mat_dpotrf)
+!> \param reciDia The reciprocal diagonal square roots, 1/sqrt(A_ii)
+SUBROUTINE mat_dpoequ(A,reciDia)
+implicit none
+Type(matrix),intent(IN) :: A
+Real(realk),intent(OUT) :: reciDia(A%ncol)
+!
+Real(realk),allocatable :: afull(:,:)
+real(realk)             :: cond,amax
+integer                 :: info
+
+select case(matrix_type)
+case(mtype_dense)
+   call mat_dense_dpoequ(A,reciDia)
+case default
+   write(*,*) 'FALLBACK in mat_dpoequ, for matrix_type',matrix_type
+   allocate(afull(a%nrow, a%ncol))
+   call mat_to_full(A,1E0_realk,afull)
+   call dpoequ(A%nrow,afull,A%nrow,reciDia,cond,amax,info)
+   IF (info.NE.0) THEN
+     write(*,*) 'Error in mat_dpoequ FALLBACK, info = ', info
+     call lsquit('Error in mat_dpoequ FALLBACK, info .ne. 0',-1)
+   ENDIF
+   write(*,*) 'debug: FALLBACK cond,amax',cond,amax
+   deallocate(afull)
+end select
+
+END SUBROUTINE mat_dpoequ
 
 
 
