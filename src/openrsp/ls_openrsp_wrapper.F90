@@ -57,8 +57,8 @@ module ls_openrsp_wrapper
         ! information
         integer(kind=INTK) :: r_flag = 0
         ! (Absolute) value threshold for printing element of result tensor
-        ! MaR: Default is 1e-10 for now - change to zero before release
-        real(kind=realk) :: write_threshold = 1e-10
+        ! Default is zero
+        real(kind=realk) :: write_threshold = 0.0
     end type rspfun_input_t
 
     ! Input information for general residues
@@ -123,8 +123,8 @@ module ls_openrsp_wrapper
         ! information
         integer(kind=INTK) :: r_flag = 0
         ! (Absolute) value threshold for printing element of result tensor
-        ! MaR: Default is 1e-10 for now - change to zero before release
-        real(kind=realk) :: write_threshold = 1e-10
+        ! Default is zero
+        real(kind=realk) :: write_threshold = 0.0
     end type residue_input_t
 
     ! information read from LSDALON.INP for calculations using the OpenRSP library
@@ -864,16 +864,20 @@ integer(kind=INTK) :: max_mat = 0
         integer(kind=INTK), optional, intent(in) :: num_excit
         ! local variables
         logical, allocatable :: static_pert(:)  !static perturbation or not
+        logical pert_got                       !if number of perts. read for the present property
         logical frequency_got                   !if .FREQUENCY read
         logical kn_rule_got                     !if .KN-RULE read
+        logical first_non_static_got            !first possibly non-static perturbation determined
         integer(kind=INTK) loc_num_excit        !number of excitation tuples
         integer(kind=INTK) iorder               !incremental recorder over order of residue
         integer(kind=INTK) iprop
         integer(kind=INTK) ipert, jpert
         integer(kind=INTK) ifreq, jfreq, afreq
         integer(kind=INTK) iexcit
-        integer(kind=INTK) ires, jres, kres
+        integer(kind=INTK) ires, jres, kres, first_non_static
         integer(kind=4) ierr
+        real(kind=realk) :: freq_sum_this_cfg ! To hold perturbation frequency sums
+        
         character(18) job_name                  !name of the job
         if (present(residue_num_pert) .and. present(residue_idx_pert)) then
             if (present(order_residue) .and. present(num_excit)) then
@@ -898,7 +902,7 @@ integer(kind=INTK) :: max_mat = 0
         ! reads each property
         iprop = 0
         ipert = 0
-        ifreq = 0
+
         do while (iprop<num_props)
             read(lucmd,100,err=900,end=900) word
             if (word(1:2)=='**' .or. word=='*END OF INPUT') then
@@ -916,6 +920,7 @@ integer(kind=INTK) :: max_mat = 0
 
                 iprop = iprop+1
                 ! reads information of a property
+                pert_got = .false.
                 frequency_got = .false.
                 kn_rule_got = .false.
                 do
@@ -934,6 +939,7 @@ integer(kind=INTK) :: max_mat = 0
                         select case (trim(word))
                         case ('.PERTURBATION')
                             read(lucmd,*,err=901,end=901) len_tuple(iprop)
+                                                        
                             do jpert = 1, len_tuple(iprop)
                                 read(lucmd,100,err=903,end=903) word
                                 ipert = ipert+1
@@ -943,49 +949,139 @@ integer(kind=INTK) :: max_mat = 0
                                 static_pert(jpert) = &
                                     OPENRSP_PERT_STATIC(pert_tuple(ipert))
                             end do
+                            
+                            pert_got = .true.
+                            
                         case ('.FREQUENCY')
+                        
+                            ! Information about perturbing operators must be read before
+                            ! information about perturbation frequencies
+                            if (.NOT.(pert_got)) then
+                               call lsquit(&
+      'ls_openrsp_read_general>> .FREQUENCY section must be preceded by .PERTURBATION section', &
+                               lupri)
+                            end if
+                            
+                            ! Set array counter to initial value
+                            ifreq = 1
+                            
+                            ! Read number of frequency configurations for the current property
                             read(lucmd,*,err=902,end=902) num_freq_configs(iprop)
+                            
+                            ! Loop over number of excited states and number of frequency configs.
                             do iexcit = 1, loc_num_excit
                                 do jfreq = 1, num_freq_configs(iprop)
-                                   if (len_tuple(iprop)>=2) then
-                                       ! users do not give frequency for perturbation
-                                       ! $a$ (the first  perturbation)
-                                       afreq = ifreq+1
-                                       pert_freqs(afreq) = 0.0
-                                       ifreq = afreq+1
-                                       pert_freqs(ifreq) = 0.0
-                                       do jpert = 2, len_tuple(iprop)
-                                       
-                                          ifreq = ifreq+1
-                                          if (static_pert(jpert)) then
-                                              pert_freqs(ifreq) = 0.0
-                                          ! users only give frequencies (real part) for
-                                          ! dynamic perturbations
-                                          else
-                                              read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
-                                              pert_freqs(afreq) = pert_freqs(afreq) &
-                                                                - pert_freqs(ifreq)
-                                          end if
-                                          ! sets the imaginary part as zero
-                                          ifreq = ifreq+1
-                                          pert_freqs(ifreq) = 0.0
-                                       end do
-                                   else
-                                       ! only perturbation $a$, users need to give
-                                       ! its frequency
-                                       ifreq = ifreq+1
-                                       if (static_pert(1)) then
-                                           pert_freqs(ifreq) = 0.0
-                                       else
-                                           read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
-                                       end if
-                                       ! sets the imaginary part as zero
-                                       ifreq = ifreq+1
-                                       pert_freqs(ifreq) = 0.0
+                                
+                                   ! Initalize accumulator for frequency sum
+                                   freq_sum_this_cfg = 0.0
+                                
+                                   ! Initialize logical for encountering first non-static pert.
+                                   first_non_static_got = .FALSE.
+                                
+                                   ! Loop over perturbations
+                                   do jpert = 1, len_tuple(iprop)
+                                   
+                                      ! If the perturbation may only be static
+                                      if (static_pert(jpert)) then
+                                   
+                                         ! Set (real part of) frequency to zero
+                                         pert_freqs(ifreq) = 0.0
+                                      
+                                      ! Otherwise, the perturbation may be non-static
+                                      else
+                                      
+                                         ! If first non-static not encountered yet, it is this
+                                         if (.NOT.(first_non_static_got)) then
+                                         
+                                            first_non_static_got = .TRUE.
+                                            ! Mark where real part of freq. for this pert
+                                            ! should be recorded for later as negative sum of
+                                            ! all other frequencies of perturbations in tuple
+                                            first_non_static = ifreq
+                                         
+                                         ! Otherwise, read (real part of) frequency value
+                                         else
+                                         
+                                            read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
+                                            
+                                            ! Add to accumulated frequency sum
+                                            freq_sum_this_cfg = freq_sum_this_cfg + pert_freqs(ifreq)
+                                         
+                                         end if
+                                     
+                                      end if 
+                                      
+                                      ! Set imaginary part of frequency to zero
+                                      pert_freqs(ifreq + 1) = 0.0
+                                      
+                                      ! Increment array counter by two
+                                      ! (one for each of real/imag. part)
+                                      ifreq = ifreq + 2
+                                      
+                                   end do
+                                   
+                                   ! Finally, if any perturbation in tuple may be non-static
+                                   if (first_non_static_got) then
+                                   
+                                      ! Set (real part of) frequency of the first such perturbation as the
+                                      ! negative sum of all other frequencies of pertubations
+                                      ! in tuple
+                                      pert_freqs(first_non_static) = -1.0 * freq_sum_this_cfg
+                                      ! Set imaginary part as zero
+                                      pert_freqs(first_non_static + 1) = 0.0
+                                   
                                    end if
-                                end do
+                                   
+                                   
+                                   
+                                end do   
                             end do
+                                 
                             frequency_got = .true.
+                            
+                        
+!                             read(lucmd,*,err=902,end=902) num_freq_configs(iprop)
+!                             do iexcit = 1, loc_num_excit
+!                                 do jfreq = 1, num_freq_configs(iprop)
+!                                    if (len_tuple(iprop)>=2) then
+!                                        ! users do not give frequency for perturbation
+!                                        ! $a$ (the first  perturbation)
+!                                        afreq = ifreq+1
+!                                        pert_freqs(afreq) = 0.0
+!                                        ifreq = afreq+1
+!                                        pert_freqs(ifreq) = 0.0
+!                                        do jpert = 2, len_tuple(iprop)
+!                                        
+!                                           ifreq = ifreq+1
+!                                           if (static_pert(jpert)) then
+!                                               pert_freqs(ifreq) = 0.0
+!                                           ! users only give frequencies (real part) for
+!                                           ! dynamic perturbations
+!                                           else
+!                                               read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
+!                                               pert_freqs(afreq) = pert_freqs(afreq) &
+!                                                                 - pert_freqs(ifreq)
+!                                           end if
+!                                           ! sets the imaginary part as zero
+!                                           ifreq = ifreq+1
+!                                           pert_freqs(ifreq) = 0.0
+!                                        end do
+!                                    else
+!                                        ! only perturbation $a$, users need to give
+!                                        ! its frequency
+!                                        ifreq = ifreq+1
+!                                        if (static_pert(1)) then
+!                                            pert_freqs(ifreq) = 0.0
+!                                        else
+!                                            read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
+!                                        end if
+!                                        ! sets the imaginary part as zero
+!                                        ifreq = ifreq+1
+!                                        pert_freqs(ifreq) = 0.0
+!                                    end if
+!                                 end do
+!                             end do
+!                             frequency_got = .true.
                         case ('.KN-RULE')
                             read(lucmd,*,err=905,end=905) kn_rules(iprop)
                             if (kn_rules(iprop)<0 .or. &
@@ -1018,19 +1114,22 @@ integer(kind=INTK) :: max_mat = 0
                         end select
                     end if
                 end do
-                ! when users do not specify any frequency (static) and (k,n)
-                ! rule
+                ! When users do not specify any frequency section, then set all
+                ! frequencies to zero as default
 910             if (.not. frequency_got) then
+                    ifreq = 1
                     num_freq_configs(iprop) = 1
                     do jpert = 1, len_tuple(iprop)
-                        ifreq = ifreq+1
                         pert_freqs(ifreq) = 0.0
-                        ifreq = ifreq+1
-                        pert_freqs(ifreq) = 0.0
+                        pert_freqs(ifreq+1) = 0.0
+                        ifreq = ifreq+2
                     end do
                 end if
+                ! When users do not specify any (k,n) rule, then set k = 0
+                ! (which is equivalent to using the (n + 1) rule)
                 if (.not. kn_rule_got) then
-!FIXME: OpenRSP might provide some function for optimal k number
+                    !FIXME: Improved automatic rule choices may later be provided
+                    ! by an OpenRSP routine
                     kn_rules(iprop) = 0
                 end if
             end if
