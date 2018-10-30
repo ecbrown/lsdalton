@@ -2002,22 +2002,32 @@ a given property. This input section has a general structure as follows:
     \end{itemize}
   \item[\Key{FREQUENCY}]~\newline
     \verb|<Number of frequency configurations>|\newline
-    \verb|<Frequency of perturbation 2 of configuration 1>|\newline
-    \verb|<Frequency of perturbation 3 of configuration 1>|\newline
+    \verb|<1st frequency to be specified for configuration 1>|\newline
+    \verb|<2nd frequency to be specified for configuration 1>|\newline
     \verb|<...>|\newline
-    \verb|<Frequency of perturbation 2 of configuration 2>|\newline
-    \verb|<Frequency of perturbation 3 of configuration 2>|\newline
+    \verb|<1st frequency to be specified for configuration 2>|\newline
+    \verb|<2nd frequency to be specified for configuration 2>|\newline
     \verb|<...>|\newline
-    Specifies the the number of different frequency configurations for which the property in question
+    Specifies first the the number of different frequency configurations for which the property in question
     is to be calculated, i.e. the number of different choices of frequencies associated with the
-    perturbing operators, and then all relevant frequency values, i.e. the values $\hat{B}_{1},\cdots,\hat{B}_{n}$,
-    in atomic units.
-    Note that $\omega_{A}$ will be determined by Eq.~(\ref{eq-openrsp-a-freq})
-    and must not be given here. Note also that no frequency should be given
-    for a perturbation with the \verb|GEO| label since its associated frequency
-    is always zero. Optionally, the entire \Key{FREQUENCY} keyword section can be omitted, and all 
-    frequencies for this property will then be assumed to be zero. As shown, all necessary frequencies for
-    one frequency configuration must be given before moving to the next frequency configuration.
+    perturbing operators, and then all relevant frequency values, i.e. the values 
+    $\omega_{B_{1}},\omega_{B_{2}},\cdots$, in atomic units. The \Key{FREQUENCY} keyword section may be omitted
+    entirely. In this case, all frequencies for the perturbations associated with the property in question will
+    be set to zero by default. If the \Key{FREQUENCY} keyword section is used, then the following conditions apply:
+    \begin{itemize}
+      \item The condition given by Eq.~\ref{eq-openrsp-a-freq} means that the frequency of one of the
+      perturbations depends on the sum of the frequencies of all the other perturbations.
+      \item All \verb|GEO| perturbations are assumed to have a frequency of zero associated with them, but
+      frequencies of \verb|EL| perturbations may take any value.
+      \item Let $M$ be the number of \verb|EL| perturbations for the property in question. Since the present
+      version only supports \verb|GEO| or \verb|EL| perturbations, $M - 1$ frequencies must therefore be specified 
+      to correctly specify a frequency configuration of the property in question: The frequency of the remaining
+      \verb|EL| perturbation will be set equal to the negative sum of the frequencies of all the other 
+      \verb|EL| perturbations.
+      \item All necessary frequencies for one frequency configuration must be given before moving to the next
+      frequency configuration.
+    \end{itemize}
+    The examples in Section \ref{subsec:openrsp-rspfun-example} may prove helpful in demonstrating how these conditions are correctly applied.
   \item[\Key{KN-RULE}]~\newline
     \verb|<Choice k of (k,n) rule>|\newline
     Specifies the number $k$ for the $(k, n)$ calculation rule choice, where $k$ may
@@ -2040,6 +2050,9 @@ a given property. This input section has a general structure as follows:
       \item For properties containing both \verb|GEO| and \verb|EL| perturbations,
             choose $k$ so that $k = N_{\text{GEO}} - 1$, where $N_{\text{GEO}}$ is the number of \verb|GEO| perturbations.
     \end{itemize}
+    The \Key{KN-RULE} keyword section may be omitted entirely and the value of $k$ will then be set equal to zero 
+    by default. We stress that for many properties, this default choice may lead to dramatically increased 
+    calculation times compared to the best choice for $k$ that could have been made.
 \end{description}
 
 \subsection{*RESPONSE FUNCTION example}\label{subsec:openrsp-rspfun-example}
@@ -2063,7 +2076,7 @@ calculation of the response properties associated with the following molecular p
   \verb|.KN-RULE|\newline
     \verb|1|\newline
 
-We note that all geometric perturbations have associated frequency equal to zero and 
+We note that all geometric perturbations will have their associated frequency set equal to zero and 
 there is therefore no need for a \verb|.FREQUENCY| section.
 
 \item A combined run for the polarizability gradient 

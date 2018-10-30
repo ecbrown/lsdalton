@@ -1038,50 +1038,7 @@ integer(kind=INTK) :: max_mat = 0
                             end do
                                  
                             frequency_got = .true.
-                            
-                        
-!                             read(lucmd,*,err=902,end=902) num_freq_configs(iprop)
-!                             do iexcit = 1, loc_num_excit
-!                                 do jfreq = 1, num_freq_configs(iprop)
-!                                    if (len_tuple(iprop)>=2) then
-!                                        ! users do not give frequency for perturbation
-!                                        ! $a$ (the first  perturbation)
-!                                        afreq = ifreq+1
-!                                        pert_freqs(afreq) = 0.0
-!                                        ifreq = afreq+1
-!                                        pert_freqs(ifreq) = 0.0
-!                                        do jpert = 2, len_tuple(iprop)
-!                                        
-!                                           ifreq = ifreq+1
-!                                           if (static_pert(jpert)) then
-!                                               pert_freqs(ifreq) = 0.0
-!                                           ! users only give frequencies (real part) for
-!                                           ! dynamic perturbations
-!                                           else
-!                                               read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
-!                                               pert_freqs(afreq) = pert_freqs(afreq) &
-!                                                                 - pert_freqs(ifreq)
-!                                           end if
-!                                           ! sets the imaginary part as zero
-!                                           ifreq = ifreq+1
-!                                           pert_freqs(ifreq) = 0.0
-!                                        end do
-!                                    else
-!                                        ! only perturbation $a$, users need to give
-!                                        ! its frequency
-!                                        ifreq = ifreq+1
-!                                        if (static_pert(1)) then
-!                                            pert_freqs(ifreq) = 0.0
-!                                        else
-!                                            read(lucmd,*,err=904,end=904) pert_freqs(ifreq)
-!                                        end if
-!                                        ! sets the imaginary part as zero
-!                                        ifreq = ifreq+1
-!                                        pert_freqs(ifreq) = 0.0
-!                                    end if
-!                                 end do
-!                             end do
-!                             frequency_got = .true.
+
                         case ('.KN-RULE')
                             read(lucmd,*,err=905,end=905) kn_rules(iprop)
                             if (kn_rules(iprop)<0 .or. &
