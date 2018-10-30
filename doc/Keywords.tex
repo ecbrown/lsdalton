@@ -2208,13 +2208,13 @@ grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
     Eq.~(\ref{eq-openrsp-residues}).
   \item[\Key{FREQUENCY}]~\newline
     \verb|<Number of frequency configurations>|\newline
-    \verb|<Frequency of perturbation 2 of configuration 1>|\newline
-    \verb|<Frequency of perturbation 3 of configuration 1>|\newline
+    \verb|<1st frequency to be specified for configuration 1>|\newline
+    \verb|<2nd frequency to be specified for configuration 1>|\newline
     \verb|<...>|\newline
-    \verb|<Frequency of perturbation 2 of configuration 2>|\newline
-    \verb|<Frequency of perturbation 3 of configuration 2>|\newline
+    \verb|<1st frequency to be specified for configuration 2>|\newline
+    \verb|<2nd frequency to be specified for configuration 2>|\newline
     \verb|<...>|\newline
-    Specifies frequencies of perturbations as described in the *RESPONSE FUNCTION section.
+    Specifies frequencies of perturbations as described in Section \ref{subsec:openrsp-rspfun}.
   \item[\Key{KN-RULE}]~\newline
     \verb|<Number k of (k,n) rule>|\newline
     Specifies the choice of calculation rule as described in the *RESPONSE FUNCTION section.
@@ -2340,7 +2340,7 @@ To run a test case after building the code, please use
   \item \verb|ctest|
 \end{description}
 with any desired flags, noting that the OpenRSP test cases can be recognized
-by the \verb|openrsp| name in the title of each. Please also not that the test case
+by the \verb|openrsp| name in the title of each. Please also note that the test case
 files contain input files for several properties which may serve as useful references.
 
 \section{**DEC and **CC}\label{sec:dec}
