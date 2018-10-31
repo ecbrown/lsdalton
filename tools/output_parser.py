@@ -212,8 +212,8 @@ class lsoutput:
       #PARSING THE FILE IN A FIRST ROUND IS DONE
       ##########################################
       if (not allfound):
-         print "WARNING: All the information has not been found in 1st round!!"
-         print "         RESTART option might be responsible for that\n"
+         print ("WARNING: All the information has not been found in 1st round!!")
+         print ("         RESTART option might be responsible for that\n")
          print found_molinp, found_dalinp, found_nb, found_no, found_nv
 
       #REMOVE ALL TRAILING BLANK LINES FROM THE INPUT FILES
@@ -250,14 +250,14 @@ class lsoutput:
    #GET FRAGMENT ENERGIES FROM FULL CALCULATION
    def get_fraginfo_from_full(self):
       if("DEC"==self.calctype[0] or self.decinfo.enable_fragread):
-        print "reading fragment info"
+        print ("reading fragment info")
         self.decinfo.get_dec_info(self.lines,self.calctype[1],False)
       else:
-        print "ERROR(get_frag_from_full): cannot be performed for this type of calculation"
+        print ("ERROR(get_frag_from_full): cannot be performed for this type of calculation")
 
    #REFERENCE TO FULL CALCULATION
    def ref_to_full(self):
-      print "NOT YET IMPLEMENTED"
+      print ("NOT YET IMPLEMENTED")
 
    #WRITE FRAGMENT ENERGIES
    def write_sfrag_occ_energies(self,outstream,whichen,printabs):
@@ -279,9 +279,9 @@ class lsoutput:
              +" "+ str('%.3e' % (self.decinfo.sfrags[i].ecorrocc[energ_id]))
              +" "+ str(self.decinfo.sfrags[i].fragid) + "\n")
       else:
-        print "ERROR(write_sfrag_occ_energies) called with the arguments"
+        print ("ERROR(write_sfrag_occ_energies) called with the arguments")
         print self.decinfo.ecorrtype,"whichen=",whichen,"\tprintabs=",printabs
-        print "THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION"
+        print ("THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION")
 
    def write_pfrag_occ_energies(self,outstream,whichen,printabs):
       energ_id1 = 0
@@ -302,9 +302,9 @@ class lsoutput:
             +" "+ str('%.3e' % (self.decinfo.pfrags[i].ecorrocc[energ_id]))
             +" "+ str(self.decinfo.pfrags[i].fragid)+" "+ str(self.decinfo.pfrags[i].fragpid) + "\n")
       else:
-        print "ERROR(write_pfrag_occ_energies) called with the arguments"
+        print ("ERROR(write_pfrag_occ_energies) called with the arguments")
         print self.decinfo.ecorrtype,"whichen=",whichen,"\tprintabs=",printabs
-        print "THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION"
+        print ("THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION")
 
 
    #COMPARE FRAGMENT ENERGIES
@@ -339,14 +339,14 @@ class lsoutput:
             accerr+= (self.decinfo.sfrags[i].ecorrocc[energ_id1] - another.decinfo.sfrags[i].ecorrocc[energ_id2])
         if(printstuff):
           if(printabs):
-            print "ACCUMULATED ABSOLUTES "+whichen+" SINGLE FRAGMENT ERROR", accerr
+            print ("ACCUMULATED ABSOLUTES "+whichen+" SINGLE FRAGMENT ERROR", accerr)
           else:
-            print "ACCUMULATED "+whichen+" SINGLE FRAGMENT ERROR", accerr
+            print ("ACCUMULATED "+whichen+" SINGLE FRAGMENT ERROR", accerr)
       else:
-        print "ERROR(compare_sfrag_occ_energies) called with the arguments"
-        print "self=",self.decinfo.ecorrtype,"\tanother=",another.decinfo.ecorrtype
-        print "whichen=",whichen,"\tprintabs=",printabs,"\tprintstuff=",printstuff
-        print "THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION"
+        print ("ERROR(compare_sfrag_occ_energies) called with the arguments")
+        print ("self=",self.decinfo.ecorrtype,"\tanother=",another.decinfo.ecorrtype)
+        print ("whichen=",whichen,"\tprintabs=",printabs,"\tprintstuff=",printstuff)
+        print ("THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION")
       return accerr
 
    def compare_pfrag_occ_energies(self,another,outstream,whichen,printabs,printstuff):
@@ -379,16 +379,16 @@ class lsoutput:
             accerr+= (self.decinfo.pfrags[i].ecorrocc[energ_id1] - another.decinfo.pfrags[i].ecorrocc[energ_id2])
         if(printstuff):
           if(printabs):
-            print "ACCUMULATED ABSOLUTES "+whichen+" PAIR FRAGMENT ERROR", accerr
+            print ("ACCUMULATED ABSOLUTES "+whichen+" PAIR FRAGMENT ERROR", accerr)
           else:
-            print "ACCUMULATED "+whichen+" PAIR FRAGMENT ERROR", accerr
+            print ("ACCUMULATED "+whichen+" PAIR FRAGMENT ERROR", accerr)
       else:
-        print "ERROR(compare_pfrag_occ_energies) called with the arguments"
-        print "self=",self.decinfo.ecorrtype,"\tanother=",another.decinfo.ecorrtype
-        print "whichen=",whichen,"\tprintabs=",printabs,"\tprintstuff=",printstuff
-        print "THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION"
+        print ("ERROR(compare_pfrag_occ_energies) called with the arguments")
+        print ("self=",self.decinfo.ecorrtype,"\tanother=",another.decinfo.ecorrtype)
+        print ("whichen=",whichen,"\tprintabs=",printabs,"\tprintstuff=",printstuff)
+        print ("THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION")
       return accerr
 
    def compare_pfrag_energies(self,another,outstream):
-      print "NOT YET IMPLEMENTED"
+      print ("NOT YET IMPLEMENTED")
       
