@@ -389,7 +389,7 @@ class TestRun:
                 print(('\nstderr:\n%s' % stderr))
 
         for error in accepted_errors:
-            if error in stderr:
+            if error.encode('utf-8') in stderr:
                 # we found an error that we expect/accept
                 raise AcceptedError('found error which is expected/accepted: %s\n' % error)
         if process.returncode != 0:
