@@ -3217,7 +3217,7 @@ subroutine Build_3CenterERI(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORC
   ELSE
      !free_mem is the number of GB available
      call get_currently_available_memory(free_mem)
-     maxelm = NINT((factor*free_mem)/8.0E0_realk*1.0E9_realk)
+     maxelm = NINT((factor*free_mem)/8.0E0_realk)*1024*1024*1024
   ENDIF
   
   NoBatching = .FALSE.
