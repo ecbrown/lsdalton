@@ -3204,6 +3204,7 @@ subroutine Build_3CenterERI(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORC
   real(realk) :: CPUTIME1,WALLTIME1,CPUTIME2,WALLTIME2,CPUTIME3,WALLTIME3
   integer,pointer :: IndexToGlobal(:,:)
   real(realk) :: free_mem, factor
+  integer(kind=8) :: oneK = 1024
 #ifdef VAR_TIME
   CALL LS_GETTIM(CPUTIME1,WALLTIME1)
   CPUTIMEINT = 0.0E0_realk
@@ -3217,7 +3218,7 @@ subroutine Build_3CenterERI(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORC
   ELSE
      !free_mem is the number of GB available
      call get_currently_available_memory(free_mem)
-     maxelm = NINT((factor*free_mem)/8.0E0_realk)*1024*1024*1024
+     maxelm = NINT((factor*free_mem)/8.0E0_realk)*oneK*oneK*oneK
   ENDIF
   
   NoBatching = .FALSE.
