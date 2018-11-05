@@ -214,7 +214,7 @@ class lsoutput:
       if (not allfound):
          print ("WARNING: All the information has not been found in 1st round!!")
          print ("         RESTART option might be responsible for that\n")
-         print found_molinp, found_dalinp, found_nb, found_no, found_nv
+         print (found_molinp, found_dalinp, found_nb, found_no, found_nv)
 
       #REMOVE ALL TRAILING BLANK LINES FROM THE INPUT FILES
       while(self.molinp[0] == ''):
@@ -280,7 +280,7 @@ class lsoutput:
              +" "+ str(self.decinfo.sfrags[i].fragid) + "\n")
       else:
         print ("ERROR(write_sfrag_occ_energies) called with the arguments")
-        print self.decinfo.ecorrtype,"whichen=",whichen,"\tprintabs=",printabs
+        print (self.decinfo.ecorrtype,"whichen=",whichen,"\tprintabs=",printabs)
         print ("THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION")
 
    def write_pfrag_occ_energies(self,outstream,whichen,printabs):
@@ -303,7 +303,7 @@ class lsoutput:
             +" "+ str(self.decinfo.pfrags[i].fragid)+" "+ str(self.decinfo.pfrags[i].fragpid) + "\n")
       else:
         print ("ERROR(write_pfrag_occ_energies) called with the arguments")
-        print self.decinfo.ecorrtype,"whichen=",whichen,"\tprintabs=",printabs
+        print (self.decinfo.ecorrtype,"whichen=",whichen,"\tprintabs=",printabs)
         print ("THE SPECIFIED ENERGY COULD NOT BE FOUND IN THE CALCULATION")
 
 
