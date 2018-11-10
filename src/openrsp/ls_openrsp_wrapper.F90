@@ -902,6 +902,9 @@ integer(kind=INTK) :: max_mat = 0
         ! reads each property
         iprop = 0
         ipert = 0
+        
+        ! Set frequency array counter to initial value
+        ifreq = 1
 
         do while (iprop<num_props)
             read(lucmd,100,err=900,end=900) word
@@ -962,8 +965,7 @@ integer(kind=INTK) :: max_mat = 0
                                lupri)
                             end if
                             
-                            ! Set array counter to initial value
-                            ifreq = 1
+                            
                             
                             ! Read number of frequency configurations for the current property
                             read(lucmd,*,err=902,end=902) num_freq_configs(iprop)
@@ -1074,7 +1076,6 @@ integer(kind=INTK) :: max_mat = 0
                 ! When users do not specify any frequency section, then set all
                 ! frequencies to zero as default
 910             if (.not. frequency_got) then
-                    ifreq = 1
                     num_freq_configs(iprop) = 1
                     do jpert = 1, len_tuple(iprop)
                         pert_freqs(ifreq) = 0.0
