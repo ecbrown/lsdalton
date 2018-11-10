@@ -4348,6 +4348,13 @@ IF (setting%scheme%intprint.GT.1) THEN
   write(lupri,'(18X,10G18.5)') (expectation(i),i=1,ncontract*dim5)
 ENDIF
 
+!Reset CM values for 'dipole' case
+select case(oneElType)
+case ('dipole')
+  SETTING%SCHEME%CMorder = 0
+  SETTING%SCHEME%CMstart = 0
+end select
+
 END SUBROUTINE II_get_hodi_1el_contract
 
 !> \brief Calculates and stores the screening integrals

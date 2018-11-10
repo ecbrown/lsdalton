@@ -974,7 +974,7 @@ module ls_openrsp_callback
         ! configuration of integrals
         type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary matrices
-        type(Matrix), pointer :: tmp_int(:), tmp_val_int(:)
+        type(Matrix), pointer :: tmp_val_int(:)
         ! matrix pointer to the integrals
         type(Matrix), pointer :: ptr_val_int
         ! incremental recorder
@@ -1097,8 +1097,9 @@ module ls_openrsp_callback
                                                  ls_integral_cfg%nbast,             &
                                                  1_INTK,                            &
                                                  1_INTK,                            &
-                                                 4_INTK)
-                     ls_integral_cfg%ls_setting%SCHEME%CMORDER = 1
+                                                 3_INTK)
+                     ls_integral_cfg%ls_setting%SCHEME%CMorder = 1
+                     ls_integral_cfg%ls_setting%SCHEME%CMstart = 1
                      call ls_getIntegrals(AORdefault,                 &
                                           AORdefault,                 &
                                           AOempty,                    &
@@ -1109,16 +1110,17 @@ module ls_openrsp_callback
                                           ls_integral_cfg%ls_setting, &
                                           ls_integral_cfg%lupri,      &
                                           ls_integral_cfg%luerr)
-                     ls_integral_cfg%ls_setting%SCHEME%CMORDER = 0
+                     ls_integral_cfg%ls_setting%SCHEME%CMorder = 0
+                     ls_integral_cfg%ls_setting%SCHEME%CMstart = 0
 
                      !MaR: Why 4 matrices?
-                     call mem_alloc(tmp_val_int, 4_INTK)
-                     do imat = 1, 4
+                     call mem_alloc(tmp_val_int, 3_INTK)
+                     do imat = 1, 3
                          call mat_init(tmp_val_int(imat),     &
                                        ls_integral_cfg%nbast, &
                                        ls_integral_cfg%nbast)
                      end do
- !FIXME: if retrieve_output() accepts type(Matrixp), we can avoid tmp_int
+ !FIXME: if retrieve_output() accepts type(Matrixp), we can avoid tmp_val_int
                      call retrieve_output(ls_integral_cfg%lupri,      &
                                           ls_integral_cfg%ls_setting, &
                                           tmp_val_int,                &
@@ -1126,10 +1128,10 @@ module ls_openrsp_callback
                      do imat = 1, 3
                          ! converts QcMat to LSDALTON Matrix type
                          call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
-                         call mat_daxpy(1.0_realk, tmp_val_int(imat+1), ptr_val_int)
+                         call mat_daxpy(1.0_realk, tmp_val_int(imat), ptr_val_int)
                      end do
 
-                     do imat = 1, 4
+                     do imat = 1, 3
                          call mat_free(tmp_val_int(imat))
                      end do
                      call mem_dealloc(tmp_val_int)
@@ -1382,6 +1384,10 @@ module ls_openrsp_callback
                     call ls_qcmatrix_zero_mat(val_int,               &
                                               ls_integral_cfg%nbast, &
                                               ls_integral_cfg%nbast)
+                    write(*,*) 'about to call one oper mat'
+                    write(*,*) 'oper num pert', oper_num_pert
+                    write(*,*) 'oper_pert_labels', oper_pert_labels
+                    write(*,*) 'oper pert orders', oper_pert_orders
                     call ls_openrsp_one_oper_mat(oper_num_pert,    &
                                                  oper_pert_labels, &
                                                  oper_pert_orders, &
@@ -1390,6 +1396,8 @@ module ls_openrsp_callback
                                                  val_int)
                     allocate(tmp_exp(2))
                     offset_exp = 0
+                    
+                    write(*,*) 'in one get exp'
                     do imat = 1, 3
                         do idens = 1, num_dmat
                             ierr = QcMatGetMatProdTrace_f(A=val_int(imat),           &
@@ -1397,6 +1405,8 @@ module ls_openrsp_callback
                                                           op_B=MAT_NO_OPERATION,     &
                                                           num_blocks=NUM_COMPONENTS, &
                                                           trace=tmp_exp)
+                            write(*,*) 'idens, imat, tmp_exp', idens, imat, tmp_exp
+                                                          
                             val_exp(offset_exp+2*idens-1:offset_exp+2*idens) = &
                                 val_exp(offset_exp+2*idens-1:offset_exp+2*idens)+ 2.0*tmp_exp
                             if (ierr/=QSUCCESS) then
@@ -1414,6 +1424,7 @@ module ls_openrsp_callback
                         offset_exp = offset_exp+2*num_dmat
                     end do
                     deallocate(tmp_exp)
+                    deallocate(val_int)
                 end if
             end if
         end select
@@ -1989,6 +2000,7 @@ module ls_openrsp_callback
                 offset_exp = offset_exp+2*sum(num_RHS_dmat)
             end do
             deallocate(tmp_exp)
+            deallocate(val_int)
         case default
             ! gets orders of all LSDalton's defined perturbations from given perturbations
             call ls_openrsp_get_pert_orders(oper_num_pert,    &
