@@ -107,7 +107,7 @@ class decinfo_class:
         self.ecorrlag.append(0.0)
         self.ecorrlag.append(0.0)
       else:
-        print "ERROR(get_dec_info): fragtype,",fragtype,"not understood"
+        print ("ERROR(get_dec_info): fragtype,",fragtype,"not understood")
         exit()
 
       #FIRST ROUND GET BASIC INFO 
@@ -252,7 +252,7 @@ class decinfo_class:
           allfound = (found_sf and found_pf and found_nf and found_Ec)
 
       if (not allfound):
-        print "WARNING: Some basic DEC/CC information has not been found\n"
+        print ("WARNING: Some basic DEC/CC information has not been found\n")
 
 
       if (esti):
@@ -371,7 +371,7 @@ class decinfo_class:
       found_s = (foundlags or foundoccs or foundvirts)
       found_p = (foundlagp or foundoccp or foundvirtp)
       if (not (found_s or found_p)):
-          print "WARNING: Single and/or pair fragment energies have not been found\n"
+          print ("WARNING: Single and/or pair fragment energies have not been found\n")
 
       #OUTSIDE SECOND LOOP    
         

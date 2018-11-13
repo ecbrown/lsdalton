@@ -16,7 +16,6 @@ Added
 - Tests on PCM static and dynamic first hyperpolarizability
 - Tests on PCM Two Photon Absorption
 - Tests on PCM static and dynamic second hyperpolarizability (only HF)
-- Polarizable embedding through FraME library
 - SVD solver option for df-J
 
 Changed

@@ -2861,7 +2861,7 @@ subroutine Build_3CenterERIB(myLSitem,nbasisAux,nMO1,nMO2,LUPRI,&
            MaxAllowedDimNU = nbasis2    
            MaxAllowedDimAlpha = MinAOAlphabatchSize
         ELSE
-           call lsquit('Not enough memory or implement batch of 3 indices',-1)
+           call lsquit('Not enough memory or implement batch of 3 indices (A)',-1)
         ENDIF
      ENDIF
   ENDIF
@@ -3217,7 +3217,7 @@ subroutine Build_3CenterERI(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORC
   ELSE
      !free_mem is the number of GB available
      call get_currently_available_memory(free_mem)
-     maxelm = NINT((factor*free_mem)/8.0E0_realk*1.0E9_realk)
+     maxelm = NINT((factor*free_mem)/8.0E0_realk*1E9_realk,kind=8)
   ENDIF
   
   NoBatching = .FALSE.
@@ -3264,7 +3264,7 @@ subroutine Build_3CenterERI(myLSitem,master,nbasis1,nbasis2,nbasisAux,LUPRI,FORC
         print*,'memreq for half transformed array ',dim2*8E-9_realk,' GB'
         print*,'memreq for fully transformed array',dim3*8E-9_realk,' GB'
         print*,'mem available                     ',maxelm*8E-9_realk,' GB'
-        call lsquit('Not enough memory or implement batch of 3 indices',-1)
+        call lsquit('Not enough memory or implement batch of 3 indices (B)',-1)
      ENDIF
   ENDIF
 

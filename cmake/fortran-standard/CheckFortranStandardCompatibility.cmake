@@ -9,6 +9,7 @@ check_fortran_source_compiles(
 
 if(COMPILER_UNDERSTANDS_FORTRAN03)
     add_definitions(-DCOMPILER_UNDERSTANDS_FORTRAN_2003)
+    message("-- compiler understands Fortran 2003")
     # radovan: it is better if code stops at runtim iff
     #          user asks for the functionality that requires -DCOMPILER_UNDERSTANDS_FORTRAN_2003
 #else()
