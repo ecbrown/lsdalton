@@ -51,10 +51,10 @@ subroutine lsopen(lunit,filein,statin,formin,posin)
    character(len=*), optional, intent(in) :: posin
    integer       :: FILELEN, STATLEN, FORMLEN, iunit
    integer       :: LENOUT,LENWRK,IOS,i
-   character(len=200) :: filename, filestatus, fileformat
+   character(len=400) :: filename, filestatus, fileformat
    character(len=80) :: outfil
    character(len=20) :: acc_type,pos
-   character(len=200) :: wrkdir
+   character(len=400) :: wrkdir
    logical :: fileexists
 
    ! default position is 'ASIS'

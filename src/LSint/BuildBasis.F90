@@ -16,13 +16,14 @@ MODULE BUILDBASISSET
   use molecule_typetype
   use basis_typetype
   use basis_type
-  TYPE CAR200
-    CHARACTER(len=200) :: p
-  END TYPE CAR200
+  INTEGER,parameter :: str_len = 400
+  TYPE CAR_BASIS
+    CHARACTER(len=str_len) :: p
+  END TYPE CAR_BASIS
 
   private 
 
-  public :: CAR200, Build_BASIS, COPY_MOLECULE_IDTYPE
+  public :: Build_BASIS, COPY_MOLECULE_IDTYPE
 
 contains
 !> \brief builds the basis structure
@@ -85,11 +86,11 @@ CHARACTER(len=80),OPTIONAL  :: BASISSETNAME
 !INTEGER,pointer         :: CHARGES(:)
 REAL(REALK),pointer         :: CHARGES(:)
 LOGICAL,pointer    :: uCHARGES(:)
-TYPE(CAR200),pointer :: BASISDIR(:)
+TYPE(CAR_BASIS),pointer :: BASISDIR(:)
 INTEGER,pointer    :: LEN_BASISDIR(:)
 INTEGER            :: LUBAS,NEND,i,j,k,IPOLST,IAUG,NBASDIR,IPOS,iBAS2
 LOGICAL            :: FILE_EXIST,POLFUN,CONTRACTED,GCONT,pointcharge,BASIS_EXIST
-TYPE(CAR200),pointer :: STRING(:)
+TYPE(CAR_BASIS),pointer :: STRING(:)
 !INTEGER,pointer  :: BINDEXES(:)
 real(realk)        :: tstart,tend
 integer            :: IT,II,natomtypes,atomtype,MaxCharge,iatom,icharge
@@ -546,7 +547,7 @@ SUBROUTINE GET_BASISSET_LIBS(LUPRI,BASDIR,LENBAS,NBASDIR,doprint)
 !* OBTAIN A STRING CONTAINING THE BASISSET LIBRARY AND LENGTH=LENBAS 
 !****************************************************************
 implicit none
-TYPE(CAR200),pointer :: BASDIR(:)
+TYPE(CAR_BASIS),pointer :: BASDIR(:)
 CHARACTER(len=1000) :: BASISDIR
 INTEGER,pointer  :: LENBAS(:)
 INTEGER          :: IDUMMY,IERR,I,LUPRI,NBASDIR,IPOS,IBAS,IPOSNEW
@@ -609,12 +610,12 @@ IF (doprint) write(lupri,'(A,I3)') 'Number of basis set directories in BASDIR is
 
 IPOS    = 1
 DO IBAS=1,NBASDIR
-  DO I=1,200
+  DO I=1,str_len
     BASDIR(IBAS)%p(I:I) = ' '
   ENDDO
   IPOSNEW = INDEX(BASISDIR(IPOS:1000),':')
   IF (IPOSNEW.EQ.0) THEN
-    IPOSNEW=MIN(IPOS+200,1001)
+    IPOSNEW=MIN(IPOS+str_len,1001)
     LENBAS(IBAS) = 0
     LENBAS(IBAS) = INDEX(BASISDIR(IPOS:IPOSNEW),' ') - 1
   ELSE
@@ -767,7 +768,7 @@ INTEGER                   :: LUBAS
 !> if the basis should be contracted
 LOGICAL                   :: CONTRACTED
 !> basisset name
-CHARACTER(len=200)   :: BASISSETNAME
+CHARACTER(len=str_len)   :: BASISSETNAME
 !> IAUG      : AUGMENTATION LEVEL  
 INTEGER  :: IAUG
 !> POLFUN  : TRUE IF POLARIZATION FUNCTIONS ARE SPECIFIED  
@@ -798,7 +799,7 @@ TYPE(Lsmatrix)        :: ContractionMatrix
 TYPE(Lsmatrix)        :: ContractionMatrixNORM
 TYPE(Lsmatrix)        :: Exponents
 logical             :: segmentedFormat,HFORMAT
-CHARACTER(len=200)  :: STRING
+CHARACTER(len=str_len)  :: STRING
 IF(IPOLST.GT. 0)call lsquit('polarization functions not implemented',lupri)
 SEARCHING=.TRUE.
 ELEMENT=0
@@ -934,7 +935,7 @@ DO I=1,L !number of unique charges in basisset
      BASINFO%ATOMTYPE(atomtype+I)%SHELL(nAngmom)%nprim=0
      BASINFO%ATOMTYPE(atomtype+I)%SHELL(nAngmom)%nsegments=0
   ENDIF
-  DO JJ=1,200
+  DO JJ=1,str_len
      STRING(JJ:JJ) = ' '
   ENDDO
   ENDDO
@@ -1002,10 +1003,10 @@ integer,intent(in) :: lupri,lubas
 !
 logical :: SEARCHING
 INTEGER :: IOS
-CHARACTER(len=200)  :: STRING
+CHARACTER(len=str_len)  :: STRING
 SEARCHING =.TRUE.
 DO WHILE(SEARCHING) 
-   READ(LUBAS,'(A200)', IOSTAT=ios) STRING
+   READ(LUBAS,'(A400)', IOSTAT=ios) STRING
    IF(STRING(1:17).EQ.'USERDEFINED BASIS')THEN
       SEARCHING=.FALSE.
    ENDIF
@@ -1017,11 +1018,11 @@ end subroutine FIND_BASIS_IN_MOLFILE
 !> \date 2010
 SUBROUTINE FIND_POSITION_ON_FILE(LUPRI,LUBAS,CHARGE,BASISSETNAME,ELEMENT,HFORMAT,STRING) 
 implicit none 
-CHARACTER(len=200)  :: STRING
+CHARACTER(len=str_len)  :: STRING
 CHARACTER(len=1)    :: SIGN
 INTEGER             :: CHARGE,NUCLEARCHARGE,ios,ELEMENT,LUBAS,LUPRI,IPOS
 LOGICAL             :: SEARCHING,SEARCHING_H,HFORMAT
-CHARACTER(len=200)   :: BASISSETNAME
+CHARACTER(len=str_len)   :: BASISSETNAME
 CHARACTER(len=10)   :: atname(74)
 atname = (/'HYDROGEN  ','HELIUM    ','LITHIUM   ',&
      & 'BERYLLIUM ','BORON     ','CARBON    ','NITROGEN  ',&
@@ -1106,7 +1107,7 @@ SUBROUTINE TEST_IF_NEXT_ANGMOM_OR_NEW_ELM(LUPRI,LUBAS, nExponential, nOrbitals, 
 implicit none
 INTEGER             :: LUBAS,nExponential, nOrbitals,ELEMENT,ios,LUPRI,IPOS,IATOM
 LOGICAL             :: BLANK,NEWEL,HFORMAT,START
-CHARACTER(len=200)  :: STRING
+CHARACTER(len=str_len)  :: STRING
 CHARACTER(len=1)    :: SIGN
 CHARACTER(len=10)   :: atname(74)
 atname = (/'HYDROGEN  ','HELIUM    ','LITHIUM   ',&
