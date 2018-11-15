@@ -40,6 +40,7 @@ option(ENABLE_OMP            "Enable OpenMP parallelization"                    
 option(ENABLE_LSLIB          "Enable liblsdalton for external linking"          OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
+set(ENABLE_FRAME OFF)
 option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         OFF)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
 option(ENABLE_CSR            "Enable MKL compressed sparse row"                 OFF)
@@ -55,20 +56,20 @@ option(ENABLE_RSP            "Enable Response code in LSDALTON"                 
 option(ENABLE_QMMM_CUDA      "Enable QMMM CUDA library"                         OFF) # radovan: untested
 option(ENABLE_CHEMSHELL      "Compile for ChemShell"                            OFF)
 option(ENABLE_QCMATRIX       "Enable QcMatrix library"                          OFF)
-#option(ENABLE_OPENRSP        "Enable OpenRSP library (need QcMatrix library)"   OFF) # Simen: Currently turned off in the master branch
+option(ENABLE_OPENRSP        "Enable OpenRSP library (need QcMatrix library)"   OFF)
 option(ENABLE_BUILTIN_BLAS   "Enable builtin BLAS implementation (slow)"        OFF)
 option(ENABLE_AUTO_BLAS      "Enable CMake to autodetect BLAS"                  ON)
 option(ENABLE_BUILTIN_LAPACK "Enable builtin LAPACK implementation (slow)"      OFF)
 option(ENABLE_AUTO_LAPACK    "Enable CMake to autodetect LAPACK"                ON)
-option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          ON)
+option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          OFF)
 option(FORCE_DEC             "Force Enable Divide-Expand-Consolidate module"    OFF)
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 #external dependent option
 option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
 
-# Gen1Int interface, OpenRSP needs QcMatrix library
-if(ENABLE_OPENRSP)
+# Gen1Int interface, OpenRSP and FraME need QcMatrix library
+if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
     set(ENABLE_QCMATRIX ON)
 endif()
 
@@ -79,6 +80,7 @@ endif()
 
 set(EXTERNAL_LIBS)
 
+include(GNUInstallDirs)
 include(ConfigVersion)
 include(SourcesLSDALTON)
 include(ConfigArchitecture)

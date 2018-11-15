@@ -4,8 +4,10 @@
 !> \date 2015-02-20
 module ls_openrsp_callback
 
+    use, intrinsic :: iso_c_binding
     use precision, only: INTK, realk
     use Matrix_module, only: Matrix
+    use matrix_operations, only: mat_sqnorm2
     use qcmatrix_f, only: QSUCCESS,               &
                           QSYMMAT,                &
                           QREALMAT,               &
@@ -27,7 +29,9 @@ module ls_openrsp_callback
                           QcMatGetMatProdTrace_f, &
                           QcMatZeroEntries_f,     &
                           QcMatDestroy_f
-    use ls_qcmatrix_wrapper, only: ls_qcmatrix_zero_mat, &
+    use ls_qcmatrix_wrapper, only: NUM_COMPONENTS,       &
+                                   IDX_BLOCKS,           &
+                                   ls_qcmatrix_zero_mat, &
                                    ls_qcmatrix_get_host_mat
     use ls_openrsp_perturbations
 
@@ -51,7 +55,6 @@ module ls_openrsp_callback
     end type openrsp_solver_cfg_t
 
     type, public :: openrsp_nucham_cfg_t
-        private
         integer lupri
         integer luerr
         integer(kind=INTK) num_atoms
@@ -60,10 +63,10 @@ module ls_openrsp_callback
 
     ! configurations for integral evaluation
     type, public :: openrsp_integral_cfg_t
-        private
         integer nbast
         integer lupri
         integer luerr
+        integer(kind=INTK) num_atoms
         type(LSSETTING), pointer :: ls_setting
     end type openrsp_integral_cfg_t
 
@@ -72,7 +75,7 @@ module ls_openrsp_callback
 !FIXME: or put them into ls_openrsp_perturbations.F90?
     ! perturbations that nuclear Hamiltonian depend on
     integer(kind=INTK), parameter, public :: OPENRSP_NUCHAM_NUM_PERT = 5_INTK
-    integer(kind=INTK), parameter, public ::                                       &
+    integer(kind=QcPertInt), parameter, public ::                                  &
         OPENRSP_NUCHAM_PERT_LABELS(OPENRSP_NUCHAM_NUM_PERT) = (/OPENRSP_GEO_PERT,  &
                                                                 OPENRSP_EL_PERT,   &
                                                                 OPENRSP_ELGR_PERT, &
@@ -86,7 +89,7 @@ module ls_openrsp_callback
                                                                 2_INTK/)
     ! perturbations that overlap integrals depend on
     integer(kind=INTK), parameter, public :: OPENRSP_OVERLAP_NUM_PERT = 2_INTK
-    integer(kind=INTK), parameter, public ::                                        &
+    integer(kind=QcPertInt), parameter, public ::                                   &
         OPENRSP_OVERLAP_PERT_LABELS(OPENRSP_OVERLAP_NUM_PERT) = (/OPENRSP_GEO_PERT, &
                                                                   OPENRSP_MAG_PERT/)
     integer(kind=INTK), parameter, public ::                               &
@@ -94,7 +97,7 @@ module ls_openrsp_callback
                                                                   2_INTK/)
     ! perturbations that one-electron operators depend on
     integer(kind=INTK), parameter, public :: OPENRSP_ONEOPER_NUM_PERT = 5_INTK
-    integer(kind=INTK), parameter, public ::                                         &
+    integer(kind=QcPertInt), parameter, public ::                                    &
         OPENRSP_ONEOPER_PERT_LABELS(OPENRSP_ONEOPER_NUM_PERT) = (/OPENRSP_GEO_PERT,  &
                                                                   OPENRSP_EL_PERT,   &
                                                                   OPENRSP_ELGR_PERT, &
@@ -108,7 +111,7 @@ module ls_openrsp_callback
                                                                   2_INTK/)
     ! perturbations that two-electron operators depend on
     integer(kind=INTK), parameter, public :: OPENRSP_TWOOPER_NUM_PERT = 2_INTK
-    integer(kind=INTK), parameter, public ::                                        &
+    integer(kind=QcPertInt), parameter, public ::                                   &
         OPENRSP_TWOOPER_PERT_LABELS(OPENRSP_TWOOPER_NUM_PERT) = (/OPENRSP_GEO_PERT, &
                                                                  OPENRSP_MAG_PERT/)
     integer(kind=INTK), parameter, public :: &
@@ -116,7 +119,7 @@ module ls_openrsp_callback
                                                                   2_INTK/)
     ! perturbations that XC functionals depend on
     integer(kind=INTK), parameter, public :: OPENRSP_XCFUN_NUM_PERT = 6_INTK
-    integer(kind=INTK), parameter, public ::                                     &
+    integer(kind=QcPertInt), parameter, public ::                                &
         OPENRSP_XCFUN_PERT_LABELS(OPENRSP_XCFUN_NUM_PERT) = (/OPENRSP_NULL_PERT, &
                                                               OPENRSP_GEO_PERT,  &
                                                               OPENRSP_EL_PERT,   &
@@ -130,11 +133,6 @@ module ls_openrsp_callback
                                                               1_INTK,  &
                                                               2_INTK,  &  !FIXME: to check
                                                               2_INTK/)
-    ! one component
-!FIXME: moves to another module file (see also LSDALTON/qcmatrix/ls_qcmatrix.F90)?
-    integer(kind=INTK), parameter, private :: NUM_COMPONENTS = 1_INTK
-    integer(kind=INTK), parameter, private :: IDX_BLOCKS(2) = (/ &
-        1_INTK,1_INTK/)
 
     ! orders of all LSDalton's defined perturbations from given perturbations of
     ! callback subroutines
@@ -161,9 +159,9 @@ module ls_openrsp_callback
     !> \param nbast Number of basis sets
     !> \param lupri Default print unit
     !> \param luerr Default error print unit
-    !> \param ls_setting Integral evalualtion settings
-    !> \param decomp Contains settings for decomposition and OAO decomposed overlap
-    !> \param rspsolverinput General information for response solver
+    !> \param ls_setting Integral evaluation settings
+    !> \param ls_decomp Contains settings for decomposition and OAO decomposed overlap
+    !> \param ls_solver_input General information for response solver
     !> \param F Fock matrix
     !> \param D Density matrix
     !> \param S Overlap matrix
@@ -175,8 +173,8 @@ module ls_openrsp_callback
                                    lupri,             &
                                    luerr,             &
                                    ls_setting,        &
-                                   decomp,            &
-                                   rspsolverinput,    &
+                                   ls_decomp,         &
+                                   ls_solver_input,   &
                                    F,                 &
                                    D,                 &
                                    S,                 &
@@ -193,8 +191,8 @@ module ls_openrsp_callback
         integer, intent(in) :: lupri
         integer, intent(in) :: luerr
         type(LSSETTING), target, intent(in) :: ls_setting
-        type(DecompItem), intent(in) :: decomp
-        type(RSPSOLVERinputitem), intent(in) :: rspsolverinput
+        type(DecompItem), intent(in) :: ls_decomp
+        type(RSPSOLVERinputitem), intent(in) :: ls_solver_input
         type(Matrix), target, intent(in) :: F
         type(Matrix), target, intent(in) :: D
         type(Matrix), target, intent(in) :: S
@@ -204,23 +202,21 @@ module ls_openrsp_callback
         ! sets the configuration for linear response equation/response eigenvalue solvers
         ls_rsp_solver_cfg%nbast = nbast
         ls_rsp_solver_cfg%lupri = lupri
-!FIXME: add options to change the threshold for solver
-!ls_rsp_solver_cfg%molcfg%solver%rsp_conv_factor = 0.00000001_realk
         call init_rsp_molcfg(ls_rsp_solver_cfg%molcfg, &
                              S,                        &
                              num_atoms,                &
                              lupri,                    &
                              luerr,                    &
                              ls_setting,               &
-                             decomp,                   &
-                             rspsolverinput)
+                             ls_decomp,                &
+                             ls_solver_input)
         !FIXME: what should be used for the first and last arguments
         call rsp_init(0_INTK, 1_INTK, 1_INTK, 1_INTK, 0_INTK)
         ls_rsp_solver_cfg%F => F
         ls_rsp_solver_cfg%D => D
         ls_rsp_solver_cfg%S => S
         ! for MO preconditioning
-        call util_save_MOinfo(F, S, decomp%nocc)
+        call util_save_MOinfo(F, S, ls_decomp%nocc)
         ! sets the configuration for nuclear Hamiltonian
         ls_nucham_cfg%lupri = lupri
         ls_nucham_cfg%luerr = luerr
@@ -230,6 +226,7 @@ module ls_openrsp_callback
         ls_integral_cfg%nbast = nbast
         ls_integral_cfg%lupri = lupri
         ls_integral_cfg%luerr = luerr
+        ls_integral_cfg%num_atoms = num_atoms
         ls_integral_cfg%ls_setting => ls_setting
     end subroutine ls_openrsp_init_cfg
 
@@ -246,17 +243,14 @@ module ls_openrsp_callback
     !>                  linear response equation, the real and imaginary parts
     !>                  of each frequency sum are consecutive in memory
     !> \param RHS_mat Right-hand side matrices
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \return X_sol Solved response parameters
     subroutine ls_openrsp_linear_rsp_solver(num_pert,      &
                                             num_comps,     &
                                             num_freq_sums, &
                                             freq_sums,     &
                                             RHS_mat,       &
-                                            len_ctx,       &
                                             user_ctx,      &
                                             X_sol)
         use memory_handling, only: mem_alloc, &
@@ -271,11 +265,10 @@ module ls_openrsp_callback
         integer(kind=INTK), intent(in) :: num_freq_sums(num_pert)
         real(kind=realk), intent(in) :: freq_sums(2*sum(num_freq_sums))
         type(QcMat), intent(in) :: RHS_mat(dot_product(num_comps,num_freq_sums))
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         type(QcMat), intent(inout) :: X_sol(dot_product(num_comps,num_freq_sums))
         ! configuration of linear response solver
-        type(openrsp_solver_cfg_t) :: ls_rsp_solver_cfg
+        type(openrsp_solver_cfg_t), pointer :: ls_rsp_solver_cfg
         ! temporary frequency
         real(kind=realk) tmp_freq_sum(2)
         ! data type of RHS vector
@@ -293,7 +286,7 @@ module ls_openrsp_callback
         ! error information
         integer(kind=4) ierr
         ! gets configuration of the linear response solver
-        ls_rsp_solver_cfg = transfer(user_ctx, ls_rsp_solver_cfg)
+        call c_f_pointer(user_ctx, ls_rsp_solver_cfg)
         ! allocates memory for temporary matrices
         call mem_alloc(tmp_RHS_mat, 1_INTK)
         call mem_alloc(tmp_X_sol, 1_INTK)
@@ -392,16 +385,13 @@ module ls_openrsp_callback
     !> \param nuc_num_pert Number of perturbations on the nuclear Hamiltonian
     !> \param nuc_pert_labels Labels of perturbations on the nuclear Hamiltonian
     !> \param nuc_pert_orders Orders of perturbations on the nuclear Hamiltonian
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \param size_pert Size of the perturbations on the nuclear Hamiltonian
     !> \return val_nuc Contribution of the nuclear Hamiltonian to be added
     subroutine ls_openrsp_get_nuc_contrib(nuc_num_pert,    &
                                           nuc_pert_labels, &
                                           nuc_pert_orders, &
-                                          len_ctx,         &
                                           user_ctx,        &
                                           size_pert,       &
                                           val_nuc)
@@ -410,20 +400,19 @@ module ls_openrsp_callback
                                         II_get_nuc_Quad,    &
                                         II_get_nucdip
         integer(kind=INTK), intent(in) :: nuc_num_pert
-        integer(kind=INTK), intent(in) :: nuc_pert_labels(nuc_num_pert)
+        integer(kind=QcPertInt), intent(in) :: nuc_pert_labels(nuc_num_pert)
         integer(kind=INTK), intent(in) :: nuc_pert_orders(nuc_num_pert)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: size_pert
         real(kind=realk), intent(inout) :: val_nuc(2*size_pert)
         ! configuration of nuclear Hamiltonian
-        type(openrsp_nucham_cfg_t) :: ls_nucham_cfg
+        type(openrsp_nucham_cfg_t), pointer :: ls_nucham_cfg
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_val(:)
         integer(kind=INTK) ival
         integer(kind=4) ierr
         ! gets configuration of nuclear Hamiltonian
-        ls_nucham_cfg = transfer(user_ctx, ls_nucham_cfg)
+        call c_f_pointer(user_ctx, ls_nucham_cfg)
         select case (nuc_num_pert)
         ! calculates the nuclear repulsion energy contribution
         case (0)
@@ -463,6 +452,7 @@ module ls_openrsp_callback
                     if (ls_pert_orders(OPENRSP_GEO_PERT)==0) then
                         call II_get_nucdip(ls_nucham_cfg%ls_setting, &
                                            tmp_val)
+                        tmp_val = -1.0 * tmp_val
                     else
                         call rsp_nucpot(sum(nuc_pert_orders),                               &
                                         ls_pert_orders(OPENRSP_GEO_PERT),                   &
@@ -470,7 +460,7 @@ module ls_openrsp_callback
                                         ls_nucham_cfg%ls_setting,                           &
                                         (/'EL  ','NONE'/),                                  &
                                         3,                                                  &
-                                        (/(ival,ival=1,ls_pert_orders(OPENRSP_GEO_PERT))/), & !FIXME: is it correct?
+                                        (/1, 2/), &
                                         size_pert,                                          &
                                         tmp_val)
                     end if
@@ -519,7 +509,6 @@ module ls_openrsp_callback
                                             ls_nucham_cfg%lupri,      &
                                             ls_nucham_cfg%luerr)
                 else
-                    write(*,*) 'calling all geo routine'
                     call rsp_nucpot(sum(nuc_pert_orders),                               &
                                     ls_pert_orders(OPENRSP_GEO_PERT),                   &
                                     ls_nucham_cfg%num_atoms,                            &
@@ -551,10 +540,8 @@ module ls_openrsp_callback
     !> \param oper_num_pert Number of perturbations on the overlap operator
     !> \param oper_pert_labels Labels of perturbations on the overlap operator
     !> \param oper_pert_orders Orders of perturbations on the overlap operator
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \param num_int Number of the integral matrices
     !> \return val_int Integral matrices to be added
     subroutine ls_openrsp_overlap_mat(bra_num_pert,     &
@@ -566,7 +553,6 @@ module ls_openrsp_callback
                                       oper_num_pert,    &
                                       oper_pert_labels, &
                                       oper_pert_orders, &
-                                      len_ctx,          &
                                       user_ctx,         &
                                       num_int,          &
                                       val_int)
@@ -577,20 +563,19 @@ module ls_openrsp_callback
                                      mat_free
         use IntegralInterfaceMOD, only: II_get_overlap
         integer(kind=INTK), intent(in) :: bra_num_pert
-        integer(kind=INTK), intent(in) :: bra_pert_labels(bra_num_pert)
+        integer(kind=QcPertInt), intent(in) :: bra_pert_labels(bra_num_pert)
         integer(kind=INTK), intent(in) :: bra_pert_orders(bra_num_pert)
         integer(kind=INTK), intent(in) :: ket_num_pert
-        integer(kind=INTK), intent(in) :: ket_pert_labels(ket_num_pert)
+        integer(kind=QcPertInt), intent(in) :: ket_pert_labels(ket_num_pert)
         integer(kind=INTK), intent(in) :: ket_pert_orders(ket_num_pert)
         integer(kind=INTK), intent(in) :: oper_num_pert
-        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
         ! configuration of integrals
-        type(openrsp_integral_cfg_t) :: ls_integral_cfg
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! orders of all LSDalton's defined perturbations from given perturbations
         ! on the bra and ket centers
         integer(kind=INTK) ls_bra_pert_orders(OPENRSP_NUM_PERT)
@@ -602,7 +587,7 @@ module ls_openrsp_callback
         ! error information
         integer(kind=4) ierr
         ! gets configuration of integrals
-        ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
+        call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (bra_num_pert)
         case (0)
             select case (ket_num_pert)
@@ -725,10 +710,8 @@ module ls_openrsp_callback
     !> \param oper_pert_orders Orders of perturbations on the overlap operator
     !> \param num_dmat Number of atomic orbital based density matrices
     !> \param dens_mat Atomic orbital based density matrices
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \param num_exp Number of the expectation values
     !> \return val_exp Expectation values to be added
     subroutine ls_openrsp_overlap_exp(bra_num_pert,     &
@@ -742,7 +725,6 @@ module ls_openrsp_callback
                                       oper_pert_orders, &
                                       num_dmat,         &
                                       dens_mat,         &
-                                      len_ctx,          &
                                       user_ctx,         &
                                       num_exp,          &
                                       val_exp)
@@ -753,24 +735,23 @@ module ls_openrsp_callback
                                      mat_daxpy,  &
                                      mat_free
         integer(kind=INTK), intent(in) :: bra_num_pert
-        integer(kind=INTK), intent(in) :: bra_pert_labels(bra_num_pert)
+        integer(kind=QcPertInt), intent(in) :: bra_pert_labels(bra_num_pert)
         integer(kind=INTK), intent(in) :: bra_pert_orders(bra_num_pert)
         integer(kind=INTK), intent(in) :: ket_num_pert
-        integer(kind=INTK), intent(in) :: ket_pert_labels(ket_num_pert)
+        integer(kind=QcPertInt), intent(in) :: ket_pert_labels(ket_num_pert)
         integer(kind=INTK), intent(in) :: ket_pert_orders(ket_num_pert)
         integer(kind=INTK), intent(in) :: oper_num_pert
-        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: num_dmat
         type(QcMat), intent(in) :: dens_mat(num_dmat)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_exp
         real(kind=realk), intent(inout) :: val_exp(2*num_exp)
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_exp(:)
         ! configuration of integrals
-        type(openrsp_integral_cfg_t) :: ls_integral_cfg
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! orders of all LSDalton's defined perturbations from given perturbations
         ! on the bra and ket centers
         integer(kind=INTK) ls_bra_pert_orders(OPENRSP_NUM_PERT)
@@ -788,7 +769,7 @@ module ls_openrsp_callback
         type(Matrix), pointer :: tmp_dens(:)
 
         ! gets configuration of integrals
-        ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
+        call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (bra_num_pert)
         case (0)
             select case (ket_num_pert)
@@ -814,7 +795,6 @@ module ls_openrsp_callback
                                                 oper_num_pert,    &
                                                 oper_pert_labels, &
                                                 oper_pert_orders, &
-                                                len_ctx,          &
                                                 user_ctx,         &
                                                 1_INTK,           &
                                                 val_int)
@@ -962,16 +942,13 @@ module ls_openrsp_callback
     !> \param oper_num_pert Number of perturbations on the one-electron operators
     !> \param oper_pert_labels Labels of perturbations on the one-electron operators
     !> \param oper_pert_orders Orders of perturbations on the one-electron operators
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \param num_int Number of the integral matrices
     !> \return val_int Integral matrices to be added
     subroutine ls_openrsp_one_oper_mat(oper_num_pert,    &
                                        oper_pert_labels, &
                                        oper_pert_orders, &
-                                       len_ctx,          &
                                        user_ctx,         &
                                        num_int,          &
                                        val_int)
@@ -989,16 +966,15 @@ module ls_openrsp_callback
                                      mat_free
         use TYPEDEF, only: retrieve_output
         integer(kind=INTK), intent(in) :: oper_num_pert
-        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
         ! configuration of integrals
-        type(openrsp_integral_cfg_t) :: ls_integral_cfg
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary matrices
-        type(Matrix), pointer :: tmp_int(:), tmp_val_int(:)
+        type(Matrix), pointer :: tmp_val_int(:)
         ! matrix pointer to the integrals
         type(Matrix), pointer :: ptr_val_int
         ! incremental recorder
@@ -1006,7 +982,7 @@ module ls_openrsp_callback
         ! error information
         integer(kind=4) ierr
         ! gets configuration of integrals
-        ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
+        call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (oper_num_pert)
         ! one-electron Hamiltonian
         case (0)
@@ -1121,8 +1097,9 @@ module ls_openrsp_callback
                                                  ls_integral_cfg%nbast,             &
                                                  1_INTK,                            &
                                                  1_INTK,                            &
-                                                 4_INTK)
-                     ls_integral_cfg%ls_setting%SCHEME%CMORDER = 1
+                                                 3_INTK)
+                     ls_integral_cfg%ls_setting%SCHEME%CMorder = 1
+                     ls_integral_cfg%ls_setting%SCHEME%CMstart = 1
                      call ls_getIntegrals(AORdefault,                 &
                                           AORdefault,                 &
                                           AOempty,                    &
@@ -1133,16 +1110,17 @@ module ls_openrsp_callback
                                           ls_integral_cfg%ls_setting, &
                                           ls_integral_cfg%lupri,      &
                                           ls_integral_cfg%luerr)
-                     ls_integral_cfg%ls_setting%SCHEME%CMORDER = 0
+                     ls_integral_cfg%ls_setting%SCHEME%CMorder = 0
+                     ls_integral_cfg%ls_setting%SCHEME%CMstart = 0
 
                      !MaR: Why 4 matrices?
-                     call mem_alloc(tmp_val_int, 4_INTK)
-                     do imat = 1, 4
+                     call mem_alloc(tmp_val_int, 3_INTK)
+                     do imat = 1, 3
                          call mat_init(tmp_val_int(imat),     &
                                        ls_integral_cfg%nbast, &
                                        ls_integral_cfg%nbast)
                      end do
- !FIXME: if retrieve_output() accepts type(Matrixp), we can avoid tmp_int
+ !FIXME: if retrieve_output() accepts type(Matrixp), we can avoid tmp_val_int
                      call retrieve_output(ls_integral_cfg%lupri,      &
                                           ls_integral_cfg%ls_setting, &
                                           tmp_val_int,                &
@@ -1150,10 +1128,10 @@ module ls_openrsp_callback
                      do imat = 1, 3
                          ! converts QcMat to LSDALTON Matrix type
                          call ls_qcmatrix_get_host_mat(val_int(imat), QREALMAT, ptr_val_int)
-                         call mat_daxpy(1.0_realk, tmp_val_int(imat+1), ptr_val_int)
+                         call mat_daxpy(1.0_realk, tmp_val_int(imat), ptr_val_int)
                      end do
 
-                     do imat = 1, 4
+                     do imat = 1, 3
                          call mat_free(tmp_val_int(imat))
                      end do
                      call mem_dealloc(tmp_val_int)
@@ -1174,10 +1152,8 @@ module ls_openrsp_callback
     !> \param oper_pert_orders Orders of perturbations on the one-electron operators
     !> \param num_dmat Number of atomic orbital based density matrices
     !> \param dens_mat Atomic orbital based density matrices
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \param num_exp Number of the expectation values
     !> \return val_exp Expectation values to be added
     subroutine ls_openrsp_one_oper_exp(oper_num_pert,    &
@@ -1185,7 +1161,6 @@ module ls_openrsp_callback
                                        oper_pert_orders, &
                                        num_dmat,         &
                                        dens_mat,         &
-                                       len_ctx,          &
                                        user_ctx,         &
                                        num_exp,          &
                                        val_exp)
@@ -1196,18 +1171,17 @@ module ls_openrsp_callback
                                      mat_daxpy,  &
                                      mat_free
         integer(kind=INTK), intent(in) :: oper_num_pert
-        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: num_dmat
         type(QcMat), intent(in) :: dens_mat(num_dmat)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_exp
         real(kind=realk), intent(inout) :: val_exp(2*num_exp)
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_exp(:)
         ! configuration of integrals
-        type(openrsp_integral_cfg_t) :: ls_integral_cfg
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary matrices
         type(QcMat), pointer :: val_int(:)
         ! offset of expectation values
@@ -1223,7 +1197,7 @@ module ls_openrsp_callback
         type(Matrix), pointer :: tmp_dens(:)
 
         ! gets configuration of integrals
-        ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
+        call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (oper_num_pert)
         ! one-electron Hamiltonian
         case (0)
@@ -1335,7 +1309,7 @@ module ls_openrsp_callback
                         else
                             do k = 1, num_exp
                                 val_exp(2*k-1) = val_exp(2*k-1) &
-                                               + 2.0*tmp_exp(k) 
+                                               + 2.0*tmp_exp(k)
                             end do
                         end if
 
@@ -1410,15 +1384,20 @@ module ls_openrsp_callback
                     call ls_qcmatrix_zero_mat(val_int,               &
                                               ls_integral_cfg%nbast, &
                                               ls_integral_cfg%nbast)
+                    write(*,*) 'about to call one oper mat'
+                    write(*,*) 'oper num pert', oper_num_pert
+                    write(*,*) 'oper_pert_labels', oper_pert_labels
+                    write(*,*) 'oper pert orders', oper_pert_orders
                     call ls_openrsp_one_oper_mat(oper_num_pert,    &
                                                  oper_pert_labels, &
                                                  oper_pert_orders, &
-                                                 len_ctx,          &
                                                  user_ctx,         &
                                                  3_INTK,           &
                                                  val_int)
                     allocate(tmp_exp(2))
                     offset_exp = 0
+                    
+                    write(*,*) 'in one get exp'
                     do imat = 1, 3
                         do idens = 1, num_dmat
                             ierr = QcMatGetMatProdTrace_f(A=val_int(imat),           &
@@ -1426,6 +1405,8 @@ module ls_openrsp_callback
                                                           op_B=MAT_NO_OPERATION,     &
                                                           num_blocks=NUM_COMPONENTS, &
                                                           trace=tmp_exp)
+                            write(*,*) 'idens, imat, tmp_exp', idens, imat, tmp_exp
+                                                          
                             val_exp(offset_exp+2*idens-1:offset_exp+2*idens) = &
                                 val_exp(offset_exp+2*idens-1:offset_exp+2*idens)+ 2.0*tmp_exp
                             if (ierr/=QSUCCESS) then
@@ -1443,6 +1424,7 @@ module ls_openrsp_callback
                         offset_exp = offset_exp+2*num_dmat
                     end do
                     deallocate(tmp_exp)
+                    deallocate(val_int)
                 end if
             end if
         end select
@@ -1458,10 +1440,8 @@ module ls_openrsp_callback
     !> \param oper_pert_orders Orders of perturbations on the two-electron operator
     !> \param num_dmat Number of atomic orbital based density matrices
     !> \param dens_mat Atomic orbital based density matrices
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \param num_int Number of the integral matrices
     !> \return val_int Integral matrices to be added
     subroutine ls_openrsp_two_oper_mat(oper_num_pert,    &
@@ -1469,7 +1449,6 @@ module ls_openrsp_callback
                                        oper_pert_orders, &
                                        num_dmat,         &
                                        dens_mat,         &
-                                       len_ctx,          &
                                        user_ctx,         &
                                        num_int,          &
                                        val_int)
@@ -1481,17 +1460,16 @@ module ls_openrsp_callback
                                      mat_free
         use IntegralInterfaceMOD, only: II_get_Fock_mat
         integer(kind=INTK), intent(in) :: oper_num_pert
-        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: num_dmat
         type(QcMat), intent(in) :: dens_mat(num_dmat)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
 
         ! configuration of integrals
-        type(openrsp_integral_cfg_t) :: ls_integral_cfg
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! data type of AO density matrices
         integer(kind=INTK), pointer :: data_type(:)
         ! numbers of real and imaginary AO density matrices
@@ -1511,7 +1489,7 @@ module ls_openrsp_callback
         ! error information
         integer(kind=4) ierr
         ! gets configuration of integrals
-        ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
+        call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (oper_num_pert)
         ! unperturbed two-electron integrals
         case (0)
@@ -1916,10 +1894,8 @@ module ls_openrsp_callback
     !> \param num_RHS_dmat Number of RHS AO based density matrices passed for
     !>                     each RHS density matrix perturbation tuple
     !> \param RHS_dens_mat RHS AO based density matrices
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \param num_exp Number of the expectation values
     !> \return val_exp Expectation values to be added
     subroutine ls_openrsp_two_oper_exp(oper_num_pert,    &
@@ -1930,7 +1906,6 @@ module ls_openrsp_callback
                                        LHS_dens_mat,     &
                                        num_RHS_dmat,     &
                                        RHS_dens_mat,     &
-                                       len_ctx,          &
                                        user_ctx,         &
                                        num_exp,          &
                                        val_exp)
@@ -1940,21 +1915,20 @@ module ls_openrsp_callback
                                      mat_assign, &
                                      mat_free
         integer(kind=INTK), intent(in) :: oper_num_pert
-        integer(kind=INTK), intent(in) :: oper_pert_labels(oper_num_pert)
+        integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
         integer(kind=INTK), intent(in) :: dmat_len_tuple
         integer(kind=INTK), intent(in) :: num_LHS_dmat(dmat_len_tuple)
         type(QcMat), intent(in) :: LHS_dens_mat(sum(num_LHS_dmat))
         integer(kind=INTK), intent(in) :: num_RHS_dmat(dmat_len_tuple)
         type(QcMat), intent(in) :: RHS_dens_mat(sum(num_RHS_dmat))
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_exp
         real(kind=realk), intent(inout) :: val_exp(2*num_exp)
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_exp(:)
         ! configuration of integrals
-        type(openrsp_integral_cfg_t) :: ls_integral_cfg
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary matrices
         type(QcMat), pointer :: val_int(:)
         ! offset of expectation values
@@ -1972,7 +1946,7 @@ module ls_openrsp_callback
         type(Matrix), pointer :: tmp_LHS_dens(:), tmp_RHS_dens(:)
 
         ! gets configuration of integrals
-        ls_integral_cfg = transfer(user_ctx, ls_integral_cfg)
+        call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (oper_num_pert)
         ! unperturbed two-electron integrals
         case (0)
@@ -1994,7 +1968,6 @@ module ls_openrsp_callback
                                          oper_pert_orders,  &
                                          sum(num_LHS_dmat), &
                                          LHS_dens_mat,      &
-                                         len_ctx,           &
                                          user_ctx,          &
                                          sum(num_LHS_dmat), &
                                          val_int)
@@ -2027,6 +2000,7 @@ module ls_openrsp_callback
                 offset_exp = offset_exp+2*sum(num_RHS_dmat)
             end do
             deallocate(tmp_exp)
+            deallocate(val_int)
         case default
             ! gets orders of all LSDalton's defined perturbations from given perturbations
             call ls_openrsp_get_pert_orders(oper_num_pert,    &
@@ -2038,6 +2012,8 @@ module ls_openrsp_callback
                 ls_pert_orders(OPENRSP_ELGR_PERT)==0 .and. &
                 ls_pert_orders(OPENRSP_MAG0_PERT)==0) then
                 ! MaR: New setup of density matrices for contraction
+                
+                
 
                 ! Get total size of LHS and RHS dmats and allocate
 
@@ -2053,10 +2029,6 @@ module ls_openrsp_callback
                 m = 1
                 l_now = 0
                 r_now = 0
-
-!                 write(*,*) 'dmat len tuple', dmat_len_tuple
-!                 write(*,*) 'num LHS dmat 1', num_LHS_dmat(1)
-!                 write(*,*) 'num RHS dmat 1', num_RHS_dmat(1)
 
                 do i = 1, sum(num_LHS_dmat)
                      call mat_init(tmp_LHS_dens(i),       &
@@ -2076,176 +2048,75 @@ module ls_openrsp_callback
                                                    ptr_RHS_dens)
                      call mat_assign(tmp_RHS_dens(i), ptr_RHS_dens)
                 end do
-!                 do i = 1, dmat_len_tuple
-!                    do j = 1, num_LHS_dmat(i)
-!                       do k = 1, num_RHS_dmat(i)
-!                           call mat_init(tmp_RHS_dens(m),       &
-!                                         ls_integral_cfg%nbast, &
-!                                         ls_integral_cfg%nbast)
-!                           call ls_qcmatrix_get_host_mat(RHS_dens_mat(r_now + k), &
-!                                                         QREALMAT,                &
-!                                                         ptr_RHS_dens)
-!                           call mat_assign(tmp_LHS_dens(m), ptr_RHS_dens)
-!                           m = m + 1
-!                       end do
-!                    end do
-!                    l_now = l_now + num_LHS_dmat(i)
-!                    r_now = r_now + num_RHS_dmat(i)
-!                 end do
+
                 ! End new
 
                 ! MaR: Begin new geo. deriv. handling
                 if (ls_pert_orders(OPENRSP_GEO_PERT)/=0 .and. &
                     ls_pert_orders(OPENRSP_MAG_PERT)==0) then
-!                     ! Set up the call
-!                     call mem_alloc(tmp_LHS_dens, sum(num_LHS_dmat))
-!                     call mem_alloc(tmp_RHS_dens, sum(num_RHS_dmat))
-!                     do imat = 1, sum(num_LHS_dmat)
-!                         call mat_init(tmp_LHS_dens(imat),    &
-!                                       ls_integral_cfg%nbast, &
-!                                       ls_integral_cfg%nbast)
-!                     end do
-!                     do imat = 1, sum(num_RHS_dmat)
-!                         call mat_init(tmp_RHS_dens(imat),    &
-!                                       ls_integral_cfg%nbast, &
-!                                       ls_integral_cfg%nbast)
-!                     end do
-!                     ! MaR: See fixme at start of routine concerning num_LHS_dmat and num_RHS_dmat: Using only num_var dens
-!                     do imat = 1, sum(num_LHS_dmat)
-!                           call ls_qcmatrix_get_host_mat(LHS_dens_mat(imat), &
-!                                                         QREALMAT,           &
-!                                                         ptr_LHS_dens)
-!                           call mat_assign(tmp_LHS_dens(imat), ptr_LHS_dens)
-!                     end do
-!                     do imat = 1, sum(num_RHS_dmat)
-!                           call ls_qcmatrix_get_host_mat(RHS_dens_mat(imat), &
-!                                                         QREALMAT,           &
-!                                                         ptr_RHS_dens)
-!                           call mat_assign(tmp_RHS_dens(imat), ptr_RHS_dens)
-!                     end do
-!FIXME: if II_get_Fock_mat() accepts type(Matrixp), we can avoid the use of
-!FIXME: tmp_LHS_dens and tmp_RHS_dens''
-                    if (ls_pert_orders(OPENRSP_GEO_PERT)==2) then
-                        allocate(tmp_exp(num_exp*2))
-                        num_exp_call = num_exp*2
-                    else
-                        allocate(tmp_exp(num_exp))
-                        num_exp_call = num_exp
-                    end if
+                    
+                    allocate(tmp_exp(num_exp))
+                    num_exp_call = num_exp
                     tmp_exp = 0.0_realk
+                    
                     ! Make the call
-!                     if (sum(num_LHS_dmat)/=sum(num_RHS_dmat)) then
-!                         call lsquit('ls_openrsp_two_oper_exp>> diff. LHS and RHS dens.', &
-!                                     ls_integral_cfg%lupri)
-!                     end if
-                    call II_get_hodi_eri_contract2_new(ls_integral_cfg%lupri,            &
-                                                       ls_integral_cfg%luerr,            &
-                                                       ls_integral_cfg%ls_setting,       &
-                                                       tmp_exp,                          &
-                                                       dmat_len_tuple,                   &
-                                                       num_LHS_dmat,                     &
-                                                       num_RHS_dmat,                     &
-                                                       tmp_LHS_dens,                     &
-                                                       tmp_RHS_dens,                     &
-                                                       1,                                &
-                                                       2,                                &
-                                                       3,                                &
-                                                       4 ,                               &
-                                                       ls_integral_cfg%nbast,            &
-                                                       ls_integral_cfg%nbast,            &
-                                                       ls_integral_cfg%nbast,            &
-                                                       ls_integral_cfg%nbast,            &
-                                                       num_exp_call/num_contract_total,  &
-                                                       ls_pert_orders(OPENRSP_GEO_PERT), &
-                                                       .false.)
-!                     write(*,*) 'tmp exp size', size(tmp_exp)
 
-! if (ls_pert_orders(OPENRSP_GEO_PERT)==1) then
-!                     write(*,*) 'tmp exp', tmp_exp
-! 
-! end if
+                    call II_get_hodi_eri_contract2(ls_integral_cfg%lupri,            &
+                                                   ls_integral_cfg%luerr,            &
+                                                   ls_integral_cfg%ls_setting,       &
+                                                   tmp_exp,                          &
+                                                   dmat_len_tuple,                   &
+                                                   num_RHS_dmat,                     &
+                                                   num_LHS_dmat,                     &
+                                                   tmp_RHS_dens,                     &
+                                                   tmp_LHS_dens,                     &
+                                                   2,                                &
+                                                   1,                                &
+                                                   3,                                &
+                                                   4 ,                               &
+                                                   ls_integral_cfg%nbast,            &
+                                                   ls_integral_cfg%nbast,            &
+                                                   ls_integral_cfg%nbast,            &
+                                                   ls_integral_cfg%nbast,            &
+                                                   num_exp_call/num_contract_total,  &
+                                                   ls_pert_orders(OPENRSP_GEO_PERT), &
+                                                   .false.)
+                                                   
 
-
-!                     write(*,*) 'tmp exp a', tmp_exp(1)
-
-                    p = 0
-                    do i = 1, dmat_len_tuple
-                       p = p + num_LHS_dmat(i) * num_RHS_dmat(i)
+                    do k = 1, num_exp
+                       val_exp(2*k-1) = val_exp(2*k-1) &
+                                      + 4.0*tmp_exp(k) 
                     end do
-                    n = int(-0.5+sqrt(0.25+2.0*float(num_exp/p))+0.0000001)
-!                     write(*,*) 'ncoord', n
-                    k = 1
-                    s = 0
-                    if (ls_pert_orders(OPENRSP_GEO_PERT)==2) then
-                       do m = 1, p
-                          do i = 1, n
-                             do j = i, n
-!                                 write(*,*) 'prop, tmp offset', 2*k-1, k + s
-                                val_exp(2*k-1) = val_exp(2*k-1) &
-                                               + 4.0*tmp_exp(k + s)
-                                k = k+1
-                             end do
-                          end do
-                          s = s + (n*(n+1))/2
-                       end do
-!                        write(*,*) 'val exp after', val_exp
-!                        stop
-                    else
-                        do k = 1, num_exp
-                            val_exp(2*k-1) = val_exp(2*k-1) &
-                                           + 4.0*tmp_exp(k) 
-                        end do
-                    end if
+
                     tmp_exp = 0.0_realk
-                    call II_get_hodi_eri_contract2_new(ls_integral_cfg%lupri,            &
-                                                       ls_integral_cfg%luerr,            &
-                                                       ls_integral_cfg%ls_setting,       &
-                                                       tmp_exp,                          &
-                                                       dmat_len_tuple,                   &
-                                                       num_LHS_dmat,                     &
-                                                       num_RHS_dmat,                     &
-                                                       tmp_LHS_dens,                     &
-                                                       tmp_RHS_dens,                     &
-                                                       1,                                &
-                                                       3,                                &
-                                                       2,                                &
-                                                       4,                                &
-                                                       ls_integral_cfg%nbast,            &
-                                                       ls_integral_cfg%nbast,            &
-                                                       ls_integral_cfg%nbast,            &
-                                                       ls_integral_cfg%nbast,            &
-                                                       num_exp_call/num_contract_total,  &
-                                                       ls_pert_orders(OPENRSP_GEO_PERT), &
-                                                       .false.)
-! if (ls_pert_orders(OPENRSP_GEO_PERT)==1) then
-!                     write(*,*) 'tmp exp b', tmp_exp
-!                     write(*,*) 'num contract total', num_contract_total
-! end if
+                    
+                    call II_get_hodi_eri_contract2(ls_integral_cfg%lupri,            &
+                                                   ls_integral_cfg%luerr,            &
+                                                   ls_integral_cfg%ls_setting,       &
+                                                   tmp_exp,                          &
+                                                   dmat_len_tuple,                   &
+                                                   num_RHS_dmat,                     &
+                                                   num_LHS_dmat,                     &
+                                                   tmp_RHS_dens,                     &
+                                                   tmp_LHS_dens,                     &
+                                                   3,                                &
+                                                   1,                                &
+                                                   2,                                &
+                                                   4,                                &
+                                                   ls_integral_cfg%nbast,            &
+                                                   ls_integral_cfg%nbast,            &
+                                                   ls_integral_cfg%nbast,            &
+                                                   ls_integral_cfg%nbast,            &
+                                                   num_exp_call/num_contract_total,  &
+                                                   ls_pert_orders(OPENRSP_GEO_PERT), &
+                                                   .false.)
 
-!                     write(*,*) 'tmp exp b', tmp_exp(1)
+                    do k = 1, num_exp
+                        ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
+                        val_exp(2*k-1) = val_exp(2*k-1) &
+                                       - 2.0_realk*tmp_exp(k) 
+                    end do
 
-                    k = 1
-                    s = 0
-                    if (ls_pert_orders(OPENRSP_GEO_PERT)==2) then
-                       do m = 1, p
-                          do i = 1, n
-                             do j = i, n
-                                val_exp(2*k-1) = val_exp(2*k-1) &
-                                               - 2.0* tmp_exp(k + s)
-                                k = k+1
-                             end do
-                          end do
-                          s = s + (n*(n+1))/2
-                       end do
-!                        stop
-                    else
-                        do k = 1, num_exp
-                            ! II_get_hodi_eri_contract1() returns exchange integrals with opposite sign
-                            val_exp(2*k-1) = val_exp(2*k-1) &
-                                           - 2.0_realk*tmp_exp(k) 
-                        end do
-                    end if
-!                     if (ls_pert_orders(OPENRSP_GEO_PERT)==1) stop
                     ! cleans up
                     do imat = 1, sum(num_LHS_dmat)
                         call mat_free(tmp_LHS_dens(imat))
@@ -2256,6 +2127,7 @@ module ls_openrsp_callback
                     call mem_dealloc(tmp_LHS_dens)
                     call mem_dealloc(tmp_RHS_dens)
                     deallocate(tmp_exp)
+                    
  ! MaR: End new geo. deriv. handling
                 else
                     call lsquit('ls_openrsp_two_oper_exp>> perturbations not implemented', &
@@ -2444,7 +2316,6 @@ module ls_openrsp_callback
 !> \param dmat_idx_tuple Subset placement in canonically ordered superset
 !> \param num_dmat Total number of perturbed density matrices
 !> \param dens_mat Perturbed density matrices
-!> \param len_ctx Length of user context
 !> \param user_ctx User context
 !> \param num_int Length of returned matrix array
 !> \return val_int Matrix-type XC contribution
@@ -2456,7 +2327,6 @@ module ls_openrsp_callback
                                  dmat_idx_tuple,     &
                                  num_dmat,           &
                                  dens_mat,           &
-                                 len_ctx,            &
                                  user_ctx,           &
                                  num_int,            &
                                  val_int)
@@ -2466,15 +2336,16 @@ module ls_openrsp_callback
                                      mat_assign, &
                                      mat_free
         integer(kind=INTK), intent(in) :: xc_len_tuple, num_freq_configs
-        integer(kind=INTK), intent(in) :: xc_pert_tuple(xc_len_tuple)
+        integer(kind=QcPertInt), intent(in) :: xc_pert_tuple(xc_len_tuple)
         integer(kind=INTK), intent(in) :: pert_freq_category(xc_len_tuple * num_freq_configs)
         integer(kind=INTK), intent(in) :: dmat_num_tuple, num_dmat
         integer(kind=INTK), intent(in) :: dmat_idx_tuple(dmat_num_tuple)
         type(QcMat), intent(in) :: dens_mat(num_dmat)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
+        ! configuration of integrals
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_exp(:)
          
@@ -2502,8 +2373,11 @@ module ls_openrsp_callback
         real :: tmp_xc_val(1), dummy_real(1)
 
         
-        write(*,*) 'XC mat callback routine invoked'
-        
+!         write(*,*) 'XC mat callback routine invoked'
+
+        ! gets configuration of integrals
+        call c_f_pointer(user_ctx, ls_integral_cfg)
+
         ! Special handling for null perturbation case:
         
         if (xc_len_tuple == 1) then
@@ -2512,15 +2386,15 @@ module ls_openrsp_callback
            
               allocate(geo_components(0))
            
-              write(*,*) 'Null case in callback routine'
+!               write(*,*) 'Null case in callback routine'
               
-              write(*,*) 'dmat num_tuple', dmat_num_tuple
-              write(*,*) 'dmat idx tuple', dmat_idx_tuple
-              write(*,*) 'geo components', geo_components
+!               write(*,*) 'dmat num_tuple', dmat_num_tuple
+!               write(*,*) 'dmat idx tuple', dmat_idx_tuple
+!               write(*,*) 'geo components', geo_components
            
               do i = 1, num_int
                                
-                 write(*,*) 'dmat offsets:', 1, i + 1
+!                  write(*,*) 'dmat offsets:', 1, i + 1
       
                  ! Initialize tmp matrix to hold answer (now dummy code)
 !                  call mat_init(tmp_mat,     &
@@ -2711,7 +2585,7 @@ module ls_openrsp_callback
            
         end do
         
-        write(*,*) 'Preparing to make xc call'
+!         write(*,*) 'Preparing to make xc call'
         
         ! Prepare and make XCint call
         
@@ -2751,7 +2625,7 @@ module ls_openrsp_callback
            ! For each index in property:
            do j = 1, size(indices,1)
            
-              write(*,*) 'index is', indices(j,:)
+!               write(*,*) 'index is', indices(j,:)
            
               allocate(curr_offsets(dmat_num_tuple))           
            
@@ -2800,16 +2674,16 @@ module ls_openrsp_callback
                  ! Or use QcMat assignment
 !                dmat_holder_array(1) = dens_mat(1)                 
                  
-                 write(*,*) 'dmat holder pos', 1, 'from big dmat pos', 1
+!                  write(*,*) 'dmat holder pos', 1, 'from big dmat pos', 1
               
-              do n = 2, dmat_num_tuple
+!               do n = 2, dmat_num_tuple
               
-                 write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
+!                  write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
               
                  ! Or use QcMat assignment
 !                  dmat_holder_array(n) = dens_mat(dmat_offsets(n) + curr_offsets(n))                 
               
-              end do
+!               end do
            
               ! For GEO perturbations: Make "component" array from appropriate subset of current
               ! index to give XCint           
@@ -2849,13 +2723,13 @@ module ls_openrsp_callback
               ! Find out the best way to handle this
               ! Removed dmat_to_comp_argument
               
-              write(*,*) 'Callback argument summary:'
-              
-              write(*,*) 'xc num pert', xc_num_pert
-              write(*,*) 'perts for xcint', perts_for_xcint
-              write(*,*) 'geo components', geo_components
-              write(*,*) 'dmat num_tuple', dmat_num_tuple
-              write(*,*) 'dmat idx tuple', dmat_idx_tuple
+!               write(*,*) 'Callback argument summary:'
+!               
+!               write(*,*) 'xc num pert', xc_num_pert
+!               write(*,*) 'perts for xcint', perts_for_xcint
+!               write(*,*) 'geo components', geo_components
+!               write(*,*) 'dmat num_tuple', dmat_num_tuple
+!               write(*,*) 'dmat idx tuple', dmat_idx_tuple
               
 !               call xcint_wakeup_workers()
 !               call xcint_integrate(INSERT_CONTEXT_HERE
@@ -2950,7 +2824,6 @@ module ls_openrsp_callback
 !> \param dmat_idx_tuple Subset placement in canonically ordered superset
 !> \param num_dmat Total number of perturbed density matrices
 !> \param dens_mat Perturbed density matrices
-!> \param len_ctx Length of user context
 !> \param user_ctx User context
 !> \param num_exp Length of returned array
 !> \return val_exp XC contribution to be returned
@@ -2962,7 +2835,6 @@ module ls_openrsp_callback
                                  dmat_idx_tuple,     &
                                  num_dmat,           &
                                  dens_mat,           &
-                                 len_ctx,            &
                                  user_ctx,           &
                                  num_exp,            &
                                  val_exp)
@@ -2972,15 +2844,16 @@ module ls_openrsp_callback
                                      mat_assign, &
                                      mat_free
         integer(kind=INTK), intent(in) :: xc_len_tuple, num_freq_configs
-        integer(kind=INTK), intent(in) :: xc_pert_tuple(xc_len_tuple)
+        integer(kind=QcPertInt), intent(in) :: xc_pert_tuple(xc_len_tuple)
         integer(kind=INTK), intent(in) :: pert_freq_category(xc_len_tuple * num_freq_configs)
         integer(kind=INTK), intent(in) :: dmat_num_tuple, num_dmat
         integer(kind=INTK), intent(in) :: dmat_idx_tuple(dmat_num_tuple)
         type(QcMat), intent(in) :: dens_mat(num_dmat)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_exp
         real(kind=realk), intent(inout) :: val_exp(2*num_exp)
+        ! configuration of integrals
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_exp(:)
          
@@ -3007,8 +2880,11 @@ module ls_openrsp_callback
         real :: tmp_xc_val(1), dummy_real(1)
 
         
-        write(*,*) 'XC exp callback routine invoked'
-        
+!         write(*,*) 'XC exp callback routine invoked'
+
+        ! gets configuration of integrals
+        call c_f_pointer(user_ctx, ls_integral_cfg)
+
         xc_num_pert = xc_len_tuple
         
         ! Setup perturbation information
@@ -3157,7 +3033,7 @@ module ls_openrsp_callback
            
         end do
         
-        write(*,*) 'Preparing to make xc call'
+!         write(*,*) 'Preparing to make xc call'
         
         ! Prepare and make XCint call
         
@@ -3197,7 +3073,7 @@ module ls_openrsp_callback
            ! For each index in property:
            do j = 1, size(indices,1)
            
-              write(*,*) 'index is', indices(j,:)
+!               write(*,*) 'index is', indices(j,:)
            
               allocate(curr_offsets(dmat_num_tuple))           
            
@@ -3246,16 +3122,16 @@ module ls_openrsp_callback
                  ! Or use QcMat assignment
 !                dmat_holder_array(1) = dens_mat(1)                 
                  
-                 write(*,*) 'dmat holder pos', 1, 'from big dmat pos', 1
+!                  write(*,*) 'dmat holder pos', 1, 'from big dmat pos', 1
               
-              do n = 2, dmat_num_tuple
+!               do n = 2, dmat_num_tuple
               
-                 write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
+!                  write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
               
                  ! Or use QcMat assignment
 !                  dmat_holder_array(n) = dens_mat(dmat_offsets(n) + curr_offsets(n))                 
               
-              end do
+!               end do
            
               ! For GEO perturbations: Make "component" array from appropriate subset of current
               ! index to give XCint           
@@ -3285,14 +3161,14 @@ module ls_openrsp_callback
               
               tmp_xc_val = (/0.0/)
               
-              write(*,*) 'Callback argument summary:'
-              
-              write(*,*) 'xc num pert', xc_num_pert
-              write(*,*) 'perts for xcint', perts_for_xcint
-              write(*,*) 'geo components', geo_components
-              write(*,*) 'dmat num_tuple', dmat_num_tuple
-              write(*,*) 'dmat idx tuple', dmat_idx_tuple
-              
+!               write(*,*) 'Callback argument summary:'
+!               
+!               write(*,*) 'xc num pert', xc_num_pert
+!               write(*,*) 'perts for xcint', perts_for_xcint
+!               write(*,*) 'geo components', geo_components
+!               write(*,*) 'dmat num_tuple', dmat_num_tuple
+!               write(*,*) 'dmat idx tuple', dmat_idx_tuple
+!               
 
               
               ! Make XCint call

@@ -104,6 +104,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use II_XC_interfaceModule, only: II_get_AbsoluteValue_overlap, &
        & II_get_AbsoluteValue_overlapSame
   use infpar_module
+  use ThermiteTensor, only: tt_test
 #ifdef VAR_DEC
   use dec_main_mod
 #endif
@@ -117,6 +118,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use pcm_config, only: pcm_initialize, pcm_finalize
 #endif
   use wannier_main, only: wannier_driver, wannier_get_startguess
+#ifdef ENABLE_FRAME
+  use ls_frame, only: ls_frame_initialize, ls_frame_define_core, &
+                      ls_frame_terminate
+#endif
   implicit none
   logical, intent(in) :: OnMaster
   logical, intent(inout):: meminfo_slaves
@@ -175,9 +180,20 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call lstimer('PCMSolver_init', ts_pcm, te_pcm, lupri)
         end if
 #endif
-        
+
+#ifdef ENABLE_FRAME
+  if (config%doFraME) then
+        call ls_frame_initialize(lupri, luerr, nbast, ls%setting)
+        call ls_frame_define_core(ls%input%Molecule)
+  end if
+#endif
+
   ! Timing of individual steps
   CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
+  IF (config%integral%debugTT) THEN
+    call tt_test(ls%setting,nbast,lupri,luerr)
+!    RETURN
+  ENDIF
   IF(config%papitest)THEN
 #ifdef VAR_PAPI
      call papi_example(LUPRI)
@@ -704,9 +720,8 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                                 luerr,                          &
                                 ls%INPUT%MOLECULE,              &
                                 ls%setting,                     &
-                                config%decomp,                  &
-                                config%response%rspsolverinput, &
                                 config%ls_openrsp_input,        &
+                                config%doFraME,                 &
 !FIXME: unrestricted??
                                 F(1),                           &
                                 D(1),                           &
@@ -906,6 +921,12 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
      ! Now finalize PCM
      call pcm_finalize
      write (lupri,'(4X,A)') 'PCMSolver interface correctly finalized'
+  end if
+#endif
+
+#ifdef ENABLE_FRAME
+  if (config%doFraME) then
+        call ls_frame_terminate()
   end if
 #endif
 

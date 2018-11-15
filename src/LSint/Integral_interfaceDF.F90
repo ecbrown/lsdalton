@@ -4,6 +4,7 @@ MODULE IntegralInterfaceModuleDF
   use TypedefTYPE
   use Matrix_module
   use Matrix_Operations
+  use matrix_operations_aux
   use basis_typetype
   use LSparameters
   use LStiming
@@ -41,7 +42,7 @@ MODULE IntegralInterfaceModuleDF
          II_get_RI_AlphaCD_3CenterIntFullOnAllNNdim,II_get_RIMP2_grad,&
          II_get_RI_AlphaBeta_geoderiv2CenterInt,II_get_df_magderivJ,&
          II_get_RI_alphabeta_geoderiv2centerintiatom,&
-         II_get_df_coulomb_mat_full
+         II_get_df_coulomb_mat_full, II_solve_calpha
   private
 
   SAVE
@@ -196,9 +197,12 @@ contains
     IF (.NOT.same) CALL lsQUIT('Error in II_get_df_J_gradient. Only working for same lhs and rhs dmat',-1)
     !IF ((ndlhs.GT. 1).OR.(ndrhs.GT. 1)) CALL lsQUIT('Error in II_get_df_J_gradient. Only working for ndmat = 1!',-1)
     DO idmat=1,ndlhs
-       write(Filename,'(A8,I3)') 'LSCALPHA',idmat
-       IF (.not.io_file_exist(Filename,SETTING%IO)) call lsquit('Error in II_get_df_J_gradient. CALPHA does not exsit!',-1)
        CALL mat_init(calpha(idmat),naux,1)
+       write(Filename,'(A6,I3)') 'CALPHA',idmat
+       IF (.not.io_file_exist(Filename,SETTING%IO)) THEN
+         write(lupri,'(2A)') 'Error in II_get_df_J_gradient. CALPHA does not exsit with filename ',Filename
+         call lsquit('Error in II_get_df_J_gradient. CALPHA does not exsit!',-1)
+       ENDIF
        call io_read_mat(calpha(idmat),Filename,Setting%IO,lupri,luerr)
     ENDDO
 
@@ -2487,21 +2491,12 @@ TYPE(MATRIX),target   :: D(ndmat),F(ndmat)
 TYPE(LSSETTING)       :: SETTING
 INTEGER               :: LUPRI,LUERR,ndmat
 !
-Integer              :: ndmattmp,nbasis,naux,nbast,idmat
+Integer              :: ndmattmp,nbasis,naux,nbast,natoms,idmat,ISYM
 Type(Matrix)         :: alphabeta
-Type(Matrix)         :: galpha
-Type(Matrix),target  :: calpha
-Type(Matrix),target  :: calpha_old
-Real(realk),pointer :: DfullRHS(:,:,:)
-Real(realk),pointer :: Ffull(:,:,:)
-Real(realk)         :: TSTART,TEND
-Character(80)       :: Filename
-logical :: inc_scheme,do_inc
-integer :: nrow,ncol
-integer :: i,j,natoms,ISYM
-real(realk) :: tmp_sum
-Real(realk),pointer   :: eigValphaBeta(:), copy_alpBeta(:,:)
-Real(realk)         :: minEigv,maxEigv,conditionNum
+Type(Matrix),target  :: galpha
+Type(Matrix),pointer :: calpha
+Real(realk)          :: TSTART,TEND
+Character(80)       :: fitname
 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
 nbast = D(1)%nrow
@@ -2556,57 +2551,13 @@ do Idmat=1,ndmat
       CALL ls_freeDmatFromSetting(setting)
       call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
 
-      !(alpha|beta)
-      call mat_init(alphabeta,naux,naux)
-      call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
-           &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
-
-      !  Either calculate the (alpha|beta) matrix and its cholesky-factorization and write
-      !  OR read cholesky-factorization from file
-      IF (io_file_exist(Filename,SETTING%IO)) THEN
-         call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
-      ELSE
-         !build Matrix
-         call mat_zero(alphabeta)
-         call initIntegralOutputDims(setting%output,naux,1,naux,1,1)
-         call ls_getIntegrals(AODFdefault,AOempty,&
-              &AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-         call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
-         !Make Choleksy-factorization
-         CALL mat_dpotrf(alphabeta)
-         !Save Cholesky-factors to file
-         call io_add_filename(SETTING%IO,Filename,LUPRI)
-         call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
-      ENDIF
-      call LSTIMER('ALBE  ',TSTART,TEND,LUPRI)
-
+      calpha => galpha
       !c_alpha = (alpha|beta)^-1 (beta|rho)
-      call mat_init(calpha,naux,ndmattmp)
-      CALL mat_assign(calpha,galpha)
+      write(fitname,'(A6,I3)') 'CALPHA',idmat
+      call II_solve_calpha(calpha,naux,SETTING,fitname,LUPRI,LUERR)
 
-      !  Solve the system A*X = B, using the Cholesky-factorization if A and overwriting B with X.
-      CALL mat_dpotrs(alphabeta,calpha)
+      call LSTIMER('START',TSTART,TEND,LUPRI)
 
-      call mat_free(alphabeta)
-      call mat_free(galpha)
-
-
-      ! **** Write calpha to file in matrix format for storage (used for gradients)
-      write(Filename,'(A8,I3)') 'LSCALPHA',idmat
-      IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
-         call io_add_filename(SETTING%IO,Filename,LUPRI)
-      ELSE
-         IF(setting%scheme%incremental) THEN
-            call mat_init(calpha_old,naux,1)
-            call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
-            call mat_daxpy(1E0_realk,calpha_old,calpha)
-            call mat_free(calpha_old)
-         ENDIF
-      ENDIF
-      call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
-      ! **** End write
-
-      call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
       !Jfit_ab = (ab|rho_fit)
       IF(SETTING%SCHEME%FMM) THEN
          CALL ls_attachDmatToSetting(D(idmat:idmat),ndmattmp,setting,'LHS',1,2,.TRUE.,lupri)
@@ -2656,17 +2607,17 @@ TYPE(LSSETTING)       :: SETTING
 !
 Integer              :: ndmattmp,nbasis,naux,info,nbast,idmat
 Type(Matrix)         :: alphabeta
-Type(Matrix)         :: galpha
-Type(Matrix),target  :: calpha
+Type(Matrix),target  :: galpha
+Type(Matrix),pointer :: calpha
 Type(Matrix),target  :: calpha_old
 Real(realk)         :: TSTART,TEND
-Character(80)       :: Filename
 logical :: inc_scheme,do_inc
 integer :: nrow,ncol
 integer :: i,j,natoms,ISYM
 real(realk) :: tmp_sum
 Real(realk),pointer   :: eigValphaBeta(:), copy_alpBeta(:,:)
 Real(realk)         :: minEigv,maxEigv,conditionNum
+Character(80)       :: fitname
 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
 nbast = n3!D(1)%nrow
@@ -2713,62 +2664,18 @@ do Idmat=1,ndmat
       
       CALL ls_freeDmatFromSetting(setting)
       call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
-      
-      !(alpha|beta)
-      call mat_init(alphabeta,naux,naux)
-      call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
-           &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
-      
-      !  Either calculate the (alpha|beta) matrix and its cholesky-factorization and write
-      !  OR read cholesky-factorization from file
-      IF (io_file_exist(Filename,SETTING%IO)) THEN         
-         call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
-      ELSE
-         !build Matrix 
-         call mat_zero(alphabeta)
-         call initIntegralOutputDims(setting%output,naux,1,naux,1,1)
-         call ls_getIntegrals(AODFdefault,AOempty,&
-              &AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-         call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
-         !Make Choleksy-factorization
-         CALL mat_dpotrf(alphabeta)
-         !Save Cholesky-factors to file
-         call io_add_filename(SETTING%IO,Filename,LUPRI)
-         call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
-      ENDIF
-      call LSTIMER('ALBE  ',TSTART,TEND,LUPRI)
-      
+
+      calpha => galpha
+
       !c_alpha = (alpha|beta)^-1 (beta|rho)
-      call mat_init(calpha,naux,ndmattmp)
-      CALL mat_assign(calpha,galpha)
-      
-      !  Solve the system A*X = B, using the Cholesky-factorization if A and overwriting B with X.
-      CALL mat_dpotrs(alphabeta,calpha)
-      
-      call mat_free(alphabeta)
-      call mat_free(galpha)
-      
-      
-      ! **** Write calpha to file in matrix format for storage (used for gradients)
-      write(Filename,'(A8,I3)') 'LSCALPHA',idmat
-      IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
-         call io_add_filename(SETTING%IO,Filename,LUPRI)
-      ELSE
-         IF(setting%scheme%incremental) THEN
-            call mat_init(calpha_old,naux,1)
-            call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
-            call mat_daxpy(1E0_realk,calpha_old,calpha)
-            call mat_free(calpha_old)
-         ENDIF
-      ENDIF
-      call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
-      ! **** End write
-      
-      call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
+      write(fitname,'(A6,I3)') 'CALPHA',idmat
+      call II_solve_calpha(calpha,naux,SETTING,fitname,LUPRI,LUERR)
+
       !Jfit_ab = (ab|rho_fit)
       IF(SETTING%SCHEME%FMM) THEN
          call lsquit('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1 )
       ENDIF
+      call LSTIMER('START',TSTART,TEND,LUPRI)
       CALL ls_attachDmatToSetting(calpha,ndmattmp,setting,'RHS',3,4,.TRUE.,lupri)
       call initIntegralOutputDims(setting%Output,nbast,nbast,1,1,1)
       call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
@@ -4423,12 +4330,12 @@ SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterInt(LUPRI,LUERR,AlphaBetaDeriv,&
 
   !(P^x|Q)
   call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
-       & CoulombOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+       & CoulombOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
   call retrieve_Output(lupri,setting,AlphaBetaDeriv,.FALSE.)
   !(P|Q^x)
   call initIntegralOutputDims(setting%output,nbastaux,1,nbastaux,1,3*natoms)
   call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
-       & CoulombOperator,GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+       & CoulombOperator,GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
   call mem_alloc(AlphaBetaDeriv2,nbasisAux,nbasisAux,3*natoms,'IIDFG2:AlphaBetaDeriv2')
   call retrieve_Output(lupri,setting,AlphaBetaDeriv2,.FALSE.)
   call dcopy(nbastaux*nbastaux*3*natoms,AlphaBetaDeriv2,1,AlphaBetaDeriv,1)
@@ -4523,7 +4430,7 @@ SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterIntIatom(LUPRI,LUERR,AlphaBetaDeri
   SETTING%MOLECULE(1)%p => ATOMMOL
   call initIntegralOutputDims(setting%output,nAuxAtom,1,nbastaux,1,3)
   call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
-       & CoulombOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+       & CoulombOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
   call mem_alloc(AlphaBetaDeriv2,nAuxAtom,nbasisAux,3,'IIDFG3:AlphaBetaDeriv2')
   call retrieve_Output(lupri,setting,AlphaBetaDeriv2,.FALSE.)
 
@@ -4542,7 +4449,7 @@ SUBROUTINE II_get_RI_AlphaBeta_geoderiv2CenterIntIatom(LUPRI,LUERR,AlphaBetaDeri
   SETTING%MOLECULE(3)%p => ATOMMOL
   call initIntegralOutputDims(setting%output,nbastaux,1,nAuxAtom,1,3)
   call ls_getIntegrals(AODFdefault,AOempty,AODFdefault,AOempty,&
-       & CoulombOperator,GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+       & CoulombOperator,GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
   call mem_alloc(AlphaBetaDeriv2,nbasisAux,nAuxAtom,3,'IIDFG2:AlphaBetaDeriv2')
   call retrieve_Output(lupri,setting,AlphaBetaDeriv2,.FALSE.)
 
@@ -4704,7 +4611,7 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
          setting%batchdim(1)=nAuxShellA
          !Calculat (P^x|beta nu)
          call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,Oper,&
-              & GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+              & GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
          setting%batchindex(1)=0
          setting%batchdim(1)=nAuxShellA
          IF(use_bg_buf)THEN
@@ -4767,7 +4674,7 @@ SUBROUTINE II_get_RIMP2_grad(LUPRI,LUERR,Gradient,SETTING,nbasisAux,&
             setting%batchdim(1)=nAuxShellA
             !Calculat (P|(beta nu)^x)
             call ls_getIntegrals(AODFdefault,AOEmpty,AORdefault,AORdefault,Oper,&
-                 & GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+                 & GeoDerivRHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
             setting%batchindex(1)=0
             setting%batchdim(1)=nAuxShellA
             IF(use_bg_buf)THEN
@@ -5000,5 +4907,264 @@ subroutine RIMP2_Grad_ContractB(nvirt,nocc,nAuxShellA,nAux,&
 end subroutine RIMP2_Grad_ContractB
 
 
+!> \brief Write calpha to file in matrix format for storage (used for gradients)
+!> \param calpha   the fitting coefficients
+!> \param setting  the LS setting object
+!> \param Filename the file name for storage
+!> \param naux      the number of auxiliary functions
+!> \param lupri    default-print unit
+!> \param luerr    error-print unit
+SUBROUTINE II_write_calpha(calpha,setting,Filename,naux,lupri,luerr)
+implicit none
+TYPE(matrix), intent(INOUT)   :: calpha
+TYPE(LSSETTING),intent(INOUT) :: setting
+Character(*)                  :: Filename
+Integer, intent(IN)           :: naux,lupri,luerr
+
+TYPE(matrix) :: calpha_old
+
+IF (.NOT.io_file_exist(Filename,SETTING%IO)) THEN
+   call io_add_filename(SETTING%IO,Filename,LUPRI)
+ELSE
+   IF(setting%scheme%incremental) THEN
+      call mat_init(calpha_old,naux,1)
+      call io_read_mat(calpha_old,Filename,Setting%IO,lupri,luerr)
+      call mat_daxpy(1E0_realk,calpha_old,calpha)
+      call mat_free(calpha_old)
+   ENDIF
+ENDIF
+call io_write_mat(calpha,Filename,Setting%IO,lupri,luerr)
+END SUBROUTINE II_write_calpha
+
+!> \brief Solves the fitting equations c_alpha = (alpha|beta)^-1 g_beta
+!> \param calpha    ENTRY galpha (rhs) EXIT calpha (fitting coefficents)
+!> \param naux      the number of auxiliary functions
+!> \param setting   the LS setting object
+!> \param fitname   base filename for the fitting coefficients
+!> \param lupri     default-print unit
+!> \param luerr     error-print unit
+!>                  For obtaining the fitting coefficents c, we need to solve
+!>                     V c = g
+!>                  with V_{alpha,beta} = (alpha|beta) and g_alpha = (alpha|rho).
+!>                  Calculates and factorizes (alpha|beta), then solves the linear
+!>                  equation set
+SUBROUTINE II_solve_calpha(calpha,naux,SETTING,fitname,LUPRI,LUERR)
+implicit none
+TYPE(matrix),intent(INOUT)    :: calpha
+TYPE(LSSETTING),intent(INOUT) :: setting
+Integer, intent(IN)           :: lupri,luerr,naux
+Character(*),intent(IN)       :: fitname
+!
+TYPE(matrix)          :: alphabeta,tmp
+real(realk),pointer   :: alphabeta_diag(:),sqrtDia(:),tmp_full(:,:)
+real(realk)           :: tolerance,TSTART,TEND
+Character(80)         :: Filename,FilenameDia
+Integer               :: df_solver,i,imat,ndmattmp,nlinear
+real(realk),parameter :: D0 = 0E0_realk, D1 = 1E0_realk
+
+ndmattmp = 1
+
+call LSTIMER('START ',TSTART,TEND,LUPRI)
+
+df_solver = setting%scheme%densfit_solver
+
+call io_get_filename(Filename,'ALBE',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
+     &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
+call io_get_filename(FilenameDia,'ALBEDIAG',AODFdefault,AOEmpty,AODFdefault,AOEmpty,0,0,&
+     &CoulombOperator,Contractedinttype,.FALSE.,LUPRI,LUERR)
+
+call mat_init(alphabeta,naux,naux)
+
+!***EITHER -> read factorization from file
+IF (io_file_exist(Filename,SETTING%IO)) THEN
+   select case(df_solver)
+   case (df_solver_cholesky)
+     call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+   case (df_solver_svd,df_solver_svd_regularization)
+     call io_read_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+     call mem_alloc(alphabeta_diag,naux)
+     call io_read(alphabeta_diag,naux,1,1,1,1,FilenameDia,SETTING%IO,LUPRI,LUERR)
+   end select
+!*OR     -> calculate the (alpha|beta) matrix, factorize and write
+ELSE
+   !***Calculate (alpha|beta) matrix
+   call mat_zero(alphabeta)
+   call initIntegralOutputDims(setting%output,naux,1,naux,1,1)
+   call ls_getIntegrals(AODFdefault,AOempty,&
+        &AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+   call retrieve_Output(lupri,setting,alphabeta,.FALSE.)
+   call LSTIMER('ALBE  ',TSTART,TEND,LUPRI)
+
+!*** Useful debug code, not compiled by default
+#if 0 
+!KEEP, comes in handy at times /SR
+!CODE to calculate and print the condition number of (alpha|beta)
+   call mat_Condition_Number(alphabeta,conditionNum)
+   write(*,*) 'alphabeta condition number', conditionNum
+!CODE END condition number
+#endif
+
+#if 0 
+!KEEP, comes in handy at times /SR
+!CODE to invesitgate the effect of a diagonal preconditioning (identical to a Coulomb metric normalization 
+!     of the auxiliary basis.)
+
+   !Make a copy of alphabeta for the diagonal preconditioning
+   call mat_init(alphabeta_copy,naux,naux)
+   call mat_assign(alphabeta_copy,alphabeta)
+
+   ! Preconditioning matrix P, to get unity on the diagonal according to:
+   !             (alpha'|beta') = P (alpha|beta) P
+   ! where P is a diagonal matrix with elements 1/sqrt( (alpha|alpha) )
+   call mat_init(precondDia,naux,naux)
+   call mat_init(tmp,naux,naux)
+   call mem_alloc(sqrtDia,naux)
+   ! Pick up the inverse square-root diagonal elements
+   call mat_dpoequ(alphabeta,sqrtDia)
+   ! Set up diagonal matrix
+   call mat_diagonal(sqrtDia,precondDia)
+   call mem_dealloc(sqrtDia)
+
+   ! Carry out the prcondtioning step
+   call mat_mul(precondDia,alphabeta_copy,'n','n',1E0_realk,0E0_realk,tmp)
+   call mat_mul(tmp,precondDia,'n','n',1E0_realk,0E0_realk,alphabeta_copy)
+
+   !Calculate the new condition number
+   CALL mat_Condition_Number(alphabeta_copy,conditionNum)
+   WRITE(*,*) 'alphabeta diagonally preconditioned condition number', conditionNum
+
+   call mat_free(alphabeta_copy)
+   call mat_free(precondDia)
+   call mat_free(tmp)
+
+!CODE END diagonal preconditioning
+#endif
+   !***Factorise and write
+   select case(df_solver)
+   case (df_solver_cholesky)
+     ! Choleksy-factorization (dpotrf)
+     !
+     !    V = U^T U
+     !
+     ! and later solve for c in two steps (dpotrs)
+     !
+     !    c = U^T( U g ) 
+     !
+     ! by backward-forward substitution
+     CALL mat_dpotrf(alphabeta)
+  
+     !Save Cholesky-factors to file
+     call io_add_filename(SETTING%IO,Filename,LUPRI)
+     call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+
+
+   case (df_solver_svd,df_solver_svd_regularization)
+     ! SVD, identical to diagonalization (dsyev) for positive semi-definite matrices 
+     !
+     !   V = P^T D P
+     !
+     ! to later solve for c in three steps
+     !
+     !   c = P^T [ D^-1 ( P g ) ] 
+     !
+     ! where P is a unitary matrix (for which P^T = P^{-1}) and where D is a 
+     ! diagonal matrix. In order to remove linear dependencies in the basis two 
+     ! options exists
+     !
+     !   1) hard cut-off by setting reciprocal diagonal elements to zero (df_solver_svd)
+     !
+     !         1/d_alpha = 0, for all d_alpha < tolerance
+     !
+     !   2) Tikhonov regularization by replacing reciprocal diagonal elements (df_solver_svd_regularization)
+     !
+     !         1/d_alpha -> d_alpha/(d_alpha^2 + tolerance^2)
+     !
+     !      This regularization penalize solutions of a large norm.
+     !
+     call mem_alloc(alphabeta_diag,naux)
+
+     ! Diagonalization step, replaces alphabeta by P, and returns the diagonal elements of D
+     CALL mat_dsyev(alphabeta,alphabeta_diag,naux)
+
+     tolerance = maxval(alphabeta_diag) * setting%scheme%densfit_svd_threshold
+     
+     write(lupri,*) 'SVD solver threshold', setting%scheme%densfit_svd_threshold, &
+     &              ', maximal eigenvalue', maxval(alphabeta_diag), &
+     &              ' and minimal eigenvalue', minval(alphabeta_diag)
+
+     ! Obtain the reciprocal of the diagonal according to given SVD scheme
+     IF (df_solver .EQ. df_solver_svd) THEN
+       nlinear = 0
+       DO i=1,naux
+         IF (alphabeta_diag(i).LT.tolerance) THEN
+           alphabeta_diag(i) = D0
+           nlinear = nlinear + 1
+         ELSE
+           alphabeta_diag(i) = D1/alphabeta_diag(i)
+         ENDIF
+       ENDDO
+       write(lupri,*) 'SVD diagonal tolerance', tolerance, 'removed ', nlinear, &
+     &                'linear dependent functions of a total ',naux,&
+     &                ' auxiliary functions in (alpha|beta) matrix'
+     ELSE !df_solver_svd_regularization
+       write(lupri,*) 'Tikhonov regularization with tolerance', tolerance
+       tolerance = tolerance*tolerance
+       DO i=1,naux
+         alphabeta_diag(i) = alphabeta_diag(i)/(alphabeta_diag(i)*alphabeta_diag(i)+tolerance)
+       ENDDO
+     ENDIF
+
+     !Save P-matrix to file
+     call io_add_filename(SETTING%IO,Filename,LUPRI)
+     call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
+     !Save reciprocal diagonal elements to file
+     call io_add_filename(SETTING%IO,FilenameDia,LUPRI)
+     call io_write(alphabeta_diag,naux,1,1,1,1,FilenameDia,SETTING%IO,LUPRI,LUERR)
+   case default
+     write(lupri,*) 'Error: df_solver not recognized in II_get_regular_df_coulomb_mat',df_solver
+     CALL LSQUIT('df_solver not recognized in II_get_regular_df_coulomb_mat',-1)
+   end select
+ENDIF !io_file_exist
+
+
+!  Solve the system A*X = B, using the Cholesky-factorization if A and overwriting B with X.
+select case(df_solver)
+case (df_solver_cholesky)                         ! c = U^T( U g ) 
+
+  CALL mat_dpotrs(alphabeta,calpha)
+
+case (df_solver_svd,df_solver_svd_regularization) ! c = P^T [ D^-1 ( P g ) ] 
+
+  call mat_init(tmp,naux,ndmattmp)
+  call mem_alloc(tmp_full,naux,ndmattmp)
+
+  ! Pg
+  call mat_mul(alphabeta,calpha,'t','n',1.0E0_realk,0.0E0_realk,tmp)
+
+  ! D^-1 (Pg)
+  call mat_to_full(tmp,1E0_realk,tmp_full)
+  DO imat=1,ndmattmp
+    DO i=1,naux
+      tmp_full(i,imat) = alphabeta_diag(i)*tmp_full(i,imat)
+    ENDDO
+  ENDDO
+  call mat_set_from_full(tmp_full,1E0_realk,tmp)
+
+  ! c = P^T [ D^-1 ( P g ) ]
+  call mat_mul(alphabeta,tmp,'n','n',1.0E0_realk,0.0E0_realk,calpha)
+
+  call mat_free(tmp)
+  call mem_dealloc(tmp_full)
+  call mem_dealloc(alphabeta_diag)
+end select
+
+call mat_free(alphabeta)
+
+call LSTIMER('LINSOL',TSTART,TEND,LUPRI)
+
+! **** Write calpha to file in matrix format for storage (used for gradients)
+call II_write_calpha(calpha,setting,fitname,naux,lupri,luerr)
+
+END SUBROUTINE II_solve_calpha
 
 END MODULE INTEGRALINTERFACEMODULEDF

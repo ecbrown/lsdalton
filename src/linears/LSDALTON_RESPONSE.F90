@@ -76,19 +76,19 @@ contains
 
     if(config%response%tasks%doResponse)Then
        ! Molecular gradient
-       ! 29/10/11 Vladimir Rybkin: need Grad as input argument to 
+       ! 29/10/11 Vladimir Rybkin: need Grad as input argument to
        ! ii_get_molecular gradient elsewhere, therefore it's declared
        ! and allocated/deallocated here as well
        if(config%response%tasks%doGrad)then
           call mem_alloc(Grad,3,config%Molecule%NAtoms)
           call ii_get_molecular_gradient(Grad,lu_pri,F,D, &
-               & ls%setting,dodft,.true.)
+               & ls%setting,dodft,config%doFraME,.true.)
           call mem_dealloc(Grad)
        endif
-    
+
        !ajt This call generates Cmo/orbe in rsp_util, which rsp_solver needs
        if(config%response%RSPSOLVERinput%rsp_mo_precond) then
-          call util_save_MOinfo(F,S,config%decomp%nocc) 
+          call util_save_MOinfo(F,S,config%decomp%nocc)
        endif
 
        ! Determine excited states and one-photon absorption

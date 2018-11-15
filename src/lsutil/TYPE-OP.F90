@@ -27,6 +27,7 @@ MODULE TYPEDEF
  use memory_handling
  use GCtransMod
  use f12_module
+ use ls_frame_input_module, only : ls_frame_copy_input, ls_frame_print_input
 #ifdef VAR_MPI
  use infpar_module
  use lsmpi_param
@@ -169,6 +170,8 @@ DALTON%cfg_lsdalton = .FALSE.
 DALTON%TRILEVEL = .TRUE.
 DALTON%DOPASS = .TRUE.
 DALTON%DENSFIT = .FALSE.
+DALTON%DENSFIT_SOLVER = df_solver_cholesky
+DALTON%DENSFIT_SVD_THRESHOLD = 1E-7_realk
 DALTON%DF_K = .FALSE.
 DALTON%MATRICESINMEMORY = .FALSE.
 DALTON%MEMDIST = .FALSE.
@@ -230,6 +233,7 @@ DALTON%DEBUGOVERLAP = .FALSE.
 DALTON%DEBUG4CENTER = .FALSE.
 DALTON%DEBUG4CENTER_ERI = .FALSE.
 DALTON%DEBUGPROP = .FALSE.
+DALTON%DEBUGTT = .FALSE.
 DALTON%DEBUGGEN1INT = .FALSE.
 DALTON%DEBUGCGTODIFF = .FALSE.
 DALTON%DEBUGEP = .FALSE.
@@ -1005,6 +1009,8 @@ WRITE(LUPRI,*)' '
 WRITE(LUPRI,'(2X,A35,7X,L1)')'CONTANG',DALTON%CONTANG
 WRITE(LUPRI,'(2X,A35,7X,L1)')'NOGCINTEGRALTRANSFORM',DALTON%NOGCINTEGRALTRANSFORM
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DENSFIT',DALTON%DENSFIT
+WRITE(LUPRI,'(2X,A35,7X,I2)')'DENSFIT_SOLVER', DALTON%DENSFIT_SOLVER
+WRITE(LUPRI,'(2X,A35,7X,F16.8)')'DENSFIT_SVD_THRESHOLD', DALTON%DENSFIT_SVD_THRESHOLD
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DF_K',DALTON%DF_K
 WRITE(LUPRI,'(2X,A35,7X,L1)')'MATRICESINMEMORY',DALTON%MATRICESINMEMORY
 WRITE(LUPRI,'(2X,A35,7X,L1)')'MEMDIST',DALTON%MEMDIST
@@ -1038,6 +1044,7 @@ WRITE(LUPRI,'(2X,A35,I8)')'INTPRINT',DALTON%INTPRINT
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DEBUGOVERLAP',DALTON%DEBUGOVERLAP
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DEBUG4CENTER',DALTON%DEBUG4CENTER
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DEBUGPROP',DALTON%DEBUGPROP
+WRITE(LUPRI,'(2X,A35,7X,L1)')'DEBUGTT',DALTON%DEBUGTT
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DEBUGGEN1INT',DALTON%DEBUGGEN1INT
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DEBUGCGTODIFF',DALTON%DEBUGCGTODIFF
 WRITE(LUPRI,'(2X,A35,7X,L1)')'DEBUGEP',DALTON%DEBUGEP
@@ -1136,6 +1143,8 @@ WRITE(LUPRI,'(2X,A35,F16.8)') 'CAMmu',DALTON%CAMmu
 
 !DFT PARAMETERS
 call WRITE_FORMATTET_DFT_param(LUPRI,DALTON%DFT)
+!FraME PARAMETERS
+call ls_frame_print_input(dalton%frame_input,LUPRI)
 !EXCHANGE FACTOR
 WRITE(LUPRI,'(2X,A35,F16.8)') 'exchangeFactor',DALTON%exchangeFactor
 WRITE(LUPRI,'(2X,A35,7X,L1)')'ForceRIMP2memReduced ',DALTON%ForceRIMP2memReduced
@@ -2919,8 +2928,10 @@ scheme%noOMP                 = dalton_inp%noOMP
 scheme%CFG_LSDALTON          = dalton_inp%CFG_LSDALTON
 scheme%DOPASS                = dalton_inp%DOPASS
 scheme%DENSFIT               = dalton_inp%DENSFIT
+scheme%DENSFIT_SOLVER        = dalton_inp%DENSFIT_SOLVER
+scheme%DENSFIT_SVD_THRESHOLD = dalton_inp%DENSFIT_SVD_THRESHOLD
 scheme%DF_K                  = dalton_inp%DF_K   
-scheme%MATRICESINMEMORY     = dalton_inp%MATRICESINMEMORY
+scheme%MATRICESINMEMORY      = dalton_inp%MATRICESINMEMORY
 scheme%MEMDIST               = dalton_inp%MEMDIST
 scheme%AOPRINT               = dalton_inp%AOPRINT
 scheme%INTPRINT              = dalton_inp%INTPRINT
@@ -3046,6 +3057,9 @@ scheme%PreCalcF12screening    = dalton_inp%PreCalcF12screening
 !DFT parameters 
 call dft_setIntegralSchemeFromInput(scheme%DFT,dalton_inp%DFT)
 
+!FraME parameters
+call ls_frame_copy_input(scheme%frame,dalton_inp%frame_input)
+
 scheme%INCREMENTAL  = .FALSE.
 scheme%DO_PROP      = .FALSE.
 scheme%PropOper     = -1
@@ -3069,6 +3083,8 @@ WRITE(IUNIT,'(3X,A22,L7)') 'noOMP                 ', scheme%noOMP
 WRITE(IUNIT,'(3X,A22,L7)') 'CFG_LSDALTON          ', scheme%CFG_LSDALTON
 WRITE(IUNIT,'(3X,A22,L7)') 'DOPASS                ', scheme%DOPASS
 WRITE(IUNIT,'(3X,A22,L7)') 'DENSFIT               ', scheme%DENSFIT
+WRITE(IUNIT,'(3X,A22,I7)') 'DENSFIT_SOLVER        ', scheme%DENSFIT_SOLVER
+WRITE(IUNIT,'(3X,A22,G14.2)') 'DENSFIT_SVD_THRESHOLD ', scheme%DENSFIT_SVD_THRESHOLD
 WRITE(IUNIT,'(3X,A22,L7)') 'DF_K                  ', scheme%DF_K
 WRITE(IUNIT,'(3X,A22,L7)') 'MATRICESINMEMORY      ', scheme%MATRICESINMEMORY
 WRITE(IUNIT,'(3X,A22,L7)') 'MEMDIST               ', scheme%MEMDIST
@@ -3183,6 +3199,7 @@ WRITE(IUNIT,'(3X,A22,G14.2)') 'CAMbeta               ', scheme%CAMbeta
 WRITE(IUNIT,'(3X,A22,G14.2)') 'CAMmu                 ', scheme%CAMmu
 WRITE(IUNIT,'(3X,A22,G14.2)') 'exchangeFactor        ', scheme%exchangeFactor
 call WRITE_FORMATTET_DFT_PARAM(IUNIT,scheme%DFT)
+call ls_frame_print_input(scheme%frame,IUNIT)
 WRITE(IUNIT,'(3X,A22,L7)')'INCREMENTAL           ', scheme%INCREMENTAL
 WRITE(IUNIT,'(3X,A22,L7)')'DO_PROP               ', scheme%DO_PROP
 WRITE(IUNIT,'(3X,A22,I7)')'PropOper              ', scheme%PropOper

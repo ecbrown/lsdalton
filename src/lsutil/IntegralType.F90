@@ -106,7 +106,7 @@ Real(realk)   :: CoulombFactor
 Real(realk)   :: exchangeFactor
 Logical       :: OD_MOM
 Real(realk)   :: MOM_CENTER(3)
-!Derivative info
+!****** Derivative info
 ! First the number of components 
 INTEGER       :: nGeoderivComp  !total nr. of geometrical derivative components
 INTEGER       :: nGeoderivCompP !nr. of geometrical derivative components on P
@@ -116,17 +116,26 @@ INTEGER       :: nMagderivCompQ !nr. of magnetic derivative components on Q
 Integer       :: nMultipoleMomentComp !nr. of multipolmomentcomponents     
 Integer       :: nCartesianMomentComp !nr. of cartesianmomentcomponents     
 ! Second the order of derivative 
+INTEGER       :: geoderivOrder !the total order of geometrical derivative
 INTEGER       :: GeoderOrderP ! order of geometrical derivative on P
 INTEGER       :: GeoderOrderQ ! order of geometrical derivative on Q
+INTEGER,pointer :: packIndex(:) ! Full to triangular index ( N^order -> N*(N+1)*..*(N+order-1)/order! )
+INTEGER       :: MagderivOrder !the total order of magnetic derivative
 INTEGER       :: MagderOrderP ! order of magnetic derivative on P
 INTEGER       :: MagderOrderQ ! order of magnetic derivative on Q
 Logical       :: DoMagScreen  ! Exploit Screening effect due to Qmn matrix in magnetic derivative integrals.
+!****** Operator ******
+Integer       :: nOperatorComp !The number of components of the operator
+!Electrostatic potential (EP) - order: 0 charges, 1 dipoles, 2 quadropoles, etc.
+!If start=order, only calculate integrals for a given component. If start < order
+!calculate components for all orders from start to order
+Integer       :: nEPcomp !number of EP components
+Integer       :: EPstart !start order EPs
+Integer       :: EPorder !end order EPs
 Integer       :: MMorder  !order of multipolmoments
 Integer       :: CMstart !start order of cartesianmoments
 Integer       :: CMorder !highest order of cartesianmoments
 Integer       :: CMiMat  !specific cartesianmoment
-INTEGER       :: geoderivOrder !the total order of geometrical derivative
-INTEGER       :: MagderivOrder !the total order of magnetic derivative
 Logical       :: DO_GRADIENT
 Logical       :: AC_center
 
@@ -266,6 +275,9 @@ WRITE(IUNIT,'(3X,A,I5)')   'nMagderivCompP       = ',INT_INPUT%nMagderivCompP
 WRITE(IUNIT,'(3X,A,I5)')   'nMagderivCompQ       = ',INT_INPUT%nMagderivCompQ
 WRITE(IUNIT,'(3X,A,I5)')   'nMultipoleMomentComp = ',INT_INPUT%nMultipoleMomentComp
 WRITE(IUNIT,'(3X,A,I5)')   'nCartesianMomentComp = ',INT_INPUT%nCartesianMomentComp
+WRITE(IUNIT,'(3X,A,I5)')   'nEPcomp              = ',INT_INPUT%nEPcomp
+WRITE(IUNIT,'(3X,A,I5)')   'EPstart              = ',INT_INPUT%EPstart
+WRITE(IUNIT,'(3X,A,I5)')   'EPorder              = ',INT_INPUT%EPorder
 WRITE(IUNIT,'(3X,A,I5)')   'GeoderOrderP         = ',INT_INPUT%GeoderOrderP
 WRITE(IUNIT,'(3X,A,I5)')   'GeoderOrderQ         = ',INT_INPUT%GeoderOrderQ
 WRITE(IUNIT,'(3X,A,I5)')   'MagderOrderP         = ',INT_INPUT%MagderOrderP

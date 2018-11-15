@@ -7,6 +7,7 @@
 module ls_openrsp_perturbations
 
     use precision, only: INTK, realk
+    use OpenRSP_f, only: QcPertInt
 
     implicit none
 
@@ -18,20 +19,20 @@ module ls_openrsp_perturbations
     ! MaR: For now leave the null perturbation out of other arrays
     ! connected to perturbation label management as it should not see
     ! use in routines needing that information
-    integer(kind=INTK), public, parameter :: OPENRSP_NULL_PERT = 0_INTK
+    integer(kind=QcPertInt), public, parameter :: OPENRSP_NULL_PERT = 0
     ! identifier of geometric derivatives
-    integer(kind=INTK), public, parameter :: OPENRSP_GEO_PERT = 1_INTK
+    integer(kind=QcPertInt), public, parameter :: OPENRSP_GEO_PERT = 1
     ! identifier of electric dipole perturbations
-    integer(kind=INTK), public, parameter :: OPENRSP_EL_PERT = 2_INTK
+    integer(kind=QcPertInt), public, parameter :: OPENRSP_EL_PERT = 2
     ! identifier of electric dipole gradient perturbations
-    integer(kind=INTK), public, parameter :: OPENRSP_ELGR_PERT = 3_INTK
+    integer(kind=QcPertInt), public, parameter :: OPENRSP_ELGR_PERT = 3
     ! identifier of magnetic derivatives without LAOs
-    integer(kind=INTK), public, parameter :: OPENRSP_MAG0_PERT = 4_INTK
+    integer(kind=QcPertInt), public, parameter :: OPENRSP_MAG0_PERT = 4
     ! identifier of magnetic derivatives with LAOs
-    integer(kind=INTK), public, parameter :: OPENRSP_MAG_PERT = 5_INTK
+    integer(kind=QcPertInt), public, parameter :: OPENRSP_MAG_PERT = 5
 
     ! labels of all perturbations
-    integer(kind=INTK), public, parameter ::                         &
+    integer(kind=QcPertInt), public, parameter ::                    &
         OPENRSP_PERT_LABELS(OPENRSP_NULL_PERT:OPENRSP_NUM_PERT-1) =  &
         (/OPENRSP_NULL_PERT,                                         &
           OPENRSP_GEO_PERT,                                          &
@@ -93,7 +94,7 @@ module ls_openrsp_perturbations
     !> \return pert_label LSDalton's identifier (integer) of the perturbation
     subroutine ls_openrsp_get_pert_label(user_label, pert_label, lupri)
         character(*), intent(in) :: user_label
-        integer(kind=INTK), intent(out) :: pert_label
+        integer(kind=QcPertInt), intent(out) :: pert_label
         integer(kind=INTK), intent(in) :: lupri
         select case (trim(user_label))
         case ('GEO')
@@ -192,7 +193,7 @@ module ls_openrsp_perturbations
                                          lupri)
         integer(kind=INTK), intent(in) :: num_props
         integer(kind=INTK), intent(in) :: len_tuple(num_props)
-        integer(kind=INTK), intent(in) :: pert_tuple(sum(len_tuple))
+        integer(kind=QcPertInt), intent(in) :: pert_tuple(sum(len_tuple))
         integer(kind=INTK), intent(in) :: num_freq_configs(num_props)
         real(kind=realk), intent(in) :: pert_freqs(2*dot_product(len_tuple, num_freq_configs))
         integer(kind=INTK), intent(in) :: num_atoms
@@ -355,10 +356,8 @@ module ls_openrsp_perturbations
     !> \param num_sub_tuples Number of sub-perturbation tuples to construct the
     !>                       concatenated perturbation tuple
     !> \param len_sub_tuples Length of each sub-perturbation tuple
-    !> \param len_ctx Length of encoded array of characters for user-defined
-    !>                callback subroutine context
     !> \param user_ctx Contains user-defined callback subroutine context,
-    !>                 encoded as an array of characters
+    !>                 encoded as type C_PTR
     !> \return rank_sub_comps Ranks of components of sub-perturbation tuples for
     !>                        the corresponding component of the concatenated
     !>                        perturbation tuple
@@ -367,16 +366,15 @@ module ls_openrsp_perturbations
                                                  num_cat_comps,  &
                                                  num_sub_tuples, &
                                                  len_sub_tuples, &
-                                                 len_ctx,        &
                                                  user_ctx,       &
                                                  rank_sub_comps)
-        integer(kind=INTK), intent(in) :: pert_label
+        use, intrinsic :: iso_c_binding
+        integer(kind=QcPertInt), intent(in) :: pert_label
         integer(kind=INTK), intent(in) :: first_cat_comp
         integer(kind=INTK), intent(in) :: num_cat_comps
         integer(kind=INTK), intent(in) :: num_sub_tuples
         integer(kind=INTK), intent(in) :: len_sub_tuples(num_sub_tuples)
-        integer(kind=INTK), intent(in) :: len_ctx
-        character(len=1), intent(in) :: user_ctx(len_ctx)
+        type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(out) :: rank_sub_comps(num_cat_comps*num_sub_tuples)
         return
     end subroutine ls_openrsp_get_pert_concatenation
@@ -396,7 +394,7 @@ module ls_openrsp_perturbations
                                           ls_pert_orders, &
                                           lupri)
         integer(kind=INTK), intent(in) :: num_pert
-        integer(kind=INTK), intent(in) :: pert_labels(num_pert)
+        integer(kind=QcPertInt), intent(in) :: pert_labels(num_pert)
         integer(kind=INTK), intent(in) :: pert_orders(num_pert)
         integer(kind=INTK), intent(out) :: ls_pert_orders(OPENRSP_NUM_PERT)
         integer(kind=INTK), intent(in) :: lupri

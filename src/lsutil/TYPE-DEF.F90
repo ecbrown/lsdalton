@@ -18,6 +18,14 @@ MODULE TYPEDEFTYPE
 #ifdef VAR_MPI
  use infpar_module
 #endif
+ use ls_frame_input_module, only: ls_frame_input
+
+Integer,parameter :: df_solver_cholesky           = 1  ! Default for solving fitting equations
+Integer,parameter :: df_solver_svd                = 2
+Integer,parameter :: df_solver_svd_regularization = 3
+
+public :: df_solver_cholesky,df_solver_svd,df_solver_svd_regularization
+
 TYPE INTEGERP
 INTEGER,pointer :: p
 END TYPE INTEGERP
@@ -45,6 +53,8 @@ LOGICAL  :: CFG_LSDALTON !.RUN LINSCA SPECIFIED
 LOGICAL  :: TRILEVEL
 LOGICAL  :: DOPASS
 LOGICAL  :: DENSFIT
+INTEGER  :: DENSFIT_SOLVER !Cholesky or SVD (cut-off or regularization)
+REAL(REALK) :: DENSFIT_SVD_THRESHOLD !Threshold for SVD
 LOGICAL  :: DF_K
 LOGICAL  :: LINSCA
 LOGICAL  :: MATRICESINMEMORY
@@ -88,6 +98,7 @@ LOGICAL  :: DEBUGOVERLAP
 LOGICAL  :: DEBUG4CENTER
 LOGICAL  :: DEBUG4CENTER_ERI
 LOGICAL  :: DEBUGPROP
+LOGICAL  :: DEBUGTT
 LOGICAL  :: DEBUGGEN1INT
 LOGICAL  :: DEBUGCGTODIFF
 LOGICAL  :: DEBUGEP
@@ -216,6 +227,8 @@ REAL(REALK) :: CAMbeta
 REAL(REALK) :: CAMmu
 !DFT PARAMETERS
 TYPE(DFTparam) :: DFT
+!> Input options for the FraME interface 
+type(ls_frame_input) :: frame_input
 !EXCHANGE FACTOR
 REAL(REALK) :: exchangeFactor
 !MOLECULE INFO
@@ -242,6 +255,8 @@ LOGICAL  :: noOMP
 LOGICAL  :: CFG_LSDALTON
 LOGICAL  :: DOPASS
 LOGICAL  :: DENSFIT
+INTEGER  :: DENSFIT_SOLVER !Cholesky or SVD (cut-off or regularization)
+REAL(REALK) :: DENSFIT_SVD_THRESHOLD !Threshold for SVD
 LOGICAL  :: DF_K
 LOGICAL  :: MATRICESINMEMORY
 LOGICAL  :: MEMDIST
@@ -394,6 +409,7 @@ REAL(REALK) :: CAMmu
 REAL(REALK) :: exchangeFactor !EXCHANGE FACTOR
 !DFT PARAMETERS
 TYPE(DFTparam) :: DFT
+TYPE(ls_frame_input) :: frame !Electrostatic potential through FraME
 
 LOGICAL :: INCREMENTAL !Use incremental scheme (density-difference KS-matrix build)
   

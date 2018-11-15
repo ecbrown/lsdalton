@@ -54,15 +54,16 @@ paramlist="$*"
 OUTEXT="out"
 DALEXT="dal"
 MOLEXT="mol"
-POTEXT="pot"
+FraME_EXT="json"
 PCMEXT="pcm"
 
 GET_FILES=''
 PUT_FILES=''
 dalfil=''
 molfil=''
-potfil=''
 pcmfil=''
+FraME_INPUT=''
+
 SSH=ssh
 SCP=scp
 
@@ -86,7 +87,7 @@ optx=0
 #
 usage (){
         echo
-        echo "Usage: $0 [options] dalinp{.$DALEXT} [molinp{.$MOLEXT} [potinp{.$POTEXT}] [pcmsolver{.$PCMEXT}]]"
+        echo "Usage: $0 [options] dalinp{.$DALEXT} [molinp{.$MOLEXT} [frame{.$FraME_EXT}] [pcmsolver{.$PCMEXT}]]"
         echo
         echo 'Options:'
         echo ' -b dir           : prepend dir to directory list for basis set searches'
@@ -98,11 +99,11 @@ usage (){
         echo ' -ow              : redirect output from program to WRKDIR with standard file name'
         echo ' -dal file        : the '$dalton' input file'
         echo ' -mol file        : the molecule input file'
-        echo ' -pot file        : the potential input file (for .QM3, .QMMM and .PEQM)'
+        echo ' -frame file      : the FraME input file'
         echo ' -pcm file        : the pcm input file'
         echo ' -ext log         : change output extension from ".out" to ".log"'
         echo ' -nobackup        : do not backup files, simply overwrite outputs'
-        echo ' -f dal_mol[_pot] : extract dal_mol[_pot].tar.gz archive from WRKDIR into'
+        echo ' -f dal_mol[_frame|pcm] : extract dal_mol[_frame|pcm].tar.gz archive from WRKDIR into'
         echo '                    DALTON_TMPDIR before calculation starts'
         echo ' -noarch          : do not create tar.gz archive'
         echo " -t dir           : set scratch directory DALTON_TMPDIR; this script will append"
@@ -132,7 +133,7 @@ usage (){
         echo " -exe exec        : change the executable from default ($DALTON_EXECUTABLE) to exec"
         echo ' -pg              : do profiling with gprof'
         if [ $opt_lsdalton -eq 1 ] ; then #LSDALTON only
-          echo ' -dens            : copy dens.restart and maybe fock.restart lcm_orbitals.u to dal_mol[_pot].tar.gz'
+          echo ' -dens            : copy dens.restart and maybe fock.restart lcm_orbitals.u to dal_mol[_frame|pcm].tar.gz'
           echo ' -restart         : run the calc twice to test restart option'
           echo ' -lslib_test      : run lslib test'
         else #DALTON only
@@ -196,7 +197,6 @@ while [ -n "`echo $1 | grep '^-'`" ]; do
       -ext ) OUTEXT=$2; shift;;
       -get ) GET_FILES=$2; shift;;
       -put ) PUT_FILES=$2; shift;;
-      -pot ) POT_FILE=$2; shift;;
       -rsh ) SCP=rcp; SSH=rsh;;
       -f ) optf=$2; shift;;
       -N ) optn=$2; shift;;
@@ -209,7 +209,7 @@ while [ -n "`echo $1 | grep '^-'`" ]; do
       -exe ) DALTON_EXECUTABLE=$2; shift;;
       -dal ) dalfil=$2; shift;;
       -mol ) molfil=$2; shift;;
-      -pot ) potfil=$2; shift;;
+      -frame ) FraME_INPUT=$2; shift;;
       -pcm ) pcmfil=$2; shift;;
       -lslib_test ) opt_lslib_test=1; if [ $opt_lsdalton -eq 0 ]; then error_lslib_test=1; fi;;
       -restart ) opt_restart=1; if [ $opt_lsdalton -eq 0 ]; then error_restart=1; fi;;
@@ -310,8 +310,8 @@ if [ -n "$dalfil" ]; then
         molfil=`echo $molfil | sed "s/\.$MOLEXT//"`
 	    # otherwise molecule assumed defined inside dalfil
     fi
-    if [ -n "$potfil" ]; then
-        potfil=`echo $potfil | sed "s/\.$POTEXT//"`
+    if [ -n "$FraME_INPUT" ]; then
+        FraME_INPUT=`echo $FraME_INPUT | sed "s/\.$FraME_EXT//"`
     fi
     if [ -n "$pcmfil" ]; then
         pcmfil=`echo $pcmfil | sed "s/\.$PCMEXT//"`
@@ -326,8 +326,8 @@ elif [ -n "$1" ]; then
 	        molfil=$dalfil
 	        # otherwise molecule assumed defined inside dalfil
     	fi
-        if [ -r ${dalfil}.$POTEXT ]; then
-            potfil=$dalfil
+        if [ -r ${dalfil}.$FraME_EXT ]; then
+            FraME_INPUT=$dalfil
         fi
         if [ -r ${dalfil}.$PCMEXT ]; then
             pcmfil=$dalfil
@@ -335,9 +335,9 @@ elif [ -n "$1" ]; then
     else
         molfil=`echo $2 | sed "s/\.$MOLEXT//"`
     	if [ -n "$3" ]; then
-            tmpfil=`echo $3 | sed "s/\.$POTEXT//" | sed "s/\.$PCMEXT//"`
-            if [ -r ${tmpfil}.$POTEXT ]; then
-                potfil=$tmpfil
+            tmpfil=`echo $3 | sed "s/\.$FraME_EXT//" | sed "s/\.$PCMEXT//"`
+            if [ -r ${tmpfil}.$FraME_EXT ]; then
+                FraME_INPUT=$tmpfil
             elif [ -r ${tmpfil}.$PCMEXT ]; then
                 pcmfil=$tmpfil
             fi
@@ -345,20 +345,20 @@ elif [ -n "$1" ]; then
     fi
 fi
 
-if [ -z "$potfil" ] && [ -z "$pcmfil" ]; then
+if [ -z "$FraME_INPUT" ] && [ -z "$pcmfil" ]; then
     if [ "$dalfil" = "$molfil" ] || [ -z "$molfil" ]; then
 	    outnam=$dalfil
     else
 	    outnam=${dalfil}_${molfil}
     fi
     input_files="input files: $dalfil.$DALEXT and $molfil.$MOLEXT"
-elif [ -n "$potfil" ]; then
-    if [ "$dalfil" = "$molfil" ] && [ "$dalfil" = "$potfil" ] ; then
+elif [ -n "$FraME_INPUT" ]; then
+    if [ "$dalfil" = "$molfil" ] && [ "$dalfil" = "$FraME_INPUT" ] ; then
 	    outnam=$dalfil
     else
-	    outnam=${dalfil}_${molfil}_${potfil}
+	    outnam=${dalfil}_${molfil}_${FraME_INPUT}
     fi
-    input_files="input files: $dalfil.$DALEXT, $molfil.$MOLEXT, and $potfil.$POTEXT"
+    input_files="input files: $dalfil.$DALEXT, $molfil.$MOLEXT, and $FraME_INPUT.$FraME_EXT"
 elif [ -n "$pcmfil" ]; then
     if [ "$dalfil" = "$molfil" ] && [ "$dalfil" = "$pcmfil" ] ; then
 	    outnam=$dalfil
@@ -468,11 +468,11 @@ else
      cp $WRKDIR/$dalfil.$DALEXT MOLECULE.INP
    fi
 fi
-if [ "$potfil" != "" ]; then
-  if [ -s $WRKDIR/$potfil.$POTEXT -a -r $WRKDIR/$potfil.$POTEXT ]; then
-     cp $WRKDIR/$potfil.$POTEXT POTENTIAL.INP
+if [ "$FraME_INPUT" != "" ]; then
+  if [ -s $WRKDIR/$FraME_INPUT.$FraME_EXT -a -r $WRKDIR/$FraME_INPUT.$FraME_EXT ]; then
+     cp $WRKDIR/$FraME_INPUT.$FraME_EXT frame.json
   else
-     echo "$WRKDIR/$potfil.$POTEXT does not exist or is not readable"
+     echo "$WRKDIR/$FraME_INPUT.$FraME_EXT does not exist or is not readable"
      dalton_exitcode=1
   fi
 fi
@@ -500,12 +500,6 @@ if [ $optdens -eq 1 ] ; then
    [ -f $WRKDIR/$molfil.dens.restart ] && cp -f $WRKDIR/$molfil.dens.restart dens.restart
    [ -f $WRKDIR/$molfil.fock.restart ] && cp -f $WRKDIR/$molfil.fock.restart fock.restart
    [ -f $WRKDIR/$molfil.lcm_orbitals.u ] && cp -f $WRKDIR/$molfil.lcm_orbitals.u lcm_orbitals.u
-fi
-
-# put pot file listed under -pot to scratch directory
-if [ "$POT_FILE" != "" ]; then
-   echo copying $POT_FILE to scratch directory
-   cp $WRKDIR/$POT_FILE POTENTIAL.INP
 fi
 
 if [ "$optf" != "0" ] ; then
@@ -800,6 +794,9 @@ else
       echo "List of created files in $SCRATCHDIR :"
       ls -sltr
       exit 2
+   fi
+   if [ -e rsp_tensor ]; then
+      cp rsp_tensor $WRKDIR/$outnam.rsp_tensor
    fi
 fi
 

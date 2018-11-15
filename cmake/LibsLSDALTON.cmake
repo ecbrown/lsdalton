@@ -144,7 +144,6 @@ if(ENABLE_RSP)
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
         -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
         -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
-        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-matrix-defop)
     unset(ExternalProjectCMakeArgs)
@@ -304,7 +303,6 @@ if(ENABLE_RSP)
         -DPARENT_MODULE_DIR=${PROJECT_BINARY_DIR}/modules
         -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
         -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
-        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
         )
     add_external(ls-openrsp)
     unset(ExternalProjectCMakeArgs)
@@ -380,11 +378,10 @@ if(ENABLE_OPENRSP)
     add_subdirectory(src/openrsp ${CMAKE_BINARY_DIR}/openrsp)
     add_definitions(-DENABLE_LS_OPENRSP)
     add_dependencies(linearslib ls_openrsp_wrapper)
+    include_directories(${OPENRSP_HEADER_DIR})
     set(LSDALTON_EXTERNAL_LIBS
         ${OPENRSP_LIBS}
         ${LSDALTON_EXTERNAL_LIBS})
-    include_directories(${OPENRSP_HEADER_DIR})
-    link_directories(${OPENRSP_LIB_DIR})
 endif()
 
 add_library(
@@ -418,6 +415,14 @@ if(ENABLE_PCMSOLVER)
     add_dependencies(solverutillib pcmsolver lspcm)
     add_dependencies(lspcm lsutillib lsintlib)
 endif()
+
+if(ENABLE_FRAME)
+    add_definitions(-DENABLE_FRAME)
+endif()
+add_subdirectory(src/FraME ${CMAKE_BINARY_DIR}/external/FraME)
+set(LSDALTON_EXTERNAL_LIBS
+    ${FraME_LIBS}
+    ${LSDALTON_EXTERNAL_LIBS})
 
 if(ENABLE_CUDA)
     find_package(CUDA)

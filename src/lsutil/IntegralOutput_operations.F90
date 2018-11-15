@@ -9,7 +9,7 @@ MODULE integraloutput_type
   use Matrix_module, only: matrix
 
   private
-  public :: nullifyIntegralOutput,initIntegralOutputDims,&
+  public :: nullifyIntegralOutput,initIntegralOutputDims,freeIntegralOutputDims,&
        & initIntegralOutputPDM,initIntegralOutputDims1,setIntegralOutput,&
        & init_IntOutOp, set_IntOutOp, IntOutOp_DetermineDimension
 
@@ -56,27 +56,28 @@ NULLIFY(IntOut%postprocess)
 NULLIFY(IntOut%IBUF)
 NULLIFY(IntOut%RBUF)
 NULLIFY(IntOut%NBUF)
-IntOut%decpacked = .FALSE.
-IntOut%decpacked2 = .FALSE.
-IntOut%decpackedK = .FALSE.
-IntOut%FullAlphaCD = .FALSE.
-IntOut%exchangefactor = 0E0_realk
-IntOut%ndim(1) = 0
-IntOut%ndim(2) = 0
-IntOut%ndim(3) = 0
-IntOut%ndim(4) = 0
-IntOut%ndim(5) = 0
-IntOut%ndim3D(1) = 0
-IntOut%ndim3D(2) = 0
-IntOut%ndim3D(3) = 0
+IntOut%do_tt_cont          = .FALSE.
+IntOut%decpacked           = .FALSE.
+IntOut%decpacked2          = .FALSE.
+IntOut%decpackedK          = .FALSE.
+IntOut%FullAlphaCD         = .FALSE.
+IntOut%exchangefactor      = 0E0_realk
+IntOut%ndim(1)             = 0
+IntOut%ndim(2)             = 0
+IntOut%ndim(3)             = 0
+IntOut%ndim(4)             = 0
+IntOut%ndim(5)             = 0
+IntOut%ndim3D(1)           = 0
+IntOut%ndim3D(2)           = 0
+IntOut%ndim3D(3)           = 0
 IntOut%memdistResultTensor = .FALSE.
-IntOut%doGRAD = .FALSE.
-IntOut%RealGabMatrix = .FALSE.
-IntOut%MemDistMatrix = .FALSE.
-IntOut%MemdistInt(1)=0
-IntOut%MemdistInt(2)=0
-IntOut%MemdistInt(3)=0
-IntOut%MemdistInt(4)=0
+IntOut%doGRAD              = .FALSE.
+IntOut%RealGabMatrix       = .FALSE.
+IntOut%MemDistMatrix       = .FALSE.
+IntOut%MemdistInt(1)       = 0
+IntOut%MemdistInt(2)       = 0
+IntOut%MemdistInt(3)       = 0
+IntOut%MemdistInt(4)       = 0
 END SUBROUTINE nullifyIntegralOutput
 
 !> \brief set the dimensions of the integral output structure
@@ -115,6 +116,19 @@ IntOut%RealGabMatrix = .FALSE.
 IntOut%MemDistMatrix = .FALSE.
 END SUBROUTINE initIntegralOutputDims
 
+!> \brief Frees the memory allocated by initIntegralOutputDims
+!> \author S. Reine
+!> \date 2017-02-02
+!> \param IntOut the integraloutput structure to be initialised
+SUBROUTINE freeIntegralOutputDims(IntOut)
+implicit none
+TYPE(INTEGRALOUTPUT) :: IntOut
+
+IF (associated(IntOut%resultTensor)) call lsquit('Error in freeIntegralOutputDims. resultTensor associated',-1)
+call mem_dealloc(IntOut%postprocess)
+
+END SUBROUTINE freeIntegralOutputDims
+
 integer function IntOutOp_DetermineDimension(dim1)
   implicit none
   integer,intent(in) :: dim1
@@ -129,6 +143,7 @@ integer function IntOutOp_DetermineDimension(dim1)
      IntOutOp_DetermineDimension = dim1
   ENDIF
 end function IntOutOp_DetermineDimension
+
 
 SUBROUTINE initIntegralOutputPDM(memdist,IntOut,dim1,dim2,i,j)
 implicit none

@@ -11,7 +11,7 @@ def open_fig_container():
      fig = plt.figure()
      return fig
    else:
-     print "This function is not available without a display"
+     print ("This function is not available without a display")
 
 #PLOT PAIR ENERGIES IS A FUNCTION OF THE decinfo STRUCTURE
 #NECESSARY INPUTS ARE THE STRUCTURE WHICH CALLS THE FUNCTION AND FIG OBTAINED   
@@ -43,7 +43,7 @@ def plot_pair_energies(self,fig,ecorrtype="oMP2",title="DEFAULT TITLE",to_plot=0
       ov = "o"
       ect = 3
    else: 
-      print "ERROR(plot_pair_energies):invalid choice of ecorrtype"
+      print ("ERROR(plot_pair_energies):invalid choice of ecorrtype")
       exit()
    
    ymax = 0.0
@@ -74,7 +74,7 @@ def plot_pair_energies(self,fig,ecorrtype="oMP2",title="DEFAULT TITLE",to_plot=0
    #SETTING AXIS PROPERTIES#
    #########################
 
-   print "max pair was",ymax,atoms
+   print ("max pair was",ymax,atoms)
    if(to_plot==0):
      xmin = min(x)
      xmax = max(x) 
@@ -140,7 +140,7 @@ def plot_SF_energy_errors(self, info, fig, ecorrtype="oMP2", title="AF energy er
       ov  = "v"
       ect = 1
    else: 
-      print "ERROR(plot_SF_energy_error):invalid choice of ecorrtype"
+      print ("ERROR(plot_SF_energy_error):invalid choice of ecorrtype")
       exit()
    
    ect = ect - 1
@@ -157,8 +157,8 @@ def plot_SF_energy_errors(self, info, fig, ecorrtype="oMP2", title="AF energy er
    natdec=info.sfragjobs
    # check:
    if (natdec!=natoms):
-     print "natoms from ref:",natoms
-     print "natoms from dec:",natdec
+     print ("natoms from ref:",natoms)
+     print ("natoms from dec:",natdec)
      exit("ERROR(plot_SF_energy_error):input structure not compatible")
     
    AF_dec=np.zeros((natoms))
@@ -170,7 +170,7 @@ def plot_SF_energy_errors(self, info, fig, ecorrtype="oMP2", title="AF energy er
      AF_tot_err += AF_err[i]
     
    # print total AF errors:
-   print "Total Atomic Fragment Energy error = ",AF_tot_err
+   print ("Total Atomic Fragment Energy error = ",AF_tot_err)
 
    #########################
    #SETTING AXIS PROPERTIES#
@@ -213,11 +213,11 @@ def show_plots():
    if imported:
      plt.show()
    else:
-     print "This function is not available without a display"
+     print ("This function is not available without a display")
 
 def save_plots(name):
    if imported:
      plt.savefig(name)
    else:
-     print "This function is not available without a display"
+     print ("This function is not available without a display")
 

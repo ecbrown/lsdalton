@@ -29,6 +29,7 @@ INTEGER                 :: nPrimitives
 INTEGER                 :: atom
 INTEGER                 :: molecularIndex
 INTEGER                 :: batch
+INTEGER                 :: batchfull
 INTEGER                 :: maxContracted
 integer                 :: maxAngmom
 TYPE(LSMatrix),pointer  :: pExponents

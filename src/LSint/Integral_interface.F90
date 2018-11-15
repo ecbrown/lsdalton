@@ -19,7 +19,7 @@ MODULE IntegralInterfaceMOD
        & retrieve_screen_output, typedef_setMolecules
   use KS_settings, only: SaveF0andD0,incrD0,incrF0,incremental_scheme,&
        & incrDdiff,do_increment,activate_incremental
-  use ls_Integral_Interface, only: ls_same_mats, ls_getintegrals, &
+  use ls_Integral_Interface, only: ls_same_mats, tt_getIntegrals, ls_getintegrals, &
        & ls_freedmatfromsetting, ls_attachdmattosetting, ls_multipolemoment, &
        & ls_get_exchange_mat, ls_jengineclassicalgrad, &
        & ls_jengine, ls_getnucscreenintegrals, &
@@ -37,6 +37,7 @@ MODULE IntegralInterfaceMOD
   use matrix_util, only: mat_get_isym, util_get_symm_part,util_get_antisymm_part, matfull_get_isym, &
                          util_get_symm_and_antisymm_part_full
   use memory_handling, only: mem_alloc, mem_dealloc
+  use Thermite_OD, only: getTotalGeoComp,getDerivComp
 #ifdef VAR_MPI
   use lsmpi_op, only: mpicopy_screen
   use lsmpi_Bcast
@@ -48,6 +49,8 @@ MODULE IntegralInterfaceMOD
 #endif
   use IIDFTINT
   use IntegralInterfaceModuleDF
+  use ThermiteTensor_type
+  use ThermiteTensor
   use files, only: lsopen,lsclose
   use io!, only: io_get_filename
   use screen_mod,only: screen_add_associate_item, screen_init, screen_free
@@ -61,7 +64,7 @@ MODULE IntegralInterfaceMOD
        & ao2gcao_half_transform_matrix,gcao2ao_half_transform_matrix,&
        & GCAO2AO_transform_matrixD2, ao2gcao_transform_fullf2
   use dft_typetype
-  use ls_util, only: ls_print_gradient
+  use ls_util, only: ls_print_gradient, binomial_coefficient
   use purificationtype
   use Densitypurificationmod
   public::  II_get_overlap, II_get_mixed_overlap,II_get_mixed_overlap_full,&
@@ -69,8 +72,8 @@ MODULE IntegralInterfaceMOD
        & II_get_kinetic_mixed,II_get_kinetic_mixed_Full,II_get_nucel_mat,&
        & II_get_nucel_mat_mixed,II_get_nucel_mat_mixed_full,&
        & II_get_magderivOverlap,II_get_maggradOverlap,II_get_magderivOverlapR,&
-       & II_get_magderivOverlapL,II_get_ep_integrals,II_get_ep_integrals2,&
-       & II_get_ep_integrals3,II_get_ep_ab,II_GET_MOLECULAR_GRADIENT,&
+       & II_get_magderivOverlapL,II_get_ep_integral_mat,II_get_ep_single_potential,&
+       & II_get_ep_potential,II_get_ep_mat,II_GET_MOLECULAR_GRADIENT,&
        & II_get_twoElectron_gradient,II_get_K_gradient,II_get_K_gradientfull,&
        & II_get_regular_K_gradient,II_get_J_gradient,II_get_pso_spec_expval,&
        & II_get_J_gradient_regular,II_get_oneElectron_gradient,&
@@ -80,7 +83,7 @@ MODULE IntegralInterfaceMOD
        & II_get_prop_expval,II_get_integral,II_get_integral_full,&
        & II_get_sphmom,II_carmom_to_shermom,II_get_3center_overlap,&
        & II_get_2center_eri,II_get_2center_mixed_eri,II_get_4center_eri,&
-       & II_get_hodi_eri_contract2_new, &
+       & II_get_hodi_eri_contract2_old, &
        & II_get_hodi_eri_4center,II_get_hodi_eri_contract1,II_get_hodi_eri_contract2,&
        & II_get_hodi_1el,II_get_hodi_1el_mat,II_get_hodi_1el_contract,II_precalc_ScreenMat, &
 #ifdef VAR_MPI
@@ -493,38 +496,275 @@ CALL LSTIMER('NucElec',TS,TE,LUPRI)
 call time_II_operations2(JOB_II_get_nucel_mat)
 END SUBROUTINE II_get_nucel_mat
 
-!> \brief Calculates the electrostatic potential integrals
+!> \brief Calculates the electrostatic potential integral matrix
 !> \author S. Reine
 !> \date 2010
 !> \param lupri Default print unit
 !> \param luerr Default error print unit
 !> \param setting Integral evalualtion settings
 !> \param ep the electrostatic potential integrals v_ab = sum_C (ab|C) Z_C
-!> \param N the number of nuclei
+!> \param npoints the number of point moments
 !> \param R the center of the nuclei
-!> \param charge the charge of the nuclei
-SUBROUTINE II_get_ep_ab(LUPRI,LUERR,SETTING,ep,N,R,charge)
+!> \param moments the charge, dipole, etc. moments of the nuclei
+!> \param startOrder first order of moments to include (0=charge, 1=dipole, etc.)
+!> \param endOrder   last order to include
+!> \param nEPcomp    total number of moments (from start to end, 1 for charge, 3 for dipole, 6 for quadropole, etc)
+!> \param geoderiv   specifies the geometrical derivative order of the AOs (not the multipole centers)
+SUBROUTINE II_get_ep_mat(LUPRI,LUERR,SETTING,ep,npoints,R,moments,startOrder,endOrder,nEPcomp,geoderiv,nGeoComp)
 IMPLICIT NONE
-TYPE(MATRIX),target :: ep
-INTEGER             :: LUPRI,LUERR,N
-REAL(realk)         :: R(3,N) !vector R={x,y,z}
-REAL(realk)         :: charge(N)
-TYPE(LSSETTING)     :: SETTING
+TYPE(MATRIX),target           :: ep(:)
+INTEGER,intent(IN)            :: LUPRI,LUERR,npoints,startOrder,endOrder,nEPcomp
+REAL(realk),intent(IN)        :: R(3,npoints) !vector R={x,y,z}
+REAL(realk),intent(IN),target :: moments(npoints,nEPcomp)
+TYPE(LSSETTING),intent(INOUT) :: SETTING
+INTEGER,optional              :: geoderiv, nGeoComp
 !
 type(MOLECULEINFO),pointer :: molecule,Point
-real(realk)         :: TS,TE
+real(realk)                :: TS,TE,tmp
+Integer                    :: nComp,nbasis,i,j,k,l
+real(realk),pointer        :: ep_elements(:)
+real(realk),pointer        :: ep_integrals(:,:,:,:)
+real(realk),pointer        :: ep_ab(:,:,:)
+real(realk),pointer        :: alpha_ep(:,:)
+real(realk),parameter      :: D1 = 1.0_realk
+real(realk),pointer        :: mom(:)
+
+Integer                    :: g,ll,ij,l_print
+type(tt_type)              :: tmom
+
+logical              :: do_nuc, dogeoderiv, nofamily, IntegralTransformGC
+integer              :: geoOrder, intSpec, nGeoDeriv, AO1, AO2, n1, n2, naux
+character(80)        :: fitname
+type(matrix)         :: fit_ep
+
 CALL LSTIMER('START ',TS,TE,LUPRI)
 
-!Build the point charges from the centers and charges
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
+
+
+!Consistency testing
+IF (startOrder.LT.0) call lsquit('Error in II_get_ep_mat. StartOrder < 0',lupri)
+IF (startOrder.GT.endOrder) call lsquit('Error in II_get_ep_mat. StartOrder > endOrder',lupri)
+nComp = n3(endOrder)-n3(startOrder-1)
+IF (nComp.NE.nEPcomp) call lsquit('Error in II_get_ep_mat. nEPcomp inconsistency',lupri)
+
+!Specify geometrical derivative order if any
+dogeoderiv = .FALSE.
+geoOrder   = 0
+nGeoDeriv  = 1
+IF (present(geoderiv)) THEN
+  dogeoderiv = geoderiv.NE.0
+  geoOrder   = geoderiv
+ENDIF
+
+IF (dogeoderiv) THEN
+  IF (geoderiv.GE.1) THEN
+    intSpec = GeoDerivLHSSpec
+    nGeoDeriv = binomial_coefficient(3*setting%molecule(1)%p%natoms + geoderiv - 1, geoderiv)
+    IF (.NOT. present(nGeoComp)) call lsquit('Error in II_get_ep_mat. Missing nGeoComp input variable', lupri)
+    IF (nGeoDeriv /= nGeoComp) call lsquit('Error in II_get_ep_mat. nGeoComp inconsistency', lupri)
+  ENDIF
+ELSE
+  intSpec = RegularSpec
+ENDIF
+
+nbasis = getNbasis(AORdefault,ContractedintType,SETTING%MOLECULE(1)%p,LUPRI)
+
+do_nuc = endOrder.EQ.0
+!do_nuc = .FALSE.
 allocate(Point)
-call build_pointMolecule(Point,R,N,lupri,charge)
+IF (do_nuc) THEN
+  !Build the point charges from the centers and charges
+  call build_pointMolecule(Point,R,npoints,lupri,moments(:,1))
+ELSE
+  !IF (setting%IntegralTransformGC) CALL LSQUIT('IntegralTransformGC in II_get_ep_mat use .NOGCBASIS',-1)
+  call build_pointMolecule(Point,R,npoints,lupri)
+ENDIF
+
 molecule => setting%MOLECULE(1)%p
 
 !Specify that we use the regular molecule for AO 1 and 2, and the point charges for AO 3
 call typedef_setMolecules(setting,molecule,1,2,point,3)
+CALL ls_setDefaultFragments(setting)
 
-!Calculate the integrals and contract with the charges: sum_N (ab|R(N)) charge(N)
-call II_get_nucel_mat(LUPRI,LUERR,SETTING,ep)
+IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.setting%scheme%frame%df_matrix)) THEN
+  !Calculate the integrals and contract with the charges: sum_N (ab|R(N)) charge(N)
+  call II_get_nucel_mat(LUPRI,LUERR,SETTING,ep(1))
+ELSE
+  IntegralTransformGC = setting%IntegralTransformGC
+  setting%IntegralTransformGC = .FALSE.
+
+  nofamily = setting%scheme%nofamily
+  setting%scheme%nofamily = .TRUE.
+
+  IF (setting%scheme%frame%df_matrix) THEN
+    naux = getNbasis(AODFdefault,ContractedintType,SETTING%MOLECULE(1)%p,LUPRI)
+    AO1  = AODFdefault
+    AO2  = AOempty
+    n1   = naux
+    n2   = 1
+  ELSE
+    AO1 = AORdefault
+    AO2 = AORdefault
+    n1  = nbasis
+    n2  = nbasis
+  ENDIF
+
+#if 0
+  !Calculate EP integrals contracted with multipole moments: sum_N \sum_m (ab|R(N)) moments(N,m)
+
+  !Init the contraction rules
+  call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
+       &                   AO1,AO2,AOpCharge,AOempty,nEPcomp,&
+       &                   ContractedInttype,Setting,lupri,1)
+
+  setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
+
+  call tt_init(tmom,(/AOpCharge/),(/3/),1,(/nEPcomp/),1,ContractedInttype,Setting,lupri,luerr)
+  mom(1:npoints*nEPcomp) => moments(:,:)
+  call tt_assign(tmom,mom)
+
+  call tt_add_cont_single(setting%output%tt_contract,1,AO1,AO2,AOpCharge,AOempty,&
+     &                    nEPcomp,ContractedInttype,Setting,lupri,luerr, &
+     &                    tmom,(/3,5/),D1,'EP moment matrix')
+
+  call initIntegralOutputDims(setting%output,n1,n2,1,1,1)
+
+  CALL tt_getIntegrals(AO1,AO2,AOpCharge,AOempty,epOperator,intSpec,ContractedInttype, &
+       &               setting,lupri,luerr,geoDerivOrder=geoOrder,EPparam=(/startOrder,endOrder,nEPcomp/))
+
+  IF (setting%scheme%frame%df_matrix) THEN
+    ! And so we code, in debug mode...
+    call lsquit('EP moment df_matrix not yet implemented. /SR',lupri)
+  ELSE
+    call II_tt_to_mat(setting%output%tt_contract%output(1)%p,ep,nGeoDeriv)
+  ENDIF
+
+  call freeIntegralOutputDims(setting%output)
+  call tt_free(tmom)
+  call tt_free_contraction(setting%output%tt_contract)
+
+  setting%output%do_tt_cont = .FALSE. !Turn back from Thermite tensor (tt) to the standard lstensor contraction
+
+  IF (IntegralTransformGC) THEN
+    DO g=1,nGeoDeriv
+      call AO2GCAO_transform_matrixF(ep(g),setting,lupri)
+    ENDDO
+    setting%IntegralTransformGC = IntegralTransformGC
+  ENDIF
+
+#else
+  !Calculate the integrals and contract with the multipole moments: sum_N \sum_m (ab|R(N)) moments(N,m)
+
+  call mem_alloc(ep_elements,n1*n2*npoints*nEPcomp*nGeoDeriv)
+  call ls_dzero(ep_elements,n1*n2*npoints*nEPcomp*nGeoDeriv)
+
+  call II_get_ep_integrals_ab(ep_elements,setting,AO1,AO2,n1,n2,npoints,(/startOrder,endOrder,nEPcomp/),&
+     &                        lupri,luerr,geoderiv,nGeoDeriv)
+CALL LSTIMER('EP-int ',TS,TE,LUPRI)
+  ep_integrals(1:n1,1:n2,1:npoints,1:nEPcomp*nGeoDeriv) => ep_elements(:)
+
+
+  IF (setting%scheme%frame%df_matrix) THEN
+    ! And so we code, in debug mode...
+    call mem_alloc(alpha_ep,naux,nGeoDeriv)
+    DO i=1,naux
+!       tmp = 0E0_realk
+      ll = 0
+      DO g=1,nGeoDeriv
+        tmp = 0E0_realk ! KAREN
+        DO l=1,nEPcomp
+        ll = g+(l-1)*nGeoDeriv
+          DO k=1,npoints
+            tmp = tmp + ep_integrals(i,1,k,ll)*moments(k,l)
+          ENDDO
+        ENDDO
+        alpha_ep(i,g) = tmp
+      ENDDO
+    ENDDO
+CALL LSTIMER('alp-ep ',TS,TE,LUPRI)
+    call mem_dealloc(ep_elements)
+    call mat_init(fit_ep,naux,nGeoDeriv)
+    call mat_set_from_full(alpha_ep,1E0_realk,fit_ep)
+
+    write(fitname,'(A6,I3)') 'fit_ep',nGeoDeriv
+    call II_solve_calpha(fit_ep,naux,SETTING,fitname,LUPRI,LUERR)
+
+CALL LSTIMER('solve  ',TS,TE,LUPRI)
+    CALL ls_attachDmatToSetting(fit_ep,nGeoDeriv,setting,'RHS',3,4,.TRUE.,lupri)
+    call initIntegralOutputDims(setting%Output,nbasis,nbasis,1,1,1)
+    call typedef_setMolecules(setting,molecule,1,2,3,4)
+    call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
+                    SETTING,LUPRI,LUERR)
+
+CALL LSTIMER('jengine',TS,TE,LUPRI)
+    CALL retrieve_Output(lupri,setting,ep,setting%IntegralTransformGC)
+    call mat_free(fit_ep)
+    CALL ls_freeDmatFromSetting(setting)
+  ELSE
+
+    call mem_alloc(ep_ab,nbasis,nbasis,nGeoDeriv)
+    DO j=1,nbasis
+      DO i=1,nbasis
+!         tmp = 0E0_realk REMOVED BY KAREN
+        ll = 0
+        DO g=1,nGeoDeriv
+          tmp = 0E0_realk ! Karen
+          DO l=1,nEPcomp
+          ll = g+(l-1)*nGeoDeriv
+            DO k=1,npoints
+              tmp = tmp + ep_integrals(i,j,k,ll)*moments(k,l)
+            ENDDO
+          ENDDO
+          ep_ab(i,j,g) = tmp
+        ENDDO
+      ENDDO
+    ENDDO
+
+
+    IF (setting%scheme%intprint.GE.5) THEN
+      IF (setting%scheme%frame%df_matrix) THEN
+        write(lupri,*) 'DF-EP integrals from LSDALTON'
+      ELSE
+        write(lupri,*) 'EP integrals from LSDALTON'
+      ENDIF
+      k=1
+      ll = 0
+      DO g=1,nGeoDeriv
+      IF (nGeoDeriv.GT.1) write(lupri,*) ' - geoderiv component #',g
+      DO l=1,nEPcomp
+      ll = ll + 1
+      ij=0
+      l_print = l
+       DO j=1,nbasis
+        DO i=1,j
+         ij=ij+1
+         write(lupri,*) l, ij, ep_integrals(i,j,k,ll)
+        ENDDO
+       ENDDO
+      ENDDO
+      ENDDO
+    ENDIF
+
+    DO g=1,nGeoDeriv
+      call mat_set_from_full(ep_ab(:,:,g),1E0_realk,ep(g))
+      IF (IntegralTransformGC) THEN
+        call AO2GCAO_transform_matrixF(ep(g),setting,lupri)
+        setting%IntegralTransformGC = IntegralTransformGC
+      ENDIF
+    ENDDO
+    call mem_dealloc(ep_elements)
+    call mem_dealloc(ep_ab)
+  ENDIF
+
+#endif
+
+  setting%scheme%nofamily = nofamily
+
+ENDIF
+
+! write(lupri,*) 'debug:ep-mat'
+! call mat_print(ep(1),1,nbasis,1,nbasis,lupri)
 
 !Free the point charges
 call free_Moleculeinfo(Point)
@@ -533,9 +773,71 @@ deallocate(Point)
 !Reset molecule 
 call typedef_setMolecules(setting,molecule,1,2,3,4)
 
-CALL LSTIMER('ep_ab  ',TS,TE,LUPRI)
+CALL LSTIMER('ep_mat ',TS,TE,LUPRI)
 
-END SUBROUTINE II_get_ep_ab
+CONTAINS
+  integer function n3(n)
+  integer, intent(IN) :: n
+  n3 = (n+1)*(n+2)*(n+3)/6
+  end function n3
+END SUBROUTINE II_get_ep_mat
+
+!> \brief Calculates the electrostatic potential integrals (ab|C) with syntax
+!>        (AO1 AO2| AO3)
+!> \author S. Reine
+!> \date 2010
+!> \param ep_elements    the electrostatic potential integrals (ab|C)
+!> \param setting        Integral evalualtion settings
+!> \param AO1            Type og AO for integral ao 1
+!> \param AO2            Type og AO for integral ao 2
+!> \param AO1            Number of AO functions for AO1
+!> \param AO2            Number of AO functions for AO1
+!> \param npoints        the number of point moments for AO3 (point molecule must be set before
+!>                       the call to this routine)
+!> \param EPpar          EP setting according to (/startOrder,endOrder,nEPcomp/)
+!> \param lupri          Default print unit
+!> \param luerr          Default error print unit
+!> \param geoderiv       specifies the geometrical derivative order of the AOs (not the multipole centers)
+!> \param nGeoDerivComp The number of gemoetrical derivative components
+SUBROUTINE II_get_ep_integrals_ab(ep_elements,setting,AO1,AO2,n1,n2,npoints,EPpar,lupri,luerr,geoderiv,nGeoDerivComp)
+implicit none
+Real(realk),pointer           :: ep_elements(:) !n1*n2*npoints*EPpar(3)
+Integer,intent(IN)            :: AO1,AO2,n1,n2,npoints,EPpar(3),lupri,luerr !EPpar = (/startEP,endEP,nEPcomp/)
+TYPE(LSSETTING),intent(INOUT) :: setting
+Integer,optional              :: geoderiv,nGeoDerivComp
+
+Integer :: geoOrder, nGeoDeriv, intSpec
+
+geoOrder  = 0
+nGeoDeriv = 1
+intSpec   = RegularSpec
+IF (present(geoderiv)) THEN
+  geoOrder = geoderiv
+  IF (present(nGeoDerivComp)) THEN
+    nGeoDeriv = nGeoDerivComp
+  ELSE
+    call lsquit('Error in II_get_ep_integrals_ab. Optionmal argument geoderiv witout providing nGeoDerivComp',lupri)
+  ENDIF
+  intSpec = GeoDerivLHSSpec
+ENDIF
+!Init the contraction rules according to the number of tuples
+call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
+     &                   AO1,AO2,AOpCharge,AOempty,EPpar(3)*nGeoDerivComp,&
+     &                   ContractedInttype,Setting,lupri,1)
+call tt_add_cont_empty(setting%output%tt_contract,1,(/1,2,3,4,5/),elements=ep_elements)
+
+setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
+
+call initIntegralOutputDims(setting%output,n1,n2,npoints,1,EPpar(3)*nGeoDeriv)
+
+CALL tt_getIntegrals(AO1,AO2,AOpCharge,AOempty,epOperator,intSpec,ContractedInttype, &
+     &               SETTING,LUPRI,LUERR,geoDerivOrder=geoOrder,EPparam=EPpar)
+
+call freeIntegralOutputDims(setting%output)
+call tt_free_contraction(setting%output%tt_contract)
+setting%output%do_tt_cont = .FALSE. !Turn back from Thermite tensor (tt) to the standard lstensor contraction
+
+END SUBROUTINE II_get_ep_integrals_ab
 
 !> \brief Calculates the nuclear attraction fock matrix contribution
 !> \author S. Reine
@@ -761,7 +1063,7 @@ END SUBROUTINE II_get_magderivOverlapL
 !> \param luerr Default error print unit
 !> \param setting Integral evalualtion settings
 !> \param h the nuclear attraction fock matrix contribution
-SUBROUTINE II_get_ep_integrals(LUPRI,LUERR,SETTING,Integral,R)
+SUBROUTINE II_get_ep_integral_mat(LUPRI,LUERR,SETTING,Integral,R)
 IMPLICIT NONE
 TYPE(MATRIX)        :: Integral
 REAL(realk)         :: R(3,1) !vector R={x,y,z}
@@ -785,7 +1087,7 @@ CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
 CALL retrieve_Output(lupri,setting,Integral,setting%IntegralTransformGC)
 call free_Moleculeinfo(Point%p)
 setting%MOLECULE(3)%p => temp%p
-END SUBROUTINE II_get_ep_integrals
+END SUBROUTINE II_get_ep_integral_mat
 
 !> \brief Calculates the nuclear attraction fock matrix contribution
 !> \author T. Kjaergaard
@@ -794,7 +1096,7 @@ END SUBROUTINE II_get_ep_integrals
 !> \param luerr Default error print unit
 !> \param setting Integral evalualtion settings
 !> \param h the nuclear attraction fock matrix contribution
-SUBROUTINE II_get_ep_integrals2(LUPRI,LUERR,SETTING,R,D,output)
+SUBROUTINE II_get_ep_single_potential(LUPRI,LUERR,SETTING,R,D,output)
 IMPLICIT NONE
 TYPE(MATRIX),target :: D
 !TYPE(MATRIX)        :: Integral
@@ -832,7 +1134,7 @@ CALL retrieve_Output(lupri,setting,output,setting%IntegralTransformGC)
 call free_Moleculeinfo(Point%p)
 setting%MOLECULE(1)%p => temp%p
 !call print_mol(setting%MOLECULE(3)%p,lupri)
-END SUBROUTINE II_get_ep_integrals2
+END SUBROUTINE II_get_ep_single_potential
 
 !> \brief Calculates the nuclear attraction fock matrix contribution
 !> \author T. Kjaergaard
@@ -841,51 +1143,178 @@ END SUBROUTINE II_get_ep_integrals2
 !> \param luerr Default error print unit
 !> \param setting Integral evalualtion settings
 !> \param h the nuclear attraction fock matrix contribution
-SUBROUTINE II_get_ep_integrals3(LUPRI,LUERR,SETTING,R,N,D,output)
+!> \param R the center of the nuclei
+!> \param npoints the number of point moments
+!> \param startOrder first order of moments to include (0=charge, 1=dipole, etc.)
+!> \param endOrder   last order to include
+!> \param nEPcomp    total number of moments (from start to end, 1 for charge, 3 for dipole, 6 for quadropole, etc)
+!> \param geoderiv   specifies the geometrical derivative order of the AOs (not the multipole centers)
+SUBROUTINE II_get_ep_potential(LUPRI,LUERR,SETTING,R,npoints,D,output,startOrder,endOrder,nEPcomp,geoderiv,nGeoComp)
 IMPLICIT NONE
 TYPE(MATRIX),target :: D
-!TYPE(MATRIX)        :: Integral
-INTEGER             :: LUPRI,LUERR,N
-REAL(realk)         :: R(3,N) !vector R={x,y,z}
-REAL(realk)         :: output(N)
+INTEGER             :: LUPRI,LUERR,npoints
+REAL(realk)         :: R(3,npoints) !vector R={x,y,z}
+REAL(realk)         :: output(:)
 TYPE(LSSETTING)     :: SETTING
+Integer,intent(IN)  :: startOrder,endOrder,nEPcomp
+Integer,optional    :: geoderiv, nGeoComp
 !
-TYPE(matrix)        :: D_AO
-Integer             :: nbast
-type(MOLECULE_PT)   :: temp,Point
-real(realk)         :: TS,TE
+TYPE(matrix),target        :: D_AO
+TYPE(matrix),pointer       :: D_GC
+TYPE(matrix)               :: calpha
+type(MOLECULEINFO),pointer :: molecule
+type(MOLECULEINFO)         :: Point
+Integer                    :: nbasis,nComp,i,j,k,l
+real(realk)                :: TS,TE,tmp
+real(realk),pointer        :: Dab(:,:),c(:)
+real(realk),pointer        :: ep_elements(:)
+real(realk),pointer        :: ep_integrals(:,:,:,:)
+logical                    :: do_nuc, dogeoderiv, nofamily
+integer                    :: geoOrder, intSpec, nGeoDeriv, naux, AO1, AO2, n1, n2
+Character(80)              :: fitname
+
 CALL LSTIMER('START ',TS,TE,LUPRI)
-!set threshold 
+!set threshold
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
-nbast = D%nrow!Integral%nrow
-call initIntegralOutputDims(setting%output,N,1,1,1,1)
-!critical important that ls_attachDmatToSetting is called before 
-!change of molecule, because GCAO transform requires full molecule
+
+!Consistency testing
+IF (startOrder.LT.0) call lsquit('Error in II_get_ep_potential. StartOrder < 0',lupri)
+IF (startOrder.GT.endOrder) call lsquit('Error in II_get_ep_potential. StartOrder > endOrder',lupri)
+nComp = n3(endOrder)-n3(startOrder-1)
+IF (nComp.NE.nEPcomp) call lsquit('Error in II_get_ep_potential. nEPcomp inconsistency',lupri)
+
+!Specify geometrical derivative order if any
+dogeoderiv = .FALSE.
+geoOrder   = 0
+nGeoDeriv  = 1
+IF (present(geoderiv)) THEN
+  dogeoderiv = geoderiv.NE.0
+  geoOrder   = geoderiv
+ENDIF
+
+molecule => setting%molecule(1)%p
+DO i=2,4
+  IF (setting%molecule(i)%p%nAtoms.NE.molecule%nAtoms) call lsquit('Error in II_get_ep_potential. nAtoms mismatch',lupri)
+ENDDO
+
+IF (dogeoderiv) THEN
+  IF (geoderiv.GE.1) THEN
+    intSpec = GeoDerivLHSSpec
+    nGeoDeriv = binomial_coefficient(3*setting%molecule(1)%p%natoms + geoderiv - 1, geoderiv)
+    IF (.NOT. present(nGeoComp)) call lsquit('Error in II_get_ep_potential. Missing nGeoComp input variable', lupri)
+    IF (nGeoDeriv /= nGeoComp) call lsquit('Error in II_get_ep_potential. nGeoComp inconsistency', lupri)
+  ENDIF
+ELSE
+  intSpec = RegularSpec
+ENDIF
+
+nbasis = getNbasis(AORdefault,ContractedintType,molecule,LUPRI)
+naux   = getNbasis(AODFdefault,ContractedintType,molecule,LUPRI)
+
+IF (setting%scheme%frame%df_potential) THEN
+  AO1 = AODFdefault
+  AO2 = AOempty
+  n1  = naux
+  n2  = 1
+ELSE
+  AO1 = AORdefault
+  AO2 = AORdefault
+  n1  = nbasis
+  n2  = nbasis
+ENDIF
+
 IF(setting%IntegralTransformGC)THEN
    CALL mat_init(D_AO,D%nrow,D%ncol)
    call GCAO2AO_transform_matrixD2(D,D_AO,setting,lupri)
-   CALL ls_attachDmatToSetting(D_AO,1,setting,'RHS',3,4,.TRUE.,lupri)
+   D_GC => D_AO
 ELSE
-   CALL ls_attachDmatToSetting(D,1,setting,'RHS',3,4,.TRUE.,lupri)
+   D_GC => D
 ENDIF
-allocate(Point%p)
-call build_pointMolecule(Point%p,R,N,lupri)
-temp%p  => setting%MOLECULE(1)%p
-setting%MOLECULE(1)%p => Point%p
-!call print_mol(setting%MOLECULE(3)%p,lupri)
-CALL ls_jengine(AOpCharge,AOempty,AORdefault,AORdefault,&
-     &          NucpotOperator,pChargeSpec,ContractedInttype,SETTING,LUPRI,LUERR)
-!no fmm contribution
-CALL ls_freeDmatFromSetting(setting)
-IF(setting%IntegralTransformGC)THEN
-   CALL mat_free(D_AO)
+
+call build_pointMolecule(Point,R,npoints,lupri)
+
+do_nuc = endOrder.EQ.0
+
+IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.setting%scheme%frame%df_potential)) THEN
+
+  call initIntegralOutputDims(setting%output,npoints,1,1,1,1)
+  CALL ls_attachDmatToSetting(D_GC,1,setting,'RHS',3,4,.TRUE.,lupri)
+  call typedef_setMolecules(setting,molecule,3,4,point,1)
+  CALL ls_jengine(AOpCharge,AOempty,AORdefault,AORdefault,&
+       &          NucpotOperator,pChargeSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+  CALL ls_freeDmatFromSetting(setting)
+
+  CALL retrieve_Output(lupri,setting,output,.FALSE.)
+ELSE
+  !Calculate the integrals and contract with the density-matrix elements: sum_ab \sum_m (ab|R(N)) Dab
+  nofamily = setting%scheme%nofamily
+  setting%scheme%nofamily = .TRUE.
+  
+  !Specify that we use the regular molecule for AO 1 and 2, and the point charges for AO 3
+  call typedef_setMolecules(setting,molecule,1,2,point,3)
+  CALL ls_setDefaultFragments(setting)
+
+  call mem_alloc(ep_elements,n1*n2*npoints*nEPcomp*nGeoDeriv)
+  call ls_dzero(ep_elements,n1*n2*npoints*nEPcomp*nGeoDeriv)
+
+  call II_get_ep_integrals_ab(ep_elements,setting,AO1,AO2,n1,n2,npoints,(/startOrder,endOrder,nEPcomp/),&
+    &                         lupri,luerr,geoderiv,nGeoDeriv)
+
+  ep_integrals(1:n1,1:n2,1:npoints,1:nEPcomp*nGeoDeriv) => ep_elements(:)
+
+  IF (setting%scheme%frame%df_potential) THEN
+    call mat_init(calpha,naux,1)
+    write(fitname,'(A6,I3)') 'CALPHA',1
+    IF (.not.io_file_exist(fitname,SETTING%IO)) call lsquit('Error in II_get_ep_potential. CALPHA does not exsit!',-1)
+    call io_read_mat(calpha,fitname,Setting%IO,lupri,luerr)
+    call mem_alloc(c,naux)
+    call mat_to_full(calpha,1E0_realk,c)
+    DO l=1,nEPcomp*nGeoDeriv
+      DO k=1,npoints
+        tmp = 0E0_realk
+        DO i=1,naux
+          tmp = tmp + ep_integrals(i,1,k,l)*c(i)
+        ENDDO
+        output(k+(l-1)*npoints) = tmp
+      ENDDO
+    ENDDO
+    call mem_dealloc(c)
+    call mat_free(calpha)
+  ELSE
+    call mem_alloc(Dab,nbasis,nbasis)
+    call mat_to_full(D_GC,1E0_realk,Dab)
+    DO l=1,nEPcomp*nGeoDeriv
+      DO k=1,npoints
+        tmp = 0E0_realk
+        DO j=1,nbasis
+          DO i=1,nbasis
+            tmp = tmp + ep_integrals(i,j,k,l)*Dab(i,j)
+          ENDDO
+        ENDDO
+        output(k+(l-1)*npoints) = tmp*2E0_realk
+      ENDDO
+    ENDDO
+    call mem_dealloc(Dab)
+  ENDIF
+
+  call mem_dealloc(ep_elements)
+  setting%scheme%nofamily = nofamily
 ENDIF
-call free_Moleculeinfo(Point%p)
-setting%MOLECULE(1)%p => temp%p
-CALL retrieve_Output(lupri,setting,output,setting%IntegralTransformGC)
+IF(setting%IntegralTransformGC) CALL mat_free(D_AO)
+
+call free_Moleculeinfo(Point)
+
+!Reset molecule
+call typedef_setMolecules(setting,molecule,1,2,3,4)
+
 CALL LSTIMER('ElPot ',TS,TE,LUPRI)
-!call print_mol(setting%MOLECULE(3)%p,lupri)
-END SUBROUTINE II_get_ep_integrals3
+
+CONTAINS
+  integer function n3(n)
+  integer, intent(IN) :: n
+  n3 = (n+1)*(n+2)*(n+3)/6
+  end function n3
+END SUBROUTINE II_get_ep_potential
 
 
 !> \brief Calculates the full molecular gradient
@@ -894,15 +1323,19 @@ END SUBROUTINE II_get_ep_integrals3
 !> \param lupri Default print unit
 !> \param F The Fock/Kohn-Sham matrix
 !> \param D density matrix
-!> \param setting Integral evalualtion settings
-!> \param dodft is it a DFT or HF calc 
+!> \param setting Integral evaluation settings
+!> \param dodft is it a DFT or HF calc
+!> \param doFraME is it a FraME embedding calculation
 !> \param doprint should we print the gradient
-subroutine II_get_molecular_gradient(GRAD,lupri,F,D,setting,dodft,doprint)
+subroutine II_get_molecular_gradient(GRAD,lupri,F,D,setting,dodft,doFraME,doprint)
+#ifdef ENABLE_FRAME
+  use frame_api, only: frame_molecular_gradient
+#endif
   implicit none
   integer,intent(in)        :: lupri
   type(Matrix),intent(in)   :: F,D
   TYPE(LSSETTING)           :: SETTING
-  logical                   :: dodft,doprint
+  logical                   :: dodft,doFraME,doprint
 !
   type(matrixp)               :: Dmat(1)
   type(Matrix),target         :: tempm1,tempm3
@@ -956,6 +1389,12 @@ subroutine II_get_molecular_gradient(GRAD,lupri,F,D,setting,dodft,doprint)
   if(doprint)CALL LS_PRINT_GRADIENT(lupri,setting%molecule(1)%p,tmpGRAD,natom,'kinetic')
   CALL DAXPY(3*natom,1E0_realk,tmpGrad,1,Grad,1)
   call lstimer('kin-grad',ts,te,lupri)
+#ifdef ENABLE_FRAME
+  if (doFraME) then
+     write(lupri,*) 'Calling frame_molecular_gradient.'
+     call frame_molecular_gradient()
+  end if
+#endif
   call mat_init(tempm2,nbast,nbast)
   call mat_init(tempm3,nbast,nbast)
   call mat_mul(tempm1,F,'n','n',1E0_realk,0E0_realk,tempm2)
@@ -2954,48 +3393,24 @@ INTEGER               :: LUPRI,LUERR,ncontract,contract1,contract2,dim1,dim2,dim
 Integer,optional      :: geoderiv
 Logical,optional      :: add
 !
-Logical               :: dogeoderiv,nofamily,doadd,contract34,contract24
-REAL(REALK),pointer   :: integrals(:,:,:,:,:)
-integer               :: i,j,k,l,m,n,mn,intSpec,geoOrder,n1,n2,n3,n4,nc,jj,kk
-real(realk),pointer   :: resultFull(:,:,:),contractFull1(:,:,:)
+Logical               :: dogeoderiv,doadd,contract34,contract24
+integer               :: intSpec,geoOrder
 real(realk),parameter :: D1 = 1.0E0_realk
+type(tt_type)         :: tt1
+Integer               :: a(3),nc,i
+real(realk)           :: fac
+real(realk)           :: ts,te
+
+CALL LSTIMER('START ',ts,te,lupri)
 
 IF (setting%IntegralTransformGC) call &
      &lsquit('Error in II_get_hodi_eri_contract1 - IntegralTransformGC not implemented',lupri)
 
+IF (.NOT.setting%scheme%nofamily) CALL LSQUIT('II_get_hodi_eri_contract1 only working with .NOFAMILY keyword option',-1)
+
 doadd = .FALSE. !Specifices whether all contractions should combine to one matrix (or one for each contraction)
 IF (present(add)) doadd=add
-
-contract34 = contract1.EQ.3.AND.contract2.EQ.4
-contract24 = contract1.EQ.2.AND.contract2.EQ.4
-IF (contract34) THEN !Coulomb-type
-  n1=dim1
-  n2=dim2
-  n3=dim3
-  n4=dim4
-ELSE IF (contract24) THEN !Exchange type
-  n1=dim1
-  n2=dim3
-  n3=dim2
-  n4=dim4
-ELSE
-  call lsquit('Error in II_get_hodi_eri_contract1 - contraction scheme not implemented',lupri)
-ENDIF
-
-!Set full contraction matrices
-call mem_alloc(contractFull1,n3,n4,ncontract)
-DO n=1,ncontract
-  call mat_to_full(ContractMat1(n),D1,contractFull1(:,:,n))
-ENDDO
-
-!Set full contraction matrices
-nc=ncontract
-IF (doadd) nc=1
-call mem_alloc(resultFull,n1,n2,nc*dim5)
-call ls_dzero(resultFull,n1*n2*nc*dim5)
-
-!set threshold 
-SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
+IF (doadd) call lsquit('Error in II_get_hodi_eri_contract1: doadd not tested',-1)
 
 !Specify geometrical derivative order if any
 dogeoderiv = .FALSE.
@@ -3005,6 +3420,62 @@ IF (present(geoderiv)) THEN
   geoOrder   = geoderiv
 ENDIF
 
+!Print input settings
+IF (setting%scheme%intprint.GT.1) THEN
+  write(lupri,'(A)')       'Output from II_get_hodi_eri_contract1'
+  write(lupri,'(2X,A,I5)')        'ncontract:      ',ncontract
+  write(lupri,'(2X,A,I1,A,I1,A)') 'contraction:    (',contract1,',',contract2,')'
+  write(lupri,'(2X,A,I5)')        'geoDeriv:       ',geoOrder
+  write(lupri,'(2X,A,L5)')        'add:            ',doadd
+  write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
+  write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
+  write(lupri,'(2X,A,I5)')        'dim3:           ',dim3
+  write(lupri,'(2X,A,I5)')        'dim4:           ',dim4
+  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
+  IF (setting%scheme%intprint.GT.2) THEN
+    write(lupri,'(2X,A)') 'sqnorm2(Cont):  '
+    write(lupri,'(18X,10G18.5)') (mat_sqnorm2(ContractMat1(i)),i=1,ncontract)
+  ENDIF
+ENDIF
+
+contract34 = contract1.EQ.3.AND.contract2.EQ.4
+contract24 = contract1.EQ.2.AND.contract2.EQ.4
+
+fac = D1
+IF (contract34) fac = D1                            ! Coulomb-type - Simen: more natural with a factor 
+                                                    !                       2 rather than 1 for closed shell
+IF (contract24) fac = setting%scheme%exchangeFactor ! Exchange type
+
+IF (.NOT.(contract34.OR.contract24)) &
+    & call lsquit('WARNING: only Coulomb and exchange type contractions have been tested. Proceed with caution',-1)
+
+!Set up the contraction index number for density-matrices (noting integral (ab|cd)^x = (12|34)^5 we use indeces 6+)
+!Joint indeces of 6 means the contributions are added, 6 and 7 means they are both free indeces
+a = (/ contract1,contract2,6/) !The index of contraction for contractMatA
+
+!Init the contraction rules according to the number of tuples
+call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
+     &                   AORdefault,AORdefault,AORdefault,AORdefault,dim5,&
+     &                   ContractedInttype,Setting,lupri,1)
+setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
+
+! Initialize and set up the tt density matrices to be used in the internal contractions
+!Set up A for given tuple
+call II_mat_to_tt(ContractMat1,ncontract,tt1,(/ AORdefault,AORdefault /),a(1:2),&
+  &               Setting,lupri,luerr)
+
+!Add the rule for the tuple
+call tt_add_cont_single(setting%output%tt_contract,1,AORdefault,AORdefault,AORdefault,AORdefault,&
+   &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+   &                    tt1,a,fac,'Singly contracted ERIs')
+
+!Set full contraction matrices
+nc=ncontract
+IF (doadd) nc=1
+
+!set threshold 
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
+
 IF (dogeoderiv) THEN
   IF (geoderiv.GE.1) THEN
     intSpec = GeoDerivSpec
@@ -3012,53 +3483,31 @@ IF (dogeoderiv) THEN
      call lsquit('Error in II_get_hodi_eri_contract1 - only geometrical derivative integrals implemented',lupri)
   ENDIF
 
-  IF (.NOT.setting%scheme%nofamily) CALL LSQUIT('II_get_hodi_eri_contract1 only working with .NOFAMILY keyword option',-1)
 ELSE
   intSpec = RegularSpec
 ENDIF
 
 call initIntegralOutputDims(setting%output,dim1,dim2,dim3,dim4,dim5)
-call mem_alloc(integrals,dim1,dim2,dim3,dim4,dim5)
-call ls_dzero(integrals,dim1*dim2*dim3*dim4*dim5)
  
-CALL ls_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
+CALL tt_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
      &CoulombOperator,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
-IF(setting%IntegralTransformGC)THEN
-  call lsquit('Error in II_get_hodi_eri_contract1 - IntegralTransformGC not implemented',lupri)
-ELSE
-  CALL retrieve_Output(lupri,setting,integrals,setting%IntegralTransformGC)
+call freeIntegralOutputDims(setting%output)
 
-  
-  mn=0
-  DO n=1,nc
-   DO m=1,dim5
-    mn=mn+1
-    DO l=1,n4
-     DO k=1,n3
-      DO j=1,n2
-       IF (contract34) THEN
-         jj=j
-         kk=k
-       ELSE IF (contract24) THEN
-         jj=k
-         kk=j
-       ENDIF
-       DO i=1,n1
-         resultFull(i,jj,mn) = resultFull(i,jj,mn) + integrals(i,j,k,l,m)*contractFull1(kk,l,n)
-       ENDDO
-      ENDDO
-     ENDDO
-    ENDDO
-   ENDDO
-  ENDDO
-  DO mn=1,nc*dim5
-    call mat_set_from_full(Resultfull(:,:,mn),D1,resultMat(mn))
-  ENDDO
-  call mem_dealloc(Resultfull)
-  call mem_dealloc(contractFull1)
-  call mem_dealloc(integrals)
+call II_tt_to_mat(setting%output%tt_contract%output(1)%p,ResultMat,dim5*ncontract)
+
+IF (setting%scheme%intprint.GT.2) THEN
+  write(lupri,*) 'sqnorm2(Result):',ResultMat(1)%elms(1)
+  write(lupri,'(2X,A)') 'sqnorm2(Result):'
+  write(lupri,'(18X,10G18.5)') (mat_sqnorm2(ResultMat(i)),i=1,dim5*ncontract)
 ENDIF
+
+call tt_free(tt1)
+call tt_free_contraction(setting%output%tt_contract)
+  
+setting%output%do_tt_cont = .FALSE. !Turn back from Thermite tensor (tt) to the standard lstensor contraction
+
+CALL LSTIMER('hodiC1',ts,te,lupri)
 
 END SUBROUTINE II_get_hodi_eri_contract1
 
@@ -3085,76 +3534,116 @@ END SUBROUTINE II_get_hodi_eri_contract1
 !> \param DIM5 the number of differential components
 !> \param geoderiv Specifies the geoemetrical derivative order
 !> \param add Specifies if the ncontract should be added to the same output matrix (or not)
-SUBROUTINE II_get_hodi_eri_contract2_new(LUPRI,LUERR,SETTING,results, dmat_len_tuple, &
+SUBROUTINE II_get_hodi_eri_contract2(LUPRI,LUERR,SETTING,results, dmat_len_tuple, &
                                      n_contract_a, n_contract_b, ContractMatA,ContractMatB,&
      &                               contractA1,contractA2,contractB1,contractB2,&
      &                               dim1,dim2,dim3,dim4,dim5,geoderiv,add)
 IMPLICIT NONE
-TYPE(LSSETTING)       :: SETTING
-real(realk)           :: results(:)
-INTEGER               :: dmat_len_tuple
-INTEGER               :: n_contract_a(dmat_len_tuple), n_contract_b(dmat_len_tuple)
-TYPE(Matrix)          :: ContractMatA(sum(n_contract_a)),ContractMatB(sum(n_contract_b))
-INTEGER               :: LUPRI,LUERR,ncontract,contractA1,contractA2,contractB1,contractB2,dim1,dim2,dim3,dim4,dim5
-Integer,optional      :: geoderiv
-Logical,optional      :: add
+TYPE(LSSETTING),intent(INOUT) :: SETTING
+real(realk),intent(INOUT)     :: results(:)
+INTEGER,intent(IN)            :: dmat_len_tuple
+INTEGER,intent(IN)            :: n_contract_a(dmat_len_tuple), n_contract_b(dmat_len_tuple)
+TYPE(Matrix),intent(IN)       :: ContractMatA(sum(n_contract_a)),ContractMatB(sum(n_contract_b))
+INTEGER,intent(IN)            :: LUPRI,LUERR,contractA1,contractA2,contractB1,contractB2,dim1,dim2,dim3,dim4,dim5
+Integer,optional,intent(IN)   :: geoderiv
+Logical,optional,intent(IN)   :: add
 !
-Logical               :: dogeoderiv,nofamily,doadd,contract1234,contract1324
-REAL(REALK),pointer   :: integrals(:,:,:,:,:)
-integer               :: i,j,k,l,m,n,mn,intSpec,geoOrder,n1,n2,n3,n4,nc,jj,kk,n_a,n_b,n_a_acc,n_b_acc,p
-real(realk),pointer   :: contractFullA(:,:,:),contractFullB(:,:,:)
-real(realk),parameter :: D1 = 1.0E0_realk
+Logical               :: dogeoderiv,doadd,contract1234,contract1324
+integer               :: intSpec,geoOrder,n_a_acc,n_b_acc,a(3),b(3)
+integer               :: n,ioff,e,s,i
+real(realk),parameter :: D1 = 1.0E0_realk, D2=2E0_realk
+real(realk)           :: fac,ts,te
+integer               :: ituple,nRules
+type(tt_type)         :: ttA(dmat_len_tuple),ttB(dmat_len_tuple)
+
+CALL LSTIMER('START ',ts,te,lupri)
+
+nRules = dmat_len_tuple
 
 IF (setting%IntegralTransformGC) call &
      &lsquit('Error in II_get_hodi_eri_contract2 - IntegralTransformGC not implemented',lupri)
 
-doadd = .FALSE. !Specifices whether all contractions should combine to one matrix (or one for each contraction)
+doadd = .FALSE. !Specifices whether all contractions should combine to one output tensor (or one for each contraction)
 IF (present(add)) doadd=add
 
-contract1234 = contractA1.EQ.1.AND.contractA2.EQ.2.AND.contractB1.EQ.3.AND.contractB2.EQ.4
-contract1324 = contractA1.EQ.1.AND.contractA2.EQ.3.AND.contractB1.EQ.2.AND.contractB2.EQ.4
-IF (contract1234) THEN !Coulomb-type
-  n1=dim1
-  n2=dim2
-  n3=dim3
-  n4=dim4
-ELSE IF (contract1324) THEN !Exchange type
-  n1=dim1
-  n2=dim3
-  n3=dim2
-  n4=dim4
-ELSE
-  call lsquit('Error in II_get_hodi_eri_contract2 - contraction scheme not implemented',lupri)
-ENDIF
-
-! write(*,*) 'n contract a', n_contract_a
-! write(*,*) 'n contract b', n_contract_b
-
-!Set full contraction matrices
-call mem_alloc(contractFullA,n1,n2,sum(n_contract_a))
-call mem_alloc(contractFullB,n3,n4,sum(n_contract_b))
-DO n=1,sum(n_contract_a)
-  call mat_to_full(ContractMatA(n),D1,contractFullA(:,:,n))
-ENDDO
-
-DO n=1,sum(n_contract_b)
-  call mat_to_full(ContractMatB(n),D1,contractFullB(:,:,n))
-ENDDO
-
-!Set full contraction matrices
-! nc=ncontract
-! IF (doadd) nc=1
-
-!set threshold 
-SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
-
-!Specify geometrical derivative order if any
+!Specify geometrical derivative order (if any)
 dogeoderiv = .FALSE.
 geoOrder   = 0
 IF (present(geoderiv)) THEN
   dogeoderiv = geoderiv.NE.0
   geoOrder   = geoderiv
 ENDIF
+
+!Print input settings
+IF (setting%scheme%intprint.GT.1) THEN
+  write(lupri,'(A)')       'Output from II_get_hodi_eri_contract2'
+  write(lupri,'(2X,A,I5)')        'dmat_len_tuple: ',dmat_len_tuple
+  write(lupri,'(2X,A,10I5)')        'n_contract_a:   ',n_contract_a
+  write(lupri,'(2X,A,10I5)')        'n_contract_b:   ',n_contract_b
+  write(lupri,'(2X,A,I1,A,I1,A)') 'contractA:       (',contractA1,',',contractA2,')'
+  write(lupri,'(2X,A,I1,A,I1,A)') 'contractB:       (',contractB1,',',contractB2,')'
+  write(lupri,'(2X,A,I5)')        'geoDeriv:       ',geoOrder
+  write(lupri,'(2X,A,L5)')        'add:            ',doadd
+  write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
+  write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
+  write(lupri,'(2X,A,I5)')        'dim3:           ',dim3
+  write(lupri,'(2X,A,I5)')        'dim4:           ',dim4
+  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
+  IF (setting%scheme%intprint.GT.2) THEN
+    write(lupri,'(2X,A)') 'sqnorm2(ContA): '
+    write(lupri,'(18X,10G18.5)') (mat_sqnorm2(ContractMatA(i)),i=1,sum(n_contract_a))
+    write(lupri,'(2X,A)') 'sqnorm2(ContB): '
+    write(lupri,'(18X,10G18.5)') (mat_sqnorm2(ContractMatB(i)),i=1,sum(n_contract_b))
+  ENDIF
+ENDIF
+
+contract1234 = contractA1.EQ.2.AND.contractA2.EQ.1.AND.contractB1.EQ.3.AND.contractB2.EQ.4
+contract1324 = contractA1.EQ.3.AND.contractA2.EQ.1.AND.contractB1.EQ.2.AND.contractB2.EQ.4
+
+fac = D1
+IF (contract1234) fac = D1                            ! Coulomb-type - Simen: more natural with a factor 
+                                                      !                       2 rather than 1 for closed shell
+IF (contract1324) fac = setting%scheme%exchangeFactor ! Exchange type
+IF (.NOT.(contract1234.OR.contract1324)) &
+    & call lsquit('WARNING: only Coulomb and exchange type contractions have been tested. Proceed with caution',-1)
+
+!Set up the contraction index number for density-matrices (noting integral (ab|cd)^x = (12|34)^5 we use indeces 6+)
+!Joint indeces (say 6) mean the contributions are added, while separate indeces (say 6 and 7) mean two free indeces
+a = (/ contractA1,contractA2,6/) !The index of contraction for contractMatA
+b = (/ contractB1,contractB2,7/) !The index of contraction for contractMatB
+IF (doadd) b(3) = 6 !If doadd let the 3rd index of A and B be equal to indicate contraction over this joint index
+!Init the contraction rules according to the number of tuples
+call tt_init_contraction(setting%output%tt_contract,nRules,.FALSE.,&
+     &                   AORdefault,AORdefault,AORdefault,AORdefault,dim5,&
+     &                   ContractedInttype,Setting,lupri,1)
+setting%output%do_tt_cont = .TRUE.
+!Loop over the tuples
+n_a_acc = 0
+n_b_acc = 0
+DO ituple=1,dmat_len_tuple !Loop over density tuples
+  ! Initialize and set up the tt density matrices to be used in the internal contractions
+  !Set up A for given tuple
+  s = n_a_acc+1
+  e = n_a_acc+n_contract_a(ituple)
+  call II_mat_to_tt(ContractMatA(s:e),n_contract_a(ituple),ttA(ituple),(/ AORdefault,AORdefault /),a(1:2),&
+    &               Setting,lupri,luerr)
+  !Set up B for given tuple
+  s = n_b_acc+1
+  e = n_b_acc+n_contract_b(ituple)
+  call II_mat_to_tt(ContractMatB(s:e),n_contract_b(ituple),ttB(ituple),(/ AORdefault,AORdefault /),b(1:2),&
+    &               Setting,lupri,luerr)
+
+  !Add the rule for the tuple
+  call tt_add_cont_double(setting%output%tt_contract,ituple,AORdefault,AORdefault,AORdefault,AORdefault,&
+     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    ttA(ituple),ttB(ituple),a,b,fac,'Doubly contracted integrals')
+  !Increment the pointer offset to the next tuple
+  n_a_acc = n_a_acc + n_contract_a(ituple)
+  n_b_acc = n_b_acc + n_contract_b(ituple)
+ENDDO
+
+!set threshold 
+SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
 
 IF (dogeoderiv) THEN
   IF (geoderiv.GE.1) THEN
@@ -3169,105 +3658,41 @@ ELSE
 ENDIF
 
 call initIntegralOutputDims(setting%output,dim1,dim2,dim3,dim4,dim5)
-call mem_alloc(integrals,dim1,dim2,dim3,dim4,dim5)
-call ls_dzero(integrals,dim1*dim2*dim3*dim4*dim5)
- 
-CALL ls_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
+
+!Calculation and contraction of integrals (according to tt_contract rules)
+CALL tt_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
      &CoulombOperator,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
-IF(setting%IntegralTransformGC)THEN
-  call lsquit('Error in II_get_hodi_eri_contract2 - IntegralTransformGC not implemented',lupri)
-ELSE
-  CALL retrieve_Output(lupri,setting,integrals,setting%IntegralTransformGC)
+call freeIntegralOutputDims(setting%output)
 
+DO ituple=1,dmat_len_tuple !Loop over density tuples
+  call tt_free(ttA(ituple))
+  call tt_free(ttB(ituple))
+ENDDO
+
+!Finally we add the result to the output tensor
+ioff = 0
+results(:) = 0E0_realk
+DO ituple=1,dmat_len_tuple
+   n = dim5
+   IF (.NOT.doadd) THEN
+     n = n*n_contract_a(ituple)*n_contract_b(ituple)
+   ENDIF
+   results(1+ioff:n+ioff) = results(1+ioff:n+ioff) + setting%output%tt_contract%output(ituple)%p%elms(:)
+   IF (.NOT.doadd) ioff = ioff + n
+ENDDO
+call tt_free_contraction(setting%output%tt_contract)
   
-  mn=0
-  
-  n_a_acc = 0
-  n_b_acc = 0
-  
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) 'contract full A', contractFullA
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) 'contract full B', contractFullB
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) 'integrals', integrals(:,:,:,:,1)
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-!   write(*,*) ' '
-  
-  
-  
-  DO p = 1, dmat_len_tuple
-!    write(*,*) 'dmat tuple', p
-  
-   DO n_a = 1, n_contract_a(p)
-   
-!    write(*,*) 'LHS mat', n_a + n_a_acc
-    
-    DO n_b = 1, n_contract_b(p)
-!     write(*,*) 'RHS mat', n_b + n_b_acc
-     DO m=1,dim5
-      mn=mn+1
-      IF (doadd) mn=m
-      DO l=1,n4
-       DO k=1,n3
-        DO j=1,n2
-         IF (contract1234) THEN
-           jj=j
-           kk=k
-         ELSE IF (contract1324) THEN
-           jj=k
-           kk=j
-         ENDIF
-         DO i=1,n1
-           results(mn) = results(mn) + contractFullA(jj,i,n_a + n_a_acc)* &
-                                       integrals(i,j,k,l,m)* &
-                                       contractFullB(kk,l,n_b + n_b_acc)
-         ENDDO
-        ENDDO
-       ENDDO
-      ENDDO
-!       if ((m <= 12) .AND. (n_a == 1) .AND. (n_b == 1)) then
-!       write(*,*) 'curr results at m =', m
-!       write(*,*) results
-!       write(*,*) ' '
-!       write(*,*) ' '
-!       write(*,*) ' '
-!       write(*,*) ' '
-!       write(*,*) ' '
-!       end if
-      
-     ENDDO
-    ENDDO
-    
-   ENDDO
-   n_b_acc = n_b_acc + n_contract_b(p)
-   n_a_acc = n_a_acc + n_contract_a(p)
-  ENDDO
-  call mem_dealloc(contractFullA)
-  call mem_dealloc(contractFullB)
-  call mem_dealloc(integrals)
-  
-!   write(*,*) 'TOTAL NUMBER OF ELEMENTS:', mn
+setting%output%do_tt_cont = .FALSE. !Turn back from Thermite tensor (tt) to the standard lstensor contraction
+
+IF (setting%scheme%intprint.GE.1) THEN
+    write(lupri,'(2X,A)') 'result:         '
+    write(lupri,'(18X,10G18.5)') (results(i),i=1,ioff)
 ENDIF
 
-END SUBROUTINE II_get_hodi_eri_contract2_new
+CALL LSTIMER('hodiC2',ts,te,lupri)
+
+END SUBROUTINE II_get_hodi_eri_contract2
 
 
 
@@ -3293,7 +3718,7 @@ END SUBROUTINE II_get_hodi_eri_contract2_new
 !> \param DIM5 the number of differential components
 !> \param geoderiv Specifies the geoemetrical derivative order
 !> \param add Specifies if the ncontract should be added to the same output matrix (or not)
-SUBROUTINE II_get_hodi_eri_contract2(LUPRI,LUERR,SETTING,results,ContractMatA,ContractMatB,ncontract,&
+SUBROUTINE II_get_hodi_eri_contract2_old(LUPRI,LUERR,SETTING,results,ContractMatA,ContractMatB,ncontract,&
      &                               contractA1,contractA2,contractB1,contractB2,&
      &                               dim1,dim2,dim3,dim4,dim5,geoderiv,add)
 IMPLICIT NONE
@@ -3311,7 +3736,7 @@ real(realk),pointer   :: contractFullA(:,:,:),contractFullB(:,:,:)
 real(realk),parameter :: D1 = 1.0E0_realk
 
 IF (setting%IntegralTransformGC) call &
-     &lsquit('Error in II_get_hodi_eri_contract2 - IntegralTransformGC not implemented',lupri)
+     &lsquit('Error in II_get_hodi_eri_contract2_old - IntegralTransformGC not implemented',lupri)
 
 doadd = .FALSE. !Specifices whether all contractions should combine to one matrix (or one for each contraction)
 IF (present(add)) doadd=add
@@ -3329,7 +3754,7 @@ ELSE IF (contract1324) THEN !Exchange type
   n3=dim2
   n4=dim4
 ELSE
-  call lsquit('Error in II_get_hodi_eri_contract2 - contraction scheme not implemented',lupri)
+  call lsquit('Error in II_get_hodi_eri_contract2_old - contraction scheme not implemented',lupri)
 ENDIF
 
 !Set full contraction matrices
@@ -3359,10 +3784,10 @@ IF (dogeoderiv) THEN
   IF (geoderiv.GE.1) THEN
     intSpec = GeoDerivSpec
   ELSE
-     call lsquit('Error in II_get_hodi_eri_contract2 - only geometrical derivative integrals implemented',lupri)
+     call lsquit('Error in II_get_hodi_eri_contract2_old - only geometrical derivative integrals implemented',lupri)
   ENDIF
 
-  IF (.NOT.setting%scheme%nofamily) CALL LSQUIT('II_get_hodi_eri_contract2 only working with .NOFAMILY keyword option',-1)
+  IF (.NOT.setting%scheme%nofamily) CALL LSQUIT('II_get_hodi_eri_contract2_old only working with .NOFAMILY keyword option',-1)
 ELSE
   intSpec = RegularSpec
 ENDIF
@@ -3375,7 +3800,7 @@ CALL ls_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
      &CoulombOperator,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
 IF(setting%IntegralTransformGC)THEN
-  call lsquit('Error in II_get_hodi_eri_contract2 - IntegralTransformGC not implemented',lupri)
+  call lsquit('Error in II_get_hodi_eri_contract2_old - IntegralTransformGC not implemented',lupri)
 ELSE
   CALL retrieve_Output(lupri,setting,integrals,setting%IntegralTransformGC)
 
@@ -3408,7 +3833,7 @@ ELSE
   call mem_dealloc(integrals)
 ENDIF
 
-END SUBROUTINE II_get_hodi_eri_contract2
+END SUBROUTINE II_get_hodi_eri_contract2_old
 
 !> \brief Calculates the differentiated 4 center eri tensor in Mulliken (ab|cd) or Dirac noation <a(1)c(2)|r_12^-1|b(1)d(2)>
 !> \author S. Reine
@@ -3551,6 +3976,16 @@ real(realk),pointer     :: outputintegral(:,:,:,:,:)
 real(realk),parameter   :: D1 = 1.E0_realk
 integer                 :: m
 
+!Print input settings
+IF (setting%scheme%intprint.GT.1) THEN
+  write(lupri,'(A)')       'Output from II_get_hodi_1el_mat'
+  write(lupri,'(2X,A,A)')         'oneElType       ',oneElType
+  write(lupri,'(2X,A,I5)')        'geoDeriv:       ',geoderiv
+  write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
+  write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
+  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
+ENDIF
+
 call mem_alloc(outputintegral,dim1,dim2,1,1,dim5)
 call ls_dzero(outputintegral,dim1*dim2*dim5)
 call II_get_hodi_1el(LUPRI,LUERR,SETTING,outputintegral,oneElType,dim1,dim2,dim5,geoderiv)
@@ -3558,6 +3993,11 @@ DO m=1,dim5
   call mat_set_from_full(outputintegral(:,:,:,:,m),D1,oneElMat(m))
 ENDDO
 
+IF (setting%scheme%intprint.GT.2) THEN
+  write(lupri,*) 'sqnorm2(Result):',oneElMat(1)%elms(1)
+  write(lupri,'(2X,A)') 'sqnorm2(Mat): '
+  write(lupri,'(18X,10G18.5)') (mat_sqnorm2(oneElMat(m)),m=1,dim5)
+ENDIF
 call mem_dealloc(outputintegral)
 
 END SUBROUTINE II_get_hodi_1el_mat
@@ -3579,13 +4019,22 @@ SUBROUTINE II_get_hodi_1el(LUPRI,LUERR,SETTING,outputintegral,oneElType,dim1,dim
 IMPLICIT NONE
 TYPE(LSSETTING)         :: SETTING
 INTEGER                 :: LUPRI,LUERR,dim1,dim2,dim5
-REAL(REALK),target,intent(inout) :: outputintegral(:,:,:,:,:)
+REAL(REALK),target,intent(inout),contiguous :: outputintegral(:,:,:,:,:)
 Character(*),intent(IN) :: oneElType
 Integer,optional        :: geoderiv
 !
-Logical             :: dogeoderiv,nofamily
-integer             :: i,j,k,l,n,intSpec,geoOrder
-integer             :: AO1,AO2,AO3,AO4,Oper,n1,n2,n3,n4,n5
+Logical               :: dogeoderiv,nofamily,nucel
+integer               :: i,j,k,l,n,intSpec,geoOrder,nAtoms
+integer               :: AO1,AO2,AO3,AO4,Oper,n1,n2,n3,n4,n5
+real(realk),pointer   :: integrals(:),charges(:)
+type(tt_type)         :: tt1
+real(realk),parameter :: D1 = 1.E0_realk
+real(realk), external :: ddot
+
+IF(setting%IntegralTransformGC) call lsquit('Error in II_get_hodi_1el - IntegralTransformGC not implemented',lupri)
+
+!Special case, includes contraction over atomic charges
+nucel = .FALSE.
 
 !set threshold 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
@@ -3596,6 +4045,16 @@ geoOrder   = 0
 IF (present(geoderiv)) THEN
   dogeoderiv = geoderiv.NE.0
   geoOrder   = geoderiv
+ENDIF
+
+!Print input settings
+IF (setting%scheme%intprint.GT.1) THEN
+  write(lupri,'(A)')       'Output from II_get_hodi_1el'
+  write(lupri,'(2X,A,A)')         'oneElType       ',oneElType
+  write(lupri,'(2X,A,I5)')        'geoDeriv:       ',geoOrder
+  write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
+  write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
+  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
 ENDIF
 
 IF (dogeoderiv) THEN
@@ -3610,6 +4069,7 @@ ELSE
   intSpec = RegularSpec
 ENDIF
 
+nAtoms = 1
 n1   = dim1
 n2   = dim2
 n3   = 1
@@ -3621,8 +4081,10 @@ AO3  = AOEmpty
 AO4  = AOEmpty
 select case(oneElType)
 case ('nucel')
-  AO3  = AONuclear
-  Oper = NucpotOperator
+  nucel = .TRUE.
+  nAtoms = setting%molecule(3)%p%nAtoms
+  AO3  = AOpCharge
+  Oper = epOperator
 case ('overlap')
   Oper = OverlapOperator
 case ('dipole')
@@ -3632,7 +4094,6 @@ case ('dipole')
   SETTING%SCHEME%CMorder = 1
   SETTING%SCHEME%CMstart = 1
   SETTING%SCHEME%CMimat  = 0
-! intSpec = GeoDerivLHSSpec
 case ('kinetic')
   n2   = 1
   n3   = dim2
@@ -3643,24 +4104,65 @@ case default
   call lsquit('Error in II_get_hodi_1el - Unknown 1-electron case',lupri)
 end select
 
-call initIntegralOutputDims(setting%output,n1,n2,n3,n4,n5)
+integrals(1:n1*n2*n3*n4*n5) => outputintegral(:,:,:,:,:)
+
+call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
+     &                   AO1,AO2,AO3,AO4,dim5,&
+     &                   ContractedInttype,Setting,lupri,1)
+IF (nucel) THEN
+  call mem_alloc(charges,nAtoms)
+  DO i=1,nAtoms
+    charges(i) = - setting%molecule(3)%p%atom(i)%Charge
+  ENDDO
+  call tt_init(tt1,(/AOpCharge/),(/1/),1,(/1/),0,ContractedInttype,Setting,lupri,luerr)
+  call tt_assign(tt1,charges)
+  call tt_add_cont_single(setting%output%tt_contract,1,AO1,AO2,AO3,AO4,&
+     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    tt1,(/3/),D1,'nuclear-electron attraction integrals')
+ELSE
+  call tt_add_cont_empty(setting%output%tt_contract,1,(/1,2,3,4,5/),elements=integrals)
+ENDIF
+setting%output%do_tt_cont = .TRUE.
+
+call initIntegralOutputDims(setting%output,n1,n2,n3*nAtoms,n4,n5)
 call ls_dzero(outputintegral,n1*n2*n3*n4*n5)
  
-CALL ls_getIntegrals(AO1,AO2,AO3,AO4,Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
+CALL tt_getIntegrals(AO1,AO2,AO3,AO4,Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
-IF(setting%IntegralTransformGC)THEN
-  call lsquit('Error in II_get_hodi_1el - IntegralTransformGC not implemented',lupri)
-ELSE
-  CALL retrieve_Output(lupri,setting,outputintegral,setting%IntegralTransformGC)
-  IF (dogeoderiv) THEN
-    setting%scheme%nofamily = nofamily
-  ENDIF
+IF (nucel) THEN
+  call mem_dealloc(charges)
+  call tt_free(tt1)
+  integrals(1:n1*n2*n3*n4*n5) = setting%output%tt_contract%output(1)%p%elms(:)
 ENDIF
+
+call freeIntegralOutputDims(setting%output)
+call tt_free_contraction(setting%output%tt_contract)
+setting%output%do_tt_cont = .FALSE. !Turn back from Thermite tensor (tt) to the standard lstensor contraction
+
+IF (dogeoderiv) THEN
+  setting%scheme%nofamily = nofamily
+ENDIF
+
+!Reset CM values for 'dipole' case
 select case(oneElType)
 case ('dipole')
   SETTING%SCHEME%CMorder = 0
   SETTING%SCHEME%CMstart = 0
+  IF (setting%scheme%intprint.GT.1) THEN
+    write(lupri,'(2X,A)') 'dipole integrals:'
+    DO k=1,dim5
+      write(lupri,'(4X,A,I5)') '--derivative component',k
+      DO j=1,dim2
+        write(lupri,'(4X,10G18.5)') (outputintegral(i,j,1,1,k),i=1,dim1)
+      ENDDO
+    ENDDO
+  ENDIF
 end select
+
+IF (setting%scheme%intprint.GT.1) THEN
+  write(lupri,*) 'sqnorm2(Result):',outputintegral(1,1,1,1,1)
+  write(lupri,'(2X,A,G18.5)') 'sqnorm2(int): ',sqrt(ddot(dim1*dim2*dim5,outputintegral,1,outputintegral,1))
+ENDIF
 
 END SUBROUTINE II_get_hodi_1el
 
@@ -3696,11 +4198,18 @@ real(realk),pointer   :: integrals(:,:,:,:,:)
 real(realk),pointer   :: contractFull(:,:,:)
 real(realk),parameter :: D1 = 1.E0_realk
 
-doadd = .FALSE.
-IF (present(add)) doadd = add
+type(tt_type)         :: tt1, tt2
+integer               :: a(3), nc, nAtoms
+logical               :: nucel
+real(realk),pointer   :: charges(:)
+
+nucel = oneElType.EQ.'nucel'
 
 !set threshold 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
+
+doadd = .FALSE.
+IF (present(add)) doadd = add
 
 !Specify geometrical derivative order if any
 dogeoderiv = .FALSE.
@@ -3708,6 +4217,22 @@ geoOrder   = 0
 IF (present(geoderiv)) THEN
   dogeoderiv = geoderiv.NE.0
   geoOrder   = geoderiv
+ENDIF
+
+!Print input settings
+IF (setting%scheme%intprint.GT.1) THEN
+  write(lupri,'(A)')       'Output from II_get_hodi_1el_contract'
+  write(lupri,'(2X,A,A)')         'oneElType       ',oneElType
+  write(lupri,'(2X,A,I5)')        'ncontract:      ',ncontract
+  write(lupri,'(2X,A,I5)')        'geoDeriv:       ',geoderiv
+  write(lupri,'(2X,A,L5)')        'add:            ',doadd
+  write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
+  write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
+  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
+  IF (setting%scheme%intprint.GT.2) THEN
+    write(lupri,'(2X,A)') 'sqnorm2(Cont):'
+    write(lupri,'(18X,10G18.5)') (mat_sqnorm2(ContractMat(i)),i=1,ncontract)
+  ENDIF
 ENDIF
 
 IF (dogeoderiv) THEN
@@ -3723,19 +4248,21 @@ ELSE
 ENDIF
 
 case13 = .FALSE.
-n1   = dim1
-n2   = dim2
-n3   = 1
-n4   = 1
-n5   = dim5
-AO1  = AORdefault
-AO2  = AORdefault
-AO3  = AOEmpty
-AO4  = AOEmpty
+n1     = dim1
+n2     = dim2
+n3     = 1
+n4     = 1
+n5     = dim5
+AO1    = AORdefault
+AO2    = AORdefault
+AO3    = AOEmpty
+AO4    = AOEmpty
 select case(oneElType)
 case ('nucel')
-  AO3  = AONuclear
-  Oper = NucpotOperator
+  AO3    = AOpCharge
+  Oper   = epOperator
+  nAtoms = setting%molecule(3)%p%nAtoms
+  n3     = nAtoms
 case ('overlap')
   Oper = OverlapOperator
 case ('dipole')
@@ -3757,56 +4284,76 @@ case default
   call lsquit('Error in II_get_hodi_1el_contract - Unknown 1-electron case',lupri)
 end select
 
-m1 = n1
-m2 = n2
-IF (case13) m2=n3
-call mem_alloc(contractfull,m1,m2,ncontract)
-DO n=1,ncontract
-  call mat_to_full(contractMat(n),D1,contractfull(:,:,n))
-ENDDO
- 
-call initIntegralOutputDims(setting%output,n1,n2,n3,n4,n5)
-call mem_alloc(integrals,n1,n2,n3,n4,n5)
-call ls_dzero(integrals,n1*n2*n3*n4*n5)
-
-CALL ls_getIntegrals(AO1,AO2,AO3,AO4,Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
-
-IF(setting%IntegralTransformGC)THEN
-  call lsquit('Error in II_get_hodi_1el_contract - IntegralTransformGC not implemented',lupri)
+!Set up the contraction index number for density-matrices (noting integral (ab|cd)^x = (12|34)^5 we use indeces 6+)
+!Joint indeces of 6 means the contributions are added, 6 and 7 means they are both free indeces
+IF (case13) THEN !The index of contraction for contractMatA
+  a = (/ 1,3,6/)
 ELSE
-  CALL retrieve_Output(lupri,setting,integrals,setting%IntegralTransformGC)
-  IF (dogeoderiv) THEN
-    setting%scheme%nofamily = nofamily
-  ENDIF
+  a = (/ 1,2,6/) 
 ENDIF
 
+!Init the contraction rules according to the number of tuples
+call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,AO1,AO2,AO3,AO4,dim5,&
+     &                   ContractedInttype,Setting,lupri,1)
+setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
+
+! Initialize and set up the tt density matrices to be used in the internal contractions
+! Set up A for given tuple
+call II_mat_to_tt(ContractMat,ncontract,tt1,(/ AORdefault,AORdefault /),a(1:2),&
+  &               Setting,lupri,luerr)
+
+!Add the rule for the tuple
+IF (nucel) THEN
+  call mem_alloc(charges,nAtoms)
+  DO i=1,nAtoms
+    charges(i) = - setting%molecule(3)%p%atom(i)%Charge
+  ENDDO
+  call tt_init(tt2,(/AOpCharge/),(/1/),1,(/1/),0,ContractedInttype,Setting,lupri,luerr)
+  call tt_assign(tt2,charges)
+  call tt_add_cont_double(setting%output%tt_contract,1,AO1,AO2,AO3,AO4,&
+     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    tt1,tt2,a,(/3/),D1,'Singly-contracted nuclear-electron contribution')
+ELSE
+  call tt_add_cont_single(setting%output%tt_contract,1,AO1,AO2,AO3,AO4,&
+     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    tt1,a,D1,'Singly-contracted 1-electron contribution')
+ENDIF
+
+!Set full contraction matrices
+nc=ncontract
+IF (doadd) nc=1
+
+call initIntegralOutputDims(setting%output,n1,n2,n3,n4,n5)
+
+CALL tt_getIntegrals(AO1,AO2,AO3,AO4,Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
+
+call freeIntegralOutputDims(setting%output)
+
+expectation(:) = setting%output%tt_contract%output(1)%p%elms(:)
+call tt_free(tt1)
+IF (nucel) THEN
+  call mem_dealloc(charges)
+  call tt_free(tt2)
+ENDIF
+call tt_free_contraction(setting%output%tt_contract)
+
+setting%output%do_tt_cont = .FALSE. !Turn back from Thermite tensor (tt) to the standard lstensor contraction
+
+IF (dogeoderiv) THEN
+  setting%scheme%nofamily = nofamily
+ENDIF
+
+IF (setting%scheme%intprint.GT.1) THEN
+  write(lupri,'(2X,A)') 'expectation:'
+  write(lupri,'(18X,10G18.5)') (expectation(i),i=1,ncontract*dim5)
+ENDIF
+
+!Reset CM values for 'dipole' case
 select case(oneElType)
 case ('dipole')
   SETTING%SCHEME%CMorder = 0
   SETTING%SCHEME%CMstart = 0
 end select
-
-mn =0 
-DO n=1,ncontract
- DO m=1,n5
-  mn = mn + 1
-  IF (doadd) mn = m
-  DO l=1,n4
-   DO k=1,n3
-    DO j=1,n2
-     jj = j
-     IF (case13) jj = k
-     DO i=1,n1
-       expectation(mn) = expectation(mn) + integrals(i,j,k,l,m) * contractFull(i,jj,n)
-     ENDDO
-    ENDDO
-   ENDDO
-  ENDDO
- ENDDO
-ENDDO
-
-call mem_dealloc(integrals)
-call mem_dealloc(contractFull)
 
 END SUBROUTINE II_get_hodi_1el_contract
 
@@ -4386,7 +4933,7 @@ SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = Hx(1)%nrow
 call initIntegralOutputDims(setting%output,nbast,1,nbast,1,3*natoms)
 CALL ls_getIntegrals(AORdefault,AOempty,AORdefault,AOempty,&
-     &KineticOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+     &KineticOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
 !doing GeoDerivLHSSpec we only differentiate on the LHS so we need to symmetrize
 setting%output%postprocess = SymmetricPostprocess
 CALL retrieve_Output(lupri,setting,Hx,setting%IntegralTransformGC)
@@ -4420,7 +4967,7 @@ IF(SETTING%SCHEME%FMM) THEN
 ENDIF
 call initIntegralOutputDims(setting%output,nbast,nbast,1,1,3*natoms)
 CALL ls_getIntegrals(AORdefault,AORdefault,AONuclear,AOempty,&
-     &NucpotOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+     &NucpotOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
 !doing GeoDerivLHSSpec we only differentiate on the LHS so we need to symmetrize
 setting%output%postprocess = SymmetricPostprocess
 CALL retrieve_Output(lupri,setting,hx,setting%IntegralTransformGC)
@@ -4445,7 +4992,7 @@ SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = Sx(1)%nrow
 call initIntegralOutputDims(setting%output,nbast,nbast,1,1,3*natoms)
 CALL ls_getIntegrals(AORdefault,AORdefault,AOempty,AOempty,&
-     &OverlapOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+     &OverlapOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
 CALL retrieve_Output(lupri,setting,Sx,setting%IntegralTransformGC)
 CALL ls_freeDmatFromSetting(setting)
 call time_II_operations2(JOB_II_get_geoderivOverlap)
@@ -4473,7 +5020,7 @@ SUBROUTINE II_get_geoderivOverlap_mixed(Sx,natoms,AO1,AO2,setting,lupri,luerr)
    n2 = Sx(1)%ncol
    call initIntegralOutputDims(setting%output,n1,n2,1,1,3*nAtoms)
    CALL ls_getIntegrals(AO1,AO2,AOempty,AOempty,&
-        &OverlapOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+        &OverlapOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
    CALL retrieve_Output(lupri,setting,Sx,setting%IntegralTransformGC)
    CALL ls_freeDmatFromSetting(setting)
 END SUBROUTINE II_get_geoderivOverlap_mixed
@@ -4496,7 +5043,7 @@ SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 nbast = Sx(1)%nrow
 call initIntegralOutputDims(setting%output,nbast,1,nbast,1,3*natoms)
 CALL ls_getIntegrals(AORdefault,AOempty,AORdefault,AOempty,&
-     &OverlapOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR)
+     &OverlapOperator,GeoDerivLHSSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoDerivOrder=1)
 CALL retrieve_Output(lupri,setting,Sx,setting%IntegralTransformGC)
 CALL ls_freeDmatFromSetting(setting)
 END SUBROUTINE II_get_geoderivOverlapL
@@ -8873,6 +9420,89 @@ call II_get_2int_BatchScreenMat(LUPRI,LUERR,SETTING,nbatches,GAB,nbast)
 !call ls_QQRCenterAndExtent(LUPRI,LUERR,SETTING,nbast,ExtentAB,CenterAB)
 END SUBROUTINE II_get_QQRinfo
 
+!> \brief Initialize and set up tt tensor from matrices
+!> \author Simen Reine
+!> \date 6/2-2017
+!> \param mat  The matrices to copy into tt
+!> \param nmat The number of matrices
+!> \param tt   The thermite tensor representing the matrices in the integral code
+!> \param AO   The type of AO (according to AOxxx in lsparameters)
+!> \param iAO  Specifying the integral index (ab|cd) = (12|34)
+!> \param setting Integral evalualtion settings
+!> \param lupri Default print unit
+!> \param luerr Default error print unit
+SUBROUTINE II_mat_to_tt(mat,nmat,tt,AO,iAO,setting,lupri,luerr)
+implicit none
+TYPE(matrix),intent(IN)       :: mat(nmat)
+TYPE(tt_type),intent(inout)   :: tt
+Integer,intent(IN)            :: nmat,AO(2),iAO(2),lupri,luerr
+TYPE(lssetting),intent(INOUT) :: setting
+!
+integer :: i,intType
+
+!Consistency testing
+DO i=1,2
+  IF ((iAO(i).LT.1).OR.(iAO(i).GT.4)) call lsquit('Programming error: II_mat_to_tt - iAO out of range',-1)
+ENDDO
+
+intType = ContractedInttype
+
+!Initialize and allocate the tt structure
+call tt_init(tt,AO,iAO,2,(/ nmat /),1,intType,Setting,lupri,luerr)
+call tt_allocate_elms(tt)
+!Convert matrices to tt
+call mat_to_tt(mat,nmat,tt)
+
+CONTAINS
+  SUBROUTINE mat_to_tt(mat,nmat,tt)
+  implicit none
+  TYPE(matrix),intent(IN)     :: mat(nmat)
+  TYPE(tt_type),intent(inout) :: tt
+  Integer,intent(IN)          :: nmat
+  !
+  real(realk),pointer   :: ielms(:)
+  Integer               :: ioff,n2,imat
+  real(realk),parameter :: D1 = 1E0_realk
+  
+  !Copy matrix by matrix
+  ioff = 0
+  DO imat=1,nmat
+    n2   = mat(imat)%nrow*mat(imat)%ncol
+    ielms => tt%elms(1+ioff:n2+ioff)
+    call mat_to_full(mat(imat),D1,ielms)
+    ioff = ioff + n2
+  ENDDO
+  
+  END SUBROUTINE mat_to_tt
+
+END SUBROUTINE II_mat_to_tt
+
+!> \brief Copy tt tensor elements to matrices
+!> \author Simen Reine
+!> \date 6/2-2017
+!> \param mat  The matrices to copy into tt
+!> \param nmat The number of matrices
+!> \param tt   The thermite tensor representing the matrices in the integral code
+SUBROUTINE II_tt_to_mat(tt,mat,nmat)
+implicit none
+TYPE(tt_type),intent(inout)   :: tt
+TYPE(matrix),intent(IN)       :: mat(nmat)
+Integer,intent(IN)            :: nmat
+!
+real(realk),pointer   :: ielms(:)
+Integer               :: ioff,n2,imat
+real(realk),parameter :: D1 = 1E0_realk
+
+!Copy matrix by matrix
+ioff = 0
+DO imat=1,nmat
+  n2   = mat(imat)%nrow*mat(imat)%ncol
+  ielms => tt%elms(1+ioff:n2+ioff)
+  call mat_set_from_full(ielms,D1,mat(imat))
+  ioff = ioff + n2
+ENDDO
+
+END SUBROUTINE II_tt_to_mat
 
 End MODULE IntegralInterfaceMOD
 

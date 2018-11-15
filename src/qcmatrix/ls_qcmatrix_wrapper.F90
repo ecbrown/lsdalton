@@ -3,7 +3,8 @@
 !> \author Bin Gao
 !> \date 2014-06-15
 module ls_qcmatrix_wrapper
-    use precision, only: INTK, realk
+
+    use precision, only: INTK
     use qcmatrix_backend
     use qcmatrix_f
 
@@ -11,11 +12,12 @@ module ls_qcmatrix_wrapper
 
     ! IO unit of standard output
     integer(kind=4), parameter, private :: STDOUT = 6
-!FIXME: one component, should be defined in other module of LSDALTON
+!FIXME: one component, should be defined in other module of LSDALTON?
     integer(kind=INTK), parameter, public :: NUM_COMPONENTS = 1_INTK
     integer(kind=INTK), parameter, public :: IDX_BLOCKS(2) = (/ &
         1_INTK,1_INTK/)
 
+    public :: ls_qcmatrix_create
     public :: ls_qcmatrix_zero_mat
     public :: ls_qcmatrix_get_host_mat
 
@@ -25,6 +27,23 @@ module ls_qcmatrix_wrapper
     end interface ls_qcmatrix_get_host_mat
 
     contains
+
+    !> \brief Creates QcMatrix arrays
+    !> \author Jogvan Magnus Haugaard Olsen
+    !> \date 2018-03-12
+    !> \return created A matrices
+    subroutine ls_qcmatrix_create(A)
+        type(QcMat), dimension(:), intent(inout) :: A
+        integer(kind=INTK) imat
+        integer(kind=4) :: ierr
+        do imat = 1, size(A)
+            ierr = QcMatCreate_f(A=A(imat))
+            if (ierr /= QSUCCESS) then
+                write(STDOUT,'(2i8)') imat, size(A)
+                call lsquit('ls_qcmatrix_create>> call QcMatCreate_f()', -1_INTK)
+            end if
+        end do
+    end subroutine ls_qcmatrix_create
 
     !> \brief Returns zero matrices
     !> \author Bin Gao

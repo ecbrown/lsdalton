@@ -11,14 +11,10 @@ end type intbatch
 
 TYPE INTEGRALOUTPUT
 !This is the new Thermite Tensor to (slowly) replace old structure below
-!> The result tensors
-TYPE(tt_type),pointer        :: resultTT(:)
-!> The number of result tensors
-Integer                      :: numResultTT
-!> The number of contractions
-Integer                      :: numContractions
+!> Switch to turn on/off tt_contraction
+Logical              :: do_tt_cont
 !> Contraction rules
-TYPE(tt_contraction),pointer :: ContRule(:)
+TYPE(tt_contraction) :: tt_contract
 
 
 !Old Structure

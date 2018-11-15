@@ -82,6 +82,7 @@ use wannier_settings, only: wanniertypes_set_default, wannier_read_dalton_input
 use basis_typetype
 use Densitypurificationmod
 use purificationtype
+use ls_frame_input_module
 private
 public :: config_set_default_config, config_read_input, config_shutdown,&
      & config_free, set_final_config_and_print
@@ -157,6 +158,8 @@ implicit none
   ! Polarizable Continuum Model
   call pcm_configure(config%pcm)
 #endif
+  ! Embedding through FraME
+  call ls_frame_configure(config%integral%frame_input)
   !Only for testing new sparse matrix library, should be removed afterwards!
   config%sparsetest = .false.
   config%mpi_mem_monitor = .false.
@@ -190,6 +193,7 @@ implicit none
   config%mat_mem_monitor = .FALSE.
   config%INFO_SPARSITY = .FALSE.
   config%GIMIC = .FALSE.
+  config%doFraME = .false.
   call set_default_purificationinfo(config%purifyItem)
 end subroutine config_set_default_config
 
@@ -260,6 +264,10 @@ SUBROUTINE read_dalton_input(LUPRI,config)
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: ls_openrsp_init, &
                               ls_openrsp_read
+#endif
+#ifdef ENABLE_FRAME
+use ls_frame, only: use_frame
+use ls_frame_input_module, only: ls_frame_read
 #endif
 use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
 
@@ -885,7 +893,8 @@ DO
    if (WORD=='**OPENRSP') then
        config%do_openrsp = .true.
        ! initializes the OpenRSP interface
-       call ls_openrsp_init(config%ls_openrsp_input)
+       call ls_openrsp_init(config%ls_openrsp_input, &
+                            config%decomp)
        ! processes input
        READWORD = .true.
        call ls_openrsp_read(config%ls_openrsp_input, &
@@ -895,6 +904,18 @@ DO
                             WORD)
    end if
 #endif
+
+   ! FraME: Fragment-based Multiscale Embedding
+   if (word == '**FraME') then
+#ifdef ENABLE_FRAME
+      config%doFraME = .true.
+      use_frame = .true.
+      call ls_frame_read(config%integral%frame_input,LUCMD,LUPRI,WORD)
+      READWORD = .false.
+#else
+      call lsquit('Error: **FraME input section, but code built without FraME enabled',lupri)
+#endif
+   end if
 
    IF (WORD == '*END OF INPUT') THEN
       DONE=.TRUE.
@@ -1617,6 +1638,8 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.AOPRINT');  READ(LUCMD,*) INTEGRAL%AOPRINT
         CASE ('.BASPRINT');  READ(LUCMD,*) INTEGRAL%BASPRINT
         CASE ('.ForceRIMP2memReduced'); INTEGRAL%ForceRIMP2memReduced = .TRUE.
+        CASE ('.DEBUGTT')
+           INTEGRAL%DEBUGTT = .TRUE.
         CASE ('.DEBUGPROP');  INTEGRAL%DEBUGPROP = .TRUE.
         CASE ('.DEBUGGEN1INT')
 #ifdef BUILD_GEN1INT_LSDALTON
@@ -1838,6 +1861,9 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.MIXEDOVERLAP'); INTEGRAL%MIXEDOVERLAP = .TRUE.
         CASE ('.NO MM_FILES'); INTEGRAL%NO_MMFILES = .TRUE.
         CASE ('.DENSFIT'); integral%DENSFIT = .TRUE.                 
+        CASE ('.DENSFIT_SVD'); integral%densfit_solver = df_solver_svd !The default is Cholesky LU factorization
+        CASE ('.DENSFIT_SVD_REGULARIZATION'); integral%densfit_solver = df_solver_svd_regularization
+        CASE ('.DENSFIT_SVD_THRESHOLD'); READ(LUCMD,*) integral%densfit_svd_threshold
         CASE ('.RUNMM');  integral%FMM = .TRUE.
         CASE ('.DECGRA'); integral%run_dec_gradient_test=.true.
         CASE ('.MEMDIST'); integral%MEMDIST = .TRUE.
@@ -4519,10 +4545,23 @@ ENDIF
 #endif
    endif
 
+#ifdef ENABLE_LS_OPENRSP
+   IF (config%do_openrsp) THEN
+     write(config%lupri,'(4X,A)') 'Response properties will be calcuated using OpenRSP'
+     IF (config%solver%do_dft) THEN
+       call lsquit('Input error - OpenRSP cannot run with DFT type calculations yet, only HF.',config%lupri)
+     ENDIF
+     IF (config%decomp%cfg_unres) THEN
+       call lsquit('Input error - OpenRSP cannot run unrestriced type calculations yet.',config%lupri)
+     ENDIF
+   ENDIF
+#endif
+
    write(config%lupri,*)
    write(config%lupri,'(4X,A)') 'End of configuration!'
    write(config%lupri,*)
    ls%setting%GPUMAXMEM = config%GPUMAXMEM
+
 end subroutine set_final_config_and_print
 
 SUBROUTINE TRIM_STRING(string,n,words)

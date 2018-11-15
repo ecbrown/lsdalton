@@ -529,7 +529,7 @@ END SUBROUTINE io_get_filename
 SUBROUTINE io_write_mat(Mat,Filename,IO,LUPRI,LUERR)
 implicit none
 Character(80) :: Filename
-Integer       :: LUPRI,LUERR,n1,n2,n3,n4,n5
+Integer       :: LUPRI,LUERR
 TYPE(matrix)  :: Mat
 TYPE(IOITEM)  :: IO
 IF (IO%saveInMem) THEN

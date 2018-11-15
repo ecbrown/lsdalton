@@ -162,7 +162,7 @@ integer               :: maxpasses,TOTmaxpasses,nPassTypes,iPassType
 integer               :: nLHSODTypes,numpasses,nPrimPL,currentODtype
 integer               :: numnodes
 Integer,pointer :: Maxpassfortype(:),Myjobs(:)
-integer :: iODType,IP,irhstmp,ILHSCOUNT,IODLHS,nthreads,tid
+integer :: iODType,IP,irhstmp,ILHSCOUNT,IODLHS,nthreads,tid,lGeo,rGeo
 type(integerpointer),pointer :: TypeOverlapIndex(:),PassTypeOverlapIndex(:) 
 integer,pointer :: OverlapList(:),ILHSCOUNTINDEX(:)
 real(realk) :: maxint,TS,TE
@@ -182,6 +182,7 @@ IF (IPRINT.GT. 5) THEN
 ENDIF
 CALL initTUVitem(sharedTUV,Input,OD_LHS,OD_RHS,LUPRI,IPRINT)
 integral%TUV => sharedTUV
+
 CALL Allocitem_init(Allocations,'Both')
 CALL Allocitem_zero(Allocations,'Both')
 
@@ -234,7 +235,7 @@ IF(.NOT.INPUT%noOMP)call mem_TurnONThread_Memory()
 !$OMP maxPassesFortypes,TOTmaxpasses,WORKLENGTH,WORK1EST,WORKLENGTH2,WORKLENGTH3,&
 !$OMP OverlapList,maxpasses,doPasses,TS,TE,Myjobs,&
 !$OMP IRHSTMP) SHARED(sharedTUV,Allocations,Input,OD_LHS,OD_RHS,nOverlapOfPassType,&
-!$OMP PassTypeOverlapIndex,numnodes,&
+!$OMP PassTypeOverlapIndex,numnodes,lGeo,rGeo,&
 #ifdef VAR_MPI
 !$OMP infpar,&
 #endif
@@ -292,31 +293,34 @@ ENDDO
 !alloc workarray
 !LHS requirements
 WORKLENGTH = 0
+lGeo = Input%geoDerOrderP+1
 DO iODType=1,nLHSODtypes
-   WORK1EST = Allocations%maxprimLHSA(iODtype)*Allocations%maxContLHSA(iODtype)&
-        &+2*Allocations%maxETUVlenLHSA(iODtype)+Allocations%maxijkLHSA(iODtype)*Allocations%maxijkLHSA(iODtype)
+   WORK1EST = Allocations%LHStype(iODtype,lGeo)%maxprim*Allocations%LHStype(iODtype,lGeo)%maxCont&
+        &     +2*Allocations%LHStype(iODtype,lGeo)%maxETUVlen&
+        &     +Allocations%LHStype(iODtype,lGeo)%maxijk*Allocations%LHStype(iODtype,lGeo)%maxijk
    WORKLENGTH = MAX(WORKLENGTH,WORK1EST)
 ENDDO
 !intermediate
-WORKLENGTH = WORKLENGTH+Allocations%maxprimRHS*Allocations%maxprimLHS
+WORKLENGTH = WORKLENGTH+Allocations%LHSmax%maxprim*Allocations%RHSmax%maxprim
 !RHS requirements
 WORKLENGTH2 = 0
+rGeo = Input%geoDerOrderQ+1
 DO iODType=1,nLHSODtypes
-   CALL determineMaxPassesForType(Allocations,iODtype,nPassTypes,&
-        &maxPassesFortypes,1,INPUT%DO_PASSES,nOverlapOfPassType,lupri)
+   CALL determineMaxPassesForType(Allocations,iODtype,nPassTypes,maxPassesFortypes,1,&
+        &INPUT%DO_PASSES,nOverlapOfPassType,lupri)
    DO iPassType=1,nPassTypes
-      WORK1EST = Allocations%maxprimRHSA(iPassType)*Allocations%maxContRHSA(iPassType)&
-           &+2*Allocations%maxETUVlenRHSA(iPassType)*maxPassesForTypes(iPassType)&
-           &+Allocations%maxijkRHSA(iPassType)*Allocations%maxijkRHSA(iPasstype)
+      WORK1EST = Allocations%RHStype(iPassType,rGeo)%maxprim*Allocations%RHStype(iPassType,rGeo)%maxCont&
+           &     +2*Allocations%RHStype(iPassType,rGeo)%maxETUVlen*maxPassesForTypes(iPassType)&
+           &     +Allocations%RHStype(iPassType,rGeo)%maxijk*Allocations%RHStype(iPassType,rGeo)%maxijk
       WORKLENGTH2 = MAX(WORKLENGTH2,WORK1EST)
-      WORK1EST = Allocations%maxprimRHSA(iPassType)*Allocations%maxprimLHSA(iODtype)&
-           &*maxPassesForTypes(iPassType)
+      WORK1EST = Allocations%LHStype(iODtype,lGeo)%maxprim*Allocations%RHStype(iPassType,rGeo)%maxprim&
+     &           *maxPassesForTypes(iPassType)
       WORKLENGTH2 = MAX(WORKLENGTH2,WORK1EST)
    ENDDO
 ENDDO
 WORKLENGTH3 = MAX(WORKLENGTH2,WORKLENGTH)
 !intermediate
-WORK1EST = 5*Allocations%maxPrimRHS
+WORK1EST = 5*Allocations%RHSmax%maxPrim
 WORKLENGTH3 = MAX(WORKLENGTH3,WORK1EST)
 call init_workmem(WORKLENGTH3)
 
@@ -452,6 +456,7 @@ call mem_dealloc(OverlapList)
 
 call mem_dealloc(maxPassesFortypes)
 
+
 IF(.NOT.INPUT%noOMP)call collect_thread_memory()
 !$OMP END PARALLEL
 IF(.NOT.INPUT%noOMP)call mem_TurnOffThread_Memory()
@@ -461,26 +466,27 @@ IF(INPUT%fullcontraction)THEN
   Output%ResultTensor%LSAO(1)%elms(ILHS) = ReductionECONT(ILHS)
  enddo
 ENDIF
-call DEALLOC_ODRHS_BUFFERS
 
-call mem_dealloc(ODTypeIndex)
-call mem_dealloc(ILHSCOUNTINDEX)
 
 call mem_dealloc(nOverlapOfPassType)
-DO iODType=1,nLHSODtypes
-   call mem_dealloc(TypeOverlapIndex(iODtype)%elms)
-ENDDO
-DEALLOCATE(TypeOverlapIndex)
 DO iPassType=1,nPasstypes
    call mem_dealloc(PassTypeOverlapIndex(iPassType)%elms)
 ENDDO
 DEALLOCATE(PassTypeOverlapIndex)
-call allocitem_free(Allocations,'Both')
+call allocitem_free(Allocations,'RHS')
 DO IRHS=1,OD_RHS%nbatches
    CALL FREE_OVERLAP(Q(IRHS))
 ENDDO
+call DEALLOC_ODRHS_BUFFERS
+call mem_dealloc(ILHSCOUNTINDEX)
 call mem_dealloc(Q)
 call mem_dealloc(ODpassesIndex)
+DO iODType=1,nLHSODtypes
+   call mem_dealloc(TypeOverlapIndex(iODtype)%elms)
+ENDDO
+DEALLOCATE(TypeOverlapIndex)
+call allocitem_free(Allocations,'LHS')
+call mem_dealloc(ODTypeIndex)
 CALL freeTUVitem(sharedTUV,Input)
 END SUBROUTINE McMurchieDavidson
 
@@ -537,14 +543,29 @@ ELSE
    Integral%nDerivComp = input%NGEODERIVCOMP
    Integral%dohodi = startDer.NE.endDer
 
+   !Build's the relations between overlap P and Q: R_PQ, R_PQ^2, p+q, alpha, integral_prefactor, etc.
+   !Order: (nPrimQ,nPassQ,nPrimP,nPassP)
    CALL Build_Integrand(PQ,P,Q,INPUT,ILHS,IRHS,LUPRI,IPRINT)
-   !   Hermite 2-electron integral over general operator w
+
+   !Hermite 2-electron integral over general operator w, in Integral%Rtuv
+   !Order: (nPrimQ,nPassQ,nPrimP,nPassP,nTUV,nOperatorComponents)
    CALL Build_HermiteTUV(INTEGRAL,INPUT,PQ,LUPRI,IPRINT)
+
+   !Loop over geometrical derivative orders
    DO iDerLHS = endDer,startDer,-1
+   
      call setIntegralDerivativOrders(Integral,iDerLHS,derOrder,P%single,Q%single)
+
+     !Q contractions (electron 2, from Integral%Rtuv) to Integral%tuvq
+     !Order: (nPrimP,nTUVP,nC,nD,nPassQ,nDerivQ,nOperatorComp), for nC and nD the default order is (cont,ang)
      CALL Contract_Q(INTEGRAL,PQ,Input,LUPRI,IPRINT)
+
+     !P contractions (electron 1, from Integral%tuvq) to Integral%integralsABCD
+     !Order: (iC,iD,iA,iB,iDerivQ,iDerivP,nOperatorComp,iPassQ,iPassP) 
      CALL Contract_P(INTEGRAL,PQ,input,LUPRI,IPRINT)
+
      Integral%startDerivativeIndex = Integral%startDerivativeIndex + Integral%lhsGeoComp*Integral%rhsGeoComp
+
    ENDDO
 ENDIF
 
@@ -1106,6 +1127,8 @@ PassP%orb1atom(numPass)  = P%orb1atom(1)
 PassP%orb2atom(numPass)  = P%orb2atom(1)
 PassP%orb1batch(numPass) = P%orb1batch(1)
 PassP%orb2batch(numPass) = P%orb2batch(1)
+PassP%orb1batchfull(numPass) = P%orb1batchfull(1)
+PassP%orb2batchfull(numPass) = P%orb2batchfull(1)
 PassP%orb1mol(numPass)   = P%orb1mol(1)
 PassP%orb2mol(numPass)   = P%orb2mol(1)
 !   startPrim  = 1+(numPass-1)*nprim
@@ -1362,13 +1385,13 @@ call ALLOC_ODRHS_BUFFERS
 call mem_alloc(Q,OD_RHS%nbatches)
 
 !we need room for a Contraction Matrix
-WORKLENGTH = Allocations%maxprimRHS*Allocations%maxContRHS
+WORKLENGTH = Allocations%RHSmax%maxprim*Allocations%RHSmax%maxCont
 !we need room for a contraction matrix
-WORKLENGTH = WORKLENGTH + Allocations%maxprimRHS*Allocations%maxijkRHS*INPUT%NDMAT_RHS
+WORKLENGTH = WORKLENGTH + Allocations%RHSmax%maxprim*Allocations%RHSmax%maxijk*INPUT%NDMAT_RHS
 !When we do a spherical transformation on Etuv we need 2 Etuvs and a spherical transform
-WORKLENGTH = WORKLENGTH+2*Allocations%maxETUVlenRHS+Allocations%maxijkRHS*Allocations%maxijkRHS
+WORKLENGTH = WORKLENGTH+2*Allocations%RHSmax%maxETUVlen+Allocations%RHSmax%maxijk*Allocations%RHSmax%maxijk
 !for an intermediate
-WORKLENGTH = WORKLENGTH+Allocations%maxprimRHS*Allocations%maxprimLHS
+WORKLENGTH = WORKLENGTH+Allocations%RHSmax%maxprim*Allocations%LHSmax%maxprim
 call init_workmem(WORKLENGTH) 
 CALL SET_FTUVbatches(F,NFTUVbatches,OD_RHS,Q,Input,SharedTUV,Integral,Allocations,&
      &               INPUT%NDMAT_RHS,maxPrimPass,LUPRI,IPRINT)
@@ -1398,13 +1421,14 @@ CALL INIT_OVERLAP(P,Allocations,0,Input,1,IPRINT,LUPRI)
 
 
 !we need room for a LHS or RHS Contraction Matrix
-WORKLENGTH = MAX(Allocations%maxprimRHS*Allocations%maxContRHS,Allocations%maxprimLHS*Allocations%maxContLHS) 
+WORKLENGTH = MAX(Allocations%RHSmax%maxprim*Allocations%RHSmax%maxCont,&
+    &            Allocations%LHSmax%maxprim*Allocations%LHSmax%maxCont) 
 !When we do a spherical transformation on Etuv we need 2 Etuvs and a spherical transform
-WORKLENGTH = WORKLENGTH+MAX(2*Allocations%maxETUVlenLHS+&
-     & Allocations%maxijkLHS*Allocations%maxijkLHS,2*Allocations%maxETUVlenRHS+&
-     & Allocations%maxijkRHS*Allocations%maxijkRHS) 
+WORKLENGTH = WORKLENGTH+MAX(2*Allocations%LHSmax%maxETUVlen+&
+     &  Allocations%LHSmax%maxijk*Allocations%LHSmax%maxijk,2*Allocations%RHSmax%maxETUVlen+&
+     &  Allocations%RHSmax%maxijk*Allocations%RHSmax%maxijk) 
 !for an intermediate
-WORKLENGTH = WORKLENGTH+Allocations%maxprimRHS*Allocations%maxprimLHS
+WORKLENGTH = WORKLENGTH+Allocations%RHSmax%maxprim*Allocations%LHSmax%maxprim
 call init_workmem(WORKLENGTH) 
 
 call getIntegralDimsJengine2(Allocations,maxPrimPass,INPUT%NDMAT_RHS,&
@@ -1414,8 +1438,8 @@ CALL MemFTUVbatches(maxPrim,maxTUVdim,INPUT%NDMAT_RHS,5)
 call ALLOC_ODPASSF_BUFFERS
 
 maxTUVdim = getIntegralDimsJengine(Allocations,maxPrimPass,INPUT%NDMAT_RHS,INPUT%geoderivorder,INPUT%magderivorder)
-maxPrim   = Allocations%maxPrimLHS*Allocations%maxPrimRHS
-maxOrb    = Allocations%maxTotOrbRHS*Allocations%maxTotOrbLHS*INPUT%NDMAT_RHS
+maxPrim   = Allocations%LHSmax%maxPrim*Allocations%RHSmax%maxPrim
+maxOrb    = Allocations%RHSmax%maxTotOrb*Allocations%LHSmax%maxTotOrb*INPUT%NDMAT_RHS
 CALL allocIntegrals(PQ,Integral,maxPrim,maxTUVdim,maxorb,lupri)
 call mem_alloc(Integral%Econt,input%NDMAT_RHS)
 IF(INPUT%fullcontraction)Integral%Econt = 0.0E0_realk   
@@ -1608,7 +1632,7 @@ Integer               :: LISTSIZE!,LISTSIZE1,LISTSIZE2
 Integer               :: nB,nC,nD,OLDI,RHSINDEX,startB,startD,I2,JK
 Integer,pointer   :: LIST(:)!,LIST2(:),LIST1(:)
 LOGICAL,pointer   :: DoINT(:)
-Integer(kind=long)  :: WORKLENGTH,WORKLENGTH2,WORKLENGTH3,WORKEST1
+Integer(kind=long)  :: WORKLENGTH,WORKLENGTH2,WORKLENGTH3,WORK1EST
 real(realk),pointer :: TMPWORK(:)
 !real(realk),allocatable :: SORTING(:)
 !integer,allocatable     :: bshell(:)
@@ -1633,7 +1657,7 @@ integer,pointer :: nOverlapOfPassType(:),AIndex(:),BIndex(:)
 integer :: TOTmaxpasses,natoms3,natoms4
 type(integerpointer),pointer :: TypeOverlapIndex(:)
 Integer,pointer       :: maxPassesFortypes(:)
-integer :: atomA,atomB,batchA,batchB,Gindex,IP,currentODtype,ILHSCOUNT,iODtype2
+integer :: atomA,atomB,batchA,batchB,Gindex,IP,currentODtype,ILHSCOUNT,iODtype2,lGeo,rGeo
 integer,pointer :: OverlapList(:,:),ILHSCOUNTINDEX(:)
 
 integer,pointer     :: atomC(:),atomD(:),batchC(:),batchD(:),atomIndexC(:),atomIndexD(:)
@@ -1921,7 +1945,7 @@ IF(PerformCALC)THEN
 !$OMP mbieP,rab,SIZEOFDOINT,STATICSIZEOFDOINT,MAXpassesForTypes,dopasses,P,&
 !$OMP totmaxpasses,screen,overlaplist,REDGABLHS,REDDMATRHSAD,REDDMATRHSBD,&
 !$OMP TMP_short,atomC,atomD,atomIndexC,atomIndexD,batchC,batchD,X3,Y3,Z3,X4,Y4,Z4,IRHSI,localKmat,&
-!$OMP iODType,currentODtype,tid,nthreads,WORKLENGTH2,WORKLENGTH3,WORKEST1,IODelms,&
+!$OMP iODType,currentODtype,tid,nthreads,WORKLENGTH2,WORKLENGTH3,WORK1EST,IODelms,&
 !$OMP Belms,RED_GAB_TMP,node,numnodes,natoms3,natoms4,IOMPLHSCOUNT) SHARED(Input,&
 !$OMP nPassTypes,nLHSODtypes,CS_THRESHOLD,nonSR_EXCHANGE,&
 !$OMP Allocations,OD_LHS,OD_RHS,iprint,lupri,sharedTUV,nOverlapOfPassType,&
@@ -1929,7 +1953,7 @@ IF(PerformCALC)THEN
 !$OMP aindex,bindex,mbie_screen,qqr_screen,ml,ketshell,brashell,red_dmat_rhs,&
 !$OMP red_dmat_lhs,cs_thrlog,lsoutput,drhs_sym,dalink,dalink_thrlog,&
 !$OMP batchindex1,batchindex2,red_gab_lhs,red_gab_rhs,inputdo_passes,&
-!$OMP nRHSoverlaps,ndmat_rhs,factor,nograd,ILHSCOUNTINDEX,&
+!$OMP nRHSoverlaps,ndmat_rhs,factor,nograd,ILHSCOUNTINDEX,lGeo,rGeo,&
 !$OMP ODtypeIndex,nLHSbatches,ReductionECONT,nEcont)
  IF(.NOT.INPUT%noOMP) call init_threadmemvar()
 #ifdef VAR_MPI
@@ -2045,33 +2069,35 @@ ENDIF
  !alloc workarray
  !LHS requirements
  WORKLENGTH = 0
+ lGeo = Input%geoDerOrderP+1
  DO iODType=1,nLHSODtypes
-    WORKEST1 = Allocations%maxprimLHSA(iODtype)*Allocations%maxContLHSA(iODtype)&
-         &+2*Allocations%maxETUVlenLHSA(iODtype)+Allocations%maxijkLHSA(iODtype)*Allocations%maxijkLHSA(iODtype)
-    WORKLENGTH = MAX(WORKLENGTH,WORKEST1)
+    WORK1EST = Allocations%LHStype(iODtype,lGeo)%maxprim*Allocations%LHStype(iODtype,lGeo)%maxCont&
+         &     +2*Allocations%LHStype(iODtype,lGeo)%maxETUVlen&
+         &     +Allocations%LHStype(iODtype,lGeo)%maxijk*Allocations%LHStype(iODtype,lGeo)%maxijk
+    WORKLENGTH = MAX(WORKLENGTH,WORK1EST)
  ENDDO
  !intermediate
- WORKLENGTH = WORKLENGTH+Allocations%maxprimRHS*Allocations%maxprimLHS
- 
+ WORKLENGTH = WORKLENGTH+Allocations%LHSmax%maxprim*Allocations%RHSmax%maxprim
  !RHS requirements
  WORKLENGTH2 = 0
+ rGeo = Input%geoDerOrderQ+1
  DO iODType=1,nLHSODtypes
-    CALL determineMaxPassesForType(Allocations,iODtype,nPassTypes,&
-         &maxPassesFortypes,1,INPUTDO_PASSES,nOverlapOfPassType,lupri)
+    CALL determineMaxPassesForType(Allocations,iODtype,nPassTypes,maxPassesFortypes,1,&
+         &INPUT%DO_PASSES,nOverlapOfPassType,lupri)
     DO iPassType=1,nPassTypes
-       WORKEST1 = Allocations%maxprimRHSA(iPassType)*Allocations%maxContRHSA(iPassType)&
-            &+2*Allocations%maxETUVlenRHSA(iPassType)*maxPassesForTypes(iPassType)&
-            &+Allocations%maxijkRHSA(iPassType)*Allocations%maxijkRHSA(iPasstype)
-       WORKLENGTH2 = MAX(WORKLENGTH2,WORKEST1)
-       WORKEST1 = Allocations%maxprimRHSA(iPassType)*Allocations%maxprimLHSA(iODtype)&
-            &*maxPassesForTypes(iPassType)
-       WORKLENGTH2 = MAX(WORKLENGTH2,WORKEST1)
+       WORK1EST = Allocations%RHStype(iPassType,rGeo)%maxprim*Allocations%RHStype(iPassType,rGeo)%maxCont&
+            &     +2*Allocations%RHStype(iPassType,rGeo)%maxETUVlen*maxPassesForTypes(iPassType)&
+            &     +Allocations%RHStype(iPassType,rGeo)%maxijk*Allocations%RHStype(iPassType,rGeo)%maxijk
+       WORKLENGTH2 = MAX(WORKLENGTH2,WORK1EST)
+       WORK1EST = Allocations%LHStype(iODtype,lGeo)%maxprim*Allocations%RHStype(iPassType,rGeo)%maxprim&
+      &           *maxPassesForTypes(iPassType)
+       WORKLENGTH2 = MAX(WORKLENGTH2,WORK1EST)
     ENDDO
  ENDDO
  WORKLENGTH3 = MAX(WORKLENGTH2,WORKLENGTH)
  !intermediate
- WORKEST1 = 5*Allocations%maxPrimRHS
- WORKLENGTH3 = MAX(WORKLENGTH3,WORKEST1)
+ WORK1EST = 5*Allocations%RHSmax%maxPrim
+ WORKLENGTH3 = MAX(WORKLENGTH3,WORK1EST)
  call init_workmem(WORKLENGTH3)
  
  CALL determineMaxPassesForType(Allocations,currentODtype,nPassTypes,&
@@ -2967,8 +2993,7 @@ ELSE
                  & Input,output,LUPRI,IPRINT)
          ELSE
             !default simple distribute without contraction
-            CALL GeneraldistributePQ(OUTPUT%resultTensor,PQ,&
-                 & Integral%integralsABCD,dimQ,dimP,Input,output,LUPRI,IPRINT)
+            CALL GeneraldistributePQ(PQ,Integral%integralsABCD,dimQ,dimP,Input,output,LUPRI,IPRINT)
          ENDIF
         ENDIF
        ENDIF
@@ -3035,8 +3060,8 @@ coulomb = ((PQ%Operator.EQ.CoulombOperator).OR.(PQ%Operator.EQ.ErfOperator)).OR.
      & ((PQ%Operator.EQ.GGemOperator).OR.(PQ%Operator.EQ.CAMOperator)).OR.&
      & (PQ%Operator.EQ.ErfcOperator).OR.(PQ%Operator.EQ.GGemCouOperator).OR.&
      & (PQ%Operator.EQ.GGemGrdOperator).OR.(PQ%Operator.EQ.GGemQuaOperator)
-nucpotLHS = (PQ%Operator.EQ.NucpotOperator).AND.PQ%P%p%TYPE_Nucleus
-nucpotRHS = (PQ%Operator.EQ.NucpotOperator).AND.PQ%Q%p%TYPE_Nucleus
+nucpotLHS = ((PQ%Operator.EQ.NucpotOperator).OR.(PQ%Operator.EQ.epOperator)).AND.PQ%P%p%TYPE_Nucleus
+nucpotRHS = ((PQ%Operator.EQ.NucpotOperator).OR.(PQ%Operator.EQ.epOperator)).AND.PQ%Q%p%TYPE_Nucleus
 !CALL SetIntegrand(PQ%iprimP,PQ%iprimQ,PQ%distance,PQ%squaredDistance,&
 CALL SetIntegrand(PQ%distance,PQ%squaredDistance,&
      &PQ%exponents,PQ%reducedExponents,coulomb,nucpotRHS,nucpotLHS,PQ%integralPrefactor,&
@@ -3273,22 +3298,29 @@ Integer  :: iAngmom,startMomQ,iOrbital,ideriv,nderiv
 !
 REAL(REALK)          :: CPU1,CPU2,WALL1,WALL2
 Real(realk),dimension(:),pointer :: ptemp
-!Integer :: ISAVE
 !
 !Loop over angular contributions sharing the set of primitive functions
 DO iAngmom=1,PQ%P%p%nAngmom
+
    ! Distribute Hermite 2-el integrals WTUV to <tuv1|w|tuv2>
    CALL DistributeHermiteP(Integral,PQ,iAngmom,LUPRI,IPRINT,input)
+
    !Output(nPrimP,nOrbQ,ntuvP)'
    CALL ContractEcoeffP(Integral,PQ%P%p,iAngmom,LUPRI,IPRINT)
+
    !Output(nPrimP,nOrbQ,ijkP)
    CALL ContractBasis(Integral,PQ%P%p,iAngmom,LUPRI,IPRINT)
+
    !Output(nContP,nOrbQ,ijkP)
-   CALL extractDifferentiated(Integral,PQ%P%p,iAngmom,integral%lhsGeoOrder,Integral%lhsGeoComp,LUPRI,IPRINT)
+   CALL extractDifferentiated(Integral,PQ%P%p,iAngmom,integral%lhsGeoOrder,Integral%lhsGeoComp,&
+     &                        Input%nOperatorComp,LUPRI,IPRINT)
+
    IF (PQ%P%p%magderiv.EQ.1)CALL extractMagDifferentiated(Integral,PQ%P%p,iAngmom,LUPRI,IPRINT)
+
    CALL SphericalTransform(Integral,PQ%P%p,iAngmom,LUPRI,IPRINT)
    !Output(nContP,nOrbQ,lmP,nderivP)
-   CALL AddToPQ(Integral,PQ,iAngmom,input%nMultipoleMomentComp,input%contAng,LUPRI,IPRINT)
+
+   CALL AddToPQ(Integral,PQ,iAngmom,input%nOperatorComp,input%contAng,LUPRI,IPRINT)
    !Output(nContP,nOrbQ,nDerivP,lmP)
 ENDDO
 
@@ -3301,13 +3333,14 @@ END SUBROUTINE Contract_P
 !> \param P Contains the information about the product overlap 
 !> \param iAngmom The angular component of the overlap
 !> \param nComp The number of derivative components
+!> \param nOperatorComp The number of operator components
 !> \param LUPRI Default output pint unit
 !> \param IPRINT Print level (0 no output - high lots of output)
-SUBROUTINE extractDifferentiated(Integral,P,iAngmom,iOrder,nComp,LUPRI,IPRINT)
+SUBROUTINE extractDifferentiated(Integral,P,iAngmom,iOrder,nComp,nOperatorComp,LUPRI,IPRINT)
 implicit none
 TYPE(Integralitem),intent(INOUT) :: INTEGRAL
 TYPE(Overlap),intent(IN)         :: P
-Integer,intent(IN)               :: iAngmom,iOrder,nComp,LUPRI,IPRINT
+Integer,intent(IN)               :: iAngmom,iOrder,nComp,nOperatorComp,LUPRI,IPRINT
 !
 Integer :: iA1,iA2,l1,l2,ijk,lm,ijkdiff,ijkcart,dim1,ijk1,ijk2
 Real(realk),dimension(:),pointer :: ptemp
@@ -3329,22 +3362,23 @@ IF(dim1*ijkdiff.GT.allocIntmaxTUVdim)THEN
    print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
    call lsquit('alloc error',lupri)
 ENDIF
-IF(dim1*P%ngeoDerivComp*P%nCartesianMomentComp*ijk.GT.allocIntmaxTUVdim)THEN
+IF(dim1*P%ngeoDerivComp*ijk.GT.allocIntmaxTUVdim)THEN
    print*,'dim1',dim1
    print*,'ijk',ijk
    print*,'P%nGeoDerivComp',P%nGeoDerivComp
-   print*,'P%nCartesianMomentComp',P%nCartesianMomentComp
+   print*,'nOperatorComp',nOperatorComp
    print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
    call lsquit('alloc error : TK1',lupri)
 ENDIF
 #endif
 
 CALL extractDifferentiated_PA(Integral%IN,INTEGRAL%OUT,l1,l2,ijkdiff,ijk,dim1,&
-     & nComp*P%nCartesianMomentComp,iOrder,P%single,&
+     & nComp,iOrder,P%single,&
      &P%orbital1%TYPE_empty,P%orbital2%TYPE_empty,LUPRI,IPRINT)
 !
 Integral%nAng = ijk
-Integral%ngeoDeriv = nComp*P%nCartesianMomentComp
+!Integral%ngeoDeriv = nComp*nOperatorComp
+Integral%ngeoDeriv = nComp
 
 !Swap pointers IN and OUT
 ptemp => Integral%IN
@@ -3532,14 +3566,15 @@ end subroutine extractMagDifferentiated1
 !> \param INTEGRAL storage of integrals and intermediates
 !> \param PQ contains info about the integrand, to be built. 
 !> \param iAngmom the index of angular momentum 
+!> \param nOperatorComp the number of components of the operator
 !> \param iOrbital the current index in the integral%PQ array  
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
-SUBROUTINE AddToPQ(Integral,PQ,iAngmom,nMultipoleMomentComp,contAng,LUPRI,IPRINT)
+SUBROUTINE AddToPQ(Integral,PQ,iAngmom,nOperatorComp,contAng,LUPRI,IPRINT)
 implicit none
 TYPE(Integralitem) :: Integral
 TYPE(Integrand)    :: PQ
-Integer            :: iAngmom,nMultipoleMomentComp,LUPRI,IPRINT
+Integer            :: iAngmom,nOperatorComp,LUPRI,IPRINT
 logical,intent(IN) :: contAng
 !
 Integer :: nQ,nAng,nCont,ndim5P,startDer
@@ -3550,17 +3585,17 @@ Logical :: permute
 
 Q => PQ%Q%p
 P => PQ%P%p
-nQ      = Q%totOrbitals(integral%rhsGeoOrder+1) *nMultipoleMomentComp
-nC      = Q%orbital1%totOrbitals  *nMultipoleMomentComp
+nQ      = Q%totOrbitals(integral%rhsGeoOrder+1)
+nC      = Q%orbital1%totOrbitals
 nD      = Q%orbital2%totOrbitals
 nPassQ  = Q%nPasses
 IF (PQ%Q%p%TYPE_FTUV) nPassQ = 1
 
 startDer = Integral%startDerivativeIndex
-ndim5Q   = integral%rhsGeoComp*Q%nCartesianMomentComp
-ndim5P   = integral%lhsGeoComp*P%nCartesianMomentComp
+ndim5Q   = integral%rhsGeoComp
+ndim5P   = integral%lhsGeoComp
 
-nDer     = Integral%nDerivComp*Q%nCartesianMomentComp*P%nCartesianMomentComp
+nDer     = Integral%nDerivComp
 
 IF(P%magderiv.EQ.1)ndim5P = ndim5P*3
 IF(P%magderiv.EQ.1) nDer = nDer*3
@@ -3582,11 +3617,11 @@ nPassP  = P%nPasses
 permute = P%sameAO.AND.(startA.NE.startB)
 
 IF (IPRINT.GT.20) THEN
-  CALL print_addPQ(Integral%IN,nC*nD,nPassQ*ndim5Q,ndim5P,nAng,nCont,permute,contAng,lupri,iprint)
+  CALL print_addPQ(Integral%IN,nC*nD,nPassQ*ndim5Q*nOperatorComp,ndim5P,nAng,nCont,permute,contAng,lupri,iprint)
 ENDIF
 
 IF (.NOT.contAng) THEN !Default AO ordering: angular,contracted
-  IF (nQ.EQ. 1) THEN
+  IF (nQ*ndim5Q*nOperatorComp.EQ. 1) THEN
 #ifdef VAR_LSDEBUGINT
   IF(nA*nB*ndim5P*nPassP.GT.allocIntmaxTUVdim)THEN
      print*,'nA',nA
@@ -3609,7 +3644,7 @@ IF (.NOT.contAng) THEN !Default AO ordering: angular,contracted
          &        nContA,nContB,startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,LUPRI,IPRINT)
   ELSE
 #ifdef VAR_LSDEBUGINT
-  IF(nC*nD*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ.GT.allocIntmaxTUVdim)THEN
+  IF(nC*nD*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp.GT.allocIntmaxTUVdim)THEN
      print*,'nQ',nQ
      print*,'nA',nA
      print*,'nB',nB
@@ -3617,33 +3652,37 @@ IF (.NOT.contAng) THEN !Default AO ordering: angular,contracted
      print*,'ndim5P',ndim5P
      print*,'nPassP',nPassP
      print*,'nPassQ',nPassQ
-     print*,'nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ',&
-          & nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ
+     print*,'nOperatorComp',nOperatorComp
+     print*,'nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp',&
+          & nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp
      print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
-     call lsquit('AddToPQgen alloc error nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ > allocIntmaxTUVdim',lupri)
+     call lsquit('AddToPQgen alloc error nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp > allocIntmaxTUVdim',lupri)
   ENDIF
-  IF(nCont*nC*nD*nPassQ*ndim5Q*ndim5P*nAng.GT.allocIntmaxTUVdim)THEN
+  IF(nCont*nC*nD*nPassQ*ndim5Q*ndim5P*nAng*nOperatorComp.GT.allocIntmaxTUVdim)THEN
      print*,'ndim5Q',ndim5Q
      print*,'nPassQ',nPassQ
      print*,'nQ',nQ
      print*,'nCont  ',nCont
      print*,'ndim5P',ndim5P
      print*,'nAng   ',nAng
+     print*,'nOperatorComp',nOperatorComp
      print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
      call lsquit('AddToPQgen alloc error nCont*nQ*nPassQ*ndim5Q*ndim5P*nAng > allocIntmaxTUVdim',lupri)
   ENDIF
 #endif
     CALL AddToPQgen(Integral%integralsABCD,Integral%IN,nC*nD,nPassQ,ndim5Q,nA,nB,nCompA,nCompB,&
-         &        nContA,nContB,startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,LUPRI,IPRINT)
+         &          nContA,nContB,startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,&
+         &          nOperatorComp,LUPRI,IPRINT)
   ENDIF
 ELSE !Optional AO ordering: contracted first then angular components (only applicable to generally
      !contracted basis sets)
   CALL AddToPQgen_ca(Integral%integralsABCD,Integral%IN,nC*nD,nPassQ,ndim5Q,nA,nB,nCompA,nCompB,&
-         &           nContA,nContB,startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,LUPRI,IPRINT)
+         &           nContA,nContB,startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,&
+         &           nOperatorComp,LUPRI,IPRINT)
 ENDIF
 
 IF (IPRINT.GT. 10) THEN
-  CALL PrintPQ(Integral%integralsABCD,nA,nB,nC,nD,ndim5P,ndim5Q,nPassP,nPassQ,nDer,LUPRI,IPRINT)
+  CALL PrintPQ(Integral%integralsABCD,nA,nB,nC,nD,nOperatorComp,nPassP,nPassQ,nDer,LUPRI,IPRINT)
 ENDIF
 
 CONTAINS
@@ -3758,19 +3797,21 @@ END SUBROUTINE AddToPQ1
 !> \param ndim5P the number of derivatives for LHS overlap P
 !> \param startDer the derivative offset
 !> \param nDer the total number of derivative components
+!> \param nOperatorComp the total number of operator components
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
-SUBROUTINE AddToPQgen(CDAB,AddPQ,nQ,nPassQ,ndim5Q,nA,nB,nCompA,nCompB,nContA,nContB,&
-     &              startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,LUPRI,IPRINT)
+SUBROUTINE AddToPQgen(CDAB,AddPQ,nQ,nPassQ,ndim5Q,nA,nB,nAngA,nAngB,nContA,nContB,&
+     &                startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,nOperatorComp,&
+     &                LUPRI,IPRINT)
 implicit none
-Integer,intent(IN)        :: nQ,nPassQ,ndim5Q,nA,nB,nCompA,nCompB,nContA,nContB,startA,startB
-Integer,intent(IN)        :: nAng,nCont,nPassP,ndim5P,startDer,nDer,LUPRI,IPRINT
+Integer,intent(IN)        :: nQ,nPassQ,ndim5Q,nA,nB,nAngA,nAngB,nContA,nContB,startA,startB
+Integer,intent(IN)        :: nAng,nCont,nPassP,ndim5P,startDer,nDer,nOperatorComp,LUPRI,IPRINT
 Logical,intent(IN)        :: permute
-Real(realk),intent(INOUT) :: CDAB(nQ,nA,nB,nDer,nPassQ,nPassP)
-Real(realk),intent(IN)    :: AddPQ(nCont,nQ,nPassQ*ndim5Q,ndim5P,nAng)
+Real(realk),intent(INOUT) :: CDAB(nQ,nA,nB,nDer,nOperatorComp,nPassQ,nPassP)
+Real(realk),intent(IN)    :: AddPQ(nCont,nQ,nPassQ*ndim5Q,nOperatorComp,ndim5P,nAng)
 !
-Integer :: iQ,iAng,iContP,iDerivP,iPassP,iContA,iContB,iA,iB,iCompA,iCompB
-Integer :: iDerivQ,iPassQ,iQpd,iDeriv
+Integer :: iQ,iAng,iContP,iDerivP,iPassP,iContA,iContB,iA,iB,iAngA,iAngB
+Integer :: iDerivQ,iPassQ,iQpd,iDeriv,iComp
 !
 DO iDerivP=1,ndim5P
   iContP=0
@@ -3779,30 +3820,32 @@ DO iDerivP=1,ndim5P
       DO iContA=1,nContA
         iContP = iContP + 1
         iAng=0
-        iB = startB + (iContB-1)*nCompB - 1
-        DO iCompB=1,nCompB
+        iB = startB + (iContB-1)*nAngB - 1
+        DO iAngB=1,nAngB
           iB=iB+1
-          iA = startA + (iContA-1)*nCompA - 1
-          DO iCompA=1,nCompA
-            iA=iA+1
-            iAng = iAng+1
+          iA = startA + (iContA-1)*nAngA - 1
+          DO iAngA=1,nAngA
+           iA=iA+1
+           iAng = iAng+1
+           DO iComp=1,nOperatorComp
             DO iPassQ=1,nPassQ
              iDeriv = startDer + ndim5Q*(iDerivP-1)
              DO iDerivQ=1,ndim5Q
               iDeriv = iDeriv + 1
               iQpd = iPassQ + (iDerivQ-1)*nPassQ
               DO iQ=1,nQ
-               CDAB(iQ,iA,iB,iDeriv,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iDerivP,iAng)
+               CDAB(iQ,iA,iB,iDeriv,iComp,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iComp,iDerivP,iAng)
               ENDDO !iQ
               IF (permute) THEN
                 DO iQ=1,nQ
-                 CDAB(iQ,iB,iA,iDeriv,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iDerivP,iAng)
+                 CDAB(iQ,iB,iA,iDeriv,iComp,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iComp,iDerivP,iAng)
                 ENDDO !iQ
               ENDIF
              ENDDO !iDerivQ
             ENDDO !iPassQ
-          ENDDO !iCompA
-        ENDDO !iCompB
+           ENDDO !iComp
+          ENDDO !iAngA
+        ENDDO !iAngB
       ENDDO !iContA
     ENDDO !iContB
   ENDDO !iPassP
@@ -3818,8 +3861,8 @@ END SUBROUTINE AddToPQgen
 !> \param nQ the number of AO functions on the RHS overlap Q
 !> \param nA the number of AO functions of the first LHS orbital
 !> \param nB the number of AO functions of the second LHS orbital
-!> \param nCompA the number of angular components of the first LHS orbital for given iAngmom
-!> \param nCompB the number of angular components of the second LHS orbital for given iAngmom
+!> \param nAngA the number of angular components of the first LHS orbital for given iAngmom
+!> \param nAngB the number of angular components of the second LHS orbital for given iAngmom
 !> \param nContA the number of contracted functions of the first LHS orbital for given iAngmom
 !> \param nContB the number of contracted functions of the second LHS orbital for given iAngmom
 !> \param startA the local starting orbital index of the first LHS orbital for given iAngmom
@@ -3828,64 +3871,68 @@ END SUBROUTINE AddToPQgen
 !> \param nCont the number of contracted functions on P
 !> \param nPassP the number of passes for LHS overlap P
 !> \param ndim5P the number of derivatives for LHS overlap P
+!> \param nOperatorComp the total number of operator components
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
-SUBROUTINE AddToPQgen_ca(CDAB,AddPQ,nQ,nPassQ,ndim5Q,nA,nB,nCompA,nCompB,nContA,nContB,&
-     &                   startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,LUPRI,IPRINT)
+SUBROUTINE AddToPQgen_ca(CDAB,AddPQ,nQ,nPassQ,ndim5Q,nA,nB,nAngA,nAngB,nContA,nContB,&
+     &                   startA,startB,nAng,nCont,nPassP,ndim5P,permute,startDer,nDer,&
+     &                   nOperatorComp,LUPRI,IPRINT)
 implicit none
-Integer,intent(IN)        :: nQ,nPassQ,ndim5Q,nA,nB,nCompA,nCompB,nContA,nContB,startA,startB
-Integer,intent(IN)        :: nAng,nCont,nPassP,ndim5P,startDer,nDer,LUPRI,IPRINT
+Integer,intent(IN)        :: nQ,nPassQ,ndim5Q,nA,nB,nAngA,nAngB,nContA,nContB,startA,startB
+Integer,intent(IN)        :: nAng,nCont,nPassP,ndim5P,startDer,nDer,nOperatorComp,LUPRI,IPRINT
 Logical,intent(IN)        :: permute
-Real(realk),intent(INOUT) :: CDAB(nQ,nA,nB,nDer,nPassQ,nPassP)
-Real(realk),intent(IN)    :: AddPQ(nCont,nQ,nPassQ*ndim5Q,ndim5P,nAng)
+Real(realk),intent(INOUT) :: CDAB(nQ,nA,nB,nDer,nOperatorComp,nPassQ,nPassP)
+Real(realk),intent(IN)    :: AddPQ(nCont,nQ,nPassQ*ndim5Q,nOperatorComp,ndim5P,nAng)
 !
-Integer :: iQ,iAng,iContP,iDerivP,iPassP,iContA,iContB,iA,iB,iCompA,iCompB
-Integer :: iDerivQ,iPassQ,iQpd,iDeriv
+Integer :: iQ,iAng,iContP,iDerivP,iPassP,iContA,iContB,iA,iB,iAngA,iAngB
+Integer :: iDerivQ,iPassQ,iQpd,iDeriv,iComp
 !
 DO iDerivP=1,ndim5P
   iAng=0
-  DO iCompB=1,nCompB
-    DO iCompA=1,nCompA
+  DO iAngB=1,nAngB
+    DO iAngA=1,nAngA
       iAng = iAng+1
       iContP=0
       DO iPassP=1,nPassP
-        iB = startB + (iCompB-1)*nContB - 1
+        iB = startB + (iAngB-1)*nContB - 1
         DO iContB=1,nContB
           iB=iB+1
-          iA = startA + (iCompA-1)*nContA - 1
+          iA = startA + (iAngA-1)*nContA - 1
           DO iContA=1,nContA
-            iA=iA+1
-            iContP = iContP + 1
+           iA=iA+1
+           iContP = iContP + 1
+           DO iComp=1,nOperatorComp
             DO iPassQ=1,nPassQ
              iDeriv = startDer + ndim5Q*(iDerivP-1)
              DO iDerivQ=1,ndim5Q
               iDeriv = iDeriv + 1
               iQpd = iPassQ + (iDerivQ-1)*nPassQ
               DO iQ=1,nQ
-               CDAB(iQ,iA,iB,iDeriv,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iDerivP,iAng)
+               CDAB(iQ,iA,iB,iDeriv,iComp,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iComp,iDerivP,iAng)
               ENDDO !iQ
               IF (permute) THEN
                 DO iQ=1,nQ
-                 CDAB(iQ,iB,iA,iDeriv,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iDerivP,iAng)
+                 CDAB(iQ,iB,iA,iDeriv,iComp,iPassQ,iPassP) = AddPQ(iContP,iQ,iQpd,iComp,iDerivP,iAng)
                 ENDDO !iQ
               ENDIF
              ENDDO !iDerivQ
             ENDDO !iPassQ
+           ENDDO !iComp
           ENDDO !iContA
         ENDDO !iContB
       ENDDO !iPassP
-    ENDDO !iCompA
-  ENDDO !iCompB
+    ENDDO !iAngA
+  ENDDO !iAngB
 ENDDO !iDerivP
 
 END SUBROUTINE AddToPQgen_ca
 
-SUBROUTINE PrintPQ(CDAB,nA,nB,nC,nD,ndim5P,ndim5Q,nPassP,nPassQ,nDer,LUPRI,IPRINT)
+SUBROUTINE PrintPQ(CDAB,nA,nB,nC,nD,nComp,nPassP,nPassQ,nDer,LUPRI,IPRINT)
 implicit none
-Integer,intent(IN)     :: nA,nB,nC,nD,ndim5P,ndim5Q,nPassP,nPassQ,nDer,LUPRI,IPRINT
-Real(realk),intent(IN) :: CDAB(nC,nD,nA,nB,nDer,nPassQ*nPassP)
+Integer,intent(IN)     :: nA,nB,nC,nD,nComp,nPassP,nPassQ,nDer,LUPRI,IPRINT
+Real(realk),intent(IN) :: CDAB(nC,nD,nA,nB,nDer,nComp,nPassQ*nPassP)
 !
-Integer :: iA,iB,iC,iD,iDerivQ,iPassQ,iDerivP,iPassP,iDeriv,iPass
+Integer :: iA,iB,iC,iD,iDerivQ,iPassQ,iDerivP,iPassP,iDeriv,iPass,iComp
 
 CALL LSHEADER(LUPRI,'PQ contribution')
 iPass = 0
@@ -3895,14 +3942,16 @@ DO iPassP=1,nPassP
   WRITE(LUPRI,'(3X,A,I2,A,I2,A)') 'Pass numbers (iPassP,iPassQ)=(',iPassP,',',iPassQ,')'
   DO iDeriv=1,nDer
     WRITE(LUPRI,'(3X,A,I2,A)') 'Derivative components (iDeriv)=(',iDeriv,')'
-    DO iB=1,nB
-     DO iA=1,nA
-      DO iD=1,nD
-       WRITE(LUPRI,'(5X,A,I2,A,I2,A,I2)') 'iD =',iD,' iA =',iA,' iB =',iB
-       WRITE(LUPRI,'(7X,5F28.17)') (CDAB(iC,iD,iA,iB,iDeriv,iPass),iC=1,nC)
-      ENDDO !iC
-     ENDDO !iA
-    ENDDO !iB
+    DO iComp=1,nComp
+     DO iB=1,nB
+      DO iA=1,nA
+       DO iD=1,nD
+        WRITE(LUPRI,'(5X,A,I2,A,I2,A,I2,A,I2)') 'iD =',iD,' iA =',iA,' iB =',iB, ' iComp=',iComp
+        WRITE(LUPRI,'(7X,5F28.17)') (CDAB(iC,iD,iA,iB,iDeriv,iComp,iPass),iC=1,nC)
+       ENDDO !iC
+      ENDDO !iA
+     ENDDO !iB
+    ENDDO !iComp
   ENDDO !iDeriv
  ENDDO !iPassQ
 ENDDO !iPassP
@@ -3950,13 +3999,13 @@ IF (integral%dohodi) THEN !Special case for HODI
 ENDIF
 
 nOrbQ = PQ%Q%p%orbital1%totOrbitals*PQ%Q%p%orbital2%totOrbitals
-IF (.NOT.PQ%Q%p%type_ftuv) nOrbQ = nOrbQ*PQ%Q%p%nPasses*integral%rhsGeoComp*PQ%Q%p%nCartesianMomentComp
-IF (INPUT%DO_MULMOM) nOrbQ = Input%nMultipoleMomentComp
+IF (.NOT.PQ%Q%p%type_ftuv) nOrbQ = nOrbQ*PQ%Q%p%nPasses*integral%rhsGeoComp*input%nOperatorComp
 
-Integral%nAng  = ntuvP
-Integral%nPrim = np
-Integral%nOrb  = nOrbQ
-Integral%ngeoDeriv  = 1
+Integral%nAng           = ntuvP
+Integral%nPrim          = np
+Integral%nOrb           = nOrbQ
+Integral%ngeoDeriv      = 1
+Integral%nOperatorComp  = 1
 
 #ifdef VAR_LSDEBUGINT
 IF(nP*nOrbQ*ntuvP.GT.allocIntmaxTUVdim)THEN
@@ -4124,6 +4173,66 @@ ENDDO
 !
 END SUBROUTINE DistributeHermiteP_regular2
 
+!> \brief distribute primitive hermite integrals to integral%IN, special case for EP integrals
+!> \author S. Reine
+!> \date 2017-12-11
+!>
+!> \param integralIN the storage of the primitive hermite integrals
+!> \param TUVQ the intermidiate integrals (at this point the RHS contraction have been performed)
+!> \param TUVindex for a given t,u,v values it gives the TUV index (t,u,v)=(000,100,010,001,.. etc) means TUV = (1,2,3,4,..)
+!> \param startp start angular momentum  on overlap P
+!> \param endp end angular momentum on overlap P
+!> \param nP number of primitve(*nPasses) for the P overlap
+!> \param ioffP offset for the overlap P tuv index 
+!> \param fullOP offset for the full tuv index 
+!> \param ntuvfull number of tuv indexes for the full P and Q overlap
+!> \param ntuvP  number of tuv indexes for the P overlap 
+!> \param sEP the start EP order
+!> \param eEP the end EP order
+!> \param nEP the number of EP components
+!> \param LUPRI the logical unit number for the output file
+!> \param IPRINT the printlevel, determining how much output should be generated
+SUBROUTINE WTUV_extract_ep(IntegralIN,TUVQ,TUVindex,startP,endP,nP,ioffP,&
+     &                     fullOP,ntuvFull,ntuvP,sEP,eEP,nEP,LUPRI,IPRINT)
+implicit none
+Integer,intent(in) :: startP,endP,nP,ioffP,fullOP,ntuvFull,ntuvP,sEP,eEP,nEP,LUPRI,IPRINT
+Real(realk),intent(inout) :: IntegralIN(nP,ntuvP,nEP)
+Real(realk),intent(in)    :: TUVQ(np,ntuvFull)
+Integer,pointer    :: TUVindex(:,:,:)
+!
+Integer :: jP,tP,uP,vP,ituvP,iOrbQ,iPrimP
+Integer :: ifullP
+Integer :: iEP,iX,iY,iZ,EPcomp
+
+DO jP = startP,endP
+  DO tP=jP,0,-1
+    DO uP=jP-tP,0,-1
+      vP=jP-tP-uP
+      ituvP  = TUVindex(tP,uP,vP)-ioffP
+      EPcomp = 0
+      DO iEP=sEP,eEP
+       DO iX=iEP,0,-1
+        DO iY=iEP-iX,0,-1
+         iZ = iEP-iX-iY
+         EPcomp = EPcomp + 1
+         ifullP  = TUVindex(tP+iX,uP+iY,vP+iZ)-fullOP
+         IF (mod(iEP,2) .EQ. 0) THEN !EVEN
+           DO iPrimP=1,nP
+             IntegralIN(iPrimP,ituvP,EPcomp) =  TUVQ(iPrimP,ifullP) 
+           ENDDO 
+         ELSE !ODD
+           DO iPrimP=1,nP
+             IntegralIN(iPrimP,ituvP,EPcomp) =  - TUVQ(iPrimP,ifullP) 
+           ENDDO 
+         ENDIF
+        ENDDO
+       ENDDO
+      ENDDO
+    ENDDO
+  ENDDO
+ENDDO
+END SUBROUTINE WTUV_extract_ep
+
 !> \brief distribute primitive hermite integrals to integral%IN, special case
 !> \author S. Reine and T. Kjaergaard
 !> \date 2010
@@ -4203,30 +4312,35 @@ TYPE(Integrand)     :: PQ
 TYPE(IntegralInput) :: Input
 Integer             :: LUPRI,IPRINT
 !
-Integer  :: iAngmom,startMomQ,iorder,ndim5Comp,nDerivQ
+Integer  :: iAngmom,startMomQ,iorder,nDerivQ
 !
-IF (INPUT%nMultipoleMomentComp.GT. 1.OR.INPUT%DO_MULMOM) THEN
-   ndim5Comp = INPUT%nMultipoleMomentComp
-   nDerivQ = 1
-ELSE
-   ndim5Comp=Input%nCartesianMomentComp
-   nDerivQ = Integral%rhsGeoComp
-ENDIF
+nDerivQ = Integral%rhsGeoComp
 
-!Loop for multipole momemnt - should be revised!
-DO iOrder=1,ndim5Comp
+!Input is the Hermite 2-electron integral over general operator w: Integral%Rtuv
+!Order: (nPrimQ,nPassQ,nPrimP,nPassP,nTUV,nOperatorComponents)
+
+!Loop over integral components
+!Simen: could be revised for efficiency. Rather than having a loop here, move the 
+!       nOperatorComp dimension into all relevant routines
+DO iOrder=1,Input%nOperatorComp
    !Loop over angular contributions sharing the set of primitive functions
    DO iAngmom=1,PQ%Q%p%nAngmom
+
+      !OUT(nPrimQ,nPassQ,nPrimP,nPassP,ntuvP,ijkQ+)
       CALL ContractEcoeffQ(Integral,PQ,iAngmom,iOrder,LUPRI,IPRINT)
-      !Output(nPrimQ,nPrimP,ntuvP,ijkQ)
+
+      !OUT(nContQ,nPassQ,nPrimP,nPassP,ntuvP,ijkQ+)
       CALL ContractBasis(Integral,PQ%Q%p,iAngmom,LUPRI,IPRINT)
-      !Output(nContQ,nPrimP,ntuvP,nDerivQ,ijkQ)
-      CALL extractDifferentiated(Integral,PQ%Q%p,iAngmom,Integral%rhsGeoOrder,Integral%rhsGeoComp,LUPRI,IPRINT)
-!     IF (PQ%Q%p%magderiv.EQ.1)CALL extractMagDifferentiated(Integral,PQ%Q%p,iAngmom,LUPRI,IPRINT)
-      !Output(nContQ,nPrimP,ntuvP,ijkQ)
+
+      !OUT(nContQ,nPassQ,nPrimP,nPassP,ntuvP,nDerivQ,ijkQ)
+      CALL extractDifferentiated(Integral,PQ%Q%p,iAngmom,Integral%rhsGeoOrder,nDerivQ,&
+    &                            Input%nOperatorComp,LUPRI,IPRINT)
+
+      !OUT(nContQ,nPassQ,nPrimP,nPassP,ntuvP,nDerivQ,lmQ)
       CALL SphericalTransform(Integral,PQ%Q%p,iAngmom,LUPRI,IPRINT)
-      !Output(nContQ,nPrimP,ntuvP,nDerivQ,lmQ)
-      CALL AddToTUVQ(Integral,PQ,iAngmom,iOrder,ndim5Comp,nDerivQ,Input%contAng,LUPRI,IPRINT)
+  
+      !tuvq(nPrimP,nPassP,nTUVP,nC,nD,nPassQ,nDerivQ,nOperatorComp)
+      CALL AddToTUVQ(Integral,PQ,iAngmom,iOrder,Input%nOperatorComp,nDerivQ,Input%contAng,LUPRI,IPRINT)
    ENDDO
 ENDDO
     
@@ -5356,27 +5470,28 @@ END SUBROUTINE DirectcontractEQsegPrimP
 !> \param Integral contains arrays to store intermidiates and final integrals
 !> \param PQ contains integrand info like reduced exponents, integral prefactor, etc.
 !> \param iAngmom the index of angular momentum
-!> \param iOrder the current derivative components
-!> \param nOrder the number of derivative components to process on by one
+!> \param iComp the current operator components
+!> \param nComp the number of operator components to process on by one
 !> \param nDerivQ the number of derivative components to process simultaneously
 !> \param contAng specifies contrated angular or angular contracted AO ordering
 !> \param LUPRI the logical unit number for the output file
 !> \param IPRINT the printlevel, determining how much output should be generated
-SUBROUTINE AddToTUVQ(Integral,PQ,iAngmom,iOrder,nOrder,nDerivQ,contAng,LUPRI,IPRINT)
+SUBROUTINE AddToTUVQ(Integral,PQ,iAngmom,iComp,nComp,nDerivQ,contAng,LUPRI,IPRINT)
 implicit none
 TYPE(Integralitem) :: Integral
 TYPE(Integrand)    :: PQ
-Integer            :: iAngmom,iOrder,nOrder,nDerivQ,LUPRI,IPRINT 
+Integer            :: iAngmom,iComp,nComp,nDerivQ,LUPRI,IPRINT 
 logical,intent(IN) :: contAng
 !
 Integer :: nPrimP,nTUVP,nP,nCompQ,nContQ,nContC,nContD,nCompC,nCompD
 !
 Integer :: nC,nD,startC,startD,nPassQ,angC,AngD,nDer,nDerTUV,startDer,endDer
-Integer :: startP,endP
+Integer :: startP,endP,stuvq,etuvq
 Integer,target  :: iDer,iOne=1
 Integer,pointer :: jDer
 TYPE(Overlap),pointer :: Q,P
 Logical :: permute
+Real(realk),pointer :: tuvq(:)
 
 P => PQ%P%p
 nPrimP  = P%nPrimitives*PQ%P%p%nPasses
@@ -5408,7 +5523,7 @@ nPassQ  = Q%nPasses
 permute = Q%sameAO.AND.(startC.NE.startD)
 
 #ifdef VAR_LSDEBUGINT
-IF(nP*nC*nD*nPassQ*nOrder.GT.allocIntmaxTUVdim)THEN
+IF(nP*nC*nD*nPassQ*nComp*nDerivQ.GT.allocIntmaxTUVdim)THEN
    call lsquit('AddToTUVQ1 alloc error1',lupri)
 ENDIF
 IF(nContQ*nP*nCompQ.GT.allocIntmaxTUVdim)THEN
@@ -5420,37 +5535,33 @@ IF(nContQ*nP*nCompQ.GT.allocIntmaxTUVdim)THEN
 ENDIF
 #endif
 
-IF (nDerivQ.GT.1) THEN
-  nDer     = nDerivQ
-  nDerTUV  = nDerivQ
-  startDer = 1
-  endDer   = nDerivQ
-  jDer     => iDer
-ELSE
-  nDer     = nOrder
-  nDerTUV  = 1
-  startDer = iOrder
-  endDer   = iOrder
-  jDer     => iOne
-ENDIF
+!Due to the external loop over derivative components in contract_Q
+stuvq = (iComp-1)*nP*nC*nD*nPassQ*nDerivQ+1
+etuvq = iComp*nP*nC*nD*nPassQ*nDerivQ
+tuvq => Integral%tuvQ(stuvq:etuvq)
+
+nDer     = nDerivQ
+nDerTUV  = nDerivQ
+startDer = 1
+endDer   = nDerivQ
 
 IF (.NOT.contAng) THEN !Default AO ordering, angular first contracted second
   DO iDer=startDer,endDer
     if(.not.permute)then !default, asssuming permute is false
        IF(PQ%Q%p%segmented)THEN
-          CALL AddToTUVQ1seg(Integral%tuvQ,Integral%IN,nP,nCompQ,nContQ,&
+          CALL AddToTUVQ1seg(tuvQ,Integral%IN,nP,nCompQ,nContQ,&
                &          nC,nD,startC,startD,nContC,nContD,nCompC,nCompD,nPassQ,&
-               &          iDer,nDer,jDer,nDerTUV,LUPRI,IPRINT)
+               &          iDer,nDer,iDer,nDerTUV,LUPRI,IPRINT)
        ELSE
-          CALL AddToTUVQ1(Integral%tuvQ,Integral%IN,nP,nCompQ,nContQ,&
+          CALL AddToTUVQ1(tuvq,Integral%IN,nP,nCompQ,nContQ,&
                &          nC,nD,startC,startD,nContC,nContD,nCompC,nCompD,nPassQ,&
-               &          iDer,nDer,jDer,nDerTUV,LUPRI,IPRINT)
+               &          iDer,nDer,iDer,nDerTUV,LUPRI,IPRINT)
        ENDIF
     else
        !general case 
-       CALL AddToTUVQ1gen(Integral%tuvQ,Integral%IN,nP,nCompQ,nContQ,&
+       CALL AddToTUVQ1gen(tuvq,Integral%IN,nP,nCompQ,nContQ,&
             &          nC,nD,startC,startD,nContC,nContD,nCompC,nCompD,nPassQ,&
-            &          iDer,nDer,jDer,nDerTUV,permute,LUPRI,IPRINT)
+            &          iDer,nDer,iDer,nDerTUV,permute,LUPRI,IPRINT)
     endif
      IF (IPRINT.GT. 15) THEN
        CALL PrintTuvQ(Integral%tuvQ,nP,nC,nD,nPassQ,iDer,nDer,LUPRI)
@@ -5459,9 +5570,9 @@ IF (.NOT.contAng) THEN !Default AO ordering, angular first contracted second
 ELSE !Optional AO ordering, contraced first angular second
   DO iDer=startDer,endDer
      !general case 
-     CALL AddToTUVQ1gen_ca(Integral%tuvQ,Integral%IN,nP,nCompQ,nContQ,&
+     CALL AddToTUVQ1gen_ca(tuvq,Integral%IN,nP,nCompQ,nContQ,&
           &          nC,nD,startC,startD,nContC,nContD,nCompC,nCompD,nPassQ,&
-          &          iDer,nDer,jDer,nDerTUV,permute,LUPRI,IPRINT)
+          &          iDer,nDer,iDer,nDerTUV,permute,LUPRI,IPRINT)
      IF (IPRINT.GT. 15) THEN
        CALL PrintTuvQ(Integral%tuvQ,nP,nC,nD,nPassQ,iDer,nDer,LUPRI)
      ENDIF
@@ -6432,6 +6543,7 @@ Integer :: MAXMEM = cachesize
 Integer :: passlist(5),iPassType,maxTUVdimTEMP,maxPrimTEMP,MEMUSAGE,ipass
 integer :: trialnpass,maxOrb,maxOrbTEMP,maxTUVdimTEMP2,maxPrimTEMP2,maxOrbTEMP2
 integer :: maxTUVdimTEMP3,maxPrimTEMP3,maxOrbTEMP3,MEMUSAGE3,CARTORDER,nEFG
+integer :: nGeo,startDer,endDer,iGeo,lGeo,rGeo,mp
 
 call determineMaxPassesForType(Alloc,iAlloc,npassTypes,MaxPassesForType,&
      & ndmat,dopasses,nOverlapOfPassType,lupri)
@@ -6439,22 +6551,30 @@ call determineMaxPassesForType(Alloc,iAlloc,npassTypes,MaxPassesForType,&
 maxTUVdim=0
 maxPrim=0
 maxOrb=0
-do iPassType=1,nPassTypes
-   maxTUVdimTEMP = Alloc%maxPrimTUVLHSA(iAlloc)*Alloc%maxPrimTUVRHSA(iPassType)*MaxPassesForType(iPassType)
-   maxTUVdim = MAX(maxTUVdim,maxTUVdimTEMP)
-   maxPrimTEMP = Alloc%maxPrimLHSA(iAlloc)*Alloc%maxPrimRHSA(iPassType)*MaxPassesForType(iPassType)
-   maxPrim   = MAX(maxPRim,maxPrimTEMP)
-   maxOrbTEMP = Alloc%maxTotOrbLHSA(iAlloc)*ndmat*Alloc%maxTotOrbRHSA(iPassType)*MaxPassesForType(iPassType)
-   maxOrb = MAX(maxorb,maxOrbTEMP)
-enddo
-CARTORDER = MAX(INPUT%MAGDERIVORDER,INPUT%MMORDER,INPUT%CMORDER)
-IF(INPUT%GEODERIVORDER.EQ.1)CARTORDER=max(CARTORDER,1)
+DO rGeo=0,max(alloc%maxGeoLHS,alloc%maxGeoRHS)
+  lGeo = max(alloc%maxGeoLHS,alloc%maxGeoRHS)-rGeo
+  IF ((lGeo.GT.alloc%maxGeoLHS).OR.(rGeo.GT.alloc%maxGeoRHS)) CYCLE
+  do iPassType=1,nPassTypes
+     mp=MaxPassesForType(iPassType)
+     maxTUVdimTEMP = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV*Alloc%RHStype(iPassType,rGeo+1)%maxPrimTUV
+     maxPrimTEMP   = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrim   *Alloc%RHStype(iPassType,rGeo+1)%maxPrim
+     maxOrbTEMP    = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb *Alloc%RHStype(iPassType,rGeo+1)%maxTotOrb
+     maxTUVdim     = MAX(maxTUVdim,maxTUVdimTEMP)
+     maxPrim       = MAX(maxPRim,maxPrimTEMP)
+     maxOrb        = MAX(maxorb,maxOrbTEMP)
+  enddo
+ENDDO !iGeo
+CARTORDER = MAX(INPUT%MAGDERIVORDER,INPUT%MMORDER,INPUT%CMORDER,Input%EPorder)
 CARTORDER=CARTORDER+Input%PropmaxM+Input%PropmaxD
 IF(Input%PropRequireBoys.GT.-1)CARTORDER=CARTORDER+Input%PropRequireBoys
 nEFG = (CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6
-IF (INPUT%GEODERIVORDER.GE.0 .AND. INPUT%CMORDER.GE.0) THEN
-  CARTORDER = min(INPUT%GEODERIVORDER,INPUT%CMORDER)
-  nEFG = nEFG * (CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6
+
+nGeo = 1
+IF(INPUT%GEODERIVORDER.GE.1) THEN
+  call getInputDerivativeInfo(INPUT%GEODERIVORDER,startDer,endDer,input,.FALSE.,.FALSE.)
+  DO iGeo=endDer,startDer,-1
+    nGeo=max(nGeo,getODgeoComp(iGeo,.FALSE.)*getODgeoComp(INPUT%GEODERIVORDER-iGeo,.FALSE.))
+  ENDDO
 ENDIF
 maxTUVdim = maxTUVdim*nEFG
 IF(INPUT%PROPTYPE.EQ.42)THEN
@@ -6484,6 +6604,7 @@ Integer :: MAXMEM = cachesize
 Integer :: passlist(5),iPassType,maxTUVdimTEMP,maxPrimTEMP,MEMUSAGE,ipass
 integer :: trialnpass,maxOrb,maxOrbTEMP,maxTUVdimTEMP2,maxPrimTEMP2,maxOrbTEMP2
 integer :: maxTUVdimTEMP3,maxPrimTEMP3,maxOrbTEMP3,MEMUSAGE3,CARTORDER,nEFG
+integer :: lGeo,rGeo
 
 passlist(1) = 4 
 passlist(2) = 8 
@@ -6505,9 +6626,19 @@ if(dopasses)then
    !we find the number of passes which is as large as possible without being larger than MAXMEM for any RHSpassType
    do iPassType=1,nPassTypes
       ! The memory usage for a single overlap of this type
-      maxTUVdimTEMP = Alloc%maxPrimTUVLHSA(iAlloc)*Alloc%maxPrimTUVRHSA(iPassType)
-      maxPrimTEMP   = Alloc%maxPrimLHSA(iAlloc)*Alloc%maxPrimRHSA(iPassType)
-      maxOrbTEMP = ndmat*Alloc%maxTotOrbLHSA(iAlloc)*Alloc%maxTotOrbRHSA(iPassType)
+      maxTUVdimTEMP = 0
+      maxPrimTEMP   = 0
+      maxOrbTEMP    = 0
+      DO rGeo=0,max(alloc%maxGeoLHS,alloc%maxGeoRHS)
+        lGeo = max(alloc%maxGeoLHS,alloc%maxGeoRHS)-rGeo
+        IF (lGeo.GT.alloc%maxGeoLHS.OR.rGeo.GT.alloc%maxGeoRHS) CYCLE
+        maxTUVdimTEMP = max(maxTUVdimTEMP,Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV&
+     &                                    *Alloc%RHStype(iPassType,rGeo+1)%maxPrimTUV)
+        maxPrimTEMP   = max(maxPrimTEMP,Alloc%LHStype(iAlloc,lGeo+1)%maxPrim&
+     &                                  *Alloc%RHStype(iPassType,rGeo+1)%maxPrim)
+        maxOrbTEMP    = max(maxOrbTEMP,ndmat*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb&
+     &                                 *Alloc%RHStype(iPassType,rGeo+1)%maxTotOrb)
+      ENDDO
       MEMUSAGE = 7*maxPrimTEMP + 4*maxTUVdimTEMP + maxOrbTEMP
       ! we loop over possible number of collected number of ODtypes 
       ! in order to asses the memory usage for collected overlaps of this type
@@ -6654,20 +6785,24 @@ INTEGER                 :: LUPRI,SUM,J,K,T,U,V,TUV,IOFF
 INTEGER                 :: nPrim,IPRINT,ntuv,L,I,offsetTUV,offset,offset2
 INTEGER                 :: zeroX,zeroY,zeroZ,Jmax,Jstart,nPrimP,nPassQ,iPass
 real(realk)             :: X0,Y0,Z0
-Integer                 :: der,ntuvFull,fullOP,ioffP,addDer
-Logical                 :: kinetic,facone,efP,efQ
+Integer                 :: der,ntuvFull,fullOP,ioffP,addDer,iComp
+Logical                 :: extract,facone,efP,efQ
 
-kinetic = INPUT%operator .EQ. KineticOperator
 !
-NPrim=PQ%nPrimitives
-JMAX=PQ%endAngmom
-Jstart=PQ%startAngmom
+NPrim  = PQ%nPrimitives
+JMAX   = PQ%endAngmom
+Jstart = PQ%startAngmom
+extract = .FALSE.
 
-JMAX=PQ%endAngmom
-Jstart=PQ%startAngmom
-IF (kinetic) THEN
-  JMAX = JMAX+2
-  Jstart = Jstart+2
+
+IF (INPUT%operator .EQ. KineticOperator) THEN
+  JMAX   = JMAX   + 2
+  Jstart = Jstart + 2
+  extract = .TRUE.
+ELSEIF (INPUT%operator .EQ. epOperator) THEN
+  JMAX   = JMAX   + Input%EPorder
+  Jstart = Jstart + Input%EPstart
+  extract = .TRUE.
 ENDIF
 
 #ifdef VAR_LSDEBUGINT
@@ -6702,6 +6837,8 @@ CASE (ErfcOperator)
 CASE (ErfOperator)
    CALL buildErfRJ000(Integral%IN,PQ,nPrim,Jmax,LUPRI,IPRINT,integral,INPUT%ATTomega,INPUT%HIGH_RJ000_ACCURACY)
 CASE (NucpotOperator)
+   CALL buildNuclearRJ000(Integral%IN,PQ,nPrim,JMAX,LUPRI,IPRINT,integral,INPUT%HIGH_RJ000_ACCURACY)
+CASE (epOperator)
    CALL buildNuclearRJ000(Integral%IN,PQ,nPrim,JMAX,LUPRI,IPRINT,integral,INPUT%HIGH_RJ000_ACCURACY)
 CASE (GGemOperator)
    CALL buildGJ000(Integral%IN,nPrim,JMAX,PQ%integralPrefactor,PQ%reducedExponents,PQ%squaredDistance,&
@@ -6741,7 +6878,7 @@ IF(nPrim*nTUV.GT.allocIntmaxTUVdim)THEN
 ENDIF
 #endif
 
-IF (kinetic) THEN
+IF (extract) THEN
   wtuv => Integral%OUT
 ELSE
   wtuv => Integral%Rtuv
@@ -6750,8 +6887,30 @@ ENDIF
 CALL WTUVrecurrence(wtuv,Integral%IN,Integral%TUV,PQ%distance,&
      &              jStart,jMax,nPrim,ntuv,lupri,iprint)
 
+IF (IPRINT .GE. 10) THEN
+   CALL LSHEADER(LUPRI,'Output from WTUVrecurrence')
+   WRITE (LUPRI,'(2X,A,I10)') 'JSTART', JSTART
+   WRITE (LUPRI,'(2X,A,I10)') 'JMAX  ', JMAX
+   WRITE (LUPRI,'(2X,A,I10)') 'NPrim  ', NPrim
+   WRITE (LUPRI,'(2X,A,I10)') 'NTUV  ', nTUV
+   IF (IPRINT .GE. 20) THEN
+      CALL LSHEADER(LUPRI,'Hermite integrals W(t,u,v)')
+      DO J = Jstart, JMAX
+         DO T = J,0,-1
+            DO U = J-T,0,-1
+               V=J-T-U
+               TUV=Integral%TUV%tuvIndex(T,U,V)-Jstart*(Jstart+1)*(Jstart+2)/6
+               WRITE (LUPRI,'(2X,A2,I1,A1,I1,A1,I1,A1,2X,5ES16.8/,(12X,5ES16.8))')&
+                    & 'W(',T,',',U,',',V,')', &
+                    &(wtuv(I + (TUV-1)*nPrim),I=1,NPrim)
+               WRITE (LUPRI,*) ' '
+            ENDDO
+         ENDDO
+      ENDDO
+   END IF
+END IF
 
-IF (kinetic) THEN
+IF (extract) THEN
   der = input%GEODERIVORDER
   facone = (der.EQ.1).AND..NOT.integral%dohodi
   ntuvFull = ntuv
@@ -6760,35 +6919,36 @@ IF (kinetic) THEN
   Jstart=PQ%startAngmom
   ntuv=(JMAX+1)*(JMAX+2)*(JMAX+3)/6-Jstart*(Jstart+1)*(Jstart+2)/6
   ioffP = Jstart*(Jstart+1)*(Jstart+2)/6
-  IF (kinetic) THEN
+  IF (INPUT%operator .EQ. KineticOperator) THEN
     CALL WTUV_extract_kinetic(Integral%Rtuv,wtuv,Integral%TUV%TUVindex,&
        &                      Jstart,jmax,nPrim,ioffP,fullOP,ntuvfull,ntuv,1,facone,LUPRI,IPRINT)
+  ELSEIF (INPUT%operator .EQ. epOperator) THEN
+    CALL WTUV_extract_ep(Integral%Rtuv,wtuv,Integral%TUV%TUVindex,&
+       &                 Jstart,jmax,nPrim,ioffP,fullOP,ntuvfull,ntuv,Input%EPstart, &
+       &                 Input%EPorder,Input%nEPcomp,LUPRI,IPRINT)
   ENDIF
   INTEGRAL%nTUV=ntuv
-ENDIF
+  INTEGRAL%nEFG=Input%nEPcomp
 
-IF (IPRINT .GE. 10) THEN
-   CALL LSHEADER(LUPRI,'Output from WTUVrecurrence')
-   WRITE (LUPRI,'(2X,A,I10)') 'JSTART', JSTART
-   WRITE (LUPRI,'(2X,A,I10)') 'JMAX  ', JMAX
-   WRITE (LUPRI,'(2X,A,I10)') 'NPrim  ', NPrim
-   WRITE (LUPRI,'(2X,A,I10)') 'NTUV  ', nTUV
-   IF (IPRINT .GE. 20) THEN
-      CALL LSHEADER(LUPRI,'Hermite integrals S(t,u,v)')
-      DO J = Jstart, JMAX
+  IF (IPRINT .GE. 20) THEN
+     CALL LSHEADER(LUPRI,'Extracte Hermite integrals W(t,u,v)')
+     DO iComp=1,INTEGRAL%nEFG
+       WRITE (LUPRI,'(2X,A26,I2)') 'Operator component number:',iComp
+       DO J = Jstart, JMAX
          DO T = J,0,-1
-            DO U = J-T,0,-1
-               V=J-T-U
-               TUV=Integral%TUV%tuvIndex(T,U,V)-Jstart*(Jstart+1)*(Jstart+2)/6
-               WRITE (LUPRI,'(2X,A2,I1,A1,I1,A1,I1,A1,2X,5ES16.8/,(12X,5ES16.8))')&
-                    & 'W(',T,',',U,',',V,')', &
-                    &(INTEGRAL%Rtuv(I + (TUV-1)*nPrim),I=1,NPrim)
-               WRITE (LUPRI,*) ' '
-            ENDDO
+           DO U = J-T,0,-1
+              V=J-T-U
+              TUV=Integral%TUV%tuvIndex(T,U,V)-Jstart*(Jstart+1)*(Jstart+2)/6
+              WRITE (LUPRI,'(2X,A2,I1,A1,I1,A1,I1,A1,2X,5ES16.8/,(12X,5ES16.8))')&
+                   & 'W(',T,',',U,',',V,')', &
+                   &(INTEGRAL%Rtuv(I + (TUV-1)*nPrim + (iComp-1)*nPrim*ntuv),I=1,NPrim)
+              WRITE (LUPRI,*) ' '
+           ENDDO
          ENDDO
-      ENDDO
-   END IF
-END IF
+       ENDDO
+     ENDDO
+  END IF
+ENDIF
 
 Integral%nPrim=nPrim
 
@@ -7597,10 +7757,10 @@ Integer :: iLHS,iRHS,L,nTUV,nPrim,getMaxTUVdim,nTUVlhs
 
 !Maximal number of Wtuv-components 
 getMaxTUVdim = 0
-DO iLHS=0,Alloc%maxAngmomLHS
+DO iLHS=0,Alloc%LHSmax%maxAngmom
   L = iLHS + nderiv + magderiv
   nTUVlhs = (L+1)*(L+2)*(L+3)/6
-  DO iRHS=0,Alloc%maxAngmomRHS
+  DO iRHS=0,Alloc%RHSmax%maxAngmom
     L = iLHS + iRHS + nderiv + magderiv
     nTUV = (L+1)*(L+2)*(L+3)/6
     IF (iLHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS getIntegralDimsJengine',-1)
@@ -7611,7 +7771,7 @@ DO iLHS=0,Alloc%maxAngmomLHS
 ENDDO
 
 !Maximal number of contracted components
-getIntegralDimsJengine = max(getMaxTUVdim,Alloc%maxTotOrbLHS*ndmat,Alloc%maxijkLHS*ndmat)
+getIntegralDimsJengine = max(getMaxTUVdim,Alloc%LHSmax%maxTotOrb*ndmat,Alloc%LHSmax%maxijk*ndmat)
 
 END FUNCTION getIntegralDimsJengine
 
@@ -7626,12 +7786,12 @@ Integer :: iLHS,iRHS,L,nTUV,nPrim
 !Maximal number of Wtuv-components 
 maxPrimPassOUT = 0
 maxTUVOUT = 0 
-DO iLHS=0,Alloc%maxAngmomLHS
-  DO iRHS=0,Alloc%maxAngmomRHS
+DO iLHS=0,Alloc%LHSmax%maxAngmom
+  DO iRHS=0,Alloc%RHSmax%maxAngmom
     L = iLHS + iRHS + nderiv + magderiv
     nTUV = (L+1)*(L+2)*(L+3)/6
-    IF (iLHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS getIntegralDimsJengine',-1)
-    IF (iRHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomRHS getIntegralDimsJengine',-1)
+    IF (iLHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS getIntegralDimsJengine2',-1)
+    IF (iRHS+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomRHS getIntegralDimsJengine2',-1)
     nPrim = Alloc%maxPrimAngmomLHS(iLHS+1)*max(maxPrimPass(iRHS+1),Alloc%maxPrimAngmomRHS(iRHS+1))
     maxPrimPassOUT = MAX(maxPrimPassOUT,nPrim)
     maxTUVOUT = MAX(maxTUVOUT,nTUV)

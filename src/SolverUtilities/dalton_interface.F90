@@ -50,6 +50,10 @@ MODULE dal_interface
    ! debug cgto_diff_eri_host
    use cgto_diff_eri_host_interface, only: cgto_diff_eri_DGD_Econt
 #endif
+#ifdef ENABLE_FRAME
+   use ls_frame, only: use_frame, ls_frame_scf_driver, &
+                       ls_frame_response_driver
+#endif
 
 !WARNING "USE MODULE" STATEMENTS must be here NOT in the subroutines
 !Therefor I moved these use statements. TK
@@ -1267,13 +1271,13 @@ CONTAINS
       R(2)=0.3465768d0
       R(3)=0.6768797d0
       call LSTIMER('START',t1,t2,LUPRI)
-      call II_get_ep_integrals(LUPRI,LUERR,SETTING,EPint,R)
+      call II_get_ep_integral_mat(LUPRI,LUERR,SETTING,EPint,R)
       call LSTIMER('EP1  ',t1,t2,LUPRI)
       output1 = D2*mat_trab(EPint,D)
       write(lupri,*)'output1',output1
 
       call LSTIMER('START',t1,t2,LUPRI)
-      call II_get_ep_integrals2(LUPRI,LUERR,SETTING,R,D,output)
+      call II_get_ep_single_potential(LUPRI,LUERR,SETTING,R,D,output)
       call LSTIMER('EP2  ',t1,t2,LUPRI)
       write(lupri,*)'output(1)',output(1)
 
@@ -1282,7 +1286,7 @@ CONTAINS
       R2(1,1)=0.1233546d0
       R2(2,1)=0.3465768d0
       R2(3,1)=0.6768797d0
-      call II_get_ep_integrals3(LUPRI,LUERR,SETTING,R2,N,D,output2)
+      call II_get_ep_potential(LUPRI,LUERR,SETTING,R2,N,D,output2,0,0,1)
       write(lupri,*)'output2(1)',output2(1)
 
       TEST1 = ABS(output1-output(1)).GT.1E-12_realk
@@ -1861,8 +1865,12 @@ CONTAINS
       logical :: PRINT_EK3,unrest
       real(realk)  :: EcontADMM(5)
 #ifdef HAS_PCMSOLVER
-      type(matrix) :: fockPCM
+      type(matrix), dimension(1) :: fockPCM
       real(realk)  :: Epol, ts_pcm, te_pcm
+#endif
+#ifdef ENABLE_FRAME
+      type(matrix) :: frame_fock
+      real(realk) :: frame_energy
 #endif
       !
       PRINT_EK3 = ls%setting%scheme%PRINT_EK3
@@ -1982,18 +1990,30 @@ CONTAINS
 #ifdef HAS_PCMSOLVER
       if (pcm_cfg%do_pcm) then
          call lstimer('START ', ts_pcm, te_pcm, lupri)
-         call mat_init(fockPCM, nbast, nbast)
+         call mat_init(fockPCM(1), nbast, nbast)
          ! Add PCM contributions to energy and Fock matrix
          do idmat = 1, ndmat
-            call mat_zero(fockPCM)
+            call mat_zero(fockPCM(1))
             call pcm_scf_driver(D(idmat), fockPCM, Epol)
             ! Update energy
             Etotal(idmat) = Etotal(idmat) + Epol
             ! Update Fock matrix
-            call mat_daxpy(-1.e0_realk, fockPCM, F(idmat))
+            call mat_daxpy(-1.e0_realk, fockPCM(1), F(idmat))
          enddo
-         call mat_free(fockPCM)
+         call mat_free(fockPCM(1))
          call lstimer('PCM_Fock_matrix', ts_pcm, te_pcm, lupri)
+      end if
+#endif
+#ifdef ENABLE_FRAME
+      if (use_frame) then
+         call mat_init(frame_fock, nbast, nbast)
+         do idmat = 1, ndmat
+            frame_energy = 0.0_realk
+            call ls_frame_scf_driver(D(idmat), frame_fock, frame_energy)
+            call mat_daxpy(1.0_realk, frame_fock, F(idmat))
+            Etotal(idmat) = Etotal(idmat) + frame_energy
+         end do
+         call mat_free(frame_fock)
       end if
 #endif
       !** F = h + G
@@ -2122,8 +2142,11 @@ CONTAINS
         TYPE(Matrix), intent(inout)   :: Gxc(nBmat)
         LOGICAL, intent(in)           :: do_dft
 #ifdef HAS_PCMSOLVER
-        type(matrix) :: Gpcm
+        type(matrix), dimension(1) :: Gpcm
         real(realk)  :: ts_pcm, te_pcm
+#endif
+#ifdef ENABLE_FRAME
+        type(matrix) :: Gframe
 #endif
         !
         INTEGER                       :: iBmat
@@ -2162,15 +2185,26 @@ CONTAINS
         call lstimer('START ', ts_pcm, te_pcm, lupri)
         if (pcm_cfg%do_pcm) then
            ! Add extra PCM contribution to G
-           call mat_init(Gpcm, nbast, nbast)
+           call mat_init(Gpcm(1), nbast, nbast)
            do iBmat = 1, nBmat
-              call mat_zero(Gpcm)
+              call mat_zero(Gpcm(1))
               call pcm_OITasc_mep(Gpcm, Bmat(iBmat))
-              call mat_daxpy(-1e0_realk, Gpcm, GbDs(iBmat))
+              call mat_daxpy(-1e0_realk, Gpcm(1), GbDs(iBmat))
            end do
-           call mat_free(Gpcm)
+           call mat_free(Gpcm(1))
         end if
         call lstimer('PCM_linear_transformation', ts_pcm, te_pcm, lupri)
+#endif
+#ifdef ENABLE_FRAME
+      if (use_frame) then
+         call mat_init(Gframe, nbast, nbast)
+         do iBmat = 1, nBmat
+            call mat_zero(Gframe)
+            call ls_frame_response_driver(Bmat(iBmat), Gframe)
+            call mat_daxpy(1.0_realk, Gframe, GbDs(iBmat))
+         end do
+         call mat_free(Gframe)
+      end if
 #endif
     END SUBROUTINE di_GET_GbDs_and_XC_linrsp_Array
 

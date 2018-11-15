@@ -32,6 +32,8 @@ mpi-gcc-int64:
     - echo BUILD_NAME=${BUILD_NAME}
     - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
     - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
+    - git submodule sync --recursive
+    - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
@@ -78,6 +80,8 @@ openmp-gcc:
     - g++ --version
     - echo BUILD_NAME=${BUILD_NAME}
     - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
+    - git submodule sync --recursive
+    - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
@@ -124,6 +128,8 @@ hybrid-gcc-int64:
     - echo BUILD_NAME=${BUILD_NAME}
     - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
     - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
+    - git submodule sync --recursive
+    - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >

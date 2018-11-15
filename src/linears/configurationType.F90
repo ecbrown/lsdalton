@@ -28,6 +28,9 @@ use arhDensity, only: solveritem
 #ifdef HAS_PCMSOLVER
 use pcm_config, only: pcmtype
 #endif
+#ifdef ENABLE_FRAME
+   use ls_frame_input_module, only: ls_frame_input
+#endif
 use precision
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: openrsp_input_t
@@ -148,6 +151,8 @@ type ConfigItem
    logical :: do_openrsp = .false.
    type(openrsp_input_t) ls_openrsp_input
 #endif
+   !> do fragment-based multiscale embedding
+   logical :: doFraME = .false.
    !> do MPI testing of mpicopy_setting and mpicopy_screen
    logical              :: doTestMPIcopy
    !> do testing of the high-order derivative integrals (HODI)

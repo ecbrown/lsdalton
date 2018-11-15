@@ -1,18 +1,40 @@
-!> Module for internal integral and matrix storage and operations
+!> Module for internal integral-tensor storage and operations (contractions)
+!>
+!> \author Simen Reine
+!> \date   end 2016 - beginning 2017
+!>
+!> This module is meant for generic integral contraction. For usage see LSint/ThermiteTensor.F90
+!> 
 MODULE ThermiteTensor_type
 use precision
 
-public :: tt_type,tt_contraction
+public :: tt_type,tt_contraction,tt_cont_rule,tt_cont
 
 !> The maximal dimension of the tt-tensor
 integer,parameter :: max_AOdims=10
 
+!> Integral index: AOs 1-4, Operator component, Derivative components
+Integer,parameter :: tt_AO1  = 1
+Integer,parameter :: tt_AO2  = 2
+Integer,parameter :: tt_AO3  = 3
+Integer,parameter :: tt_AO4  = 4
+Integer,parameter :: tt_oper = 0
+Integer,parameter :: tt_der  = 5
+
+!*******                Subblock type     *******
+!> Subblocks based on orbital indeces
+Integer,parameter :: tt_sb_orbital = 0
+!> Subblocks based on batch indeces (note the possible disjoint blocks for family basis sets here)
+Integer,parameter :: tt_sb_batch   = 1 
+!> Subblocks based on atom indeces
+Integer,parameter :: tt_sb_atom    = 2
+
 !*******                AOtype            *******
-!> Empty means in practice one lower dimension
+!> Empty means the tensor dimension is not used (in practice one lower dimension)
 Integer,parameter :: AOtype_Empty = 0
-!> AO mean that it is a regular Gaussian AO index
+!> AO mean that it is a Gaussian AO index
 Integer,parameter :: AOtype_AO    = 1 
-!> dim5 means a joint index for derivative and operator components as well as for various contractions
+!> dim5 are either joint indeces for derivative and operator components or free contraction indeces
 Integer,parameter :: AOtype_dim5  = 2
 
 !*******                patype            *******
@@ -23,8 +45,10 @@ Integer,parameter :: patype_full = 1
 Integer,parameter :: patype_atom_partition = 2
 !> Partition the dimension from a subset of batches
 Integer,parameter :: patype_batch_partition = 3
+!> Partition the dimension from a subset of orbitals
+Integer,parameter :: patype_orbital_partition = 4
 !> Means no partitioning possible
-Integer,parameter :: patype_none = 4
+Integer,parameter :: patype_none = 5
 
 !*******                elms_status       *******
 !> Elms not yet assigned or allocated
@@ -63,13 +87,14 @@ TYPE TT_AO_info
   !> The number of angular momentums for the batch (family basis sets with shared exponents), dimension nbatches
   Integer,pointer :: batch_nAngmom(:)
 
+  !> Simen: will be used for MPI parallelization
   !*******                For patype_atom_partition ONLY            *******
   !> List of global atoms in partition, dimension natoms
-  Integer,pointer :: pa_atom(:)
+  !Integer,pointer :: pa_atom(:)
 
   !*******                For patype_batch_partition ONLY            *******
   !> List of global batches in partition, dimension nbatches
-  Integer,pointer :: pa_batch(:)
+  !Integer,pointer :: pa_batch(:)
 END TYPE TT_AO_info
 
 TYPE TT_AO_info_pt
@@ -89,14 +114,18 @@ TYPE TT_TYPE
   Integer                     :: elms_status
 END TYPE TT_TYPE
 
+TYPE TT_TYPE_pt
+  TYPE(TT_TYPE),pointer :: p
+END TYPE TT_TYPE_pt
+
 !> Specifies on single contraction
 TYPE TT_CONT
   !> Tensor to contract with
-  TYPE(TT_TYPE)   :: TT
+  TYPE(TT_TYPE),pointer   :: TT
   !> Number of indeces to contract over (equal to the dimensionality of the tensor)
-  Integer         :: nIndeces
+  Integer                 :: nIndeces
   !> The contraction indeces pattern
-  Integer,pointer :: indeces(:)
+  Integer,pointer         :: indeces(:)
 END TYPE TT_CONT
 
 !> Specifies on sequence of contractions
@@ -109,6 +138,8 @@ TYPE TT_CONT_RULE
   TYPE(TT_CONT),pointer :: TT_CONT(:) !dimension nTensors
   !> Optional name for printing
   Character(len=80)     :: txt
+  !> Specifies wether the rule is set or not
+  Logical               :: set
 END TYPE TT_CONT_RULE
 
 !> Contraction rules. We contract with integrals of type <ab|w|cd>^x, with 
@@ -128,8 +159,12 @@ END TYPE TT_CONT_RULE
 !>         or the combined output tensor with add=.TRUE.
 !>
 TYPE TT_CONTRACTION
+  !> Full integral tensor (never allocate/use the elements of it, only the structure - except for explicit integrals!)
+  TYPE(TT_TYPE),pointer        :: ABCD
   !> Output tensors, one for each rule unless the flag add is set to true (where there will only be one output)
-  TYPE(TT_TYPE),pointer        :: Output(:)
+  TYPE(TT_TYPE_pt),pointer     :: Output(:)
+  !> Specifies the output order
+  TYPE(integer_pt),pointer     :: order(:)
   !> The number of contraction rules
   Integer                      :: nRules
   !> The contraction rules
@@ -137,5 +172,11 @@ TYPE TT_CONTRACTION
   !> Specifies if the different contraction rules should combine to the same output or not
   Logical                      :: add
 END TYPE TT_CONTRACTION
+
+!> Allows an array of integer arrays (of different size)
+TYPE integer_pt
+  !> Integer array
+  Integer,pointer :: p(:)
+END TYPE integer_pt
 
 END MODULE ThermiteTensor_type

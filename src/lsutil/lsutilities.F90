@@ -5,7 +5,7 @@ MODULE ls_util
 Integer,save :: LSIUNIT = 6
 private
 public :: LSIUNIT, LSHEADER,LS_PRINT_GRADIENT,rms_Diff,DGEMM_TS,&
-     & capitalize_string
+     & capitalize_string, binomial_coefficient
 
 CONTAINS
 SUBROUTINE LSHEADER(LUPRI,HEAD)
@@ -297,6 +297,51 @@ subroutine capitalize_string(mystring)
   end if
 
 end subroutine capitalize_string
+
+!> \brief calculates binomial coefficients
+!> \author Jogvan Magnus Haugaard Olsen
+!> \date March 2018
+pure integer function binomial_coefficient(n, k)
+
+    ! Calculate binomial coefficients using recursive algorithm by
+    ! Sten Rettrup and Ruben Pauncz, Int. J. Quantum Chem., 60: 91–98 (1996)
+    ! DOI: 10.1002/(SICI)1097-461X(1996)60:1<91::AID-QUA10>3.0.CO;2-A
+
+    implicit none
+
+    integer, intent(in) :: n
+    integer, intent(in) :: k
+
+    integer :: i, j, nk
+    integer, dimension(0:n) :: weights
+
+    if (k < 0 .or. k > n) then
+        binomial_coefficient = 0
+        return
+    end if
+
+    if (k == 0 .or. k == n) then
+        binomial_coefficient = 1
+        return
+    end if
+
+    weights = 0
+
+    nk = n - k
+
+    do i = 0, nk
+        weights(i) = 1
+    end do
+
+    do i = 1, k
+        binomial_coefficient = 0
+        do j = 0, nk
+            binomial_coefficient = binomial_coefficient + weights(j)
+            weights(j) = binomial_coefficient
+        end do
+    end do
+
+end function binomial_coefficient
 
 !Case-insensitive string comparison
 !!$LOGICAL FUNCTION insensitveEQUIV(String1,String2) 
