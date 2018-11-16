@@ -9051,6 +9051,8 @@ end if NotDECCO
                npairsskip = npairsskip+1
              else if(DECinfo%MultiLayer .and. (DECinfo%ccmodel_low == MODEL_NONE)) then
                 if(DECinfo%cctable(P,Q)/=MODEL_NONE) npairslowered=npairslowered+1
+                npairsskip = npairsskip+1
+                nlow=nlow+1
              end if
           else ! Do pair at some level
              ! For MLDS, determine how many pairs are evlaulated at high and low levels
@@ -9123,8 +9125,9 @@ end if NotDECCO
     write(DECinfo%output,'(4X,a,i10)') 'Number of pairs to calculate:         ', npairscalc
     write(DECinfo%output,'(4X,a,i10)') 'Pairs to be skipped from calculation  ', npairsskip
     if(DECinfo%MultiLayer)then
-       write(DECinfo%output,'(4X,a,i10)') 'Pairs dropped from high to low level  ', npairslowered
-       write(DECinfo%output,'(4X,a,i10)') 'Pairs evaluated at low level          ', nlow
+       write(DECinfo%output,'(4X,a,i10)') 'Pairs dropped from high to low level* ', npairslowered
+       write(DECinfo%output,'(4X,a,i10)') 'Pairs evaluated at low level*         ', nlow
+       write(DECinfo%output,'(4X,a,i10)') ' *(included in skipped pairs if low level = HF)'
        write(DECinfo%output,'(4X,a,i10)') 'Pairs evaluated at high level         ', nhigh
     end if
     write(DECinfo%output,*)
