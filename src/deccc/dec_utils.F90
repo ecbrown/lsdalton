@@ -4414,7 +4414,7 @@ end function max_batch_dimension
     logical :: SOS
     !> Total correlation energy including all corrections (e.g. F12)
     real(realk) :: Ectmp,Esos,Escs,Etotal
-    character(len=10) :: myword
+    character(len=22) :: myword
     
     Etotal = 0.0E0_realk 
 
@@ -5870,7 +5870,7 @@ end function max_batch_dimension
     integer, intent(in) :: ccmodel(natoms, natoms)
     !local variables 
     character(len=30) :: CorrEnergyString, model_low
-    character(len=4) :: tag1, tag2
+    character(len=5) :: tag1, tag2
     integer :: iCorrLen, i, j
     real(realk) :: Eoccl(natoms,natoms), Eocch(natoms,natoms), Evirtl(natoms,natoms)
     real(realk) :: Evirth(natoms,natoms), Elagl(natoms,natoms), Elagh(natoms,natoms)
