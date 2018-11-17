@@ -15,6 +15,14 @@ endif()
 add_library(ls_openrsp_wrapper
             ${OPENRSP_WRAPPER_SOURCES})
 
+# Enable OpenRSP debug mode in case of debug build type
+if(cmake_build_type_tolower STREQUAL "debug")
+    set(OPENRSP_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -DOPENRSP_DEBUG")
+    set(OPENRSP_Fortran_FLAGS_DEBUG "${CMAKE_Fortran_FLAGS_DEBUG} -DOPENRSP_DEBUG")
+    set(OPENRSP_C_FLAGS "${CMAKE_C_FLAGS} -DOPENRSP_DEBUG")
+    set(OPENRSP_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -DOPENRSP_DEBUG")
+endif()
+
 # Because QcMatrix library generates a header file in its build directory,
 # and OpenRSP needs this header file and other header files in the
 # source repository of QcMatrix library, and the macro add_external()
@@ -32,11 +40,11 @@ set(ExternalProjectCMakeArgs
     -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
     -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
     -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-    -DCMAKE_Fortran_FLAGS=${CMAKE_Fortran_FLAGS}
-    -DCMAKE_Fortran_FLAGS_DEBUG=${CMAKE_Fortran_FLAGS_DEBUG}
+    -DCMAKE_Fortran_FLAGS=${OPENRSP_Fortran_FLAGS}
+    -DCMAKE_Fortran_FLAGS_DEBUG=${OPENRSP_Fortran_FLAGS_DEBUG}
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-    -DCMAKE_C_FLAGS=${CMAKE_C_FLAGS}
-    -DCMAKE_C_FLAGS_DEBUG=${CMAKE_C_FLAGS_DEBUG}
+    -DCMAKE_C_FLAGS=${OPENRSP_C_FLAGS}
+    -DCMAKE_C_FLAGS_DEBUG=${OPENRSP_C_FLAGS_DEBUG}
     -DOPENRSP_USER_CONTEXT=ON
     -DOPENRSP_ZERO_BASED=OFF
     -DOPENRSP_BUILD_WEB=OFF
