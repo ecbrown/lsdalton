@@ -2633,6 +2633,8 @@ ENDIF
 specific = .FALSE.
 IF (o%ndim.EQ.4 .AND. t1%ndim.EQ.5 .AND. t2%ndim.EQ.3) THEN
   specific = tt_contract_4_5_3(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
+ELSEIF (o%ndim.EQ.4 .AND. t1%ndim.EQ.5 .AND. t2%ndim.EQ.1) THEN
+  specific = tt_contract_4_5_1(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
 ELSEIF (o%ndim.EQ.3 .AND. t1%ndim.EQ.4 .AND. t2%ndim.EQ.3) THEN
   specific = tt_contract_3_4_3(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
 ELSEIF (o%ndim.EQ.3 .AND. t1%ndim.EQ.4 .AND. t2%ndim.EQ.1) THEN

@@ -1384,10 +1384,7 @@ module ls_openrsp_callback
                     call ls_qcmatrix_zero_mat(val_int,               &
                                               ls_integral_cfg%nbast, &
                                               ls_integral_cfg%nbast)
-                    write(*,*) 'about to call one oper mat'
-                    write(*,*) 'oper num pert', oper_num_pert
-                    write(*,*) 'oper_pert_labels', oper_pert_labels
-                    write(*,*) 'oper pert orders', oper_pert_orders
+
                     call ls_openrsp_one_oper_mat(oper_num_pert,    &
                                                  oper_pert_labels, &
                                                  oper_pert_orders, &
@@ -1397,7 +1394,6 @@ module ls_openrsp_callback
                     allocate(tmp_exp(2))
                     offset_exp = 0
                     
-                    write(*,*) 'in one get exp'
                     do imat = 1, 3
                         do idens = 1, num_dmat
                             ierr = QcMatGetMatProdTrace_f(A=val_int(imat),           &
@@ -1405,7 +1401,6 @@ module ls_openrsp_callback
                                                           op_B=MAT_NO_OPERATION,     &
                                                           num_blocks=NUM_COMPONENTS, &
                                                           trace=tmp_exp)
-                            write(*,*) 'idens, imat, tmp_exp', idens, imat, tmp_exp
                                                           
                             val_exp(offset_exp+2*idens-1:offset_exp+2*idens) = &
                                 val_exp(offset_exp+2*idens-1:offset_exp+2*idens)+ 2.0*tmp_exp

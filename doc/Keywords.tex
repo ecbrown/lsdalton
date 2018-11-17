@@ -1954,7 +1954,12 @@ by $-1$ to obtain the polarizability tensor. Please note that only one of the \v
 
 \subsection{*SOLVER}\label{subsec:openrsp-solver}
 
-Optional section to set various options associated with the solution of response equations when such solution is requested by \textsc{OpenRSP}. The input structure for this section is identical to the one described in Section \ref{subsec:responsesolver} but please be advised that not all of the keywords described there may be valid for use with \textsc{OpenRSP}. However, using the \verb|.CONVTHR| keyword to set the equation solution convergence threshold is valid and this is typically the most relevant keyword for use with \textsc{OpenRSP}. Note that if a \verb|*SOLVER| section is entered outside the \verb|**OPENRSP| keyword section of the input file, this may result in the settings entered in that \verb|*SOLVER| section not being passed on to \textsc{OpenRSP}.
+Optional section to set various options associated with the solution of response equations when such solution is requested by \textsc{OpenRSP}. The input structure for this section is identical to the one described in Section \ref{subsec:responsesolver} but please be advised that not all of the keywords described there may be valid for use with \textsc{OpenRSP}. However, using the \verb|.CONVTHR| keyword to set the equation solution convergence threshold is valid and this is typically the most relevant keyword for use with \textsc{OpenRSP}. Note that if a \verb|*SOLVER| section is entered outside the \verb|**OPENRSP| keyword section of the input file, this may result in the settings entered in that \verb|*SOLVER| section not being passed on to \textsc{OPENRSP}.  There is one additional keyword for the \verb|*SOLVER| section of \textsc{OPENRSP}
+
+\begin{description}
+  \item[\Key{PRINT}] Print convergence information from the response solver to LSDALTON.OUT
+\end{description}
+
 
 Default settings will be used if the \verb|*SOLVER| section is omitted. Please note that the default solution convergence threshold is $10^{-4}$ and that this may be insufficient for satisfactory precision for high-order response properties.
 
