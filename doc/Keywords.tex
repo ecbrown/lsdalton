@@ -1890,9 +1890,7 @@ The grid files can be visualized e.g. using the Chimera program~\cite{chimera}.
 level calculations of a large collection of properties is at a late stage of development.
 \item Calculations can not make full use of MPI parallelism although single-node parallelism for
 perturbed integral contributions is available.
-\item Certain compiler setups --- notably Intel compilers --- produce MPI executables that do 
-\textbf{not run correctly}. In the current release, only serial and OpenMP builds are supported for 
-Intel compilers.
+\item The current release support GNU compilers versions 4.9.2 to 6.4.2, and OpenMPI versions 1.8.4 to 2.1.2. Note that certain compiler setups --- notably Intel compilers --- produce executables that do \textbf{not run correctly}. 
 \end{itemize}
 
 Work to address these and other issues is ongoing, and the resulting version will be
@@ -1997,6 +1995,29 @@ $\alpha_{\alpha \beta}(-\omega;\omega) = - \langle\langle\hat{\mu_{\alpha}};\hat
 \rangle\rangle_{\omega}$, and the response tensor returned by \textsc{OpenRSP} must therefore be multiplied
 by $-1$ to obtain the polarizability tensor. 
 % Please note that only one of the \verb|*RESPONSE FUNCTION| or \verb|*RESIDUE| keywords may be used in a given execution of \textsc{LSDalton}. (to be reinstated with patched version)
+
+\subsection{General settings}\label{subsec:openrsp-general-settings}
+
+Calculations using \textsc{OpenRSP} should include the following input options
+
+\begin{description}
+  \item[\Keyinfo{**WAVE FUNCTIONS}]
+  \item[\Keyinfo{.HF}]
+  \item[\Keyinfo{*DENSOPT}]
+  \item[\Keyinfo{.CONVTHR}]
+  \item[\Keyinfo{1.0e-8}]
+  \item[\Keyinfo{**GENERAL}]
+  \item[\Keyinfo{.NOGCBASIS}]
+  \item[\Keyinfo{**INTEGRAL}]
+  \item[\Keyinfo{.NO SCREEN}]
+  \item[\Keyinfo{.NOFAMILY}]
+\end{description}
+
+In the current release, \textsc{OpenRSP} functionality is limited to HF only. We recommend 
+a tight convergence of the HF wavefunction, and deactivation of Family- and GC-basis functionality is required. 
+Furthermore, the integral screening has not been thoroughly tested for the integral components needed for 
+\textsc{OpenRSP} calculations, and we recommend to deactivate screening. Finally note, that the performance of the 
+integral components is far from optimal. This will be improved in coming updates to the code.
 
 \subsection{*SOLVER}\label{subsec:openrsp-solver}
 
