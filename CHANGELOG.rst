@@ -2,21 +2,20 @@
 ChangeLog
 =========
 
-Unreleased
+LSDalton release v2018.0 (2018-11-19)
 ----------
 
 Added
 +++++
 
 - General-order electric and geometrical derivatives through a combination 
-  of the OpenRSP library and HODI integral routines (only HF)
-- Single residues of electric dipole response properties for calculation 
-  of MPA strengths, currently tested for 2PA and 3PA
-- General-order electrostatic-potential integral-derivative components
+  of the OpenRSP library and HODI integral routines (alpha version, HF only)
 - Tests on PCM static and dynamic first hyperpolarizability
 - Tests on PCM Two Photon Absorption
 - Tests on PCM static and dynamic second hyperpolarizability (only HF)
 - SVD solver option for df-J
+- ADMM basis sets and electrical response properties
+- Multilayer DEC (ML-DEC) scheme for combinations of HF, RI-MP2, CCSD, and CCSD(T)
 
 Changed
 +++++++
