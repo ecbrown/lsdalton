@@ -178,6 +178,8 @@ integer(kind=INTK) :: max_mat = 0
         nullify(ls_openrsp_input%ls_residue_input)
         call RSPSOLVERiputitem_set_default_config(ls_openrsp_input%ls_solver_input)
         ls_openrsp_input%ls_decomp => ls_decomp
+        !Set rsp_quiet to remove printing from the response solver (except when there are convergence problems)
+        ls_openrsp_input%ls_solver_input%rsp_quiet = .true.
     end subroutine ls_openrsp_init
 
     !> \brief Reads the input file LSDALTON.INP
@@ -507,8 +509,8 @@ integer(kind=INTK) :: max_mat = 0
                                 write(lupri,200) ' Options are TIGHT, STANDARD, and SLOPPY.'
                                 call lsquit('ls_openrsp_read>> Illegal keyword with .CONVDYN', lupri)
                             end select
-                        case('.QUIET')
-                            ls_openrsp_input%ls_solver_input%rsp_quiet = .true.
+                        case('.PRINT')
+                            ls_openrsp_input%ls_solver_input%rsp_quiet = .false.
                         case('.AOPREC')
                             ls_openrsp_input%ls_solver_input%rsp_mo_precond = .false.
                         case('.AOSTART')
@@ -1562,11 +1564,11 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> call OpenRSPGetRSPFun_f()', lupri)
             end if
 !FIXME: check if closed shell restricted calculation
-            write(lupri,'()')
-            write(lupri,'(A)') '<<Response functions from OpenRSP>>='
-            write(lupri,300) val_props(1:2*size_props)
-            write(lupri,'(A)') '@'
-            write(lupri,'()')
+            !write(lupri,'()')
+            !write(lupri,'(A)') '<<Response functions from OpenRSP>>='
+            !write(lupri,300) val_props(1:2*size_props)
+            !write(lupri,'(A)') '@'
+            !write(lupri,'()')
             deallocate(val_props)
             nullify(val_props)
         end if
@@ -1745,11 +1747,11 @@ integer(kind=INTK) :: max_mat = 0
             deallocate(excit_energy)
             nullify(excit_energy)
 !FIXME: check if closed shell restricted calculation
-            write(lupri,'()')
-            write(lupri,'(A)') '<<Residues from OpenRSP>>='
-            write(lupri,300) val_props(1:2*size_props)
-            write(lupri,'(A)') '@'
-            write(lupri,'()')
+            !write(lupri,'()')
+            !write(lupri,'(A)') '<<Residues from OpenRSP>>='
+            !write(lupri,300) val_props(1:2*size_props)
+            !write(lupri,'(A)') '@'
+            !write(lupri,'()')
             deallocate(val_props)
             nullify(val_props)
         end if

@@ -170,10 +170,10 @@ contains
        IF(n_gd_or_exci.NE.rsp_number_of_rhs)nrhsTK=n_gd_or_exci
        do i=1,nrhsTK
           !Verify that the RHS is properly projectet.
-          write(molcfg%lupri,'(4X,A)')'Projecting RHS of RSP SOLVER'
+          if(.NOT. molcfg%solver%rsp_quiet) write(molcfg%lupri,'(4X,A)')'Projecting RHS of RSP SOLVER'
           call util_scriptPx('T',D,S,GD(i))
           normRHS = mat_dotproduct(GD(i),GD(i))
-          write(molcfg%lupri,'(4X,A,F16.8)')'new Norm of RHS = ',normRHS
+          if(.NOT. molcfg%solver%rsp_quiet) write(molcfg%lupri,'(4X,A,F16.8)')'new Norm of RHS = ',normRHS
        enddo
     ELSE
        normRHS = 1.0E0_realk
@@ -216,11 +216,11 @@ contains
      red_E = 0.0E0_realk ; red_S = 0.0E0_realk ; red_X = 0.0E0_realk
      if (molcfg%solver%info_rsp) write(molcfg%lupri,*) 'RSP_SOLVER: LINEQ, LINEQ_x',  LINEQ, LINEQ_x
      IF (LINEQ) THEN
-        WRITE (molcfg%lupri,'(///2A//A/)') &
+        if(.NOT. molcfg%solver%rsp_quiet) WRITE (molcfg%lupri,'(///2A//A/)') &
              &     ' <<<  SOLVING SETS OF LINEAR EQUATIONS ', &
              &     'FOR LINEAR RESPONSE PROPERTIES >>>'
      ELSE
-        WRITE (molcfg%lupri,'(///2A//A/)') &
+        if(.NOT. molcfg%solver%rsp_quiet) WRITE (molcfg%lupri,'(///2A//A/)') &
              &     ' <<< EXCITATION ENERGIES', &
              &     ' AND TRANSITION MOMENT CALCULATION (LSTDHF) >>>'
      END IF
@@ -359,10 +359,12 @@ contains
               !call mat_print(eivecs(i),1,ndim,1,ndim,molcfg%lupri)
            enddo
            IF(LINEQ_x)then
-              WRITE(molcfg%lupri,'(A,I5,A)')'Write ',rsp_number_of_sols,' response vectors to disk'
+              if(.NOT. molcfg%solver%rsp_quiet) WRITE(molcfg%lupri,'(A,I5,A)')'Write ',rsp_number_of_sols,&
+    &                                           ' response vectors to disk'
               call write_lineq_vectors(rsp_number_of_sols,eivecs)
            ELSE
-              WRITE(molcfg%lupri,'(A,I5,A)')'Write ',n_gd_or_exci,' excitation vectors to disk'
+              if(.NOT. molcfg%solver%rsp_quiet) WRITE(molcfg%lupri,'(A,I5,A)')'Write ',n_gd_or_exci, &
+    &                                           ' excitation vectors to disk'
               call write_excitation_energies_and_vectors(eivecs,eival,n_gd_or_exci)
               molcfg%solver%rsp_eigenvecs = n_gd_or_exci
            endif
@@ -2041,7 +2043,7 @@ contains
     integer :: ibx2,kk,info,lwork,nSVD,MAXnSVD
     info=0
     DoSVD = molcfg%solver%doSVD
-    IF(DoSVD)WRITE(molcfg%lupri,*)'Use SVD for the response solver. TK'
+    IF(DoSVD.AND.(.NOT.molcfg%solver%rsp_quiet))WRITE(molcfg%lupri,*)'Use SVD for the response solver. TK'
 !for restart
 !    integer :: lurestart, j
  
@@ -2132,7 +2134,7 @@ contains
              WRITE(*,*)'The algorithm computing SVD failed to converge.'
              call lsquit('The algorithm computing SVD failed to converge.',-1)
           ENDIF
-          WRITE(molcfg%lupri,*)'SVD',SV
+          if(.NOT. molcfg%solver%rsp_quiet) WRITE(molcfg%lupri,*)'SVD',SV
           IF(LINEQ.AND.ngd.EQ.1)THEN
              nSVD = 0
              do i=1,ndim
@@ -2198,13 +2200,15 @@ contains
           av_norm = av_norm/ngd
           molcfg%solver%rsp_dyn_thresh = av_norm*molcfg%solver%rsp_conv_factor
           rsp_thresh= molcfg%solver%rsp_dyn_thresh
-          WRITE(molcfg%lupri,*) 'Dynamic response convergence threshold set to', molcfg%solver%rsp_dyn_thresh
+          if(.NOT. molcfg%solver%rsp_quiet) WRITE(molcfg%lupri,*) 'Dynamic response convergence threshold set to', &
+     &                                      molcfg%solver%rsp_dyn_thresh
        else
           rsp_thresh= molcfg%solver%rsp_dyn_thresh
        endif
     else
        if (ITMIC == 1) then
-          WRITE(molcfg%lupri,*) 'Response convergence threshold is', molcfg%solver%rsp_thresh
+          if(.NOT. molcfg%solver%rsp_quiet) WRITE(molcfg%lupri,*) 'Response convergence threshold is', &
+     &                                                            molcfg%solver%rsp_thresh
        endif
        rsp_thresh= molcfg%solver%rsp_thresh
     endif
@@ -2215,11 +2219,11 @@ contains
        if (res_norm < rsp_thresh) conv_root = .true.
 
        if (lineq) then
-          write (molcfg%lupri, '("Residual norm for vector ", i3, " is: ", E14.6, "&
+          if(.NOT. molcfg%solver%rsp_quiet) write (molcfg%lupri, '("Residual norm for vector ", i3, " is: ", E14.6, "&
                &    and frequency = " , F12.6, "   It = ", i3, " CONV =", l2)')&
                & ibx, res_norm, EIVAL(ibx), itmic, conv_root
        else
-          if(.NOT. molcfg%solver%rsp_quiet)write (molcfg%lupri, '("Residual norm for vector ", i3, " is: ", E14.6, "&
+          if(.NOT. molcfg%solver%rsp_quiet) write (molcfg%lupri, '("Residual norm for vector ", i3, " is: ", E14.6, "&
                &    and eigenvalue = ", F12.8, "   It = ", i3,  " CONV =", l2)') &
                &ibx, res_norm, EIVAL(ibx), itmic, conv_root
        endif
@@ -2385,7 +2389,7 @@ lupri = molcfg%lupri
     if (n_not_conv == 0) then
       !EIGENVECTORS CONVERGED
       !IF (molcfg%solver%info_rsp) then
-        WRITE (LUPRI,5030) NGD
+        if(.NOT. molcfg%solver%rsp_quiet) WRITE (LUPRI,5030) NGD
  5030 FORMAT(/' *** THE REQUESTED',I15,' SOLUTION VECTORS CONVERGED')
       !endif
       kconv = 1

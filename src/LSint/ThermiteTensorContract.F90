@@ -5,8 +5,8 @@
 !>
 MODULE thermiteTensor_contract
 use precision
-public :: tt_contract_3_4_3, tt_contract_3_4_1, tt_contract_4_5_3, tt_contract_full_loop, &
-      &   tt_axpby_elms_subblock_1, &
+public :: tt_contract_3_4_3, tt_contract_3_4_1, tt_contract_4_5_3, tt_contract_4_5_1, &
+      &   tt_contract_full_loop, tt_axpby_elms_subblock_1, &
       &   tt_axpby_elms_subblock_3, tt_axpby_elms_subblock_4, tt_axpby_elms_subblock_5,&
       &   tt_axpby_elms_subblock_loop
 private
@@ -751,6 +751,81 @@ CONTAINS
   ENDDO
   END SUBROUTINE tt_contract_4_5_3_2143_12
 
+  !> \brief Contracts a 5-index tensor with a 1-index tensor to form a 4-index tensor
+  !> \author S. Reine
+  !> \date 14-11-2018
+  !> \param o     Output 4-index tensor
+  !> \param no    Dimensions of o
+  !> \param t1    5-index contraction tensor
+  !> \param t2    1-index contraction tensor
+  !> \param n1    Dimensions of t1
+  !> \param n2    Dimensions of t2
+  !> \param fac   Contraction factor
+  !> \param n     Dimensions according to order of contraction
+  !> \param order The order of the contraction, by specifying the index of o,
+  !>              t1 and tt2 starting from outer loop and ending with the
+  !>              innermost loop
+  LOGICAL FUNCTION tt_contract_4_5_1(o,no,t1,n1,t2,n2,fac,n,order)
+  implicit none
+  integer,intent(IN)        :: no(4),n1(5),n2(1),order(5,3),n(5)
+  real(realk),intent(INOUT) :: o(no(1),no(2),no(3),no(4))
+  real(realk),intent(IN)    :: t1(n1(1),n1(2),n1(3),n1(4),n1(5))
+  real(realk),intent(IN)    :: t2(n2(1))
+  real(realk),intent(IN)    :: fac
+  !
+  integer :: i1,i2,i3,i4,i5
+  
+  tt_contract_4_5_1 = .TRUE.
+  IF (sum(abs(order(2:5,2)-(/4,3,2,1/))).EQ.0) THEN
+    IF (sum(abs(order(5:5,3)-(/1/))).EQ.0) THEN ! 43210 54321 00001
+      call tt_contract_4_5_1_4321_1(o,no,t1,n1,t2,n2,fac,n)
+    ELSE
+      tt_contract_4_5_1 = .FALSE.
+    ENDIF
+  ELSE
+    tt_contract_4_5_1 = .FALSE.
+  ENDIF
+  END FUNCTION tt_contract_4_5_1
+
+  !> \brief Contracts a 5-index tensor with a 1-index tensor to form a 4-index
+  !>        tensor for order 43210 054321 00001
+  !> \author S. Reine       
+  !> \date 14-11-2018
+  !> \param o     Output 4-index tensor
+  !> \param no    Dimensions of o
+  !> \param t1    5-index contraction tensor
+  !> \param t2    1-index contraction tensor
+  !> \param n1    Dimensions of t1
+  !> \param n2    Dimensions of t2
+  !> \param fac   Contraction factor
+  !> \param n     Dimensions according to order of contraction
+  SUBROUTINE tt_contract_4_5_1_4321_1(o,no,t1,n1,t2,n2,fac,n)
+  implicit none
+  integer,intent(IN)        :: no(4),n1(5),n2(1),n(5)
+  real(realk),intent(INOUT) :: o(no(1),no(2),no(3),no(4))
+  real(realk),intent(IN)    :: t1(n1(1),n1(2),n1(3),n1(4),n1(5))
+  real(realk),intent(IN)    :: t2(n2(1))
+  real(realk),intent(IN)    :: fac
+  !
+  integer               :: i1,i2,i3,i4,i5
+  real(realk)           :: tmp
+  real(realk),parameter :: zero = 0E0_realk
+  
+  DO i5=1,n(1)
+   DO i4=1,n(2)
+    DO i3=1,n(3)
+     DO i2=1,n(4)
+      tmp = zero
+      DO i1=1,n(5)
+       tmp = tmp + t1(i1,i2,i3,i4,i5) * t2(i1)
+      ENDDO
+      o(i2,i3,i4,i5) = o(i2,i3,i4,i5) + fac*tmp
+     ENDDO
+    ENDDO
+   ENDDO
+  ENDDO
+  END SUBROUTINE tt_contract_4_5_1_4321_1
+
   !> \brief daxby for a subblock of a 1-dimensional tensors
   !> \author S. Reine       
   !> \date 2016-2018
@@ -862,6 +937,8 @@ CONTAINS
     call tt_axpby_elms_subblock_4_1234(elms1,elms2,n,n1,s1,n2,s2,a)
   ELSEIF (sum(abs(order(1:4) - (/2,1,3,4/))).EQ.0) THEN
     call tt_axpby_elms_subblock_4_2134(elms1,elms2,n,n1,s1,n2,s2,a)
+  ELSEIF (sum(abs(order(1:4) - (/3,1,2,4/))).EQ.0) THEN
+    call tt_axpby_elms_subblock_4_3124(elms1,elms2,n,n1,s1,n2,s2,a)
   ELSE
     tt_axpby_elms_subblock_4 = .FALSE.
   ENDIF
@@ -959,7 +1036,7 @@ CONTAINS
      DO i4=0,n(4)-1
       !$OMP ATOMIC UPDATE
       elms1(s1(1),s1(2),s1(3),s1(4)+i4) = elms1(s1(1),s1(2),s1(3),s1(4)+i4) &
-     &    + a * elms2(s2(1),s2(2),s2(3),s2(4)+i4)
+     &    + a * elms2(s2(2),s2(1),s2(3),s2(4)+i4)
       !$OMP END ATOMIC
      ENDDO
     ELSE
@@ -967,7 +1044,7 @@ CONTAINS
       DO i3=0,n(3)-1
        !$OMP ATOMIC UPDATE
        elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4) = elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4) &
-      &    + a * elms2(s2(1),s2(2),s2(3)+i3,s2(4)+i4)
+      &    + a * elms2(s2(2),s2(1),s2(3)+i3,s2(4)+i4)
        !$OMP END ATOMIC
       ENDDO
      ENDDO
@@ -978,7 +1055,7 @@ CONTAINS
       DO i2=0,n(2)-1
        !$OMP ATOMIC UPDATE
        elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4) = elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4) &
-      &    + a * elms2(s2(1)+i2,s2(2),s2(3)+i3,s2(4)+i4)
+      &    + a * elms2(s2(2)+i2,s2(1),s2(3)+i3,s2(4)+i4)
        !$OMP END ATOMIC
       ENDDO
      ENDDO
@@ -991,7 +1068,7 @@ CONTAINS
       DO i1=0,n(1)-1
        !$OMP ATOMIC UPDATE
        elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4) = elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4) &
-      &    + a * elms2(s2(1)+i2,s2(2)+i1,s2(3)+i3,s2(4)+i4)
+      &    + a * elms2(s2(2)+i2,s2(1)+i1,s2(3)+i3,s2(4)+i4)
        !$OMP END ATOMIC
       ENDDO
      ENDDO
@@ -999,6 +1076,72 @@ CONTAINS
    ENDDO
   ENDIF
   END SUBROUTINE tt_axpby_elms_subblock_4_2134
+
+  !> \brief daxby for a subblock of a 4-dimensional tensors, swap ordering for
+  !>        first and second row
+  !> \author S. Reine       
+  !> \date 14-11-2018
+  !> \param elms1 Elements of the output tensor
+  !> \param elms2 Elements of the tensor to be copied
+  !> \param n     Dimensions of subblock, according to the order of output
+  !> \param n1    Full dimensions of the output tensor
+  !> \param n2    Full dimensions of the tensor to be scaled and copied
+  !> \param s1    Start indeces the subblock for the output tensor
+  !> \param s2    Start indeces the subblock for the tensor to be copied
+  !> \param a     Scaling factor
+  SUBROUTINE tt_axpby_elms_subblock_4_3124(elms1,elms2,n,n1,s1,n2,s2,a)
+  implicit none
+  integer,intent(IN)          :: n(4),n1(4),s1(4),n2(4),s2(4)
+  real(realk),intent(INOUT)   :: elms1(n1(1),n1(2),n1(3),n1(4))
+  real(realk),intent(IN)      :: elms2(n2(1),n2(2),n2(3),n2(4))
+  real(realk),intent(IN)      :: a
+  integer :: i1,i2,i3,i4
+  IF (n(1).EQ.1) THEN
+   IF (n(2).EQ.1) THEN
+    IF (n(3).EQ.1) THEN
+     DO i4=0,n(4)-1
+      !$OMP ATOMIC UPDATE
+      elms1(s1(1),s1(2),s1(3),s1(4)+i4) = elms1(s1(1),s1(2),s1(3),s1(4)+i4) &
+     &    + a * elms2(s2(3),s2(1),s2(2),s2(4)+i4)
+      !$OMP END ATOMIC
+     ENDDO
+    ELSE
+     DO i4=0,n(4)-1
+      DO i3=0,n(3)-1
+       !$OMP ATOMIC UPDATE
+       elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4) = elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4) &
+      &    + a * elms2(s2(3)+i3,s2(1),s2(2),s2(4)+i4)
+       !$OMP END ATOMIC
+      ENDDO
+     ENDDO
+    ENDIF
+   ELSE
+    DO i4=0,n(4)-1
+     DO i3=0,n(3)-1
+      DO i2=0,n(2)-1
+       !$OMP ATOMIC UPDATE
+       elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4) = elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4) &
+      &    + a * elms2(s2(3)+i3,s2(1),s2(2)+i2,s2(4)+i4)
+       !$OMP END ATOMIC
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDIF
+  ELSE
+   DO i4=0,n(4)-1
+    DO i3=0,n(3)-1
+     DO i2=0,n(2)-1
+      DO i1=0,n(1)-1
+       !$OMP ATOMIC UPDATE
+       elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4) = elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4) &
+      &    + a * elms2(s2(3)+i3,s2(1)+i1,s2(2)+i2,s2(4)+i4)
+       !$OMP END ATOMIC
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDDO
+  ENDIF
+  END SUBROUTINE tt_axpby_elms_subblock_4_3124
 
   !> \brief daxby for a subblock of a 5-dimensional tensors
   !> \author S. Reine       
@@ -1024,9 +1167,14 @@ CONTAINS
   !  call tt_axpby_elms_subblock_5_12345(elms1,elms2,n,n1,s1,n2,s2,a)
   IF (sum(abs(order(1:5) - (/3,4,1,2,5/))).EQ.0) THEN
     call tt_axpby_elms_subblock_5_34125(elms1,elms2,n,n1,s1,n2,s2,a)
+  ELSE IF (sum(abs(order(1:5) - (/3,4,2,1,5/))).EQ.0) THEN
+    call tt_axpby_elms_subblock_5_34215(elms1,elms2,n,n1,s1,n2,s2,a)
+  ELSE IF (sum(abs(order(1:5) - (/1,2,3,4,5/))).EQ.0) THEN
+    call tt_axpby_elms_subblock_5_12345(elms1,elms2,n,n1,s1,n2,s2,a)
   ELSE
     tt_axpby_elms_subblock_5 = .FALSE.
   ENDIF
+
   END FUNCTION tt_axpby_elms_subblock_5
 
   !> \brief daxby for a subblock of a 5-dimensional tensors, for order 34125
@@ -1111,6 +1259,172 @@ CONTAINS
    ENDDO
   ENDIF
   END SUBROUTINE tt_axpby_elms_subblock_5_34125
+
+  !> \brief daxby for a subblock of a 5-dimensional tensors, for order 34125
+  !> \author S. Reine       
+  !> \date 2016-2018
+  !> \param elms1 Elements of the output tensor
+  !> \param elms2 Elements of the tensor to be copied
+  !> \param n     Dimensions of subblock, according to the order of output
+  !> \param n1    Full dimensions of the output tensor
+  !> \param n2    Full dimensions of the tensor to be scaled and copied
+  !> \param s1    Start indeces the subblock for the output tensor
+  !> \param s2    Start indeces the subblock for the tensor to be copied
+  !> \param a     Scaling factor
+  SUBROUTINE tt_axpby_elms_subblock_5_34215(elms1,elms2,n,n1,s1,n2,s2,a)
+  implicit none
+  integer,intent(IN)          :: n(5),n1(5),s1(5),n2(5),s2(5)
+  real(realk),intent(INOUT)   :: elms1(n1(1),n1(2),n1(3),n1(4),n1(5))
+  real(realk),intent(IN)      :: elms2(n2(1),n2(2),n2(3),n2(4),n2(5))
+  real(realk),intent(IN)      :: a
+  integer :: i1,i2,i3,i4,i5
+  real(realk),parameter :: one = 1E0_realk
+  IF (n(1).EQ.1) THEN
+   IF (n(2).EQ.1) THEN
+    IF (n(3).EQ.1) THEN
+     IF (n(4).EQ.1) THEN
+      DO i5=0,n(5)-1
+       !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2),s1(3),s1(4),s1(5)+i5) = elms1(s1(1),s1(2),s1(3),s1(4),s1(5)+i5) &
+        &    + a * elms2(s2(3),s2(4),s2(2),s2(1),s2(5)+i5)
+       !$OMP END ATOMIC
+      ENDDO
+     ELSE !n(4).NE.1
+      DO i5=0,n(5)-1
+       DO i4=0,n(4)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2),s1(3),s1(4)+i4,s1(5)+i5) = elms1(s1(1),s1(2),s1(3),s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(3),s2(4)+i4,s2(2),s2(1),s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDIF
+    ELSE !n3.NE.1
+     DO i5=0,n(5)-1
+      DO i4=0,n(4)-1
+       DO i3=0,n(3)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4,s1(5)+i5) = elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(3)+i3,s2(4)+i4,s2(2),s2(1),s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDDO
+    ENDIF
+   ELSE !n2.NE.1
+    DO i5=0,n(5)-1
+     DO i4=0,n(4)-1
+      DO i3=0,n(3)-1
+       DO i2=0,n(2)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) = elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(3)+i3,s2(4)+i4,s2(2)+i2,s2(1),s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDIF
+  ELSE !n1.NE.1
+   DO i5=0,n(5)-1
+    DO i4=0,n(4)-1
+     DO i3=0,n(3)-1
+      DO i2=0,n(2)-1
+       DO i1=0,n(1)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) = elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(3)+i3,s2(4)+i4,s2(2)+i2,s2(1)+i1,s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDDO
+  ENDIF
+  END SUBROUTINE tt_axpby_elms_subblock_5_34215
+
+  !> \brief daxby for a subblock of a 5-dimensional tensors, for order 12345
+  !> \author S. Reine       
+  !> \date 14-11-2018
+  !> \param elms1 Elements of the output tensor
+  !> \param elms2 Elements of the tensor to be copied
+  !> \param n     Dimensions of subblock, according to the order of output
+  !> \param n1    Full dimensions of the output tensor
+  !> \param n2    Full dimensions of the tensor to be scaled and copied
+  !> \param s1    Start indeces the subblock for the output tensor
+  !> \param s2    Start indeces the subblock for the tensor to be copied
+  !> \param a     Scaling factor
+  SUBROUTINE tt_axpby_elms_subblock_5_12345(elms1,elms2,n,n1,s1,n2,s2,a)
+  implicit none
+  integer,intent(IN)          :: n(5),n1(5),s1(5),n2(5),s2(5)
+  real(realk),intent(INOUT)   :: elms1(n1(1),n1(2),n1(3),n1(4),n1(5))
+  real(realk),intent(IN)      :: elms2(n2(1),n2(2),n2(3),n2(4),n2(5))
+  real(realk),intent(IN)      :: a
+  integer :: i1,i2,i3,i4,i5
+  real(realk),parameter :: one = 1E0_realk
+  IF (n(1).EQ.1) THEN
+   IF (n(2).EQ.1) THEN
+    IF (n(3).EQ.1) THEN
+     IF (n(4).EQ.1) THEN
+      DO i5=0,n(5)-1
+       !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2),s1(3),s1(4),s1(5)+i5) = elms1(s1(1),s1(2),s1(3),s1(4),s1(5)+i5) &
+        &    + a * elms2(s2(1),s2(2),s2(3),s2(4),s2(5)+i5)
+       !$OMP END ATOMIC
+      ENDDO
+     ELSE !n(4).NE.1
+      DO i5=0,n(5)-1
+       DO i4=0,n(4)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2),s1(3),s1(4)+i4,s1(5)+i5) = elms1(s1(1),s1(2),s1(3),s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(1),s2(2),s2(3),s2(4)+i4,s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDIF
+    ELSE !n3.NE.1
+     DO i5=0,n(5)-1
+      DO i4=0,n(4)-1
+       DO i3=0,n(3)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4,s1(5)+i5) = elms1(s1(1),s1(2),s1(3)+i3,s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(1),s2(2),s2(3)+i3,s2(4)+i4,s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDDO
+    ENDIF
+   ELSE !n2.NE.1
+    DO i5=0,n(5)-1
+     DO i4=0,n(4)-1
+      DO i3=0,n(3)-1
+       DO i2=0,n(2)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) = elms1(s1(1),s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(1),s2(2)+i2,s2(3)+i3,s2(4)+i4,s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDIF
+  ELSE !n1.NE.1
+   DO i5=0,n(5)-1
+    DO i4=0,n(4)-1
+     DO i3=0,n(3)-1
+      DO i2=0,n(2)-1
+       DO i1=0,n(1)-1
+        !$OMP ATOMIC UPDATE
+         elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) = elms1(s1(1)+i1,s1(2)+i2,s1(3)+i3,s1(4)+i4,s1(5)+i5) &
+        &    + a * elms2(s2(1)+i1,s2(2)+i2,s2(3)+i3,s2(4)+i4,s2(5)+i5)
+        !$OMP END ATOMIC
+       ENDDO
+      ENDDO
+     ENDDO
+    ENDDO
+   ENDDO
+  ENDIF
+  END SUBROUTINE tt_axpby_elms_subblock_5_12345
 
   !> \brief Recursive (and slow) general daxby for a subblock of two ndim-dimensional tensors
   !> \author S. Reine       

@@ -299,34 +299,48 @@ SUBROUTINE print_intro(lupri)
   &  '                                           ',&
        &  'LSDalton authors in alphabetical order (main contribution(s) in parenthesis)',&
        &  '----------------------------------------------------------------------------',&
-       &  'Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)',&
-       &  'Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)',&
-       &  'Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)',&
-       &  'Sonia Coriani,          University of Trieste,     Italy    (Response)',&
-       &  'Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)',&
-       &  'Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)',&
-       &  'Trygve Helgaker,        University of Oslo,        Norway   (Supervision)',&
-       &  'Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)',&
-       &  'Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)',&
-       &  'Robert Izsak,           University of Oslo,        Norway   (ADMM)',&
-       &  'Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)',&
-       &  'Poul Joergensen,        Aarhus University,         Denmark  (Supervision)', &
-       &  'Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)',&
-       &  'Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)',&
-       &  'Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)',&
-       &  'Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)',&
-       &  'Patrick Merlot,         University of Oslo,        Norway   (ADMM)',&
-       &  'Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)',&
-       &  'Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)', &
-       &  'Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)',&
-       &  'Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)',&
-       &  'Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)',&
-       &  'Andrew M. Teale,        University of Nottingham   England  (E-coefficients)',&
-       &  'Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)',&
-       &  'Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)',&
-       &  'Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)',&
-       &  'Mark Watson,            University of Oslo,        Norway   (FMM)',&
-       &  'Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)'
+       &  'Vebjoern Bakken,        University of Oslo,                    Norway   (Geometry optimizer)',&
+       &  'Ashleigh Barnes,        Oak Ridge National Laboratory,         USA      (ML-DEC)',&
+       &  'Radovan Bast,           UiT The Arctic University of Norway,   Norway   (CMake, Testing)',&
+       &  'Pablo Baudin,           Aarhus University,                     Denmark  (DEC,CCSD)',&
+       &  'Sonia Coriani,          Technical University of Denmark,       Denmark  (Response)',&
+       &  'Roberto Di Remigio,     UiT The Arctic University of Norway,   Norway   (PCM)',&
+       &  'Karen Dundas,           UiT The Arctic University of Norway,   Norway   (OpenRSP)',&
+       &  'Patrick Ettenhuber,     Aarhus University,                     Denmark  (CCSD)',&
+       &  'Janus Juul Eriksen,     Aarhus University,                     Denmark  (CCSD(T), DEC)',&
+       &  'Luca Frediani,          UiT The Arctic University of Norway,   Norway   (PCM, Supervision)',&
+       &  'Daniel Henrik Friese,   Heinrich-Heine-Universitat Dusseldorf, Germany  (OpenRSP)',&
+       &  'Bin Gao,                UiT The Arctic University of Norway,   Norway   (OpenRSP, QcMatrix)', &
+       &  'Trygve Helgaker,        University of Oslo,                    Norway   (Supervision)',&
+       &  'Stinne Hoest,           Aarhus University,                     Denmark  (SCF optimization)',&
+       &  'Ida-Marie Hoeyvik,      Aarhus University,                     Denmark  (Orbital localization, SCF opt)',&
+       &  'Robert Izsak,           University of Oslo,                    Norway   (ADMM)',&
+       &  'Branislav Jansik,       Aarhus University,                     Denmark  (Trilevel, orbital localization)',&
+       &  'Frank Jensen,           Aarhus University,                     Denmark  (ADMM basis sets)',&
+       &  'Poul Joergensen,        Aarhus University,                     Denmark  (Supervision)',&
+       &  'Joanna Kauczor,         Aarhus University,                     Denmark  (Response solver)',&
+       &  'Thomas Kjaergaard,      Aarhus University,                     Denmark  (RSP, INT, DEC, SCF, Input, MPI, ',&
+       &  '                                                                         MAT)',&
+       &  'Andreas Krapp,          University of Oslo,                    Norway   (FMM, dispersion-corrected DFT)',&
+       &  'Kasper Kristensen,      Aarhus University,                     Denmark  (Response, DEC)',&
+       &  'Chandan Kumar,          University of Oslo,                    Norway   (Nuclei-selected NMR shielding)',&
+       &  'Patrick Merlot,         University of Oslo,                    Norway   (ADMM)',&
+       &  'Cecilie Nygaard,        Aarhus University,                     Denmark  (SOEO)',&
+       &  'Jeppe Olsen,            Aarhus University,                     Denmark  (Supervision)', &
+       &  'Elisa Rebolini,         University of Oslo,                    Norway   (MO-PARI-K)',&
+       &  'Simen Reine,            University of Oslo,                    Norway   (Integrals and approximations, ',&
+       &  '                                                                         XC, MPI, OpenMP, geo.opt.)',&
+       &  'Magnus Ringholm,        UiT The Arctic University of Norway,   Norway   (OpenRSP)',&
+       &  'Kenneth Ruud,           UiT The Arctic University of Norway,   Norway   (OpenRSP, Supervision)',&
+       &  'Vladimir Rybkin,        University of Oslo,                    Norway   (Geometry optimizer, dynamics)',&
+       &  'Pawel Salek,            KTH Stockholm,                         Sweden   (FMM, DFT functionals)',&
+       &  'Andrew M. Teale,        University of Nottingham               England  (E-coefficients)',&
+       &  'Erik Tellgren,          University of Oslo,                    Norway   (Density fitting, E-coefficients)',&
+       &  'Andreas J. Thorvaldsen, University of Tromsoe,                 Norway   (Response)',&
+       &  'Lea Thoegersen,         Aarhus University,                     Denmark  (SCF optimization)',&
+       &  'Mark Watson,            University of Oslo,                    Norway   (FMM)',&
+       &  'Lukas Wirz,             University of Oslo,                    Norway   (NR-PARI)',&
+       &  'Marcin Ziolkowski,      Aarhus University,                     Denmark  (DEC)'
 
   WRITE(LUPRI,*)' '
   WRITE(LUPRI,*)' '
