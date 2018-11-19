@@ -2432,6 +2432,10 @@ by the \verb|openrsp| name in the title of each. Please also note that the test 
 files contain input files for several properties which may serve as useful references.
 
 \section{**DEC and **CC}\label{sec:dec}
+
+The DEC functionalty is \textbf{not enabled by default} when installing  \textsc{LSDalton}, but can be
+manually activated by adding the \verb|-DENABLE_DEC=ON| flag during setup.
+
 Correlated coupled-cluster (CC) calculations using the Divide-Expand-Consolidate (DEC) scheme~\cite{dec1,dec2,dec3,dec4,dec5,dec6,dec_pt}, where
 local orbitals are used to carry out the correlated calculation on a large molecular system in terms of many small local calculations.
 Formally, the computational time for the DEC scheme scales linearly with system size.
