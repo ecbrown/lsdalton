@@ -305,6 +305,7 @@ SUBROUTINE print_intro(lupri)
        &  'Pablo Baudin,           Aarhus University,                     Denmark  (DEC,CCSD)',&
        &  'Sonia Coriani,          Technical University of Denmark,       Denmark  (Response)',&
        &  'Roberto Di Remigio,     UiT The Arctic University of Norway,   Norway   (PCM)',&
+       &  'Karen Dundas,           UiT The Arctic University of Norway,   Norway   (OpenRSP)',&
        &  'Patrick Ettenhuber,     Aarhus University,                     Denmark  (CCSD)',&
        &  'Janus Juul Eriksen,     Aarhus University,                     Denmark  (CCSD(T), DEC)',&
        &  'Luca Frediani,          UiT The Arctic University of Norway,   Norway   (PCM, Supervision)',&
