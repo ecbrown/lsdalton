@@ -14,10 +14,10 @@ it checks out the master branch which is the main development branch. To
 checkout a specific release version, run the following commands from inside the
 *lsdalton* directory:
 ```
-$ git checkout LSDalton2018.0
+$ git checkout v2018.0
 $ git submodule update
 ```
-replacing *LSDalton2018.0* by the release version that you are interesed in. Note
+replacing *v2018.0* by the release version that you are interesed in. Note
 that it is currently not possible to fetch all past releases.
 
 To build the code:
