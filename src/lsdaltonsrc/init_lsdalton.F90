@@ -303,6 +303,7 @@ SUBROUTINE print_intro(lupri)
        &  'Ashleigh Barnes,        Oak Ridge National Laboratory,         USA      (ML-DEC)',&
        &  'Radovan Bast,           UiT The Arctic University of Norway,   Norway   (CMake, Testing)',&
        &  'Pablo Baudin,           Aarhus University,                     Denmark  (DEC,CCSD)',&
+       &  'Dmytro Bykov,           Oak Ridge National Laboratory,         USA      (ML-DEC)',&
        &  'Sonia Coriani,          Technical University of Denmark,       Denmark  (Response)',&
        &  'Roberto Di Remigio,     UiT The Arctic University of Norway,   Norway   (PCM)',&
        &  'Karen Dundas,           UiT The Arctic University of Norway,   Norway   (OpenRSP)',&
