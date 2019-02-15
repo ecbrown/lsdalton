@@ -888,9 +888,9 @@ DO
 
    ENDIF
 
-#if defined(ENABLE_LS_OPENRSP)
    ! OpenRSP library
    if (WORD=='**OPENRSP') then
+#if defined(ENABLE_LS_OPENRSP)
        config%do_openrsp = .true.
        ! initializes the OpenRSP interface
        call ls_openrsp_init(config%ls_openrsp_input, &
@@ -902,8 +902,12 @@ DO
                             LUPRI,                   &
                             READWORD,                &
                             WORD)
-   end if
+#else
+       write(lupri,'(A)') 'Error: OpenRSP requested through the lsdalton input, but the OpenRSP module is not activated.', &
+     & 'Please add -DENABLE_OPENRSP=ON at setup and recompile to run with OpenRSP'
+      call lsquit('OpenRSP requested but not enabled',lupri)
 #endif
+   end if
 
    ! FraME: Fragment-based Multiscale Embedding
    if (word == '**FraME') then
