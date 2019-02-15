@@ -17,7 +17,7 @@ options = cli()
 
 ierr = 0
 for inp in ['hf.dal']:
-    for mol in ['HF.mol', 'H2O2.mol']:
+    for mol in ['HF.mol']:
         ierr += run(options,
                     configure,
                     input_files=[inp, mol],
