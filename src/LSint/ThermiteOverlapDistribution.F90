@@ -3509,7 +3509,7 @@ integer :: startangmom,endangmom,np,nprimp,CMorder
 Type(lstensor),pointer :: GAB
 Integer :: batchA,batchB,atomA,atomB,Gindex,nprim1,nprim2,iprim12,iDprim12,nprim
 integer :: geoderivorder,nOrb1,maxnprim,maxncont,maxangid,IntsameAO
-integer :: maxCCidentifier,magderiv,nOperatorComp,s1,s2,n1,iGeo
+integer :: maxCCidentifier,magderiv,nOperatorComp,s1,s2,n1,iGeo,maxODgeoComp
 integer(kind=short) :: maxgab,maxelm
 IF (Side.EQ.'LHS') THEN
    !We only devide the LHS overlaps into passes for allocation purposes 
@@ -3702,6 +3702,11 @@ ENDIF
 call Allocitem_alloc(Alloc,nODTypes,geoderivorder,SIDE)
 nOperatorComp = 1
 IF(Magderiv.EQ.1)nOperatorComp = 3
+maxODgeoComp=0
+DO iGeo=0,geoderivorder
+  maxODgeoComp = maxODgeoComp + getODgeoComp(iGeo,.FALSE.)
+ENDDO
+
 DO iGeo=0,geoderivorder
   DO iODtype=1,nODTypes
    I=TypeOverlapindex(IODtype)%elms(1)
@@ -3724,11 +3729,11 @@ DO iGeo=0,geoderivorder
          l  = l1+l2+iGeo+CMorder+magderiv
          nTUV = ((l+1)*(l+2)*(l+3)/6)!including nEFG if any
          CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,iGeo,single)
-         maxijk = max(maxijk,ijkcart*nOperatorComp,ijk*nOperatorComp)
+         maxijk = max(maxijk,ijkcart*nOperatorComp,ijk*nOperatorComp*maxODgeoComp)
          nETUV = nETUV + nTUV*max(ijkcart,ijk)*np*nOperatorComp
          IF (iGeo.GE.1) THEN !For extract differentiated
            CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,0,single)
-           maxijk = max(maxijk,max(ijkcart,ijk)*nOperatorComp*getODgeoComp(iGeo,.FALSE.))
+           maxijk = max(maxijk,max(ijkcart,ijk)*nOperatorComp*maxODgeoComp)
          ENDIF
          maxangmom = MAX(maxangmom,l)
          minangmom = MIN(minangmom,l)
@@ -3752,7 +3757,7 @@ DO iGeo=0,geoderivorder
       Alloc%LHStype(iODtype,iGeo+1)%maxnAng      = ODB%BATCH(I)%nAngmom
       Alloc%LHStype(iODtype,iGeo+1)%maxangmomOrb = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
       Alloc%LHStype(iODtype,iGeo+1)%maxTUV       = nTUV
-      Alloc%LHStype(iODtype,iGeo+1)%maxTotOrb    = totOrbitals
+      Alloc%LHStype(iODtype,iGeo+1)%maxTotOrb    = max(totOrbitals,np*maxijk)
       Alloc%LHStype(iODtype,iGeo+1)%maxijk       = maxijk
       Alloc%LHStype(iODtype,iGeo+1)%maxETUVlen   = nETUV
    ELSE
@@ -3764,7 +3769,7 @@ DO iGeo=0,geoderivorder
       Alloc%RHStype(iODtype,iGeo+1)%maxnAng      = ODB%BATCH(I)%nAngmom
       Alloc%RHStype(iODtype,iGeo+1)%maxangmomOrb = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
       Alloc%RHStype(iODtype,iGeo+1)%maxTUV       = nTUV
-      Alloc%RHStype(iODtype,iGeo+1)%maxTotOrb    = totOrbitals
+      Alloc%RHStype(iODtype,iGeo+1)%maxTotOrb    = max(totOrbitals,np*maxijk)
       Alloc%RHStype(iODtype,iGeo+1)%maxijk       = maxijk
       Alloc%RHStype(iODtype,iGeo+1)%maxETUVlen   = nETUV
    ENDIF

@@ -4012,6 +4012,14 @@ IF(nP*nOrbQ*ntuvP.GT.allocIntmaxTUVdim)THEN
    call lsquit('DistributeHermiteP_regular alloc error3',lupri)
 ENDIF
 IF(nP*PQ%P%p%nTUV*nOrbQ.GT.allocIntmaxTUVdim)THEN
+   write(*,*) 'debug:der',der
+   write(*,*) 'debug:orb1',PQ%Q%p%orbital1%totOrbitals
+   write(*,*) 'debug:orb2',PQ%Q%p%orbital2%totOrbitals
+   write(*,*) 'debug:nP',nP
+   write(*,*) 'debug:nTUV',PQ%P%p%nTUV
+   write(*,*) 'debug:nOrbQ',nOrbQ
+   write(*,*) 'debug:value',nP*PQ%P%p%nTUV*nOrbQ
+   write(*,*) 'debug:allocIntmaxTUVdim',allocIntmaxTUVdim
    call lsquit('DistributeHermiteP_regular alloc error4',lupri)
 ENDIF
 #endif
