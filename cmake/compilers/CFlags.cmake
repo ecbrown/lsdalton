@@ -11,7 +11,7 @@ if(CMAKE_C_COMPILER_ID MATCHES GNU)
             "${CMAKE_C_FLAGS} -m64"
             )
     endif()
-    set(CMAKE_C_FLAGS_DEBUG   "-O0 -g3 -Wno-unused")
+    set(CMAKE_C_FLAGS_DEBUG   "-Og -g3 -Wno-unused")
     set(CMAKE_C_FLAGS_RELEASE "-O3 -ffast-math -funroll-loops -ftree-vectorize -Wno-unused")
     set(CMAKE_C_FLAGS_PROFILE "${CMAKE_C_FLAGS_RELEASE} -g -pg")
     if (ENABLE_CODE_COVERAGE)
