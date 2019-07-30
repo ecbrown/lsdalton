@@ -1559,6 +1559,7 @@ write(iunit,'(A25,10I9)') '   Batch               AO',(i,i=1,ndim_max)
 DO j=1,max_batches
   Write(iunit,'(I5,20X,10A9)') j,(array(j)%string(i),i=1,ndim_max)
 ENDDO
+deallocate(array)
 
 write(iunit,'(1X)')  !Blank Line
 SELECT CASE(tt%elms_status)
@@ -2283,8 +2284,14 @@ full2 = tt_full_sub_consistency(t2,p2,i2,s2,n2,.TRUE.,tt_sb_opt)
 
 call tt_contract_full(p0,io,p1,i1,p2,i2,fac,iunit,iprint)
 
-IF (.not.full2) call tt_free(p2)
-IF (.not.full1) call tt_free(p1)
+IF (.not.full2) THEN
+  call tt_free(p2)
+  deallocate(p2)
+ENDIF
+IF (.not.full1) THEN
+  call tt_free(p1)
+  deallocate(p1)
+ENDIF
 IF (.not.fullo) THEN
   !Add subblock back into the full tensor
   start(1:o%ndim) = so(:)
@@ -2293,6 +2300,7 @@ IF (.not.fullo) THEN
   ENDDO
   call tt_axpby(o,start,p0,1E0_realk,1E0_realk,tt_sb_opt)
   call tt_free(p0)
+  deallocate(p0)
 ENDIF
 
 CONTAINS
