@@ -399,7 +399,7 @@ DO iPassP=1,P%nPasses
     ENDIF !do_tt_cont
   ENDDO !iPassQ
 ENDDO !iPassP
-IF (nGeo.GT. 1) CALL freeDerivativeOverlapInfo(derivInfo)
+IF (dohodi) CALL freeDerivativeOverlapInfo(derivInfo)
 call mem_dealloc(fac5)
 call mem_dealloc(Dim5)
 IF(Input%LinComCarmomType.GT.0)THEN
