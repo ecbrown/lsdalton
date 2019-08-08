@@ -2,13 +2,21 @@
 ChangeLog
 =========
 
-LSDalton release v2018.0 (2018-11-19)
+Unreleased
 ----------
+
+Changed
++++++++
+
+- Update PCMSolver to its 1.2.3 version
+
+LSDalton release v2018.0 (2018-11-19)
+-------------------------------------
 
 Added
 +++++
 
-- General-order electric and geometrical derivatives through a combination 
+- General-order electric and geometrical derivatives through a combination
   of the OpenRSP library and HODI integral routines (alpha version, HF only)
 - Tests on PCM static and dynamic first hyperpolarizability
 - Tests on PCM Two Photon Absorption
