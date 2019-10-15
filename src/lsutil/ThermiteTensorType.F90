@@ -8,7 +8,7 @@
 MODULE ThermiteTensor_type
 use precision
 
-public :: tt_type,tt_contraction,tt_cont_rule,tt_cont
+public :: tt_type,tt_contraction,tt_cont_rule,tt_cont,tt_geo,tt_oper
 
 !> The maximal dimension of the tt-tensor
 integer,parameter :: max_AOdims=10
@@ -18,8 +18,8 @@ Integer,parameter :: tt_AO1  = 1
 Integer,parameter :: tt_AO2  = 2
 Integer,parameter :: tt_AO3  = 3
 Integer,parameter :: tt_AO4  = 4
-Integer,parameter :: tt_oper = 0
-Integer,parameter :: tt_der  = 5
+Integer,parameter :: tt_geo  = 5
+Integer,parameter :: tt_oper = -1
 
 !*******                Subblock type     *******
 !> Subblocks based on orbital indeces

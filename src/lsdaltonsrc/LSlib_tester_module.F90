@@ -811,7 +811,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,3*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*3*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'nucel',nbast,nAtoms,1,3*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'nucel',nbast,nAtoms,1,3*nAtoms,1,lupri,luerr)
 
 call ls_dzero(TempGrad,natoms*3)
 
@@ -856,7 +856,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,3))
 call ls_dzero(eri,nbast*nbast*1*1*3)
 
-CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,0,3,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,0,1,3,lupri,luerr)
 
 call ls_dzero(TempGrad,3)
 
@@ -900,7 +900,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,3*3*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*3*3*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,1,3*3*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,1,3*nAtoms,3,lupri,luerr)
 
 call ls_dzero(TempElGrad,3*3*nAtoms)
 
@@ -946,7 +946,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,3*9*nAtoms*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*3*9*nAtoms*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,2,3*9*nAtoms*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'dipole',nbast,nAtoms,2,9*nAtoms*nAtoms,3,lupri,luerr)
 
 deallocate(TempElGrad)
 allocate(TempElGrad(3,9*nAtoms*nAtoms,2))
@@ -996,7 +996,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,9*nAtoms*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*9*nAtoms*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'nucel',nbast,nAtoms,2,9*nAtoms*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'nucel',nbast,nAtoms,2,9*nAtoms*nAtoms,1,lupri,luerr)
 
 call ls_dzero(TempHess,natoms*3*nAtoms*3)
 
@@ -1050,7 +1050,7 @@ nDerivPacked = 3*nAtoms*(3*nAtoms+1)*(3*nAtoms+2)/6
 allocate(eri(nbast,nbast,1,1,nDerivPacked))
 call ls_dzero(eri,nbast*nbast*1*1*nDerivPacked)
 
-CALL LSlib_get_1el_geoderiv(eri,'nucel',nbast,nAtoms,3,nDerivPacked,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'nucel',nbast,nAtoms,3,nDerivPacked,1,lupri,luerr)
 
 nullify(TempCubic)
 allocate(TempCubic(3*nAtoms,3*nAtoms,3*nAtoms,1))
@@ -1107,7 +1107,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,3*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*3*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'overlap',nbast,nAtoms,1,3*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'overlap',nbast,nAtoms,1,3*nAtoms,1,lupri,luerr)
 
 call ls_dzero(TempGrad,natoms*3)
 
@@ -1151,7 +1151,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,9*nAtoms*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*9*nAtoms*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'overlap',nbast,nAtoms,2,9*nAtoms*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'overlap',nbast,nAtoms,2,9*nAtoms*nAtoms,1,lupri,luerr)
 
 call ls_dzero(TempHess,natoms*3*nAtoms*3)
 
@@ -1205,7 +1205,7 @@ nDerivPacked = 3*nAtoms*(3*nAtoms+1)*(3*nAtoms+2)/6
 allocate(eri(nbast,nbast,1,1,nDerivPacked))
 call ls_dzero(eri,nbast*nbast*1*1*nDerivPacked)
 
-CALL LSlib_get_1el_geoderiv(eri,'overlap',nbast,nAtoms,3,nDerivPacked,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'overlap',nbast,nAtoms,3,nDerivPacked,1,lupri,luerr)
 
 nullify(TempCubic)
 allocate(TempCubic(3*nAtoms,3*nAtoms,3*nAtoms,1))
@@ -1262,7 +1262,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,3*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*3*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'kinetic',nbast,nAtoms,1,3*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'kinetic',nbast,nAtoms,1,3*nAtoms,1,lupri,luerr)
 
 call ls_dzero(TempGrad,natoms*3)
 
@@ -1306,7 +1306,7 @@ nullify(eri)
 allocate(eri(nbast,nbast,1,1,9*nAtoms*nAtoms))
 call ls_dzero(eri,nbast*nbast*1*1*9*nAtoms*nAtoms)
 
-CALL LSlib_get_1el_geoderiv(eri,'kinetic',nbast,nAtoms,2,9*nAtoms*nAtoms,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'kinetic',nbast,nAtoms,2,9*nAtoms*nAtoms,1,lupri,luerr)
 
 call ls_dzero(TempHess,9*nAtoms*nAtoms)
 
@@ -1360,7 +1360,7 @@ nDerivPacked = 3*nAtoms*(3*nAtoms+1)*(3*nAtoms+2)/6
 allocate(eri(nbast,nbast,1,1,nDerivPacked))
 call ls_dzero(eri,nbast*nbast*1*1*nDerivPacked)
 
-CALL LSlib_get_1el_geoderiv(eri,'kinetic',nbast,nAtoms,3,nDerivPacked,lupri,luerr)
+CALL LSlib_get_1el_geoderiv(eri,'kinetic',nbast,nAtoms,3,nDerivPacked,1,lupri,luerr)
 
 nullify(TempCubic)
 allocate(TempCubic(3*nAtoms,3*nAtoms,3*nAtoms,1))

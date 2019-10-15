@@ -25,6 +25,7 @@ MODULE thermite_distributeGen
   use lsparameters
   use math_fun, only: facult,binom
   use ThermiteTensor
+  use ThermiteTensor_type, only: tt_geo, tt_oper
 
 !> \brief Keeps track of the internal integral derivative-component information
 TYPE derivativeInfo
@@ -95,7 +96,7 @@ integer :: nDimGeo,nTranslate
 real(realk),parameter :: D1=1.0E0_realk
 integer,pointer     :: idxGlobal(:)
 real(realk),pointer :: integralsABCD(:),facs(:)
-integer             :: order(5),batches(5),nsize,nInternal
+integer             :: order(6),batches(4),nsize,nInternal
 
 RES => Lsoutput%resultTensor
 
@@ -203,11 +204,11 @@ DO iPassP=1,P%nPasses
       ! Generate the mapping between the internal integral-derivative components, i.e. wrt. to the 
       ! AO 1-4 centers, and the global derivative components, i.e. wrt. the number of atomic centers. 
       ! Permutational/translational factors are also generated here.
-      nInternal = nGeo*nComp
+      nInternal = nGeo
       call mem_alloc(idxGlobal,nInternal)
       call mem_alloc(facs,nInternal)
-      iDeriv=0
       DO iComp = 1,nComp  ! For example Magnetic and Cartesian multipole moment components
+        iDeriv=0
         DO iGeo  = 1,nGeo    ! Geometrical derivative components
          iDeriv  = iDeriv+1 ! Mixed derivative component index
          Dim5(1) = ideriv
@@ -228,14 +229,14 @@ DO iPassP=1,P%nPasses
 
       ! Set up batches corresponding to AO index (12|34)^5, the fifth index is a neccessary dummy argument. Allows 
       ! internal looping over all indeces by enforcing equal dimensions of batches and order
-      batches = (/batchfullA,batchfullB,batchfullC,batchfullD,1/) 
+      batches = (/batchfullA,batchfullB,batchfullC,batchfullD/) 
 
       ! Set up the integral order, ie. the AO ordering in the provided integralsABCD (given through 
       ! QPmat3 for the given iPass)
       IF (PQ%reverseOrder) THEN !Reverse means PQ ordering
-        order = (/1,2,3,4,5/)
+        order = (/1,2,3,4,tt_geo,tt_oper/)
       ELSE !default QP ordering
-        order = (/3,4,1,2,5/)
+        order = (/3,4,1,2,tt_geo,tt_oper/)
       ENDIF
 
       !Makes the integral contraction for the batch-tuple integrals ABCD, the contraction rules and other tensors
@@ -268,7 +269,7 @@ DO iPassP=1,P%nPasses
 
        iDeriv=0
        DO iGeo  = 1,nGeo    ! Geometrical derivative components
-        DO iComp = 1,nComp  ! Magnetic and Cartesian multipole moment components
+         DO iComp = 1,nComp  ! Magnetic and Cartesian multipole moment components
          iDeriv  = iDeriv+1 ! Mixed derivative component index
          Dim5(1) = ideriv
          fac5(1) = D1
@@ -2084,13 +2085,8 @@ LOGICAL :: same12,same13,same23,same14,same24,same34
 real(realk),parameter :: D1=1.0E0_realk, D2=2.0E0_realk, D3=3.0E0_realk, D6=6.0E0_realk
 INTEGER :: Id(input%geoDerivOrder),Nd(input%geoDerivOrder)
 
-!INTEGER,pointer :: Id(:),Nd(:)
-
 nDer = input%geoDerivOrder
 IF (nDer.EQ.0) RETURN  !Do nothing for undifferentiated case
-
-!call mem_alloc(Id,nDer)
-!call mem_alloc(Nd,nDer)
 
 DO i=1,nDer
   iAtom = derivInfo%Atom(derivInfo%AO(i,iDeriv))
@@ -2121,13 +2117,6 @@ ELSEIF (input%geoDerivOrder.GE. 2)THEN
      call lsquit('Error in getDerivativeIndeces - geoDerivORder .GE. 2 and translate not implemented',-1)
    ENDIF
 ENDIF
-
-!Index change to go from GEO to mixed EL/MAG-GEO indecing
-DO iPermute=1,nPermute
- Dim5(iPermute) = iComp + (Dim5(iPermute)-1)*nComp
-ENDDO
-!call mem_dealloc(Id)
-!call mem_dealloc(Nd)
 
 CONTAINS
   !> \brief Returns the derivative factor (due to different possible permutations of the derivative indeces)

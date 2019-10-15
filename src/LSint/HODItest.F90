@@ -58,6 +58,11 @@ IF (doMPI_save) THEN
   setting%scheme%doMPI = .FALSE.
 ENDIF
 
+nComp=1
+!Kinetic-energy integral matrix - undifferentiated case
+call debugTestHodiOne(LUPRI,LUERR,SETTING,'kinetic',ContractMat1,ncontract,nbast,nAtoms,nComp,0,.FALSE.,D1,&
+     &'kinetic-energy integrals')
+
 !******** First order *********
 IF (order.GE.1) THEN
 !call  debugTestHODIep(LUPRI,LUERR,SETTING,ContractMat1,ncontract,nbast,nAtoms,1,3,19,1,.FALSE.,D1,&
@@ -440,7 +445,8 @@ DO n=1,nGeoderivComp*nComp
   CALL mat_zero(oneElMat(n))
 ENDDO
 
-call II_get_hodi_1el_mat(LUPRI,LUERR,SETTING,oneElMat,oneElType,nbast,nbast,nGeoderivComp*nComp,geoderiv)
+
+call II_get_hodi_1el_mat(LUPRI,LUERR,SETTING,oneElMat,oneElType,nbast,nbast,nGeoderivComp,nComp,geoderiv)
 
 mn=0
 DO m=1,ncontract
@@ -531,9 +537,6 @@ DO iOrder = startOrder,endOrder
   fac = fac/2d0 !give charges factor 1, dipoles 1/2, etc.
 ENDDO
 
-write(*,*) 'debug: R',startOrder,endOrder,R
-write(*,*) 'debug: moments',moments
-
 nc=ncontract
 IF (add) nc=1
 call mem_alloc(expectation,nc*nGeoderivComp*nComp)
@@ -622,7 +625,7 @@ call ls_dzero(expectation,nc*nGeoderivComp)
 call ls_dzero(RMS,nc)
 
 CALL II_get_hodi_1el_contract(LUPRI,LUERR,SETTING,expectation,ContractMat,ncontract,oneElType,&
-     &                        nbast,nbast,nGeoderivComp,geoderiv,add)
+     &                        nbast,nbast,nGeoderivComp,1,geoderiv,add)
  
 mn=0
 DO m=1,nc

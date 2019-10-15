@@ -638,6 +638,7 @@ module ls_openrsp_callback
                                                      ls_integral_cfg%nbast,      &
                                                      ls_integral_cfg%nbast,      &
                                                      num_int,                    &
+                                                     1,                          &
                                                      ls_pert_orders(OPENRSP_GEO_PERT))
                             jmat = 0
                             do imat = 1, num_int
@@ -865,6 +866,7 @@ module ls_openrsp_callback
                                                           ls_integral_cfg%nbast,            &
                                                           ls_integral_cfg%nbast,            &
                                                           num_exp_call/num_dmat,            &
+                                                          1,                                &
                                                           ls_pert_orders(OPENRSP_GEO_PERT), &
                                                           .false.)
                             n = int(-0.5+sqrt(0.25+2.0*float(num_exp/num_dmat))+0.0000001)
@@ -1022,6 +1024,7 @@ module ls_openrsp_callback
                                               ls_integral_cfg%nbast,      &
                                               ls_integral_cfg%nbast,      &
                                               num_int,                    &
+                                              1,                          &
                                               ls_pert_orders(OPENRSP_GEO_PERT))
                      do imat = 1, num_int
                          ! converts QcMat to LSDALTON Matrix type
@@ -1039,6 +1042,7 @@ module ls_openrsp_callback
                                               ls_integral_cfg%nbast,      &
                                               ls_integral_cfg%nbast,      &
                                               num_int,                    &
+                                              1,                          &
                                               ls_pert_orders(OPENRSP_GEO_PERT))
                      do imat = 1, num_int
                          ! converts QcMat to LSDALTON Matrix type
@@ -1058,7 +1062,8 @@ module ls_openrsp_callback
                                               'dipole',                   &
                                               ls_integral_cfg%nbast,      &
                                               ls_integral_cfg%nbast,      &
-                                              num_int,                    &
+                                              num_int/3,                  &
+                                              3,                          &
                                               ls_pert_orders(OPENRSP_GEO_PERT))
 
                      do imat = 1, num_int
@@ -1254,6 +1259,7 @@ module ls_openrsp_callback
                                                       ls_integral_cfg%nbast,            &
                                                       ls_integral_cfg%nbast,            &
                                                       num_exp_call/num_dmat,            &
+                                                      1,                                &
                                                       ls_pert_orders(OPENRSP_GEO_PERT), &
                                                       .false.)
                         n = int(-0.5+sqrt(0.25+2.0*float(num_exp/num_dmat))+0.0000001)
@@ -1290,6 +1296,7 @@ module ls_openrsp_callback
                                                       ls_integral_cfg%nbast,            &
                                                       ls_integral_cfg%nbast,            &
                                                       num_exp_call/num_dmat,            &
+                                                      1,                                &
                                                       ls_pert_orders(OPENRSP_GEO_PERT), &
                                                       .false.)
                         s = 0
@@ -1334,7 +1341,8 @@ module ls_openrsp_callback
                                                      'dipole',                         &
                                                      ls_integral_cfg%nbast,            &
                                                      ls_integral_cfg%nbast,            &
-                                                     num_exp_call/num_dmat,            &
+                                                     num_exp_call/num_dmat/3,          &
+                                                     3,                                &
                                                      ls_pert_orders(OPENRSP_GEO_PERT), &
                                                      .false.)
                        n = int(-0.5+sqrt(0.25+2.0*float((num_exp/3)/num_dmat))+0.0000001)

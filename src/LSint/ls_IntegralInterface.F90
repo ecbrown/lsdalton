@@ -312,7 +312,7 @@ Real(realk),pointer  :: SubBlockTrans(:,:)
 Real(realk),pointer  :: DblockLHS(:,:,:),DblockRHS(:,:,:)
 Logical              :: FRAGMENT_SAVE,permuteLHS,permuteRHS,IntegralTransformGC
 Real(realk)          :: ts,te
-integer              :: ndim2(5),natoms1,natoms2,natoms3,natoms4,geoOrder,EP(3)
+integer              :: ndim2(6),natoms1,natoms2,natoms3,natoms4,geoOrder,EP(3)
 type(lstensor), pointer :: resultTensor
 Logical                 :: rhsCS_created,lhsCS_created
 Logical                 :: lhs_created,rhs_created,PermuteResultTensor,doscreen
@@ -338,7 +338,7 @@ type(lsmpi_task_list)         :: task_list
 type(lstask),pointer       :: lhs_current,rhs_current
 logical                    :: sameMolSave(4,4),MBIE_SCREENINT,BOTHpartioning
 Logical                    :: saveCSscreen,savePSscreen,CS_screen,PS_screen
-integer                    :: ndim_full(5)
+integer                    :: ndim_full(6)
 real(realk)                :: t(8),t1,t2,t3,t4
 real(realk)                :: part(2)
 Logical                    :: SMasterWakeSlaves
@@ -685,7 +685,7 @@ integer,optional              :: geoDerivOrder,EPparam(3)
 !
 Logical                 :: IntegralTransformGC
 Real(realk)             :: ts,te
-integer                 :: ndim2(5),geoOrder,EP(3)
+integer                 :: ndim2(6),geoOrder,EP(3)
 Logical                 :: rhsCS_created,lhsCS_created,doscreen
 Logical                 :: lhs_created,rhs_created,PermuteResultTensor
 type(lstensor),pointer  :: dmat_lhs,dmat_rhs,result_tensor
@@ -707,7 +707,7 @@ LSTYPE = 'FULLINT'
 CALL tt_create_lstensor_full(setting,LSTYPE,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      & result_tensor_full,dmat_lhs_full,dmat_rhs_full,lhs_created,rhs_created,&
      & gabCS_rhs_full,gabCS_lhs_full,rhsCS_created,lhsCS_created,&
-     & PermuteResultTensor,doscreen,lupri,luerr,.FALSE.,.TRUE.)
+     & PermuteResultTensor,doscreen,lupri,luerr,.FALSE.)
 
 EP = (/0,0,1/)
 geoOrder = 0
@@ -762,8 +762,7 @@ CONTAINS
 SUBROUTINE tt_create_lstensor_full(setting,lstype,AO1,AO2,AO3,AO4,Oper,Spec,intType,&
      &                             result_tensor,dmat_lhs,dmat_rhs,lhs_created,rhs_created,&
      &                             CS_rhs_full,CS_lhs_full,rhsCS_created,lhsCS_created,&
-     &                             PermuteResultTensor,doscreen,lupri,luerr,exchangeOrder,&
-     &                             UseMPI)
+     &                             PermuteResultTensor,doscreen,lupri,luerr,UseMPI)
 implicit none
 Type(LSSETTING),intent(inout) :: SETTING
 Character*(*)                 :: lstype
@@ -774,19 +773,17 @@ INTEGER,intent(IN)            :: lupri,luerr
 Logical,intent(OUT)           :: lhs_created,rhs_created
 Logical,intent(OUT)           :: rhsCS_created,lhsCS_created
 Logical,intent(OUT)           :: PermuteResultTensor,doscreen
-Logical,intent(IN)            :: ExchangeOrder,UseMPI
+Logical,intent(IN)            :: UseMPI
 !
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
-integer              :: ndim2(5),nmat
+integer              :: ndim2(6),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
-Logical              :: MBIE_SCREENINT,LHSGAB,LinK,MEMDISTMATRIX
+Logical              :: MBIE_SCREENINT,LHSGAB,MEMDISTMATRIX
 type(matrix)         :: tmp
-integer              :: AO_order(4)
 
 ODscreen13 = .FALSE.
-LinK = lstype.EQ.'AC_TYPE'
 
 NULLIFY(result_tensor)
 NULLIFY(dmat_lhs)
@@ -812,7 +809,7 @@ CALL SetInputAO(INT_INPUT,AO1,AO2,AO3,AO4,intType,AObuild,nAObuilds,SETTING,LUPR
 ODscreen = .FALSE.
 IF (lstype.EQ.'AB_TYPE')ODscreen = .TRUE.
 
-CALL ls_setIntegralInputDensities(INT_INPUT,setting,lupri,.TRUE.,.TRUE.,LinK,ODscreen)
+CALL ls_setIntegralInputDensities(INT_INPUT,setting,lupri,.TRUE.,.TRUE.,.FALSE.,.FALSE.)
 
 lhs_created = INT_INPUT%uselst_DLHS
 rhs_created = INT_INPUT%uselst_DRHS
@@ -988,19 +985,6 @@ CASE DEFAULT
 END SELECT
 
 LHSGAB=.TRUE.
-IF(.NOT.ExchangeOrder)THEN
-   AO_order(1) = 1
-   AO_order(2) = 2
-   AO_order(3) = 3
-   AO_order(4) = 4
-ELSE
-   AO_order(1) = 1
-   AO_order(2) = 3
-   AO_order(3) = 2
-   AO_order(4) = 4
-   ODscreen=.FALSE.
-   ODscreen13=.FALSE.
-ENDIF
 
 MBIE_SCREENINT = Setting%scheme%MBIE_SCREEN.AND.(Oper.EQ.CoulombOperator.OR.Oper.EQ.ErfcOperator.OR.Oper.EQ.CAMOperator)
 IF((AO1.EQ.AOEmpty).OR.(AO2.EQ.AOEmpty))MBIE_SCREENINT=.false.
@@ -1031,21 +1015,27 @@ ELSE
       MEMDISTMATRIX = setting%output%memdistMatrix
       !IF memdist no actual memory allocation       
       IF (.not.setting%output%do_tt_cont) THEN
-        call init_lstensor_5dim(result_tensor,Int_Input%AO(AO_order(1))%p,Int_Input%AO(AO_order(2))%p,&
-             & Int_Input%AO(AO_order(3))%p,Int_Input%AO(AO_order(4))%p,ndim2(1),ndim2(2),ndim2(3),&
+        call init_lstensor_5dim(result_tensor,Int_Input%AO(1)%p,Int_Input%AO(2)%p,&
+             & Int_Input%AO(3)%p,Int_Input%AO(4)%p,ndim2(1),ndim2(2),ndim2(3),&
              & ndim2(4),ndim2(5),useAO(1),useAO(2),useAO(3),useAO(4),ODscreen,ODscreen13,lupri,MEMDISTMATRIX)
       ENDIF
       IF(useAO(1))THEN
-         IF(Int_Input%AO(AO_order(1))%p%nbast.NE.ndim2(1))call lsquit('dim mismatch lstensor AO(1)',-1)
+         IF(Int_Input%AO(1)%p%nbast.NE.ndim2(1))call lsquit('tt: dim mismatch lstensor AO(1)',-1)
       ENDIF
       IF(useAO(2))THEN
-         IF(Int_Input%AO(AO_order(2))%p%nbast.NE.ndim2(2))call lsquit('dim mismatch lstensor AO(2)',-1)
+         IF(Int_Input%AO(2)%p%nbast.NE.ndim2(2))call lsquit('tt: dim mismatch lstensor AO(2)',-1)
       ENDIF
       IF(useAO(3))THEN
-         IF(Int_Input%AO(AO_order(3))%p%nbast.NE.ndim2(3))call lsquit('dim mismatch lstensor AO(3)',-1)
+         IF(Int_Input%AO(3)%p%nbast.NE.ndim2(3)) THEN
+           write(lupri,'(A,I3,A,I3)') 'AO(3) dims: nbast =',Int_Input%AO(3)%p%nbast,' ndim2=',ndim2(3)
+           call lsquit('tt: dim mismatch lstensor AO(3)',-1)
+         ENDIF
       ENDIF
       IF(useAO(4))THEN
-         IF(Int_Input%AO(AO_order(4))%p%nbast.NE.ndim2(4))call lsquit('dim mismatch lstensor AO(4)',-1)
+         IF(Int_Input%AO(4)%p%nbast.NE.ndim2(4)) THEN
+           write(lupri,'(A,I3,A,I3)') 'AO(4) dims: nbast =',Int_Input%AO(4)%p%nbast,' ndim2=',ndim2(4)
+           call lsquit('tt: dim mismatch lstensor AO(4)',-1)
+         ENDIF
       ENDIF
    ENDIF
 ENDIF
@@ -1139,7 +1129,7 @@ TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: nAObuilds,nMAT,nAtoms,iMol
 Logical              :: Classical,buildGab,doscreen,primScreen,batchOnly
 Real(realk),pointer  :: derivativeIntegrals(:,:,:,:,:)
-integer :: ndim2(5),I,J,ndim25,CMorder
+integer :: ndim2(6),I,J,ndim25,CMorder
 logical :: sameAllFrag,MBIE_SCREENINT,dograd,FullAlphaCD
 
 FullAlphaCD = setting%output%FullAlphaCD
@@ -1467,7 +1457,7 @@ Type(LSSETTING)      :: SETTING
 Integer              :: LUPRI,LUERR
 !
 #ifdef VAR_MPI
-integer                    :: ndim_full(5),itask,jtask,I,J
+integer                    :: ndim_full(6),itask,jtask,I,J
 integer                    :: nbast1,nbast2,nbast3,nbast4
 logical                    :: CS_SCREEN,PS_SCREEN
 #endif
@@ -1475,7 +1465,7 @@ type(lstensor),pointer :: dmat_lhs,dmat_rhs,Kmat
 type(lstensor),pointer :: dmat_lhs_full,dmat_rhs_full,Kmat_full
 type(lstensor),pointer :: gabCS_rhs,gabCS_lhs
 type(lstensor),pointer :: gabCS_rhs_full,gabCS_lhs_full
-integer :: iAO,natoms,numnodes,ndim2(5)
+integer :: iAO,natoms,numnodes,ndim2(6)
 logical :: rhsCS_created,doscreen,UseMPI
 logical :: lhs_created,rhs_created,lhsCS_created,PermuteResultTensor
 Logical                    :: SMasterWakeSlaves
@@ -2211,7 +2201,7 @@ TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: nAObuilds
 Logical             :: FRAGMENT_SAVE,dograd,ODscreen,MEMDISTMATRIX
-integer :: ndim2(5)
+integer :: ndim2(6)
 
 CALL ls_setDefaultFragments(setting)
 ndim2 = setting%output%ndim 
@@ -2287,7 +2277,7 @@ TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: ndmat,nAObuilds,I
 Logical             :: FRAGMENT_SAVE,ODscreen,MEMDISTMATRIX
-integer :: ndim2(5)
+integer :: ndim2(6)
 
 CALL ls_setDefaultFragments(setting)
 ndim2 = setting%output%ndim 
@@ -2398,7 +2388,7 @@ type(lsmpi_task_list)      :: task_list
 type(lstask),pointer       :: lhs_current,rhs_current
 logical                    :: sameMolSave(4,4),BOTHpartioning
 Logical                    :: saveCSscreen,savePSscreen,CS_screen,PS_screen
-integer                    :: ndim_full(5),iatom,jatom,ilsao,iatom2,jatom2,node
+integer                    :: ndim_full(6),iatom,jatom,ilsao,iatom2,jatom2,node
 real(realk)                :: t(8),t1,t2,t3,t4
 real(realk)                :: part(2)
 #endif
@@ -2642,7 +2632,7 @@ Logical                    :: sameAOsLHS,sameAOsRHS,sameODs,sameAllMOL,sameAllFR
 Logical                    :: lhs_aux,rhs_aux,noA,noB,LHSpartioning,RHSpartioning
 logical                    :: sameMolSave(4,4),ForceRHSsymDMAT,ForceLHSsymDMAT,LOCALINFOSETUP
 Logical                    :: saveCSscreen,savePSscreen,CS_screen,PS_screen,BOTHpartioning
-integer                    :: ndim_full(5),iatom,jatom,ilsao,iatom2,jatom2,node
+integer                    :: ndim_full(6),iatom,jatom,ilsao,iatom2,jatom2,node
 type(ls_task_manager)      :: tasks
 type(lsmpi_task_list)      :: task_list
 type(lstask),pointer       :: lhs_current,rhs_current
@@ -3767,7 +3757,7 @@ Character(80)       :: Filename
 Character(53)       :: identifier
 Character(22)       :: label1,label2
 Real(realk),pointer :: screenMat(:,:)
-integer             :: f1,f2,iAO,AOA,AOB,THR,ilst,I,J,THR2,ndim2(5)
+integer             :: f1,f2,iAO,AOA,AOB,THR,ilst,I,J,THR2,ndim2(6)
 Type(BASIS_PT)      :: BasisBackup(4)
 logical             :: IntegralTransformGC,PrimScreenIntType,RHSGABusePointer
 logical             :: attach_to_input,saveGABtoMem
@@ -4129,7 +4119,7 @@ TYPE(AOITEM),target  :: AObuild(4)
 Integer              :: nAObuilds
 Real(realk)          :: tstart,tend
 Integer              :: iAtom,iFragment,iAO,iprint
-integer :: ndim2(5)
+integer :: ndim2(6)
 integer(kind=short) :: CS_THRLOG
 logical :: MBIE_INT,MEMDISTMATRIX
 ndim2 = setting%output%ndim 
@@ -5877,7 +5867,7 @@ Logical,intent(IN)            :: ExchangeOrder,UseMPI
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
-integer              :: ndim2(5),nmat
+integer              :: ndim2(6),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
 Logical              :: MBIE_SCREENINT,LHSGAB,LinK,MEMDISTMATRIX
 type(matrix)         :: tmp
@@ -6242,7 +6232,7 @@ Logical,intent(IN)            :: LHSpartioning,RHSpartioning,BOTHpartioning
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
-integer              :: ndim2(5),nmat
+integer              :: ndim2(6),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
 Logical              :: MBIE_SCREENINT,LHSGAB,ODscreen2
 type(matrix)         :: tmp
@@ -7327,7 +7317,7 @@ INTEGER,intent(IN)            :: lupri,luerr
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
-integer              :: ndim2(5),nmat
+integer              :: ndim2(6),nmat
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
 Logical              :: LHSGAB,LinK
 type(matrix)         :: tmp
@@ -7388,7 +7378,7 @@ TYPE(LSTENSOR)                :: GAB,GCD,LST_DRHS
 TYPE(INTEGRALINPUT)  :: INT_INPUT
 TYPE(AOITEM),target  :: AObuild(4),AObuild2(4)
 Integer              :: nAObuilds,nAObuilds2,nAtoms1,nAtoms2,nAtoms3,nAtoms4
-integer              :: ndim2(5),nmat,dim1,dim2,dim3,dim4
+integer              :: ndim2(6),nmat,dim1,dim2,dim3,dim4
 Logical              :: SameAllFRAG,useAO(4),fiveDim,ODscreen,batchOnly,FourCenterERI,ODscreen13
 Logical              :: LHSGAB,LinK
 type(matrix)         :: tmp
