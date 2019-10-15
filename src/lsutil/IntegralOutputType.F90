@@ -33,7 +33,7 @@ LOGICAL                :: memdistResultTensor
 LOGICAL                :: doGRAD
 LOGICAL                :: MemDistMatrix
 Integer                :: Memdistint(4)
-Integer                :: ndim(5)
+Integer                :: ndim(6)
 Integer                :: ndim3D(4)
 ! buffer 
 LOGICAL                :: USEBUFMM    ! flag for using/not using a buffer 

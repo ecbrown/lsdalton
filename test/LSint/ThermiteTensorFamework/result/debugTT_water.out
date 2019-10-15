@@ -1,11 +1,10 @@
-     THIS IS A DEBUG BUILD
   
      ******************************************************************    
      **********  LSDalton - An electronic structure program  **********    
      ******************************************************************    
   
   
-    This is output from LSDalton 1.0
+    This is output from LSDalton v2018.0
   
   
      IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
@@ -44,34 +43,49 @@
                                                
     LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
     ----------------------------------------------------------------------------
-    Vebjoern Bakken,        University of Oslo,        Norway   (Geometry optimizer)
-    Radovan Bast,           UiT The Arctic University of Norway (CMake, Testing)
-    Pablo Baudin,           Aarhus University,         Denmark  (DEC,CCSD)
-    Sonia Coriani,          University of Trieste,     Italy    (Response)
-    Patrick Ettenhuber,     Aarhus University,         Denmark  (CCSD)
-    Janus Juul Eriksen,     Aarhus University,         Denmark  (CCSD(T), DEC)
-    Trygve Helgaker,        University of Oslo,        Norway   (Supervision)
-    Stinne Hoest,           Aarhus University,         Denmark  (SCF optimization)
-    Ida-Marie Hoeyvik,      Aarhus University,         Denmark  (Orbital localization, SCF opt)
-    Robert Izsak,           University of Oslo,        Norway   (ADMM)
-    Branislav Jansik,       Aarhus University,         Denmark  (Trilevel, orbital localization)
-    Poul Joergensen,        Aarhus University,         Denmark  (Supervision)
-    Joanna Kauczor,         Aarhus University,         Denmark  (Response solver)
-    Thomas Kjaergaard,      Aarhus University,         Denmark  (RSP, INT, DEC, SCF, Readin, MPI, MAT)
-    Andreas Krapp,          University of Oslo,        Norway   (FMM, dispersion-corrected DFT)
-    Kasper Kristensen,      Aarhus University,         Denmark  (Response, DEC)
-    Patrick Merlot,         University of Oslo,        Norway   (ADMM)
-    Cecilie Nygaard,        Aarhus University,         Denmark  (SOEO)
-    Jeppe Olsen,            Aarhus University,         Denmark  (Supervision)
-    Simen Reine,            University of Oslo,        Norway   (Integrals, geometry optimizer)
-    Vladimir Rybkin,        University of Oslo,        Norway   (Geometry optimizer, dynamics)
-    Pawel Salek,            KTH Stockholm,             Sweden   (FMM, DFT functionals)
-    Andrew M. Teale,        University of Nottingham   England  (E-coefficients)
-    Erik Tellgren,          University of Oslo,        Norway   (Density fitting, E-coefficients)
-    Andreas J. Thorvaldsen, University of Tromsoe,     Norway   (Response)
-    Lea Thoegersen,         Aarhus University,         Denmark  (SCF optimization)
-    Mark Watson,            University of Oslo,        Norway   (FMM)
-    Marcin Ziolkowski,      Aarhus University,         Denmark  (DEC)
+    Vebjoern Bakken,        University of Oslo,                    Norway   (Geometry optimizer)
+    Ashleigh Barnes,        Oak Ridge National Laboratory,         USA      (ML-DEC)
+    Radovan Bast,           UiT The Arctic University of Norway,   Norway   (CMake, Testing)
+    Pablo Baudin,           Aarhus University,                     Denmark  (DEC,CCSD)
+    Dmytro Bykov,           Oak Ridge National Laboratory,         USA      (ML-DEC)
+    Sonia Coriani,          Technical University of Denmark,       Denmark  (Response)
+    Roberto Di Remigio,     UiT The Arctic University of Norway,   Norway   (PCM)
+    Karen Dundas,           UiT The Arctic University of Norway,   Norway   (OpenRSP)
+    Patrick Ettenhuber,     Aarhus University,                     Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,                     Denmark  (CCSD(T), DEC)
+    Luca Frediani,          UiT The Arctic University of Norway,   Norway   (PCM, Supervision)
+    Daniel Henrik Friese,   Heinrich-Heine-Universitat Dusseldorf, Germany  (OpenRSP)
+    Bin Gao,                UiT The Arctic University of Norway,   Norway   (OpenRSP, QcMatrix)
+    Trygve Helgaker,        University of Oslo,                    Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,                     Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,                     Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,                    Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,                     Denmark  (Trilevel, orbital localization)
+    Frank Jensen,           Aarhus University,                     Denmark  (ADMM basis sets)
+    Poul Joergensen,        Aarhus University,                     Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,                     Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,                     Denmark  (RSP, INT, DEC, SCF, Input, MPI, 
+                                                                             MAT)
+    Andreas Krapp,          University of Oslo,                    Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,                     Denmark  (Response, DEC)
+    Chandan Kumar,          University of Oslo,                    Norway   (Nuclei-selected NMR shielding)
+    Patrick Merlot,         University of Oslo,                    Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,                     Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,                     Denmark  (Supervision)
+    Elisa Rebolini,         University of Oslo,                    Norway   (MO-PARI-K)
+    Simen Reine,            University of Oslo,                    Norway   (Integrals and approximations, 
+                                                                             XC, MPI, OpenMP, geo.opt.)
+    Magnus Ringholm,        UiT The Arctic University of Norway,   Norway   (OpenRSP)
+    Kenneth Ruud,           UiT The Arctic University of Norway,   Norway   (OpenRSP, Supervision)
+    Vladimir Rybkin,        University of Oslo,                    Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,                         Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham               England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,                    Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,                 Norway   (Response)
+    Lea Thoegersen,         Aarhus University,                     Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,                    Norway   (FMM)
+    Lukas Wirz,             University of Oslo,                    Norway   (NR-PARI)
+    Marcin Ziolkowski,      Aarhus University,                     Denmark  (DEC)
   
   
      NOTE:
@@ -90,24 +104,24 @@
   
   
      Who compiled             | simensr
-     Host                     | 1x-193-157-210-104.uio.no
-     System                   | Darwin-14.5.0
+     Host                     | 1x-193-157-186-149.uio.no
+     System                   | Darwin-17.7.0
      CMake generator          | Unix Makefiles
      Processor                | x86_64
      64-bit integers          | OFF
      MPI                      | OFF
      Fortran compiler         | /usr/local/bin/gfortran
-     Fortran compiler version | GNU Fortran (GCC) 5.0.0 20141012 (experimental)
+     Fortran compiler version | GNU Fortran (Homebrew GCC 8.2.0) 8.2.0
      C compiler               | /usr/local/bin/gcc
-     C compiler version       | gcc (GCC) 5.0.0 20141012 (experimental)
+     C compiler version       | gcc (Homebrew GCC 8.2.0) 8.2.0
      C++ compiler             | /usr/local/bin/g++
-     C++ compiler version     | g++ (GCC) 5.0.0 20141012 (experimental)
+     C++ compiler version     | g++ (Homebrew GCC 8.2.0) 8.2.0
      BLAS                     | /usr/lib/libblas.dylib
      LAPACK                   | /usr/lib/liblapack.dylib
      Static linking           | OFF
-     Last Git revision        | 8527a04ae53b5d983ce1057e05da615ca0976fde
-     Git branch               | (detached from 8527a04)
-     Configuration time       | 2017-01-17 13:38:23.072754
+     Last Git revision        | bb5dd7a3d5affd0dacdf2805379f743e6ba73f60
+     Git branch               | HODI-ep-direct
+     Configuration time       | 2019-10-14 16:33:02.910689
   
 
          Start simulation
@@ -219,9 +233,11 @@
       1     -2.7419068035    0.00000000000    0.00      0.00000    0.00    1.476E+00 ###
       2     -2.8544117280   -0.11250492449    0.00      0.00000    0.00    1.237E-01 ###
       3     -2.8551603951   -0.00074866708   -1.00      0.00000    0.00    7.977E-04 ###
-      4     -2.8551604262   -0.00000003110   -1.00      0.00000    0.00    6.179E-07 ###
+      4     -2.8551604262   -0.00000003110   -1.00      0.00000    0.00    7.955E-07 ###
  
     Matrix type: mtype_dense
+Emulating batchwise explicit integral extraction
+ Integral error:   0.0000000000000000     
 Printing the elements of tt-tensor o6 1,2 full
 Index           1 to    2        1
                        18.000000             42.000000
@@ -257,70 +273,72 @@ Index           1 to    2        1
 Index           1 to    2        2
                        42.000000            102.000000
 Printing the elements of tt-tensor o5 full
-Index           1 to    3
+Index           1 to    3        1
                      1805.000000           4589.000000           7373.000000
 Emulating batchwise o5 contraction
 Printing the elements of tt-tensor o5 batchwise
-Index           1 to    3
+Index           1 to    3        1
                      1805.000000           4589.000000           7373.000000
 Emulating tt_contraction rule
 Printing the elements of tt-tensor o5 emulated batchwise
-Index           1 to    3
+Index           1 to    3        1
                      1805.000000           4589.000000           7373.000000
 Printing the elements of tt-tensor explicit emulated batchwise
-Index           1 to    2        1        1        1        1
+Index           1 to    2        1        1        1        1        1
                         1.000000              2.000000
-Index           1 to    2        2        1        1        1
+Index           1 to    2        2        1        1        1        1
                         2.000000              3.000000
-Index           1 to    2        1        2        1        1
+Index           1 to    2        1        2        1        1        1
                         2.000000              4.000000
-Index           1 to    2        2        2        1        1
+Index           1 to    2        2        2        1        1        1
                         4.000000              5.000000
-Index           1 to    2        1        1        2        1
+Index           1 to    2        1        1        2        1        1
                         2.000000              4.000000
-Index           1 to    2        2        1        2        1
+Index           1 to    2        2        1        2        1        1
                         4.000000              5.000000
-Index           1 to    2        1        2        2        1
+Index           1 to    2        1        2        2        1        1
                         3.000000              5.000000
-Index           1 to    2        2        2        2        1
+Index           1 to    2        2        2        2        1        1
                         5.000000              6.000000
-Index           1 to    2        1        1        1        2
+Index           1 to    2        1        1        1        2        1
                         7.000000              8.000000
-Index           1 to    2        2        1        1        2
+Index           1 to    2        2        1        1        2        1
                         8.000000              9.000000
-Index           1 to    2        1        2        1        2
+Index           1 to    2        1        2        1        2        1
                         8.000000             10.000000
-Index           1 to    2        2        2        1        2
+Index           1 to    2        2        2        1        2        1
                        10.000000             11.000000
-Index           1 to    2        1        1        2        2
+Index           1 to    2        1        1        2        2        1
                         8.000000             10.000000
-Index           1 to    2        2        1        2        2
+Index           1 to    2        2        1        2        2        1
                        10.000000             11.000000
-Index           1 to    2        1        2        2        2
+Index           1 to    2        1        2        2        2        1
                         9.000000             11.000000
-Index           1 to    2        2        2        2        2
+Index           1 to    2        2        2        2        2        1
                        11.000000             12.000000
-Index           1 to    2        1        1        1        3
+Index           1 to    2        1        1        1        3        1
                        13.000000             14.000000
-Index           1 to    2        2        1        1        3
+Index           1 to    2        2        1        1        3        1
                        14.000000             15.000000
-Index           1 to    2        1        2        1        3
+Index           1 to    2        1        2        1        3        1
                        14.000000             16.000000
-Index           1 to    2        2        2        1        3
+Index           1 to    2        2        2        1        3        1
                        16.000000             17.000000
-Index           1 to    2        1        1        2        3
+Index           1 to    2        1        1        2        3        1
                        14.000000             16.000000
-Index           1 to    2        2        1        2        3
+Index           1 to    2        2        1        2        3        1
                        16.000000             17.000000
-Index           1 to    2        1        2        2        3
+Index           1 to    2        1        2        2        3        1
                        15.000000             17.000000
-Index           1 to    2        2        2        2        3
+Index           1 to    2        2        2        2        3        1
                        17.000000             18.000000
+ ndim =           2
 
     First density: Atoms in molecule guess
 
     Iteration 0 energy:       -2.855160426154
  
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
     Preparing to do cholesky decomposition...
   
     Relative convergence threshold for solver:  1.00000000E-02
@@ -328,7 +346,7 @@ Index           1 to    2        2        2        2        3
     ******************************************************************************** ###
      it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
     ******************************************************************************** ###
-      1     -2.8551604262    0.00000000000    0.00      0.00000    0.00    1.512E-08 ###
+      1     -2.8551604262    0.00000000000    0.00      0.00000    0.00    1.946E-08 ###
     SCF converged in      1 iterations
     >>>  CPU Time used in SCF iterations is   0.00 seconds
     >>> wall Time used in SCF iterations is   0.00 seconds
@@ -364,7 +382,7 @@ Index           1 to    2        2        2        2        3
                        LINSCF ITERATIONS:
       It.nr.               Energy                 OAO Gradient norm
     ======================================================================
-        1            -2.85516042615444698427      0.151200428325982D-07
+        1            -2.85516042615444654018      0.194645388502682D-07
 
           SCF converged !!!! 
              >>> Final SCF results from LSDALTON <<<
@@ -381,32 +399,32 @@ Index           1 to    2        2        2        2        3
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
       Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                        206.248 kB
-      Max allocated memory, type(matrix)                   1.088 kB
+      Max allocated memory, TOTAL                        206.264 kB
+      Max allocated memory, type(matrix)                   1.232 kB
       Max allocated memory, real(realk)                  196.752 kB
-      Max allocated memory, integer                        9.505 kB
+      Max allocated memory, integer                        9.521 kB
       Max allocated memory, logical                        1.092 kB
       Max allocated memory, character                      2.448 kB
-      Max allocated memory, AOBATCH                        8.192 kB
+      Max allocated memory, AOBATCH                        8.320 kB
       Max allocated memory, ODBATCH                        0.528 kB
-      Max allocated memory, LSAOTENSOR                     0.608 kB
-      Max allocated memory, SLSAOTENSOR                    0.736 kB
-      Max allocated memory, ATOMTYPEITEM                  76.528 kB
-      Max allocated memory, ATOMITEM                       1.024 kB
-      Max allocated memory, LSMATRIX                       1.288 kB
-      Max allocated memory, OverlapT                      13.632 kB
+      Max allocated memory, LSAOTENSOR                     0.768 kB
+      Max allocated memory, SLSAOTENSOR                    0.928 kB
+      Max allocated memory, ATOMTYPEITEM                 100.528 kB
+      Max allocated memory, ATOMITEM                       1.184 kB
+      Max allocated memory, LSMATRIX                       1.656 kB
+      Max allocated memory, OverlapT                      17.856 kB
       Max allocated memory, linkshell                      0.120 kB
       Max allocated memory, integrand                     64.512 kB
       Max allocated memory, integralitem                  46.080 kB
       Max allocated memory, IntWork                       10.392 kB
-      Max allocated memory, Overlap                       74.648 kB
+      Max allocated memory, Overlap                       74.664 kB
       Max allocated memory, ODitem                         0.384 kB
       Max allocated memory, LStensor                       0.625 kB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   0.20 seconds
-    >>> wall Time used in LSDALTON is   0.20 seconds
+    >>>  CPU Time used in LSDALTON is   0.25 seconds
+    >>> wall Time used in LSDALTON is   0.25 seconds
 
     End simulation
