@@ -317,8 +317,8 @@ INTERFACE mem_alloc
       &             real_allocate_1dim_sp, real_allocate_2dim, &
       &             real_allocate_2dim_sp, real_allocate_2dim_zero, real_allocate_3dim, &
       &             real_allocate_3dim_sp, real_allocate_3dim_zero, real_allocate_4dim, &
-      &             real_allocate_4dim_sp, real_allocate_5dim, real_allocate_5dim_zero, &
-      &             real_allocate_7dim_zero, &
+      &             real_allocate_4dim_sp, real_allocate_5dim, real_allocate_6dim, &
+      &             real_allocate_5dim_zero, real_allocate_7dim_zero, &
       &             complex_allocate_1dim, complex_allocate_2dim, &
       &             intS_allocate_1dim,intS_allocate_1dim_wrapper4, &
       &             int4_allocate_1dim,int4_allocate_1dim_wrapper4, &
@@ -360,7 +360,7 @@ INTERFACE mem_alloc
       MODULE PROCEDURE real_deallocate_1dim, real_deallocate_2dim,  &
          &             real_deallocate_1dim_sp, real_deallocate_2dim_sp, real_deallocate_3dim_sp, real_deallocate_4dim_sp,&
          &             real_deallocate_3dim, real_deallocate_4dim, &
-         &             real_deallocate_5dim, real_deallocate_7dim, &
+         &             real_deallocate_5dim, real_deallocate_6dim, real_deallocate_7dim, &
          &             complex_deallocate_1dim, complex_deallocate_2dim, &
          &             int4_deallocate_1dim, int8_deallocate_1dim,  &
          &             int4_deallocate_2dim, int8_deallocate_2dim,  &
@@ -3101,6 +3101,27 @@ SUBROUTINE real_allocate_5dim(A,n1,n2,n3,n4,n5,StringID)
    call mem_allocated_mem_real(nsize)
 END SUBROUTINE real_allocate_5dim
 
+SUBROUTINE real_allocate_6dim(A,n1,n2,n3,n4,n5,n6,StringID)
+   implicit none
+   integer,intent(in)  :: n1,n2,n3,n4,n5,n6
+   REAL(REALK),pointer :: A(:,:,:,:,:,:)
+   character(*), INTENT(IN), OPTIONAL :: StringID
+   integer :: IERR
+   integer (kind=long) :: nsize
+   nullify(A)
+   ALLOCATE(A(n1,n2,n3,n4,n5,n6),STAT = IERR)
+   nsize = size(A,KIND=long)*mem_realsize
+   IF (IERR.NE. 0) THEN
+      write(*,*) 'Error in real_allocate_6dim',IERR,n1,n2,n3,n4,n5,n6
+      IF(present(StringID))THEN
+         CALL MEMORY_ERROR_QUIT('Error in real_allocate_6dim',nsize,StringID)
+      ELSE
+         CALL MEMORY_ERROR_QUIT('Error in real_allocate_6dim',nsize)
+      ENDIF
+   ENDIF
+   call mem_allocated_mem_real(nsize)
+END SUBROUTINE real_allocate_6dim
+
 SUBROUTINE real_allocate_5dim_zero(A,n1,n2,n3,n4,n5,z1,z2,z3,z4,z5,StringID)
    ! Allocates 5d arrays starting from zero index
    ! for some or all dimensions
@@ -3349,6 +3370,25 @@ SUBROUTINE real_deallocate_5dim(A)
    ENDIF
    nullify(A)
 END SUBROUTINE real_deallocate_5dim
+
+SUBROUTINE real_deallocate_6dim(A)
+   implicit none
+   REAL(REALK),pointer :: A(:,:,:,:,:,:)
+   integer :: IERR
+   integer (kind=long) :: nsize
+   nsize = size(A,KIND=long)*mem_realsize
+   call mem_deallocated_mem_real(nsize)
+   if (.not.ASSOCIATED(A)) then
+      print *,'Memory previously released!!'
+      call memory_error_quit('Error in real_deallocate_6dim - memory previously released',nsize)
+   endif
+   DEALLOCATE(A,STAT = IERR)
+   IF (IERR.NE. 0) THEN
+      write(*,*) 'Error in real_deallocate_6dim',IERR
+      CALL MEMORY_ERROR_QUIT('Error in real_deallocate_6dim',nsize)
+   ENDIF
+   nullify(A)
+END SUBROUTINE real_deallocate_6dim
 
 SUBROUTINE real_deallocate_7dim(A)
    implicit none

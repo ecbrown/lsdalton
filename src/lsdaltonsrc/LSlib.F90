@@ -529,7 +529,8 @@ END SUBROUTINE LSlib_get_4center_eri_geoderiv
 !> \param 1el The 2-center 1-electron AO integrals (for nucel the nucei are implictly summed)
 !> \param nbast The number of oribtals
 !> \param geoOrder The the geometry differential order (0 regular integrals, 1 first order integral derivatives, etc.)
-!> \param nGeoComp The number of derivative components (1 for 0th order, 3*nAtoms for 1st order, (3*nAtoms)**2 for 2nd, etc.)
+!> \param nDeriv The number of derivative components (1 for 0th order, 3*nAtoms for 1st order, (3*nAtoms)**2 for 2nd, etc.)
+!> \param nComp The number of operator components
 !> \param dirac Specifies Dirac or Mulliken notation
 !> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
 !> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
@@ -537,7 +538,7 @@ END SUBROUTINE LSlib_get_4center_eri_geoderiv
 !> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
 !> unit-numbers are provided, the code will crash (when attemting to reopen
 !> a file that is already open).
-SUBROUTINE LSlib_get_1el_geoderiv(oneEl,oneElType,nbast,nAtoms,geoOrder,nGeoComp,lupri,luerr)
+SUBROUTINE LSlib_get_1el_geoderiv(oneEl,oneElType,nbast,nAtoms,geoOrder,nDeriv,nComp,lupri,luerr)
   use precision
   use TYPEDEF  
   use TYPEDEFTYPE  
@@ -550,14 +551,14 @@ SUBROUTINE LSlib_get_1el_geoderiv(oneEl,oneElType,nbast,nAtoms,geoOrder,nGeoComp
   use lslib_state
 IMPLICIT NONE
 Integer,intent(in)      :: nbast,nAtoms,lupri,luerr
-Real(realk),intent(out) :: oneEl(nbast,nbast,1,1,nGeoComp)
-Integer,intent(IN)      :: geoOrder,nGeoComp
+Integer,intent(IN)      :: geoOrder,nDeriv,nComp
+Real(realk),intent(out) :: oneEl(nbast,nbast,1,1,nDeriv,nComp)
 Character(*),intent(IN) :: oneElType
 
 IF (.NOT.state_set) CALL LSQUIT('LSlib_get_1el_geoderiv error: LSlib not initialized',lupri)
 IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_1el_geoderiv. Basis-function mismatch',lupri)
 
-CALL II_get_hodi_1el(lupri,luerr,ls%setting,oneEl,oneElType,nbast,nbast,nGeoComp,geoderiv=geoOrder)
+CALL II_get_hodi_1el(lupri,luerr,ls%setting,oneEl,oneElType,nbast,nbast,nDeriv,nComp,geoderiv=geoOrder)
 
 END SUBROUTINE LSlib_get_1el_geoderiv
 
