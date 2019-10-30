@@ -9,6 +9,7 @@ Changed
 +++++++
 
 - Update PCMSolver to its 1.2.3 version
+- Derivative integrals/integral components for genereral-order electrostatic potentials
 
 LSDalton release v2018.0 (2018-11-19)
 -------------------------------------
