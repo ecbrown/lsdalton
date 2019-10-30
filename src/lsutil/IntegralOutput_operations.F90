@@ -80,7 +80,7 @@ IntOut%MemdistInt(3)       = 0
 IntOut%MemdistInt(4)       = 0
 END SUBROUTINE nullifyIntegralOutput
 
-!> \brief set the dimensions of the integral output structure
+!> \brief set the dimensions of the integral output structure (12|34)^{5,-1}
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param IntOut the integraloutput structure to be initialised
@@ -88,11 +88,13 @@ END SUBROUTINE nullifyIntegralOutput
 !> \param dim2 size og dimension 2
 !> \param dim3 size og dimension 3
 !> \param dim4 size og dimension 4
-!> \param dim5 size og dimension 5
-SUBROUTINE initIntegralOutputDims(IntOut,dim1,dim2,dim3,dim4,dim5)
+!> \param nDeriv size og dimension 5
+!> \param nOper size og dimension -1
+SUBROUTINE initIntegralOutputDims(IntOut,dim1,dim2,dim3,dim4,nDeriv,nOper)
 implicit none
-TYPE(INTEGRALOUTPUT) :: IntOut
-INTEGER              :: dim1,dim2,dim3,dim4,dim5
+TYPE(INTEGRALOUTPUT)        :: IntOut
+INTEGER,intent(IN)          :: dim1,dim2,dim3,dim4,nDeriv
+INTEGER,intent(IN),optional :: nOper
 !
 INTEGER              :: dimA,dimB,dimC,dimD
 
@@ -101,16 +103,16 @@ IntOut%decpacked = .FALSE.
 IntOut%decpacked2 = .FALSE.
 IntOut%decpackedK = .FALSE.
 IntOut%FullAlphaCD = .FALSE.
-call mem_alloc(IntOut%postprocess,dim5)
+call mem_alloc(IntOut%postprocess,nDeriv)
 IntOut%postprocess = 0
 IF(IntOutOp_LinearDepRemoved)THEN
    dimA = IntOutOp_DetermineDimension(dim1)
    dimB = IntOutOp_DetermineDimension(dim2)
    dimC = IntOutOp_DetermineDimension(dim3)
    dimD = IntOutOp_DetermineDimension(dim4)
-   call initIntegralOutputDims1(IntOut,dimA,dimB,dimC,dimD,dim5)
+   call initIntegralOutputDims1(IntOut,dimA,dimB,dimC,dimD,nDeriv,nOper)
 ELSE
-   call initIntegralOutputDims1(IntOut,dim1,dim2,dim3,dim4,dim5)
+   call initIntegralOutputDims1(IntOut,dim1,dim2,dim3,dim4,nDeriv,nOper)
 ENDIF
 IntOut%RealGabMatrix = .FALSE.
 IntOut%MemDistMatrix = .FALSE.
@@ -165,15 +167,22 @@ END SUBROUTINE initIntegralOutputPDM
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param IntOut the integraloutput structure to be initialised
-!> \param dim1 size og dimension 1
-!> \param dim2 size og dimension 2
-!> \param dim3 size og dimension 3
-!> \param dim4 size og dimension 4
-!> \param dim5 size og dimension 5
-SUBROUTINE initIntegralOutputDims1(IntOut,dim1,dim2,dim3,dim4,dim5)
+!> \param dim1 size of dimension 1
+!> \param dim2 size of dimension 2
+!> \param dim3 size of dimension 3
+!> \param dim4 size of dimension 4
+!> \param nDeriv size of dimension 5
+!> \param nOper size of dimension -1
+SUBROUTINE initIntegralOutputDims1(IntOut,dim1,dim2,dim3,dim4,nDeriv,nOper)
 implicit none
-TYPE(INTEGRALOUTPUT) :: IntOut
-INTEGER              :: dim1,dim2,dim3,dim4,dim5
+TYPE(INTEGRALOUTPUT)        :: IntOut
+INTEGER,intent(IN)          :: dim1,dim2,dim3,dim4,nDeriv
+INTEGER,intent(IN),optional :: nOper
+!
+Integer :: nOp
+
+nOp = 1
+IF (present(nOper)) nOp= nOper
 
 IntOut%decpacked = .FALSE.
 IntOut%decpacked2 = .FALSE.
@@ -184,7 +193,8 @@ IntOut%ndim(1) = dim1
 IntOut%ndim(2) = dim2
 IntOut%ndim(3) = dim3
 IntOut%ndim(4) = dim4
-IntOut%ndim(5) = dim5
+IntOut%ndim(5) = nDeriv
+IntOut%ndim(6) = nOp
 IntOut%memdistResultTensor = .FALSE.
 END SUBROUTINE initIntegralOutputDims1
 

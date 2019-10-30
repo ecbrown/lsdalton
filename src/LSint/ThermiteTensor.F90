@@ -5,18 +5,18 @@
 !>
 !> This module is meant for generic integral contractions. Each Thermite tensor contain
 !> atomic, batchwise and orbital information. Tensor contractions are handeled automatically
-!> by summing over joint indeces. The integrals have default indeces 1-5 in the way:
+!> by summing over joint indeces. The integrals have default indeces 1-4, tt_geo, tt_oper in the way:
 !>
-!>       (ab|cd)^x = (12|34)^5
+!>       (ab|cd)^x = (12|34)^{tt_geo,tt_oper}
 !> 
-!> with indeces 1-4 the four AO indeces, and index 5 the joint derivative/operator component index. For 
-!> and exchange type contraction we countract with a density matrix D_24^6 to get K_13^56
+!> with indeces 1-4 the four AO indeces, tt_geo the derivative index and tt_oper the operator-
+!> component index. For and exchange type contraction we countract with a density matrix 
+!> D_24^6 to get K_13^{tt_geo,tt_oper,6}
 !> 
-!>    K_13^56 = sum_24 (12|34)^5 D_24^6
+!>    K_13^{tt_geo,tt_oper,6} = sum_24 (12|34)^{tt_geo,tt_oper} D_24^6
 !>  
 !> with 6 is the index for potential multiple density matrices. The multiple contractions are handled by rules
 !> (see tt_add_rule_double for an example of a double contraction).
-!> ToDo  the code is not yet tested for more than two contractions, nor basis set transformation type contraction
 !> 
 !> In order to limit the recalculation of integrals we can set up several rules. For instance we can combine Coulomb 
 !> and exchange matrix construction by adding two rules, one for Coulomb D_34^6 and one for exchange D_24^6
@@ -26,6 +26,8 @@
 !> patterns before ever referencing any elements. We can also set up the structure for the full integral tensor, but 
 !> never use the memory for it. The DISADVANTAGE however, is that some care must be taken by the programmer to 
 !> assign exsisting, or allocate and zeroing, elements (through tt_assign_elms, tt_allocate_elms, tt_zero)
+!>
+!> ToDo  the code is not yet tested for more than two contractions, nor basis set transformation type contraction
 MODULE ThermiteTensor
 use precision
 use typeDefType, only: lssetting
@@ -78,19 +80,20 @@ CONTAINS
 !> \param AO2     String specifier for AO 2 (see lsutil/ls_parameters.F90)
 !> \param AO3     String specifier for AO 3 (see lsutil/ls_parameters.F90)
 !> \param AO4     String specifier for AO 4 (see lsutil/ls_parameters.F90)
-!> \param dim5    The joint dimension of derivative/operator component
+!> \param nDeriv  The number of derivative components
+!> \param nOper   The number of operator components
 !> \param intType String specifier for the integral type (see lsutil/ls_parameters.F90)
 !> \param setting The lssetting structure containing molecule and basis set information
 !> \param iunit   Print unit
 !> \param iprint  Print level
 !> 
-!> Mulliken like notation (12|34)^5, with 1-4 the four AOs with 1-2 functions of electron 1 and 3-4 electron 2
-!> and with 5 a joint operator component and derivative component index
+!> Mulliken like notation (12|34)^{nDeriv,nOper}, with 1-4 the four AOs with 1-2 functions of electron 1 
+!> and 3-4 electron 2 with nDeriv the derivative and nOper the operator components
 !> 
-SUBROUTINE tt_init_contraction(tt_cont,nrules,add,AO1,AO2,AO3,AO4,dim5,intType,Setting,iunit,iprint)
+SUBROUTINE tt_init_contraction(tt_cont,nrules,add,AO1,AO2,AO3,AO4,nDeriv,nOper,intType,Setting,iunit,iprint)
 implicit none
 TYPE(TT_CONTRACTION),intent(INOUT) :: tt_cont
-INTEGER,intent(IN)                 :: nrules,iunit,iprint,AO1,AO2,AO3,AO4,dim5,intType
+INTEGER,intent(IN)                 :: nrules,iunit,iprint,AO1,AO2,AO3,AO4,nDeriv,nOper,intType
 Logical,intent(IN)                 :: add
 TYPE(LSSETTING),intent(INOUT)      :: Setting
 !
@@ -99,7 +102,7 @@ Integer :: nOut
 ! initialize full integral tensor - but only allocate and use its elements for explicit integrals
 allocate(tt_cont%ABCD)
 
-call tt_init4(tt_cont%ABCD,AO1,AO2,AO3,AO4,(/dim5/),1,intType,Setting,iunit,iunit)
+call tt_init4(tt_cont%ABCD,AO1,AO2,AO3,AO4,(/nDeriv,nOper/),2,intType,Setting,iunit,iunit)
 
 tt_cont%nrules = nrules
 tt_cont%add    = add
@@ -175,26 +178,27 @@ END SUBROUTINE tt_free_cont
 !> \param iRule The rule number
 !> \param order Integral order
 !> \param elements Output elements
-!> Default order is Mulliken: (/ 1,2,3,4,5 /), with 1-4 the corresponding AO indeces and 5 a 
-!> joint operator component/derivative index. Index 5 must be fixed, but AO 1-4 can be in any order, for example 
-!> Dirac order: (/ 1,3,2,4,5 /)
+!> Default order is Mulliken: (/ 1,2,3,4,nDeriv,nOper /), with 1-4 the corresponding AO indeces, nDeriv
+!> the derivative and nOper the operator component indeces. Index 5 and 6 must be fixed, but AO 1-4 can be in any order, for example 
+!> Dirac order: (/ 1,3,2,4,nDeriv,nOper /)
 SUBROUTINE tt_add_cont_empty(tt_cont,iRule,order,elements)
 implicit none
 Type(TT_contraction),intent(INOUT) :: tt_cont
 Integer, intent(IN)                :: iRule
-Integer, intent(IN), optional      :: order(5)
+Integer, intent(IN), optional      :: order(6)
 Real(realk),pointer,optional       :: elements(:)
 !
 logical :: doadd
-Integer :: ord(5),i,AO(4)
+Integer :: ord(6),i,AO(4)
 !
 IF (iRule.GT.tt_cont%nRules) call lsquit('Programming error tt_add_cont_empty: called with iRule>nRule',-1)
-DO i=1,5
+DO i=1,6
   ord(i) = i
 ENDDO
 if (present(order)) THEN
   ord(:) = order(:)
-  IF (ord(5).NE.5) call lsquit('Error in tt_add_cont_empty: order(5) must be 5',-1)
+  IF (ord(5).NE.tt_geo) call lsquit('Error in tt_add_cont_empty: order(5) must be 5',-1)
+  IF (ord(6).NE.tt_oper) call lsquit('Error in tt_add_cont_empty: order(6) must be -1',-1)
   DO i=1,4
     IF (ord(i).LE.0.OR.ord(i).GE.5) call lsquit('Error in tt_add_cont_empty: order(1-4) must be between 1 and 4',-1)
   ENDDO
@@ -205,7 +209,7 @@ doadd = tt_cont%add.AND.(iRule.GT.1)
 call tt_add_rule_empty(tt_cont%tt_rule(iRule))
 
 IF (.NOT.doadd) THEN
-  call mem_alloc(tt_cont%order(iRule)%p,5)
+  call mem_alloc(tt_cont%order(iRule)%p,6)
   tt_cont%order(iRule)%p(:) = ord(:)
 ENDIF
 
@@ -229,7 +233,6 @@ END SUBROUTINE tt_add_cont_empty
 !> \param AO2 Specify the type of AO number 2
 !> \param AO3 Specify the type of AO number 3
 !> \param AO4 Specify the type of AO number 4
-!> \param dim5 Joint dimension for integral components/#of contractions/matrices
 !> \param intType Contracted or primitive
 !> \param Setting Integral setting with molecule and basis set info
 !> \param lupri Default print unit
@@ -239,12 +242,12 @@ END SUBROUTINE tt_add_cont_empty
 !> \param fac Multiplicative factor for contraction rule
 !> \param txt Indentifying text string for printing
 !> \param order The output order
-SUBROUTINE tt_add_cont_single(tt_cont,iRule,AO1,AO2,AO3,AO4,dim5,intType,Setting,lupri,luerr,&
+SUBROUTINE tt_add_cont_single(tt_cont,iRule,AO1,AO2,AO3,AO4,intType,Setting,lupri,luerr,&
      &                        tt,indeces,fac,txt,order)
 implicit none
 Type(TT_contraction),intent(INOUT) :: tt_cont
 Type(LSSETTING),intent(INOUT)      :: Setting
-Integer, intent(IN)                :: iRule,AO1,AO2,AO3,AO4,dim5,intType,lupri,luerr
+Integer, intent(IN)                :: iRule,AO1,AO2,AO3,AO4,intType,lupri,luerr
 TYPE(TT_TYPE),intent(IN)           :: tt
 Integer, intent(IN)                :: indeces(tt%ndim)
 real(realk),intent(IN)             :: fac
@@ -252,7 +255,7 @@ Character*(*),intent(IN)           :: txt
 Integer,pointer,optional           :: order(:)
 !
 logical :: doadd,ok,found
-Integer :: nOut,nI(5),ntt(tt%ndim)
+Integer :: nOut,nI(6),ntt(tt%ndim)
 integer,pointer :: iO(:),nO(:)
 !
 !
@@ -262,7 +265,7 @@ doadd = tt_cont%add.AND.(iRule.GT.1)
 !
 call tt_get_size(tt,ntt)
 call tt_get_size(tt_cont%ABCD,nI)
-nOut = tt_output_order(iO,nO,(/1,2,3,4,5/),indeces,nI,ntt,5,tt%ndim)
+nOut = tt_output_order(iO,nO,(/1,2,3,4,tt_geo,tt_oper/),indeces,nI,ntt,6,tt%ndim)
 !If order present check consistency and replace iO with order
 IF (present(order)) THEN
   call tt_output_order_consistency(iO,order,nOut,'tt_add_cont_single order',.FALSE.) 
@@ -291,7 +294,6 @@ END SUBROUTINE tt_add_cont_single
 !> \param AO2 Specify the type of AO number 2
 !> \param AO3 Specify the type of AO number 3
 !> \param AO4 Specify the type of AO number 4
-!> \param dim5 Joint dimension for integral components/#of contractions/matrices
 !> \param intType Contracted or primitive
 !> \param Setting Integral setting with molecule and basis set info
 !> \param lupri Default print unit
@@ -303,12 +305,12 @@ END SUBROUTINE tt_add_cont_single
 !> \param fac Multiplicative factor for contraction rule
 !> \param txt Indentifying text string for printing
 !> \param order The output order
-SUBROUTINE tt_add_cont_double(tt_cont,iRule,AO1,AO2,AO3,AO4,dim5,intType,Setting,lupri,luerr, &
+SUBROUTINE tt_add_cont_double(tt_cont,iRule,AO1,AO2,AO3,AO4,intType,Setting,lupri,luerr, &
      &                        t1,t2,i1,i2,fac,txt,order)
 implicit none
 Type(TT_contraction),intent(INOUT) :: tt_cont
 Type(LSSETTING),intent(INOUT)      :: Setting
-Integer, intent(IN)                :: iRule,AO1,AO2,AO3,AO4,dim5,intType,lupri,luerr
+Integer, intent(IN)                :: iRule,AO1,AO2,AO3,AO4,intType,lupri,luerr
 TYPE(TT_TYPE),intent(IN)           :: t1,t2
 Integer, intent(IN)                :: i1(t1%ndim),i2(t2%ndim)
 real(realk),intent(IN)             :: fac
@@ -316,7 +318,7 @@ Character*(*),intent(IN)           :: txt
 Integer,pointer,optional           :: order(:)
 !
 logical :: doadd,ok,found
-Integer :: nOut1,nOut2,nI(5),n1(t1%ndim),n2(t2%ndim)
+Integer :: nOut1,nOut2,nI(6),n1(t1%ndim),n2(t2%ndim)
 integer,pointer :: iO1(:),iO2(:),nO1(:),nO2(:)
 !
 IF (iRule.GT.tt_cont%nRules) call lsquit('Programming error tt_add_cont_single: called with iRule>nRule',-1)
@@ -326,7 +328,7 @@ doadd = tt_cont%add.AND.(iRule.GT.1)
 call tt_get_size(tt_cont%ABCD,nI)
 call tt_get_size(t1,n1)
 call tt_get_size(t2,n2)
-nOut1 = tt_output_order(iO1,nO1,(/1,2,3,4,5/),i1,nI,n1,5,t1%ndim)
+nOut1 = tt_output_order(iO1,nO1,(/1,2,3,4,tt_geo,tt_oper/),i1,nI,n1,6,t1%ndim)
 nOut2 = tt_output_order(iO2,nO2,iO1,i2,nO1,n2,nOut1,t2%ndim)
 call mem_dealloc(iO1)
 call mem_dealloc(nO1)
@@ -364,6 +366,11 @@ DO i=1,tt%ndim
 ENDDO
 END SUBROUTINE tt_get_size
 
+!> Swaps dimensions to concur with provided output order
+!> \param iO original order on input, and the new order on output
+!> \param order new ordering
+!> \param nO dimension sizes, original on input, new on output
+!> \param nOut number of dimensions
 SUBROUTINE tt_output_swap(iO,order,nO,nOut)
 implicit none
 Integer,intent(INOUT) :: iO(nOut),nO(nOut)
@@ -393,7 +400,7 @@ END SUBROUTINE tt_output_swap
 !> \param AO2 Specify the type of AO number 2
 !> \param AO3 Specify the type of AO number 3
 !> \param AO4 Specify the type of AO number 4
-!> \param dim5 Joint dimension for integral components/#of contractions/matrices
+!> \param dim5 non-AO dimensions, ie. operator component, derivtive and contraction indeces
 !> \param intType Contracted or primitive
 !> \param Setting Integral setting with molecule and basis set info
 !> \param lupri Default print unit
@@ -414,7 +421,7 @@ AOs(4) = AO4
 
 nAO = 0
 DO i=1,nOut
-  IF (iO(i).LE.4) nAO = nAO+1
+  IF (iO(i).GE.1 .AND. iO(i).LE.4) nAO = nAO+1
 ENDDO
 ndim5 = nOut-nAO
 call mem_alloc(AO,nAO)
@@ -423,7 +430,7 @@ call mem_alloc(dim5,ndim5)
 nAO     = 0
 idim5   = 0
 DO i=1,nOut
-  IF (iO(i).LE.4) THEN
+  IF (iO(i).GE.1 .AND. iO(i).LE.4) THEN
     nAO = nAO+1
     AO(nAO) = AOs(iO(i))
     indAO(nAO) = iO(i)
@@ -496,6 +503,13 @@ END SUBROUTINE tt_output_order_consistency
 !> \param n2 sizes of tensor 2
 !> \param dim1 dimension of tensor 1
 !> \param dim2 dimension of tensor 2
+!>
+!> Picks up the dimentionality of a tt contraction. As an example consider the exchange contraction
+!>     K(1,3)^5 = sum_24 (12|34)^5 D(2,4)
+!> by providing i1 = (1,2,3,4,5) and i2 = (2,4), This function will return the dimension of the output 
+!> tensor tt_output_order = 3, the indeces of the output tensor o = (1,3,5) and the corresponding 
+!> dimensions for indeces 1, 3 and 5 in no
+!>
 INTEGER FUNCTION tt_output_order(o,no,i1,i2,n1,n2,dim1,dim2)
 implicit none
 integer,pointer :: o(:),no(:)
@@ -557,9 +571,10 @@ END SUBROUTINE tt_add_rule_empty
 !> \param indeces The indeces specifying contractions (1-4 means contraction with AO, 6+ means free index)
 !> \param fac     Multiplicative factor for this contraction
 !> \param txt     Text specifier to identify contraction rule
-!> Remember, the default integral order of (ab|cd)^x is (/1,2,3,4,5/) with 1-4 AO (a,b,c,d) and 
-!> 5 the joint derivative index x. Coulomg matrix type contraction with ndmat density matrices
-!> handled by indeces = (/ 3,4,6 /) with 6 the ndmat dimension and 3,4 AO dimension (nBast,nBast)
+!> Remember, the default integral order of (ab|cd)^x is (/1,2,3,4,tt_geo,tt_oper/) with 1-4 AO (a,b,c,d) and 
+!> x = {tt_geo,tt_oper} - with tt_geo the derivative and tt_oper the tt_oper the operator component indeces. 
+!> For example a Coulomb matrix type contraction with ndmat density matrices is handled by
+!> by indeces = (/ 3,4,6 /) with 6 the ndmat dimension and 3,4 AO dimension (nBast,nBast)
 !> For multiple contractions combine tt_init_rule with tt_add_cont
 SUBROUTINE tt_add_rule_single(tt_rule,tt,indeces,fac,txt)
 implicit none
@@ -581,9 +596,10 @@ END SUBROUTINE tt_add_rule_single
 !> \param i2      The contraction indeces of t2
 !> \param fac     Multiplicative factor for this contraction
 !> \param txt     Text specifier to identify contraction rule
-!> Remember, the default integral order of (ab|cd)^x is (/1,2,3,4,5/) with 1-4 AO (a,b,c,d) and 
-!> 5 the joint derivative index x. Coulomg matrix type contraction with ndmat density matrices
-!> handled by indeces = (/ 3,4,6 /) with 6 the ndmat dimension and 3,4 AO dimension (nBast,nBast)
+!> Remember, the default integral order of (ab|cd)^x is (/1,2,3,4,tt_geo,tt_oper/) with 1-4 AO (a,b,c,d) and 
+!> x = {tt_geo,tt_oper} - with tt_geo the derivative and tt_oper the tt_oper the operator component indeces. 
+!> For example a Coulomb matrix type contraction with ndmat density matrices is handled by
+!> by indeces = (/ 3,4,6 /) with 6 the ndmat dimension and 3,4 AO dimension (nBast,nBast)
 !> For multiple contractions combine tt_init_rule with tt_add_cont
 SUBROUTINE tt_add_rule_double(tt_rule,t1,t2,i1,i2,fac,txt)
 implicit none
@@ -1559,6 +1575,7 @@ write(iunit,'(A25,10I9)') '   Batch               AO',(i,i=1,ndim_max)
 DO j=1,max_batches
   Write(iunit,'(I5,20X,10A9)') j,(array(j)%string(i),i=1,ndim_max)
 ENDDO
+deallocate(array)
 
 write(iunit,'(1X)')  !Blank Line
 SELECT CASE(tt%elms_status)
@@ -2215,12 +2232,16 @@ ENDIF
 specific = .FALSE.
 IF (ndim.EQ.1) THEN
   specific = tt_axpby_elms_subblock_1(tt%elms,elms,nn,nt,s1,ne,s2,a,order)
+ELSE IF (ndim.EQ.2) THEN
+  specific = tt_axpby_elms_subblock_2(tt%elms,elms,nn,nt,s1,ne,s2,a,order)
 ELSE IF (ndim.EQ.3) THEN
   specific = tt_axpby_elms_subblock_3(tt%elms,elms,nn,nt,s1,ne,s2,a,order)
 ELSE IF (ndim.EQ.4) THEN
   specific = tt_axpby_elms_subblock_4(tt%elms,elms,nn,nt,s1,ne,s2,a,order)
 ELSE IF (ndim.EQ.5) THEN
   specific = tt_axpby_elms_subblock_5(tt%elms,elms,nn,nt,s1,ne,s2,a,order)
+ELSE IF (ndim.EQ.6) THEN
+  specific = tt_axpby_elms_subblock_6(tt%elms,elms,nn,nt,s1,ne,s2,a,order)
 ENDIF
 
 ! Generic routine. It is slow and should be avoided. Thus a warning is printed
@@ -2254,8 +2275,8 @@ END SUBROUTINE tt_axpby_elms_subblock
 !>
 !> example: Coulomb type contraction
 !> 
-!> io = (/ 1,2,5,6 /)      !(Dervitaive 5) Coulomb matrix for density matrix (6)
-!> i1 = (/ 1,2,3,4,5 /)    !Integrals
+!> io = (/ 1,2,tt_geo,tt_oper,6 /)      !Coulomb matrix for density matrix (6)
+!> i1 = (/ 1,2,3,4,tt_geo,tt_oper /)    !Integrals
 !> i2 = (/ 3,4,6 /)        !Density matrices
 !> 
 SUBROUTINE tt_contract_subblock(o,io,t1,i1,t2,i2,fac,iunit,iprint,tt_sb,so,no,s1,n1,s2,n2)
@@ -2283,8 +2304,14 @@ full2 = tt_full_sub_consistency(t2,p2,i2,s2,n2,.TRUE.,tt_sb_opt)
 
 call tt_contract_full(p0,io,p1,i1,p2,i2,fac,iunit,iprint)
 
-IF (.not.full2) call tt_free(p2)
-IF (.not.full1) call tt_free(p1)
+IF (.not.full2) THEN
+  call tt_free(p2)
+  deallocate(p2)
+ENDIF
+IF (.not.full1) THEN
+  call tt_free(p1)
+  deallocate(p1)
+ENDIF
 IF (.not.fullo) THEN
   !Add subblock back into the full tensor
   start(1:o%ndim) = so(:)
@@ -2293,6 +2320,7 @@ IF (.not.fullo) THEN
   ENDDO
   call tt_axpby(o,start,p0,1E0_realk,1E0_realk,tt_sb_opt)
   call tt_free(p0)
+  deallocate(p0)
 ENDIF
 
 CONTAINS
@@ -2486,7 +2514,7 @@ END SUBROUTINE tt_contract_subblock
 !>
 !> example: Coulomb type contraction
 !> 
-!> io = (/ 1,2,5,6 /)      !(Dervitaive 5) Coulomb matrix for density matrix (6)
+!> io = (/ 1,2,5,6 /)      !Coulomb matrix for density matrix (6)
 !> i1 = (/ 1,2,3,4,5 /)    !Integrals
 !> i2 = (/ 3,4,6 /)        !Density matrices
 !> 
@@ -2631,7 +2659,13 @@ IF (iprint.GE.5) THEN
 ENDIF
 
 specific = .FALSE.
-IF (o%ndim.EQ.4 .AND. t1%ndim.EQ.5 .AND. t2%ndim.EQ.3) THEN
+IF (o%ndim.EQ.5 .AND. t1%ndim.EQ.6 .AND. t2%ndim.EQ.1) THEN
+  specific = tt_contract_5_6_1(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
+ELSE IF (o%ndim.EQ.5 .AND. t1%ndim.EQ.6 .AND. t2%ndim.EQ.3) THEN
+  specific = tt_contract_5_6_3(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
+ELSE IF (o%ndim.EQ.4 .AND. t1%ndim.EQ.6 .AND. t2%ndim.EQ.2) THEN
+  specific = tt_contract_4_6_2(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
+ELSE IF (o%ndim.EQ.4 .AND. t1%ndim.EQ.5 .AND. t2%ndim.EQ.3) THEN
   specific = tt_contract_4_5_3(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
 ELSEIF (o%ndim.EQ.4 .AND. t1%ndim.EQ.5 .AND. t2%ndim.EQ.1) THEN
   specific = tt_contract_4_5_1(o%elms,no,t1%elms,n1,t2%elms,n2,fac,n,order)
@@ -2681,11 +2715,11 @@ Logical,intent(IN)                 :: orderPQ
 !
 real(realk),pointer :: integralsABCD(:)
 type(TT_TYPE)       :: ABCD
-integer             :: i,j,k,l,m,nBatches,nInternal,order(5),batches(5),AObatch(4),permuteOrder(4),nOdd,nEven
+integer             :: i,j,k,l,m,nBatches,nInternal,order(6),batches(6),AObatch(4),permuteOrder(4),nOdd,nEven
 logical             :: permuteP,permuteQ,permutePQ
 integer,pointer     :: idxOdd(:),idxEven(:)
 real(realk),pointer :: facOdd(:),facEven(:)
-integer             :: iI(5)
+integer             :: iI(6),ord(6)
 integer,pointer     :: sI(:)
 !
 nBatches = tI%AO_info(1)%p%nBatches
@@ -2694,9 +2728,9 @@ DO i=2,4
 ENDDO
 
 IF (orderPQ) THEN
-  order = (/1,2,3,4,5/)        
+  order = (/1,2,3,4,5,6/)        
 ELSE
-  order = (/3,4,1,2,5/)
+  order = (/3,4,1,2,5,6/)
 ENDIF
 
 nInternal = tI%AO_info(5)%p%norb
@@ -2730,16 +2764,21 @@ DO l=1,nBatches
         call tt_zero(ABCD)
 
         iI (1:4) = order(1:4)
-        iI (5)   = 5
-        sI => tt_get_start_batch(iI,AObatch,5)
+        iI (5)   = tt_geo
+        iI (6)   = tt_oper
+        sI => tt_get_start_batch(iI,AObatch,6)
         sI(5)    = 1
+        sI(6)    = 1
+
+        ord = order(1:6)
+        ord(6) = tt_oper
 
         !EVEN ndim5
         DO m=1,nEven
            call tt_axpby(ABCD,tI,sI,1E0_realk,0E0_realk,tt_sb_batch,order,single_AO=5,single1=m,single2=idxEven(m))
         ENDDO
         integralsABCD => ABCD%elms
-        call tt_contract_integrals(integralsABCD,order,AObatch,tt_cont,permuteP,permuteQ,permutePQ,&
+        call tt_contract_integrals(integralsABCD,ord,AObatch,tt_cont,permuteP,permuteQ,permutePQ,&
      &                             nEven,idxEven,facEven,iunit,iprint)
         call tt_free(ABCD)
 
@@ -2751,7 +2790,7 @@ DO l=1,nBatches
            call tt_axpby(ABCD,tI,sI,1E0_realk,0E0_realk,tt_sb_batch,order,single_AO=5,single1=m,single2=idxOdd(m))
         ENDDO
         integralsABCD => ABCD%elms
-        call tt_contract_integrals(integralsABCD,order,AObatch,tt_cont,permuteP,permuteQ,permutePQ,&
+        call tt_contract_integrals(integralsABCD,ord,AObatch,tt_cont,permuteP,permuteQ,permutePQ,&
      &                             nOdd,idxOdd,facOdd,iunit,iprint)
         call tt_free(ABCD)
         call mem_dealloc(sI)
@@ -2767,14 +2806,15 @@ call mem_dealloc(idxEven)
 CONTAINS
   FUNCTION tt_get_batch_order(order,AObatch)
   implicit none
-  Integer,intent(IN) :: order(5),AObatch(4)
-  Integer            :: tt_get_batch_order(5)
+  Integer,intent(IN) :: order(6),AObatch(4)
+  Integer            :: tt_get_batch_order(6)
   !
   integer :: i
   DO i=1,4
     tt_get_batch_order(i) = AObatch(order(i))
   ENDDO
   tt_get_batch_order(5) = 1
+  tt_get_batch_order(6) = 1
   END FUNCTION tt_get_batch_order
 END SUBROUTINE tt_emulate_batchwise_4eri_contraction
 
@@ -2799,14 +2839,16 @@ SUBROUTINE tt_contract_integrals(integralsABCD,order,batches,tt_cont,permuteP,pe
 implicit none
 real(realk),pointer                :: integralsABCD(:)
 type(TT_CONTRACTION),intent(INOUT) :: tt_cont
-Integer,intent(IN)                 :: order(5),batches(4),nInternal,idxGlobal(nInternal),iunit,iprint
+Integer,intent(IN)                 :: order(6),batches(4),nInternal,idxGlobal(nInternal),iunit,iprint
 real(realk),intent(IN)             :: facGlobal(nInternal)  
 Logical,intent(IN)                 :: permuteP,permuteQ,permutePQ
 !
 TYPE(TT_TYPE) :: ABCD
-Integer       :: iRule,iOut,nPermuteP,nPermuteQ,nPermutePQ,iP,iQ,iPQ,permuteOrder(4)
+Integer       :: iRule,iOut,nPermuteP,nPermuteQ,nPermutePQ,iP,iQ,iPQ,permuteOrder(4),ord(6)
 
-call tt_init(ABCD,tt_cont%ABCD,batches,order=order,reduced_AO=5,norb_reduced=nInternal)
+ord(:) = order(:)
+ord(6) = 6
+call tt_init_batch_subblock(ABCD,tt_cont%ABCD,batches,order=ord,reduced_AO=tt_geo,norb_reduced=nInternal)
 call tt_assign(ABCD,integralsABCD)
 
 nPermuteP = 1
@@ -2822,11 +2864,11 @@ IF (iprint.GT.5) THEN
   write(iunit,*) ' - order   ',order
   write(iunit,*) ' - permutes',permuteP,permuteQ,permutePQ
 ENDIF
-!Permutations are handled by swapping indeces of the integral (ab|cd)^x. Default for orderPQ is (12|34)^5
-!P-permutation can be handled by (21|34)^5, so that contraction with D_24 gives two contributions:
+!Permutations are handled by swapping indeces of the integral (ab|cd)^x. Default for orderPQ is (12|34)^tt_geo
+!P-permutation can be handled by (21|34)^tt_geo, so that contraction with D_24 gives two contributions:
 !
-!   - the unpermuted K_13 = sum_24 (12|34)^5 D_24
-!   - the permuted   K_13 = sum_24  (21|34)^5 D_24
+!   - the unpermuted K_13 = sum_24 (12|34)^tt_geo D_24
+!   - the permuted   K_13 = sum_24  (21|34)^tt_geo D_24
 !
 !   For full permutation it generates the sequence:
 !     1234, 1243, 2143, 2134, 3412, 4312, 4321, 3421
@@ -2870,18 +2912,18 @@ CONTAINS
   !> Makes the contraction(s) over the given batch-tuple of ABCD according to the rule
   !>
   !> example
-  !>   - o has dimension (N,N,X,Y) and outorder is (3,2,5,6), with N=12, X=12 and Y=3
-  !>   - ABCD has dimension (n,m,j,l,x) with order (3,4,1,2,5)
+  !>   - o has dimension (N,N,X,Y) and outorder is (3,2,tt_geo,6), with N=12, X=12 and Y=3
+  !>   - ABCD has dimension (n,m,j,l,x) with order (3,4,1,2,tt_geo)
   !>   - batches is a tuple of batches (5,4,3,2,1), indicating which batches are represented in the 
-  !>     ABCD integral tensor. The batch order is given by the Mulliken notation indeces (12|34)^5,
-  !>     so in this example it's batch number 5 for AO 1, batch number 4 of AO 2, etc.
-  !>   - nInternal = 3, with idxGlobal = (1,3,5) and facGlobal = (2E0, 1E0, 3E0)
+  !>     ABCD integral tensor. The batch order is given by the Mulliken notation indeces (12|34)^tt_geo,
+  !>     so in this example it's batch number tt_geo for AO 1, batch number 4 of AO 2, etc.
+  !>   - nInternal = 3, with idxGlobal = (1,3,tt_geo) and facGlobal = (2E0, 1E0, 3E0)
   !>   - in the rule, we have the contraction with one tensor t1 over indeces (1,4,6)
   !> 
   !> we thus need to make the contraction for the given batch-tuple
   !>
   !> loop iInternal
-  !>   o(3,2,idxGlobal(iInternal),6) = facGlobal(iInternal) * ABCD(3,4,1,2,iInternal) * t1(1,4,5)
+  !>   o(3,2,idxGlobal(iInternal),6) = facGlobal(iInternal) * ABCD(3,4,1,2,iInternal) * t1(1,4,tt_geo)
   !>
   !> with index 6 running over the full dimension Y, index X as given by the loop, and the integral AO 
   !> indeces 1-4 running only over the orbitals in the respective batches
@@ -2889,7 +2931,7 @@ CONTAINS
   !> With permute1234=(4,3,1,2) and the above example would instead do the following contraction
   !>
   !> loop iInternal
-  !>   o(1,3,idxGlobal(iInternal),6) = facGlobal(iInternal) * ABCD(1,2,4,3,iInternal) * t1(4,2,5)
+  !>   o(1,3,idxGlobal(iInternal),6) = facGlobal(iInternal) * ABCD(1,2,4,3,iInternal) * t1(4,2,tt_geo)
   !>
   !> thereby exploiting the permutational symmetry of the integrals (ab|cd) = (dc|ab)
   !>
@@ -2898,7 +2940,7 @@ CONTAINS
   implicit none
   TYPE(TT_TYPE),pointer           :: o
   TYPE(TT_TYPE),intent(IN),target :: ABCD
-  integer,intent(IN),target       :: outorder(o%ndim),batches(4),ABCDorder(5),permuteOrder(4)
+  integer,intent(IN),target       :: outorder(o%ndim),batches(4),ABCDorder(6),permuteOrder(4)
   integer,intent(IN)              :: nInternal,idxGlobal(nInternal),iunit,iprint
   real(realk),intent(IN)          :: facGlobal(nInternal)
   TYPE(TT_CONT_RULE),intent(IN)   :: tt_rule
@@ -2924,8 +2966,8 @@ CONTAINS
     ! In the first contraction t1 is given by the ABCD integrals in fixed order (provided by the integral code)
     t1 => ABCD
     i1 => ABCDorder       !In LSDALTON: default (34|12), reverse (12|34)
-    call mem_alloc(is1,5)
-    is1 = (/ 0,0,0,0,0 /) !Zero means full contraction over the explicit integral block
+    call mem_alloc(is1,6)
+    is1 = (/ 0,0,0,0,0,0 /) !Zero means full contraction over the explicit integral block
 
     DO iCont=1,tt_rule%nTensors
 
@@ -2970,15 +3012,15 @@ CONTAINS
   !*    AO indeces in outorder according to the permutation, and then finally match the indeces of the io
   !*    and permuted outorder.
   !*    
-  !*    Example: consider the contraction ABCD(3,4,1,2,5) * t1(2,4,6), with permuteOrder=(4,3,1,2), ie.
+  !*    Example: consider the contraction ABCD(3,4,1,2,tt_geo,tt_oper) * t1(2,4,6), with permuteOrder=(4,3,1,2), ie.
   !*             permutePQ and permuteQ
   !*    
   !*    There are two ways to address this. The first involves reordering the integrals, and make the 
-  !*    contraction O(1,3,5,6) = ABCD(1,2,4,3,5) * t1(2,4,6) the second is to instead reorder the 
-  !*    contration indeces O(4,1,5,6) = ABCD(3,4,1,2,5) * t1(3,2,6). We go for the second option, ie. 
-  !*    replace AOs 1-4 according to the permutation of for and O. Afterwards we need to distribute the
-  !*    (contracted) integrals to the correct block, and note that the order after the contraction
-  !*    does not neccessarily match the permuted output order we want to end up with.
+  !*    contraction O(1,3,tt_geo,tt_oper,6) = ABCD(1,2,4,3,tt_geo,tt_oper) * t1(2,4,6) the second is to 
+  !*    instead reorder the contration indeces O(4,1,tt_geo,tt_oper,6) = ABCD(3,4,1,2,tt_geo,tt_oper) * t1(3,2,6). 
+  !*    We go for the second option, ie. replace AOs 1-4 according to the permutation of for and O. Afterwards 
+  !*    we need to distribute the (contracted) integrals to the correct block, and note that the order after the 
+  !*    contraction does not neccessarily match the permuted output order we want to end up with.
   !*
 
   ! Replace AOs 1-4 according to current permutation
@@ -2986,25 +3028,25 @@ CONTAINS
   ! Picks up the start batches for (permuted) AOs 1-4, zero (full contraction) otherwise
   iso          => tt_get_start_batch(permOutOrder,batches,oo%ndim)
 
-  !Pick up the output dimension corresponding joint operator/derivative index number 5
+  !Pick up the output dimension corresponding derivative index number tt_geo
   singleAO = 0
   DO i=1,o%ndim
-    IF (io(i).EQ.5) singleAO = i
+    IF (io(i).EQ.tt_geo) singleAO = i
   ENDDO
   IF (singleAO.EQ.0) call lsquit('Error in tt_contract_integrals_rule: dim5 for singleAO not found',-1)
 
   ! Set up proper axpby order, to reshuffle integrals/contracted integrals to the output tensor. 
   ! For example:
   !
-  !   io           = ( 3,4,1,2,5 )    !Default QP ordering
-  !   permOutOrder = ( 2,1,3,4,5 )    !mulliken-type output with permuteP=.true.
+  !   io           = ( 3,4,1,2,tt_geo,tt_oper )    !Default QP ordering
+  !   permOutOrder = ( 2,1,3,4,tt_geo,tt_oper )    !mulliken-type output with permuteP=.true.
   !
   ! give
   !
-  !   axpby_order     = ( 3,4,2,1,5 )    
+  !   axpby_order     = ( 3,4,2,1,tt_geo,tt_oper )    
   !
   ! Which means index 1 in the output should be taken from index 3 in ABCD, index 2 from 4, 
-  ! index 3 from 2, index 4 from 1, and 5 from 5
+  ! index 3 from 2, index 4 from 1
   !                                
   DO i=1,oo%ndim
     DO j=1,oo%ndim
@@ -3218,35 +3260,37 @@ Integer, intent(IN)           :: nbast,lupri,luerr
 type(tt_contraction)  :: tt_contact
 type(TT_type)         :: t1,t2,t3,o4,o5,o6,o7,ABCD
 type(TT_type),pointer :: o4sub
-Integer               :: i,j,k,l,m,n,v
-Integer               :: n1(5),n2(3),n3(3),n4(4),n5(1),n6(2),n7(5)
+Integer               :: i,j,k,l,m,n,v,i6
+Integer               :: n1(6),n2(3),n3(3),n4(5),n5(2),n6(2),n7(6)
 real(realk),pointer   :: elms1(:),elms2(:),elms3(:),elms4(:),elms5(:),elms6(:),elms7(:)
 integer,pointer       :: io(:),so(:),no(:)
-integer               :: nOut,nderiv,ndmat1,ndmat2
+integer               :: nOut,nderiv,ncomp,ndmat1,ndmat2
 logical               :: permuteP,permuteQ,permutePQ
 real(realk)           :: sumInt
 
 
-nderiv = 3
-ndmat1 = 2
-ndmat2 = ndmat1
-n1 = (/ nbast,nbast,nbast,nbast,nderiv /)
+nderiv = 3       !Number of derivative components
+ndmat1 = 2       !Number of density matrices 1
+ndmat2 = ndmat1  !Number of density matrices 2
+ncomp = 1        !Number of operator components
+n1 = (/ nbast,nbast,nbast,nbast,nderiv,ncomp /)
 n2 = (/ nbast,nbast,ndmat1 /)
 n3 = (/ nbast,nbast,ndmat2 /)
-n4 = (/ nbast,nbast,nderiv,ndmat1 /)
-n5 = (/ nderiv /)
+n4 = (/ nbast,nbast,nderiv,ncomp,ndmat1 /)
+n5 = (/ nderiv,ncomp /)
 n6 = (/ ndmat2,ndmat1 /)
-n7 = (/ nbast,nbast,nbast,nbast,nderiv /)
+n7 = (/ nbast,nbast,nbast,nbast,nderiv,ncomp /)
 
-call mem_alloc(elms1,n1(1)*n1(2)*n1(3)*n1(4)*n1(5))
+call mem_alloc(elms1,n1(1)*n1(2)*n1(3)*n1(4)*n1(5)*n1(6))
 call mem_alloc(elms2,n2(1)*n2(2)*n2(3))
 call mem_alloc(elms3,n3(1)*n3(2)*n3(3))
-call mem_alloc(elms4,n4(1)*n4(2)*n4(3)*n4(4))
-call mem_alloc(elms5,n5(1))
+call mem_alloc(elms4,n4(1)*n4(2)*n4(3)*n4(4)*n4(5))
+call mem_alloc(elms5,n5(1)*n5(2))
 call mem_alloc(elms6,n6(1)*n6(2))
-call mem_alloc(elms7,n1(1)*n1(2)*n1(3)*n1(4)*n1(5))
+call mem_alloc(elms7,n1(1)*n1(2)*n1(3)*n1(4)*n1(5)*n1(6))
 v=0
 n=0
+DO i6=1,n1(6)
 DO m=1,n1(5)
 DO l=1,n1(4)
 DO k=l,n1(3)
@@ -3255,22 +3299,23 @@ DO i=j,n1(1)
   IF ((j.EQ.l).AND.(i.LT.k)) CYCLE !To mimic OD P .GE. OD Q
   v=v+1
   !Emulate full permutational ERI symmetry
-  n=get_full_index((/i,j,k,l,m/),n1,5)
+  n=get_full_index((/i,j,k,l,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
-  n=get_full_index((/j,i,k,l,m/),n1,5)
+  n=get_full_index((/j,i,k,l,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
-  n=get_full_index((/j,i,l,k,m/),n1,5)
+  n=get_full_index((/j,i,l,k,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
-  n=get_full_index((/i,j,l,k,m/),n1,5)
+  n=get_full_index((/i,j,l,k,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
-  n=get_full_index((/k,l,i,j,m/),n1,5)
+  n=get_full_index((/k,l,i,j,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
-  n=get_full_index((/k,l,j,i,m/),n1,5)
+  n=get_full_index((/k,l,j,i,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
-  n=get_full_index((/l,k,i,j,m/),n1,5)
+  n=get_full_index((/l,k,i,j,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
-  n=get_full_index((/l,k,j,i,m/),n1,5)
+  n=get_full_index((/l,k,j,i,m,i6/),n1,6)
   elms1(n) = v*1E0_realk
+ENDDO
 ENDDO
 ENDDO
 ENDDO
@@ -3303,13 +3348,13 @@ ENDDO
 ENDDO
 ENDDO
 
-call tt_init(t1,AORdefault,AORdefault,AORdefault,AORdefault,(/ n1(5) /),1,ContractedInttype,Setting,lupri,luerr)
+call tt_init(t1,AORdefault,AORdefault,AORdefault,AORdefault,(/ n1(5),n1(6)/),2,ContractedInttype,Setting,lupri,luerr)
 call tt_init(t2,(/ AORdefault,AORdefault /),(/ 2,4 /),2,(/ n2(3) /),1,ContractedInttype,Setting,lupri,luerr)
 call tt_init(t3,(/ AORdefault,AORdefault /),(/ 1,3 /),2,(/ n3(3) /),1,ContractedInttype,Setting,lupri,luerr)
-call tt_init(o4,(/ AORdefault,AORdefault /),(/ 1,3 /),2,(/ n4(3), n4(4) /),2,ContractedInttype,Setting,lupri,luerr)
-call tt_init(o5,n5,1)
+call tt_init(o4,(/ AORdefault,AORdefault /),(/ 1,3 /),2,(/ n4(3), n4(4), n4(5) /),3,ContractedInttype,Setting,lupri,luerr)
+call tt_init(o5,n5,2)
 call tt_init(o6,n6,2)
-call tt_init(o7,AORdefault,AORdefault,AORdefault,AORdefault,(/ n1(5) /),1,ContractedInttype,Setting,lupri,luerr)
+call tt_init(o7,AORdefault,AORdefault,AORdefault,AORdefault,(/ n1(5),n1(6) /),2,ContractedInttype,Setting,lupri,luerr)
 
 call tt_assign(t1,elms1)
 call tt_assign(t2,elms2)
@@ -3333,32 +3378,32 @@ DO l=1,t1%AO_info(4)%p%nbatches
         IF ((j.EQ.l).AND.(i.LT.k)) CYCLE
         permuteP  = i.NE.j
         permutePQ = (i.NE.k).OR.(j.NE.l)
-        call tt_init(ABCD,t1,(/i,j,k,l,1/),order=(/1,2,3,4,5/))
-!       call tt_init(ABCD,t1,(/l,k,i,j,1/),order=(/4,3,1,2,5/))
+        call tt_init(ABCD,t1,(/i,j,k,l,1,1/),order=(/1,2,3,4,5,6/))
+!       call tt_init(ABCD,t1,(/l,k,i,j,1/),order=(/4,3,1,2,5,6/))
         call tt_allocate_elms(ABCD)
         call tt_zero(ABCD)
-!       call tt_axpby(ABCD,t1,(/l,k,i,j,1/),1E0_realk,0E0_realk,tt_sb_batch,(/4,3,1,2,5/))
-        call tt_axpby(ABCD,t1,(/i,j,k,l,1/),1E0_realk,0E0_realk,tt_sb_batch,(/1,2,3,4,5/))
-        call tt_axpby(o7,(/i,j,k,l,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/1,2,3,4,5/))
+!       call tt_axpby(ABCD,t1,(/l,k,i,j,1/),1E0_realk,0E0_realk,tt_sb_batch,(/4,3,1,2,tt_geo/))
+        call tt_axpby(ABCD,t1,(/i,j,k,l,1,1/),1E0_realk,0E0_realk,tt_sb_batch,(/1,2,3,4,tt_geo,6/))
+        call tt_axpby(o7,(/i,j,k,l,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/1,2,3,4,tt_geo,6/))
         IF (permuteP) THEN
-          call tt_axpby(o7,(/j,i,k,l,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/2,1,3,4,5/))
+          call tt_axpby(o7,(/j,i,k,l,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/2,1,3,4,tt_geo,6/))
         ENDIF
         IF (permuteQ) THEN
-          call tt_axpby(o7,(/i,j,l,k,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/1,2,4,3,5/))
+          call tt_axpby(o7,(/i,j,l,k,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/1,2,4,3,tt_geo,6/))
         ENDIF
         IF (permuteP.AND.permuteQ) THEN
-          call tt_axpby(o7,(/j,i,l,k,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/2,1,4,3,5/))
+          call tt_axpby(o7,(/j,i,l,k,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/2,1,4,3,tt_geo,6/))
         ENDIF
         IF (PermutePQ) THEN
-          call tt_axpby(o7,(/k,l,i,j,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/3,4,1,2,5/))
+          call tt_axpby(o7,(/k,l,i,j,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/3,4,1,2,tt_geo,6/))
           IF (permuteP) THEN
-            call tt_axpby(o7,(/k,l,j,i,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/3,4,2,1,5/))
+            call tt_axpby(o7,(/k,l,j,i,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/3,4,2,1,tt_geo,6/))
           ENDIF
           IF (permuteQ) THEN
-            call tt_axpby(o7,(/l,k,i,j,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/4,3,1,2,5/))
+            call tt_axpby(o7,(/l,k,i,j,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/4,3,1,2,tt_geo,6/))
           ENDIF
           IF (permuteP.AND.permuteQ) THEN
-            call tt_axpby(o7,(/l,k,j,i,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/4,3,2,1,5/))
+            call tt_axpby(o7,(/l,k,j,i,1,1/),ABCD,1E0_realk,1E0_realk,tt_sb_batch,(/4,3,2,1,tt_geo,6/))
           ENDIF
         ENDIF
         call tt_free(ABCD)
@@ -3423,8 +3468,8 @@ ENDDO
 call tt_elms_print(o6,lupri,'o6 2,1 atomwise')
 
 
-call tt_contract(o4,(/ 1,3,5,6 /),t1,(/ 1,2,3,4,5/),t2,(/ 2,4,6/), 1E0_realk,lupri,0)
-call tt_contract(o5,(/ 5 /),o4,(/ 1,3,5,6 /),t3,(/ 1,3,6/), 1E0_realk,lupri,0)
+call tt_contract(o4,(/ 1,3,tt_geo,tt_oper,6 /),t1,(/ 1,2,3,4,tt_geo,tt_oper/),t2,(/ 2,4,6/), 1E0_realk,lupri,0)
+call tt_contract(o5,(/ tt_geo,tt_oper/),o4,(/ 1,3,tt_geo,tt_oper,6 /),t3,(/ 1,3,6/), 1E0_realk,lupri,0)
 
 call tt_elms_print(o5,lupri,'o5 full')
 
@@ -3436,10 +3481,10 @@ DO l=1,t1%AO_info(4)%p%nbatches
     DO j=1,t1%AO_info(2)%p%nbatches
       DO i=1,t1%AO_info(1)%p%nbatches
         call tt_init_intermediate_output(o4sub,io,tt_sb_batch,nOut,&
-      &       t1,t2,(/ 1,2,3,4,5/),(/ 2,4,6/),s1=(/i,j,k,l,1/),s2=(/j,l,1/))
-        call tt_contract(o4sub,(/ 1,3,5,6 /),t1,(/ 1,2,3,4,5/),t2,(/ 2,4,6/), 1E0_realk,lupri,0,&
-     &                   tt_sb=tt_sb_batch,s1=(/i,j,k,l,1/),s2=(/j,l,1/))
-        call tt_contract(o5,(/ 5 /),o4sub,(/ 1,3,5,6 /),t3,(/ 1,3,6/), 1E0_realk,lupri,0,&
+      &       t1,t2,(/ 1,2,3,4,tt_geo,tt_oper/),(/ 2,4,6/),s1=(/i,j,k,l,1,1/),s2=(/j,l,1/))
+        call tt_contract(o4sub,(/ 1,3,tt_geo,tt_oper,6 /),t1,(/ 1,2,3,4,tt_geo,tt_oper/),t2,(/ 2,4,6/), 1E0_realk,lupri,0,&
+     &                   tt_sb=tt_sb_batch,s1=(/i,j,k,l,1,1/),s2=(/j,l,1/))
+        call tt_contract(o5,(/ tt_geo,tt_oper /),o4sub,(/ 1,3,tt_geo,tt_oper,6 /),t3,(/ 1,3,6/), 1E0_realk,lupri,0,&
      &                   tt_sb=tt_sb_batch,s2=(/i,k,1/))
         call tt_free_intermediate_output(o4sub,io)
       ENDDO
@@ -3450,11 +3495,12 @@ call tt_elms_print(o5,lupri,'o5 batchwise')
 write(lupri,'(A)') 'Emulating tt_contraction rule'
 
 !Set up contraction rules
-call tt_init_contraction(tt_contact,2,.FALSE.,AORdefault,AORdefault,AORdefault,AORdefault,n1(5),ContractedInttype,Setting,lupri,1)
+call tt_init_contraction(tt_contact,2,.FALSE.,AORdefault,AORdefault,AORdefault,AORdefault, n1(5),n1(6),&
+     &                   ContractedInttype,Setting,lupri,1)
 
-call tt_add_cont_double(tt_contact,1,AORdefault,AORdefault,AORdefault,AORdefault,n1(5),ContractedInttype,Setting,lupri,luerr, &
+call tt_add_cont_double(tt_contact,1,AORdefault,AORdefault,AORdefault,AORdefault,ContractedInttype,Setting,lupri,luerr, &
      &                  t2,t3,(/ 2,4,6 /),(/ 1,3,6/),1E0_realk,'Double contraction with t2 and t3')
-call tt_add_cont_empty(tt_contact,2,(/1,2,3,4,5/))
+call tt_add_cont_empty(tt_contact,2,(/1,2,3,4,tt_geo,tt_oper/))
 
 !Emulate integral contraction according to the rules
 call tt_emulate_batchwise_4eri_contraction(t1,tt_contact,.TRUE.,lupri,0)

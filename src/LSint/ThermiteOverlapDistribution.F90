@@ -323,6 +323,8 @@ useFTUV = INPUT%DO_JENGINE .AND. IELECTRON.EQ. 2
        l2   = P%orbital2%angmom(i2)
        CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,P%sphericalEcoeff,P%endGeoOrder,P%single)
        maxijk = max(maxijk,ijk)*nOperatorComp
+       CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,P%sphericalEcoeff,0,P%single)
+       maxijk = max(maxijk,ijk*getODGeoComp(P%endGeoOrder,P%single))*nOperatorComp
        l  = l1+l2+P%endGeoOrder+CMorder+P%magderiv
        nTUV = (l+1)*(l+2)*(l+3)/6 !including nEFG if any
        lenETUV(i12) =  nTUV*ijk*P%nPrimitives*nOperatorComp
@@ -1378,7 +1380,6 @@ IF(Dcdindex.NE.0)THEN
       startAng = P%startAngmom
       tuvOff   = startAng*(startAng+1)*(startAng+2)/6
       nTUV = (l+1)*(l+2)*(l+3)/6 - tuvOff
-!      print*,'debug1 Ecoeffs',P%nPrimitives*nTUV*lm
       call mem_workpointer_alloc(Ecoeffs,P%nPrimitives*nTUV*lm)
       CALL BuildEcoeffTensor(Integral%TUV,P,DM1,Ecoeffs,lm,ijk,nTUV,P%nPrimitives,&
            &                   iAngmom,0,1,LUPRI,IPRINT,1)
@@ -1386,12 +1387,10 @@ IF(Dcdindex.NE.0)THEN
       nC1 = P%orbital1%nContracted(iA1)
       nC2 = P%orbital2%nContracted(iA2)
       nCont = nC1*nC2
-!      print*,'debug1 CC',nC1*nC2*P%nPrimitives
       call mem_workpointer_alloc(CC,nC1*nC2*P%nPrimitives)
       CALL ConstructContraction_PA(CC,P,P%nPrimitives,nC1,nC2,iA1,iA2,LUPRI,IPRINT)
       
       ! Make contraction of density-matrix and contraction coefficients
-!      print*,'debug1 ContractedDmat',P%nPrimitives*lm*Input%NDMAT_RHS
       call mem_workpointer_alloc(ContractedDmat,P%nPrimitives*lm*Input%NDMAT_RHS)
       CALL LS_DZERO(ContractedDmat,lm*P%nPrimitives*Input%NDMAT_RHS)
       start1 = P%orbital1%startOrbital(iA1)
@@ -3509,7 +3508,7 @@ integer :: startangmom,endangmom,np,nprimp,CMorder
 Type(lstensor),pointer :: GAB
 Integer :: batchA,batchB,atomA,atomB,Gindex,nprim1,nprim2,iprim12,iDprim12,nprim
 integer :: geoderivorder,nOrb1,maxnprim,maxncont,maxangid,IntsameAO
-integer :: maxCCidentifier,magderiv,nOperatorComp,s1,s2,n1,iGeo
+integer :: maxCCidentifier,magderiv,nOperatorComp,s1,s2,n1,iGeo,maxODgeoComp
 integer(kind=short) :: maxgab,maxelm
 IF (Side.EQ.'LHS') THEN
    !We only devide the LHS overlaps into passes for allocation purposes 
@@ -3702,6 +3701,11 @@ ENDIF
 call Allocitem_alloc(Alloc,nODTypes,geoderivorder,SIDE)
 nOperatorComp = 1
 IF(Magderiv.EQ.1)nOperatorComp = 3
+maxODgeoComp=0
+DO iGeo=0,geoderivorder
+  maxODgeoComp = maxODgeoComp + getODgeoComp(iGeo,.FALSE.)
+ENDDO
+
 DO iGeo=0,geoderivorder
   DO iODtype=1,nODTypes
    I=TypeOverlapindex(IODtype)%elms(1)
@@ -3724,7 +3728,7 @@ DO iGeo=0,geoderivorder
          l  = l1+l2+iGeo+CMorder+magderiv
          nTUV = ((l+1)*(l+2)*(l+3)/6)!including nEFG if any
          CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,iGeo,single)
-         maxijk = max(maxijk,ijkcart*nOperatorComp,ijk*nOperatorComp)
+         maxijk = max(maxijk,ijkcart*nOperatorComp,ijk*nOperatorComp*getODgeoComp(iGeo,.FALSE.))
          nETUV = nETUV + nTUV*max(ijkcart,ijk)*np*nOperatorComp
          IF (iGeo.GE.1) THEN !For extract differentiated
            CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,0,single)
@@ -3743,28 +3747,34 @@ DO iGeo=0,geoderivorder
    nTUV = (endAngmom+1)*(endAngmom+2)*(endAngmom+3)/6
    IF (INPUT%operator .EQ. KineticOperator) nTUV = (endAngmom+3)*(endAngmom+4)*(endAngmom+5)/6
 
+   maxangmom = maxangmom - (iGeo+CMorder+magderiv)
+
    IF (Side.EQ.'LHS') THEN
       IF (endAngmom+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomLHS SelectODTypesFromODbatch',lupri)
       alloc%maxPrimAngmomLHS(endAngmom+1) = max(alloc%maxPrimAngmomLHS(endAngmom+1),np)
       alloc%LHStype(iODtype,iGeo+1)%maxPrim      = np
-      alloc%LHStype(iODtype,iGeo+1)%maxPrimTUV   = MAX(np*nTUV,totOrbitals,np*maxijk)
+!      alloc%LHStype(iODtype,iGeo+1)%maxPrimTUV   = MAX(np*nTUV,totOrbitals,np*maxijk)
+      alloc%LHStype(iODtype,iGeo+1)%maxPrimTUV   = np*nTUV
       Alloc%LHStype(iODtype,iGeo+1)%maxCont      = ODB%BATCH(I)%AO(1)%p%maxContracted*ODB%BATCH(I)%AO(2)%p%maxContracted
       Alloc%LHStype(iODtype,iGeo+1)%maxnAng      = ODB%BATCH(I)%nAngmom
+      Alloc%LHStype(iODtype,iGeo+1)%maxAngmom    = maxAngmom
       Alloc%LHStype(iODtype,iGeo+1)%maxangmomOrb = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
       Alloc%LHStype(iODtype,iGeo+1)%maxTUV       = nTUV
-      Alloc%LHStype(iODtype,iGeo+1)%maxTotOrb    = totOrbitals
+      Alloc%LHStype(iODtype,iGeo+1)%maxTotOrb    = max(totOrbitals,np*maxijk)
       Alloc%LHStype(iODtype,iGeo+1)%maxijk       = maxijk
       Alloc%LHStype(iODtype,iGeo+1)%maxETUVlen   = nETUV
    ELSE
       IF (endAngmom+1.GT. 20) CALL LSQUIT('Error maxPrimAngmomRHS SelectODTypesFromODbatch',lupri)
       alloc%maxPrimAngmomRHS(endAngmom+1) = max(alloc%maxPrimAngmomRHS(endAngmom+1),np)
       alloc%RHStype(iODtype,iGeo+1)%maxPrim      = np
-      alloc%RHStype(iODtype,iGeo+1)%maxPrimTUV   = MAX(np*nTUV,totOrbitals,np*maxijk)
+!     alloc%RHStype(iODtype,iGeo+1)%maxPrimTUV   = MAX(np*nTUV,totOrbitals,np*maxijk)
+      alloc%RHStype(iODtype,iGeo+1)%maxPrimTUV   = np*nTUV
       Alloc%RHStype(iODtype,iGeo+1)%maxCont      = ODB%BATCH(I)%AO(1)%p%maxContracted*ODB%BATCH(I)%AO(2)%p%maxContracted
       Alloc%RHStype(iODtype,iGeo+1)%maxnAng      = ODB%BATCH(I)%nAngmom
+      Alloc%RHStype(iODtype,iGeo+1)%maxAngmom    = maxAngmom
       Alloc%RHStype(iODtype,iGeo+1)%maxangmomOrb = max(ODB%BATCH(I)%AO(1)%p%maxAngmom,ODB%BATCH(I)%AO(2)%p%maxAngmom)
       Alloc%RHStype(iODtype,iGeo+1)%maxTUV       = nTUV
-      Alloc%RHStype(iODtype,iGeo+1)%maxTotOrb    = totOrbitals
+      Alloc%RHStype(iODtype,iGeo+1)%maxTotOrb    = max(totOrbitals,np*maxijk)
       Alloc%RHStype(iODtype,iGeo+1)%maxijk       = maxijk
       Alloc%RHStype(iODtype,iGeo+1)%maxETUVlen   = nETUV
    ENDIF
@@ -4141,17 +4151,20 @@ DO ipass=1,npassTypes
       ENDDO
       totorb = Q(I)%orbital1%totOrbitals*Q(I)%orbital2%totOrbitals
       alloc%RHStype(ipass,iGeo+1)%maxPrim      = maxnp
-      alloc%RHStype(ipass,iGeo+1)%maxPrimTUV   = MAX(maxnp*Q(I)%nTUV,totOrb,maxnp*maxijk)
+!      alloc%RHStype(ipass,iGeo+1)%maxPrimTUV   = MAX(maxnp*Q(I)%nTUV,totOrb,maxnp*maxijk)
+      alloc%RHStype(ipass,iGeo+1)%maxPrimTUV   = maxnp*Q(I)%nTUV
       Alloc%RHStype(ipass,iGeo+1)%maxCont      = Q(I)%Orbital1%maxContracted*Q(I)%Orbital2%maxContracted
       Alloc%RHStype(ipass,iGeo+1)%maxnAng      = Q(I)%nAngmom
+      Alloc%RHStype(ipass,iGeo+1)%maxAngmom    = Q(I)%maxAngmom
       Alloc%RHStype(ipass,iGeo+1)%maxangmomOrb = max(Q(I)%Orbital1%maxAngmom,Q(I)%Orbital2%maxAngmom)
       Alloc%RHStype(ipass,iGeo+1)%maxTUV       = Q(I)%nTUV
 !     Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = Q(I)%totOrbitals(Q(I)%endGeoOrder+1)
-      IF (iGeo.GE.Q(I)%startGeoOrder) THEN
-        Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = Q(I)%totOrbitals(iGeo+1)
-      ELSE
-        Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = 0
-      ENDIF
+!     IF (iGeo.GE.Q(I)%startGeoOrder) THEN
+!       Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = Q(I)%totOrbitals(iGeo+1)
+!     ELSE
+!       Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = 0
+!     ENDIF
+      Alloc%RHStype(ipass,iGeo+1)%maxTotOrb    = totorb
       Alloc%RHStype(ipass,iGeo+1)%maxijk       = maxijk      
       Alloc%RHStype(ipass,iGeo+1)%maxETUVlen   = nETUV
    ENDIF
@@ -4288,6 +4301,7 @@ AllocMax%maxPrimTUV   = MAX(AllocMax%maxPrimTUV,  Alloc%maxPrimTUV)
 AllocMax%maxnAng      = MAX(AllocMax%maxnAng,     Alloc%maxnAng)
 AllocMax%maxCont      = MAX(AllocMax%maxCont,     Alloc%maxCont)
 AllocMax%maxAngmomOrb = MAX(AllocMax%maxAngmomOrb,Alloc%maxAngmomOrb)
+AllocMax%maxAngmom    = MAX(AllocMax%maxAngmom,   Alloc%maxAngmom)
 AllocMax%maxTUV       = MAX(AllocMax%maxTUV,      Alloc%maxTUV)
 AllocMax%maxTotOrb    = MAX(AllocMax%maxTotOrb,   Alloc%maxTotOrb)
 AllocMax%maxijk       = MAX(AllocMax%maxijk,      Alloc%maxijk)
@@ -4445,7 +4459,7 @@ Character*(*)       :: side
 !Integer,optional    :: maxpassfortype(nPasstype)
 !TYPE(ODBATCH)       :: ODbat(nbatches)
 !
-Integer             :: i1,i2,l1,l2,ijk1,ijk2,ijk,maxijk,I,nprim
+Integer             :: i1,i2,l1,l2,ijk1,ijk2,ijk,maxijk,I,nprim,nOrb1,nOrb2
 Integer             :: angMom,maxangmom,totOrbitals,maxtotorbitals,NGEODERIVCOMP,NMOM
 Integer             :: maxprim,endangmom,maxtuv,maxcont,maxnangmom,nMagComp
 Integer             :: MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK,MAXnTUV,l,nTUV
@@ -4532,6 +4546,15 @@ DO I=1,ODbat%nbatches
 & ODbat%BATCH(I)%AO(1)%p%nOrbitals(i1)*ODbat%BATCH(I)%AO(2)%p%nOrbitals(i2)*NGEODERIVCOMP*NMOM*NMAGDERIVCOMP
       ENDDO
    ENDDO
+   nOrb1 = 0
+   DO I1=1,ODbat%BATCH(I)%AO(1)%p%nAngmom
+     nOrb1 = nOrb1 + ODbat%BATCH(I)%AO(1)%p%nOrbitals(i1)
+   ENDDO
+   nOrb2 = 0
+   DO I2=1,ODbat%BATCH(I)%AO(2)%p%nAngmom
+     nOrb2 = nOrb2 + ODbat%BATCH(I)%AO(2)%p%nOrbitals(i2)
+   ENDDO
+   totOrbitals = nOrb1*norb2*NGEODERIVCOMP*NMOM*NMAGDERIVCOMP
    MAXPRIMIJK = MAX(MAXPRIMIJK,maxijk*nprim)
    maxTotorb = MAX(maxTotorb,totOrbitals)
    maxijk2 = MAX(maxijk2,maxijk)
@@ -4554,22 +4577,24 @@ ENDDO
 
 IF(LHS)THEN
    Alloc%LHSmax%maxPrim       = maxprim
-   Alloc%LHSmax%maxPrimTUV    = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
+!   Alloc%LHSmax%maxPrimTUV    = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
+   Alloc%LHSmax%maxPrimTUV    = MAXPRIMTUV
    Alloc%LHSmax%maxnAng       = maxnAngmom
    Alloc%LHSmax%maxCont       = maxCont
-   Alloc%LHSmax%maxAngmomOrb  = max(maxA,maxB, Alloc%LHSmax%maxAngmomOrb)
    Alloc%LHSmax%maxAngmom     = max(maxAngmom, Alloc%LHSmax%maxAngmom)
+   Alloc%LHSmax%maxAngmomOrb  = max(maxA,maxB, Alloc%LHSmax%maxAngmomOrb)
    Alloc%LHSmax%maxTUV        = max(maxTUV,    Alloc%LHSmax%maxTUV)
    Alloc%LHSmax%maxTotOrb     = max(maxTotorb, Alloc%LHSmax%maxTotOrb)
    Alloc%LHSmax%maxijk        = max(maxijk2,   Alloc%LHSmax%maxijk)
    Alloc%LHSmax%maxETUVlen    = MAXPRIMTUVIJK!maxlenETUV
 ELSE
    Alloc%RHSmax%maxPrim       = maxprim
-   Alloc%RHSmax%maxPrimTUV    = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
+!   Alloc%RHSmax%maxPrimTUV    = max(MAXPRIMTUV,MAXTOTORB,MAXPRIMIJK)
+   Alloc%RHSmax%maxPrimTUV    = MAXPRIMTUV
    Alloc%RHSmax%maxnAng       = maxnAngmom
    Alloc%RHSmax%maxCont       = maxCont
-   Alloc%RHSmax%maxAngmomOrb  = max(maxA,maxB, Alloc%RHSmax%maxAngmomOrb)
    Alloc%RHSmax%maxAngmom     = max(maxAngmom, Alloc%RHSmax%maxAngmom)
+   Alloc%RHSmax%maxAngmomOrb  = max(maxA,maxB, Alloc%RHSmax%maxAngmomOrb)
    Alloc%RHSmax%maxTUV        = max(maxTUV,    Alloc%RHSmax%maxTUV)
    Alloc%RHSmax%maxTotOrb     = max(maxTotorb, Alloc%RHSmax%maxTotOrb)
    Alloc%RHSmax%maxijk        = max(maxijk2,   Alloc%RHSmax%maxijk)

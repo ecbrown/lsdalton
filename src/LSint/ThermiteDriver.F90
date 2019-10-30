@@ -162,16 +162,17 @@ integer               :: maxpasses,TOTmaxpasses,nPassTypes,iPassType
 integer               :: nLHSODTypes,numpasses,nPrimPL,currentODtype
 integer               :: numnodes
 Integer,pointer :: Maxpassfortype(:),Myjobs(:)
-integer :: iODType,IP,irhstmp,ILHSCOUNT,IODLHS,nthreads,tid,lGeo,rGeo
+integer :: iODType,IP,irhstmp,ILHSCOUNT,IODLHS,nthreads,tid,lGeo,rGeo,nijk
 type(integerpointer),pointer :: TypeOverlapIndex(:),PassTypeOverlapIndex(:) 
 integer,pointer :: OverlapList(:),ILHSCOUNTINDEX(:)
 real(realk) :: maxint,TS,TE
-integer(kind=long) :: WORKLENGTH,WORKLENGTH2,WORKLENGTH3,WORK1EST
+integer(kind=long) :: WORKLENGTH,WORKLENGTH2,WORKLENGTH3,WORKLENGTH4,maxPrim,WORK1EST
 real(realk)           :: ReductionECONT(input%NDMAT_RHS)
 
 #ifdef VAR_OMP
 integer, external :: OMP_GET_NUM_THREADS,OMP_GET_THREAD_NUM
 #endif
+
 IF (IPRINT.GT. 5) THEN
   CALL LSHEADER(LUPRI,'McMurchieDavidson')
   WRITE(LUPRI,'(1X,A)') ''
@@ -233,7 +234,7 @@ IF(.NOT.INPUT%noOMP)call mem_TurnONThread_Memory()
 !$OMP DEFAULT(none) PRIVATE(maxint,tid,nthreads,integral,ILHSCOUNT,currentODtype,&
 !$OMP iODtype,P,PQ,ILHS,IRHS,iPassType,numpasses,Start_RHS,End_RHS,PassQ,screen,&
 !$OMP maxPassesFortypes,TOTmaxpasses,WORKLENGTH,WORK1EST,WORKLENGTH2,WORKLENGTH3,&
-!$OMP OverlapList,maxpasses,doPasses,TS,TE,Myjobs,&
+!$OMP WORKLENGTH4,nijk,maxPrim,OverlapList,maxpasses,doPasses,TS,TE,Myjobs,&
 !$OMP IRHSTMP) SHARED(sharedTUV,Allocations,Input,OD_LHS,OD_RHS,nOverlapOfPassType,&
 !$OMP PassTypeOverlapIndex,numnodes,lGeo,rGeo,&
 #ifdef VAR_MPI
@@ -293,12 +294,21 @@ ENDDO
 !alloc workarray
 !LHS requirements
 WORKLENGTH = 0
+maxPrim    = 0
 lGeo = Input%geoDerOrderP+1
 DO iODType=1,nLHSODtypes
+   !nijk is the number of Cartesian ijk's for the overlap
+   nijk = Allocations%LHStype(iODtype,lGeo)%maxangmomOrb+1
+   nijk = nijk*(nijk+1)/2
+   nijk = nijk*nijk
    WORK1EST = Allocations%LHStype(iODtype,lGeo)%maxprim*Allocations%LHStype(iODtype,lGeo)%maxCont&
-        &     +2*Allocations%LHStype(iODtype,lGeo)%maxETUVlen&
-        &     +Allocations%LHStype(iODtype,lGeo)%maxijk*Allocations%LHStype(iODtype,lGeo)%maxijk
-   WORKLENGTH = MAX(WORKLENGTH,WORK1EST)
+        &     +2*Allocations%LHStype(iODtype,lGeo)%maxETUVlen
+   WORKLENGTH2 = Allocations%LHStype(iODtype,lGeo)%maxETUVlen &
+        &        + Allocations%LHStype(iODtype,lGeo)%maxprim*Allocations%LHStype(iODtype,lGeo)%maxijk* &
+        &          Allocations%LHStype(iODtype,lGeo)%maxTUV &
+        &        + Allocations%LHStype(iODtype,lGeo)%maxijk*nijk
+   maxPrim     = max(maxPrim,Allocations%LHStype(iODtype,lGeo)%maxprim)
+   WORKLENGTH = MAX(WORKLENGTH,WORK1EST,WORKLENGTH2)
 ENDDO
 !intermediate
 WORKLENGTH = WORKLENGTH+Allocations%LHSmax%maxprim*Allocations%RHSmax%maxprim
@@ -309,13 +319,19 @@ DO iODType=1,nLHSODtypes
    CALL determineMaxPassesForType(Allocations,iODtype,nPassTypes,maxPassesFortypes,1,&
         &INPUT%DO_PASSES,nOverlapOfPassType,lupri)
    DO iPassType=1,nPassTypes
+      !nijk is the number of Cartesian ijk's for the overlap
+      nijk = Allocations%RHStype(iPassType,rGeo)%maxangmomOrb+1
+      nijk = nijk*(nijk+1)/2
+      nijk = nijk*nijk
       WORK1EST = Allocations%RHStype(iPassType,rGeo)%maxprim*Allocations%RHStype(iPassType,rGeo)%maxCont&
-           &     +2*Allocations%RHStype(iPassType,rGeo)%maxETUVlen*maxPassesForTypes(iPassType)&
-           &     +Allocations%RHStype(iPassType,rGeo)%maxijk*Allocations%RHStype(iPassType,rGeo)%maxijk
-      WORKLENGTH2 = MAX(WORKLENGTH2,WORK1EST)
-      WORK1EST = Allocations%LHStype(iODtype,lGeo)%maxprim*Allocations%RHStype(iPassType,rGeo)%maxprim&
-     &           *maxPassesForTypes(iPassType)
-      WORKLENGTH2 = MAX(WORKLENGTH2,WORK1EST)
+           &     +2*Allocations%RHStype(iPassType,rGeo)%maxETUVlen*maxPassesForTypes(iPassType)
+     WORKLENGTH3 = Allocations%RHStype(iPassType,rGeo)%maxETUVlen &
+          &        + Allocations%RHStype(iPassType,rGeo)%maxprim*Allocations%RHStype(iPassType,rGeo)%maxijk* &
+          &          Allocations%RHStype(iPassType,rGeo)%maxTUV &
+          &        + Allocations%RHStype(iPassType,rGeo)%maxijk*nijk
+      WORKLENGTH4 = maxPrim*Allocations%RHStype(iPassType,rGeo)%maxprim&
+     &              *maxPassesForTypes(iPassType)
+      WORKLENGTH2 = MAX(WORKLENGTH2,WORKLENGTH3,WORKLENGTH4,WORK1EST)
    ENDDO
 ENDDO
 WORKLENGTH3 = MAX(WORKLENGTH2,WORKLENGTH)
@@ -3040,20 +3056,18 @@ integer :: i
     PQ%Q%p            => Q
     PQ%reverseOrder = .FALSE.
  ENDIF
-!simen Refine!
  PQ%nPrimitives    = P%nPrimitives*P%nPasses   * Q%nPrimitives*Q%nPasses
  PQ%maxContracted  = P%maxContracted * Q%maxContracted
  PQ%minAngmom      = P%minAngmom     + Q%minAngmom
  PQ%maxAngmom      = P%maxAngmom     + Q%maxAngmom
  PQ%startAngmom    = P%startAngmom   + Q%startAngmom 
- PQ%endAngmom      = PQ%maxAngmom    + INPUT%geoDerivOrder + input%CMorder &
+ PQ%endAngmom      = PQ%maxAngmom    + INPUT%geoDerivOrder & 
      &               + INPUT%magderOrderP + INPUT%magderOrderQ
 
  PQ%samePQ         = INPUT%sameODs .AND. (ILHS .EQ. IRHS)
  PQ%nAngmom        = P%nAngmom       * Q%nAngmom 
  IF (PQ%samePQ) THEN
   PQ%nAngmom = PQ%P%p%nAngmom*(PQ%P%p%nAngmom+1)/2
-!  PQ%nPrimitives = P%nPrimitives*(P%nPrimitives+1)/2
  ENDIF
 !Dimensions according to nPrimitives
 coulomb = ((PQ%Operator.EQ.CoulombOperator).OR.(PQ%Operator.EQ.ErfOperator)).OR.&
@@ -3362,11 +3376,12 @@ IF(dim1*ijkdiff.GT.allocIntmaxTUVdim)THEN
    print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
    call lsquit('alloc error',lupri)
 ENDIF
-IF(dim1*P%ngeoDerivComp*ijk.GT.allocIntmaxTUVdim)THEN
+IF(dim1*getODgeoComp(iOrder,P%single)*ijk.GT.allocIntmaxTUVdim)THEN
    print*,'dim1',dim1
    print*,'ijk',ijk
-   print*,'P%nGeoDerivComp',P%nGeoDerivComp
+   print*,'getODgeoComp',getODgeoComp(iOrder,P%single)
    print*,'nOperatorComp',nOperatorComp
+   print*,'iOrder',iOrder
    print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
    call lsquit('alloc error : TK1',lupri)
 ENDIF
@@ -3628,13 +3643,17 @@ IF (.NOT.contAng) THEN !Default AO ordering: angular,contracted
      print*,'nB',nB
      print*,'ndim5P',ndim5P
      print*,'nPassP',nPassP
+     print*,'nP(:)',P%totOrbitals(:)
      print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
      call lsquit('AddToPQ1 alloc error nA*nB*ndim5P*nPassP > allocIntmaxTUVdim',lupri)
   ENDIF
   IF(nCont*ndim5P*nAng.GT.allocIntmaxTUVdim)THEN
-     print*,'nCont  ',nCont
+CALL PRINT_OVERLAP(P,lupri,IPRINT,'P')
+CALL PRINT_OVERLAP(Q,lupri,IPRINT,'Q')
+     print*,'nCont  ',nCont,nContA,nContB,P%nPasses,angA,angB,iAngmom
      print*,'ndim5P',ndim5P
      print*,'nAng   ',nAng
+     print*,'nP(:)',P%totOrbitals(:)
      print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
      call lsquit('AddToPQ1 alloc error nCont*nAng*ndim5P > allocIntmaxTUVdim',lupri)
   ENDIF
@@ -3648,13 +3667,15 @@ IF (.NOT.contAng) THEN !Default AO ordering: angular,contracted
      print*,'nQ',nQ
      print*,'nA',nA
      print*,'nB',nB
+     print*,'nC',nC
+     print*,'nD',nD
      print*,'ndim5Q',ndim5Q
      print*,'ndim5P',ndim5P
      print*,'nPassP',nPassP
      print*,'nPassQ',nPassQ
      print*,'nOperatorComp',nOperatorComp
-     print*,'nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp',&
-          & nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp
+     print*,'nC*nD*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp',&
+          & nC*nD*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp
      print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
      call lsquit('AddToPQgen alloc error nQ*nA*nB*ndim5Q*ndim5P*nPassP*nPassQ*nOperatorComp > allocIntmaxTUVdim',lupri)
   ENDIF
@@ -4321,7 +4342,8 @@ nDerivQ = Integral%rhsGeoComp
 
 !Loop over integral components
 !Simen: could be revised for efficiency. Rather than having a loop here, move the 
-!       nOperatorComp dimension into all relevant routines
+!       nOperatorComp dimension into all relevant routines. If so, remember to increase 
+!       all dimensions accordingly
 DO iOrder=1,Input%nOperatorComp
    !Loop over angular contributions sharing the set of primitive functions
    DO iAngmom=1,PQ%Q%p%nAngmom
@@ -4331,7 +4353,6 @@ DO iOrder=1,Input%nOperatorComp
 
       !OUT(nContQ,nPassQ,nPrimP,nPassP,ntuvP,ijkQ+)
       CALL ContractBasis(Integral,PQ%Q%p,iAngmom,LUPRI,IPRINT)
-
       !OUT(nContQ,nPassQ,nPrimP,nPassP,ntuvP,nDerivQ,ijkQ)
       CALL extractDifferentiated(Integral,PQ%Q%p,iAngmom,Integral%rhsGeoOrder,nDerivQ,&
     &                            Input%nOperatorComp,LUPRI,IPRINT)
@@ -4421,7 +4442,6 @@ ELSE
       l1 = Q%orbital1%angmom(Q%indexAng1(iangmom))
       l2 = Q%orbital2%angmom(Q%indexAng2(iangmom))
       CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,Q%sphericalEcoeff,derQ,Q%single)
-!      print*,'debug 53 Ecoeffs',Integral%nPrim*Integral%nAng*ijk
       call mem_workpointer_alloc(Ecoeffs,Integral%nPrim*Integral%nAng*ijk)
       CALL BuildEcoeffTensor(integral%TUV,Q,signQ,Ecoeffs,ijk,ijkcart,&
            & Integral%nAng,Integral%nPrim,iAngmom,derQ,Q%nPasses,LUPRI,IPRINT,1)
@@ -4430,6 +4450,8 @@ ELSE
          IF(Q%nPrimitives*Q%nPasses*nP*ntuvPQ*nEFG.GT.allocIntmaxTUVdim)THEN
             write(lupri,*) 'allocIntmaxTUVdim',Q%nPrimitives*Q%nPasses*nP*ntuvPQ*nEFG,allocIntmaxTUVdim
             write(lupri,*) 'allocIntmaxTUVdim',Q%nPrimitives,Q%nPasses,nP,ntuvPQ,nEFG
+            CALL PRINT_OVERLAP(PQ%P%p,6,1000,'LHS')
+            CALL PRINT_OVERLAP(PQ%Q%p,6,1000,'RHS') 
             call lsquit('DirectcontractEQseg alloc error1',lupri)
          ENDIF
          IF(Q%nPasses*nP*ntuvP*ijk.GT.allocIntmaxTUVdim)THEN
@@ -4711,7 +4733,7 @@ Integer     :: jP,jQ,tP,uP,vP,tQ,uQ,vQ,ituvP,ituvQ,ituvPQ,iOrbP,ijkQ,M
 Integer     :: iPrimPQ,iOFF,lupri,iituvP,iituvQ,inTUVPQ,iE,iPrimQ,iprimP,iprimQP
 Real(realk),parameter :: D2=2.0E0_realk,D1=1.0E0_realk
 Real(realk),pointer  :: TMP(:)
-!print*,'MEM_WORKPOINTER_ALLOC(TMP,nPrim)',nPrim,nPrimQ,nPrimP,nPasses
+!print*,'DirectSingleHermiteEcoeffgen MEM_WORKPOINTER_ALLOC(TMP,nPrim)',nPrim,nPrimQ,nPrimP,nPasses
 CALL MEM_WORKPOINTER_ALLOC(TMP,nPrim)
 IF(Q%contractbasis)then
    iPrimQ=0
@@ -6544,6 +6566,7 @@ Integer :: passlist(5),iPassType,maxTUVdimTEMP,maxPrimTEMP,MEMUSAGE,ipass
 integer :: trialnpass,maxOrb,maxOrbTEMP,maxTUVdimTEMP2,maxPrimTEMP2,maxOrbTEMP2
 integer :: maxTUVdimTEMP3,maxPrimTEMP3,maxOrbTEMP3,MEMUSAGE3,CARTORDER,nEFG
 integer :: nGeo,startDer,endDer,iGeo,lGeo,rGeo,mp
+integer :: mPrim,mAng,mijk,mOrb,mTUV
 
 call determineMaxPassesForType(Alloc,iAlloc,npassTypes,MaxPassesForType,&
      & ndmat,dopasses,nOverlapOfPassType,lupri)
@@ -6556,7 +6579,27 @@ DO rGeo=0,max(alloc%maxGeoLHS,alloc%maxGeoRHS)
   IF ((lGeo.GT.alloc%maxGeoLHS).OR.(rGeo.GT.alloc%maxGeoRHS)) CYCLE
   do iPassType=1,nPassTypes
      mp=MaxPassesForType(iPassType)
-     maxTUVdimTEMP = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV*Alloc%RHStype(iPassType,rGeo+1)%maxPrimTUV
+     mPrim     = Alloc%RHStype(iPassType,rGeo+1)%maxPrim
+     mAng      = Alloc%RHStype(iPassType,rGeo+1)%maxAngmom + Alloc%LHStype(iAlloc,lGeo+1)%maxAngmom+lGeo+rGeo
+     mijk      = Alloc%RHStype(iPassType,rGeo+1)%maxijk
+     mOrb      = Alloc%RHStype(iPassType,rGeo+1)%maxTotOrb
+     mTUV      = (mAng+1)*(mAng+2)*(mAng+3)/6
+
+     !RTUV
+     maxTUVdimTEMP = mp*mPrim*Alloc%LHStype(iAlloc,lGeo+1)%maxPrim*mTUV
+
+     !ExtractDifferentiated/ContractEcoeffQ, addPQ
+     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV*max(mPrim*mijk,mOrb))
+
+     !DistributeHermiteP
+     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV*mOrb)
+
+     !ContractEcoeffP
+     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrim*Alloc%LHStype(iAlloc,lGeo+1)%maxijk*mOrb)
+
+     !addPQ
+     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb*mOrb)
+
      maxPrimTEMP   = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrim   *Alloc%RHStype(iPassType,rGeo+1)%maxPrim
      maxOrbTEMP    = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb *Alloc%RHStype(iPassType,rGeo+1)%maxTotOrb
      maxTUVdim     = MAX(maxTUVdim,maxTUVdimTEMP)
@@ -6569,13 +6612,6 @@ CARTORDER=CARTORDER+Input%PropmaxM+Input%PropmaxD
 IF(Input%PropRequireBoys.GT.-1)CARTORDER=CARTORDER+Input%PropRequireBoys
 nEFG = (CARTORDER+1)*(CARTORDER+2)*(CARTORDER+3)/6
 
-nGeo = 1
-IF(INPUT%GEODERIVORDER.GE.1) THEN
-  call getInputDerivativeInfo(INPUT%GEODERIVORDER,startDer,endDer,input,.FALSE.,.FALSE.)
-  DO iGeo=endDer,startDer,-1
-    nGeo=max(nGeo,getODgeoComp(iGeo,.FALSE.)*getODgeoComp(INPUT%GEODERIVORDER-iGeo,.FALSE.))
-  ENDDO
-ENDIF
 maxTUVdim = maxTUVdim*nEFG
 IF(INPUT%PROPTYPE.EQ.42)THEN
    maxTUVdim = maxTUVdim*9

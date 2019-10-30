@@ -610,12 +610,12 @@ ELSE
     n2  = nbasis
   ENDIF
 
-#if 0
+#if 1
   !Calculate EP integrals contracted with multipole moments: sum_N \sum_m (ab|R(N)) moments(N,m)
 
   !Init the contraction rules
   call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
-       &                   AO1,AO2,AOpCharge,AOempty,nEPcomp,&
+       &                   AO1,AO2,AOpCharge,AOempty,nGeoDeriv,nEPcomp,&
        &                   ContractedInttype,Setting,lupri,1)
 
   setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
@@ -625,10 +625,10 @@ ELSE
   call tt_assign(tmom,mom)
 
   call tt_add_cont_single(setting%output%tt_contract,1,AO1,AO2,AOpCharge,AOempty,&
-     &                    nEPcomp,ContractedInttype,Setting,lupri,luerr, &
-     &                    tmom,(/3,5/),D1,'EP moment matrix')
+     &                    ContractedInttype,Setting,lupri,luerr, &
+     &                    tmom,(/3,tt_oper/),D1,'EP moment matrix')
 
-  call initIntegralOutputDims(setting%output,n1,n2,1,1,1)
+  call initIntegralOutputDims(setting%output,n1,n2,npoints,1,nGeoDeriv,nOper=nEPcomp)
 
   CALL tt_getIntegrals(AO1,AO2,AOpCharge,AOempty,epOperator,intSpec,ContractedInttype, &
        &               setting,lupri,luerr,geoDerivOrder=geoOrder,EPparam=(/startOrder,endOrder,nEPcomp/))
@@ -822,9 +822,9 @@ IF (present(geoderiv)) THEN
 ENDIF
 !Init the contraction rules according to the number of tuples
 call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
-     &                   AO1,AO2,AOpCharge,AOempty,EPpar(3)*nGeoDerivComp,&
+     &                   AO1,AO2,AOpCharge,AOempty,nGeoDerivComp,EPpar(3),&
      &                   ContractedInttype,Setting,lupri,1)
-call tt_add_cont_empty(setting%output%tt_contract,1,(/1,2,3,4,5/),elements=ep_elements)
+call tt_add_cont_empty(setting%output%tt_contract,1,(/1,2,3,4,tt_geo,tt_oper/),elements=ep_elements)
 
 setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
 
@@ -3455,7 +3455,7 @@ a = (/ contract1,contract2,6/) !The index of contraction for contractMatA
 
 !Init the contraction rules according to the number of tuples
 call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
-     &                   AORdefault,AORdefault,AORdefault,AORdefault,dim5,&
+     &                   AORdefault,AORdefault,AORdefault,AORdefault,dim5,1,&
      &                   ContractedInttype,Setting,lupri,1)
 setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
 
@@ -3466,7 +3466,7 @@ call II_mat_to_tt(ContractMat1,ncontract,tt1,(/ AORdefault,AORdefault /),a(1:2),
 
 !Add the rule for the tuple
 call tt_add_cont_single(setting%output%tt_contract,1,AORdefault,AORdefault,AORdefault,AORdefault,&
-   &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+   &                    ContractedInttype,Setting,lupri,luerr, &
    &                    tt1,a,fac,'Singly contracted ERIs')
 
 !Set full contraction matrices
@@ -3614,7 +3614,7 @@ b = (/ contractB1,contractB2,7/) !The index of contraction for contractMatB
 IF (doadd) b(3) = 6 !If doadd let the 3rd index of A and B be equal to indicate contraction over this joint index
 !Init the contraction rules according to the number of tuples
 call tt_init_contraction(setting%output%tt_contract,nRules,.FALSE.,&
-     &                   AORdefault,AORdefault,AORdefault,AORdefault,dim5,&
+     &                   AORdefault,AORdefault,AORdefault,AORdefault,dim5,1,&
      &                   ContractedInttype,Setting,lupri,1)
 setting%output%do_tt_cont = .TRUE.
 !Loop over the tuples
@@ -3635,7 +3635,7 @@ DO ituple=1,dmat_len_tuple !Loop over density tuples
 
   !Add the rule for the tuple
   call tt_add_cont_double(setting%output%tt_contract,ituple,AORdefault,AORdefault,AORdefault,AORdefault,&
-     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    ContractedInttype,Setting,lupri,luerr, &
      &                    ttA(ituple),ttB(ituple),a,b,fac,'Doubly contracted integrals')
   !Increment the pointer offset to the next tuple
   n_a_acc = n_a_acc + n_contract_a(ituple)
@@ -3955,26 +3955,27 @@ END SUBROUTINE II_get_hodi_eri_4center
 !> \brief Calculates the differentiated nuclear-electron attraction, overlap or kinetic operator integral matrix
 !> \author S. Reine
 !> \date 2015-04-20
-!> \param lupri Default print unit
-!> \param luerr Default error print unit
-!> \param setting Integral evalualtion settings
+!> \param lupri    default print unit
+!> \param luerr    default error print unit
+!> \param setting  integral evalualtion settings
 !> \param oneElMat the differentiated 1-electron integral - for nucel the
-!>        nuclei are summed over according to  d/dR_e sum_C (ab|C)Z_C
-!> \param DIM1 the dimension of orbital 1
-!> \param DIM2 the dimension of orbital 2
-!> \param DIM5 the number of differential components
-!> \param geoderiv Specifies the geoemetrical derivative order
-SUBROUTINE II_get_hodi_1el_mat(LUPRI,LUERR,SETTING,oneElMat,oneElType,dim1,dim2,dim5,geoderiv)
+!>        nuclei   are summed over according to  d/dR_e sum_C (ab|C)Z_C
+!> \param DIM1     the dimension of orbital 1
+!> \param DIM2     the dimension of orbital 2
+!> \param nDeriv   the number of differential components
+!> \param nComp    the number of operatorcomponents
+!> \param geoderiv specifies the geoemetrical derivative order
+SUBROUTINE II_get_hodi_1el_mat(LUPRI,LUERR,SETTING,oneElMat,oneElType,dim1,dim2,nDeriv,nComp,geoderiv)
 IMPLICIT NONE
 TYPE(LSSETTING)          :: SETTING
-INTEGER                  :: LUPRI,LUERR,dim1,dim2,dim5
+INTEGER                  :: LUPRI,LUERR,dim1,dim2,nDeriv,nComp
 TYPE(Matrix),intent(out) :: oneElMat(:)
 Character(*),intent(IN)  :: oneElType
 Integer,optional         :: geoderiv
 !
-real(realk),pointer     :: outputintegral(:,:,:,:,:)
-real(realk),parameter   :: D1 = 1.E0_realk
-integer                 :: m
+real(realk),pointer,contiguous :: outputintegral(:,:,:,:,:,:),fullmat(:,:)
+real(realk),parameter          :: D1 = 1.E0_realk
+integer                        :: m,n,mn
 
 !Print input settings
 IF (setting%scheme%intprint.GT.1) THEN
@@ -3983,20 +3984,26 @@ IF (setting%scheme%intprint.GT.1) THEN
   write(lupri,'(2X,A,I5)')        'geoDeriv:       ',geoderiv
   write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
   write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
-  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
+  write(lupri,'(2X,A,I5)')        'nDeriv:         ',nDeriv 
+  write(lupri,'(2X,A,I5)')        'nComp:          ',nComp
 ENDIF
 
-call mem_alloc(outputintegral,dim1,dim2,1,1,dim5)
-call ls_dzero(outputintegral,dim1*dim2*dim5)
-call II_get_hodi_1el(LUPRI,LUERR,SETTING,outputintegral,oneElType,dim1,dim2,dim5,geoderiv)
-DO m=1,dim5
-  call mat_set_from_full(outputintegral(:,:,:,:,m),D1,oneElMat(m))
+call mem_alloc(outputintegral,dim1,dim2,1,1,nDeriv,nComp)
+call ls_dzero(outputintegral,dim1*dim2*nDeriv*nComp)
+call II_get_hodi_1el(LUPRI,LUERR,SETTING,outputintegral,oneElType,dim1,dim2,nDeriv,nComp,geoderiv)
+mn=0
+DO m=1,nDeriv
+  DO n=1,nComp
+    mn = mn+1
+    fullmat(1:dim1,1:dim2) => outputintegral(:,:,1,1,m,n)
+    call mat_set_from_full(fullmat,D1,oneElMat(mn))
+  ENDDO
 ENDDO
 
 IF (setting%scheme%intprint.GT.2) THEN
   write(lupri,*) 'sqnorm2(Result):',oneElMat(1)%elms(1)
   write(lupri,'(2X,A)') 'sqnorm2(Mat): '
-  write(lupri,'(18X,10G18.5)') (mat_sqnorm2(oneElMat(m)),m=1,dim5)
+  write(lupri,'(18X,10G18.5)') (mat_sqnorm2(oneElMat(m)),m=1,nDeriv*nComp)
 ENDIF
 call mem_dealloc(outputintegral)
 
@@ -4013,19 +4020,20 @@ END SUBROUTINE II_get_hodi_1el_mat
 !>        nuclei are summed over according to  d/dR_e sum_C (ab|C)Z_C
 !> \param DIM1 the dimension of orbital alpha
 !> \param DIM2 the dimension of orbital beta
-!> \param DIM5 the number of differential components
+!> \param nDeriv   the number of differential components
+!> \param nComp    the number of operatorcomponents
 !> \param geoderiv Specifies the geoemetrical derivative order
-SUBROUTINE II_get_hodi_1el(LUPRI,LUERR,SETTING,outputintegral,oneElType,dim1,dim2,dim5,geoderiv)
+SUBROUTINE II_get_hodi_1el(LUPRI,LUERR,SETTING,outputintegral,oneElType,dim1,dim2,nDeriv,nComp,geoderiv)
 IMPLICIT NONE
 TYPE(LSSETTING)         :: SETTING
-INTEGER                 :: LUPRI,LUERR,dim1,dim2,dim5
-REAL(REALK),target,intent(inout),contiguous :: outputintegral(:,:,:,:,:)
+INTEGER                 :: LUPRI,LUERR,dim1,dim2,nDeriv,nComp
+REAL(REALK),target,intent(inout),contiguous :: outputintegral(:,:,:,:,:,:)
 Character(*),intent(IN) :: oneElType
 Integer,optional        :: geoderiv
 !
 Logical               :: dogeoderiv,nofamily,nucel
 integer               :: i,j,k,l,n,intSpec,geoOrder,nAtoms
-integer               :: AO1,AO2,AO3,AO4,Oper,n1,n2,n3,n4,n5
+integer               :: AO1,AO2,AO3,AO4,Oper,n1,n2,n3,n4,n5,n6
 real(realk),pointer   :: integrals(:),charges(:)
 type(tt_type)         :: tt1
 real(realk),parameter :: D1 = 1.E0_realk
@@ -4054,7 +4062,8 @@ IF (setting%scheme%intprint.GT.1) THEN
   write(lupri,'(2X,A,I5)')        'geoDeriv:       ',geoOrder
   write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
   write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
-  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
+  write(lupri,'(2X,A,I5)')        'nDeriv:         ',nDeriv
+  write(lupri,'(2X,A,I5)')        'nComp:          ',nComp
 ENDIF
 
 IF (dogeoderiv) THEN
@@ -4074,7 +4083,8 @@ n1   = dim1
 n2   = dim2
 n3   = 1
 n4   = 1
-n5   = dim5
+n5   = nDeriv
+n6   = nComp
 AO1  = AORdefault
 AO2  = AORdefault
 AO3  = AOEmpty
@@ -4104,10 +4114,10 @@ case default
   call lsquit('Error in II_get_hodi_1el - Unknown 1-electron case',lupri)
 end select
 
-integrals(1:n1*n2*n3*n4*n5) => outputintegral(:,:,:,:,:)
+integrals(1:n1*n2*n3*n4*n5*n6) => outputintegral(:,:,:,:,:,:)
 
 call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
-     &                   AO1,AO2,AO3,AO4,dim5,&
+     &                   AO1,AO2,AO3,AO4,nDeriv,nComp,&
      &                   ContractedInttype,Setting,lupri,1)
 IF (nucel) THEN
   call mem_alloc(charges,nAtoms)
@@ -4117,22 +4127,22 @@ IF (nucel) THEN
   call tt_init(tt1,(/AOpCharge/),(/1/),1,(/1/),0,ContractedInttype,Setting,lupri,luerr)
   call tt_assign(tt1,charges)
   call tt_add_cont_single(setting%output%tt_contract,1,AO1,AO2,AO3,AO4,&
-     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    ContractedInttype,Setting,lupri,luerr, &
      &                    tt1,(/3/),D1,'nuclear-electron attraction integrals')
 ELSE
-  call tt_add_cont_empty(setting%output%tt_contract,1,(/1,2,3,4,5/),elements=integrals)
+  call tt_add_cont_empty(setting%output%tt_contract,1,(/1,2,3,4,tt_geo,tt_oper/),elements=integrals)
 ENDIF
 setting%output%do_tt_cont = .TRUE.
 
-call initIntegralOutputDims(setting%output,n1,n2,n3*nAtoms,n4,n5)
-call ls_dzero(outputintegral,n1*n2*n3*n4*n5)
+call initIntegralOutputDims(setting%output,n1,n2,n3*nAtoms,n4,n5,nOper=n6)
+call ls_dzero(outputintegral,n1*n2*n3*n4*n5*n6)
  
 CALL tt_getIntegrals(AO1,AO2,AO3,AO4,Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
 IF (nucel) THEN
   call mem_dealloc(charges)
   call tt_free(tt1)
-  integrals(1:n1*n2*n3*n4*n5) = setting%output%tt_contract%output(1)%p%elms(:)
+  integrals(1:n1*n2*n3*n4*n5*n6) = setting%output%tt_contract%output(1)%p%elms(:)
 ENDIF
 
 call freeIntegralOutputDims(setting%output)
@@ -4150,18 +4160,20 @@ case ('dipole')
   SETTING%SCHEME%CMstart = 0
   IF (setting%scheme%intprint.GT.1) THEN
     write(lupri,'(2X,A)') 'dipole integrals:'
-    DO k=1,dim5
-      write(lupri,'(4X,A,I5)') '--derivative component',k
-      DO j=1,dim2
-        write(lupri,'(4X,10G18.5)') (outputintegral(i,j,1,1,k),i=1,dim1)
+    DO l=1,nComp
+      DO k=1,nDeriv
+        write(lupri,'(4X,A,I5)') '--derivative component',k
+        DO j=1,dim2
+          write(lupri,'(4X,10G18.5)') (outputintegral(i,j,1,1,k,l),i=1,dim1)
+        ENDDO
       ENDDO
     ENDDO
   ENDIF
 end select
 
 IF (setting%scheme%intprint.GT.1) THEN
-  write(lupri,*) 'sqnorm2(Result):',outputintegral(1,1,1,1,1)
-  write(lupri,'(2X,A,G18.5)') 'sqnorm2(int): ',sqrt(ddot(dim1*dim2*dim5,outputintegral,1,outputintegral,1))
+  write(lupri,*) 'sqnorm2(Result):',outputintegral(1,1,1,1,1,1)
+  write(lupri,'(2X,A,G18.5)') 'sqnorm2(int): ',sqrt(ddot(dim1*dim2*nDeriv*nComp,outputintegral,1,outputintegral,1))
 ENDIF
 
 END SUBROUTINE II_get_hodi_1el
@@ -4172,19 +4184,21 @@ END SUBROUTINE II_get_hodi_1el
 !> \param lupri Default print unit
 !> \param luerr Default error print unit
 !> \param setting Integral evalualtion settings
-!> \param expectation the differentiated 1-electron expectation (dimension dim5 = #geoderiv comp * nc), nc=1 if (add) else nc=ncontract)
+!> \param expectation the differentiated 1-electron expectation (dimension nGeo * nOper * nc), nc=1 if (add) else nc=ncontract)
 !> \param ContractMat the contraction matrices
 !> \param ncontract the nunber of contractions
 !> \param oneElType the type of one-electron contribution
 !> \param dim1 the dimension of orbital 1
 !> \param dim2 the dimension of orbital 2
-!> \param dim5 the number of differential components * nc (IF(add) nc=1;ELSE nc=ncontract)
+!> \param nGeo the number of differential components * nc (IF(add) nc=1;ELSE nc=ncontract)
+!> \param nOper the number of operator components
 !> \param geoderiv Specifies the geoemetrical derivative order
 !> \param add specifies whether the contractions should be added to one output or not
-SUBROUTINE II_get_hodi_1el_contract(LUPRI,LUERR,SETTING,expectation,ContractMat,ncontract,oneElType,dim1,dim2,dim5,geoderiv,add)
+SUBROUTINE II_get_hodi_1el_contract(LUPRI,LUERR,SETTING,expectation,ContractMat,ncontract,oneElType,&
+     &                              dim1,dim2,nGeo,nOper,geoderiv,add)
 IMPLICIT NONE
 TYPE(LSSETTING),intent(inout)    :: SETTING
-INTEGER,intent(IN)               :: LUPRI,LUERR,dim1,dim2,dim5,ncontract
+INTEGER,intent(IN)               :: LUPRI,LUERR,dim1,dim2,nGeo,nOper,ncontract
 REAL(REALK),target,intent(inout) :: expectation(:)
 TYPE(Matrix),intent(in)          :: ContractMat(ncontract)
 Character(*),intent(IN)          :: oneElType
@@ -4192,8 +4206,8 @@ Integer,optional                 :: geoderiv
 Logical,optional                 :: add
 !
 Logical               :: dogeoderiv,nofamily,case13,doadd
-integer               :: i,j,k,l,n,m,mn,intSpec,geoOrder,jj,kk
-integer               :: AO1,AO2,AO3,AO4,Oper,n1,n2,n3,n4,n5,m1,m2
+integer               :: i,j,k,l,n,m,mn,intSpec,geoOrder,jj,kk,iOper,iGeo,ic
+integer               :: AO1,AO2,AO3,AO4,Oper,n1,n2,n3,n4,n5,n6,m1,m2
 real(realk),pointer   :: integrals(:,:,:,:,:)
 real(realk),pointer   :: contractFull(:,:,:)
 real(realk),parameter :: D1 = 1.E0_realk
@@ -4228,7 +4242,8 @@ IF (setting%scheme%intprint.GT.1) THEN
   write(lupri,'(2X,A,L5)')        'add:            ',doadd
   write(lupri,'(2X,A,I5)')        'dim1:           ',dim1
   write(lupri,'(2X,A,I5)')        'dim2:           ',dim2
-  write(lupri,'(2X,A,I5)')        'dim5:           ',dim5
+  write(lupri,'(2X,A,I5)')        'nGeo:           ',nGeo
+  write(lupri,'(2X,A,I5)')        'nOper:          ',nOper
   IF (setting%scheme%intprint.GT.2) THEN
     write(lupri,'(2X,A)') 'sqnorm2(Cont):'
     write(lupri,'(18X,10G18.5)') (mat_sqnorm2(ContractMat(i)),i=1,ncontract)
@@ -4252,7 +4267,8 @@ n1     = dim1
 n2     = dim2
 n3     = 1
 n4     = 1
-n5     = dim5
+n5     = nGeo
+n6     = nOper
 AO1    = AORdefault
 AO2    = AORdefault
 AO3    = AOEmpty
@@ -4293,7 +4309,7 @@ ELSE
 ENDIF
 
 !Init the contraction rules according to the number of tuples
-call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,AO1,AO2,AO3,AO4,dim5,&
+call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,AO1,AO2,AO3,AO4,n5,n6,&
      &                   ContractedInttype,Setting,lupri,1)
 setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
 
@@ -4311,11 +4327,11 @@ IF (nucel) THEN
   call tt_init(tt2,(/AOpCharge/),(/1/),1,(/1/),0,ContractedInttype,Setting,lupri,luerr)
   call tt_assign(tt2,charges)
   call tt_add_cont_double(setting%output%tt_contract,1,AO1,AO2,AO3,AO4,&
-     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    ContractedInttype,Setting,lupri,luerr, &
      &                    tt1,tt2,a,(/3/),D1,'Singly-contracted nuclear-electron contribution')
 ELSE
   call tt_add_cont_single(setting%output%tt_contract,1,AO1,AO2,AO3,AO4,&
-     &                    dim5,ContractedInttype,Setting,lupri,luerr, &
+     &                    ContractedInttype,Setting,lupri,luerr, &
      &                    tt1,a,D1,'Singly-contracted 1-electron contribution')
 ENDIF
 
@@ -4323,13 +4339,21 @@ ENDIF
 nc=ncontract
 IF (doadd) nc=1
 
-call initIntegralOutputDims(setting%output,n1,n2,n3,n4,n5)
+call initIntegralOutputDims(setting%output,n1,n2,n3,n4,n5,nOper=n6)
 
 CALL tt_getIntegrals(AO1,AO2,AO3,AO4,Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
 call freeIntegralOutputDims(setting%output)
 
-expectation(:) = setting%output%tt_contract%output(1)%p%elms(:)
+!expectation(:) = setting%output%tt_contract%output(1)%p%elms(:)
+DO ic=1,nc
+ DO iOper=1,nOper
+  DO iGeo=1,nGeo
+    expectation(iOper+(iGeo-1)*nOper+(ic-1)*nGeo*nOper) &
+     & = setting%output%tt_contract%output(1)%p%elms(iGeo+(iOper-1)*nGeo+(ic-1)*nGeo*nOper)
+  ENDDO
+ ENDDO
+ENDDO
 call tt_free(tt1)
 IF (nucel) THEN
   call mem_dealloc(charges)
@@ -4345,7 +4369,7 @@ ENDIF
 
 IF (setting%scheme%intprint.GT.1) THEN
   write(lupri,'(2X,A)') 'expectation:'
-  write(lupri,'(18X,10G18.5)') (expectation(i),i=1,ncontract*dim5)
+  write(lupri,'(18X,10G18.5)') (expectation(i),i=1,ncontract*nGeo*nOper)
 ENDIF
 
 !Reset CM values for 'dipole' case
