@@ -10,6 +10,7 @@ Changed
 
 - Update PCMSolver to its 1.2.3 version
 - Derivative integrals/integral components for general-order electrostatic potentials
+- Minor improvements for geometry optimization: retain original atomic ordering and print xyz file
 
 LSDalton release v2018.0 (2018-11-19)
 -------------------------------------

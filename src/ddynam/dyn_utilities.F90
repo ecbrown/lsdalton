@@ -3,6 +3,7 @@ Use precision
 Use memory_handling
 Use ls_util
 Use files
+use fundamental, only: element_symbol
 Contains
 !===================
 !   Move_Molecule
@@ -439,35 +440,6 @@ End Subroutine Underline
 !  End Select
 !End Function Random_Num
 
-!====================
-!   Element_Symbol
-!====================
-Subroutine Element_Symbol(AtomNumber, Symbol)
-!
-! Returns the one- or two-character elemental symbol for a given atomic number
-!
-  Implicit None
-  Integer, Intent(In)                :: AtomNumber
-  Character(Len = 2), Intent(Out)    :: Symbol
-  Character(Len = 2), Dimension(103) :: AtomSymbol = &
-    (/ 'H ', 'He', 'Li', 'Be', 'B ', 'C ', 'N ', 'O ', 'F ', 'Ne', &
-       'Na', 'Mg', 'Al', 'Si', 'P ', 'S ', 'Cl', 'Ar', 'K ', 'Ca', &
-       'Sc', 'Ti', 'V ', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', &
-       'Ga', 'Ge', 'As', 'Se', 'Br', 'Kr', 'Rb', 'Sr', 'Y ', 'Zr', &
-       'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd', 'In', 'Sn', &
-       'Sb', 'Te', 'I ', 'Xe', 'Cs', 'Ba', 'La', 'Ce', 'Pr', 'Nd', &
-       'Pm', 'Sm', 'Eu', 'Gd', 'Tb', 'Dy', 'Ho', 'Er', 'Tm', 'Yb', &
-       'Lu', 'Hf', 'Ta', 'W ', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', &
-       'Tl', 'Pb', 'Bi', 'Po', 'At', 'Rn', 'Fr', 'Ra', 'Ac', 'Th', &
-       'Pa', 'U ', 'Np', 'Pu', 'Am', 'Cm', 'Bk', 'Cf', 'Es', 'Fm', &
-       'Md', 'No', 'Lr' /)
-  If ((AtomNumber < 1) .or. (AtomNumber > 103)) Then
-    Symbol = 'XX'
-  Else
-    Symbol = AtomSymbol(AtomNumber)
-  End If
-End Subroutine Element_Symbol
-
 !===================
 !   Name_Fragment
 !===================
@@ -493,7 +465,7 @@ Subroutine Name_Fragment(NAtoms, FragNum, Charges, Fragments, FragName)
            .or. (Fragments(J) == FragNum))) Cnt = Cnt + 1
     End Do
     If (Cnt > 0) Then
-      Call Element_Symbol(I, FragName(Pos:Pos+1))
+      FragName(Pos:Pos+1) = element_symbol(I)
       If (FragName(Pos+1:Pos+1) == ' ') Then
         Pos = Pos + 1
       Else

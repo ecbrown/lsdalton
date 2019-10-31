@@ -1083,4 +1083,33 @@ INTEGER :: I
       END IF
 End function CovRad
 !
+!====================
+!   Element_Symbol
+!====================
+FUNCTION element_symbol(AtomNumber)
+!
+! Returns the one- or two-character elemental symbol for a given atomic number
+!
+  Implicit None
+  Integer, Intent(In)                :: AtomNumber
+  Character(Len = 2)                 :: element_symbol
+  Character(Len = 2), Dimension(103) :: AtomSymbol = &
+    (/ 'H ', 'He', 'Li', 'Be', 'B ', 'C ', 'N ', 'O ', 'F ', 'Ne', &
+       'Na', 'Mg', 'Al', 'Si', 'P ', 'S ', 'Cl', 'Ar', 'K ', 'Ca', &
+       'Sc', 'Ti', 'V ', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', &
+       'Ga', 'Ge', 'As', 'Se', 'Br', 'Kr', 'Rb', 'Sr', 'Y ', 'Zr', &
+       'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd', 'In', 'Sn', &
+       'Sb', 'Te', 'I ', 'Xe', 'Cs', 'Ba', 'La', 'Ce', 'Pr', 'Nd', &
+       'Pm', 'Sm', 'Eu', 'Gd', 'Tb', 'Dy', 'Ho', 'Er', 'Tm', 'Yb', &
+       'Lu', 'Hf', 'Ta', 'W ', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', &
+       'Tl', 'Pb', 'Bi', 'Po', 'At', 'Rn', 'Fr', 'Ra', 'Ac', 'Th', &
+       'Pa', 'U ', 'Np', 'Pu', 'Am', 'Cm', 'Bk', 'Cf', 'Es', 'Fm', &
+       'Md', 'No', 'Lr' /)
+  If ((AtomNumber < 1) .or. (AtomNumber > 103)) Then
+    element_symbol = 'XX'
+  Else
+    element_symbol = AtomSymbol(AtomNumber)
+  End If
+END FUNCTION element_symbol
+
 End module Fundamental

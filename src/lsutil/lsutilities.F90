@@ -5,7 +5,7 @@ MODULE ls_util
 Integer,save :: LSIUNIT = 6
 private
 public :: LSIUNIT, LSHEADER,LS_PRINT_GRADIENT,rms_Diff,DGEMM_TS,&
-     & capitalize_string, binomial_coefficient
+     & capitalize_string, lower_case_string, sed_string, augment_string, binomial_coefficient
 
 CONTAINS
 SUBROUTINE LSHEADER(LUPRI,HEAD)
@@ -297,6 +297,89 @@ subroutine capitalize_string(mystring)
   end if
 
 end subroutine capitalize_string
+
+!> \brief Change all capital letters in a string to lower case letters
+!> \author Simen Reine
+!> \date October 2019
+subroutine lower_case_string(mystring)
+  implicit none
+  character(*) :: mystring
+  integer :: length,gap,i
+
+  ! Gap between lower case "A" and capital "a"
+  gap=ICHAR('A')-ICHAR('a')
+
+  length=len(mystring)
+
+  if(length>0) then  ! only do something if string is not empty
+
+     do i=1,length
+        ! consider characters between "a" and "z"
+        if(mystring(i:i) .le. 'Z' .and. mystring(i:i) .ge. 'A') then
+           mystring(i:i)=CHAR(ICHAR(mystring(i:i))-gap)
+        end if
+     end do
+
+  end if
+
+end subroutine lower_case_string
+
+!> \brief Replace all instances of one symbol with another
+!> \author Simen Reine
+!> \date October 2019
+subroutine sed_string(mystring,orig,new)
+  implicit none
+  character(*) :: mystring
+  character(1),intent(IN) :: orig
+  character(1),intent(IN) :: new
+  integer :: length,gap,i
+
+  length=len(mystring)
+
+  if(length>0) then  ! only do something if string is not empty
+
+     do i=1,length
+        if(mystring(i:i) .eq. orig) mystring(i:i)=new
+     end do
+
+  end if
+
+end subroutine sed_string
+
+!> \brief Augments string starting at the first possible blank
+!> \author Simen Reine
+!> \date October 2019
+subroutine augment_string(mystring,augment)
+  implicit none
+  character(*) :: mystring
+  character(*) :: augment
+  integer :: length,alength,i,first_blank,nblanks
+  logical :: space
+
+  length=len(mystring)
+  alength=len(augment)
+
+  if(length>0) then  ! only do something if string is not empty
+
+     space = .false.
+     do i=1,length
+        if(mystring(i:i) .eq. ' ') then
+          IF (.NOT.space) THEN
+            space = .true.
+            first_blank = i
+            nblanks = 1
+          ELSE
+            nblanks = nblanks + 1
+          ENDIF
+          IF (nblanks .EQ. alength) THEN
+            mystring(first_blank:i) = augment
+            EXIT
+          ENDIF
+        endif
+     end do
+  end if
+
+end subroutine augment_string
 
 !> \brief calculates binomial coefficients
 !> \author Jogvan Magnus Haugaard Olsen
