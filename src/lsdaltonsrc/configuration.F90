@@ -4356,6 +4356,18 @@ config%av%ediis_history_size = config%av%diis_history_size
    if (config%pcm%do_pcm .and. config%dynamics%do_dynamics) then
       call lsquit('Sorry, polarizable continuum model not available for dynamics!',config%lupri)
    endif
+   if (config%pcm%do_pcm .and. config%response%tasks%doNMRshield) then
+      call lsquit('Sorry, polarizable continuum model not available for NMR shieldings!',config%lupri)
+   endif
+   if (config%pcm%do_pcm .and. config%response%tasks%doNMRshield_selected) then
+      call lsquit('Sorry, polarizable continuum model not available for nuclei-selected NMR shieldings!',config%lupri)
+   endif
+   if (config%pcm%do_pcm .and. config%response%tasks%doMCD) then
+      call lsquit('Sorry, polarizable continuum model not available for MCD!',config%lupri)
+   endif
+   if (config%pcm%do_pcm .and. config%response%tasks%doESG) then
+      call lsquit('Sorry, polarizable continuum model not available for excited state gradients!',config%lupri)
+   endif
 #endif   
 
 !MKL sanity check:
