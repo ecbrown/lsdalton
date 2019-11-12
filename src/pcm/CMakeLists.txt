@@ -43,18 +43,16 @@ include(GNUInstallDirs)
 set(PYMOD_INSTALL_DIR "${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/python" PARENT_SCOPE)
 include_directories(${PROJECT_BINARY_DIR}/external/pcmsolver-build/modules)
 
-add_library(lspcm
-  pcm_config.f90
-  pcm_utils.f90
-  pcm_write.f90
-  pcm_integrals.f90
-  pcm_scf.f90
-  pcm_linrsp.f90
-  pcm_precision.f90
+target_sources(lsdalton
+PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_config.f90
+  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_utils.f90
+  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_write.f90
+  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_integrals.f90
+  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_scf.f90
+  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_linrsp.f90
+  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_precision.f90
   ${PROJECT_SOURCE_DIR}/external/pcmsolver/api/pcmsolver.f90
   )
 
-set_target_properties(lspcm
-  PROPERTIES
-    POSITION_INDEPENDENT_CODE 1
-  )
+add_dependencies(lsdalton pcmsolver)

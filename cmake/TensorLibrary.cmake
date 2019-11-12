@@ -66,5 +66,5 @@ if(ENABLE_TENSORS)
         ${LSDALTON_EXTERNAL_LIBS}
         )
 
-    add_dependencies(lsutillib_common1 ScaTeLib)
+    add_dependencies(lsdalton ScaTeLib)
 endif()

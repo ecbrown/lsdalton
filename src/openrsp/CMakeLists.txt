@@ -82,8 +82,4 @@ set(OPENRSP_LIBS
 
 # Moves these dependencies to cmake/LibsLSDALTON.cmake?
 add_dependencies(openrsp qcmatrix)
-add_dependencies(ls_openrsp_wrapper ls_qcmatrix_wrapper)
-add_dependencies(ls_openrsp_wrapper qcmatrix)
-add_dependencies(ls_openrsp_wrapper openrsp)
-add_dependencies(ls_openrsp_wrapper solverutillib)
-add_dependencies(ls_openrsp_wrapper rspsolverlib)
+add_dependencies(lsdalton openrsp)

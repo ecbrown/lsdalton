@@ -72,6 +72,24 @@ if(ENABLE_OPENRSP)
   message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
 endif()
 
+# Patrick Ettenhuber:
+# set tensors on if dec is enabled. Again, This should be done with 
+# cmake_dependent_option(ENABLE_TENSORS "Use ScaTeLib" ON "ENABLE_DEC" OFF)
+if( ENABLE_DEC )
+   set(ENABLE_TENSORS ON)
+else()
+   if(ENABLE_MPI)
+      if( NOT ENABLE_MPI3_FEATURES )
+         set(ENABLE_TENSORS OFF)
+	 message("-- TENSORS (ScaTeLib) deactivated due to missing MPI3 features")
+      endif()
+   endif()
+   if( NOT PTR_RESHAPE_WORKS )
+      set(ENABLE_TENSORS OFF)
+      message("-- TENSORS (ScaTeLib) deactivated due to missing POINTER RESHAPE features")
+   endif()
+endif()
+
 # Gen1Int interface, OpenRSP and FraME need QcMatrix library
 if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
     set(ENABLE_QCMATRIX ON)
@@ -91,6 +109,21 @@ if ( ENABLE_PYTHON_INTERFACE )
 endif()
 
 set(EXTERNAL_LIBS)
+
+include(BinaryInfo)
+
+# set module path (for .mod files)
+set(CMAKE_Fortran_MODULE_DIRECTORY ${PROJECT_BINARY_DIR}/modules)
+include_directories(${PROJECT_BINARY_DIR}/modules)
+
+# set library path (for liblsdalton.a files)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY
+    ${PROJECT_BINARY_DIR}/lib
+    )
+
+# define LSDalton library
+add_library(lsdalton STATIC "")
+add_dependencies(lsdalton generate_binary_info)
 
 include(GNUInstallDirs)
 include(ConfigVersion)
@@ -131,36 +164,14 @@ if( FORCE_DEC )
    message("-- DEC enforced due to FORCE_DEC")
 endif()
 
-# Patrick Ettenhuber:
-# set tensors on if dec is enabled. Again, This should be done with 
-# cmake_dependent_option(ENABLE_TENSORS "Use ScaTeLib" ON "ENABLE_DEC" OFF)
-if( ENABLE_DEC )
-   set(ENABLE_TENSORS ON)
-else()
-   if(ENABLE_MPI)
-      if( NOT ENABLE_MPI3_FEATURES )
-         set(ENABLE_TENSORS OFF)
-	 message("-- TENSORS (ScaTeLib) deactivated due to missing MPI3 features")
-      endif()
-   endif()
-   if( NOT PTR_RESHAPE_WORKS )
-      set(ENABLE_TENSORS OFF)
-      message("-- TENSORS (ScaTeLib) deactivated due to missing POINTER RESHAPE features")
-   endif()
-endif()
-
 include(ConfigSafeGuards)
 include(GenericMacros)
-include(BinaryInfo)
 include(mergestaticlibs)
 
 # set code coverage
 if(ENABLE_CODE_COVERAGE)
     set(EXTERNAL_LIBS ${EXTERNAL_LIBS} gcov)
 endif()
-
-set(CMAKE_Fortran_MODULE_DIRECTORY ${PROJECT_BINARY_DIR}/modules)
-include_directories(${PROJECT_BINARY_DIR}/modules)
 
 if(ENABLE_GPU)
     message(STATUS "Enabling GPU acceleration (OpenACC/CUDA).")
@@ -180,10 +191,6 @@ include_directories(
     ${CMAKE_SOURCE_DIR}/src/geomopt
     ${CMAKE_Fortran_MODULE_DIRECTORY}
     ${PROJECT_BINARY_DIR}
-    )
-
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY
-    ${PROJECT_BINARY_DIR}/lib
     )
 
 # set definitions
@@ -252,3 +259,4 @@ include(ConfigMakeRelease)
 # give information about system, compiler flags, and size of static allocations
 set(STATIC_MEM_INFO_BINARIES lsdalton)
 include(ConfigInfo)
+

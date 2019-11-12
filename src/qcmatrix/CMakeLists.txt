@@ -57,6 +57,6 @@ set(LS_QCMATRIX_LIBS
     ${LS_QCMATRIX_LIBS}
     PARENT_SCOPE)
 
-add_dependencies(qcmatrix matrixulib)
-add_dependencies(ls_qcmatrix_wrapper matrixulib)
-add_dependencies(ls_qcmatrix_wrapper qcmatrix)
+add_dependencies(lsdalton qcmatrix)
+#add_dependencies(ls_qcmatrix_wrapper matrixulib)
+#add_dependencies(ls_qcmatrix_wrapper qcmatrix)

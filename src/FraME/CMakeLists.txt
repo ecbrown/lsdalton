@@ -1,7 +1,8 @@
 #FraME settings that are always active, in order to make the interface easier
-add_library(ls_frame_input ls_frame_input.F90)
-add_dependencies(lsutillib_common5 ls_frame_input)
-set(FraME_LIBS ls_frame_input)
+target_sources(lsdalton
+  PUBLIC
+  ${CMAKE_CURRENT_LIST_DIR}/ls_frame_input.F90
+)
 
 option(USE_INTERNAL_FRAME "Extract and build FraME archive supplied with LSDalton" OFF)
 
@@ -38,16 +39,7 @@ if(ENABLE_FRAME)
                                 -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}
                                 -DCMAKE_Fortran_MODULE_DIRECTORY=${CMAKE_Fortran_MODULE_DIRECTORY})
     endif()
-    add_library(ls_frame ls_frame_wrappers.F90)
-    add_dependencies(FraME qcmatrix)
-    add_dependencies(ls_frame ls_qcmatrix_wrapper matrixulib lsintlib FraME)
-    add_dependencies(lsdaltonmain ls_frame)
-    add_dependencies(solverutillib ls_frame)
-    add_dependencies(linearslib ls_frame)
-    add_dependencies(lsintlib FraME)
     set(FraME_LIBS
-        ${FraME_LIBS}
-        ls_frame
         ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR}/libFraME.a
         ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR}/libjsonfortran.a)
 endif()

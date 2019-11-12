@@ -57,7 +57,9 @@ real(realk),parameter :: bragg_radii(0:103)=(/ 0.75E0_realk, 0.35E0_realk, 0.35E
 
 private
 
-public :: GenerateGrid, READ_GRIDPOINTS,compress_thr, NRADPT, get_quadfilename
+public :: GenerateGrid, READ_GRIDPOINTS,compress_thr, NRADPT, get_quadfilename, beckeoriginalpartitioning, &
+     &    beckepartitioning, determine_braggfac, determine_distance12, determine_ssf_atomic_cutoff, init_gridmemvar, &
+     &    set_angular, set_radial, ssfpartitioning, stats_grid_mem
 
 CONTAINS
 !> \brief wrapper exchange-correlation integral routine that build basinf.
