@@ -21,7 +21,9 @@ use basis_typetype
 use LSmatrix_type
 use lsmatrix_operations_dense
 use LS_UTIL,only: DGEMM_TS
+#ifdef VAR_XCFUN
 use xcfun_host
+#endif
 use lstiming
 use BUILDAOBATCH
 use math_fun
@@ -2255,11 +2257,17 @@ Character(*),intent(IN)      :: Func
 Real(realk),intent(INOUT)    :: hfweight
 integer                      :: lupri
 integer                      :: ierror,length
+logical                      :: use_xcfun
+
+use_xcfun = .false.
+#ifdef VAR_XCFUN
+use_xcfun = USEXCFUN
+#endif
 
 !For dft calculations, check whether xcfun is to be used or not and 
 !send the functional string accordingly either to the PS  
 !or to the XCfun interface
-IF(.NOT.USEXCFUN)THEN
+IF(.NOT.use_xcfun)THEN
    length = len_trim(Func)
    if (length.gt.1024) &
       & call lsquit('Functional string length exceed 80',-1)

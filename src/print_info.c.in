@@ -1,0 +1,117 @@
+#define _DEFAULT_SOURCE
+#include <stdio.h>
+#include <unistd.h>
+
+typedef void (*HostWriter)(const char * message, int * io_unit);
+
+void print_info(HostWriter writer, int * io_unit);
+const char *dalton_version();
+const char *install_basdir();
+
+const char *report_64_bit_integers();
+const char *report_mpi_toggle();
+const char *report_omp_toggle();
+const char *report_static_linking();
+
+void print_info(HostWriter writer, int * io_unit) {
+  writer("Version information\n", io_unit);
+  writer("-------------------\n", io_unit);
+  writer("Version       | @_git_describe@\n", io_unit);
+  writer("Commit hash   | @_git_last_commit_hash@\n", io_unit);
+  writer("Commit author | @_git_last_commit_author@\n", io_unit);
+  writer("Commit date   | @_git_last_commit_date@\n", io_unit);
+  writer("Branch        | @_git_branch@\n", io_unit);
+
+  writer("\n", io_unit);
+  writer("Configuration and build information\n", io_unit);
+  writer("-----------------------------------\n", io_unit);
+  writer("Who compiled             | @_username@\n", io_unit);
+  writer("Compilation hostname     | @_hostname@\n", io_unit);
+  writer("Operating system         | @CMAKE_SYSTEM@\n", io_unit);
+  writer("Processor                | @CMAKE_SYSTEM_PROCESSOR@\n", io_unit);
+  writer("CMake version            | @CMAKE_VERSION@\n", io_unit);
+  writer("CMake generator          | @CMAKE_GENERATOR@\n", io_unit);
+  writer("Build type               | @CMAKE_BUILD_TYPE@\n", io_unit);
+  writer("Configuration time       | @_configuration_time@\n", io_unit);
+  writer("Fortran compiler         | @CMAKE_Fortran_COMPILER@\n", io_unit);
+  writer("Fortran compiler version | @CMAKE_Fortran_COMPILER_VERSION@\n", io_unit);
+  writer("C compiler               | @CMAKE_C_COMPILER@\n", io_unit);
+  writer("C compiler version       | @CMAKE_C_COMPILER_VERSION@\n", io_unit);
+  writer("C++ compiler             | @CMAKE_CXX_COMPILER@\n", io_unit);
+  writer("C++ compiler version     | @CMAKE_CXX_COMPILER_VERSION@\n", io_unit);
+  writer(report_64_bit_integers(), io_unit);
+  writer(report_mpi_toggle(), io_unit);
+  writer(report_omp_toggle(), io_unit);
+
+  writer("\n", io_unit);
+  writer("Further components\n", io_unit);
+  writer("------------------\n", io_unit);
+
+  writer("\n", io_unit);
+  writer("Runtime information\n", io_unit);
+  writer("-------------------\n", io_unit);
+  char hostname[1024], hostname_report[10000];
+  int stat = gethostname(hostname, 1024);
+  if (stat == 0) {
+    snprintf(hostname_report, sizeof(hostname_report), "Hostname:\n    %s\n", hostname);
+  } else {
+    snprintf(hostname_report, sizeof(hostname_report), "Hostname (truncated to 1024 characters):\n    %s\n", hostname);
+  }
+  writer(hostname_report, io_unit);
+
+  char cwd[1024], cwd_report[10000];
+  if (getcwd(cwd, sizeof(cwd)) != NULL) {
+    snprintf(cwd_report, sizeof(cwd_report), "Current working dir:\n    %s\n", cwd);
+    writer(cwd_report, io_unit);
+  } else {
+    perror("getcwd() error");
+  }
+}
+
+const char *dalton_version() {
+  return "@DALTON_VERSION@";
+}
+
+const char *install_basdir() {
+  return "@INSTALL_BASDIR@";
+}
+
+const char *report_64_bit_integers() {
+/* clang-format off */
+#ifdef ENABLE_64BIT_INTEGERS
+  return "64-bit integers          | ON\n";
+#else
+  return "64-bit integers          | OFF\n";
+#endif
+  /* clang-format on */
+}
+
+const char *report_mpi_toggle() {
+/* clang-format off */
+#ifdef VAR_MPI
+  return "MPI parallelization      | ON\nMPI launcher             | @_mpi_launcher@\n";
+#else
+  return "MPI parallelization      | OFF\n";
+#endif
+  /* clang-format on */
+}
+
+const char *report_omp_toggle() {
+/* clang-format off */
+#ifdef _OPENMP
+  return "OpenMP parallelization   | ON\n";
+#else
+  return "OpenMP parallelization   | OFF\n";
+#endif
+  /* clang-format on */
+}
+
+const char *report_static_linking() {
+/* clang-format off */
+#ifdef ENABLE_STATIC_LINKING
+  return "Static linking           | ON\n";
+#else
+  return "Static linking           | OFF\n";
+#endif
+  /* clang-format on */
+}

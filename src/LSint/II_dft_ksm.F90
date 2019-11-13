@@ -21,8 +21,10 @@ use dft_memory_handling
   use LSparameters,only: LSMPI_IIDFTKSM,IIDFTGEO,IIDFTLIN,IIDFTQRS,&
        & IIDFTMAG,IIDFTMAL,IIDFTGKS,IIDFTGLR,LSMPI_IIDFTKSME
 #endif
+#ifdef VAR_XCFUN
   use xcfun_host,only: xcfun_type_gga,xcfun_type_lda,xcfun_type_metagga,&
        & xcfun_host_set_order, USEXCFUN
+#endif
   
   private
 
@@ -67,7 +69,13 @@ LOGICAL          :: DOGGA,DOLND,USE_MPI,DOMETA
 INTEGER          :: GRDONE,NHTYP,IDMAT,NGEODRV,IDMAT1
 REAL(REALK)      :: SUM,NELE,ERROR,DFTELS,valMPI(2*ndmat)
 REAL(REALK)      :: ELECTRONS(ndmat)
+logical          :: use_xcfun
 ELECTRONS = 0E0_realk
+
+use_xcfun = .false.
+#ifdef VAR_XCFUN
+use_xcfun = USEXCFUN
+#endif
 
 call DFT_DOGGA_DOMETA(DOGGA,DOMETA)
 NGEODRV=0
@@ -85,7 +93,7 @@ ENDIF
 call mem_dft_alloc(DFTDATA%ENERGY,ndmat)
 DFTDATA%ENERGY = 0E0_realk
 IF(DOGGA) THEN
-   IF(USEXCFUN)call xcfun_host_set_order(1,UNRES,xcfun_type_gga)
+   IF(use_xcfun)call xcfun_host_set_order(1,UNRES,xcfun_type_gga)
    DFTDATA%nWorkNactBastNblen = 5
    DFTDATA%nWorkNactBast = 1
    DFTDATA%nWorkNactBastNactBast = 1
@@ -133,7 +141,7 @@ ELSE
    IF(DFTDATA%LB94.OR.DFTDATA%CS00)THEN
       CALL LSQUIT('LB94 and CS00 does not work with a pure LDA functional',-1)
    ENDIF
-   IF(USEXCFUN)call xcfun_host_set_order(1,UNRES,xcfun_type_lda)
+   IF(USE_XCFUN)call xcfun_host_set_order(1,UNRES,xcfun_type_lda)
    DFTDATA%nWorkNactBastNblen = 2
    DFTDATA%nWorkNactBast = 1
    DFTDATA%nWorkNactBastNactBast = 1

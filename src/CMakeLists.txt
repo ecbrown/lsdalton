@@ -1,0 +1,97 @@
+# Set global compile definitions. This hurts my eyes
+set_property(
+  DIRECTORY
+    ${CMAKE_CURRENT_LIST_DIR}
+  PROPERTY
+    COMPILE_DEFINITIONS
+      $<$<BOOL:${ENABLE_XCFUN}>:VAR_XCFUN>
+      $<$<BOOL:${ENABLE_FRAME}>:ENABLE_FRAME>
+      $<$<BOOL:${ENABLE_PCMSOLVER}>:HAS_PCMSOLVER>
+      $<$<BOOL:${ENABLE_MPI}>:VAR_MPI>
+      $<$<BOOL:${ENABLE_DEC}>:VAR_DEC>
+      $<$<BOOL:${ENABLE_64BIT_INTEGERS}>:VAR_64BITS>
+  )
+
+add_custom_command(
+  OUTPUT
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+  COMMAND
+     ${CMAKE_COMMAND} -DTARGET_DIR=${CMAKE_CURRENT_BINARY_DIR}
+                      -DCMAKE_SYSTEM=${CMAKE_SYSTEM}
+                      -DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR}
+                      -DCMAKE_GENERATOR=${CMAKE_GENERATOR}
+                      -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+                      -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
+                      -DCMAKE_Fortran_COMPILER_VERSION=${CMAKE_Fortran_COMPILER_VERSION}
+                      -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+                      -DCMAKE_C_COMPILER_VERSION=${CMAKE_C_COMPILER_VERSION}
+                      -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                      -DCMAKE_CXX_COMPILER_VERSION=${CMAKE_CXX_COMPILER_VERSION}
+                      -DVERSION_FILE=${PROJECT_SOURCE_DIR}/VERSION
+                      -DINSTALL_BASDIR=${PROJECT_BINARY_DIR}/basis
+                      -P ${CMAKE_CURRENT_LIST_DIR}/binary-info.cmake
+  DEPENDS
+    ${CMAKE_CURRENT_LIST_DIR}/print_info.c.in
+  BYPRODUCTS
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+  WORKING_DIRECTORY
+    ${CMAKE_CURRENT_LIST_DIR}
+  )
+
+# rebuild print_info.c every time
+add_custom_target(
+  binary-info
+  ALL
+  DEPENDS
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+  )
+# See here for the reason why: https://gitlab.kitware.com/cmake/cmake/issues/18399
+set_property(SOURCE ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c PROPERTY GENERATED 1)
+
+# define LSDalton library
+add_library(lsdalton
+  STATIC
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+  )
+
+add_dependencies(lsdalton binary-info)
+
+foreach(_dir
+  LSint
+  SolverUtilities
+  cuda
+  ddynam
+  dft
+  geomopt
+  linears
+  lsdaltonsrc
+  lsutil
+  mm
+  pbc2
+  pdpack
+  responsesolver
+  rsp_properties
+  wannier
+  )
+  add_subdirectory(${_dir})
+endforeach()
+
+if(ENABLE_DEC)
+  add_subdirectory(deccc)
+endif()
+
+if(ENABLE_QCMATRIX)
+  add_subdirectory(qcmatrix)
+endif()
+
+if(ENABLE_FRAME)
+  add_subdirectory(FraME)
+endif()
+
+if(ENABLE_PCMSOLVER)
+  add_subdirectory(pcm)
+endif()
+
+if(ENABLE_XCFUN)
+  add_subdirectory(xcfun_host)
+endif()

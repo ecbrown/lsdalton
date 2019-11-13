@@ -1,0 +1,23 @@
+add_library(pdpack
+  OBJECT
+    ${CMAKE_CURRENT_LIST_DIR}/jacobi.F
+    ${CMAKE_CURRENT_LIST_DIR}/eispack.F
+    ${CMAKE_CURRENT_LIST_DIR}/linpack.F
+    ${CMAKE_CURRENT_LIST_DIR}/cholesky.F
+    ${CMAKE_CURRENT_LIST_DIR}/invroutines.F
+    ${CMAKE_CURRENT_LIST_DIR}/blas_wrapper.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_dblas1.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_dblas2.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_dblas3.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_sblas.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_qblas.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_zblas.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_dlapack.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_zlapack.F
+    ${CMAKE_CURRENT_LIST_DIR}/gp_zgesvd.F
+  )
+
+target_link_libraries(lsdalton
+  PUBLIC
+    pdpack
+  )

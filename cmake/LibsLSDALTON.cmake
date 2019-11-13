@@ -56,36 +56,6 @@ if(ENABLE_RSP)
     )
 endif()
 
-target_sources(lsdalton
-  PUBLIC
-    ${CMAKE_BINARY_DIR}/binary_info.F90
-    ${PROJECT_SOURCE_DIR}/src/xcfun_host/xcfun_host.F90
-    )
-
-if(ENABLE_XCFUN)
-    set(ExternalProjectCMakeArgs
-        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-        -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
-        -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-        -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-        -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-        -DEXTRA_Fortran_FLAGS=${EXTRA_Fortran_FLAGS}
-        -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
-        -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
-        -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
-        )
-    add_external(xcfun)
-    unset(ExternalProjectCMakeArgs)
-    include_directories(${PROJECT_BINARY_DIR}/external/xcfun-build)
-    add_dependencies(lsdalton xcfun)
-    add_definitions(-DVAR_XCFUN)
-    set(LSDALTON_EXTERNAL_LIBS
-        ${PROJECT_BINARY_DIR}/external/lib/libxcfun_f90_bindings.a
-        ${PROJECT_BINARY_DIR}/external/lib/libxcfun.a
-        ${LSDALTON_EXTERNAL_LIBS}
-        )
-endif()
-
 # https://gitlab.com/pett/tensor_lib
 include(TensorLibrary)
 
@@ -107,14 +77,6 @@ if(ENABLE_OPENRSP)
         ${OPENRSP_LIBS}
         ${LSDALTON_EXTERNAL_LIBS})
 endif()
-
-if(ENABLE_FRAME)
-    add_definitions(-DENABLE_FRAME)
-endif()
-add_subdirectory(src/FraME ${CMAKE_BINARY_DIR}/external/FraME)
-set(LSDALTON_EXTERNAL_LIBS
-    ${FraME_LIBS}
-    ${LSDALTON_EXTERNAL_LIBS})
 
 if(ENABLE_CUDA)
     find_package(CUDA)

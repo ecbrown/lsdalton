@@ -13,11 +13,6 @@ if(ENABLE_CHEMSHELL)
     add_definitions(-DVAR_CHEMSHELL)
 endif()
 
-add_definitions(-DVAR_MFDS)
-add_definitions(-D_FILE_OFFSET_BITS=64)
-add_definitions(-DIMPLICIT_NONE)
-#add_definitions(-DTENSORS_IN_LSDALTON)
-
 if(ENABLE_TITANBUILD)
    add_definitions(-DVAR_HAVE_MPI3)
    if(CMAKE_Fortran_COMPILER_ID MATCHES Cray) 
@@ -27,15 +22,11 @@ if(ENABLE_TITANBUILD)
    endif()
 endif()
 
-add_definitions(-DBINARY_INFO_AVAILABLE)
-
 if(cmake_build_type_tolower STREQUAL "debug")
   add_definitions(-DVAR_LSDEBUGINT)
   add_definitions(-DVAR_LSDEBUG)
   set(reorder_definitions " --debug_version ${reorder_definitions}")
 endif()
-
-add_definitions(-DINSTALL_BASDIR="${PROJECT_BINARY_DIR}/basis")
 
 if(HAVE_MKL_LAPACK)
     add_definitions(-DVAR_MKL)

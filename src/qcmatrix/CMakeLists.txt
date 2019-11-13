@@ -1,6 +1,8 @@
 # Wrapper of QcMatrix library
 add_library(ls_qcmatrix_wrapper
-            ls_qcmatrix_wrapper.F90)
+  ${CMAKE_CURRENT_LIST_DIR}/ls_qcmatrix_wrapper.F90
+  ${CMAKE_CURRENT_LIST_DIR}/qcmatric_backend.F90
+  )
 
 # Sets the external QcMatrix library, and a library libls_qcmatrix.a will be generated
 set(ExternalProjectCMakeArgs

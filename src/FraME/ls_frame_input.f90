@@ -8,9 +8,7 @@ TYPE ls_frame_input
 END TYPE ls_frame_input
 
 public :: ls_frame_input, ls_frame_configure, ls_frame_print_input, ls_frame_copy_input
-#ifdef ENABLE_FRAME
 public :: ls_frame_read
-#endif
 
 CONTAINS
 
@@ -23,7 +21,6 @@ frame_input%df_potential = .FALSE.
 frame_input%df_matrix    = .FALSE.
 end subroutine ls_frame_configure
 
-#ifdef ENABLE_FRAME
 !> \brief Reads the **FRAME section of the LSDALTON.INP
 !> \param frame_input the ls_frame_input object
 !> \param LUCMD the dalton input file (LSDALTON.INP)
@@ -60,7 +57,6 @@ DO
   IF (PROMPT .EQ. '*') EXIT
 ENDDO
 end subroutine ls_frame_read
-#endif
 
 !> \brief Prints the **FRAME section of the LSDALTON.INP
 !> \param frame_input the ls_frame_input object
