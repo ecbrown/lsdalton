@@ -46,8 +46,9 @@ add_library(LSint
     )
 
 target_link_libraries(LSint
-  PRIVATE
+  PUBLIC
     lsutil
+    xcfun_host
   )
 
 target_link_libraries(lsdalton

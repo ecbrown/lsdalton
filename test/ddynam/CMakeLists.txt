@@ -1,0 +1,5 @@
+add_lsdalton_test(NAME H2O_NHchain LABELS "ddynam")
+add_lsdalton_test(NAME HCN_ddyn    LABELS "ddynam")
+add_lsdalton_test(NAME HF_vib      LABELS "ddynam")
+add_lsdalton_test(NAME H2O_fmd     LABELS "ddynam")
+add_lsdalton_runtest(NAME ddyn_rapid LABELS "ddynam;ContinuousIntegration")

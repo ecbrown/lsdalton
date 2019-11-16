@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 ################################################################################
 #                                                                              #
 # TEST-script for LSDALTON                                                     #
@@ -20,7 +20,7 @@ done
 SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 
 #########################################################################
-# function usage(): print usage information 
+# function usage(): print usage information
 #########################################################################
 usage() {
  cat <<%EOF%
@@ -131,7 +131,7 @@ testdir="`date +'%Y-%m-%dT%H_%M'`-testjob-pid-$$"
 while [ -e $testdir ]; do
     testdir=${testdir}x
 done
-mkdir -p testruns/$testdir 
+mkdir -p testruns/$testdir
 cd testruns/$testdir || exit 1
 
 #########################################################################
@@ -325,7 +325,7 @@ if [ "$benchmark" = "true" ]; then
     if [ "$numresult" -gt 0  ]; then
       ind=1
       while [ "$ind" -le "$numresult" ]; do
-        awk "END{printf \"%32s %s\\n\", \"${testlist[$ind]}\",\"${timelist[$ind]}\"}"</dev/null 
+        awk "END{printf \"%32s %s\\n\", \"${testlist[$ind]}\",\"${timelist[$ind]}\"}"</dev/null
         awk "END{printf \"%32s %s\\n\", \"${testlist[$ind]}\",\"${timelist[$ind]}\"}"</dev/null >> $listing
         awk "END{printf \"%32s %s\\n\", \"${testlist[$ind]}\",\"${timelist[$ind]}\"}"</dev/null >> $SCRIPT_DIR/$listing
         ind=`expr $ind \+ 1`

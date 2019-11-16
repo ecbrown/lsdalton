@@ -14,6 +14,8 @@ module environment
 
   private
 
+  integer, save :: max_msg_len = 5000
+
 contains
 
   subroutine host_writer(message, io_unit)
@@ -39,7 +41,7 @@ contains
       end function
     end interface
 
-    character(kind=c_char, len=5000) :: text
+    character(kind=c_char, len=max_msg_len) :: text
     text = c_f_string(dalton_version_ptr())
   end function
 
@@ -51,7 +53,7 @@ contains
       end function
     end interface
 
-    character(kind=c_char, len=5000) :: text
+    character(kind=c_char, len=max_msg_len) :: text
     text = c_f_string(install_basdir_ptr())
   end function
 
@@ -83,15 +85,15 @@ contains
   function c_f_string(cstring) result(text)
     type(c_ptr) :: cstring
 
-    character(kind=c_char, len=5000) :: text
+    character(kind=c_char, len=max_msg_len) :: text
     character(kind=c_char), pointer, dimension(:) :: msg_array
-    character(kind=c_char, len=5000) :: msg
+    character(kind=c_char, len=max_msg_len+1) :: msg
     integer(c_int) :: msg_length
     integer :: i
 
-    call c_f_pointer(cstring, msg_array, [ 5000 ])
+    call c_f_pointer(cstring, msg_array, [ max_msg_len ])
 
-    do i = 1, 5000
+    do i = 1, max_msg_len
        msg(i:i+1) = msg_array(i)
     end do
 

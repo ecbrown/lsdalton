@@ -1,4 +1,4 @@
-# Set global compile definitions. This hurts my eyes
+# Set directory-global compile definitions. This hurts my eyes
 set_property(
   DIRECTORY
     ${CMAKE_CURRENT_LIST_DIR}
@@ -53,8 +53,15 @@ add_library(lsdalton
   STATIC
     ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
   )
+target_link_libraries(lsdalton
+  PUBLIC
+    ${EXTERNAL_LIBS}
+    ${LSDALTON_EXTERNAL_LIBS}
+  )
 
 add_dependencies(lsdalton binary-info)
+
+set_target_properties(lsdalton PROPERTIES LINKER_LANGUAGE Fortran)
 
 foreach(_dir
   LSint
@@ -95,3 +102,25 @@ endif()
 if(ENABLE_XCFUN)
   add_subdirectory(xcfun_host)
 endif()
+
+if(NOT ENABLE_CHEMSHELL)
+  add_executable(lsdalton.x
+      ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/lsdalton_wrapper.f90
+    )
+  #set_target_properties(lsdalton.x PROPERTIES LINKER_LANGUAGE Fortran)
+  target_link_libraries(lsdalton.x
+    PRIVATE
+      lsdalton
+    )
+endif()
+
+add_executable(lslib_tester.x
+    ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/LSlib_tester.F90
+    ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/LSlib_tester_module.F90
+  )
+#set_target_properties(lslib_tester.x PROPERTIES LINKER_LANGUAGE Fortran)
+target_link_libraries(lslib_tester.x
+  PRIVATE
+    lsdalton
+  )
+

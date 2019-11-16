@@ -100,20 +100,14 @@ if(ENABLE_CHEMSHELL)
     set(ENABLE_DEC OFF)       #Chemshell does not use dec
 endif()
 
+include(GNUInstallDirs)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR})
+set(CMAKE_Fortran_MODULE_DIRECTORY ${PROJECT_BINARY_DIR}/modules)
+
 set(EXTERNAL_LIBS)
 
-# set module path (for .mod files)
-set(CMAKE_Fortran_MODULE_DIRECTORY ${PROJECT_BINARY_DIR}/modules)
-include_directories(${PROJECT_BINARY_DIR}/modules)
-
-# set library path (for liblsdalton.a files)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY
-    ${PROJECT_BINARY_DIR}/lib
-    )
-
-add_subdirectory(src)
-
-include(GNUInstallDirs)
 include(ConfigVersion)
 include(ConfigArchitecture)
 include(ConfigCompilerFlags)
@@ -152,11 +146,10 @@ if( FORCE_DEC )
 endif()
 
 include(ConfigSafeGuards)
-include(mergestaticlibs)
 
 # set code coverage
 if(ENABLE_CODE_COVERAGE)
-    set(EXTERNAL_LIBS ${EXTERNAL_LIBS} gcov)
+  set(EXTERNAL_LIBS ${EXTERNAL_LIBS} gcov)
 endif()
 
 if(ENABLE_GPU)
@@ -177,12 +170,12 @@ include(Definitions)
 # PCMSolver configuration
 include(pcmsolver)
 
+add_subdirectory(src)
+
 # Python interface
 include(python_interface)
 
 # configure INSTALL_WRKMEM and INSTALL_MMWORK
-include(ConfigWORKMEM)
-
 set(opt_lsdalton "1") #TRUE, ie. lsdalton
 configure_file(
   dalton.in
@@ -200,35 +193,21 @@ file(
     WORLD_READ WORLD_EXECUTE
   )
 
-# if BLAS and/or LAPACK not found, add own sources to the list of
-# sources to compile
-if(USE_BUILTIN_BLAS)
-    set(LSDALTON_FIXED_FORTRAN_SOURCES
-        ${LSDALTON_FIXED_FORTRAN_SOURCES}
-        ${LSDALTON_OWN_BLAS_SOURCES}
-        )
-endif()
-if(USE_BUILTIN_LAPACK)
-    set(LSDALTON_FIXED_FORTRAN_SOURCES
-        ${LSDALTON_FIXED_FORTRAN_SOURCES}
-        ${LSDALTON_OWN_LAPACK_SOURCES}
-        )
-endif()
-
-include(LibsLSDALTON)
-
-include(ConfigTesting)
+#include(LibsLSDALTON)
 
 # copy basis/ to build directory
-execute_process(COMMAND cp -r ${CMAKE_SOURCE_DIR}/basis ${CMAKE_BINARY_DIR})
+file(
+  COPY ${PROJECT_SOURCE_DIR}/basis
+  DESTINATION ${PROJECT_BINARY_DIR}
+  )
 
 # copy test scripts to build/test
 # FIXME this will not work on windows
-execute_process(COMMAND mkdir -p ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp -r ${CMAKE_SOURCE_DIR}/test/runtest ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_config.py ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_lsdalton.py ${CMAKE_BINARY_DIR}/test)
-execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_v1.py ${CMAKE_BINARY_DIR}/test)
+#execute_process(COMMAND mkdir -p ${CMAKE_BINARY_DIR}/test)
+#execute_process(COMMAND cp -r ${CMAKE_SOURCE_DIR}/test/runtest ${CMAKE_BINARY_DIR}/test)
+#execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_config.py ${CMAKE_BINARY_DIR}/test)
+#execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_lsdalton.py ${CMAKE_BINARY_DIR}/test)
+#execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_v1.py ${CMAKE_BINARY_DIR}/test)
 
 # this controlls "make install" target
 include(ConfigMakeInstall)

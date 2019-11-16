@@ -5,6 +5,11 @@ add_library(cuda
     ${CMAKE_CURRENT_LIST_DIR}/BlockedDgemm.F90
   )
 
+target_link_libraries(cuda
+  PUBLIC
+    lsutil
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     cuda

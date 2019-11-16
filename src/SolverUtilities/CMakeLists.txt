@@ -12,6 +12,12 @@ add_library(SolverUtilities
    ${CMAKE_CURRENT_LIST_DIR}/rsp_utilities.F90
   )
 
+target_link_libraries(SolverUtilities
+  PUBLIC
+    lsutil
+    LSint
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     SolverUtilities

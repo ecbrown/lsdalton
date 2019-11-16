@@ -8,6 +8,11 @@ add_library(ddynam
    ${CMAKE_CURRENT_LIST_DIR}/dyn_utilities.F90
   )
 
+target_link_libraries(ddynam
+  PUBLIC
+    lsutil
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     ddynam

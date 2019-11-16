@@ -48,7 +48,14 @@ add_library(linears
     ${CMAKE_CURRENT_LIST_DIR}/statistics.F90
     ${CMAKE_CURRENT_LIST_DIR}/trilevel.F90
     ${CMAKE_CURRENT_LIST_DIR}/plt_driver.F90
-    )
+  )
+
+target_link_libraries(linears
+  PUBLIC
+    lsutil
+    LSint
+    SolverUtilities
+  )
 
 target_link_libraries(lsdalton
   PUBLIC

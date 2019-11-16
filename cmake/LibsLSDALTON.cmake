@@ -1,5 +1,4 @@
 set(LSDALTON_EXTERNAL_LIBS)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if(ENABLE_SCALASCA)
     set(SCALASCA_INSTRUMENT ${CMAKE_Fortran_COMPILER})
@@ -105,72 +104,6 @@ if(CUDA_FOUND)
         ${LSDALTON_EXTERNAL_LIBS}
         )
     add_dependencies(lsdalton cuda_interface)
-endif()
-
-set_target_properties(lsdalton PROPERTIES LINKER_LANGUAGE Fortran)
-
-if(NOT ENABLE_CHEMSHELL)
-    add_executable(
-        lsdalton.x
-        ${CMAKE_SOURCE_DIR}/src/lsdaltonsrc/lsdalton_wrapper.f90
-        ${LINK_FLAGS}
-        )
-    set_target_properties(lsdalton.x PROPERTIES LINKER_LANGUAGE Fortran)
-
-    if(ENABLE_LSLIB)
-        add_dependencies(lsdalton.x lslib_tester.x)
-    endif()
-
-
-    if(MPI_FOUND)
-        # Simen's magic fix for Mac/GNU/OpenMPI
-        if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
-            if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
-                SET_TARGET_PROPERTIES(lsdalton.x     PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
-            endif()
-        endif()
-    endif()
-endif()
-
-
-if(ENABLE_LSLIB)
-    add_executable(
-        lslib_tester.x
-        ${PROJECT_SOURCE_DIR}/src/lsdaltonsrc/LSlib_tester.F90
-        ${LINK_FLAGS}
-        )
-    set_target_properties(lslib_tester.x PROPERTIES LINKER_LANGUAGE Fortran)
-    target_link_libraries(lslib_tester.x lsdalton)
-    if(MPI_FOUND)
-        # Simen's magic fix for Mac/GNU/OpenMPI
-        if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
-            if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
-                SET_TARGET_PROPERTIES(lslib_tester.x PROPERTIES LINK_FLAGS "-Wl,-commons,use_dylibs")
-            endif()
-        endif()
-    endif()
-endif()
-
-
-#DO NOT ALWAYS USE stdc++ SINCE THIS IS ONLY!!!! THE GNU STDC++ LIB
-if(CMAKE_Fortran_COMPILER_ID MATCHES Cray)
-   set(USE_GNU_STDCXX_LIB "")
-else()
-   set(USE_GNU_STDCXX_LIB "stdc++")
-endif()
-
-if(NOT ENABLE_CHEMSHELL) #Do not build executable when building chemshell
-    #Generates the main LSDALTON executable lsdalton.x
-    target_link_libraries(
-        lsdalton.x
-        lsdalton
-        ${EXTERNAL_LIBS}
-        ${LSDALTON_EXTERNAL_LIBS}
-        ${USE_GNU_STDCXX_LIB}
-        ${PCMSOLVER_LIBS}
-        ${EXTERNAL_LIBS}
-        )
-     add_dependencies(lsdalton.x CheckLSDALTON)
 endif()
 
 if(ENABLE_PYTHON_INTERFACE)

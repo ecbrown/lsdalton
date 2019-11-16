@@ -23,9 +23,10 @@ add_library(wannier
   )
 
 target_link_libraries(wannier
-  PRIVATE
+  PUBLIC
     lsutil
     LSint
+    linears
   )
 
 target_link_libraries(lsdalton

@@ -7,7 +7,7 @@ add_library(rsp_properties
   )
 
 target_link_libraries(rsp_properties
-  PRIVATE
+  PUBLIC
     responsesolver
   )
 

@@ -7,6 +7,11 @@ add_library(responsesolver
     ${CMAKE_CURRENT_LIST_DIR}/rsp_std_sym.F90
   )
 
+target_link_libraries(responsesolver
+  PUBLIC
+    SolverUtilities
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     responsesolver

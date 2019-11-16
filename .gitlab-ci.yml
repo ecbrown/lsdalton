@@ -38,12 +38,12 @@ mpi-gcc-int64:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
-        -DENABLE_DEC=ON
-        -DENABLE_TENSORS=ON
-        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
+        -DENABLE_DEC=OFF
+        -DENABLE_TENSORS=OFF
+        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=OFF
         -DENABLE_RSP=ON
         -DENABLE_XCFUN=ON
-        -DENABLE_PCMSOLVER=ON
+        -DENABLE_PCMSOLVER=OFF
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
@@ -87,11 +87,11 @@ openmp-gcc:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
-        -DENABLE_DEC=ON
-        -DENABLE_TENSORS=ON
+        -DENABLE_DEC=OFF
+        -DENABLE_TENSORS=OFF
         -DENABLE_RSP=ON
         -DENABLE_XCFUN=ON
-        -DENABLE_PCMSOLVER=ON
+        -DENABLE_PCMSOLVER=OFF
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
@@ -136,12 +136,12 @@ hybrid-gcc-int64:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
-        -DENABLE_DEC=ON
-        -DENABLE_TENSORS=ON
-        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
+        -DENABLE_DEC=OFF
+        -DENABLE_TENSORS=OFF
+        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=OFF
         -DENABLE_RSP=ON
         -DENABLE_XCFUN=ON
-        -DENABLE_PCMSOLVER=ON
+        -DENABLE_PCMSOLVER=OFF
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}

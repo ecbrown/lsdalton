@@ -29,6 +29,11 @@ add_library(mm
     ${CMAKE_CURRENT_LIST_DIR}/cbifmm.F90
   )
 
+target_link_libraries(mm
+  PUBLIC
+    lsutil
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     mm

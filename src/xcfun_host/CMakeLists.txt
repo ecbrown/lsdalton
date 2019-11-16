@@ -38,9 +38,8 @@ target_include_directories(xcfun_host
   )
 
 target_link_libraries(xcfun_host
-  PRIVATE
-    lsutil
   PUBLIC
+    lsutil
     ${PROJECT_BINARY_DIR}/external/lib/libxcfun_f90_bindings.a
     ${PROJECT_BINARY_DIR}/external/lib/libxcfun.a
   )

@@ -8,6 +8,12 @@ add_library(geomopt
    ${CMAKE_CURRENT_LIST_DIR}/dqdx.cpp
   )
 
+target_link_libraries(geomopt
+  PUBLIC
+    lsutil
+    LSint
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     geomopt

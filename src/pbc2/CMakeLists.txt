@@ -13,6 +13,13 @@ add_library(pbc2
     ${CMAKE_CURRENT_LIST_DIR}/pbc-timings.F90
   )
 
+target_link_libraries(pbc2
+  PUBLIC
+    lsutil
+    LSint
+    linears
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     pbc2
