@@ -36,7 +36,6 @@ option(ENABLE_BOUNDS_CHECK   "Enable bounds check"                              
 option(ENABLE_CODE_COVERAGE  "Enable code coverage"                             OFF)
 option(ENABLE_MPI            "Enable MPI parallelization"                       OFF)
 option(USE_MPIF_H            "Use mpif.h for MPI binding"                       OFF)
-option(ENABLE_OMP            "Enable OpenMP parallelization"                    OFF)
 option(ENABLE_LSLIB          "Enable liblsdalton for external linking"          OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
@@ -113,7 +112,6 @@ include(ConfigArchitecture)
 include(ConfigCompilerFlags)
 include(CheckFortranStandardCompatibility)
 include(ConfigExternal)
-include(ConfigOMP)
 
 # math detection
 set(BLAS_LANG "Fortran")
@@ -169,6 +167,8 @@ endif()
 include(Definitions)
 # PCMSolver configuration
 include(pcmsolver)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/omp.cmake)
 
 add_subdirectory(src)
 

@@ -7,6 +7,7 @@ set_property(
       $<$<BOOL:${ENABLE_XCFUN}>:VAR_XCFUN>
       $<$<BOOL:${ENABLE_FRAME}>:ENABLE_FRAME>
       $<$<BOOL:${ENABLE_PCMSOLVER}>:HAS_PCMSOLVER>
+      $<$<TARGET_EXISTS:OpenMP::OpenMP_Fortran>:VAR_OMP>
       $<$<BOOL:${ENABLE_MPI}>:VAR_MPI>
       $<$<BOOL:${ENABLE_DEC}>:VAR_DEC>
       $<$<BOOL:${ENABLE_64BIT_INTEGERS}>:VAR_64BITS>
@@ -55,6 +56,7 @@ add_library(lsdalton
   )
 target_link_libraries(lsdalton
   PUBLIC
+    OpenMP::OpenMP_Fortran
     ${EXTERNAL_LIBS}
     ${LSDALTON_EXTERNAL_LIBS}
   )
