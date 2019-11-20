@@ -1,4 +1,6 @@
 # Set directory-global compile definitions. This hurts my eyes
+# NOTE Cannot use the target for MPI (as for OpenMP) as we perform some "magic"
+#  for other implementations
 set_property(
   DIRECTORY
     ${CMAKE_CURRENT_LIST_DIR}
@@ -8,7 +10,9 @@ set_property(
       $<$<BOOL:${ENABLE_FRAME}>:ENABLE_FRAME>
       $<$<BOOL:${ENABLE_PCMSOLVER}>:HAS_PCMSOLVER>
       $<$<TARGET_EXISTS:OpenMP::OpenMP_Fortran>:VAR_OMP>
-      $<$<BOOL:${ENABLE_MPI}>:VAR_MPI>
+      $<$<BOOL:${MPI_FOUND}>:VAR_MPI>
+      $<$<BOOL:${USE_32BIT_MPI_INTERFACE}>:VAR_MPI_32BIT_INT>
+      $<$<BOOL:${MPI3_FEATURES_WORK}>:VAR_HAVE_MPI3>
       $<$<BOOL:${ENABLE_DEC}>:VAR_DEC>
       $<$<BOOL:${ENABLE_64BIT_INTEGERS}>:VAR_64BITS>
   )
@@ -56,7 +60,8 @@ add_library(lsdalton
   )
 target_link_libraries(lsdalton
   PUBLIC
-    OpenMP::OpenMP_Fortran
+    $<$<TARGET_EXISTS:OpenMP::OpenMP_Fortran>:OpenMP::OpenMP_Fortran>
+    $<$<TARGET_EXISTS:MPI::MPI_Fortran>:MPI::MPI_Fortran>
     ${EXTERNAL_LIBS}
     ${LSDALTON_EXTERNAL_LIBS}
   )
@@ -109,7 +114,7 @@ if(NOT ENABLE_CHEMSHELL)
   add_executable(lsdalton.x
       ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/lsdalton_wrapper.f90
     )
-  #set_target_properties(lsdalton.x PROPERTIES LINKER_LANGUAGE Fortran)
+  set_target_properties(lsdalton.x PROPERTIES LINKER_LANGUAGE Fortran)
   target_link_libraries(lsdalton.x
     PRIVATE
       lsdalton
@@ -120,7 +125,7 @@ add_executable(lslib_tester.x
     ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/LSlib_tester.F90
     ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/LSlib_tester_module.F90
   )
-#set_target_properties(lslib_tester.x PROPERTIES LINKER_LANGUAGE Fortran)
+set_target_properties(lslib_tester.x PROPERTIES LINKER_LANGUAGE Fortran)
 target_link_libraries(lslib_tester.x
   PRIVATE
     lsdalton

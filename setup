@@ -326,7 +326,6 @@ def gen_cmake_command(args):
     if args.prefix:
         command += ' -DCMAKE_INSTALL_PREFIX=' + args.prefix
 
-    command += ' -DCMAKE_ARGS="--no-warn-unused-cli"'
     command += ' -DCMAKE_BUILD_TYPE=%s' % args.type
 
     if args.define:

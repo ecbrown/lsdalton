@@ -1,29 +1,21 @@
 cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 
-# set not CYGWIN_WIN32, to quench warning messages from CYGWIN cmake
-# will do no harm if not CYGWIN
-set(CMAKE_LEGACY_CYGWIN_WIN32 0)
-
 # set project name and languanges that are involved
-project(DALTON Fortran C CXX)
+project(LSDALTON LANGUAGES Fortran C CXX)
 
 # do not rebuild if rules (compiler flags) change
 set(CMAKE_SKIP_RULE_DEPENDENCY TRUE)
-
-# To link with fortran not c++
-set(CMAKE_CXX_LINKER_PREFERENCE_PROPAGATES FALSE)
 
 # these are paths that CMake will search for cmake
 # module files that end with .cmake
 set(CMAKE_MODULE_PATH
     ${CMAKE_MODULE_PATH}
-    ${CMAKE_SOURCE_DIR}/cmake/binary-info
-    ${CMAKE_SOURCE_DIR}/cmake/compilers
-    ${CMAKE_SOURCE_DIR}/cmake/math
-    ${CMAKE_SOURCE_DIR}/cmake/mpi
-    ${CMAKE_SOURCE_DIR}/cmake/fortran-standard
-    ${CMAKE_SOURCE_DIR}/cmake
-    ${CMAKE_BINARY_DIR}
+    ${PROJECT_SOURCE_DIR}/cmake/binary-info
+    ${PROJECT_SOURCE_DIR}/cmake/compilers
+    ${PROJECT_SOURCE_DIR}/cmake/math
+    ${PROJECT_SOURCE_DIR}/cmake/mpi
+    ${PROJECT_SOURCE_DIR}/cmake/fortran-standard
+    ${PROJECT_SOURCE_DIR}/cmake
     )
 
 option(ENABLE_64BIT_INTEGERS "Enable 64-bit integers"                           OFF)
@@ -34,9 +26,6 @@ option(ENABLE_CUBLAS         "Enable the CUBLAS GPU library"                    
 option(ENABLE_COLLAPSE       "Enable COLLAPSE clause for reorderings"           OFF)
 option(ENABLE_BOUNDS_CHECK   "Enable bounds check"                              OFF)
 option(ENABLE_CODE_COVERAGE  "Enable code coverage"                             OFF)
-option(ENABLE_MPI            "Enable MPI parallelization"                       OFF)
-option(USE_MPIF_H            "Use mpif.h for MPI binding"                       OFF)
-option(ENABLE_LSLIB          "Enable liblsdalton for external linking"          OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
 option(ENABLE_FRAME          "Enable FraME library"                             OFF)
@@ -48,7 +37,6 @@ option(ENABLE_SCALAPACK      "Enable SCALAPACK"                                 
 option(ENABLE_SCALASCA       "Enable scalasca profiler mode"                    OFF)
 option(ENABLE_TIMINGS        "Enable TIMINGS"                                   OFF)
 option(ENABLE_XCFUN          "Enable XCFUN"                                     ON)
-option(ENABLE_CRAY_WRAPPERS  "Enable cray wrappers for BLAS/LAPACK and MPI"     OFF)
 option(ENABLE_LSEEK          "Enable lseek"                                     OFF)
 option(ENABLE_DEBUGPBC       "Enable DEBUG_PBC"                                 OFF)
 option(ENABLE_VPOTDAMP       "Enable VPOTDAMP library"                          OFF)
@@ -120,7 +108,6 @@ set(MKL_COMPILER_BINDINGS ${CMAKE_Fortran_COMPILER_ID})
 include(ConfigMath)
 
 include(ConfigExplicitLibs)
-include(ConfigMPI)
 
 # Patrick Ettenhuber:
 # at this point we can check whether to actvate DEC or not. This should be done with
@@ -168,6 +155,7 @@ include(Definitions)
 # PCMSolver configuration
 include(pcmsolver)
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/mpi.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/omp.cmake)
 
 add_subdirectory(src)

@@ -1,12 +1,17 @@
-add_subdirectory(LSint)
-add_subdirectory(LSresponse)
-add_subdirectory(ddynam)
-add_subdirectory(dft)
-add_subdirectory(geomopt)
-add_subdirectory(linsca)
-add_subdirectory(pbc2)
-add_subdirectory(plt)
-add_subdirectory(wannier)
+foreach(_dir
+  LSint
+  LSlib
+  LSresponse
+  ddynam
+  dft
+  geomopt
+  linsca
+  pbc2
+  plt
+  wannier
+  )
+  add_subdirectory(${_dir})
+endforeach()
 
 if(ENABLE_OPENRSP)
   add_subdirectory(openrsp)
@@ -18,10 +23,6 @@ endif()
 
 if(ENABLE_CSR)
   add_subdirectory(csr)
-endif()
-
-if(ENABLE_LSLIB)
-  add_subdirectory(LSlib)
 endif()
 
 if(ENABLE_DEC)

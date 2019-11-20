@@ -1,7 +1,7 @@
 add_library(lsutil
   OBJECT
     ${CMAKE_CURRENT_LIST_DIR}/ls_precision.F90
-    ${CMAKE_CURRENT_LIST_DIR}/lsmpi_mod.F90  # This should conditionally be added to compilation
+    ${CMAKE_CURRENT_LIST_DIR}/lsmpi_mod.F90
     ${CMAKE_CURRENT_LIST_DIR}/lsmpiParam.F90
     ${CMAKE_CURRENT_LIST_DIR}/matrix_module.F90
     ${CMAKE_CURRENT_LIST_DIR}/LSmatrixType.F90
