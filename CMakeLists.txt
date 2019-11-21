@@ -117,17 +117,17 @@ if( ENABLE_DEC )
    if(ENABLE_MPI)
       if( NOT ENABLE_MPI3_FEATURES )
          set(ENABLE_DEC OFF)
-	 message("-- DEC deactivated due to missing MPI3 features")
+	 message(STATUS "DEC deactivated due to missing MPI3 features")
       endif()
    endif()
    if( NOT PTR_RESHAPE_WORKS )
       set(ENABLE_DEC OFF)
-      message("-- DEC deactivated due to missing POINTER RESHAPE features")
+      message(STATUS "DEC deactivated due to missing POINTER RESHAPE features")
    endif()
 endif()
 if( FORCE_DEC )
    set(ENABLE_DEC ON)
-   message("-- DEC enforced due to FORCE_DEC")
+   message(STATUS "DEC enforced due to FORCE_DEC")
 endif()
 
 include(ConfigSafeGuards)
@@ -150,8 +150,6 @@ if(ENABLE_GPU)
     endif()
 endif()
 
-# set definitions
-include(Definitions)
 # PCMSolver configuration
 include(pcmsolver)
 
@@ -189,18 +187,10 @@ file(
   DESTINATION ${PROJECT_BINARY_DIR}
   )
 
-# copy test scripts to build/test
-# FIXME this will not work on windows
-#execute_process(COMMAND mkdir -p ${CMAKE_BINARY_DIR}/test)
-#execute_process(COMMAND cp -r ${CMAKE_SOURCE_DIR}/test/runtest ${CMAKE_BINARY_DIR}/test)
-#execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_config.py ${CMAKE_BINARY_DIR}/test)
-#execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_lsdalton.py ${CMAKE_BINARY_DIR}/test)
-#execute_process(COMMAND cp ${CMAKE_SOURCE_DIR}/test/runtest_v1.py ${CMAKE_BINARY_DIR}/test)
-
-# this controlls "make install" target
+# this controls "make install" target
 include(ConfigMakeInstall)
 
-# this controlls "make release" target
+# this controls "make release" target
 include(ConfigMakeRelease)
 
 # give information about system, compiler flags, and size of static allocations
