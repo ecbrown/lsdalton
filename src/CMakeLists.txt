@@ -40,6 +40,11 @@ add_library(lsdalton
     ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
   )
 
+set_target_properties(lsdalton
+  PROPERTIES
+    LINKER_LANGUAGE Fortran
+  )
+
 # Set directory-global compile definitions. This hurts my eyes
 # NOTE Cannot use the target for MPI (as for OpenMP) as we perform some "magic"
 #  for other implementations
@@ -96,8 +101,6 @@ target_link_libraries(lsdalton
   )
 
 add_dependencies(lsdalton binary-info)
-
-set_target_properties(lsdalton PROPERTIES LINKER_LANGUAGE Fortran)
 
 foreach(_dir
   LSint
