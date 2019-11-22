@@ -1,6 +1,6 @@
 #/usr/bin/python
 
-# CLASS DEFINITIONS FOR DEC SPECIFIC INFO 
+# CLASS DEFINITIONS FOR DEC SPECIFIC INFO
 # AUTHOR: PATRICK ETTENHUBER
 # YEAR: 2013
 # EXPLANATION:
@@ -8,7 +8,7 @@
 
 from output_plot import *
 
-# All fragment specific 
+# All fragment specific
 class fragment_class:
    def __init__(self):
       self.fragid    = 0
@@ -62,7 +62,7 @@ class decinfo_class:
 
    #READ DEC SPECIFIC INFO
    def get_dec_info(self,filelines,fragtype,fromfrag):
-      
+
       if(fragtype=="RPA"):
         self.ecorrtype.append("RPA")
         self.ecorrocc.append(0.0)
@@ -110,7 +110,7 @@ class decinfo_class:
         print ("ERROR(get_dec_info): fragtype,",fragtype,"not understood")
         exit()
 
-      #FIRST ROUND GET BASIC INFO 
+      #FIRST ROUND GET BASIC INFO
       found_fot = False
       found_sf = False
       found_pf = False
@@ -208,7 +208,7 @@ class decinfo_class:
             self.VirSize[1] = float(line.split()[-3]) # read ave vir size
             self.VirSize[2] = float(line.split()[-1]) # read min vir size
             found_vs = True
-        
+
           allfound = (found_fot and found_sf and found_pf and found_nf and found_Ec and found_os and found_vs)
 
         else:
@@ -256,7 +256,7 @@ class decinfo_class:
 
 
       if (esti):
-        self.nesti = self.sfragjobs*(self.sfragjobs-1)/2 # tot num of pairs
+        self.nesti = self.sfragjobs*(self.sfragjobs-1) // 2 # tot num of pairs
         for i in range(self.nesti):
           self.esti.append(fragment_class())
           self.esti[i].ecorrocc.append(0.0)
@@ -278,7 +278,7 @@ class decinfo_class:
           self.sfrags[i].ecorrlag.append(0.0)
           self.sfrags[i].ecorrtype.append(self.ecorrtype[j])
 
-      
+
       foundlags = False
       foundoccs = False
       foundvirts = False
@@ -342,7 +342,7 @@ class decinfo_class:
               self.sfrags[j].fragid       = int(filelines[i+skip+j].split()[elfragid])
               self.sfrags[j].ecorrvirt[k] = float(filelines[i+skip+j].split()[elensing])
               self.sfrags[j].ecorrtype[k] = self.ecorrtype[k]
-         
+
           if(self.ecorrtype[k]+" Lagrangian pair energies" in filelines[i] and not exclude):
             foundlagp = True
             for j in range(self.pfragjobs):
@@ -373,9 +373,9 @@ class decinfo_class:
       if (not (found_s or found_p)):
           print ("WARNING: Single and/or pair fragment energies have not been found\n")
 
-      #OUTSIDE SECOND LOOP    
-        
-     
+      #OUTSIDE SECOND LOOP
+
+
    #PRINT DEC INFO TO FILE
    def print_dec_info(self,dec_out):
       for t, e in zip(self.ecorrtype, self.ecorrocc):
@@ -402,6 +402,6 @@ class decinfo_class:
       for p in self.pfrags:
          p.print_frag_info(dec_out)
 
-      
+
 
 

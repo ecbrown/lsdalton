@@ -21,9 +21,9 @@ mpi-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv
+    - virtualenv venv -p python3
     - source venv/bin/activate
-    - pip install numpy matplotlib docopt
+    - pip install -r requirements.txt
     - cmake --version
     - python -V
     - mpif90 --version
@@ -44,6 +44,7 @@ mpi-gcc-int64:
         -DENABLE_RSP=ON
         -DENABLE_XCFUN=ON
         -DENABLE_PCMSOLVER=ON
+        -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
@@ -70,9 +71,9 @@ openmp-gcc:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv
+    - virtualenv venv -p python3
     - source venv/bin/activate
-    - pip install numpy matplotlib docopt
+    - pip install -r requirements.txt
     - cmake --version
     - python -V
     - gfortran --version
@@ -91,6 +92,7 @@ openmp-gcc:
         -DENABLE_RSP=ON
         -DENABLE_XCFUN=ON
         -DENABLE_PCMSOLVER=ON
+        -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}
@@ -117,9 +119,9 @@ hybrid-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv
+    - virtualenv venv -p python3
     - source venv/bin/activate
-    - pip install numpy matplotlib docopt
+    - pip install -r requirements.txt
     - cmake --version
     - python -V
     - mpif90 --version
@@ -140,6 +142,7 @@ hybrid-gcc-int64:
         -DENABLE_RSP=ON
         -DENABLE_XCFUN=ON
         -DENABLE_PCMSOLVER=ON
+        -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing ${BUILD_COMMAND}

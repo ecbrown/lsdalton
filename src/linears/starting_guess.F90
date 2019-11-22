@@ -157,12 +157,12 @@ subroutine get_initial_dens(H1,S,D,ls,config)
            call mat_scalapack_read_single_mat_from_disk(config%decomp%lcv_Cmo,&
                 & filename,lcv_on_file)
         ELSE
-        restart_lun = -1;
-        call lsopen(restart_lun,'lcv_basis.restart','unknown','UNFORMATTED')
-        call mat_read_from_disk(restart_lun,config%decomp%lcv_Cmo,OnMaster)
-        call mat_read_info_from_disk(restart_lun,lcv_on_file)
-        call lsclose(restart_lun,'KEEP')
-     endif
+          restart_lun = -1;
+          call lsopen(restart_lun,'lcv_basis.restart','unknown','UNFORMATTED')
+          call mat_read_from_disk(restart_lun,config%decomp%lcv_Cmo,OnMaster)
+          call mat_read_info_from_disk(restart_lun,lcv_on_file)
+          call lsclose(restart_lun,'KEEP')
+        endif
      endif
 
      ! Quit in case orbitals on file are not localized lcv basis and we are

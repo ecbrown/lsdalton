@@ -1,4 +1,5 @@
 set(LSDALTON_EXTERNAL_LIBS)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if(ENABLE_SCALASCA)
     set(SCALASCA_INSTRUMENT ${CMAKE_Fortran_COMPILER})
@@ -583,6 +584,10 @@ if(ENABLE_LSLIB)
         lsdalton
         )
     add_dependencies(lsdalton CheckLSDALTON)
+endif()
+
+if(ENABLE_PYTHON_INTERFACE)
+    add_dependencies(lsdaltonpy lsdalton)
 endif()
 
 # check the LSDALTON source with a python script

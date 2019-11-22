@@ -164,7 +164,7 @@ END SUBROUTINE LSlib_get_overlap
 !> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
 !> unit-numbers are provided, the code will crash (when attemting to reopen
 !> a file that is already open).
-SUBROUTINE LSlib_get_Fock(F,D,nbast,ndmat,dsym,lupri,luerr,testElectrons,h1)
+SUBROUTINE LSlib_get_Fock(F,D,nbast,ndmat,dsym,lupri,luerr,testElectrons)
   use precision
   use Matrix_module
   use Matrix_Operations
@@ -174,16 +174,15 @@ SUBROUTINE LSlib_get_Fock(F,D,nbast,ndmat,dsym,lupri,luerr,testElectrons,h1)
   use dal_interface, only: di_get_fock_lsdalton
 IMPLICIT NONE
 Integer,intent(in)      :: nbast,ndmat,lupri,luerr
-Real(realk),intent(out) :: F(nbast,nbast,ndmat)
+Real(realk),intent(inout) :: F(nbast,nbast,ndmat)
 Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
-Real(realk),optional    :: h1(nbast,nbast)
 Logical,intent(IN)      :: Dsym
 Logical,optional        :: testElectrons
 !
 TYPE(MATRIX),target  :: Fmat(ndmat),Dmat(ndmat)
 Integer              :: mtype_save, idmat
 Real(realk)          :: Etotal(ndmat)
-TYPE(MATRIX)         :: h1mat
+Type(matrix)         :: h1mat
 
 IF (.NOT.state_set) CALL LSQUIT('LSlib_get_Fock error: LSlib not initialized',lupri)
 IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_Fock. Basis-function mismatch',lupri)
@@ -199,11 +198,8 @@ DO idmat=1,ndmat
 ENDDO
 
 CALL mat_init(h1mat,nbast,nbast)
-IF (PRESENT(h1)) THEN
-  call dcopy(nbast*nbast,h1,1,h1mat%elms,1)
-ELSE
-  call II_get_h1(lupri,luerr,ls%setting,h1mat) 
-ENDIF
+call II_get_h1(lupri,luerr,ls%setting,h1mat) 
+
 IF (PRESENT(testElectrons)) ls%setting%scheme%dft%testNelectrons = testElectrons
 
 call di_get_fock_LSDALTON(Dmat,h1mat,Fmat,ndmat,Etotal,lupri,luerr,ls)
@@ -243,8 +239,9 @@ Integer,intent(in)      :: nbast,ndmat,lupri,luerr
 Real(realk),intent(out) :: J(nbast,nbast,ndmat)
 Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
 !
-TYPE(MATRIX),target :: Jmat(ndmat),Dmat(ndmat)
-Integer             :: mtype_save, idmat
+TYPE(MATRIX),target   :: Jmat(ndmat),Dmat(ndmat)
+Integer               :: mtype_save, idmat
+real(realk),parameter :: D05 = 0.5_realk
 
 IF (.NOT.state_set) CALL LSQUIT('LSlib_get_Coulomb error: LSlib not initialized',lupri)
 IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_Coulomb. Basis-function mismatch',lupri)
@@ -265,10 +262,71 @@ DO idmat=1,ndmat
   CALL mat_free(Jmat(idmat))
   CALL mat_free(Dmat(idmat))
 ENDDO
+!Scale to remove the factor two assumed for closed-shelled system (internally in II_get_coulomb_mat)
+call dscal(nbast*nbast*ndmat,D05,J,1)
 
 matrix_type = mtype_save
 
 END SUBROUTINE LSlib_get_Coulomb
+
+!> \brief Calculates the MOs by diagonalization
+!> \author S. Reine
+!> \date 2019-11-20
+!> \param C The molecular-orbital coefficients
+!> \param E The molecular-orbital energies
+!> \param H The AO hamiltonian matrix
+!> \param S The AO overlap matrix
+!> \param nbast The number of AO basis functions
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!>
+!> Solves
+!>    H C = E S C
+!>
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_diagonalize(C, E, H, S, nbast, lupri, luerr)
+  use precision
+  use Matrix_module
+  use Matrix_Operations
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,lupri,luerr
+Real(realk),intent(out) :: C(nbast,nbast)
+Real(realk),intent(out) :: E(nbast)
+Real(realk),intent(in)  :: H(nbast,nbast)
+Real(realk),intent(in)  :: S(nbast,nbast)
+!
+TYPE(MATRIX),target   :: Cmat,Hmat,Smat
+Integer               :: mtype_save
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_diagonalize error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_diagonalize. Basis-function mismatch',lupri)
+
+!this will most likely fail for ScaLapack
+mtype_save = matrix_type
+matrix_type = mtype_dense
+
+CALL mat_init(Cmat,nbast,nbast)
+CALL mat_init(Hmat,nbast,nbast)
+CALL mat_init(Smat,nbast,nbast)
+call dcopy(nbast*nbast,H,1,Hmat%elms,1)
+call dcopy(nbast*nbast,S,1,Smat%elms,1)
+
+CALL mat_diag_f(Hmat,Smat,E,Cmat)
+
+call dcopy(nbast*nbast,Cmat%elms,1,C,1)
+
+CALL mat_free(Smat)
+CALL mat_free(Hmat)
+CALL mat_free(Cmat)
+
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_diagonalize
 
 !> \brief Calculates the Exchange AO-matrix
 !> \author S. Reine
@@ -365,7 +423,7 @@ IMPLICIT NONE
 Integer,intent(in)      :: nbast,ndmat,lupri,luerr
 Real(realk),intent(out) :: XC(nbast,nbast,ndmat),EXC(ndmat)
 Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
-logical,optional        :: testElectrons
+logical,intent(in)      :: testElectrons
 !
 TYPE(MATRIX),target  :: XCmat(ndmat),Dmat(ndmat)
 Integer              :: mtype_save, idmat
@@ -383,7 +441,7 @@ DO idmat=1,ndmat
   call dcopy(nbast*nbast,D(1,1,idmat),1,Dmat(idmat)%elms,1)
 ENDDO
 
-IF (present(testElectrons)) ls%setting%scheme%dft%testNelectrons = testElectrons
+ls%setting%scheme%dft%testNelectrons = testElectrons
 IF (ls%setting%do_dft) THEN
   CALL II_get_xc_Fock_mat(lupri,luerr,ls%setting,nbast,Dmat,XCmat,EXC,ndmat)
 ENDIF
@@ -444,6 +502,93 @@ matrix_type = mtype_save
 
 END SUBROUTINE LSlib_get_h1
 
+!> \brief Calculates the kinetic-energy AO-matrix
+!> \author S. Reine
+!> \date 2019-11-14
+!> \param h1 The kinetic-energy AO-matrix
+!> \param nbast The number of oribtals
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_kinetic_mat(h1,nbast,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,lupri,luerr
+Real(realk),intent(out) :: h1(nbast,nbast)
+!
+TYPE(MATRIX),target :: h
+Integer             :: mtype_save
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_kinetic_mat error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_kinetic_mat. Basis-function mismatch',lupri)
+
+mtype_save = matrix_type
+matrix_type = mtype_dense
+CALL mat_init(h,nbast,nbast)
+
+CALL II_get_kinetic(lupri,luerr,ls%setting,h)
+
+call dcopy(nbast*nbast,h%elms,1,h1,1)
+
+CALL mat_free(h)
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_get_kinetic_mat
+
+!> \brief Calculates the nuclear-electron-attraction AO-matrix
+!> \author S. Reine
+!> \date 2019-11-14
+!> \param h1 The nuclear-electron-attraction AO-matrix
+!> \param nbast The number of oribtals
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_nucel_mat(h1,nbast,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,lupri,luerr
+Real(realk),intent(out) :: h1(nbast,nbast)
+!
+TYPE(MATRIX),target :: h
+Integer             :: mtype_save
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_nucel_mat error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_nucel_mat. Basis-function mismatch',lupri)
+
+mtype_save = matrix_type
+matrix_type = mtype_dense
+CALL mat_init(h,nbast,nbast)
+
+CALL II_get_nucel_mat(lupri,luerr,ls%setting,h)
+
+call dcopy(nbast*nbast,h%elms,1,h1,1)
+
+CALL mat_free(h)
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_get_nucel_mat
 !> \brief Calculates the 4-center 2-electron AO electron-repulsion integrals (ERI)
 !> \author S. Reine
 !> \date 2013-01-20
