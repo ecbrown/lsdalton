@@ -40,6 +40,7 @@ if(ENABLE_TENSORS)
         -DENABLE_REQUEST_BASED_MPI3=${TENSORS_ENABLE_REQUEST_MPI3}
         -DENABLE_BRUTE_FORCE_FLUSH=${TENSORS_ENABLE_BRUTE_FORCE_FLUSH}
         -DBUILT_AS_SUBMODULE=ON
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         )
 
      ExternalProject_Add(ScaTeLib
@@ -51,8 +52,8 @@ if(ENABLE_TENSORS)
         CMAKE_ARGS ${_ScaTeLib_args}
         )
 
-    
-    if(CMAKE_Fortran_COMPILER_ID MATCHES Fujitsu) 
+
+    if(CMAKE_Fortran_COMPILER_ID MATCHES Fujitsu)
        include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/src)
     else()
        include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/modules)

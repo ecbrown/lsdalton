@@ -34,7 +34,7 @@ unset(ExternalProjectCMakeArgs)
 
 set(PCMSOLVER_LIBS
   ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}
-  pcm
+  ${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/libpcm.a
   ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}
   ${ZLIB_LIBRARIES}
   PARENT_SCOPE)
@@ -52,4 +52,9 @@ add_library(lspcm
   pcm_linrsp.f90
   pcm_precision.f90
   ${PROJECT_SOURCE_DIR}/external/pcmsolver/api/pcmsolver.f90
+  )
+
+set_target_properties(lspcm
+  PROPERTIES
+    POSITION_INDEPENDENT_CODE 1
   )

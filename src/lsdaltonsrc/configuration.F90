@@ -1447,7 +1447,6 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
 #ifdef VAR_XCFUN
            USEXCFUN = .TRUE. 
            CONFIG%INTEGRAL%DFT%XCFUN = .TRUE.
-           print*,'USEXCFUN',USEXCFUN
            write(lupri,*) 'The XCfun module is activated'
 #else
            call lsquit('.XCFUN requires ENABLE_XCFUN', -1)
@@ -1455,7 +1454,6 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE ('.PSFUN')
            USEXCFUN = .FALSE. 
            CONFIG%INTEGRAL%DFT%XCFUN = .FALSE.
-           print*,'USEXCFUN',USEXCFUN
            write(lupri,*) 'The XCfun module is deactivated, PS functional evaluation is used instead'
         CASE('.INTERACTIONENERGY')
            !Calculated the Interaction energy 

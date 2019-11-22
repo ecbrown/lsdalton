@@ -10,6 +10,8 @@ macro(add_external _project)
                        ${PROJECT_SOURCE_DIR}/external/${_project}
     )
 
+    set(_cmake_args ${ExternalProjectCMakeArgs} -DCMAKE_POSITION_INDEPENDENT_CODE=ON)
+
     ExternalProject_Add(${_project}
         DOWNLOAD_COMMAND echo
         DOWNLOAD_DIR ${PROJECT_SOURCE_DIR}
@@ -18,7 +20,7 @@ macro(add_external _project)
         STAMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-stamp
         TMP_DIR ${PROJECT_BINARY_DIR}/external/${_project}-tmp
         INSTALL_DIR ${PROJECT_BINARY_DIR}/external
-        CMAKE_ARGS ${ExternalProjectCMakeArgs}
+        CMAKE_ARGS ${_cmake_args}
         )
 
     # FIXME/TODO
