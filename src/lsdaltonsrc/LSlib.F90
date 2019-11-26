@@ -108,6 +108,30 @@ nelectrons = ls%input%MOLECULE%nelectrons
 
 END SUBROUTINE LSlib_get_dimensions
 
+!> \brief Returns the number of auxiliary-basis functions (used for density fitting; Aux= in molecule input)
+!> \author S. Reine
+!> \date 2019-11-25
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+INTEGER FUNCTION LSlib_get_nAux(lupri,luerr)
+use precision
+use lslib_state
+use molecule_module, only : getMolecularDimensions
+IMPLICIT NONE
+integer,intent(IN) :: lupri,luerr
+!
+integer :: nAtoms,nBast,nAux
+!
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_dimensions error: LSlib not initialized',lupri)
+
+call getMolecularDimensions(ls%input%MOLECULE,nAtoms,nBast,nAux)
+LSlib_get_nAux = nAux
+
+END FUNCTION LSlib_get_nAux
+
 !> \brief Calculates the overlap AO-matrix
 !> \author S. Reine
 !> \date 2013-01-20
@@ -600,7 +624,7 @@ END SUBROUTINE LSlib_get_nucel_mat
 !> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
 !> unit-numbers are provided, the code will crash (when attemting to reopen
 !> a file that is already open).
-SUBROUTINE LSlib_get_4center_eri(eri,nbast,dirac,lupri,luerr)
+SUBROUTINE LSlib_get_eri(eri,dims,intspec,dirac,lupri,luerr)
   use precision
   use TYPEDEF  
   use TYPEDEFTYPE  
@@ -612,23 +636,18 @@ SUBROUTINE LSlib_get_4center_eri(eri,nbast,dirac,lupri,luerr)
   use memory_handling
   use lslib_state
 IMPLICIT NONE
-Integer,intent(in)      :: nbast,lupri,luerr
-Real(realk),intent(out) :: eri(nbast,nbast,nbast,nbast,1)
+Integer,intent(in)      :: lupri,luerr
+integer, intent(in)     :: dims(5)
+character,intent(in)    :: intspec(5)
+Real(realk),intent(out) :: eri(dims(1),dims(2),dims(3),dims(4),dims(5))
 Logical,intent(IN)      :: dirac
-character :: intspec(5)
-intspec(1) = 'R'
-intspec(2) = 'R'
-intspec(3) = 'R'
-intspec(4) = 'R'
-intspec(5) = 'C'
 
 IF (.NOT.state_set) CALL LSQUIT('LSlib_get_4center_eri error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_4center_eri. Basis-function mismatch',lupri)
 
 CALL II_get_4center_eri(lupri,luerr,ls%setting,eri,&
-     & nbast,nbast,nbast,nbast,intspec,dirac)
+     & dims(1),dims(2),dims(3),dims(4),intspec,dirac)
 
-END SUBROUTINE LSlib_get_4center_eri
+END SUBROUTINE LSlib_get_eri
 
 !> \brief Calculates the differentiated 4-center 2-electron AO electron-repulsion integrals (ERI)
 !> \author S. Reine

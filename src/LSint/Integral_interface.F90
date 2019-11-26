@@ -3235,7 +3235,21 @@ integer             :: IJ,nGaussian,nG2,ao(4),dummy
 real(realk)         :: GGem,slater
 
 DO i=1,4
-   IF (intSpec(i).NE.'R')call lsquit('Only R allowed in II_get_4center_eri',-1)
+   IF (intSpec(i).EQ.'R') THEN
+     ao(i) = AORdefault
+   ELSEIF (intSpec(i).EQ.'E') THEN
+     ao(i) = AOEmpty
+   ELSEIF (intSpec(i).EQ.'D') THEN
+     ao(i) = AOdfAux
+   ELSEIF (intSpec(i).EQ.'N') THEN
+     ao(i) = AONuclear
+   ELSEIF (intSpec(i).EQ.'A') THEN
+     ao(i) = AOadmm
+   ELSE
+     write(lupri,*) 'Unrecognized AO in II_get_4center_eri', AO(i)
+     call lsquit('AO specification error in II_get_4center_eri',-1)
+   ENDIF
+!   IF (intSpec(i).NE.'R')call lsquit('Only R allowed in II_get_4center_eri',-1)
 ENDDO
 
 IF (intSpec(5).NE.'C') THEN
@@ -3297,7 +3311,7 @@ ELSE
   integrals => outputintegral
 ENDIF
  
-CALL ls_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
+CALL ls_getIntegrals(ao(1),ao(2),ao(3),ao(4),&
      &Oper,RegularSpec,ContractedInttype,SETTING,LUPRI,LUERR)
 
 IF(setting%IntegralTransformGC)THEN

@@ -291,7 +291,7 @@ CALL DGEMM('N','N',nbast,nbast,nbast,1.0_realk,TempMat,nbast,Dmat(1,1,2),nbast,&
 !*****************************************************************************
 !******                             4-center eri integrals (Mulliken notation)
 !*****************************************************************************
-CALL LSlib_get_4center_eri(eri,nbast,.FALSE.,lupri,luerr)
+CALL LSlib_get_eri(eri,(/nbast,nbast,nbast,nbast,1/),"RRRRC",.FALSE.,lupri,luerr)
 
 CALL LS_DZERO(TempMat,nbast*nbast)
 DO l=1,nbast
@@ -342,7 +342,7 @@ write(lupri,'(A80,2F18.10)') 'Exchange AO-matrix matrix from eri (Mulliken): RMS
 !*****************************************************************************
 !******                             4-center eri integrals (Dirac notation)
 !*****************************************************************************
-CALL LSlib_get_4center_eri(eri,nbast,.TRUE.,lupri,luerr)
+CALL LSlib_get_eri(eri,(/nbast,nbast,nbast,nbast,1/),'RRRRC',.TRUE.,lupri,luerr)
 
 CALL LS_DZERO(TempMat,nbast*nbast)
 DO l=1,nbast
