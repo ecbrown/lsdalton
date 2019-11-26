@@ -15,7 +15,7 @@ B3LYP
 '''
 
 mol = '''BASIS
-STO-3G
+STO-3G Aux=3-21G
 
 
 Atomtypes=2    Charge=0   Nosymmetry Angstrom
@@ -35,22 +35,27 @@ lsdaltonpy.create()
 
 natoms = lsdaltonpy.number_atoms()
 nbasis = lsdaltonpy.number_basis()
+naux = lsdaltonpy.number_aux()
 nelectron = lsdaltonpy.number_electrons()
 nocc = nelectron/int(2)
 
-print("---dimensions: Atoms = ", lsdaltonpy.number_atoms(), " nBasis = ", nbasis, " nElectrons =", lsdaltonpy.number_electrons())
+print("---dimensions: Atoms = ", natoms, " nBasis = ", nbasis, " nAux = ", naux, " nElectrons =", nelectron)
 print("---number of occupied orbitals", nocc)
 
 #LSDalton calls to 1-electron matrices
-overlap = lsdaltonpy.overlap_matrix(nbasis)
-kinetic = lsdaltonpy.kinetic_energy_matrix(nbasis)
-nucel = lsdaltonpy.nuclear_electron_attraction_matrix(nbasis)
+overlap = lsdaltonpy.overlap_matrix()
+kinetic = lsdaltonpy.kinetic_energy_matrix()
+nucel = lsdaltonpy.nuclear_electron_attraction_matrix()
 oneel = np.add(kinetic, nucel)
 
 #H1 start guess
-CMO, orbital_energies = lsdaltonpy.diagonalize(oneel, overlap, nbasis)
+CMO, orbital_energies = lsdaltonpy.diagonalize(oneel, overlap)
 occ_mos = CMO[0:int(nocc)-1,:]
 density = np.matmul(np.transpose(occ_mos), occ_mos)
+
+density2 = np.zeros(shape=(2,nbasis,nbasis), dtype=np.float64)
+density2[0,:,:] = density
+density2[1,:,:] = density
 
 
 print("---core-nucleous oribtal energies", orbital_energies)
@@ -67,9 +72,9 @@ print("--trace(DS) electrons", trace)
 
 
 #LSDalton calls to 2-electron matrices
-coulomb = lsdaltonpy.coulomb_matrix(density, nbasis, 1)
-exchange = lsdaltonpy.exchange_matrix(density, nbasis, 1)
-exchange_correlation, XC_energy = lsdaltonpy.exchange_correlation_matrix(density, nbasis, 1, testElectrons = False)
+coulomb = lsdaltonpy.coulomb_matrix(density)
+exchange = lsdaltonpy.exchange_matrix(density2)
+exchange_correlation, XC_energy = lsdaltonpy.exchange_correlation_matrix(density, testElectrons = False)
 
 fock = oneel + np.multiply(2.0, coulomb) + exchange + exchange_correlation
 
@@ -94,14 +99,66 @@ print(fock)
 #
 
 #Full fock matrix in one LSDalton call
-ffock = lsdaltonpy.fock_matrix(density, nbasis, 1, testElectrons = False)
+ffock = lsdaltonpy.fock_matrix(density, testElectrons = False)
 print("---ffock")
 print(ffock)
 
 print("---diff")
 print(ffock - fock)
 
-lsdaltonpy.destroy()
+# 4-center electron-repulsion integrals (ERIs)
+eri = lsdaltonpy.eri('RRRRC')
 
-#print(lsdaltonpy.number_atoms())
+# Form Coulomb matrix from ERIs 
+Jeri = np.einsum('abcde,cd', eri, density)
+Jeri.shape = (nbasis,nbasis)
+
+print("---Jeri")
+print(Jeri)
+
+print("---Jeri - J")
+print(Jeri - coulomb)
+
+#--- df-J construction
+
+# - Integrals
+#       (ab|alpha)
+ab_alpha = lsdaltonpy.eri('DERRC')
+ab_alpha.shape = (nbasis, nbasis, naux)
+
+#       (alpha|beta)
+alpha_beta = lsdaltonpy.eri('DEDEC')
+alpha_beta.shape = (naux, naux)
+
+
+# - contracted integrals
+#        g_alpha = D_ab (ab|alpha)
+galpha = np.einsum('abA,ab', ab_alpha, density, optimize=True)
+
+
+# - linear solver for the fitting coefficients
+#       (beta|alpha)^{-1}
+ab_inv = np.linalg.inv(alpha_beta)
+#       c_alpha = (alpha|beta)^{-1} g_beta
+calpha = np.einsum('AB,B', ab_inv, galpha)
+
+# - df-J matrix construction
+#       J_ab = (ab|alpha) C_alpha
+dfJ = np.einsum('A,abA', calpha, ab_alpha)
+
+print("---dfJ")
+print(dfJ)
+
+
+# Prints for unit testing
+#print("---ab_alpha")
+#print(ab_alpha.tolist())
+#print("---alpha_beta")
+#print(alpha_beta.tolist())
+#print("---eri")
+#print(eri.tolist())
+
+#alpha_beta = lsdaltonpy.eri('DEDEH')
+
+lsdaltonpy.destroy()
 

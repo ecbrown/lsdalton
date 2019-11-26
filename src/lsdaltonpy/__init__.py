@@ -20,23 +20,32 @@ def get_lib_handle(definitions, header_file, library_file):
     lib = ffi.dlopen(library_file)
     return lib
 
-def numpy_mat1_routine(routine, N):
+def numpy_mat1_routine(routine):
     ffi = FFI()
+    N = _lib.lspy_nbasis()
     numpy_mat = np.zeros(shape=(N,N), dtype=np.float64)
     M = ffi.cast("double *", numpy_mat.ctypes.data)
     routine(M, N)
     return numpy_mat
 
-def numpy_matn_routine(routine, Dmat, N, nmat, *args):
+def numpy_matn_routine(routine, Dmat, *args):
     ffi = FFI()
+    N = _lib.lspy_nbasis()
+    nmat = int(1)
+    if len(Dmat.shape) == 3:
+        nmat = Dmat.shape[0]
     numpy_mat = np.zeros(shape=(nmat, N, N), dtype=np.float64)
     M = ffi.cast("double *", numpy_mat.ctypes.data)
     D = ffi.cast("double *", Dmat.ctypes.data)
     routine(M, D, N, nmat, *args)
     return numpy_mat
 
-def numpy_XC_matrix(routine, Dmat, N, nmat, testElectrons):
+def numpy_XC_matrix(routine, Dmat, testElectrons):
     ffi = FFI()
+    N = _lib.lspy_nbasis()
+    nmat = int(1)
+    if len(Dmat.shape) == 3:
+        nmat = Dmat.shape[0]
     numpy_mat = np.zeros(shape=(nmat, N, N), dtype=np.float64)
     XC_energy = np.zeros(shape=(nmat), dtype=np.float64)
     M = ffi.cast("double *", numpy_mat.ctypes.data)
@@ -45,8 +54,9 @@ def numpy_XC_matrix(routine, Dmat, N, nmat, testElectrons):
     routine(M, D, N, nmat, EXC, testElectrons)
     return numpy_mat, XC_energy;
 
-def numpy_diagonalize(routine, Hmat, Smat, N):
+def numpy_diagonalize(routine, Hmat, Smat):
     ffi = FFI()
+    N = _lib.lspy_nbasis()
     MOs = np.zeros(shape=(N, N), dtype=np.float64)
     energies = np.zeros(shape=(N), dtype=np.float64)
     H = ffi.cast("double *", Hmat.ctypes.data)
@@ -89,31 +99,93 @@ create           = _lib.lspy_create
 destroy          = _lib.lspy_destroy
 number_atoms     = _lib.lspy_natoms
 number_basis     = _lib.lspy_nbasis
+number_aux       = _lib.lspy_nauxbasis
 number_electrons = _lib.lspy_nelectrons
 
-def overlap_matrix(N):
-    return numpy_mat1_routine(_lib.lspy_overlap_matrix, N)
+def overlap_matrix():
+    """Calculates the overlap matrix. N is the number of AO basis functions"""
+    return numpy_mat1_routine(_lib.lspy_overlap_matrix)
 
-def kinetic_energy_matrix(N):
-    return numpy_mat1_routine(_lib.lspy_kinetic_energy_matrix, N)
+def kinetic_energy_matrix(): 
+    """Calculates the kinetic-energy matrix. N is the number of AO basis functions"""
+    return numpy_mat1_routine(_lib.lspy_kinetic_energy_matrix)
 
-def nuclear_electron_attraction_matrix(N):
-    return numpy_mat1_routine(_lib.lspy_nuclear_electron_attraction_matrix, N)
+def nuclear_electron_attraction_matrix():
+    """Calculates the nuclear-electron attraction matrix. N is the number of AO basis functions"""
+    return numpy_mat1_routine(_lib.lspy_nuclear_electron_attraction_matrix)
 
-def coulomb_matrix(Dmat, N, nmat):
-    return numpy_matn_routine(_lib.lspy_coulomb_matrix, Dmat, N, nmat)
+def coulomb_matrix(Dmat):
+    """Calculates the Coulomb matrix:
+           Dmat is the AO density matrix, numpy array
+    """
+    return numpy_matn_routine(_lib.lspy_coulomb_matrix, Dmat)
 
-def exchange_matrix(Dmat, N, nmat):
-    return numpy_matn_routine(_lib.lspy_exchange_matrix, Dmat, N, nmat)
+def exchange_matrix(Dmat):
+    """Calculates the exchange matrix:
+           Dmat is the AO density matrix, numpy array
+    """
+    return numpy_matn_routine(_lib.lspy_exchange_matrix, Dmat)
 
-def exchange_correlation_matrix(Dmat, N, nmat, testElectrons = True):
-    return numpy_XC_matrix(_lib.lspy_exchange_correlation_matrix, Dmat, N, nmat, testElectrons)
+def exchange_correlation_matrix(Dmat, testElectrons = True):
+    """Calculates the exchange-correlation matrix and energy:
+           Dmat is the AO density matrix, numpy array
+           testElectrons specifies whether we should test that the electron density integrates 
+                         to the number of electrons or not
+    """
+    return numpy_XC_matrix(_lib.lspy_exchange_correlation_matrix, Dmat, testElectrons)
 
-def fock_matrix(Dmat, N, nmat, testElectrons = True):
-    return numpy_matn_routine(_lib.lspy_fock_matrix, Dmat, N, nmat, testElectrons)
+def fock_matrix(Dmat, testElectrons = True):
+    """Calculates the Fock/Kohn-Sham matrix and energy:
+           Dmat is the AO density matrix, numpy array
+           testElectrons specifies whether we should test that the electron density integrates 
+                         to the number of electrons or not
+    """
+    return numpy_matn_routine(_lib.lspy_fock_matrix, Dmat, testElectrons)
 
-def diagonalize(Hmat, Smat, N):
-    return numpy_diagonalize(_lib.lspy_diagonalize, Hmat, Smat, N)
+def diagonalize(Hmat, Smat):
+    """Solves the secular equations
+           Hmat C = E Smat C
+       and returns the MOs C and the orbital energies E
+           Hmat is the AO hamiltonian matrix, numpy array
+           Smat is the AO metrix matrix, numpy array, eg. AO overlap matrix
+    """
+    return numpy_diagonalize(_lib.lspy_diagonalize, Hmat, Smat)
+
+def eri(specs):
+    """Calculates electron-repulsion integrals
+       specs 1-4, specify the 4 AOs:  R regular AO
+                                      D auxiliary AO (for RI)
+                                      E empty AO (ie. for 2- or 3-center ERIS),
+                                      N nuclei
+             5, specify the operator: C Coulomb 1/r12
+                                      G gaussian geminal g
+                                      F geminal divided by the Coulomb operator g/r12
+                                      D double communtator [[T,g],g]
+                                      2 Gaussian geminal operator squared g^2
+    """
+    ffi = FFI()
+    dims = np.ones(shape=(5), dtype=np.int32)
+    for i in range(4):
+        if specs[i] == 'R':
+            dims[i] = _lib.lspy_nbasis()
+        elif specs[i] == 'D':
+            dims[i] = _lib.lspy_nauxbasis()
+        elif specs[i] == 'E':
+            dims[i] = int(1)
+        elif specs[i] == 'N':
+            dims[i] = _lib.lspy_natom()
+        else:
+            raise TypeError("unkown AO specifier ", specs[i])
+    if specs[4] not in 'CGFD2':
+        raise TypeError("unkown operator specifier ", specs[4])
+    return_eris = np.zeros(shape=(dims[0], dims[1], dims[2], dims[3], dims[4]), dtype=np.float64)
+    eris = ffi.cast("double *", return_eris.ctypes.data)
+    dim = ffi.cast("int *", dims.ctypes.data)
+    spec = ffi.new("char[]", specs.encode('ascii'))
+
+    _lib.lspy_eri(eris, dim, spec)
+    return return_eris;
+
 
 __all__ = [
     '__version__',
@@ -121,6 +193,7 @@ __all__ = [
     'destroy',
     'number_atoms',
     'number_basis',
+    'number_aux',
     'number_electrons'
     'overlap_matrix'
     'kinetic_energy_matrix'
@@ -129,4 +202,5 @@ __all__ = [
     'exchange_matrix'
     'exchange_correlation_matrix'
     'fock_matric'
+    'eri'
 ]

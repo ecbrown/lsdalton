@@ -10,7 +10,7 @@ module lsdalton_python_wrapper
      &    lspy_overlap_matrix, lspy_kinetic_energy_matrix, &
      &    lspy_nuclear_electron_attraction_matrix, lspy_coulomb_matrix, &
      &    lspy_exchange_matrix, lspy_exchange_correlation_matrix, &
-     &    lspy_fock_matrix, lspy_diagonalize
+     &    lspy_fock_matrix, lspy_diagonalize, lspy_eri
 
 contains
 
@@ -66,6 +66,18 @@ contains
    lspy_nbasis = nbast
 
    end function lspy_nbasis
+
+   !> \brief Return the number of atoms (from the lsdalton instance)
+   !> \author S. Reine
+   !> \date 2019-11-13
+   integer function lspy_nauxbasis() bind(c)
+   implicit none
+   integer, external :: LSlib_get_nAux
+   integer :: nbast,natoms,nelectrons
+
+   lspy_nauxbasis = LSlib_get_nAux(LSlibconfig%lupri,LSlibconfig%luerr)
+
+   end function lspy_nauxbasis
 
    !> \brief Return the number of electrons (from the lsdalton instance)
    !> \author S. Reine
@@ -257,5 +269,26 @@ contains
    call LSlib_diagonalize(C,E,H,S,nbasis,lupri,luerr)
 
    end subroutine lspy_diagonalize
+
+   !> \brief Calculates the electron-repulsion integrals (ERIs) (from the lsdalton instance)
+   !> \author S. Reine
+   !> \date 2019-11-25
+   !> \param eri The integral tensor
+   !> \param dims The integral-tensor dimensions 5-dim (allocated outside)
+   !> \param spec AO and operator specifications 
+   subroutine lspy_eri(eri, dims, spec) bind(c)
+   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_char, c_loc
+   implicit none
+   integer(c_int), intent(in)      :: dims(5)
+   real(c_double)                  :: eri(dims(1),dims(2),dims(3),dims(4),dims(5))
+   character(kind = c_char, len=1) :: spec(6)
+   !
+   integer   :: lupri, luerr
+
+   luerr = LSlibconfig%luerr
+   lupri = LSlibconfig%lupri
+   call LSlib_get_eri(eri,dims,spec(1:5),.FALSE.,lupri,luerr)
+
+   end subroutine lspy_eri
 
 end module lsdalton_python_wrapper

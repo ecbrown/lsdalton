@@ -30,6 +30,9 @@ LSDALTON_PY_API
 int lspy_nelectrons();
 
 LSDALTON_PY_API
+int lspy_nauxbasis();
+
+LSDALTON_PY_API
 void lspy_overlap_matrix(double* S, int nbasis);
 
 LSDALTON_PY_API
@@ -39,19 +42,22 @@ LSDALTON_PY_API
 void lspy_nuclear_electron_attraction_matrix(double* h, int nbasis);
 
 LSDALTON_PY_API
-void lspy_coulomb_matrix(double* J, double* D, int nbasis, int ndmat);
+void lspy_coulomb_matrix(double* J, const double* D, int nbasis, int ndmat);
 
 LSDALTON_PY_API
-void lspy_exchange_matrix(double* K, double* D, int nbasis, int ndmat);
+void lspy_exchange_matrix(double* K, const double* D, int nbasis, int ndmat);
 
 LSDALTON_PY_API
-void lspy_exchange_correlation_matrix(double* X, double* D, int nbasis, int ndmat, double* EXC, int testElectrons);
+void lspy_exchange_correlation_matrix(double* X, const double* D, int nbasis, int ndmat, double* EXC, int testElectrons);
 
 LSDALTON_PY_API
-void lspy_fock_matrix(double* F, double* D, int nbasis, int ndmat, int testElectrons);
+void lspy_fock_matrix(double* F, const double* D, int nbasis, int ndmat, int testElectrons);
 
 LSDALTON_PY_API
-void lspy_diagonalize(double* C, double* E, double* H, double* S, int nbasis);
+void lspy_diagonalize(double* C, double* E, const double* H, const double* S, int nbasis);
+
+LSDALTON_PY_API
+void lspy_eri(double* eri, const int* dims, const char* spec);
 
 #ifdef __cplusplus
 }
