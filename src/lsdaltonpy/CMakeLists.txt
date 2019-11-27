@@ -1,38 +1,74 @@
-add_library(lsdaltonpy SHARED python_wrapper.F90)
-target_link_libraries(lsdaltonpy lsdalton)
-set_target_properties(lsdaltonpy
-  PROPERTIES
-    POSITION_INDEPENDENT_CODE 1
+add_library(lsdaltonpy
+  SHARED
+    python_wrapper.f90
   )
 
-
-# define tests
-add_test(
-  NAME
-  lsdaltonpy_integrals
-  COMMAND
-    ${CMAKE_COMMAND} -E env LSDALTON_PY_MODULE_PATH=${CMAKE_CURRENT_SOURCE_DIR}/..
-                            LSDALTON_PY_HEADER_FILE=${CMAKE_CURRENT_SOURCE_DIR}/lsdalton_py.h
-                            LSDALTON_PY_LIBRARY_FILE=$<TARGET_FILE:lsdaltonpy>
-    ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_integrals.py
-   )
-set_tests_properties(lsdaltonpy_integrals
-   PROPERTIES
-   LABELS "lsdaltonpy;ContinuousIntegration"
+target_link_libraries(lsdaltonpy
+  PUBLIC
+    lsdalton
     )
 
-add_test(
-  NAME
-  lsdaltonpy_scf
-  COMMAND
-    ${CMAKE_COMMAND} -E env LSDALTON_PY_MODULE_PATH=${CMAKE_CURRENT_SOURCE_DIR}/..
-                            LSDALTON_PY_HEADER_FILE=${CMAKE_CURRENT_SOURCE_DIR}/lsdalton_py.h
-                            LSDALTON_PY_LIBRARY_FILE=$<TARGET_FILE:lsdaltonpy>
-    ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_scf.py
-   ) 
-set_tests_properties(lsdaltonpy_scf
-   PROPERTIES
-   LABELS "lsdaltonpy;ContinuousIntegration"
-    )
+# RPATH fixing
+file(RELATIVE_PATH _rel ${CMAKE_INSTALL_PREFIX}/${PYMOD_INSTALL_FULLDIR} ${CMAKE_INSTALL_PREFIX})
+if(APPLE)
+  set(lsdaltonpy_RPATH "@loader_path/${_rel}")
+else()
+  set(lsdaltonpy_RPATH "\$ORIGIN/${_rel}")
+endif()
 
-enable_testing()
+# generate lsdalton_py_export.h
+include(GenerateExportHeader)
+generate_export_header(lsdaltonpy
+  BASE_NAME lsdalton_py
+  )
+
+file(
+  GENERATE OUTPUT ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/interface_file_names.cfg
+  INPUT ${CMAKE_CURRENT_SOURCE_DIR}/interface_file_names.cfg.in
+  )
+
+set_target_properties(lsdaltonpy
+  PROPERTIES
+    PREFIX "${PYTHON_MODULE_PREFIX}"
+    SUFFIX "${PYTHON_MODULE_EXTENSION}"
+    MACOSX_RPATH ON
+    SKIP_BUILD_RPATH OFF
+    BUILD_WITH_INSTALL_RPATH OFF
+    INSTALL_RPATH "${lsdaltonpy_RPATH}${CMAKE_INSTALL_LIBDIR}"
+    INSTALL_RPATH_USE_LINK_PATH ON
+    LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/lib
+    PUBLIC_HEADER "lsdalton_py.h;${CMAKE_CURRENT_BINARY_DIR}/lsdalton_py_export.h"
+    RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/__init__.py;${CMAKE_CURRENT_BINARY_DIR}/interface_file_names.cfg"
+  )
+
+# Copy stuff to build tree
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/__init__.py
+  ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/__init__.py
+  COPYONLY
+  )
+
+foreach(_h
+  ${CMAKE_CURRENT_SOURCE_DIR}/lsdalton_py.h
+  ${CMAKE_CURRENT_BINARY_DIR}/lsdalton_py_export.h
+  )
+  get_filename_component(__h ${_h} NAME)
+  configure_file(
+    ${_h}
+    ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/${CMAKE_INSTALL_INCLUDEDIR}/${__h}
+    COPYONLY
+    )
+endforeach()
+
+install(
+  TARGETS
+    lsdaltonpy
+  LIBRARY
+    DESTINATION ${PYMOD_INSTALL_FULLDIR}/lib
+  RUNTIME
+    DESTINATION ${PYMOD_INSTALL_FULLDIR}/lib
+  PUBLIC_HEADER
+    DESTINATION ${PYMOD_INSTALL_FULLDIR}/${CMAKE_INSTALL_INCLUDEDIR}
+  RESOURCE
+    DESTINATION ${PYMOD_INSTALL_FULLDIR}
+  )

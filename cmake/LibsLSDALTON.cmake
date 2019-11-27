@@ -43,18 +43,6 @@ if(ENABLE_VAMPIRTRACE)
     SET(CMAKE_CXX_COMPILER "vtc++")
 endif()
 
-
-if(ENABLE_RSP)
-    target_sources(lsdalton
-    PUBLIC
-    ${PROJECT_SOURCE_DIR}/external/ls-matrix-defop/src/matrix_backend.F90
-    ${PROJECT_SOURCE_DIR}/external/ls-matrix-defop/src/matrix_defop.F90
-    ${PROJECT_SOURCE_DIR}/external/ls-matrix-defop/src/matrix_lowlevel.F90
-    ${PROJECT_SOURCE_DIR}/external/ls-openrsp/src/rsp_contribs.F90
-    ${PROJECT_SOURCE_DIR}/external/ls-openrsp/src/rsp_equations.F90
-    )
-endif()
-
 # https://gitlab.com/pett/tensor_lib
 include(TensorLibrary)
 

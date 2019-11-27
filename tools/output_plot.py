@@ -1,6 +1,6 @@
 import numpy as np
-import matplotlib.ticker
 try:
+   import matplotlib.ticker
    import matplotlib.pyplot as plt
    imported = True
 except:

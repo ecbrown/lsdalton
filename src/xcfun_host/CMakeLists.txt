@@ -24,6 +24,7 @@ ExternalProject_Add(xcfun
     -DEXTRA_C_FLAGS=${EXTRA_C_FLAGS}
     -DEXTRA_CXX_FLAGS=${EXTRA_CXX_FLAGS}
     -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
 
 add_library(xcfun_host
@@ -31,6 +32,11 @@ add_library(xcfun_host
     ${CMAKE_CURRENT_LIST_DIR}/xcfun_host.F90
   )
 add_dependencies(xcfun_host xcfun)
+
+set_target_properties(xcfun_host
+  PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+  )
 
 target_include_directories(xcfun_host
   PUBLIC

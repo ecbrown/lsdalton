@@ -30,7 +30,6 @@ option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
 option(ENABLE_FRAME          "Enable FraME library"                             OFF)
 option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         OFF)
-option(ENABLE_PYTHON_INTERFACE "Enable Python interface through CFFI"             OFF)
 option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
 option(ENABLE_CSR            "Enable MKL compressed sparse row"                 OFF)
 option(ENABLE_SCALAPACK      "Enable SCALAPACK"                                 OFF)
@@ -58,6 +57,11 @@ option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
 if(ENABLE_OPENRSP)
   message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
 endif()
+
+# The Python interpreter is needed to run tests with Radovan's runtest
+# Further, it is required to get the (optional) Python interface working
+# At least 3.4 required, as we're using pathlib
+find_package(Python 3.4 REQUIRED COMPONENTS Interpreter)
 
 # Patrick Ettenhuber:
 # set tensors on if dec is enabled. Again, This should be done with
@@ -155,13 +159,11 @@ endif()
 # PCMSolver configuration
 include(pcmsolver)
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/python_interface.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/mpi.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/omp.cmake)
 
 add_subdirectory(src)
-
-# Python interface
-include(python_interface)
 
 # configure INSTALL_WRKMEM and INSTALL_MMWORK
 set(opt_lsdalton "1") #TRUE, ie. lsdalton
@@ -199,3 +201,5 @@ include(ConfigMakeRelease)
 set(STATIC_MEM_INFO_BINARIES lsdalton)
 include(ConfigInfo)
 
+# This one must come **last**
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/testing.cmake)

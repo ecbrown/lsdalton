@@ -85,9 +85,13 @@ if _cfg_file.exists():
     _library_file = str(_library_file)
 else:
     _header_file = os.getenv('LSDALTON_PY_HEADER_FILE')
-    assert _header_file is not None
+    if _header_file is None:
+        err_msg = "lsdalton_py.h header file NOT found\nPlease define LSDALTON_PY_HEADER_FILE env-var to provide its location"
+        raise ImportError(err_msg)
     _library_file = os.getenv('LSDALTON_PY_LIBRARY_FILE')
-    assert _library_file is not None
+    if _library_file is None:
+        err_msg = "lsdaltonpy library NOT found\nPlease define LSDALTON_PY_LIBRARY_FILE env-var to provide its location"
+        raise ImportError(err_msg)
 
 _lib = get_lib_handle(definitions=['-DLSDALTON_PY_API=', '-DLSDALTON_PY_NOINCLUDE'],
                       header_file=_header_file,

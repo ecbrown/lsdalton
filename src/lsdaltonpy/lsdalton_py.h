@@ -3,7 +3,7 @@
 #define LSDALTON_PY_H_INCLUDED
 
 #ifndef LSDALTON_PY_API
-#include "lsdalton_export.h"
+#include "lsdalton_py_export.h"
 #define LSDALTON_PY_API LSDALTON_PY_EXPORT
 #endif
 

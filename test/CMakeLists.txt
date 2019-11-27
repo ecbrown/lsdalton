@@ -40,3 +40,7 @@ endif()
 if(ENABLE_CHEMSHELL)
   add_subdirectory(interface)
 endif()
+
+if(ENABLE_PYTHON_INTERFACE)
+  add_subdirectory(lsdaltonpy)
+endif()

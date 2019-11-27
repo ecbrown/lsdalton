@@ -50,11 +50,26 @@ add_library(linears
     ${CMAKE_CURRENT_LIST_DIR}/plt_driver.F90
   )
 
+if(ENABLE_RSP)
+  target_sources(linears
+    PUBLIC
+      ${CMAKE_CURRENT_LIST_DIR}/matrix_backend.F90
+      ${CMAKE_CURRENT_LIST_DIR}/matrix_defop.f90
+      ${CMAKE_CURRENT_LIST_DIR}/matrix_lowlevel.f90
+      ${CMAKE_CURRENT_LIST_DIR}/rsp_contribs.F90
+      ${CMAKE_CURRENT_LIST_DIR}/rsp_equations.F90
+    )
+  target_link_libraries(linears
+    PUBLIC
+      responsesolver
+    )
+endif()
+
 target_link_libraries(linears
   PUBLIC
-    lsutil
     LSint
     SolverUtilities
+    lsutil
   )
 
 target_link_libraries(lsdalton

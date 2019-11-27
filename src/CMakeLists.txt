@@ -142,6 +142,17 @@ if(ENABLE_XCFUN)
   add_subdirectory(xcfun_host)
 endif()
 
+if(ENABLE_PYTHON_INTERFACE)
+  if(NOT TARGET Python::Interpreter)
+    set(ENABLE_PYTHON_INTERFACE OFF CACHE BOOL "Enable Python interface through CFFI" FORCE)
+    message(STATUS "Python interface DISABLED")
+  else()
+    # TODO verify that CFFI is actually available
+    message(STATUS "Python interface via CFFI ENABLED")
+    add_subdirectory(lsdaltonpy)
+  endif()
+endif()
+
 if(NOT ENABLE_CHEMSHELL)
   add_executable(lsdalton.x
       ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/lsdalton_wrapper.f90
