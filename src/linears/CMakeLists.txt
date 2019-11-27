@@ -1,3 +1,12 @@
+# optional sources
+list(APPEND _rsp_sources
+  ${CMAKE_CURRENT_LIST_DIR}/matrix_backend.F90
+  ${CMAKE_CURRENT_LIST_DIR}/matrix_defop.f90
+  ${CMAKE_CURRENT_LIST_DIR}/matrix_lowlevel.f90
+  ${CMAKE_CURRENT_LIST_DIR}/rsp_contribs.F90
+  ${CMAKE_CURRENT_LIST_DIR}/rsp_equations.F90
+  )
+
 add_library(linears
   OBJECT
     ${CMAKE_CURRENT_LIST_DIR}/configurationType.F90
@@ -48,28 +57,20 @@ add_library(linears
     ${CMAKE_CURRENT_LIST_DIR}/statistics.F90
     ${CMAKE_CURRENT_LIST_DIR}/trilevel.F90
     ${CMAKE_CURRENT_LIST_DIR}/plt_driver.F90
+    "$<$<BOOL:${ENABLE_RSP}>:$<JOIN:${_rsp_sources},;>>"
   )
 
-if(ENABLE_RSP)
-  target_sources(linears
-    PUBLIC
-      ${CMAKE_CURRENT_LIST_DIR}/matrix_backend.F90
-      ${CMAKE_CURRENT_LIST_DIR}/matrix_defop.f90
-      ${CMAKE_CURRENT_LIST_DIR}/matrix_lowlevel.f90
-      ${CMAKE_CURRENT_LIST_DIR}/rsp_contribs.F90
-      ${CMAKE_CURRENT_LIST_DIR}/rsp_equations.F90
-    )
-  target_link_libraries(linears
-    PUBLIC
-      responsesolver
-    )
-endif()
+target_compile_options(linears
+  PRIVATE
+    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+  )
 
 target_link_libraries(linears
   PUBLIC
     LSint
     SolverUtilities
     lsutil
+    "$<$<BOOL:${ENABLE_RSP}>:responsesolver>"
   )
 
 target_link_libraries(lsdalton

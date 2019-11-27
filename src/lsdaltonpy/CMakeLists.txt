@@ -3,10 +3,15 @@ add_library(lsdaltonpy
     python_wrapper.f90
   )
 
+target_compile_options(lsdaltonpy
+  PRIVATE
+    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+  )
+
 target_link_libraries(lsdaltonpy
   PUBLIC
     lsdalton
-    )
+  )
 
 # RPATH fixing
 file(RELATIVE_PATH _rel ${CMAKE_INSTALL_PREFIX}/${PYMOD_INSTALL_FULLDIR} ${CMAKE_INSTALL_PREFIX})

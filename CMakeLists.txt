@@ -3,23 +3,12 @@ cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 # set project name and languanges that are involved
 project(LSDALTON LANGUAGES Fortran C CXX)
 
-# TODO Move somewhere else
-set(CMAKE_C_STANDARD 99)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS OFF)
-
-# do not rebuild if rules (compiler flags) change
-set(CMAKE_SKIP_RULE_DEPENDENCY TRUE)
-
 # these are paths that CMake will search for cmake
 # module files that end with .cmake
 set(CMAKE_MODULE_PATH
     ${CMAKE_MODULE_PATH}
     ${PROJECT_SOURCE_DIR}/cmake/binary-info
-    ${PROJECT_SOURCE_DIR}/cmake/compilers
     ${PROJECT_SOURCE_DIR}/cmake/math
-    ${PROJECT_SOURCE_DIR}/cmake/mpi
-    ${PROJECT_SOURCE_DIR}/cmake/fortran-standard
     ${PROJECT_SOURCE_DIR}/cmake
     )
 
@@ -63,28 +52,14 @@ if(ENABLE_OPENRSP)
   message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
 endif()
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_safeguards.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_default_build_paths.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/compiler_flags.cmake)
+
 # The Python interpreter is needed to run tests with Radovan's runtest
 # Further, it is required to get the (optional) Python interface working
-# At least 3.4 required, as we're using pathlib
-find_package(Python 3.4 REQUIRED COMPONENTS Interpreter)
-
-# Patrick Ettenhuber:
-# set tensors on if dec is enabled. Again, This should be done with
-# cmake_dependent_option(ENABLE_TENSORS "Use ScaTeLib" ON "ENABLE_DEC" OFF)
-if( ENABLE_DEC )
-   set(ENABLE_TENSORS ON)
-else()
-   if(ENABLE_MPI)
-      if( NOT ENABLE_MPI3_FEATURES )
-         set(ENABLE_TENSORS OFF)
-         message(STATUS "TENSORS (ScaTeLib) deactivated due to missing MPI3 features")
-      endif()
-   endif()
-   if( NOT PTR_RESHAPE_WORKS )
-      set(ENABLE_TENSORS OFF)
-      message(STATUS "TENSORS (ScaTeLib) deactivated due to missing POINTER RESHAPE features")
-   endif()
-endif()
+# At least 3.6 required, since earlier versions reached end-of-life
+find_package(Python 3.6 REQUIRED COMPONENTS Interpreter)
 
 # Gen1Int interface, OpenRSP and FraME need QcMatrix library
 if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
@@ -96,20 +71,10 @@ if(ENABLE_CHEMSHELL)
     set(ENABLE_DEC OFF)       #Chemshell does not use dec
 endif()
 
-include(GNUInstallDirs)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR})
-set(CMAKE_Fortran_MODULE_DIRECTORY ${PROJECT_BINARY_DIR}/modules)
-
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
 set(EXTERNAL_LIBS)
 
 include(ConfigVersion)
 include(ConfigArchitecture)
-include(ConfigCompilerFlags)
-include(CheckFortranStandardCompatibility)
 include(ConfigExternal)
 
 # math detection
@@ -124,14 +89,14 @@ include(ConfigExplicitLibs)
 # at this point we can check whether to actvate DEC or not. This should be done with
 # cmake_dependent_option(ENABLE_DEC "Enable the Divide-Expand-Consolidate CC" ON "ENABLE_MPI3_FEATURES;PTR_RESHAPE_WORKS" OFF)
 # but the keyword is not known (on my computer) even though it is documented here: https://cmake.org/cmake/help/v3.0/module/CMakeDependentOption.html
-if( ENABLE_DEC )
+if(ENABLE_DEC)
    if(ENABLE_MPI)
-      if( NOT ENABLE_MPI3_FEATURES )
+      if(NOT HAS_MPI3_FEATURES)
          set(ENABLE_DEC OFF)
          message(STATUS "DEC deactivated due to missing MPI3 features")
       endif()
    endif()
-   if( NOT PTR_RESHAPE_WORKS )
+   if(NOT HAS_PTR_RESHAPE)
       set(ENABLE_DEC OFF)
       message(STATUS "DEC deactivated due to missing POINTER RESHAPE features")
    endif()
@@ -140,8 +105,6 @@ if( FORCE_DEC )
    set(ENABLE_DEC ON)
    message(STATUS "DEC enforced due to FORCE_DEC")
 endif()
-
-include(ConfigSafeGuards)
 
 # set code coverage
 if(ENABLE_CODE_COVERAGE)

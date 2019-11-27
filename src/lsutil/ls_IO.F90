@@ -26,8 +26,6 @@ public :: io_read_mat3d
 public :: io_write_mat3d
 public :: io_read_mat3d_mo
 public :: io_write_mat3d_mo
-public :: ls_write
-public :: ls_read
 private
 CONTAINS
 !> \brief initialise the IOitem

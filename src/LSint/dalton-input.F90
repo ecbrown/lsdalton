@@ -19,7 +19,7 @@ use lattice_vectors, only: pbc_setup_default
 use basis_type, only: copy_basissetinfo, free_basissetinfo,&
      & freeBrakebasinfo,initBrakebasinfo,&
      & copybrakebasinfo,buildbasisfrombrakebasinf,print_basissetinfo,&
-     & print_brakebas, add_basissetinfo, buildEmptyBRAKEBASINFO
+     & print_brakebas, buildEmptyBRAKEBASINFO
 use basis_typetype,only: nullifyBasisset,nullifyMainBasis,&
      & BasParamLABEL,nBasisBasParam,GCTBasParam,BRAKEBASINFO,&
      & RegBasParam,CABBasParam,AuxBasParam

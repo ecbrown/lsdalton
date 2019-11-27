@@ -22,7 +22,6 @@ public :: mat_dense_to_full3d
 public :: mat_dense_print
 public :: mat_dense_trans
 public :: mat_dense_assign
-public :: mat_dense_mpicopy
 public :: mat_dense_copy
 public :: mat_dense_Tr
 public :: mat_dense_TrAB 
@@ -47,7 +46,6 @@ public :: mat_dense_max_diag_elm
 public :: mat_dense_dE_dmu
 public :: mat_dense_column_norm
 public :: mat_dense_section
-public :: mat_dense_insert_sectio
 public :: mat_dense_section2
 public :: mat_dense_precond
 public :: mat_dense_mo_precond
@@ -57,7 +55,6 @@ public :: mat_dense_mo_precond_complex
 public :: mat_dense_ao_precond
 public :: mat_dense_identity
 public :: mat_dense_create_elm
-public :: mat_dense_get_el
 public :: mat_dense_create_block
 public :: mat_dense_add_block
 public :: mat_dense_retrieve_block

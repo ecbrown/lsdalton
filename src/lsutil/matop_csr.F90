@@ -834,8 +834,8 @@ contains
   function mat_csr_get_elem(a, i, j)
      TYPE(Matrix), intent(IN) :: a
      INTEGER, intent(IN)  :: i,j 
-#ifdef VAR_CSR
      REAL(realk) :: mat_csr_get_elem
+#ifdef VAR_CSR
      integer column
 
      mat_csr_get_elem = 0.0

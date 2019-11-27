@@ -73,7 +73,7 @@ MODULE LSTENSOR_OPERATIONSMOD
        & Build_single_csr_mat_from_lst, Build_array_csr_mat_from_lst, Qsort_csr, &
        & INSERTION_csr, Partition_csr, Build_single_unres_mat_from_lst, &
        & BUILD_MATARRAY_FROM_LST, Build_dense_matarray_from_lst, &
-       & Build_unres_matarray_from_lst, BUILD_LST_FROM_MATARRAY_FALLBACK, &
+       & Build_unres_matarray_from_lst, &
        & BUILD_LST_FROM_MATARRAY, BUILD_LST_FROM_DENSE_MATARRAY, &
        & LSTENSOR_FORCE_SYMMAT_TO_TRIANGULARMAT, force_symElms_to_triangularElms2, &
        & force_symElms_to_triangularElms, set_lowerelms_triangular_zero, &

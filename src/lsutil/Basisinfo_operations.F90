@@ -30,7 +30,7 @@ MODULE basis_type
       & print_basissetinfo, &
       & freeBrakebasinfo,initBrakebasinfo,&
       & copybrakebasinfo,buildbasisfrombrakebasinf,&
-      & print_brakebas, add_basissetinfo,&
+      & print_brakebas,&
       & buildEmptyBRAKEBASINFO
 
 CONTAINS

@@ -44,15 +44,15 @@ set(PYMOD_INSTALL_DIR "${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/py
 include_directories(${PROJECT_BINARY_DIR}/external/pcmsolver-build/modules)
 
 target_sources(lsdalton
-PUBLIC
-  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_config.f90
-  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_utils.f90
-  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_write.f90
-  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_integrals.f90
-  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_scf.f90
-  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_linrsp.f90
-  ${CMAKE_CURRENT_SOURCE_DIR}/pcm_precision.f90
-  ${PROJECT_SOURCE_DIR}/external/pcmsolver/api/pcmsolver.f90
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_config.f90
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_utils.f90
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_write.f90
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_integrals.f90
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_scf.f90
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_linrsp.f90
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_precision.f90
+    ${PROJECT_SOURCE_DIR}/external/pcmsolver/api/pcmsolver.f90
   )
 
 add_dependencies(lsdalton pcmsolver)

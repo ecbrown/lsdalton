@@ -33,9 +33,9 @@ add_library(xcfun_host
   )
 add_dependencies(xcfun_host xcfun)
 
-set_target_properties(xcfun_host
-  PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
+target_compile_options(xcfun_host
+  PRIVATE
+    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 target_include_directories(xcfun_host

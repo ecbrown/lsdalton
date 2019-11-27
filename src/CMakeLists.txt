@@ -80,17 +80,8 @@ set_property(
       $<$<BOOL:${ENABLE_GPU}>:VAR_OPENACC>
       $<$<BOOL:${ENABLE_GPU}>:VAR_CUDA>
       $<$<AND:$<BOOL:${ENABLE_GPU}>,$<BOOL:${ENABLE_CUBLAS}>>:VAR_CUBLAS>
+      $<$<BOOL:${HAS_STD_2003}>:COMPILER_UNDERSTANDS_FORTRAN_2003>
   )
-
-if(ENABLE_TITANBUILD AND CMAKE_Fortran_COMPILER_ID MATCHES Cray)
-  set_property(
-    DIRECTORY
-      ${CMAKE_CURRENT_LIST_DIR}
-    PROPERTY
-      COMPILE_DEFINITIONS
-        VAR_WORKAROUND_CRAY_MEM_ISSUE_LARGE_ASSIGN
-    )
-endif()
 
 target_link_libraries(lsdalton
   PUBLIC
@@ -157,6 +148,10 @@ if(NOT ENABLE_CHEMSHELL)
   add_executable(lsdalton.x
       ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/lsdalton_wrapper.f90
     )
+  target_compile_options(lsdalton.x
+    PRIVATE
+      "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+    )
   set_target_properties(lsdalton.x PROPERTIES LINKER_LANGUAGE Fortran)
   target_link_libraries(lsdalton.x
     PRIVATE
@@ -167,6 +162,10 @@ endif()
 add_executable(lslib_tester.x
     ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/LSlib_tester.F90
     ${CMAKE_CURRENT_LIST_DIR}/lsdaltonsrc/LSlib_tester_module.F90
+  )
+target_compile_options(lslib_tester.x
+  PRIVATE
+    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 set_target_properties(lslib_tester.x PROPERTIES LINKER_LANGUAGE Fortran)
 target_link_libraries(lslib_tester.x

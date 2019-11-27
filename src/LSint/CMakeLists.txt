@@ -45,6 +45,11 @@ add_library(LSint
     ${CMAKE_CURRENT_LIST_DIR}/II_dft_dftd.F90
     )
 
+target_compile_options(LSint
+  PRIVATE
+    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+  )
+
 target_link_libraries(LSint
   PUBLIC
     lsutil

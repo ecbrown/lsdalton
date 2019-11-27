@@ -76,13 +76,18 @@ public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
      & typedef_init_setting, typedef_free_setting, &
      & typedef_setIntegralSchemeFromInput, typedef_printScheme, alloc_sync_ls, &
      & ALLOC_SYNC_DALTONINPUT, ALLOC_SYNC_BASISSETINFO, &
-     & print_reduced_screening_info, print_aoAtomInfo, print_aoBatchInfo, &
+     & print_reduced_screening_info, &
      & copy_reduced_screening_info, init_reduced_screen_info, &
-     & init_aoAtomInfo, free_reduced_screen_info, free_aoAtomInfo, &
-     & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
+     & free_reduced_screen_info, &
+     & typedef_setlist_valence2full, getAtomicCenters,&
      & getNbasis,count_ncore,retrieve_output,typedef_setMolecules,&
      & print_basic_info, daltoninput_set_default, TurboMoleReorderMatrix, &
      & DumpMatrixToDiskGIMIC, DumpDxMatrixToDiskGIMIC
+
+#ifdef VAR_MPI
+public :: init_aoAtomInfo,free_aoAtomInfo,free_aobatchinfo,&
+     & print_aoAtomInfo,print_aoBatchInfo
+#endif
 
 Contains
 subroutine set_integral_comm(setting,comm)
