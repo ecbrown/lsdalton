@@ -137,8 +137,8 @@ endmacro()
 
 # This macro uses runtest v1
 macro(add_lsdalton_runtest_v1)
-  set(oneValueArgs NAME COST LAUNCH_AGENT)
-  set(multiValueArgs LABELS DEPENDS REFERENCE_FILES)
+  set(oneValueArgs NAME)
+  set(multiValueArgs LABELS)
   cmake_parse_arguments(__test
     "${options}"
     "${oneValueArgs}"
@@ -163,29 +163,6 @@ macro(add_lsdalton_runtest_v1)
     PROPERTIES
       LABELS "${__test_LABELS};linsca"
     )
-
-  if(__test_COST)
-    set_tests_properties(${__test_NAME}
-      PROPERTIES
-        COST ${__test_COST}
-      )
-  endif()
-
-  if(__test_DEPENDS)
-    set_tests_properties(${__test_NAME}
-      PROPERTIES
-        DEPENDS ${__test_DEPENDS}
-      )
-  endif()
-
-  if(__test_REFERENCE_FILES)
-    file(
-      COPY
-        ${__test_REFERENCE_FILES}
-      DESTINATION
-        ${CMAKE_CURRENT_BINARY_DIR}
-      )
-  endif()
 endmacro()
 # Deprecate add_lsdalton_runtest_v1
 macro(add_lsdalton_runtest_v1)
@@ -195,8 +172,8 @@ endmacro()
 
 # This macro uses the TEST bash script
 macro(add_lsdalton_test)
-  set(oneValueArgs NAME COST PARAM)
-  set(multiValueArgs LABELS DEPENDS REFERENCE_FILES)
+  set(oneValueArgs NAME)
+  set(multiValueArgs LABELS)
   cmake_parse_arguments(__test
     "${options}"
     "${oneValueArgs}"
@@ -204,10 +181,38 @@ macro(add_lsdalton_test)
     ${ARGN}
     )
 
-  set(__param "")
-  if(__test_PARAM)
-    set(__param "-param \"${__test_PARAM}\"")
-  endif()
+  get_filename_component(__folder ${CMAKE_CURRENT_LIST_DIR} NAME)
+
+  add_test(
+    NAME
+      ${__test_NAME}
+    COMMAND
+      ${CMAKE_CURRENT_LIST_DIR}/../TEST -lsdalton ${PROJECT_BINARY_DIR}/lsdalton ${__folder}/${__test_NAME}
+    WORKING_DIRECTORY
+      ${CMAKE_CURRENT_BINARY_DIR}
+    )
+
+  set_tests_properties(${__test_NAME}
+    PROPERTIES
+      LABELS "${__test_LABELS};linsca"
+    )
+endmacro()
+# Deprecate add_lsdalton_test
+macro(add_lsdalton_test)
+  message(DEPRECATION "add_lsdalton_test is deprecated - use add_lsdalton_runtest instead")
+  _add_lsdalton_test(${ARGV})
+endmacro()
+
+# Also this one uses the TEST bash script
+macro(add_restart_test)
+  set(oneValueArgs NAME)
+  set(multiValueArgs LABELS)
+  cmake_parse_arguments(__test
+    "${options}"
+    "${oneValueArgs}"
+    "${multiValueArgs}"
+    ${ARGN}
+    )
 
   get_filename_component(__folder ${CMAKE_CURRENT_LIST_DIR} NAME)
 
@@ -215,43 +220,20 @@ macro(add_lsdalton_test)
     NAME
       ${__test_NAME}
     COMMAND
-      ${CMAKE_CURRENT_LIST_DIR}/../TEST -lsdalton ${PROJECT_BINARY_DIR}/lsdalton ${__param} ${__folder}/${__test_NAME}
+      ${CMAKE_CURRENT_LIST_DIR}/../TEST -lsdalton ${PROJECT_BINARY_DIR}/lsdalton -param "-restart -D" ${__folder}/${__test_NAME}
     WORKING_DIRECTORY
       ${CMAKE_CURRENT_BINARY_DIR}
     )
 
   set_tests_properties(${__test_NAME}
     PROPERTIES
-    LABELS "${__test_LABELS};linsca"
+      LABELS "${__test_LABELS};linsca"
     )
-
-  if(__test_COST)
-    set_tests_properties(${__test_NAME}
-      PROPERTIES
-      COST ${__test_COST}
-      )
-  endif()
-
-  if(__test_DEPENDS)
-    set_tests_properties(${__test_NAME}
-      PROPERTIES
-      DEPENDS ${__test_DEPENDS}
-      )
-  endif()
-
-  if(__test_REFERENCE_FILES)
-    file(
-      COPY
-        ${__test_REFERENCE_FILES}
-      DESTINATION
-        ${CMAKE_CURRENT_BINARY_DIR}
-      )
-  endif()
 endmacro()
 # Deprecate add_lsdalton_test
-macro(add_lsdalton_test)
-  message(DEPRECATION "add_lsdalton_test is deprecated - use add_lsdalton_runtest instead")
-  _add_lsdalton_test(${ARGV})
+macro(add_restart_test)
+  message(DEPRECATION "add_restart_test is deprecated - use add_lsdalton_runtest instead")
+  _add_restart_test(${ARGV})
 endmacro()
 
 #Use the LSDALTON_DEVELOPER FLAG TO SET SOME SPECIFIC TESTCASES

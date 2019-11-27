@@ -1,12 +1,10 @@
 add_lsdalton_test(NAME linsca_counterpoise                     )
 add_lsdalton_test(NAME linsca_energy_Si                        )
-add_lsdalton_test(
+add_restart_test(
   NAME
     linsca_energy_restart
   LABELS
     "ContinuousIntegration;restart"
-  PARAM
-    "-restart -D linsca_energy_restart"
   )
 add_lsdalton_test(NAME linsca_VanLenthe                        )
 add_lsdalton_test(NAME linsca_emsl                             )
