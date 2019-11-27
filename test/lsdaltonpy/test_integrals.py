@@ -1,9 +1,6 @@
 import pytest
 import numpy as np
-import os
-import sys
 
-sys.path.append(os.getenv('LSDALTON_PY_MODULE_PATH'))
 import lsdaltonpy as lspy
 
 

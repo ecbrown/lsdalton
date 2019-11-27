@@ -198,23 +198,20 @@ contains
    !> \param test_electrons Test whether electron density integrates to the number of electrons
    !> ToDo: how do we deal with unrestricted case
    subroutine lspy_exchange_correlation_matrix(X, D, nbasis, ndmat, EXC, testElectrons) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
+   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc, c_bool
    implicit none
    integer(c_int), intent(in), value :: nbasis
    integer(c_int), intent(in), value :: ndmat
    real(c_double), intent(inout)     :: EXC(ndmat)
    real(c_double), intent(inout)     :: X(nbasis,nbasis,ndmat)
    real(c_double), intent(in)        :: D(nbasis,nbasis,ndmat)
-   integer(c_int), intent(in), value :: testElectrons
+   logical(c_bool), intent(in), value :: testElectrons
    !
    integer                    :: lupri, luerr
-   integer(kind=4), parameter :: true = 1
-   logical                    :: testEl
 
-   testEl = testElectrons .EQ. true
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
-   call LSlib_get_XC(X,D,EXC,nbasis,ndmat,lupri,luerr,testEl)
+   call LSlib_get_XC(X,D,EXC,nbasis,ndmat,lupri,luerr,testElectrons)
    end subroutine lspy_exchange_correlation_matrix
 
    !> \brief Calculates the AO Fock matrix (from the lsdalton instance)
@@ -225,23 +222,20 @@ contains
    !> \param nbasis The number of AO basis functions
    !> \param ndmat The number of AO density matrices functions
    subroutine lspy_fock_matrix(F, D, nbasis, ndmat, testElectrons) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
+   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc, c_bool
    implicit none
    integer(c_int), intent(in), value :: nbasis
    integer(c_int), intent(in), value :: ndmat
    real(c_double) :: F(nbasis,nbasis,ndmat)
    real(c_double) :: D(nbasis,nbasis,ndmat)
-   integer(c_int), intent(in), value :: testElectrons
+   logical(c_bool), intent(in), value :: testElectrons
    !
    integer                    :: lupri, luerr
-   integer(kind=4), parameter :: true = 1
-   logical                    :: testEl
 
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
-   testEl = testElectrons .EQ. true
 
-   call LSlib_get_fock(F,D,nbasis,ndmat,.TRUE.,lupri,luerr,testEl)
+   call LSlib_get_fock(F,D,nbasis,ndmat,.TRUE.,lupri,luerr,testElectrons)
 
    end subroutine lspy_fock_matrix
 

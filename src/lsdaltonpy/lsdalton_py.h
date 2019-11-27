@@ -2,6 +2,9 @@
 #ifndef LSDALTON_PY_H_INCLUDED
 #define LSDALTON_PY_H_INCLUDED
 
+// This gives us bool as a type in C
+#include <stdbool.h>
+
 #ifndef LSDALTON_PY_API
 #include "lsdalton_py_export.h"
 #define LSDALTON_PY_API LSDALTON_PY_EXPORT
@@ -48,10 +51,10 @@ LSDALTON_PY_API
 void lspy_exchange_matrix(double* K, const double* D, int nbasis, int ndmat);
 
 LSDALTON_PY_API
-void lspy_exchange_correlation_matrix(double* X, const double* D, int nbasis, int ndmat, double* EXC, int testElectrons);
+void lspy_exchange_correlation_matrix(double* X, const double* D, int nbasis, int ndmat, double* EXC, bool testElectrons);
 
 LSDALTON_PY_API
-void lspy_fock_matrix(double* F, const double* D, int nbasis, int ndmat, int testElectrons);
+void lspy_fock_matrix(double* F, const double* D, int nbasis, int ndmat, bool testElectrons);
 
 LSDALTON_PY_API
 void lspy_diagonalize(double* C, double* E, const double* H, const double* S, int nbasis);

@@ -3,6 +3,11 @@ cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 # set project name and languanges that are involved
 project(LSDALTON LANGUAGES Fortran C CXX)
 
+# TODO Move somewhere else
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
 # do not rebuild if rules (compiler flags) change
 set(CMAKE_SKIP_RULE_DEPENDENCY TRUE)
 
