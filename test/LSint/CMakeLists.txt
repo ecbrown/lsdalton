@@ -1,45 +1,45 @@
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
     LSDALTON_MBIE
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
     LSDALTON_QQR
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_segmented
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_dfK
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_FMM
   )
-add_lsdalton_runtest(NAME LSDALTON_Link)
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(NAME LSDALTON_Link)
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_ethane_pari_b3lyp
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_ethane_pari_b3lyp_unconstrained
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_ethane_pari_b3lyp_ChgConst
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_ethane_pari_b3lyp_ChgDipConst
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_moparik
   )
-add_lsdalton_runtest(
+add_lsdalton_runtest_v1(
   NAME
   LSDALTON_hodi
   LABELS
@@ -110,46 +110,46 @@ endif()
 # Conditionally available tests
 if(NOT ENABLE_MPI)
   add_lsdalton_test(NAME LSDALTON_geoderiv         )
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       ThermiteTensorFamework
     LABELS
       "hodi"
     )
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_hf_nrparijk_neonatom
     )
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_hf_nrparijk_ethane
     )
 endif()
 
 if(ENABLE_XCFUN)
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_dftfunc_GGAKey
     LABELS
       "ContinuousIntegration"
     )
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_UDFT
     )
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_admm_df_unres
     )
   if(ENABLE_RSP)
-    add_lsdalton_runtest(
+    add_lsdalton_runtest_v1(
       NAME
         LSDALTON_df_admm_beta_cam100_xcfun
       LABELS
         "ContinuousIntegration"
       )
   else()
-    add_lsdalton_runtest(
+    add_lsdalton_runtest_v1(
       NAME
         LSDALTON_df_admm_alpha_cam100_xcfun
       LABELS
@@ -158,14 +158,14 @@ if(ENABLE_XCFUN)
   endif()
 else()
   add_lsdalton_test(LSDALTON_dftfunc_GGAKey_psfun )
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_UDFT_psfun
     )
 endif()
 
 if(ENABLE_RSP)
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_df_admm_beta_cam100_psfun
     LABELS
@@ -181,7 +181,7 @@ if(ENABLE_RSP)
   add_lsdalton_test(NAME LSDALTON_UHF_excit2            )
   add_lsdalton_test(NAME LSDALTON_UHF_excit_radical     )
 else()
-  add_lsdalton_runtest(
+  add_lsdalton_runtest_v1(
     NAME
       LSDALTON_df_admm_alpha_cam100_psfun
     )
