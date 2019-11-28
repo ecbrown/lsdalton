@@ -1,5 +1,5 @@
 !> @file
-!> Contains configuration module. 
+!> Contains configuration module.
 
 !> \brief Type definitions for configuration structures and routines for reading input.
 !> \author S. Host and T. Kjaergaard
@@ -108,9 +108,9 @@ implicit none
   call decomp_set_default_config(config%decomp)
   call integral_set_default_config(config%integral)
 #ifdef VAR_XCFUN
-  USEXCFUN = .TRUE.  
+  USEXCFUN = .TRUE.
 #else
-  USEXCFUN = .FALSE.  
+  USEXCFUN = .FALSE.
 #endif
   call opt_set_default_config(config%opt)
   call av_set_default_config(config%av)
@@ -206,7 +206,7 @@ end subroutine config_set_default_config
 !> \brief Wrapper to routines for read input files LSDALTON.INP and MOLECULE.INP.
 !> \author S. Host and T. Kjaergaard
 !> \date March 2010
-subroutine config_read_input(config,lupri,luerr)
+subroutine config_read_input(config,lupri,luerr,dalfile,molfile)
 implicit none
    !> Contains info, settings and data for entire calculation
    type(ConfigItem), intent(inout) :: config
@@ -214,7 +214,23 @@ implicit none
    integer, intent(in)             :: lupri
    !> Logical unit number for LSDALTON.ERR
    integer, intent(in)             :: luerr
+   character(len=*),optional,intent(in) :: dalfile, molfile
+
    LOGICAL :: LSint,nonlsdaltonrun
+   character(len=5000) :: dalf
+   character(len=5000) :: molf
+
+   if(present(dalfile)) then
+      dalf = dalfile
+   else
+      dalf = "LSDALTON.INP"
+   end if
+
+   if(present(molfile)) then
+      molf = molfile
+   else
+      molf = "MOLECULE.INP"
+   end if
 
    config%lupri          = lupri
    config%luerr          = luerr
@@ -230,11 +246,12 @@ implicit none
    !read the MOLECULE.INP and set input
    call read_molfile_and_build_molecule(lupri,config%molecule,config%LIB,&
         & .FALSE.,0,config%integral%DoSpherical,config%integral%basis,&
-        & config%latt_config,config%wannier,config%integral%atombasis)
-   config%integral%nelectrons = config%molecule%nelectrons 
+        & config%latt_config,config%wannier,config%integral%atombasis,&
+        & trim(molf))
+   config%integral%nelectrons = config%molecule%nelectrons
    config%integral%molcharge = INT(config%molecule%charge)
    !read the LSDALTON.INP and set input
-   CALL read_dalton_input(LUPRI,config) 
+   CALL read_dalton_input(LUPRI,config,dalf)
 
 end subroutine config_read_input
 
@@ -265,8 +282,8 @@ end subroutine config_free
 !> \brief Read input file LSDALTON.INP and set configuration structure accordingly.
 !> \author T. Kjaergaard
 !> \date March 2010
-SUBROUTINE read_dalton_input(LUPRI,config)
-! READ THE INPUT FOR THE INTEGRAL 
+SUBROUTINE read_dalton_input(LUPRI,config,dalfile)
+! READ THE INPUT FOR THE INTEGRAL
 #if defined(ENABLE_LS_OPENRSP)
 use ls_openrsp_wrapper, only: ls_openrsp_init, &
                               ls_openrsp_read
@@ -288,10 +305,11 @@ character(len=80)  :: WORD,TMPWORD
 character(len=1024):: Func
 character(len=2)   :: PROMPT
 LOGICAL            :: DONE,file_exists,READWORD,LSDALTON,STARTGUESS,WAVE,exchangescale
+character(len=*), intent(in) :: dalfile
 !LINSCA variables:
 real(realk)        :: shift, min_density_overlap, maxratio
 integer            :: nvec, i
-Real(realk)        :: hfweight 
+Real(realk)        :: hfweight
 
 WAVE = .FALSE.
 exchangescale = .FALSE.
@@ -300,12 +318,12 @@ STARTGUESS = .FALSE.
 Config%integral%cfg_lsdalton = .TRUE.
 COUNTER = 0
 
-INQUIRE(file='LSDALTON.INP',EXIST=file_exists) 
+INQUIRE(file=trim(dalfile),EXIST=file_exists)
 IF(file_exists)THEN
    LUCMD=-1
-   CALL lsOPEN(LUCMD,'LSDALTON.INP','OLD','FORMATTED')
+   CALL lsOPEN(LUCMD,trim(dalfile),'OLD','FORMATTED')
 ELSE
-   CALL lsQUIT('LSDALTON.INP does not exist',lupri)
+   CALL lsQUIT(trim(dalfile)//' does not exist',lupri)
 ENDIF
 READWORD=.TRUE.
 DONE=.FALSE.
@@ -332,7 +350,7 @@ DO
       CALL GENERAL_INPUT(config,readword,word,lucmd,lupri)
    ENDIF
    IF (WORD(1:25) == '**IDEMPOTENCYPURIFICATION') THEN
-      READWORD = .TRUE. 
+      READWORD = .TRUE.
       CALL IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
    ENDIF
    IF (WORD(1:10) == '**PROFILE') THEN
@@ -346,7 +364,7 @@ DO
    ENDIF
    IF (WORD(1:6) == '**WAVE') THEN
       READWORD=.TRUE.
-      DO   
+      DO
          IF(READWORD) THEN
             READ (LUCMD, '(A80)') WORD
             READWORD=.TRUE.
@@ -358,7 +376,7 @@ DO
             EXIT
          ENDIF
          IF(PROMPT(1:1) .EQ. '.') THEN
-            SELECT CASE(WORD(1:13)) 
+            SELECT CASE(WORD(1:13))
             CASE ('.HF');  config%opt%calctype = config%opt%hfcalc !Hartree-Fock calc
                      config%integral%exchangeFactor = 1E0_realk
                      config%integral%dft%HFexchangeFac = 1E0_realk
@@ -369,7 +387,7 @@ DO
                exchangescale = .TRUE.
                READ(LUCMD,*) config%integral%exchangeFactor
                config%integral%dft%HFexchangeFac = config%integral%exchangeFactor
-            CASE ('.DFT'); 
+            CASE ('.DFT');
                call read_dft_input(config,lucmd,lupri)
             CASE DEFAULT
                WRITE (LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
@@ -396,7 +414,7 @@ DO
       call lsquit('*LINSCA under **WAVE FUNCTION has been replaced by *DENSOPT',-1)
    else if (WORD(1:8) == '*DENSOPT') THEN
       READWORD=.TRUE.
-      DO   
+      DO
          IF(READWORD) THEN
             READ (LUCMD, '(A40)') WORD
             READWORD=.TRUE.
@@ -404,7 +422,7 @@ DO
          PROMPT = WORD(1:2)
          IF ((PROMPT(1:1) .EQ. '!') .OR. (PROMPT(1:1) .EQ. '#')) CYCLE
          IF(PROMPT(1:1) .EQ. '.') THEN
-            SELECT CASE(WORD) 
+            SELECT CASE(WORD)
             CASE('.2ND_ALL');    config%solver%cfg_2nd_order_all = .true.
                                  config%solver%cfg_do_2nd_order = .true.
                                  config%solver%set_do_2nd_order = .true.
@@ -462,8 +480,8 @@ DO
 !removed keyword - no testcase - and naturally it does not seem to work. TK
 !            CASE('.EDIIS');      config%av%CFG_averaging = config%av%CFG_AVG_EDIIS
             CASE('.EXPAND');     READ(LUCMD,*) config%solver%cfg_arh_expand_crit
-            CASE('.EXPFAC');     READ(LUCMD,*) config%solver%cfg_arh_expand 
-            CASE('.FIXSHIFT');   READ(LUCMD,*) shift 
+            CASE('.EXPFAC');     READ(LUCMD,*) config%solver%cfg_arh_expand
+            CASE('.FIXSHIFT');   READ(LUCMD,*) shift
                                  config%solver%cfg_fixed_shift_param = shift ; config%solver%cfg_fixed_shift = .true.
                                  config%diag%cfg_fixed_shift_param = shift   ; config%diag%cfg_fixed_shift = .true.
             CASE('.FLUSH');      config%av%cfg_flush_vec = .true.
@@ -472,7 +490,7 @@ DO
             CASE('.HESONLY');    config%opt%cfg_hesonly = .true.
                                  config%decomp%cfg_check_converged_solution = .true.
                                  config%decomp%cfg_hessian_nvec = 1
-            CASE('.HESVEC');     READ(LUCMD,*) config%decomp%cfg_hessian_nvec 
+            CASE('.HESVEC');     READ(LUCMD,*) config%decomp%cfg_hessian_nvec
                                  config%decomp%cfg_check_converged_solution = .true.
             CASE('.HLMAXIT');    READ(LUCMD,*) config%decomp%cfg_homolumo_maxit
             CASE('.NO HLGAP');   config%diag%nofinalhomolumo = .true.
@@ -484,9 +502,9 @@ DO
             CASE('.LEVELSH');    ALLOCATE(config%diag%cfg_levelshifts(100)) ; config%diag%cfg_levelshifts = 0.0E0_realk
                                  READ(LUCMD,*) config%diag%cfg_nshifts,(config%diag%cfg_levelshifts(i),i=1,config%diag%cfg_nshifts)
                                  config%diag%cfg_fixed_shift = .true. ; config%diag%cfg_custom_shift = .true.
-            CASE('.LINCOMB');    READ(LUCMD,*) config%opt%cfg_weight_param 
+            CASE('.LINCOMB');    READ(LUCMD,*) config%opt%cfg_weight_param
 !            Both these iterative lowdin decomp are broken
-!            CASE('.LWITER') ;    config%decomp%lowdin_diagonalize = .false.; config%decomp%lowdin_iterative  = .true. 
+!            CASE('.LWITER') ;    config%decomp%lowdin_diagonalize = .false.; config%decomp%lowdin_iterative  = .true.
 !            CASE('.LWQITER') ;   config%decomp%lowdin_diagonalize = .false.; config%decomp%lowdin_qiterative = .true.
             CASE('.MAXELM');     READ(LUCMD,*) config%solver%cfg_max_element
                                                config%solver%set_max_element = config%solver%cfg_max_element
@@ -495,7 +513,7 @@ DO
                                                config%opt%opt_quit=.false.
             CASE('.MAXRATI');    READ(LUCMD,*) maxratio
                                                config%av%cfg_settings%max_dorth_ratio = maxratio
-            CASE('.MAXSTEP');    READ(LUCMD,*) config%solver%cfg_max_step 
+            CASE('.MAXSTEP');    READ(LUCMD,*) config%solver%cfg_max_step
                                                config%solver%set_max_step = config%solver%cfg_max_step
             CASE('.MICTHRS');    READ(LUCMD,*) config%solver%cfg_micro_thresh
                                  config%decomp%cfg_micro_thresh = config%solver%cfg_micro_thresh
@@ -508,8 +526,8 @@ DO
                                  config%av%CFG_lshift = Diag_lshift_search
             CASE('.NALPHA');     read(LUCMD,*) config%decomp%nocca ; config%decomp%alpha_specified = .true.
             CASE('.NBETA');      read(LUCMD,*) config%decomp%noccb ; config%decomp%beta_specified = .true.
-            CASE('.NOAV');       config%av%CFG_averaging =   config%av%CFG_AVG_none  
-            CASE('.NO HLSHIFT'); config%solver%lshift_by_hlgap = .false. !Don't use the default scheme (level shift by homo lumo gap), 
+            CASE('.NOAV');       config%av%CFG_averaging =   config%av%CFG_AVG_none
+            CASE('.NO HLSHIFT'); config%solver%lshift_by_hlgap = .false. !Don't use the default scheme (level shift by homo lumo gap),
                                                                          !use instead the "old" scheme developed for the Davidson algorithm
             CASE('.NEWDAMP');    config%solver%cfg_arh_newdamp = .true.
             CASE('.NVEC');       READ(LUCMD,*) NVEC; config%av%cfg_settings%max_history_size = NVEC
@@ -532,17 +550,17 @@ DO
             !                     read(LUCMD,*) config%opt%cfg_purification_method
             CASE('.PRINTFINALCMO'); config%opt%print_final_cmo=.true.
 !            CASE('.MATRICESINMEMORY'); config%integral%MATRICESINMEMORY=.true.
-            CASE('.SKIPSCFLOOP');    
+            CASE('.SKIPSCFLOOP');
                config%diag%CFG_restart =  .TRUE.
                config%skipscfloop =  .TRUE.
-            CASE('.RESTART');    
+            CASE('.RESTART');
                config%diag%CFG_restart =  .TRUE.
                config%decomp%restart =  .TRUE.
             CASE('.CRASHCALC');    config%opt%crashcalc =  .TRUE.
             CASE('.TESTABSVAL');    config%decomp%debugAbsOverlap=.true.
             CASE('.PURIFYRESTARTDENSITY'); config%diag%CFG_purifyrestart =  .TRUE.
             CASE('.REDO L2');    config%diag%cfg_redo_l2 = .true.
-            CASE('.TRANSFORMRESTART');    config%decomp%CFG_transformrestart =  .TRUE. 
+            CASE('.TRANSFORMRESTART');    config%decomp%CFG_transformrestart =  .TRUE.
             CASE('.RH');         config%opt%CFG_density_method =  config%opt%CFG_F2D_ROOTHAAN
             CASE('.SAFE');       config%av%CFG_safe = .true.
 ! obsolete keyword - noone knows what it does. Not in manual. Not in testcases
@@ -600,7 +618,7 @@ DO
             CASE('.STABILITY');  config%decomp%cfg_check_converged_solution = .true.
                                  config%decomp%cfg_hessian_nvec = 1
             CASE('.STAB MAXIT'); READ(LUCMD,*) config%decomp%cfg_check_maxit
-            CASE('.START');      READ(LUCMD,*) config%opt%cfg_start_guess 
+            CASE('.START');      READ(LUCMD,*) config%opt%cfg_start_guess
                STARTGUESS = .TRUE.
                if (config%opt%cfg_start_guess=='H1DIAG'.OR.&
                     & config%opt%cfg_start_guess=='ATOMS'.OR.&
@@ -614,7 +632,7 @@ DO
             CASE('.DENSELEVEL2');
                !Use Dense Matrix type in level 2 of Trilevel
                config%opt%DENSELEVEL2=.TRUE.
-            CASE('.MWPURIFYSTART');               
+            CASE('.MWPURIFYSTART');
                !Perform McWeeny purification on the non idempotent Atoms Density
                config%opt%MWPURIFYSTART=.TRUE.
             CASE('.UNREST');     config%decomp%cfg_unres=.true.
@@ -724,7 +742,7 @@ DO
       call config_plt_input(lucmd,config%lupri,readword,word,config%plt)
    END IF PLTinput
 
-   ! Input for PLT gridbox: Set gridbox related info for PLT structure 
+   ! Input for PLT gridbox: Set gridbox related info for PLT structure
    ! (nX,nY,nZ,nGRIDPOINTS,deltax,deltay,deltaz,X1,Y1,Z1,gridbox_defined)
    PLTGRIDinput: IF (WORD(1:9) == '**PLTGRID') THEN
       READWORD=.TRUE.
@@ -732,10 +750,10 @@ DO
    END IF PLTGRIDinput
 
 
-!   
+!
 ! Find optimization input section
 !
-   IF (WORD(1:7) .EQ. '**OPTIM') THEN  
+   IF (WORD(1:7) .EQ. '**OPTIM') THEN
       config%optinfo%optimize = .TRUE.
       CALL LS_optimization_input(config%optinfo,readword,word,lucmd, &
            & lupri,config%molecule%nAtoms)
@@ -784,7 +802,7 @@ DO
    ENDIF
 #endif
 !
-   
+
    IF (WORD(1:5) == '**PBC') THEN
      READWORD=.TRUE.
      !should be in MOLECULE.INP not LSDALTON.INP
@@ -819,7 +837,7 @@ DO
      ENDIF
      IF(PROMPT(1:1) .EQ. '.') THEN
         SELECT CASE(WORD)
-        CASE ('.COMP') 
+        CASE ('.COMP')
           config%latt_config%compare_elmnts= .true.
         CASE ('.WANNIER'); config%latt_config%wannier_direct= 'directly'
         CASE('.STARTDENS')
@@ -829,7 +847,7 @@ DO
         CASE('.NFIELD')
           READ (LUCMD, '(I2)') config%latt_config%nf
         CASE('.NDENSMATCUTOFF')
-          READ (LUCMD, '(I2)') config%latt_config%ndmat  
+          READ (LUCMD, '(I2)') config%latt_config%ndmat
         CASE('.RECLAT')
           READ (LUCMD, *) config%latt_config%nk1,config%latt_config%nk2,&
                                & config%latt_config%nk3
@@ -859,9 +877,9 @@ DO
           config%latt_config%read_file=.true.
           READ (LUCMD, '(A30)') config%latt_config%debugdensfile
 
-        CASE ('.WRITE TO FILE') 
+        CASE ('.WRITE TO FILE')
           config%latt_config%store_mats= .true.
-          
+
         CASE('.CONVTHR')
           READ(LUCMD,*) config%latt_config%error
 
@@ -951,9 +969,9 @@ if (config%solver%do_dft) then
      ENDDO
    ENDIF
 
-   !it is assumed that hfweight is set to zero and only  
-   !changed if the functional require a HF weight  
-   !different from zero. 
+   !it is assumed that hfweight is set to zero and only
+   !changed if the functional require a HF weight
+   !different from zero.
    IF (.NOT.exchangescale) THEN
      config%integral%exchangeFactor = hfweight
      config%integral%dft%HFexchangeFac = hfweight
@@ -961,7 +979,7 @@ if (config%solver%do_dft) then
 #ifdef BUILD_CGTODIFF
 #ifdef VAR_MPI
    call lsquit('cgto_diff_eri not testet for MPI',-1)
-#endif                     
+#endif
    !call cgto_diff_eri_xfac_general(config%integral%exchangeFactor)
 #endif
 endif
@@ -997,16 +1015,16 @@ subroutine read_dft_input(config,lucmd,lupri)
   integer,intent(in) :: LUCMD !Logical unit number for the daltoninput
   integer,intent(in) :: LUPRI !Logical unit number for the daltonoutput file
   integer            :: ipos,ipos2,iposmu
-  
+
   config%opt%calctype = config%opt%dftcalc !DFT calc
   config%av%CFG_SET_type = config%av%CFG_THR_dft
   config%solver%do_dft = .true.
   config%soeoinp%do_dft = .true.
   config%davidSCF%arh_dodft = .true.
-  
-  DO 
+
+  DO
      READ (LUCMD, '(A80)') WORD
-     IF ((WORD(1:1) .EQ. '!') .OR. (WORD(1:1) .EQ. '#')) CYCLE   
+     IF ((WORD(1:1) .EQ. '!') .OR. (WORD(1:1) .EQ. '#')) CYCLE
      IF (WORD(1:1) .EQ. '.' .OR. WORD(1:1) .EQ. '*') THEN
         WRITE (LUPRI,'(/A/A//A)')&
              & '--> Input error for line following .DFT',&
@@ -1014,7 +1032,7 @@ subroutine read_dft_input(config,lucmd,lupri)
              & WORD
      ELSE
         call capitalize_string(WORD)
-        IF ((INDEX(WORD,'LDAERF')).NE.0) THEN !LDAERF   
+        IF ((INDEX(WORD,'LDAERF')).NE.0) THEN !LDAERF
            config%integral%CAM=.TRUE. !Activate lr intergrals
            config%integral%CAMalpha=0E0_realk !No exact exchange
            config%integral%CAMbeta=1E0_realk !Lr HF exchange prefactor
@@ -1029,12 +1047,12 @@ subroutine read_dft_input(config,lucmd,lupri)
                  CALL lsQUIT('Incorrect range-separation parameter mu',lupri)
               ELSE
                  !Set value of the range-separation parameter mu
-                 READ (MUWORD((IPOS+IPOS2):80),*) config%integral%CAMmu 
+                 READ (MUWORD((IPOS+IPOS2):80),*) config%integral%CAMmu
                  write(LUPRI,*) ''
                  WRITE(LUPRI,*) 'This is a LDAERF functional with mu=',config%integral%CAMmu
                  !String to be passed to xcfun_host
                  !EXX=1 sets hfweight and activates exchange integral evaluation
-                 XCfunString = ('LDAERF EXX=1 RANGESEP_MU='//trim(MUWORD((IPOS+IPOS2):80))) 
+                 XCfunString = ('LDAERF EXX=1 RANGESEP_MU='//trim(MUWORD((IPOS+IPOS2):80)))
                  write(LUPRI,*) XCfunString
               ENDIF
            ELSE
@@ -1081,7 +1099,7 @@ subroutine read_dft_input(config,lucmd,lupri)
                  CAMalpha = trim(adjustl(CAMalpha))
                  CAMbeta  = trim(adjustl(CAMbeta))
                  CAMmu    = trim(adjustl(CAMmu))
-                 FormatString= "(A18,A11,A18,A10,A18,A29,A13,A18)" 
+                 FormatString= "(A18,A11,A18,A10,A18,A29,A13,A18)"
                  write(XCfunString,FormatString) 'GGAKEY BECKECAMX=1',&
                       & ' CAM_ALPHA=',CAMalpha,&
                       & ' CAM_BETA=',CAMbeta,&
@@ -1091,7 +1109,7 @@ subroutine read_dft_input(config,lucmd,lupri)
               else
                 !If not default camb3lyp parameter values we change them here
                 call dftSetCamParam(config%integral%CAMalpha,config%integral%CAMbeta,config%integral%CAMmu)
-#ifdef VAR_MPI                
+#ifdef VAR_MPI
                 call ls_mpibcast(DFTSETCAM,infpar%master,MPI_COMM_LSDALTON)
                 call mpi_dftSetCamParam_master(config%integral%CAMalpha,config%integral%CAMbeta,config%integral%CAMmu)
 #endif
@@ -1120,10 +1138,10 @@ subroutine read_dft_input(config,lucmd,lupri)
      ENDIF
      EXIT
   ENDDO
-  
+
 end subroutine read_dft_input
 
-!> \brief For DEC calculations, check that DEC input is consistent with input for other parts 
+!> \brief For DEC calculations, check that DEC input is consistent with input for other parts
 !> of the code. Specifically, check input for geometry optimization orbital localization.
 !> If necessary, modify config structure to comply with DEC calculation.
 !> \author Kasper Kristensen
@@ -1143,7 +1161,7 @@ subroutine DEC_meaningful_input(config)
           if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
        endif
 
-       ! CCSD does not work for SCALAPACK, Hubi please fix!     
+       ! CCSD does not work for SCALAPACK, Hubi please fix!
        if(matrix_type==mtype_scalapack .and. &
             & .NOT.(DECinfo%ccmodel.EQ.MODEL_MP2.OR.DECinfo%ccmodel.EQ.MODEL_RIMP2))then
           call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
@@ -1163,7 +1181,7 @@ subroutine DEC_meaningful_input(config)
        if(DECinfo%ccmodel_low == MODEL_CCSDpT .or. DECinfo%ccmodel_high == MODEL_CCSDpT) then
           if (.not. DECinfo%full_molecular_cc) DECinfo%print_frags = .true.
        endif
-       ! CCSD does not work for SCALAPACK, Hubi please fix!     
+       ! CCSD does not work for SCALAPACK, Hubi please fix!
        if(matrix_type==mtype_scalapack .and. &
             & .NOT.(DECinfo%ccmodel_high.EQ.MODEL_MP2.OR.DECinfo%ccmodel_high.EQ.MODEL_RIMP2))then
           call lsquit('Error in input: Coupled-cluster beyond MP2,RIMP2 is not implemented for .SCALAPACK!',-1)
@@ -1195,9 +1213,9 @@ subroutine DEC_meaningful_input(config)
            if (config%response%tasks%doResponse) then
               write(DECinfo%output,*) "   "
               write(DECinfo%output,*) "WARNING: Because of .NTO_CCS keyword, the SCF response&
-                 & calculation will be ignored by LoFEx" 
+                 & calculation will be ignored by LoFEx"
            end if
-        else 
+        else
            if (config%decomp%cfg_rsp_nexcit /= DECinfo%ccresp%nexcit) then
               call lsquit("*LOFEX requires .NEXCIT to be the same under **RESPONS and *CCRESPONSE",&
                  & config%lupri)
@@ -1215,7 +1233,7 @@ subroutine DEC_meaningful_input(config)
 
      DECinfo%GCBASIS = config%decomp%cfg_gcbasis
 
-     ! DEC geometry optimization 
+     ! DEC geometry optimization
      ! *************************
      GeoOptCheck: if(config%optinfo%optimize .or. config%dynamics%do_dynamics) then
         ! Always use dynamical optimization procedure
@@ -1237,7 +1255,7 @@ subroutine DEC_meaningful_input(config)
            write(DECinfo%output,*) "WARNING: DEC Geometry optimization only available for MP2"
            write(DECinfo%output,*) "WARNING: We are switching to DEC-MP2  !!!"
            DECinfo%ccmodel = MODEL_MP2
-        end if 
+        end if
 
         ! DEC restart for geometry optimizations not implemented
         if(DECinfo%HFrestart .or. DECinfo%DECrestart) then
@@ -1255,7 +1273,7 @@ subroutine DEC_meaningful_input(config)
      ! both occupied and virtual localization.
      OrbLocCheck: if( (.not. config%decomp%cfg_mlo) .or. (.not. config%decomp%cfg_lcv) &
           &  .or. (.not. config%decomp%cfg_lcm) ) then
-        !Either .LCM or .PSM/.PFM/... keyword was not used 
+        !Either .LCM or .PSM/.PFM/... keyword was not used
         !IF(DECinfo%use_canonical.or.DECinfo%do_lofex)THEN
         IF(DECinfo%use_canonical)THEN
            !No reason to Localize when Using canonical Orbitals or lofex
@@ -1269,14 +1287,14 @@ subroutine DEC_meaningful_input(config)
            IF(.NOT.config%decomp%cfg_mlo)THEN
               ! Turn on orbital localization
               config%decomp%cfg_mlo = .true.
-           
+
               ! use orbspread localization function and line search
               config%davidOrbLoc%orbspread=.true.
               config%davidOrbLoc%linesearch=.true.
 
               ! Exponent 2 for both occ and virt orbitals
               config%decomp%cfg_mlo_m(1) = 2
-              config%decomp%cfg_mlo_m(2) = 2   
+              config%decomp%cfg_mlo_m(2) = 2
            ELSE
               !orbital localization already turned on by keywords.
               !Use user specified input!
@@ -1292,7 +1310,7 @@ subroutine DEC_meaningful_input(config)
      end if OrbLocCheck
 
 #ifdef VAR_DEC
-     ! Check DEC input internally     
+     ! Check DEC input internally
      call check_dec_input()
 #endif
   end if DECcalculation
@@ -1311,7 +1329,7 @@ subroutine PROFILE_INPUT(profinput,readword,word,lucmd,lupri)
   INTEGER            :: IDUMMY,I
   character(len=2)   :: PROMPT
   profinput%doProf = .TRUE.
-  DO   
+  DO
      IF(READWORD) THEN
         READ (LUCMD, '(A40)') WORD
         READWORD=.TRUE.
@@ -1323,7 +1341,7 @@ subroutine PROFILE_INPUT(profinput,readword,word,lucmd,lupri)
         EXIT
      ENDIF
      IF(PROMPT(1:1) .EQ. '.') THEN
-        SELECT CASE(WORD) 
+        SELECT CASE(WORD)
         CASE ('.OVERLAP'); PROFINPUT%OVERLAP = .TRUE.
         CASE ('.COULOMB'); PROFINPUT%COULOMB = .TRUE.
         CASE ('.COULOMBECONT'); PROFINPUT%COULOMBECONT = .TRUE.
@@ -1360,7 +1378,7 @@ subroutine IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
   real(realk)        :: zero
   INTEGER            :: IDUMMY
   character(len=2)   :: PROMPT
-  DO   
+  DO
      IF(READWORD) THEN
         READ (LUCMD, '(A40)') WORD
         READWORD=.TRUE.
@@ -1372,9 +1390,9 @@ subroutine IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
         EXIT
      ENDIF
      IF(PROMPT(1:1) .EQ. '.') THEN
-        SELECT CASE(WORD) 
+        SELECT CASE(WORD)
         CASE ('.PRINT')
-           CONFIG%purifyitem%printInfo = .TRUE. 
+           CONFIG%purifyitem%printInfo = .TRUE.
 !        CASE ('.PREOPT')
 !           CONFIG%purifyitem%preopt = .TRUE.
         CASE ('.PM')
@@ -1382,7 +1400,7 @@ subroutine IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
            !purification method Phys. Rev. B 58, 12704 (1998)
            CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart
            CONFIG%purifyItem%purifyAlgo = IdemPuTraceConserving
-! This never works and should not be used.            
+! This never works and should not be used.
 !        CASE ('.MCWEENY')
 !           !Standard McWeeny Purification
 !           !Reviews of Modern Physics, 32, 335 (1960)
@@ -1391,11 +1409,11 @@ subroutine IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
         CASE ('.TRACERESETTING')
            !Default
            !Trace Resetting purification method
-           !JCP 118, 8611 (2003)   
+           !JCP 118, 8611 (2003)
            CONFIG%purifyitem%purifyStart = IdemPuGershgorin
            CONFIG%purifyItem%purifyAlgo = IdemPuTraceResetting
         CASE ('.GENMCWEENY')
-           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart           
+           CONFIG%purifyitem%purifyStart = IdemPuPMmethodStart
            CONFIG%purifyItem%purifyAlgo = IdemPuGenMcWeeny
         CASE ('.PURIFYTHRESH')
            READ(LUCMD,*) CONFIG%purifyItem%CONVTHR
@@ -1424,7 +1442,7 @@ subroutine IDEMPOTENCYPURIFICATION_INPUT(config,readword,word,lucmd,lupri)
 
   ENDDO
 END subroutine IDEMPOTENCYPURIFICATION_INPUT
-  
+
 subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
   implicit none
   LOGICAL,intent(inout)                :: READWORD
@@ -1436,7 +1454,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
   real(realk)        :: zero
   INTEGER            :: IDUMMY
   character(len=2)   :: PROMPT
-  DO   
+  DO
      IF(READWORD) THEN
         READ (LUCMD, '(A40)') WORD
         READWORD=.TRUE.
@@ -1448,21 +1466,21 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         EXIT
      ENDIF
      IF(PROMPT(1:1) .EQ. '.') THEN
-        SELECT CASE(WORD) 
+        SELECT CASE(WORD)
         CASE ('.XCFUN')
 #ifdef VAR_XCFUN
-           USEXCFUN = .TRUE. 
+           USEXCFUN = .TRUE.
            CONFIG%INTEGRAL%DFT%XCFUN = .TRUE.
            write(lupri,*) 'The XCfun module is activated'
 #else
            call lsquit('.XCFUN requires ENABLE_XCFUN', -1)
 #endif
         CASE ('.PSFUN')
-           USEXCFUN = .FALSE. 
+           USEXCFUN = .FALSE.
            CONFIG%INTEGRAL%DFT%XCFUN = .FALSE.
            write(lupri,*) 'The XCfun module is deactivated, PS functional evaluation is used instead'
         CASE('.INTERACTIONENERGY')
-           !Calculated the Interaction energy 
+           !Calculated the Interaction energy
            !using Counter Poise Correction
            config%InteractionEnergy = .true.
         CASE('.PAPITEST')
@@ -1474,7 +1492,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            ! Force program to crash when lsquit is called
            ! It can be use to get a stack on some systems
            force_crash = .true.
-#ifdef VAR_MPI 
+#ifdef VAR_MPI
            call ls_mpibcast(SET_FORCE_CRASH,infpar%master,MPI_COMM_LSDALTON)
            call ls_mpibcast(force_crash,infpar%master,MPI_COMM_LSDALTON)
 #endif
@@ -1494,7 +1512,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            READ(LUCMD,*) infpar%ScalapackGroupSize
         CASE('.SCALAPACKAUTOGROUPSIZE');
            infpar%ScalapackGroupSize = -1
-        CASE('.SCALAPACKBLOCKSIZE');  
+        CASE('.SCALAPACKBLOCKSIZE');
            print*,'SCALAPACKBLOCKSIZE CHOSEN'
            READ(LUCMD,*) infpar%inputBLOCKSIZE
         CASE('.SCALAPACKFORCEMEMDIST');
@@ -1518,7 +1536,7 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
         CASE('.TESTHODI');              config%doTestHodi            = .true.
         CASE('.TESTHODI-ORDER');        READ(LUCMD,*) config%testHodiOrder
            ! Max memory available on gpu measured in GB. By default set to 2 GB
-        CASE('.GPUMAXMEM');             
+        CASE('.GPUMAXMEM');
            READ(LUCMD,*) config%GPUMAXMEM
            IF(config%GPUMAXMEM.LT.0.0E0_realk)THEN
               CALL LSQUIT('.GPUMAXMEM error: less than 0 GB supplied on input',-1)
@@ -1529,15 +1547,15 @@ subroutine GENERAL_INPUT(config,readword,word,lucmd,lupri)
            call ls_mpibcast(SET_GPUMAXMEM,infpar%master,MPI_COMM_LSDALTON)
            call ls_mpibcast(config%GPUMAXMEM,infpar%master,MPI_COMM_LSDALTON)
 #endif
-#ifdef VAR_MPI 
+#ifdef VAR_MPI
         CASE('.MAX_MPI_MSG_SIZE_NEL');
-           READ(LUCMD,*) SPLIT_MPI_MSG 
+           READ(LUCMD,*) SPLIT_MPI_MSG
            call ls_mpibcast(SET_SPLIT_MPI_MSG,infpar%master,MPI_COMM_LSDALTON)
            call ls_mpibcast(SPLIT_MPI_MSG,infpar%master,MPI_COMM_LSDALTON)
 #ifdef VAR_ENABLE_TENSORS
            call tensor_set_mpi_msg_len(int(SPLIT_MPI_MSG,kind=long))
 #endif
-        CASE('.MAX_MPI_MSG_SIZE_ONESIDED_NEL');  
+        CASE('.MAX_MPI_MSG_SIZE_ONESIDED_NEL');
            READ(LUCMD,*) MAX_SIZE_ONE_SIDED
            call ls_mpibcast(SET_MAX_SIZE_ONE_SIDED,infpar%master,MPI_COMM_LSDALTON)
            call ls_mpibcast(MAX_SIZE_ONE_SIDED,infpar%master,MPI_COMM_LSDALTON)
@@ -1582,7 +1600,7 @@ END subroutine GENERAL_INPUT
 subroutine TENSOR_INPUT(word,lucmd)
    implicit none
    character(len=80),intent(inout)  :: word
-   integer,intent(in) :: lucmd 
+   integer,intent(in) :: lucmd
    integer(kind=8)    :: seg_len
    integer            :: dummy
    do
@@ -1621,7 +1639,7 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
   character(len=2)   :: PROMPT
   integral%LINSCA = .TRUE. !should be obsolete
 
-  DO   
+  DO
      IF(READWORD) THEN
         READ (LUCMD, '(A40)') WORD
         READWORD=.TRUE.
@@ -1633,8 +1651,8 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         EXIT
      ENDIF
      IF(PROMPT(1:1) .EQ. '.') THEN
-        SELECT CASE(WORD) 
-        CASE ('.CONTANG'); INTEGRAL%CONTANG=.TRUE. ! Specifies that the AO-shell ordering is contracted first then 
+        SELECT CASE(WORD)
+        CASE ('.CONTANG'); INTEGRAL%CONTANG=.TRUE. ! Specifies that the AO-shell ordering is contracted first then
                                                    ! angular components (for genereally contracted functions)
         CASE ('.NOGCINTEGRALTRANSFORM'); INTEGRAL%NOGCINTEGRALTRANSFORM=.TRUE.
         CASE ('.NOBQBQ'); INTEGRAL%NOBQBQ=.TRUE.
@@ -1687,24 +1705,24 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.NOLINK'); INTEGRAL%LINK = .FALSE.
 
         !Line search density accelerated screening
-        CASE ('.NOLSDASCREEN'); 
+        CASE ('.NOLSDASCREEN');
            !no line search density accelerated screening
-           INTEGRAL%LSDASCREEN = .FALSE.           
+           INTEGRAL%LSDASCREEN = .FALSE.
            !default is to do line search density accelerated screening
         CASE ('.NOLSDALINK'); INTEGRAL%LSDALINK = .FALSE.
         CASE ('.NOLSDAJENGINE'); INTEGRAL%LSDAJENGINE = .FALSE.
         CASE ('.LSDACOULOMB'); INTEGRAL%LSDACOULOMB = .TRUE.
-        CASE ('.LSDASCREEN_THRLOG'); 
+        CASE ('.LSDASCREEN_THRLOG');
            READ(LUCMD,*) INTEGRAL%LSDASCREEN_THRLOG
 
-        !Density accelerated screening   
+        !Density accelerated screening
         CASE ('.DALINK'); INTEGRAL%LINK = .TRUE.
            INTEGRAL%DALINK = .TRUE.
         CASE ('.DAJENGINE'); INTEGRAL%JENGINE = .TRUE.
            INTEGRAL%DAJENGINE = .TRUE.
         CASE ('.DACOULOMB'); INTEGRAL%JENGINE = .FALSE.
            INTEGRAL%DACOULOMB = .TRUE.
-        CASE ('.DASCREEN_THRLOG'); 
+        CASE ('.DASCREEN_THRLOG');
            READ(LUCMD,*) INTEGRAL%DASCREEN_THRLOG
 
         CASE ('.NSETUV'); INTEGRAL%nonSphericalETUV = .TRUE.
@@ -1718,13 +1736,13 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
 !           INTEGRAL%INTPRINT=INTEGRAL%LINSCAPRINT
         CASE ('.PRINTATOMCOORD');  INTEGRAL%PRINTATOMCOORD = .TRUE.
         CASE ('.MOLPRINT');  READ(LUCMD,*) INTEGRAL%MOLPRINT
-        CASE ('.NO SCREEN');  
-           INTEGRAL%CS_SCREEN = .FALSE. 
-           INTEGRAL%PS_SCREEN = .FALSE. 
+        CASE ('.NO SCREEN');
+           INTEGRAL%CS_SCREEN = .FALSE.
+           INTEGRAL%PS_SCREEN = .FALSE.
            INTEGRAL%OD_SCREEN = .FALSE.
            INTEGRAL%MBIE_SCREEN = .FALSE.
            INTEGRAL%QQR_SCREEN = .FALSE.
-           INTEGRAL%PARI_SCREEN = .FALSE. 
+           INTEGRAL%PARI_SCREEN = .FALSE.
         CASE ('.THRESH')
            READ(LUCMD,*) INTEGRAL%THRESHOLD
            IF(INTEGRAL%THRESHOLD.LT.shortintCRIT)THEN
@@ -1736,15 +1754,15 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
               write(*,'(A)')'you could use .NO SCREEN (you may have to deactivate LinK with .NOLINK)'
               call lsquit('Error in choice of integral threshold',-1)
            ENDIF
-        CASE ('.DO NOT SAVE GAB');  
-           INTEGRAL%saveGABtoMem = .FALSE. 
-        CASE ('.NO OMP');  INTEGRAL%noOMP = .TRUE. 
-        CASE ('.NO PASS');  INTEGRAL%DOPASS = .FALSE. 
-        CASE ('.NO CS');  INTEGRAL%CS_SCREEN = .FALSE. 
-        CASE ('.NO PS');  INTEGRAL%PS_SCREEN = .FALSE. 
-        CASE ('.NO PARISCREEN');  INTEGRAL%PARI_SCREEN = .FALSE. 
-        CASE ('.MBIE');  INTEGRAL%MBIE_SCREEN = .TRUE. 
-        CASE ('.QQR');  INTEGRAL%QQR_SCREEN = .TRUE. 
+        CASE ('.DO NOT SAVE GAB');
+           INTEGRAL%saveGABtoMem = .FALSE.
+        CASE ('.NO OMP');  INTEGRAL%noOMP = .TRUE.
+        CASE ('.NO PASS');  INTEGRAL%DOPASS = .FALSE.
+        CASE ('.NO CS');  INTEGRAL%CS_SCREEN = .FALSE.
+        CASE ('.NO PS');  INTEGRAL%PS_SCREEN = .FALSE.
+        CASE ('.NO PARISCREEN');  INTEGRAL%PARI_SCREEN = .FALSE.
+        CASE ('.MBIE');  INTEGRAL%MBIE_SCREEN = .TRUE.
+        CASE ('.QQR');  INTEGRAL%QQR_SCREEN = .TRUE.
         CASE ('.ADMM'); !Defaults to ADMM2 with B88 exchange
            IF (INTEGRAL%ADMM_EXCHANGE) THEN
              CALL LSQUIT('Illegal input under **INTEGRAL. Only one choice of ADMM basis.',lupri)
@@ -1788,19 +1806,19 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.ADMM-BASIS-FILE'); ! EXPERIMENTAL
            !Write file ADMMmin.dat containing info used for constructing a basis set optimized for ADMM
            !We use PRINT_EK3 to calculate the full exchange matrix.
-           !We then use the full exchange matrix to converge the standard calculation but for every 
+           !We then use the full exchange matrix to converge the standard calculation but for every
            !iteration we print ADMM stuff:
            !Exchange energy of aux density
-           !Exchange energy of full density 
+           !Exchange energy of full density
            !(GGA-type) Exchange functional energy of aux density
-           !(GGA-type) Exchange functional energy of full density 
+           !(GGA-type) Exchange functional energy of full density
            !to easily obtain this infomation we use ADMM_separateX
            IF (.NOT.INTEGRAL%ADMM_EXCHANGE) THEN
               CALL LSQUIT('Illegal input under **INTEGRAL. .ADMM-BASIS-FILE require ADMM.',lupri)
            ENDIF
            INTEGRAL%ADMMBASISFILE   = .TRUE.
            INTEGRAL%PRINT_EK3       = .TRUE. !to calculate the full exchange matrix
-           INTEGRAL%ADMM_separateX  = .TRUE. !to obtain the pure Exchange functional energy of full density 
+           INTEGRAL%ADMM_separateX  = .TRUE. !to obtain the pure Exchange functional energy of full density
         CASE ('.ADMM-2ERI'); ! EXPERIMENTAL
            INTEGRAL%ADMM_2ERI       = .TRUE.
         CASE ('.PRINT_EK3'); ! EXPERIMENTAL
@@ -1811,16 +1829,16 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         ! calculate and print the residual error in the exchange metric
         ! > Development purpose only
            INTEGRAL%ADMMexchangeMetric = .TRUE.
-        CASE ('.SREXC'); 
+        CASE ('.SREXC');
            INTEGRAL%MBIE_SCREEN = .TRUE.
            INTEGRAL%SR_EXCHANGE = .TRUE.
            READ(LUCMD,*) INTEGRAL%CAMmu
-        CASE ('.LREXC'); 
+        CASE ('.LREXC');
            INTEGRAL%LR_EXCHANGE = .TRUE.
-        CASE ('.LREXC-DF'); 
+        CASE ('.LREXC-DF');
            INTEGRAL%LR_EXCHANGE = .TRUE.
            INTEGRAL%LR_EXCHANGE_DF = .TRUE.
-        CASE ('.LREXC-PARI'); 
+        CASE ('.LREXC-PARI');
            INTEGRAL%LR_EXCHANGE = .TRUE.
            INTEGRAL%LR_EXCHANGE_PARI = .TRUE.
         CASE ('.NOFAMILY');
@@ -1856,19 +1874,19 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.NRPARI_CLEBSCHGORDON');   READ(LUCMD,*) INTEGRAL%NRPARI_CLEBSCHGORDON
         CASE ('.NRPARI_CONTR');   READ(LUCMD,*) INTEGRAL%NRPARI_CONTR
         CASE ('.THR_PARI');   READ(LUCMD,*) INTEGRAL%PARI_THRESHOLD
-           INTEGRAL%PARI_THRESHOLD = INTEGRAL%PARI_THRESHOLD/INTEGRAL%THRESHOLD 
+           INTEGRAL%PARI_THRESHOLD = INTEGRAL%PARI_THRESHOLD/INTEGRAL%THRESHOLD
         CASE ('.THR_CS');   READ(LUCMD,*) INTEGRAL%CS_THRESHOLD
            !SET IN RELATION TO THE ONE THRESHOLD
-           INTEGRAL%CS_THRESHOLD = INTEGRAL%CS_THRESHOLD/INTEGRAL%THRESHOLD 
+           INTEGRAL%CS_THRESHOLD = INTEGRAL%CS_THRESHOLD/INTEGRAL%THRESHOLD
         CASE ('.THR_PS');   READ(LUCMD,*) INTEGRAL%PS_THRESHOLD
            !SET IN RELATION TO THE ONE THRESHOLD
-           INTEGRAL%PS_THRESHOLD = INTEGRAL%PS_THRESHOLD/INTEGRAL%THRESHOLD 
+           INTEGRAL%PS_THRESHOLD = INTEGRAL%PS_THRESHOLD/INTEGRAL%THRESHOLD
         CASE ('.TIMINGS'); INTEGRAL%TIMINGS = .TRUE.
         CASE ('.UNCONT'); INTEGRAL%UNCONT = .TRUE.
         CASE ('.NOSEGMENT'); INTEGRAL%NOSEGMENT = .TRUE.
         CASE ('.MIXEDOVERLAP'); INTEGRAL%MIXEDOVERLAP = .TRUE.
         CASE ('.NO MM_FILES'); INTEGRAL%NO_MMFILES = .TRUE.
-        CASE ('.DENSFIT'); integral%DENSFIT = .TRUE.                 
+        CASE ('.DENSFIT'); integral%DENSFIT = .TRUE.
         CASE ('.DENSFIT_SVD'); integral%densfit_solver = df_solver_svd !The default is Cholesky LU factorization
         CASE ('.DENSFIT_SVD_REGULARIZATION'); integral%densfit_solver = df_solver_svd_regularization
         CASE ('.DENSFIT_SVD_THRESHOLD'); READ(LUCMD,*) integral%densfit_svd_threshold
@@ -1894,19 +1912,19 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE('*SUPINT'); WRITE(LUPRI,*)'*SUPINT is not yet implemented in new int driver'
         CASE('*ER2INT'); WRITE(LUPRI,*)'*ER2INT is not yet implemented in new int driver'
         CASE('*SORINT'); WRITE(LUPRI,*)'*SORINT is not yet implemented in new int driver'
-        CASE('*DENFIT') 
+        CASE('*DENFIT')
            CALL READ_INTEGRALS_DENFIT_INPUT(LUPRI,LUCMD,integral,WORD)
            READWORD=.FALSE.
         CASE('*FMM   ')
            CALL READ_INTEGRALS_FMM_INPUT(LUPRI,LUCMD,integral,WORD)
            READWORD=.FALSE.
-        CASE('*FCK3  '); 
+        CASE('*FCK3  ');
            CALL READ_INTEGRALS_FCK3_INPUT(LUPRI,LUCMD,integral,WORD)
            READWORD=.FALSE.
            WRITE(LUPRI,*)'WORD LEAVING FCK3 ',WORD
         CASE('*PERIOD'); WRITE(LUPRI,*)'*PERIOD is not yet implemented in new int driver'
         CASE('*RIFOCK'); WRITE(LUPRI,*)'*RIFOCK is not yet implemented in new int driver'
-        CASE('*END OF'); 
+        CASE('*END OF');
            READWORD=.FALSE.
            RETURN
         CASE DEFAULT
@@ -1932,7 +1950,7 @@ subroutine GEOHESSIAN_INPUT(geoHessian,readword,word,lucmd,lupri)
   INTEGER            :: IDUMMY
   character(len=2)   :: PROMPT
   !
-  DO   
+  DO
      IF(READWORD) THEN
         READ (LUCMD, '(A40)') WORD
         READWORD=.TRUE.
@@ -1944,7 +1962,7 @@ subroutine GEOHESSIAN_INPUT(geoHessian,readword,word,lucmd,lupri)
         EXIT
      ENDIF
      IF(PROMPT(1:1) .EQ. '.') THEN
-        SELECT CASE(WORD) 
+        SELECT CASE(WORD)
         CASE ('.TEST'); GEOHESSIAN%testContrib=.TRUE.
 #ifdef BUILD_GEN1INT_LSDALTON
            GEOHESSIAN%DebugGen1Int = .TRUE.
@@ -1966,7 +1984,7 @@ subroutine GEOHESSIAN_INPUT(geoHessian,readword,word,lucmd,lupri)
      IF(PROMPT(1:1) .EQ. '*')THEN
         SELECT CASE(WORD(1:7))
         CASE('*PARTIAL'); WRITE(LUPRI,*)'*PARTIAL Hessian is not yet implemented in the Hessian driver'
-        CASE('*END OF'); 
+        CASE('*END OF');
            READWORD=.FALSE.
            RETURN
         CASE DEFAULT
@@ -1993,7 +2011,7 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
   integer :: i
   integer(kind=8) :: PrintMemoryLowerLimit
 
-  INFOLOOP: DO   
+  INFOLOOP: DO
      IF(READWORD) THEN
         READ (LUCMD, '(A40)') WORD
         READWORD=.TRUE.
@@ -2009,10 +2027,10 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         EXIT INFOLOOP
      ENDIF
      SELECT CASE(WORD)
-     CASE('.PRINTMEMORY');  
+     CASE('.PRINTMEMORY');
         config%PrintMemory = .TRUE.
         call Set_MemModParamPrintMemory(config%PrintMemory,config%lupri)
-     CASE('.PRINTMEMORYLOWERLIMIT'); 
+     CASE('.PRINTMEMORYLOWERLIMIT');
         !Do not print stack everytime the Maximum Allocated memory is increased
         !only print if Maximum Allocated memory is greater then PrintMemoryLowerLimit
         !Give input in byte
@@ -2030,7 +2048,7 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
      CASE('.DEBUG_MPI_MEM')
         config%mpi_mem_monitor = .true.
 !SPECIAL KEYWORD FOR TITAN
-     CASE('.DEBUG_MPI_ALLOC')        
+     CASE('.DEBUG_MPI_ALLOC')
 #ifdef VAR_MPI
         infpar%mpimemdebug = .TRUE.
 #endif
@@ -2049,7 +2067,7 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         config%solver%DEBUG_ARH_PRECOND = .true.
      CASE('.DEBUG_CONVERT')
         config%opt%DEBUG_CONVERT = .true.
-        READ(LUCMD,*) config%opt%cfg_which_conversion 
+        READ(LUCMD,*) config%opt%cfg_which_conversion
         !CASE('.DEBUG_DCHANGE')
         !     DEBUG_DCHANGE = .true.
      CASE('.DEBUG_DD')
@@ -2074,7 +2092,7 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         !     DEBUG_OAO_GRADIENT = .true.
         !CASE('.DEBUG_RH_MU_E')
         !     DEBUG_RH_MU_E = .true.
-        !     READ(LUCMD,*) cfg_nits_debug,  cfg_mu_max_debug 
+        !     READ(LUCMD,*) cfg_nits_debug,  cfg_mu_max_debug
         !     READ(LUCMD,*) (cfg_its_debug(i),i=1,cfg_nits_debug)
         !CASE('.DEBUG_RSP')
         !     DEBUG_RSP = .true.
@@ -2088,7 +2106,7 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         config%decomp%INFO_STABILITY      = .true.
      CASE('.INFO_DIIS')
         config%av%INFO_DIIS = .true.
-        config%av%INFO_WEIGHT_FINAL = .true. 
+        config%av%INFO_WEIGHT_FINAL = .true.
      CASE('.INFO_LINEQ')
         config%solver%INFO_LINEQ = .true.
      CASE('.INFO_MATOP')
@@ -2099,7 +2117,7 @@ SUBROUTINE config_info_input(config,lucmd,readword,word)
         config%decomp%info_stability_redspace = .true.
      CASE('.INFO_RH')
         config%diag%INFO_RH_ITERATIONS    = .true.
-        config%diag%INFO_RH_MU            = .true. 
+        config%diag%INFO_RH_MU            = .true.
         config%diag%INFO_RH_GAP           = .true.
      CASE('.INFO_RH_DETAIL')
         !config%diag%INFO_RH_EPRED         = .true.
@@ -2200,12 +2218,12 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
               SELECT CASE(word)
               CASE('.BFREQ')
                  config%response%alphainput%real_frequencies_in_input = .true.
-                 READ(LUCMD,*) config%response%alphainput%nfreq 
+                 READ(LUCMD,*) config%response%alphainput%nfreq
                  allocate(config%response%alphainput%bfreq(config%response%alphainput%nfreq))
                  read(LUCMD,*) config%response%alphainput%bfreq(1:config%response%alphainput%nfreq)
               CASE('.IMBFREQ')
                  config%response%alphainput%imag_frequencies_in_input = .true.
-                 READ(LUCMD,*) config%response%alphainput%nimfreq 
+                 READ(LUCMD,*) config%response%alphainput%nimfreq
                  allocate(config%response%alphainput%imbfreq(config%response%alphainput%nimfreq))
                  read(LUCMD,*) config%response%alphainput%imbfreq(1:config%response%alphainput%nimfreq)
               CASE DEFAULT
@@ -2233,7 +2251,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  read(LUCMD,*) config%response%betainput%bfreq(1:config%response%betainput%nbfreq)
               CASE('.IMBFREQ')
                  config%response%betainput%imag_bfrequencies_in_input = .true.
-                 READ(LUCMD,*) config%response%betainput%nimbfreq 
+                 READ(LUCMD,*) config%response%betainput%nimbfreq
                  allocate(config%response%betainput%imbfreq(config%response%betainput%nimbfreq))
                  read(LUCMD,*) config%response%betainput%imbfreq(1:config%response%betainput%nimbfreq)
               CASE('.CFREQ')
@@ -2243,7 +2261,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  read(LUCMD,*) config%response%betainput%cfreq(1:config%response%betainput%ncfreq)
               CASE('.IMCFREQ')
                  config%response%betainput%imag_cfrequencies_in_input = .true.
-                 READ(LUCMD,*) config%response%betainput%nimcfreq 
+                 READ(LUCMD,*) config%response%betainput%nimcfreq
                  allocate(config%response%betainput%imcfreq(config%response%betainput%nimcfreq))
                  read(LUCMD,*) config%response%betainput%imcfreq(1:config%response%betainput%nimcfreq)
               CASE DEFAULT
@@ -2273,7 +2291,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  read(LUCMD,*) config%response%gammainput%bfreq(1:config%response%gammainput%nbfreq)
               CASE('.IMBFREQ')
                  config%response%gammainput%imag_bfrequencies_in_input = .true.
-                 READ(LUCMD,*) config%response%gammainput%nimbfreq 
+                 READ(LUCMD,*) config%response%gammainput%nimbfreq
                  allocate(config%response%gammainput%imbfreq(config%response%gammainput%nimbfreq))
                  read(LUCMD,*) config%response%gammainput%imbfreq(1:config%response%gammainput%nimbfreq)
               CASE('.CFREQ')
@@ -2283,7 +2301,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  read(LUCMD,*) config%response%gammainput%cfreq(1:config%response%gammainput%ncfreq)
               CASE('.IMCFREQ')
                  config%response%gammainput%imag_cfrequencies_in_input = .true.
-                 READ(LUCMD,*) config%response%gammainput%nimcfreq 
+                 READ(LUCMD,*) config%response%gammainput%nimcfreq
                  allocate(config%response%gammainput%imcfreq(config%response%gammainput%nimcfreq))
                  read(LUCMD,*) config%response%gammainput%imcfreq(1:config%response%gammainput%nimcfreq)
               CASE('.DFREQ')
@@ -2293,7 +2311,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  read(LUCMD,*) config%response%gammainput%dfreq(1:config%response%gammainput%ndfreq)
               CASE('.IMDFREQ')
                  config%response%gammainput%imag_dfrequencies_in_input = .true.
-                 READ(LUCMD,*) config%response%gammainput%nimdfreq 
+                 READ(LUCMD,*) config%response%gammainput%nimdfreq
                  allocate(config%response%gammainput%imdfreq(config%response%gammainput%nimdfreq))
                  read(LUCMD,*) config%response%gammainput%imdfreq(1:config%response%gammainput%nimdfreq)
               CASE DEFAULT
@@ -2334,7 +2352,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  READ(LUCMD,*) config%response%tpainput%tpa_nexci
                  allocate(config%response%tpainput%ExStates(config%response%tpainput%tpa_nexci))
                  read(LUCMD,*) config%response%tpainput%ExStates(1:config%response%tpainput%tpa_nexci)
-                 ! Sanity check 2 
+                 ! Sanity check 2
                  do i=1,config%response%tpainput%tpa_nexci
                       TPASanityCheck2: if(config%response%tpainput%ExStates(i) > &
                                 &config%decomp%cfg_rsp_nexcit) then
@@ -2421,7 +2439,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  READ(LUCMD,*) config%response%esdinput%esd_nexci
                  allocate(config%response%esdinput%ExStates(config%response%esdinput%esd_nexci))
                  read(LUCMD,*) config%response%esdinput%ExStates(1:config%response%esdinput%esd_nexci)
-                 ! Sanity check 2 
+                 ! Sanity check 2
                  do i=1,config%response%esdinput%esd_nexci
                       ESDSanityCheck2: if(config%response%esdinput%ExStates(i) > &
                               &config%decomp%cfg_rsp_nexcit) then
@@ -2518,7 +2536,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  READ(LUCMD,*) config%response%esginput%esg_nexci
                  call mem_alloc(config%response%esginput%ExStates,config%response%esginput%esg_nexci)
                  read(LUCMD,*) config%response%esginput%ExStates(1:config%response%esginput%esg_nexci)
-                 ! Sanity check 2 
+                 ! Sanity check 2
                  do i=1,config%response%esginput%esg_nexci
                       ESGSanityCheck2: if(config%response%esginput%ExStates(i) > &
                               &config%decomp%cfg_rsp_nexcit) then
@@ -2574,7 +2592,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                CASE('.COMPLEX')
                   config%response%rspsolverinput%rsp_complex = .true.
                   READ(LUCMD,*) config%response%rspsolverinput%rsp_gamma
-               CASE('.CONVTHR') 
+               CASE('.CONVTHR')
                   READ(LUCMD,*) config%response%rspsolverinput%rsp_thresh
                CASE('.SYM_SOLVER')
                   config%response%rspsolverinput%rsp_stdnew = .true.
@@ -2584,8 +2602,8 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                   config%response%rspsolverinput%rsp_cmplxnew = .false.
                   config%response%rspsolverinput%rsp_cpp = .false.
                CASE('.MAXIT')
-                  READ(LUCMD,*) config%response%rspsolverinput%rsp_maxit 
-                 config%response%rspsolverinput%rsp_maxred=2*config%response%rspsolverinput%rsp_maxit 
+                  READ(LUCMD,*) config%response%rspsolverinput%rsp_maxit
+                 config%response%rspsolverinput%rsp_maxred=2*config%response%rspsolverinput%rsp_maxit
                CASE('.MAXRED')
                   READ(LUCMD,*) config%response%rspsolverinput%rsp_maxred
                CASE('.CONVDYN')
@@ -2612,16 +2630,16 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                   config%response%rspsolverinput%rsp_no_precond = .true.
                CASE('.EXCVECLINEQ')
                   !use excitation vectors as additional initial guess for lineq
-                  config%response%rspsolverinput%UseExcitationVecs = .TRUE.    
+                  config%response%rspsolverinput%UseExcitationVecs = .TRUE.
                CASE('.SVD')
                   !use SVD decomposition on the Residual in order to improve conv.
-                  config%response%rspsolverinput%doSVD = .TRUE.     
-                  !This is not fully tested more test on bigger systems required. 
+                  config%response%rspsolverinput%doSVD = .TRUE.
+                  !This is not fully tested more test on bigger systems required.
                CASE('.RESTEXC')
                   READ (LUCMD,*) config%response%rspsolverinput%rsp_restart_nexci
                   config%response%rspsolverinput%rsp_restart_exci = .true.
                CASE ('.NSTART');   READ(LUCMD,*) config%response%rspsolverinput%rsp_no_of_startvectors
-                  config%response%rspsolverinput%rsp_startvectors = .true.  
+                  config%response%rspsolverinput%rsp_startvectors = .true.
                   config%decomp%cfg_startvectors = .TRUE.
                   config%decomp%cfg_no_of_startvectors = config%response%rspsolverinput%rsp_no_of_startvectors
                CASE('.DTHR')
@@ -2632,13 +2650,13 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                   WRITE (config%LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
                        & '" not recognized in RESPONSE *SOLVER input.'
                   CALL lsQUIT('Illegal keyword in config_rsp_input.',config%lupri)
-                 
+
                END SELECT
             enddo
 
 
 ! KASPER K: IMPORTANT NOTE!!!
-! As far as I know all response input keywords below 
+! As far as I know all response input keywords below
 ! (except .NEXCIT and perhaps some solver thresholds) will be
 ! obsolote in LSDALTON and should be removed for the release.
 ! If anyone has objections please let me know!
@@ -2680,10 +2698,10 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
               if(word(1:15) == '*END QUASIMCD') exit
               SELECT CASE(word)
               CASE('.DEGENERATE')
-                 !Degenerate states are possible! so we need to consider Aterms 
+                 !Degenerate states are possible! so we need to consider Aterms
                  config%response%MCDinput%DegenerateStates = .TRUE.
                  config%response%rspsolverinput%DegenerateStates = .TRUE.
-                 config%response%MCDinput%doAterms =.TRUE.    
+                 config%response%MCDinput%doAterms =.TRUE.
               CASE('.DAMPEDXCOOR')
                  READ(LUCMD,*) config%response%MCDinput%nXcoor
                  call mem_alloc(config%response%MCDinput%Xcoor,config%response%MCDinput%nXcoor)
@@ -2715,7 +2733,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                  READ(LUCMD,*) config%response%MCDinput%nMCDexci
                  allocate(config%response%MCDinput%ExStates(config%response%MCDinput%nMCDexci))
                  read(LUCMD,*) config%response%MCDinput%ExStates(1:config%response%MCDinput%nMCDexci)
-                 ! Sanity check 
+                 ! Sanity check
                  do i=1,config%response%MCDinput%nMCDexci
                   MCDSanityCheck: if(config%response%MCDinput%ExStates(i) > &
                                 & config%response%MCDinput%nexci ) then
@@ -2740,20 +2758,20 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
               CASE('.NO LONDON')
                  config%response%MCDinput%london=.FALSE.
               CASE('.NO NONLONDON')
-                 config%response%MCDinput%nolondon=.FALSE.                 
+                 config%response%MCDinput%nolondon=.FALSE.
               CASE('.NO SIMULATE')
-                 config%response%MCDinput%simulate=.FALSE.    
+                 config%response%MCDinput%simulate=.FALSE.
               CASE('.NO ATERM')
-                 config%response%MCDinput%doAterms =.FALSE.    
+                 config%response%MCDinput%doAterms =.FALSE.
               CASE('.NO BTERM')
-                 config%response%MCDinput%doBterms =.FALSE.    
+                 config%response%MCDinput%doBterms =.FALSE.
               CASE('.NO DAMPED')
-                 config%response%MCDinput%dampedMCD =.FALSE.   
+                 config%response%MCDinput%dampedMCD =.FALSE.
               CASE('.GAUSSIAN')
-                 config%response%MCDinput%lorentz=.FALSE.                 
+                 config%response%MCDinput%lorentz=.FALSE.
               CASE('.LINESHAPEPARAM')
-                 config%response%MCDinput%useinputgamma=.TRUE.                 
-                 READ(LUCMD,*) config%response%MCDinput%Gamma 
+                 config%response%MCDinput%useinputgamma=.TRUE.
+                 READ(LUCMD,*) config%response%MCDinput%Gamma
               CASE('.NVECFORPEAK')
                  READ(LUCMD,*) config%response%MCDinput%nVecForPeak
               CASE('.NSTEPS')
@@ -2777,8 +2795,8 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                     !WRITE(LUPRI,*) 'Excited state gradient calculations are carried out'
                     !cfg_rsp_run_exgr = .true.
                     !cfg_rsp_grad_purify = .true.
-                    !cfg_start_guess = 'H1DIAG'    
-                    !IF(cfg_do_in_oao) cfg_start_guess = 'H1OAO'    
+                    !cfg_start_guess = 'H1DIAG'
+                    !IF(cfg_do_in_oao) cfg_start_guess = 'H1OAO'
                     !nlabel = 1
                     !WRITE(LUPRI,'(A)')'The Calculation uses the density matrix from the previous gometry step'
                     !WRITE(LUPRI,'(A)')'as an initial guess in the new geometry step.'
@@ -2790,7 +2808,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                     !cfg_rsp_run_mag = .true.
                     !!Sonia: Make separate set of options: use_eq_79 etc..
                     !!cfg_rsp_run_hes = .true.
-       !CHANDAN_IANS       
+       !CHANDAN_IANS
        CASE('*INASHIELD')
           config%response%tasks%doNMRshield_selected=.true.
           config%response%tasks%doResponse=.true.
@@ -2803,7 +2821,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
              endif
              SELECT CASE(word)
              CASE('.SOLVERESPONSESIMULTANT')
-                !Solve the response equations at the same time. 
+                !Solve the response equations at the same time.
                 config%response%NMRinput%SolveNMRResponseSimultan = .TRUE.
              CASE('.PRINTALL')
                 !Print all contributions
@@ -2827,7 +2845,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
              endif
              SELECT CASE(word)
              CASE('.SOLVERESPONSESIMULTANT')
-                !Solve the response equations at the same time. 
+                !Solve the response equations at the same time.
                 config%response%NMRinput%SolveNMRResponseSimultan = .TRUE.
              CASE('.PRINTALL')
                 !Print all contributions
@@ -2845,7 +2863,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                     if (cfg_rsp_run_quadratic) then
                        WRITE(config%LUPRI,*) 'You cannot run Quadratic&
                        & Response Calculation and a Perturbation dependent &
-                       & basis set calculation at the same time' 
+                       & basis set calculation at the same time'
                        CALL lsQUIT('REMOVE *PDBS or *QUADRSP',-1)
                     endif
        CASE('*QUIET')
@@ -2853,13 +2871,13 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        CASE DEFAULT
           WRITE (config%LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
              & '" not recognized in config_rsp_input.'
-          !CALL lsQUIT('Illegal keyword in config_rsp_input.',config%lupri) 
+          !CALL lsQUIT('Illegal keyword in config_rsp_input.',config%lupri)
        END SELECT
 
      else ! keywords not starting with *
        SELECT CASE(WORD)
 
-       CASE('.NEXCIT') 
+       CASE('.NEXCIT')
           READ (LUCMD,*) config%decomp%cfg_rsp_nexcit
           ! KK, calculate one-photon absorption strengths for all
           ! excitation energies by default when .NEXCIT is specified.
@@ -2897,7 +2915,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
 ! 1. Determine isotropically averaged damped TPA. Input:
 ! .DAMP_TPA
 ! 0
-! 
+!
 ! 2. Determine only specific TPA component(s), e.g. XXXX and XXYY. Input example:
 ! .DAMP_TPA
 ! 2                 ! Number of components
@@ -2915,8 +2933,8 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                        !WRITE(LUPRI,*)
                        !WRITE(LUPRI,*) 'Response functions/transition moments will be calculated'
                        !WRITE(LUPRI,*) 'for the following (pairs of) operators:'
-                       !WRITE(LUPRI,*) 
-                       !do 
+                       !WRITE(LUPRI,*)
+                       !do
                        !  READ (LUCMD, '(a40)') word
                        !  if (word(1:1) == '.' .or. word(1:1) == '$') exit
                        !  if (word(1:1) == '*') exit
@@ -2932,7 +2950,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                        !enddo
                        !cycle
        CASE('.DIPOLE')
-                       !cfg_rsp_dipole = .true. 
+                       !cfg_rsp_dipole = .true.
        CASE('.QRSP OAO')
                        !cfg_QRSP_OAO=.true.
        CASE('.QRSP LRF')
@@ -2943,14 +2961,14 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                        !  READ (LUCMD,*) Aterm_nr
                        !  !PDBSitems=PDBSitems+Aterm_nr
                        !  !PDBSitems set when it is examined how many degenerate
-                       !  !states there is 
+                       !  !states there is
                        !  allocate(Aterm_index(Aterm_nr))
-                       !  do i=1,Aterm_nr 
+                       !  do i=1,Aterm_nr
                        !     READ(LUCMD,*) Aterm_index(i)
                        !  enddo
                        !  IF(config%decomp%cfg_rsp_nexcit .EQ. 0)THEN
                        !     config%decomp%cfg_rsp_nexcit = Aterm_nr
-                       !     DO i=1,Aterm_nr 
+                       !     DO i=1,Aterm_nr
                        !        config%decomp%cfg_rsp_nexcit = MAX(config%decomp%cfg_rsp_nexcit,Aterm_index(i))
                        !     ENDDO
                        !  ENDIF
@@ -2961,12 +2979,12 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                          READ (LUCMD,*) Bterm_nr
                          !PDBSitems=PDBSitems+Bterm_nr
                          allocate(Bterm_index(Bterm_nr))
-                         do i=1,Bterm_nr 
+                         do i=1,Bterm_nr
                             READ(LUCMD,*) Bterm_index(i)
                          enddo
                          IF(config%decomp%cfg_rsp_nexcit .EQ. 0)THEN
                             config%decomp%cfg_rsp_nexcit = Bterm_nr
-                            DO i=1,Bterm_nr 
+                            DO i=1,Bterm_nr
                                config%decomp%cfg_rsp_nexcit = MAX(config%decomp%cfg_rsp_nexcit,Bterm_index(i))
                             ENDDO
                          ENDIF
@@ -2977,18 +2995,18 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                        !  READ (LUCMD,*) verdet_nr
                        !  PDBSitems=PDBSitems+verdet_nr
                        !  allocate(Verdet_freq(verdet_nr))
-                       !  do i=1,verdet_nr 
+                       !  do i=1,verdet_nr
                        !    READ(LUCMD,*) Verdet_freq(i)
                        !  enddo
                        !endif
        CASE('.PDBSINFO')
                        !cfg_PDBS_INFO=.true.
        CASE('.ESGRSP')
-                       !cfg_run_Exgrad = .true. 
+                       !cfg_run_Exgrad = .true.
                        !READ (LUCMD,*) Exg_nr
                        !PDBSitems=PDBSitems+Exg_nr
                        !allocate(Exg_index(Exg_nr))
-                       !do i=1,Exg_nr 
+                       !do i=1,Exg_nr
                        !  READ(LUCMD,*) Exg_index(i)
                        !enddo
        CASE('.RAMAN')
@@ -2996,7 +3014,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                        !READ (LUCMD,*) raman_nr
                        !PDBSitems=PDBSitems+raman_nr
                        !allocate(Raman_freq(raman_nr))
-                       !do i=1,raman_nr 
+                       !do i=1,raman_nr
                        !  READ(LUCMD,*) Raman_freq(i)
                        !enddo
        CASE('.HBT')
@@ -3004,13 +3022,13 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                        !READ (LUCMD,*) HBT_nr
                        !PDBSitems=PDBSitems+HBT_nr
                        !allocate(HBT_index(HBT_nr))
-                       !do i=1,HBT_nr 
+                       !do i=1,HBT_nr
                        !  READ(LUCMD,*) HBT_index(i)
                        !enddo
        CASE('.HOTFCHT')
                        !cfg_hotfcht = .true.
        !SONIANEW = select the excited state for the exc. state gradient
-       CASE('.WHICHEXST') 
+       CASE('.WHICHEXST')
                        !READ (LUCMD,*) cfg_rsp_whichexst
        CASE('.RESTEXC')
                        !READ (LUCMD,*) cfg_restart_nexci; cfg_restart_exci = .true.
@@ -3023,11 +3041,11 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                       !cfg_rsp_cgop = .true.
                       !cfg_cg_truncate = .false.
                       !no_pairing=.true.
-       CASE('.CGOP_PAIR')      
-                      !cfg_rsp_cgop = .true.       
+       CASE('.CGOP_PAIR')
+                      !cfg_rsp_cgop = .true.
        CASE('.CG_VEC')
                       !READ (LUCMD,*) cfg_red_truc
-       CASE('.NO_CGOP_PREC')                 
+       CASE('.NO_CGOP_PREC')
                !cfg_cgop_prec=.false.
        !Joanna- complex response solver
        CASE('.COMPLEX')
@@ -3055,7 +3073,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                       !    call lsquit('.NOPURIFY option requested, but *MOLGRA not turned on!')
                       ! endif
                       ! cfg_rsp_grad_purify = .false.
-       !FILIP:Change the threshold for the difference abs(2.0*trace-Nelectrons), below which 
+       !FILIP:Change the threshold for the difference abs(2.0*trace-Nelectrons), below which
        !      we disregard the McWeeny purified D and fall back to a standard initial guess.
        CASE('.THRNEL')
                       ! if (.not.cfg_rsp_run_grad) then
@@ -3116,7 +3134,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
      !else
      !   WRITE(LUPRI,*)
      !   WRITE(LUPRI, "('No frequencies specified in input. Only static properties will be &
-     !               & calculated.')") 
+     !               & calculated.')")
      !endif
   endif
 
@@ -3153,12 +3171,12 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
   !number of "vectors" = number of operator pair to evaluate
   !cfg_rsp_nvec = nops
 
-  !Warning: 
+  !Warning:
   !1st hyperpolarizability (BetaParalllel and BetaPerpendicular) requires
   !info about dipole moments so we turn it on per default if Response is
-  !requested. 
+  !requested.
   IF(config%response%tasks%doResponse)config%response%tasks%doDipole=.true.
-  
+
 END SUBROUTINE config_rsp_input
 
 SUBROUTINE READ_WAVE_DFTINPUT(LUPRI,LUCMD,DALTON,WORD)
@@ -3176,10 +3194,10 @@ DO
    PROMPT = WORD(1:1)
    IF (PROMPT .EQ. '!' .OR. PROMPT .EQ. '#') CYCLE
    IF (PROMPT .EQ. '.') THEN
-      SELECT CASE(WORD) 
+      SELECT CASE(WORD)
       !PLEASE KEEP IN ALPHABETICAL ORDER
       CASE ('.ANGMIN'); READ(LUCMD,*) DALTON%DFT%ANGMIN
-      CASE ('.ANGINT'); 
+      CASE ('.ANGINT');
          READ(LUCMD,*) DALTON%DFT%ANGINT
          IF(DALTON%DFT%ANGINT .GT. 64) CALL lsquit('ANGINT > 64 not implemented',-1)
       CASE('.CARPAR');
@@ -3192,7 +3210,7 @@ DO
          READ (LUCMD,*) DALTON%DFT%DFTIPT, DALTON%DFT%DFTBR1, DALTON%DFT%DFTBR2
       CASE ('.DFTELS'); READ(LUCMD,*) DALTON%DFT%DFTELS
       CASE ('.DFTTHR'); READ(LUCMD,*) DALTON%DFT%DFTHR0,DALTON%DFT%DFTHRL, DALTON%DFT%DFTHRI, DALTON%DFT%RHOTHR
-      CASE ('.MEMORY'); call setPrintDFTmem(.TRUE.)  
+      CASE ('.MEMORY'); call setPrintDFTmem(.TRUE.)
       CASE ('.LB94');
          DALTON%DFT%LB94=.TRUE.
       CASE ('.CS00');
@@ -3208,15 +3226,15 @@ DO
       CASE ('.CS00 SHIFT');
          DALTON%DFT%CS00=.TRUE.
          READ(LUCMD,*) DALTON%DFT%CS00SHIFT
-      CASE ('.GRID TYPE'); 
+      CASE ('.GRID TYPE');
          READ(LUCMD,'(A80)') LINE
          n=10 !max words should properly be 2
          allocate(GRIDspec(n))
          call TRIM_STRING(LINE,n,GRIDspec)
          DO I=1,n
-            SELECT CASE(Gridspec(I)) 
+            SELECT CASE(Gridspec(I))
                !=====================================================================
-               !  These first three options are the radial grid options 
+               !  These first three options are the radial grid options
                !  (GC2,LMG,TURBO)
                !=====================================================================
             CASE('GC2')
@@ -3227,12 +3245,12 @@ DO
                DALTON%DFT%RADIALGRID = 2 !OLDDEFAULT
                DALTON%DFT%ZdependenMaxAng = .FALSE.
                DALTON%DFT%TURBO = 0
-            CASE('TURBO') 
+            CASE('TURBO')
                DALTON%DFT%RADIALGRID = 3 !DEFAULT
                DALTON%DFT%ZdependenMaxAng = .TRUE.
                DALTON%DFT%TURBO = 1
                !=====================================================================
-               !  These options are the partitioning options 
+               !  These options are the partitioning options
                !  (SSF,BECKE,BECKEORIG,BLOCK,BLOCKSSF)
                !=====================================================================
             CASE('SSF')
@@ -3268,30 +3286,30 @@ DO
       CASE('.KineticScaling'); READ(LUCMD,*) dalton%dft%orbFree%kineticFac
       CASE ('.RADINT'); READ(LUCMD,*) DALTON%DFT%RADINT
 !===================================================================
-      CASE ('.ULTRAC'); DALTON%DFT%RADINT = 2.15447E-7_realk; DALTON%DFT%ANGINT = 23; 
-      CASE ('.COARSE'); DALTON%DFT%RADINT = 4.64159E-9_realk; DALTON%DFT%ANGINT = 29; 
-      CASE ('.NORMAL'); DALTON%DFT%RADINT = 5.01187E-14_realk; DALTON%DFT%ANGINT = 35; 
-      CASE ('.FINE'  ); DALTON%DFT%RADINT = 2.15443E-17_realk; DALTON%DFT%ANGINT = 47; 
+      CASE ('.ULTRAC'); DALTON%DFT%RADINT = 2.15447E-7_realk; DALTON%DFT%ANGINT = 23;
+      CASE ('.COARSE'); DALTON%DFT%RADINT = 4.64159E-9_realk; DALTON%DFT%ANGINT = 29;
+      CASE ('.NORMAL'); DALTON%DFT%RADINT = 5.01187E-14_realk; DALTON%DFT%ANGINT = 35;
+      CASE ('.FINE'  ); DALTON%DFT%RADINT = 2.15443E-17_realk; DALTON%DFT%ANGINT = 47;
       CASE ('.ULTRAF'); DALTON%DFT%RADINT = 2.15443E-17_realk; DALTON%DFT%ANGINT = 64;
 !===================================================================
-      CASE ('HARTRE'); 
+      CASE ('HARTRE');
          DALTON%DFT%DFTADD = .FALSE.
-      CASE ('.GRID1' ) 
+      CASE ('.GRID1' )
          DALTON%DFT%RADINT = 1E-5_realk; DALTON%DFT%ANGINT = 17; DALTON%DFT%ZdependenMaxAng=.TRUE.
          DALTON%DFT%TURBO = 1; DALTON%DFT%RADIALGRID = 3; DALTON%DFT%PARTITIONING = 4
-      CASE ('.GRID2' ) 
+      CASE ('.GRID2' )
          DALTON%DFT%RADINT = 2.15447E-7_realk; DALTON%DFT%ANGINT = 23; DALTON%DFT%ZdependenMaxAng=.TRUE.
          DALTON%DFT%TURBO = 1; DALTON%DFT%RADIALGRID = 3; DALTON%DFT%PARTITIONING = 4
-      CASE ('.GRID3' ) 
+      CASE ('.GRID3' )
          DALTON%DFT%RADINT = 4.64159E-9_realk; DALTON%DFT%ANGINT = 29; DALTON%DFT%ZdependenMaxAng=.TRUE.
          DALTON%DFT%TURBO = 1; DALTON%DFT%RADIALGRID = 3; DALTON%DFT%PARTITIONING = 4
-      CASE ('.GRID4' ) 
+      CASE ('.GRID4' )
          DALTON%DFT%RADINT = 5.01187E-14_realk; DALTON%DFT%ANGINT = 35; DALTON%DFT%ZdependenMaxAng=.TRUE.
          DALTON%DFT%TURBO = 1; DALTON%DFT%RADIALGRID = 3; DALTON%DFT%PARTITIONING = 4
-      CASE ('.GRID5' ) 
+      CASE ('.GRID5' )
          DALTON%DFT%RADINT = 2.15443E-17_realk; DALTON%DFT%ANGINT = 47; DALTON%DFT%ZdependenMaxAng=.TRUE.
          DALTON%DFT%TURBO = 1; DALTON%DFT%RADIALGRID = 3; DALTON%DFT%PARTITIONING = 4
-      CASE ('.AOSAVE' ) 
+      CASE ('.AOSAVE' )
          CALL lsQUIT('Not implemented in the new code, because I am not&
                     &convinced about the performance, convince me and I will. TK',lupri);
       CASE ('.HARDNESS' ); READ(LUCMD,*) DALTON%DFT%HRDNES
@@ -3324,7 +3342,7 @@ DO
       CASE ('.D3PAR')
          DALTON%DFT%DODISP = .TRUE.
          DALTON%DFT%L_INP_D3PAR = .TRUE.
-         READ(LUCMD,*) DALTON%DFT%D3_s6_inp, DALTON%DFT%D3_alp_inp, DALTON%DFT%D3_rs6_inp, & 
+         READ(LUCMD,*) DALTON%DFT%D3_s6_inp, DALTON%DFT%D3_alp_inp, DALTON%DFT%D3_rs6_inp, &
      &              DALTON%DFT%D3_rs18_inp, DALTON%DFT%D3_s18_inp
 !AMT
       CASE DEFAULT
@@ -3338,9 +3356,9 @@ ENDDO
 
 ! add this including partitioning with refs and radial grid...
 !WRITE (LUPRI,'(4X,A,17X,3F12.2)')&
-!&        ' DFT LSint thresholds:', DALTON%DFTHR0, DALTON%DFTHRL, DALTON%DFTHRI 
+!&        ' DFT LSint thresholds:', DALTON%DFTHR0, DALTON%DFTHRL, DALTON%DFTHRI
 !WRITE (LUPRI,'(4X,A,17X,3E12_realk.2)')&
-!&        ' DFT LSint threshold for number of electrons: ', DALTON%DFTELS 
+!&        ' DFT LSint threshold for number of electrons: ', DALTON%DFTELS
 !WRITE (LUPRI,'(4X,A,F8.4,I4)')' DFT LSint radial quadrature accuracy/ang. &
 !     & expansion order:',DALTON%RADINT,DALTON%ANGINT
 !
@@ -3361,23 +3379,23 @@ DO
   PROMPT = WORD(1:1)
   IF (PROMPT(1:1) .EQ. '!' .OR. PROMPT .EQ. '#') CYCLE
   IF (PROMPT .EQ. '.') THEN
-    SELECT CASE(WORD) 
-      CASE ('.DIATOM'); WRITE(LUPRI,*)'.DIATOM NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.DOBOX '); WRITE(LUPRI,*)'.DOBOX NOT IMPLEMENTED IN NEW DRIVER'  
-      CASE ('.BOXORB'); WRITE(LUPRI,*)'.BOXORB NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.BUFSIZ'); WRITE(LUPRI,*)'.BUFSIZ NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.CONSTR'); WRITE(LUPRI,*)'.CONSTR NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOROBU'); WRITE(LUPRI,*)'.NOROBU NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.ATTENU'); WRITE(LUPRI,*)'.ATTENU NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.GAUDAM'); WRITE(LUPRI,*)'.GAUDAM NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NONLIN'); WRITE(LUPRI,*)'.NONLIN NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.HERMIT'); WRITE(LUPRI,*)'.HERMIT NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.3CENT '); WRITE(LUPRI,*)'.3CENT  NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.OAOINT'); WRITE(LUPRI,*)'.OAOINT NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NO_J_M'); WRITE(LUPRI,*)'.NO_J_M NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NO_K_M'); WRITE(LUPRI,*)'.NO_K_M NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.RI-LIN'); WRITE(LUPRI,*)'.RI-LIN NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NONRMA'); WRITE(LUPRI,*)'.NONRMA NOT IMPLEMENTED IN NEW DRIVER' 
+    SELECT CASE(WORD)
+      CASE ('.DIATOM'); WRITE(LUPRI,*)'.DIATOM NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.DOBOX '); WRITE(LUPRI,*)'.DOBOX NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.BOXORB'); WRITE(LUPRI,*)'.BOXORB NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.BUFSIZ'); WRITE(LUPRI,*)'.BUFSIZ NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.CONSTR'); WRITE(LUPRI,*)'.CONSTR NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOROBU'); WRITE(LUPRI,*)'.NOROBU NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.ATTENU'); WRITE(LUPRI,*)'.ATTENU NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.GAUDAM'); WRITE(LUPRI,*)'.GAUDAM NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NONLIN'); WRITE(LUPRI,*)'.NONLIN NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.HERMIT'); WRITE(LUPRI,*)'.HERMIT NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.3CENT '); WRITE(LUPRI,*)'.3CENT  NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.OAOINT'); WRITE(LUPRI,*)'.OAOINT NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NO_J_M'); WRITE(LUPRI,*)'.NO_J_M NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NO_K_M'); WRITE(LUPRI,*)'.NO_K_M NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.RI-LIN'); WRITE(LUPRI,*)'.RI-LIN NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NONRMA'); WRITE(LUPRI,*)'.NONRMA NOT IMPLEMENTED IN NEW DRIVER'
       CASE DEFAULT
                   WRITE (LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
                   & '" not recognized in DENFIT INTEGRAL.'
@@ -3403,32 +3421,32 @@ DO
   PROMPT = WORD(1:1)
   IF (PROMPT(1:1) .EQ. '!' .OR. PROMPT .EQ. '#') CYCLE
   IF (PROMPT .EQ. '.') THEN
-    SELECT CASE(WORD(1:7)) 
-      CASE ('.SKIP  '); WRITE(LUPRI,*)'.SKIP   NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.PRINT '); WRITE(LUPRI,*)'.PRINT  NOT IMPLEMENTED IN NEW DRIVER'  
-      CASE ('.STOP  '); WRITE(LUPRI,*)'.STOP   NOT IMPLEMENTED IN NEW DRIVER' 
+    SELECT CASE(WORD(1:7))
+      CASE ('.SKIP  '); WRITE(LUPRI,*)'.SKIP   NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.PRINT '); WRITE(LUPRI,*)'.PRINT  NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.STOP  '); WRITE(LUPRI,*)'.STOP   NOT IMPLEMENTED IN NEW DRIVER'
       CASE ('.LMAX  '); READ(LUCMD,*) DALTON%MM_LMAX
-      CASE ('.NLEVEL'); WRITE(LUPRI,*)'.NLEVEL NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.FQUAD '); WRITE(LUPRI,*)'.FQUAD  NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NNQUAD'); WRITE(LUPRI,*)'.NNQUAD NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.BQUAD '); WRITE(LUPRI,*)'.BQUAD  NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NLOGN '); WRITE(LUPRI,*)'.NLOGN  NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.FMM   '); WRITE(LUPRI,*)'.FMM    NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.GRSRCH'); WRITE(LUPRI,*)'.GRSRCH NOT IMPLEMENTED IN NEW DRIVER' 
+      CASE ('.NLEVEL'); WRITE(LUPRI,*)'.NLEVEL NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.FQUAD '); WRITE(LUPRI,*)'.FQUAD  NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NNQUAD'); WRITE(LUPRI,*)'.NNQUAD NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.BQUAD '); WRITE(LUPRI,*)'.BQUAD  NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NLOGN '); WRITE(LUPRI,*)'.NLOGN  NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.FMM   '); WRITE(LUPRI,*)'.FMM    NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.GRSRCH'); WRITE(LUPRI,*)'.GRSRCH NOT IMPLEMENTED IN NEW DRIVER'
       CASE ('.TLMAX '); READ(LUCMD,*) DALTON%MM_TLMAX
-      CASE ('.UMAT  '); WRITE(LUPRI,*)'.UMAT   NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.BRFREE'); WRITE(LUPRI,*)'.BRFREE NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.GRAIN '); WRITE(LUPRI,*)'.GRAIN  NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.DYNLMA'); WRITE(LUPRI,*)'.DYNLMA NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.ALLSQR'); WRITE(LUPRI,*)'.ALLSQR NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.TRSRCH'); WRITE(LUPRI,*)'.TRSRCH NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOBOXP'); WRITE(LUPRI,*)'.NOBOXP NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.PRSTAT'); WRITE(LUPRI,*)'.PRSTAT NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.TCON  '); WRITE(LUPRI,*)'.TCON   NOT IMPLEMENTED IN NEW DRIVER' 
+      CASE ('.UMAT  '); WRITE(LUPRI,*)'.UMAT   NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.BRFREE'); WRITE(LUPRI,*)'.BRFREE NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.GRAIN '); WRITE(LUPRI,*)'.GRAIN  NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.DYNLMA'); WRITE(LUPRI,*)'.DYNLMA NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.ALLSQR'); WRITE(LUPRI,*)'.ALLSQR NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.TRSRCH'); WRITE(LUPRI,*)'.TRSRCH NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOBOXP'); WRITE(LUPRI,*)'.NOBOXP NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.PRSTAT'); WRITE(LUPRI,*)'.PRSTAT NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.TCON  '); WRITE(LUPRI,*)'.TCON   NOT IMPLEMENTED IN NEW DRIVER'
       CASE ('.SCREEN'); READ(LUCMD,*) DALTON%MM_SCREEN
          DALTON%MM_SCREEN = DALTON%MM_SCREEN/DALTON%THRESHOLD
-      CASE ('.SKIPNN'); WRITE(LUPRI,*)'.SKIPNN NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.MMSAVE'); WRITE(LUPRI,*)'.MMSAVE NOT IMPLEMENTED IN NEW DRIVER' 
+      CASE ('.SKIPNN'); WRITE(LUPRI,*)'.SKIPNN NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.MMSAVE'); WRITE(LUPRI,*)'.MMSAVE NOT IMPLEMENTED IN NEW DRIVER'
       CASE ('.NOONE '); DALTON%MM_NO_ONE = .TRUE.
       CASE ('.NOMMBU'); DALTON%USEBUFMM  = .FALSE.
       CASE DEFAULT
@@ -3456,31 +3474,31 @@ DO
   PROMPT = WORD(1:1)
   IF (PROMPT .EQ. '!' .OR. PROMPT .EQ. '#') CYCLE
   IF (PROMPT .EQ. '.') THEN
-    SELECT CASE(WORD) 
-      CASE ('.FIXTHR'); WRITE(LUPRI,*)'.FIXTHR NOT IMPLEMENTED IN NEW DRIVER' 
+    SELECT CASE(WORD)
+      CASE ('.FIXTHR'); WRITE(LUPRI,*)'.FIXTHR NOT IMPLEMENTED IN NEW DRIVER'
       CASE ('.THRFCK'); WRITE(LUPRI,*)'.THRFCK NOT IMPLEMENTED IN NEW DRIVER'
          READ(LUCMD, '(A40)') WORD
          WRITE(LUPRI,*)'next word',WORD
-      CASE ('.PRINT'); WRITE(LUPRI,*)'.PRINT NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOSPEX'); WRITE(LUPRI,*)'.NOSPEX NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOSCRP'); WRITE(LUPRI,*)'.NOSCRP NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOSKCL'); WRITE(LUPRI,*)'.NOSKCL NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOSKCS'); WRITE(LUPRI,*)'.NOSKCS NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.SCRFBT'); WRITE(LUPRI,*)'.SCRFBT NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOPACK'); WRITE(LUPRI,*)'.NOPACK NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NOSKAL'); WRITE(LUPRI,*)'.NOSKAL NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.FULL_J'); WRITE(LUPRI,*)'.FULL_J  NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.UNCONT'); WRITE(LUPRI,*)'.UNCONT NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.BRFREE'); WRITE(LUPRI,*)'.BRFREE NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.CHCKNA'); WRITE(LUPRI,*)'.CHCKNA NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NCSODB'); WRITE(LUPRI,*)'.NCSODB NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.NCSTUV'); WRITE(LUPRI,*)'.NCSTUV NOT IMPLEMENTED IN NEW DRIVER' 
+      CASE ('.PRINT'); WRITE(LUPRI,*)'.PRINT NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOSPEX'); WRITE(LUPRI,*)'.NOSPEX NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOSCRP'); WRITE(LUPRI,*)'.NOSCRP NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOSKCL'); WRITE(LUPRI,*)'.NOSKCL NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOSKCS'); WRITE(LUPRI,*)'.NOSKCS NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.SCRFBT'); WRITE(LUPRI,*)'.SCRFBT NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOPACK'); WRITE(LUPRI,*)'.NOPACK NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NOSKAL'); WRITE(LUPRI,*)'.NOSKAL NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.FULL_J'); WRITE(LUPRI,*)'.FULL_J  NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.UNCONT'); WRITE(LUPRI,*)'.UNCONT NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.BRFREE'); WRITE(LUPRI,*)'.BRFREE NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.CHCKNA'); WRITE(LUPRI,*)'.CHCKNA NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NCSODB'); WRITE(LUPRI,*)'.NCSODB NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.NCSTUV'); WRITE(LUPRI,*)'.NCSTUV NOT IMPLEMENTED IN NEW DRIVER'
 
-      CASE ('.TWOGRA'); WRITE(LUPRI,*)'.TWOGRA NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.HERMIT'); WRITE(LUPRI,*)'.HERMIT NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.TWOSHI'); WRITE(LUPRI,*)'.TWOSHI NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.PRPSCR'); WRITE(LUPRI,*)'.PRPSCR NOT IMPLEMENTED IN NEW DRIVER' 
-      CASE ('.PRPSTH'); WRITE(LUPRI,*)'.PRPSTH NOT IMPLEMENTED IN NEW DRIVER' 
+      CASE ('.TWOGRA'); WRITE(LUPRI,*)'.TWOGRA NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.HERMIT'); WRITE(LUPRI,*)'.HERMIT NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.TWOSHI'); WRITE(LUPRI,*)'.TWOSHI NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.PRPSCR'); WRITE(LUPRI,*)'.PRPSCR NOT IMPLEMENTED IN NEW DRIVER'
+      CASE ('.PRPSTH'); WRITE(LUPRI,*)'.PRPSTH NOT IMPLEMENTED IN NEW DRIVER'
       CASE ('.NUCATR'); WRITE(LUPRI,*)'.NUCATR NOT IMPLEMENTED IN NEW DRIVER'
       CASE DEFAULT
                   WRITE (LUPRI,'(/,3A,/)') ' Keyword "',WORD,&
@@ -3500,7 +3518,7 @@ END SUBROUTINE READ_INTEGRALS_FCK3_INPUT
 !> If keywords specified in LSDALTON.INP do not conform, there are two options: \n
 !> 1. Clean up, i.e. change the settings specified by the user to something
 !>    meaningful. Remember to clarify this in output! E.g. \n
-!>    'H1DIAG does not work well with only few saved microvectors for ARH. 
+!>    'H1DIAG does not work well with only few saved microvectors for ARH.
 !>    Resetting max. size of subspace in ARH linear equations to', <something meaningful>. \n
 !> 2. Quit, if there is no logical way to recover. \n
 !> After deciding what the final configuration should be, print selected details
@@ -3553,7 +3571,7 @@ nthreads = 1
 !IF(OMP_GET_NESTED())THEN
 !   CALL LSQUIT('Nested OpenMP is set to true, deactivate using OMP_NESTED=FALSE',-1)
 !ENDIF
-!$OMP PARALLEL SHARED(nthreads)  
+!$OMP PARALLEL SHARED(nthreads)
 !$OMP MASTER
 nthreads = OMP_GET_NUM_THREADS()
 IF(nthreads.GT. 1)THEN
@@ -3580,7 +3598,7 @@ IF(nthreads.EQ.1)THEN
   WRITE(lupri,'(4X,A)')     'WARNING: It is therefore HIGHLY recommended to use the command'
   WRITE(lupri,'(4X,A)')     'WARNING: export OMP_NUM_THREADS=X'
   WRITE(lupri,'(4X,A)')     'WARNING: Where X is the number of floating point cores on your system.'
-  WRITE(lupri,'(4X,A)')     'WARNING: Note due to hyper-threading, and vendors reporting number of integer cores instead of' 
+  WRITE(lupri,'(4X,A)')     'WARNING: Note due to hyper-threading, and vendors reporting number of integer cores instead of'
   WRITE(lupri,'(4X,A)')     'WARNING: floating point units/cores, the determination of the optimal X may require some testing'
   WRITE(lupri,'(4X,A)')     'WARNING: and may easily be half what you expect'
  ENDIF
@@ -3630,7 +3648,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       SELECT CASE(config%integral%DFT%RADIALGRID)
       case(1)
          WRITE(LUPRI,'(4X,A)')'Radial Quadrature : GC2 scheme'
-         WRITE(LUPRI,'(4X,A)')'                    Gauss-Chebyshev quadrature of second kind that we' 
+         WRITE(LUPRI,'(4X,A)')'                    Gauss-Chebyshev quadrature of second kind that we'
          WRITE(LUPRI,'(4X,A)')'                    use to generate (GC2)'
       case(2)
          WRITE(LUPRI,'(4X,A)')'Radial Quadrature : LMG scheme'
@@ -3646,7 +3664,7 @@ config%av%ediis_history_size = config%av%diis_history_size
          CALL lsQUIT('Illegal value of DFT%RADIALGRID',lupri)
       END SELECT
       SELECT CASE(config%integral%DFT%PARTITIONING)
-      case(1) 
+      case(1)
          WRITE(LUPRI,'(4X,A)')'Space partitioning: Stratmann-Scuseria-Frisch partitioning scheme'
          WRITE(LUPRI,'(4X,A)')'                    Chem. Phys. Lett. (1996) vol. 213 page 257'
       case(2)
@@ -3685,9 +3703,9 @@ config%av%ediis_history_size = config%av%diis_history_size
       WRITE (config%LUPRI,'(4X,A,I3)')' Hardness of the partioning function   : ',config%integral%DFT%HRDNES
       WRITE (config%LUPRI,'(4X,A,3D11.2)')&
            & ' DFT LSint screening thresholds        :', config%integral%DFT%DFTHR0, &
-           &config%integral%DFT%DFTHRL, config%integral%DFT%DFTHRI 
+           &config%integral%DFT%DFTHRL, config%integral%DFT%DFTHRI
       WRITE (config%LUPRI,'(4X,A,1D11.2)')&
-           & ' Threshold for number of electrons     :', config%integral%DFT%DFTELS 
+           & ' Threshold for number of electrons     :', config%integral%DFT%DFTELS
       WRITE (config%LUPRI,'(4X,A,D11.4)')&
            & ' The Exact Exchange Factor             :', config%integral%exchangeFactor
    endif
@@ -3713,7 +3731,7 @@ config%av%ediis_history_size = config%av%diis_history_size
             config%solver%cfg_arh_microvecs = 5
             WRITE(config%LUPRI,'(4X,A,I8)') 'Resetting max. size of subspace in ARH linear equations to:', &
                  & config%solver%cfg_arh_microvecs
-         else        
+         else
             WRITE(config%LUPRI,'(4X,A,I8)') 'Maximum size of subspace in ARH linear equations:', &
                  & config%solver%cfg_arh_microvecs
          endif
@@ -3722,7 +3740,7 @@ config%av%ediis_history_size = config%av%diis_history_size
 
    if (config%solver%cfg_2nd_order_all) then
       WRITE(config%LUPRI,*)
-      config%av%CFG_averaging = config%av%CFG_AVG_none 
+      config%av%CFG_averaging = config%av%CFG_AVG_none
       write (config%lupri,'(4X,A)') 'You have requested 2nd order optimization => no averaging (no DIIS)!'
       config%solver%set_do_2nd_order = .true.
    endif
@@ -3821,7 +3839,7 @@ config%av%ediis_history_size = config%av%diis_history_size
          config%decomp%NOCCB = 2*config%decomp%NOCC + config%decomp%nactive - config%decomp%NOCCA
       else if (config%decomp%beta_specified) then
          config%decomp%NOCCA = 2*config%decomp%NOCC + config%decomp%nactive - config%decomp%NOCCB
-      endif 
+      endif
       config%integral%nelectrons = config%decomp%NOCCA + config%decomp%NOCCB
       WRITE(config%LUPRI,*)
       write(LUPRI,'(/,4x,a)') '--------------------------'
@@ -3864,7 +3882,7 @@ config%av%ediis_history_size = config%av%diis_history_size
          !      write(config%lupri,*) 'Spin:', config%decomp%spin
          !      write(config%lupri,*) 'Nelectrons:', config%integral%nelectrons
          !      write(config%lupri,*) 'MOD(Nelectrons,2):', MOD(config%integral%nelectrons, 2)
-         !      call lsquit('Spin and number of electrons do not conform!') 
+         !      call lsquit('Spin and number of electrons do not conform!')
          !   endif
          !   config%decomp%NOCCA = config%integral%nelectrons/2
          !   config%decomp%NOCCB = config%integral%nelectrons - config%decomp%NOCCA
@@ -3873,30 +3891,30 @@ config%av%ediis_history_size = config%av%diis_history_size
          !      write(config%lupri,*) 'Spin:', config%decomp%spin
          !      write(config%lupri,*) 'Nelectrons:', config%integral%nelectrons
          !      write(config%lupri,*) 'MOD(Nelectrons,2):', MOD(config%integral%nelectrons, 2)
-         !      call lsquit('Spin and number of electrons do not conform!') 
+         !      call lsquit('Spin and number of electrons do not conform!')
          !   endif
          !   config%decomp%NOCCA = config%integral%nelectrons/2 - 1
          !   config%decomp%NOCCB = config%integral%nelectrons - config%decomp%NOCCA
          !else
-         !   call lsquit('Only spin = 0, 1, and 2 implemented!') 
+         !   call lsquit('Only spin = 0, 1, and 2 implemented!')
          !endif
       else
-         config%decomp%NOCCA = config%integral%nelectrons/2 
+         config%decomp%NOCCA = config%integral%nelectrons/2
          config%decomp%NOCCB = config%integral%nelectrons/2
          if (config%decomp%spin == 0) then
-            !occupations as above  
+            !occupations as above
          else if (config%decomp%spin == 1) then
             if(MOD(config%integral%nelectrons, 2) /= 1) &
-                 & call lsquit('Spin and Nelec do not conform!',config%lupri) 
+                 & call lsquit('Spin and Nelec do not conform!',config%lupri)
             config%decomp%NOCCA = config%integral%nelectrons/2
             config%decomp%NOCCB = config%integral%nelectrons - config%decomp%NOCCA
          else if(config%decomp%spin == 2) then
             if (MOD(config%integral%nelectrons, 2) /= 0) &
-                 & call lsquit('Spin and Nelec do not conform!',config%lupri) 
+                 & call lsquit('Spin and Nelec do not conform!',config%lupri)
             config%decomp%NOCCA = config%integral%nelectrons/2 - 1
             config%decomp%NOCCB = config%integral%nelectrons - config%decomp%NOCCA
          else
-            call lsquit('Only spin = 0, 1, and 2 implemented!',config%lupri) 
+            call lsquit('Only spin = 0, 1, and 2 implemented!',config%lupri)
          endif
       endif
    ENDIF
@@ -4038,7 +4056,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       Call lsquit("Error in Input. The maximim number of excitation energies exceed.",-1)
    endif
 
-! Check for Cartesian basis functions 
+! Check for Cartesian basis functions
 !===============================================
 
    if(.NOT.ls%input%DALTON%DoSpherical .AND. .NOT.(config%opt%cfg_start_guess.EQ.'H1DIAG'))THEN
@@ -4071,7 +4089,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       IF(Phantom)THEN
          WRITE(config%lupri,'(4X,A)')'Molecule contains Phantom atoms (basis functions without nuclei)'
          WRITE(config%lupri,'(4X,A)')'Since not all Phantom atoms have been assigned a SubSystemLabel'
-         WRITE(config%lupri,'(4X,A)')'it is assumed that both Subsystems needs these Phantom atoms'          
+         WRITE(config%lupri,'(4X,A)')'it is assumed that both Subsystems needs these Phantom atoms'
       ELSE
          call lsquit('.INTERACTIONENERGY keyword require SubSystems in MOLECULE.INP',-1)
       ENDIF
@@ -4101,14 +4119,14 @@ config%av%ediis_history_size = config%av%diis_history_size
          WRITE(config%LUPRI,'(/A)') &
               & 'Warning: Deactivated the use of densfit in Fock build in CC'
       ENDIF
-   endif   
+   endif
 
    CABS_BASIS_PRESENT = config%integral%basis(CABBasParam)
 
    if(config%doF12)THEN
-      if(.NOT. CABS_BASIS_PRESENT)then         
+      if(.NOT. CABS_BASIS_PRESENT)then
          WRITE(config%LUPRI,'(/A)') &
-              &     'You have specified .F12 in the dalton input but not supplied a CABS basis set' 
+              &     'You have specified .F12 in the dalton input but not supplied a CABS basis set'
          WRITE(config%LUPRI,'(/A)') &
               &     'We recommend OBS:   cc-pV(X)Z-F12  Aux:aug-cc-pwCV(X+1)Z-RI CABS:cc-pV(X)Z-F12_OPTRI    X=D,T,Q'
          WRITE(config%LUPRI,'(/A)') &
@@ -4172,14 +4190,14 @@ config%av%ediis_history_size = config%av%diis_history_size
       ENDIF
       config%opt%cfg_incremental = .FALSE.
    endif
-   
+
    !Note that the placement of this if statement is important, as the config%opt%cfg_incremental is subject to change
    if(config%opt%cfg_incremental)THEN
       !incremental and no change in threshold
       WRITE(config%LUPRI,*)
       WRITE(config%lupri,'(4X,A)')'WARNING: You have chosen to run with the incremental Fock matrix scheme'
       WRITE(config%lupri,'(4X,A)')'Due to the accumulated error in the incremental scheme the integral'
-      WRITE(config%lupri,'(4X,A)')'We recommend to tighten the threshold, with' 
+      WRITE(config%lupri,'(4X,A)')'We recommend to tighten the threshold, with'
       WRITE(config%lupri,'(4X,A)')'.THRESH'
       WRITE(config%lupri,'(4X,A)')'1.0D-9'
       WRITE(config%lupri,'(4X,A)')'The scheme is first activated when the maximum element of the '
@@ -4191,14 +4209,14 @@ config%av%ediis_history_size = config%av%diis_history_size
       IF(config%INTEGRAL%FORCEGCBASIS)THEN
          !do nothing
          IF(ls%input%basis%BINFO(REGBASPARAM)%DunningsBasis)THEN
-            WRITE(config%lupri,'(4X,A)')'We have detected a Dunnings Basis but the ' 
+            WRITE(config%lupri,'(4X,A)')'We have detected a Dunnings Basis but the '
             WRITE(config%lupri,'(4X,A)')'FORCEGCBASIS keyword is in effect.'
          ENDIF
       ELSEIF(ls%input%basis%BINFO(REGBASPARAM)%DunningsBasis)THEN
-         WRITE(config%lupri,'(4X,A)')'We have detected a Dunnings Basis set so we deactivate the' 
+         WRITE(config%lupri,'(4X,A)')'We have detected a Dunnings Basis set so we deactivate the'
          WRITE(config%lupri,'(4X,A)')'use of the Grand Canonical basis, which is normally default.'
-         WRITE(config%lupri,'(4X,A)')'The use of Grand Canonical basis can be enforced using the FORCEGCBASIS keyword' 
-         config%decomp%cfg_gcbasis = .FALSE.         
+         WRITE(config%lupri,'(4X,A)')'The use of Grand Canonical basis can be enforced using the FORCEGCBASIS keyword'
+         config%decomp%cfg_gcbasis = .FALSE.
       ENDIF
    ENDIF
 
@@ -4221,13 +4239,13 @@ config%av%ediis_history_size = config%av%diis_history_size
       WRITE(config%lupri,'(4X,A)')'We perform the calculation in the Grand Canonical basis'
       WRITE(config%lupri,'(4X,A)')'(see PCCP 2009, 11, 5805-5813)'
       WRITE(config%lupri,'(4X,A)')'To use the standard input basis use .NOGCBASIS'
-      
+
       IF(ls%input%dalton%NOGCINTEGRALTRANSFORM)THEN
          WRITE(config%lupri,'(A)')' '
          WRITE(lupri,'(4X,A)')'Due to the presence of the keyword (default for correlation)'
          WRITE(lupri,'(4X,A)')'.NOGCINTEGRALTRANSFORM'
-         WRITE(lupri,'(4X,A)')'We transform the input basis to the Grand Canonical' 
-         WRITE(lupri,'(4X,A)')'basis and perform integral evaluation using this basis' 
+         WRITE(lupri,'(4X,A)')'We transform the input basis to the Grand Canonical'
+         WRITE(lupri,'(4X,A)')'basis and perform integral evaluation using this basis'
          ls%setting%integraltransformGC = .FALSE.
       ELSE!default
          WRITE(config%lupri,'(A)')' '
@@ -4248,7 +4266,7 @@ config%av%ediis_history_size = config%av%diis_history_size
          ENDIF
       ENDIF
    ELSE
-      WRITE(config%lupri,'(4X,A)')'We perform the calculation in the standard input basis'      
+      WRITE(config%lupri,'(4X,A)')'We perform the calculation in the standard input basis'
       ls%setting%integraltransformGC = .FALSE.
    ENDIF
 
@@ -4268,7 +4286,7 @@ config%av%ediis_history_size = config%av%diis_history_size
    if(config%integral%DALINK)THEN
       WRITE(config%LUPRI,'(4X,A)')' '
       WRITE(config%LUPRI,'(4X,A,ES12.4)')'DaLink have been activated, so in addition to using    :',&
-           & config%integral%THRESHOLD*config%integral%K_THR      
+           & config%integral%THRESHOLD*config%integral%K_THR
       WRITE(config%LUPRI,'(4X,A)')'as a screening threshold on the integrals contribution to'
       WRITE(config%LUPRI,'(4X,A)')'the Fock matrix, we also use a screening threshold'
       WRITE(config%LUPRI,'(4X,A,ES12.4)')'on the integrals contribution to the Energy            :',&
@@ -4312,7 +4330,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       WRITE(config%LUPRI,'(/A)') &
       &     'Can only use new damping scheme with .TRUNCATE'
        CALL lsQUIT('Can only use new damping scheme with .TRUNCATE',config%lupri)
-   endif 
+   endif
 
    if (config%opt%CFG_density_method == config%opt%CFG_F2D_DIRECT_DENS) then
       config%solver%cfg_arhterms = .false.
@@ -4321,7 +4339,7 @@ config%av%ediis_history_size = config%av%diis_history_size
       config%solver%cfg_arh_truncate = .false.
    endif
 
-!Sanity check for removal of linear dependencies 
+!Sanity check for removal of linear dependencies
 !=================================================
 
    IF(config%decomp%removelineardep)THEN
@@ -4338,7 +4356,7 @@ config%av%ediis_history_size = config%av%diis_history_size
          call lsquit('.REMOVELINEARDEP requires Grand Canonical basis!',config%lupri)
       ENDIF
    ENDIF
-   
+
 !Check for stuff not implemented for unrestricted:
 !=================================================
 
@@ -4372,7 +4390,7 @@ config%av%ediis_history_size = config%av%diis_history_size
    if (config%pcm%do_pcm .and. config%response%tasks%doESG) then
       call lsquit('Sorry, polarizable continuum model not available for excited state gradients!',config%lupri)
    endif
-#endif   
+#endif
 
 !MKL sanity check:
 !==================
@@ -4386,7 +4404,7 @@ config%av%ediis_history_size = config%av%diis_history_size
 #endif
 
 #ifdef VAR_MKL
-         CALL mat_select_type(mtype_csr,lupri)         
+         CALL mat_select_type(mtype_csr,lupri)
          call mat_inquire_cutoff(cutoff)
          write(config%lupri,*)
          write(config%lupri, '("Using Compressed-Sparse Row matrices - zero cutoff is ", d10.2)') cutoff
@@ -4403,8 +4421,8 @@ config%av%ediis_history_size = config%av%diis_history_size
       if (config%opt%CFG_density_method == config%opt%CFG_F2D_roothaan) then
          write(config%lupri,*)
          write(config%lupri,*) 'The combination of diagonalization and CSR is very inefficient!'
-         write(config%lupri,*) 'Please choose another type of density optimization' 
-         write(config%lupri,*) '(e.g. .ARH, .TrFD, 2ND_ALL, 2ND_LOC) and welcome back...' 
+         write(config%lupri,*) 'Please choose another type of density optimization'
+         write(config%lupri,*) '(e.g. .ARH, .TrFD, 2ND_ALL, 2ND_LOC) and welcome back...'
          call lsquit('Combining diagonalization and CSR is inefficient!',-1)
       endif
    endif
@@ -4420,7 +4438,7 @@ nthreads_test = 0
 nthreads_test = nthreads_test + 1
 !$OMP END CRITICAL
 
-!$OMP END PARALLEL 
+!$OMP END PARALLEL
 IF(nthreads_test.NE.1)THEN
    print*,'OpenMP compilation inconsistency: use -DVAR_OMP when using -openmp/-fopenmp flag'
    call lsquit('OpenMP compilation inconsistency: use -DVAR_OMP',-1)
@@ -4447,7 +4465,7 @@ ENDIF
          write(config%lupri,*)'you cannot compile using a 64 bit integers, when linking to a 32 bit integer library and'
          write(config%lupri,*)'use the 64 bit integer BLACS/SCALAPACK provided by MKL/intel'
          call lsquit('you cannot compile with VAR_INT64 and SCALAPACK and VAR_MPI32',-1)
-#endif 
+#endif
 #endif
 
 #else
@@ -4460,7 +4478,7 @@ ENDIF
          WRITE(lupri,'(4X,A,I3,A)')'This is an MPI calculation using ',infpar%nodtot,' processes.'
          call lsquit('.SCALAPACK requires -DVAR_SCALAPACK precompiler flag',config%lupri)
 #else
-         !no VAR_SCALAPACK and no MPI         
+         !no VAR_SCALAPACK and no MPI
          WRITE(lupri,'(4X,A)')'This is a Standard Serial compilation.'
          WRITE(lupri,'(4X,A)')'.SCALAPACK requires -DVAR_SCALAPACK precompiler flag and compilation using MPI.'
          print*,'This is a Standard Serial compilation.'
@@ -4547,13 +4565,13 @@ ENDIF
 
    ! ORBITAL LOCALIZATION RELATED MATTERS
    if (config%decomp%cfg_mlo .and. (.not. config%decomp%cfg_lcm )) then
-       write(config%lupri,*)  
-       write(config%lupri,'(4X,A)') '    ** ORBITAL LOCALIZATION INFORMATION **'  
+       write(config%lupri,*)
+       write(config%lupri,'(4X,A)') '    ** ORBITAL LOCALIZATION INFORMATION **'
        write(config%lupri,'(4X,A)') ' Orbital localization using canonical molecular orbitals as starting guess '
        write(config%lupri,'(4X,A)') ' is requested. For more efficient orbital localization (particularly for large) '
-       write(config%lupri,'(4X,A)') ' system, use options  .START/TRILEVEL and .LCM in *DENSOPT section.   '  
-       write(config%lupri,*) 
-   endif 
+       write(config%lupri,'(4X,A)') ' system, use options  .START/TRILEVEL and .LCM in *DENSOPT section.   '
+       write(config%lupri,*)
+   endif
    ! Check that DEC input is consistent with geometry optimization and orbital localization.
    call DEC_meaningful_input(config)
 

@@ -46,22 +46,26 @@ set_target_properties(lsdaltonpy
     RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/__init__.py;${CMAKE_CURRENT_BINARY_DIR}/interface_file_names.cfg"
   )
 
-# Copy stuff to build tree
-configure_file(
-  ${CMAKE_CURRENT_SOURCE_DIR}/__init__.py
-  ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/__init__.py
-  COPYONLY
+# Create symlinks into build tree
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR})
+file(
+  CREATE_LINK
+    ${CMAKE_CURRENT_SOURCE_DIR}/__init__.py
+    ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/__init__.py
+  SYMBOLIC
   )
 
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/${CMAKE_INSTALL_INCLUDEDIR})
 foreach(_h
   ${CMAKE_CURRENT_SOURCE_DIR}/lsdalton_py.h
   ${CMAKE_CURRENT_BINARY_DIR}/lsdalton_py_export.h
   )
   get_filename_component(__h ${_h} NAME)
-  configure_file(
-    ${_h}
-    ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/${CMAKE_INSTALL_INCLUDEDIR}/${__h}
-    COPYONLY
+  file(
+    CREATE_LINK
+      ${_h}
+      ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/${CMAKE_INSTALL_INCLUDEDIR}/${__h}
+    SYMBOLIC
     )
 endforeach()
 

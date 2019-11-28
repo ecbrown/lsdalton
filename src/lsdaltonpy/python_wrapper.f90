@@ -1,7 +1,8 @@
 module lsdalton_python_wrapper
-   use, intrinsic :: iso_c_binding, only: c_double, c_ptr
-   use precision
+
+   use, intrinsic :: iso_c_binding
    use lslib_state
+
    implicit none
 
    private
@@ -18,15 +19,19 @@ contains
    !> \brief Creates an lsdalton instance by reading the LSDALTON.INP and MOLECULE.INP 
    !> \author S. Reine
    !> \date 2019-11-13
-   subroutine lspy_create() bind(c)
-   implicit none
+   subroutine lspy_create(dalfile, len_dalfile, molfile, len_molfile) bind(c)
+   integer(c_int), value, intent(in) :: len_dalfile, len_molfile
+   character(kind=c_char, len=1), intent(in) :: dalfile(len_dalfile), molfile(len_molfile)
    integer :: lupri, luerr
    logical :: OnMaster
 
    OnMaster       = .TRUE.
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
-   call LSlib_init(OnMaster,lupri,luerr)
+
+   call LSlib_init(OnMaster,lupri,luerr, &
+        & carray_to_fstring(dalfile, len_dalfile), &
+        & carray_to_fstring(molfile, len_molfile))
 
    end subroutine lspy_create
 
@@ -34,12 +39,13 @@ contains
    !> \author S. Reine
    !> \date 2019-11-13
    subroutine lspy_destroy() bind(c)
-   implicit none
    integer :: lupri, luerr
    logical :: OnMaster
 
    OnMaster       = .TRUE.
-   call LSlib_free(OnMaster,LSlibconfig%lupri,LSlibconfig%luerr)
+   luerr = LSlibconfig%luerr
+   lupri = LSlibconfig%lupri
+   call LSlib_free(OnMaster,lupri,luerr)
 
    end subroutine lspy_destroy
 
@@ -47,7 +53,6 @@ contains
    !> \author S. Reine
    !> \date 2019-11-13
    integer function lspy_natoms() bind(c)
-   implicit none
    integer :: nbast,natoms,nelectrons
 
    call LSlib_get_dimensions(nbast,natoms,nelectrons,LSlibconfig%lupri,LSlibconfig%luerr)
@@ -59,7 +64,6 @@ contains
    !> \author S. Reine
    !> \date 2019-11-13
    integer function lspy_nbasis() bind(c)
-   implicit none
    integer :: nbast,natoms,nelectrons
 
    call LSlib_get_dimensions(nbast,natoms,nelectrons,LSlibconfig%lupri,LSlibconfig%luerr)
@@ -71,7 +75,6 @@ contains
    !> \author S. Reine
    !> \date 2019-11-13
    integer function lspy_nauxbasis() bind(c)
-   implicit none
    integer, external :: LSlib_get_nAux
    integer :: nbast,natoms,nelectrons
 
@@ -83,7 +86,6 @@ contains
    !> \author S. Reine
    !> \date 2019-11-13
    integer function lspy_nelectrons() bind(c)
-   implicit none
    integer :: nbast,natoms,nelectrons
 
    call LSlib_get_dimensions(nbast,natoms,nelectrons,LSlibconfig%lupri,LSlibconfig%luerr)
@@ -97,8 +99,6 @@ contains
    !> \param S The overlap matrix (allocated outside)
    !> \param nbasis The number of AO basis functions
    subroutine lspy_overlap_matrix(S, nbasis) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    integer :: lupri, luerr
    real(c_double) :: S(nbasis,nbasis)
@@ -114,8 +114,6 @@ contains
    !> \param k The kinetic-energy matrix (allocated outside)
    !> \param nbasis The number of AO basis functions
    subroutine lspy_kinetic_energy_matrix(k, nbasis) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    integer :: lupri, luerr
    real(c_double) :: k(nbasis,nbasis)
@@ -131,8 +129,6 @@ contains
    !> \param h The nuclear-electron-attraction matrix (allocated outside)
    !> \param nbasis The number of AO basis functions
    subroutine lspy_nuclear_electron_attraction_matrix(h, nbasis) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    real(c_double) :: h(nbasis,nbasis)
    !
@@ -151,8 +147,6 @@ contains
    !> \param nbasis The number of AO basis functions
    !> \param ndmat The number of AO density matrices functions
    subroutine lspy_coulomb_matrix(J, D, nbasis, ndmat) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    integer(c_int), intent(in), value :: ndmat
    real(c_double) :: J(nbasis,nbasis,ndmat)
@@ -173,8 +167,6 @@ contains
    !> \param nbasis The number of AO basis functions
    !> \param ndmat The number of AO density matrices functions
    subroutine lspy_exchange_matrix(K, D, nbasis, ndmat) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    integer(c_int), intent(in), value :: ndmat
    real(c_double) :: K(nbasis,nbasis,ndmat)
@@ -198,8 +190,6 @@ contains
    !> \param test_electrons Test whether electron density integrates to the number of electrons
    !> ToDo: how do we deal with unrestricted case
    subroutine lspy_exchange_correlation_matrix(X, D, nbasis, ndmat, EXC, testElectrons) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc, c_bool
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    integer(c_int), intent(in), value :: ndmat
    real(c_double), intent(inout)     :: EXC(ndmat)
@@ -211,7 +201,7 @@ contains
 
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
-   call LSlib_get_XC(X,D,EXC,nbasis,ndmat,lupri,luerr,testElectrons)
+   call LSlib_get_XC(X,D,EXC,nbasis,ndmat,lupri,luerr,logical(testElectrons))
    end subroutine lspy_exchange_correlation_matrix
 
    !> \brief Calculates the AO Fock matrix (from the lsdalton instance)
@@ -222,8 +212,6 @@ contains
    !> \param nbasis The number of AO basis functions
    !> \param ndmat The number of AO density matrices functions
    subroutine lspy_fock_matrix(F, D, nbasis, ndmat, testElectrons) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc, c_bool
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    integer(c_int), intent(in), value :: ndmat
    real(c_double) :: F(nbasis,nbasis,ndmat)
@@ -235,7 +223,7 @@ contains
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
 
-   call LSlib_get_fock(F,D,nbasis,ndmat,.TRUE.,lupri,luerr,testElectrons)
+   call LSlib_get_fock(F,D,nbasis,ndmat,.TRUE.,lupri,luerr,logical(testElectrons))
 
    end subroutine lspy_fock_matrix
 
@@ -248,8 +236,6 @@ contains
    !> \param S The AO overlap matrix (allocated outside)
    !> \param nbasis The number of AO basis functions
    subroutine lspy_diagonalize(C, E, H, S, nbasis) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_loc
-   implicit none
    integer(c_int), intent(in), value :: nbasis
    real(c_double) :: C(nbasis,nbasis)
    real(c_double) :: E(nbasis)
@@ -271,8 +257,6 @@ contains
    !> \param dims The integral-tensor dimensions 5-dim (allocated outside)
    !> \param spec AO and operator specifications 
    subroutine lspy_eri(eri, dims, spec) bind(c)
-   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_char, c_loc
-   implicit none
    integer(c_int), intent(in)      :: dims(5)
    real(c_double)                  :: eri(dims(1),dims(2),dims(3),dims(4),dims(5))
    character(kind = c_char, len=1) :: spec(6)
@@ -285,4 +269,22 @@ contains
 
    end subroutine lspy_eri
 
-end module lsdalton_python_wrapper
+   ! \brief Convert a C string into a Fortran string.
+   ! \param[in] array_c a null-terminated C string in a character array.
+   ! \return string_f03 Fortran character string (without null termination).
+   pure function carray_to_fstring(array_c, len_array_c) result(string_f03)
+     integer(c_int), intent(in) :: len_array_c
+     character(kind=c_char, len=1), intent(in) :: array_c(len_array_c)
+     character(len=len_array_c-1) :: string_f03
+
+     integer :: i
+
+     ! Don't copy any (presumably garbage) from beyond the null character.
+     string_f03 = ''
+     do i = 1, len_array_c-1
+        if (array_c(i) == c_null_char) exit
+        string_f03(i:i) = array_c(i)
+     end do
+   end function
+
+ end module lsdalton_python_wrapper

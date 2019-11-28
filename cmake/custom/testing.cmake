@@ -30,10 +30,11 @@ macro(add_lsdalton_pytest)
     ${ARGN}
     )
 
-  configure_file(
-    ${__test_FILE}
-    ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/../${__test_FILE}
-    COPYONLY
+  file(
+    CREATE_LINK
+      ${CMAKE_CURRENT_SOURCE_DIR}/${__test_FILE}
+      ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/../${__test_FILE}
+    SYMBOLIC
     )
   set(__test_FILE ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/../${__test_FILE})
 

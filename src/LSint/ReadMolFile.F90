@@ -52,7 +52,7 @@ contains
 !>
 SUBROUTINE READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,MOLECULE,&
      & BASISSETLIBRARY,doprint,iprint,DoSpherical,basis,&
-     & latt_config,wconf,ATOMBASIS)
+     & latt_config,wconf,ATOMBASIS,molfile)
 implicit none
 INTEGER,intent(in)               :: LUPRI,iprint
 TYPE(MOLECULEINFO),intent(inout) :: MOLECULE
@@ -61,6 +61,7 @@ LOGICAL,intent(in) :: doprint
 TYPE(BASISSETLIBRARYITEM),intent(inout) :: BASISSETLIBRARY(nBasisBasParam)
 TYPE(lvec_list_t),INTENT(INOUT) :: latt_config
 TYPE(wannier_config), intent(inout) :: wconf
+character(len=*), intent(in) :: molfile
 !
 integer            :: LUINFO
 logical            :: PRINTATOMCOORD,file_exist,Angstrom,Symmetry,dopbc,get_wc
@@ -80,12 +81,12 @@ DO I=1,nBasisBasParam
    call StringInit80(BASISSET(I))
 ENDDO
 
-INQUIRE(file='MOLECULE.INP',EXIST=file_exist) 
+INQUIRE(file=trim(molfile),EXIST=file_exist) 
 IF(file_exist)THEN
   LUINFO=-1
-  CALL LSOPEN(LUINFO,'MOLECULE.INP','OLD','FORMATTED')
+  CALL LSOPEN(LUINFO,trim(molfile),'OLD','FORMATTED')
 ELSE
-  CALL LSQUIT('MOLECULE.INP does not exist',lupri)
+  CALL LSQUIT(trim(molfile)//' does not exist',lupri)
 ENDIF
 
 CALL Obtain_Totalnatoms(LUPRI,LUINFO,Totalnatoms)
