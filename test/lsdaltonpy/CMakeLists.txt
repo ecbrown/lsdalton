@@ -15,3 +15,17 @@ add_lsdalton_pytest(
   LABELS
     "ContinuousIntegration"
   )
+
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/conftest.py
+  ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/../conftest.py
+  COPYONLY
+  )
+
+install(
+  FILES
+    conftest.py
+  DESTINATION
+    ${PYMOD_INSTALL_FULLDIR}/..
+  )
+

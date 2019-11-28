@@ -21,8 +21,8 @@ else()
 endif()
 
 macro(add_lsdalton_pytest)
-  set(oneValueArgs NAME FILE COST LAUNCH_AGENT)
-  set(multiValueArgs LABELS DEPENDS REFERENCE_FILES)
+  set(oneValueArgs NAME FILE COST)
+  set(multiValueArgs LABELS)
   cmake_parse_arguments(__test
     "${options}"
     "${oneValueArgs}"
@@ -55,22 +55,6 @@ macro(add_lsdalton_pytest)
     set_tests_properties(${__test_NAME}
       PROPERTIES
       COST ${__test_COST}
-      )
-  endif()
-
-  if(__test_DEPENDS)
-    set_tests_properties(${__test_NAME}
-      PROPERTIES
-      DEPENDS ${__test_DEPENDS}
-      )
-  endif()
-
-  if(__test_REFERENCE_FILES)
-    file(
-      COPY
-        ${__test_REFERENCE_FILES}
-      DESTINATION
-        ${CMAKE_CURRENT_BINARY_DIR}
       )
   endif()
 

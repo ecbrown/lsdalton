@@ -21,8 +21,11 @@ mpi-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv -p python3
-    - source venv/bin/activate
+    - curl https://pyenv.run | bash
+    - export PATH="/home/mightybuilder/.pyenv/bin:$PATH"
+    - pyenv install 3.6.9
+    - pyenv virtualenv 3.6.9 venv
+    - pyenv activate venv
     - pip install -r requirements.txt
     - cmake --version
     - python -V
@@ -71,8 +74,11 @@ openmp-gcc:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv -p python3
-    - source venv/bin/activate
+    - curl https://pyenv.run | bash
+    - export PATH="/home/mightybuilder/.pyenv/bin:$PATH"
+    - pyenv install 3.6.9
+    - pyenv virtualenv 3.6.9 venv
+    - pyenv activate venv
     - pip install -r requirements.txt
     - cmake --version
     - python -V
@@ -119,8 +125,11 @@ hybrid-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv -p python3
-    - source venv/bin/activate
+    - curl https://pyenv.run | bash
+    - export PATH="/home/mightybuilder/.pyenv/bin:$PATH"
+    - pyenv install 3.6.9
+    - pyenv virtualenv 3.6.9 venv
+    - pyenv activate venv
     - pip install -r requirements.txt
     - cmake --version
     - python -V
