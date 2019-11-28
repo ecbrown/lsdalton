@@ -8,7 +8,7 @@ variables:
   CTEST_COMMAND: "ctest --output-on-failure --verbose -L ContinuousIntegration"
 
 mpi-gcc-int64:
-  image: devcafe/ubuntu18.04-conda:latest
+  image: devcafe/ubuntu18.04-conda:bdb93df144e9
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "3"
@@ -59,7 +59,7 @@ mpi-gcc-int64:
       - ${BUILD_NAME}/full_ctest_output.dat
 
 openmp-gcc:
-  image: devcafe/ubuntu18.04-conda:latest
+  image: devcafe/ubuntu18.04-conda:bdb93df144e9
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "1"
@@ -108,7 +108,7 @@ openmp-gcc:
       - ${BUILD_NAME}/full_ctest_output.dat
 
 hybrid-gcc-int64:
-  image: devcafe/ubuntu18.04-conda:latest
+  image: devcafe/ubuntu18.04-conda:bdb93df144e9
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
     DALTON_NUM_MPI_PROCS: "3"

@@ -54,6 +54,11 @@ set_source_files_properties(
       "${_flags}"
   )
 
+target_link_libraries(dft
+  PUBLIC
+    lsutil
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     dft
