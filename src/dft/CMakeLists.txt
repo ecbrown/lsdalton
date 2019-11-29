@@ -38,20 +38,18 @@ add_library(dft
     "${_c_srcs}"
   )
 
-string (REPLACE ";" " " _flags "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}")
 set_source_files_properties(
   ${CMAKE_CURRENT_LIST_DIR}/II_util.F90
   PROPERTIES
     COMPILE_FLAGS
-      "${_flags}"
+      "${CMAKE_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS} ${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
-string (REPLACE ";" " " _flags "${CMAKE_C_FLAGS};${LSDALTON_C_FLAGS};${CMAKE_C_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}")
 set_source_files_properties(
   "${_c_srcs}"
   PROPERTIES
     COMPILE_FLAGS
-      "${_flags}"
+      "${CMAKE_C_FLAGS} ${_LSDALTON_C_FLAGS} ${CMAKE_C_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 target_link_libraries(dft

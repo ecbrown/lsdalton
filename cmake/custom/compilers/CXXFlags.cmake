@@ -15,4 +15,7 @@ else()
   message(WARNING "C++ compiler ${CMAKE_CXX_COMPILER} never tested by the LSDALTON developers")
 endif()
 
-message(STATUS "C++ compiler flags     : ${CMAKE_CXX_FLAGS};${LSDALTON_CXX_FLAGS};${CMAKE_CXX_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_CXX_FLAGS_${CMAKE_BUILD_TYPE}}")
+# remove ; from local flag lists (for pretty-printing)
+string(REPLACE ";" " " _LSDALTON_CXX_FLAGS "${LSDALTON_CXX_FLAGS}")
+string(REPLACE ";" " " _LSDALTON_CXX_FLAGS_${CMAKE_BUILD_TYPE} "${LSDALTON_CXX_FLAGS_${CMAKE_BUILD_TYPE}}")
+message(STATUS "C++ compiler flags     : ${CMAKE_CXX_FLAGS} ${_LSDALTON_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_CXX_FLAGS_${CMAKE_BUILD_TYPE}}")

@@ -20,4 +20,7 @@ else()
   message(WARNING "C compiler ${CMAKE_C_COMPILER} never tested by the LSDALTON developers")
 endif()
 
-message(STATUS "C compiler flags       : ${CMAKE_C_FLAGS};${LSDALTON_C_FLAGS};${CMAKE_C_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}")
+# remove ; from local flag lists (for pretty-printing)
+string(REPLACE ";" " " _LSDALTON_C_FLAGS "${LSDALTON_C_FLAGS}")
+string(REPLACE ";" " " _LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE} "${LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}")
+message(STATUS "C compiler flags       : ${CMAKE_C_FLAGS} ${_LSDALTON_C_FLAGS} ${CMAKE_C_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}")

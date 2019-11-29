@@ -63,4 +63,7 @@ else()
   message(WARNING "Fortran compiler ${CMAKE_Fortran_COMPILER} never tested by the LSDALTON developers")
 endif()
 
-message(STATUS "Fortran compiler flags : ${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}")
+# remove ; from local flag lists (for pretty-printing)
+string(REPLACE ";" " " _LSDALTON_Fortran_FLAGS "${LSDALTON_Fortran_FLAGS}")
+string(REPLACE ";" " " _LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE} "${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}")
+message(STATUS "Fortran compiler flags : ${CMAKE_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS} ${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}")
