@@ -22,7 +22,6 @@ option(ENABLE_OPENACC        "Enable OpenACC GPU acceleration"                  
 option(ENABLE_CUDA           "Enable CUDA GPU acceleration"                     OFF)
 option(ENABLE_CUBLAS         "Enable the CUBLAS GPU library"                    OFF)
 option(ENABLE_COLLAPSE       "Enable COLLAPSE clause for reorderings"           OFF)
-option(ENABLE_BOUNDS_CHECK   "Enable bounds check"                              OFF)
 option(ENABLE_CODE_COVERAGE  "Enable code coverage"                             OFF)
 option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
 option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
@@ -61,7 +60,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_default_build_pat
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/version.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/compiler_flags.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/int64.cmake)
 
 # Gen1Int interface, OpenRSP and FraME need QcMatrix library
 if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)

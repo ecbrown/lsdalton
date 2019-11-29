@@ -11,11 +11,12 @@
 # implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # -----------------------------------------------------------------------------
 
-
 if(ENABLE_64BIT_INTEGERS)
     set(MATH_LIB_SEARCH_ORDER MKL ACML)
+elseif(APPLE)
+    set(MATH_LIB_SEARCH_ORDER MKL SYSTEM_NATIVE OPENBLAS ESSL ATLAS ACML)  # prefer Accelerate unless MKL
 else()
-    set(MATH_LIB_SEARCH_ORDER MKL ESSL OPENBLAS ATLAS ACML SYSTEM_NATIVE)
+    set(MATH_LIB_SEARCH_ORDER MKL OPENBLAS ESSL ATLAS ACML SYSTEM_NATIVE)
 endif()
 
 if(NOT DEFINED MKL_FLAG)
@@ -61,7 +62,7 @@ foreach(_service BLAS LAPACK)
             ${EXTERNAL_LIBS}
             ${EXPLICIT_${_service}_LIB}
             )
-        message("-- ${_service}: using explit library (${EXPLICIT_${_service}_LIB})")
+        message("-- ${_service}: using explicit library (${EXPLICIT_${_service}_LIB})")
     endif()
 endforeach()
 

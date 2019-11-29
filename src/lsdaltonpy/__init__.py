@@ -55,6 +55,45 @@ _lib = get_lib_handle(
 )
 
 
+def sample_dal(where=Path.cwd()):
+    dal = """**GENERAL
+.TIME
+.PSFUN
+**WAVE FUNCTIONS
+.DFT
+B3LYP
+*END OF INPUT
+"""
+    if not isinstance(where, Path):
+        where = Path(where)
+
+    p = (where / "LSDALTON.INP").resolve()
+    with p.open("w") as dal_file:
+        dal_file.write(dal)
+    return p
+
+
+def sample_mol(where=Path.cwd()):
+    mol = """BASIS
+STO-3G Aux=3-21G
+
+
+Atomtypes=2    Charge=0   Nosymmetry Angstrom
+Charge=3.00   Atoms=1
+Li    0.0000000    0.0000000   -0.0613836
+Charge=1.00   Atoms=1
+H     0.7756707    0.0000000    0.4871008
+"""
+
+    if not isinstance(where, Path):
+        where = Path(where)
+
+    p = (where / "MOLECULE.INP").resolve()
+    with p.open("w") as mol_file:
+        mol_file.write(mol)
+    return p
+
+
 def numpy_mat1_routine(routine):
     ffi = FFI()
     N = _lib.lspy_nbasis()
@@ -248,4 +287,6 @@ __all__ = [
     "exchange_correlation_matrix"
     "fock_matrix"
     "eri",
+    "sample_dal",
+    "sample_mol",
 ]

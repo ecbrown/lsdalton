@@ -63,6 +63,9 @@ else()
   message(WARNING "Fortran compiler ${CMAKE_Fortran_COMPILER} never tested by the LSDALTON developers")
 endif()
 
+include(${CMAKE_CURRENT_LIST_DIR}/../int64.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../bounds_checking.cmake)
+
 # remove ; from local flag lists (for pretty-printing)
 string(REPLACE ";" " " _LSDALTON_Fortran_FLAGS "${LSDALTON_Fortran_FLAGS}")
 string(REPLACE ";" " " _LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE} "${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}")
