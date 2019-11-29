@@ -56,7 +56,7 @@ module lsdalton_matrix_backend
   public mat_mpi_bcast
   public matrix_backend_debug
   private
-  
+
   logical :: matrix_backend_debug = .false.
   integer, parameter :: magic_val_zero      =  2035728172
   integer, parameter :: magic_val_temp      = -1776576656
@@ -142,7 +142,7 @@ contains
     end if
   end subroutine
 
-    
+
   ! matrix multiply: C (+)= f * A^ta * B^tb. (Re-)Allocate C if it is
   ! an alias or has fewer parts than A and B
   subroutine mat_gemm(f, A, ta, B, tb, ec, C)
@@ -406,7 +406,7 @@ contains
           "mat_get_part called with 'quat_j' present, which isn't implemented yet")
     if (present(beta)) call quit( &
           "mat_get_part called with 'beta' present, which isn't implemented yet")
-    im = .false.        
+    im = .false.
     if (present(imag)) im = imag
     if (mat_is_zero(A) .or. (im .and. .not.A%complex)) then
        call mat_init(B, A%nrow, A%ncol, is_zero=.true.)
@@ -450,7 +450,7 @@ contains
         .or. (zero .and. .not.(cplx .and. .not.A%complex))) then
         if (mat_is_zero(A)) A%complex = (A%complex .or. cplx)
     ! reallocate if A alias or real when result complex
-    else 
+    else
        if (mat_is_zero(A)) equals = .true.
        call mat_ensure_alloc(A, only_alloc=.true.)
     end if
@@ -620,7 +620,7 @@ contains
     integer,      intent(in)    :: mat_comm
 #ifdef VAR_MPI
 #include "mpif.h"
-#error mat_mpi_bcast has not yet been implemented in LSdalton
+    call quit('mat_mpi_bcast has not yet been implemented in LSdalton')
 #endif
   end subroutine
 

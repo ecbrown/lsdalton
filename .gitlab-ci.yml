@@ -25,6 +25,7 @@ mpi-gcc-int64:
     - conda --version
     - conda env create -f environment.yml
     - conda activate lsdalton
+    - export MATH_ROOT=$CONDA_PREFIX/lib
     - cmake --version
     - python -V
     - mpif90 --version
@@ -76,6 +77,7 @@ openmp-gcc:
     - conda --version
     - conda env create -f environment.yml
     - conda activate lsdalton
+    - export MATH_ROOT=$CONDA_PREFIX/lib
     - cmake --version
     - python -V
     - gfortran --version
@@ -125,6 +127,7 @@ hybrid-gcc-int64:
     - conda --version
     - conda env create -f environment.yml
     - conda activate lsdalton
+    - export MATH_ROOT=$CONDA_PREFIX/lib
     - cmake --version
     - python -V
     - mpif90 --version

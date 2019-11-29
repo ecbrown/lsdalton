@@ -102,6 +102,13 @@ add_library(lsutil
     ${CMAKE_CURRENT_LIST_DIR}/print_info.f90
     )
 
+if(ENABLE_LSEEK OR (CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
+  target_compile_definitions(lsutil
+    PUBLIC
+      HAVE_NO_LSEEK64
+    )
+endif()
+
 target_compile_options(lsutil
   PRIVATE
     "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"

@@ -79,7 +79,7 @@ contains
     write(io_unit,'(1X,64("="))')
     flush(io_unit)
 
-    call print_info(c_funloc(host_writer), io_unit)
+    call print_info(c_funloc(host_writer), int(io_unit, kind=c_int))
   end subroutine
 
   function c_f_string(cstring) result(text)

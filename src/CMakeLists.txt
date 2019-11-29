@@ -34,6 +34,8 @@ add_custom_target(
 # See here for the reason why: https://gitlab.kitware.com/cmake/cmake/issues/18399
 set_property(SOURCE ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c PROPERTY GENERATED 1)
 
+include(${CMAKE_CURRENT_LIST_DIR}/definitions.cmake)
+
 # define LSDalton library
 add_library(lsdalton
   STATIC
@@ -43,44 +45,6 @@ add_library(lsdalton
 set_target_properties(lsdalton
   PROPERTIES
     LINKER_LANGUAGE Fortran
-  )
-
-# Set directory-global compile definitions. This hurts my eyes
-# NOTE Cannot use the target for MPI (as for OpenMP) as we perform some "magic"
-#  for other implementations
-set_property(
-  DIRECTORY
-    ${CMAKE_CURRENT_LIST_DIR}
-  PROPERTY
-    COMPILE_DEFINITIONS
-      $<$<CONFIG:Debug>:VAR_LSDEBUGINT>
-      $<$<CONFIG:Debug>:VAR_LSDEBUG>
-      $<$<BOOL:${HAVE_MKL_LAPACK}>:VAR_MKL>
-      $<$<BOOL:${ENABLE_LSEEK}>:HAVE_NO_LSEEK64>
-      $<$<BOOL:${ENABLE_XCFUN}>:VAR_XCFUN>
-      $<$<BOOL:${ENABLE_FRAME}>:ENABLE_FRAME>
-      $<$<BOOL:${ENABLE_PCMSOLVER}>:HAS_PCMSOLVER>
-      $<$<TARGET_EXISTS:OpenMP::OpenMP_Fortran>:VAR_OMP>
-      $<$<BOOL:${MPI_FOUND}>:VAR_MPI>
-      $<$<BOOL:${USE_32BIT_MPI_INTERFACE}>:VAR_MPI_32BIT_INT>
-      $<$<BOOL:${MPI3_FEATURES_WORK}>:VAR_HAVE_MPI3>
-      $<$<BOOL:${ENABLE_TITAN_BUILD}>:VAR_HAVE_MPI3>
-      $<$<BOOL:${ENABLE_DEC}>:VAR_DEC>
-      $<$<BOOL:${ENABLE_64BIT_INTEGERS}>:VAR_INT64>
-      $<$<BOOL:${ENABLE_64BIT_INTEGERS}>:VAR_64BITS>
-      $<$<AND:$<BOOL:${ENABLE_64BIT_INTEGERS}>,$<BOOL:${HAVE_MKL_LAPACK}>>:VAR_LAPACK_INT64>
-      $<$<BOOL:${ENABLE_GEN1INT}>:BUILD_GEN1INT>
-      $<$<BOOL:${ENABLE_CHEMSHELL}>:VAR_CHEMSHELL>
-      $<$<BOOL:${ENABLE_CSR}>:VAR_MKL>
-      $<$<BOOL:${ENABLE_CSR}>:VAR_CSR>
-      $<$<BOOL:${ENABLE_SCALAPACK}>:VAR_SCALAPACK>
-      $<$<BOOL:${ENABLE_TIMINGS}>:VAR_TIME>
-      $<$<BOOL:${ENABLE_DEBUGPBC}>:VAR_DEBUGPBC>
-      $<$<BOOL:${ENABLE_RSP}>:VAR_RSP>
-      $<$<BOOL:${ENABLE_GPU}>:VAR_OPENACC>
-      $<$<BOOL:${ENABLE_GPU}>:VAR_CUDA>
-      $<$<AND:$<BOOL:${ENABLE_GPU}>,$<BOOL:${ENABLE_CUBLAS}>>:VAR_CUBLAS>
-      $<$<BOOL:${HAS_STD_2003}>:COMPILER_UNDERSTANDS_FORTRAN_2003>
   )
 
 target_link_libraries(lsdalton

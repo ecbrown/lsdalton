@@ -3,6 +3,11 @@ cmake_minimum_required(VERSION 3.14 FATAL_ERROR)
 # set project name and languanges that are involved
 project(LSDALTON LANGUAGES Fortran C CXX)
 
+# The Python interpreter is needed to run tests with Radovan's runtest
+# Further, it is required to get the (optional) Python interface working
+# At least 3.6 required, since earlier versions reached end-of-life
+find_package(Python 3.6 REQUIRED COMPONENTS Interpreter)
+
 # these are paths that CMake will search for cmake
 # module files that end with .cmake
 set(CMAKE_MODULE_PATH
@@ -12,7 +17,6 @@ set(CMAKE_MODULE_PATH
     ${PROJECT_SOURCE_DIR}/cmake
     )
 
-option(ENABLE_64BIT_INTEGERS "Enable 64-bit integers"                           OFF)
 option(ENABLE_GPU            "Enable GPU acceleration"                          OFF)
 option(ENABLE_OPENACC        "Enable OpenACC GPU acceleration"                  OFF)
 option(ENABLE_CUDA           "Enable CUDA GPU acceleration"                     OFF)
@@ -54,12 +58,10 @@ endif()
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_safeguards.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_default_build_paths.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/compiler_flags.cmake)
 
-# The Python interpreter is needed to run tests with Radovan's runtest
-# Further, it is required to get the (optional) Python interface working
-# At least 3.6 required, since earlier versions reached end-of-life
-find_package(Python 3.6 REQUIRED COMPONENTS Interpreter)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/version.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/compiler_flags.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/int64.cmake)
 
 # Gen1Int interface, OpenRSP and FraME need QcMatrix library
 if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
@@ -73,8 +75,6 @@ endif()
 
 set(EXTERNAL_LIBS)
 
-include(ConfigVersion)
-include(ConfigArchitecture)
 include(ConfigExternal)
 
 # math detection
