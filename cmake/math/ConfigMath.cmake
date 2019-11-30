@@ -37,8 +37,8 @@ if(NOT DEFINED MKL_FLAG)
     endif()
 endif()
 
-include(MathLibs)
-include(MathLibsFunctions)
+include(${CMAKE_CURRENT_LIST_DIR}/MathLibs.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/MathLibsFunctions.cmake)
 
 foreach(_service BLAS LAPACK)
     if(ENABLE_BUILTIN_${_service})

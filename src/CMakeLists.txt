@@ -60,7 +60,6 @@ add_dependencies(lsdalton binary-info)
 foreach(_dir
   LSint
   SolverUtilities
-  cuda
   ddynam
   dft
   geomopt
@@ -77,6 +76,10 @@ foreach(_dir
   add_subdirectory(${_dir})
 endforeach()
 
+if(ENABLE_CUDA)
+  add_subdirectory(cuda)
+endif()
+
 if(ENABLE_DEC)
   add_subdirectory(deccc)
 endif()
@@ -85,12 +88,18 @@ if(ENABLE_QCMATRIX)
   add_subdirectory(qcmatrix)
 endif()
 
+if(ENABLE_OPENRSP)
+  add_subdirectory(openrsp)
+endif()
+
 if(ENABLE_FRAME)
   add_subdirectory(FraME)
 endif()
 
 if(ENABLE_PCMSOLVER)
   add_subdirectory(pcm)
+  set(PCMSOLVER_PARSE_DIR ${PROJECT_BINARY_DIR}/external/bin PARENT_SCOPE)
+  set(PYMOD_INSTALL_DIR "${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/python" PARENT_SCOPE)
 endif()
 
 if(ENABLE_XCFUN)

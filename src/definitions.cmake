@@ -126,6 +126,24 @@ if(ENABLE_GPU)
   endif()
 endif()
 
+if(ENABLE_QCMATRIX)
+  list(APPEND _definitions
+    ENABLE_LS_QCMATRIX
+    )
+endif()
+
+if(ENABLE_OPENRSP)
+  list(APPEND _definitions
+    ENABLE_LS_OPENRSP
+    )
+endif()
+
+if(ENABLE_TENSORS)
+  list(APPEND _definitions
+    VAR_ENABLE_TENSORS
+    )
+endif()
+
 set_directory_properties(
   PROPERTY
     COMPILE_DEFINITIONS

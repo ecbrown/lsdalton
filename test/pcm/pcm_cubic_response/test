@@ -1,0 +1,42 @@
+#!/usr/bin/env python
+
+import os
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))  # isort: skip
+
+from runtest import version_info, get_filter, cli, run
+from runtest_config import configure
+
+
+assert version_info.major == 2
+
+options = cli()
+
+f_hf = [
+    get_filter(string="Nuclear repulsion:", rel_tolerance=1.0e-9),
+    get_filter(string="Electronic energy:", rel_tolerance=1.0e-9),
+    get_filter(string="PCM polarization energy:", abs_tolerance=1.0e-7),
+    get_filter(string="Final HF energy:", rel_tolerance=1.0e-9),
+    get_filter(
+        from_string="SECOND HYPERPOLARIZABILITY TENSOR RESULTS",
+        num_lines=199,
+        skip_below=1.0e-8,
+        rel_tolerance=1.0e-8,
+    ),
+    get_filter(string="GammaPerpendicular", rel_tolerance=1.0e-5),
+    get_filter(string="GammaParallel", rel_tolerance=1.0e-5),
+]
+
+# Second Hyperpolar HF + cosmo --- tested against Dalton + OpenRSP Results
+# Second Hyperpolar HF + iefpcm --- tested against Dalton + OpenRSP Results
+ierr = 0
+for pcm in ["cosmo.pcm", "ief.pcm"]:
+    ierr += run(
+        options,
+        configure,
+        input_files=["gamma_hf.dal", "OH.mol", pcm],
+        filters={"out": f_hf},
+    )
+
+sys.exit(ierr)

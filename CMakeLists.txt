@@ -10,126 +10,50 @@ find_package(Python 3.6 REQUIRED COMPONENTS Interpreter)
 
 # these are paths that CMake will search for cmake
 # module files that end with .cmake
-set(CMAKE_MODULE_PATH
-    ${CMAKE_MODULE_PATH}
-    ${PROJECT_SOURCE_DIR}/cmake/binary-info
-    ${PROJECT_SOURCE_DIR}/cmake/math
-    ${PROJECT_SOURCE_DIR}/cmake
-    )
+list(APPEND CMAKE_MODULE_PATH
+  ${PROJECT_SOURCE_DIR}/cmake
+  )
 
-option(ENABLE_GPU            "Enable GPU acceleration"                          OFF)
-option(ENABLE_OPENACC        "Enable OpenACC GPU acceleration"                  OFF)
-option(ENABLE_CUDA           "Enable CUDA GPU acceleration"                     OFF)
-option(ENABLE_CUBLAS         "Enable the CUBLAS GPU library"                    OFF)
-option(ENABLE_COLLAPSE       "Enable COLLAPSE clause for reorderings"           OFF)
-option(ENABLE_CODE_COVERAGE  "Enable code coverage"                             OFF)
-option(ENABLE_STATIC_LINKING "Enable static libraries linking"                  OFF)
-option(ENABLE_GEN1INT        "Enable Gen1Int library"                           OFF)
-option(ENABLE_FRAME          "Enable FraME library"                             OFF)
-option(ENABLE_PCMSOLVER      "Enable PCMSolver library"                         OFF)
-option(ALWAYS_RESET_EXTERNAL "Always remove builds stamps of external projects" ON)
-option(ENABLE_CSR            "Enable MKL compressed sparse row"                 OFF)
-option(ENABLE_SCALAPACK      "Enable SCALAPACK"                                 OFF)
-option(ENABLE_SCALASCA       "Enable scalasca profiler mode"                    OFF)
-option(ENABLE_TIMINGS        "Enable TIMINGS"                                   OFF)
-option(ENABLE_XCFUN          "Enable XCFUN"                                     ON)
-option(ENABLE_LSEEK          "Enable lseek"                                     OFF)
-option(ENABLE_DEBUGPBC       "Enable DEBUG_PBC"                                 OFF)
-option(ENABLE_VPOTDAMP       "Enable VPOTDAMP library"                          OFF)
-option(ENABLE_RSP            "Enable Response code in LSDALTON"                 ON)
-option(ENABLE_QMMM_CUDA      "Enable QMMM CUDA library"                         OFF) # radovan: untested
-option(ENABLE_CHEMSHELL      "Compile for ChemShell"                            OFF)
-option(ENABLE_QCMATRIX       "Enable QcMatrix library"                          OFF)
-option(ENABLE_OPENRSP        "Enable OpenRSP library (need QcMatrix library)"   OFF)
-option(ENABLE_BUILTIN_BLAS   "Enable builtin BLAS implementation (slow)"        OFF)
-option(ENABLE_AUTO_BLAS      "Enable CMake to autodetect BLAS"                  ON)
-option(ENABLE_BUILTIN_LAPACK "Enable builtin LAPACK implementation (slow)"      OFF)
-option(ENABLE_AUTO_LAPACK    "Enable CMake to autodetect LAPACK"                ON)
-option(ENABLE_DEC            "Enable Divide-Expand-Consolidate module"          OFF)
-option(FORCE_DEC             "Force Enable Divide-Expand-Consolidate module"    OFF)
-option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
-option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
-#external dependent option
-option(ENABLE_TENSORS "Enable parallel distributed tensors" OFF)
+option(ENABLE_CODE_COVERAGE "Enable code coverage"                             OFF)
+option(ENABLE_GEN1INT       "Enable Gen1Int library"                           OFF)
+option(ENABLE_FRAME         "Enable FraME library"                             OFF)
+option(ENABLE_TIMINGS       "Enable TIMINGS"                                   OFF)
+option(ENABLE_XCFUN         "Enable XCFUN"                                     ON)
+option(ENABLE_LSEEK         "Enable lseek"                                     OFF)
+option(ENABLE_DEBUGPBC      "Enable DEBUG_PBC"                                 OFF)
+option(ENABLE_VPOTDAMP      "Enable VPOTDAMP library"                          OFF)
+option(ENABLE_RSP           "Enable Response code in LSDALTON"                 ON)
+option(ENABLE_QMMM_CUDA     "Enable QMMM CUDA library"                         OFF) # radovan: untested
+option(ENABLE_QCMATRIX      "Enable QcMatrix library"                          OFF)
+option(ENABLE_OPENRSP       "Enable OpenRSP library (need QcMatrix library)"   OFF)
+option(ENABLE_LARGE_TEST    "Enable Large-scale (long) test cases"             OFF)
+option(ENABLE_DEVELOPER     "Enable Developer test cases and features"         OFF)
+
 if(ENABLE_OPENRSP)
   message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
+endif()
+# Gen1Int interface, OpenRSP and FraME need QcMatrix library
+if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
+  set(ENABLE_QCMATRIX ON CACHE BOOL "Enable QcMatrix library" FORCE)
 endif()
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_safeguards.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_default_build_paths.cmake)
-
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/version.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/compiler_flags.cmake)
-
-# Gen1Int interface, OpenRSP and FraME need QcMatrix library
-if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
-    set(ENABLE_QCMATRIX ON)
-endif()
-
-if(ENABLE_CHEMSHELL)
-    set(ENABLE_PCMSOLVER OFF) #Chemshell does not use pcm
-    set(ENABLE_DEC OFF)       #Chemshell does not use dec
-endif()
-
-set(EXTERNAL_LIBS)
-
-include(ConfigExternal)
-
-# math detection
-set(BLAS_LANG "Fortran")
-set(LAPACK_LANG "Fortran")
-set(MKL_COMPILER_BINDINGS ${CMAKE_Fortran_COMPILER_ID})
-include(ConfigMath)
-
-include(ConfigExplicitLibs)
-
-# Patrick Ettenhuber:
-# at this point we can check whether to actvate DEC or not. This should be done with
-# cmake_dependent_option(ENABLE_DEC "Enable the Divide-Expand-Consolidate CC" ON "ENABLE_MPI3_FEATURES;PTR_RESHAPE_WORKS" OFF)
-# but the keyword is not known (on my computer) even though it is documented here: https://cmake.org/cmake/help/v3.0/module/CMakeDependentOption.html
-if(ENABLE_DEC)
-   if(ENABLE_MPI)
-      if(NOT HAS_MPI3_FEATURES)
-         set(ENABLE_DEC OFF)
-         message(STATUS "DEC deactivated due to missing MPI3 features")
-      endif()
-   endif()
-   if(NOT HAS_PTR_RESHAPE)
-      set(ENABLE_DEC OFF)
-      message(STATUS "DEC deactivated due to missing POINTER RESHAPE features")
-   endif()
-endif()
-if( FORCE_DEC )
-   set(ENABLE_DEC ON)
-   message(STATUS "DEC enforced due to FORCE_DEC")
-endif()
-
-# set code coverage
-if(ENABLE_CODE_COVERAGE)
-  set(EXTERNAL_LIBS ${EXTERNAL_LIBS} gcov)
-endif()
-
-if(ENABLE_GPU)
-    message(STATUS "Enabling GPU acceleration (OpenACC/CUDA).")
-    message(STATUS "If your compiler does not support OpenACC, this *will* fail.")
-    if(NOT ENABLE_CRAY_WRAPPERS AND NOT ENABLE_CUBLAS)
-        set(ENABLE_GPU OFF CACHE BOOL "Enable GPU acceleration" FORCE)
-        set(ENABLE_OPENACC OFF CACHE BOOL "Enable OpenACC GPU acceleration" FORCE)
-        set(ENABLE_CUDA OFF CACHE BOOL "Enable CUDA GPU acceleration" FORCE)
-        message(STATUS "No GPU math library found, so GPU acceleration is disabled!")
-        message(STATUS "GPU acceleration currently only works in combination with:")
-        message(STATUS "'--cray' (Libsci_acc) OR '--cublas' (CUBLAS)")
-    endif()
-endif()
-
-# PCMSolver configuration
-include(pcmsolver)
-
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/scalasca.cmake)  # FIXME What's this?
+set(EXTERNAL_LIBS) # Needed here because we shove math libraries in it...
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/math.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/gpu.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/explicit_libs.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/add_external.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/python_interface.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/mpi.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/omp.cmake)
-
-add_subdirectory(src)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/dec.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/pcmsolver.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/chemshell.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_src.cmake)
 
 # configure INSTALL_WRKMEM and INSTALL_MMWORK
 set(opt_lsdalton "1") #TRUE, ie. lsdalton
@@ -163,9 +87,17 @@ include(ConfigMakeInstall)
 # this controls "make release" target
 include(ConfigMakeRelease)
 
-# give information about system, compiler flags, and size of static allocations
-set(STATIC_MEM_INFO_BINARIES lsdalton)
-include(ConfigInfo)
+# check the LSDALTON source with a python script
+add_custom_command(
+  OUTPUT ${PROJECT_BINARY_DIR}/check-source # this is just a dummy
+  COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/cmake/custom/CheckLSDALTON.cmake
+  WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+  )
+
+add_custom_target(
+  CheckLSDALTON
+  ALL DEPENDS ${PROJECT_BINARY_DIR}/check-source
+  )
 
 # This one must come **last**
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/testing.cmake)

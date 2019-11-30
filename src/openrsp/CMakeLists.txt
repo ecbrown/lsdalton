@@ -1,26 +1,29 @@
 # OpenRSP wrapper sources
-set(OPENRSP_WRAPPER_SOURCES
-    ls_openrsp_perturbations.F90
-    interface_nuclear.F90
-    rsp_nucpot.F90
-    ls_openrsp_callback.F90
-    ls_openrsp_wrapper.F90)
+list(APPEND _srcs
+  ls_openrsp_perturbations.F90
+  interface_nuclear.F90
+  rsp_nucpot.F90
+  ls_openrsp_callback.F90
+  ls_openrsp_wrapper.F90
+  )
 if(ENABLE_FRAME)
-    set(OPENRSP_WRAPPER_SOURCES
-        ${OPENRSP_WRAPPER_SOURCES}
-        ls_openrsp_frame_callback.F90)
+  list(APPEND _srcs
+    ls_openrsp_frame_callback.F90
+    )
 endif()
 
 # Wrapper of OpenRSP library
 add_library(ls_openrsp_wrapper
-            ${OPENRSP_WRAPPER_SOURCES})
+  OBJECT
+    "${_srcs}"
+  )
 
 # Enable OpenRSP debug mode in case of debug build type
 if(cmake_build_type_tolower STREQUAL "debug")
-    set(OPENRSP_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -DOPENRSP_DEBUG")
-    set(OPENRSP_Fortran_FLAGS_DEBUG "${CMAKE_Fortran_FLAGS_DEBUG} -DOPENRSP_DEBUG")
-    set(OPENRSP_C_FLAGS "${CMAKE_C_FLAGS} -DOPENRSP_DEBUG")
-    set(OPENRSP_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -DOPENRSP_DEBUG")
+  set(OPENRSP_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -DOPENRSP_DEBUG")
+  set(OPENRSP_Fortran_FLAGS_DEBUG "${CMAKE_Fortran_FLAGS_DEBUG} -DOPENRSP_DEBUG")
+  set(OPENRSP_C_FLAGS "${CMAKE_C_FLAGS} -DOPENRSP_DEBUG")
+  set(OPENRSP_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -DOPENRSP_DEBUG")
 endif()
 
 # Because QcMatrix library generates a header file in its build directory,
@@ -67,19 +70,18 @@ set(OPENRSP_HEADER_DIR
 set(OPENRSP_LIB_DIR
     ${PROJECT_BINARY_DIR}/external/openrsp/lib)
 
-include_directories(${OPENRSP_HEADER_DIR})
-
-# Make include and library directories visibale in parent scope
-set(OPENRSP_HEADER_DIR
+target_include_directories(ls_openrsp_wrapper
+  PUBLIC
     ${OPENRSP_HEADER_DIR}
-    PARENT_SCOPE)
-set(OPENRSP_LIB_DIR
-    ${OPENRSP_LIB_DIR}
-    PARENT_SCOPE)
-set(OPENRSP_LIBS
-    ${OPENRSP_LIB_DIR}/libopenrsp.a
-    PARENT_SCOPE)
+  )
 
-# Moves these dependencies to cmake/LibsLSDALTON.cmake?
-add_dependencies(openrsp qcmatrix)
-add_dependencies(lsdalton openrsp)
+target_link_libraries(ls_openrsp_wrapper
+  PUBLIC
+    ${OPENRSP_LIB_DIR}/libopenrsp.a
+    ls_qcmatrix_wrapper
+  )
+
+target_link_libraries(lsdalton
+  PUBLIC
+    ls_openrsp_wrapper
+  )

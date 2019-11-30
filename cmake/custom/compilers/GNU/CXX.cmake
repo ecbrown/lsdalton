@@ -13,6 +13,12 @@ elseif(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "x86_64")
     )
 endif()
 
+if(ENABLE_STATIC_LINKING)
+  list(APPEND LSDALTON_CXX_FLAGS
+    "-static"
+    )
+endif()
+
 list(APPEND LSDALTON_CXX_FLAGS_DEBUG
   "-Og"
   "-g3"

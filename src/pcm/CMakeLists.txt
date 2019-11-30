@@ -1,4 +1,3 @@
-add_definitions(-DHAS_PCMSOLVER)
 get_filename_component(ZLIB_ROOT ${ZLIB_LIBRARIES} PATH)
 
 # PCMSolver does not know profile
@@ -32,19 +31,15 @@ set(ExternalProjectCMakeArgs
 add_external(pcmsolver)
 unset(ExternalProjectCMakeArgs)
 
-set(PCMSOLVER_LIBS
+list(APPEND PCMSOLVER_LIBS
   ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}
   ${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/libpcm.a
   ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}
   ${ZLIB_LIBRARIES}
-  PARENT_SCOPE)
-set(PCMSOLVER_PARSE_DIR ${PROJECT_BINARY_DIR}/external/bin PARENT_SCOPE)
-include(GNUInstallDirs)
-set(PYMOD_INSTALL_DIR "${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/python" PARENT_SCOPE)
-include_directories(${PROJECT_BINARY_DIR}/external/pcmsolver-build/modules)
+  )
 
-target_sources(lsdalton
-  PUBLIC
+add_library(lspcm
+  OBJECT
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_config.f90
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_utils.f90
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_write.f90
@@ -55,4 +50,21 @@ target_sources(lsdalton
     ${PROJECT_SOURCE_DIR}/external/pcmsolver/api/pcmsolver.f90
   )
 
-add_dependencies(lsdalton pcmsolver)
+target_include_directories(lspcm
+  PRIVATE
+    ${PROJECT_BINARY_DIR}/external/pcmsolver-build/modules
+  )
+
+add_dependencies(lspcm pcmsolver)
+
+target_link_libraries(SolverUtilities
+  PUBLIC
+    lspcm
+  )
+
+target_link_libraries(lsdalton
+  PUBLIC
+    lspcm
+    "${PCMSOLVER_LIBS}"
+  )
+

@@ -6,6 +6,12 @@ list(APPEND LSDALTON_Fortran_FLAGS
   "-pgcpplibs"
   )
 
+if(ENABLE_STATIC_LINKING)
+  list(APPEND LSDALTON_Fortran_FLAGS
+    "-Bstatic"
+    )
+endif()
+
 list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
   "-g"
   "-O0"

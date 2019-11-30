@@ -9,6 +9,14 @@ if(DEFINED MKL_FLAG)
     )
 endif()
 
+if(ENABLE_STATIC_LINKING)
+  list(APPEND LSDALTON_Fortran_FLAGS
+    "-static"
+    "-static-libgcc"
+    "-static-intel"
+    )
+endif()
+
 list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
   "-Wall"
   "-O0"
