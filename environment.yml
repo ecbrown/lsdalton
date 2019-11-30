@@ -8,6 +8,7 @@ dependencies:
   - boost
   - cffi
   - cmake
+  - mkl-include
   - numpy
   - pip
   - pytest

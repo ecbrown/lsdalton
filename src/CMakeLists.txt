@@ -60,6 +60,7 @@ add_dependencies(lsdalton binary-info)
 foreach(_dir
   LSint
   SolverUtilities
+  cuda
   ddynam
   dft
   geomopt
@@ -75,10 +76,6 @@ foreach(_dir
   )
   add_subdirectory(${_dir})
 endforeach()
-
-if(ENABLE_CUDA)
-  add_subdirectory(cuda)
-endif()
 
 if(ENABLE_DEC)
   add_subdirectory(deccc)

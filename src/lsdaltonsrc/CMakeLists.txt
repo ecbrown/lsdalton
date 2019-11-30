@@ -25,6 +25,7 @@ target_link_libraries(lsdaltonsrc
     rsp_properties
     pbc2
     wannier
+    $<$<BOOL:${ENABLE_DEC}>:deccc>
   )
 
 target_link_libraries(lsdalton

@@ -55,6 +55,12 @@ target_include_directories(lspcm
     ${PROJECT_BINARY_DIR}/external/pcmsolver-build/modules
   )
 
+target_link_libraries(lspcm
+  PUBLIC
+    lsutil
+    LSint
+  )
+
 add_dependencies(lspcm pcmsolver)
 
 target_link_libraries(SolverUtilities
