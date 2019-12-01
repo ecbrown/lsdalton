@@ -32,7 +32,11 @@ add_custom_target(
     ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
   )
 # See here for the reason why: https://gitlab.kitware.com/cmake/cmake/issues/18399
-set_property(SOURCE ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c PROPERTY GENERATED 1)
+set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+  PROPERTIES
+    COMPILE_DEFINITIONS "_XOPEN_SOURCE=500"
+    GENERATED 1
+  )
 
 include(${CMAKE_CURRENT_LIST_DIR}/definitions.cmake)
 

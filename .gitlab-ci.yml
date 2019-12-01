@@ -21,10 +21,10 @@ mpi-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - source /opt/conda/etc/profile.d/conda.sh
     - conda --version
-    - conda env create -f environment.yml
-    - conda activate lsdalton
+    - conda create --name lsdalton python=3.7 --yes
+    - conda env update --name lsdalton --file environment.yml
+    - source activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -40,7 +40,7 @@ mpi-gcc-int64:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
-        -DPython_ROOT_DIR=$CONDA_PREFIX
+        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -74,10 +74,10 @@ openmp-gcc:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - source /opt/conda/etc/profile.d/conda.sh
     - conda --version
-    - conda env create -f environment.yml
-    - conda activate lsdalton
+    - conda create --name lsdalton python=3.7 --yes
+    - conda env update --name lsdalton --file environment.yml
+    - source activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -92,7 +92,7 @@ openmp-gcc:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
-        -DPython_ROOT_DIR=$CONDA_PREFIX
+        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
@@ -125,10 +125,10 @@ hybrid-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - source /opt/conda/etc/profile.d/conda.sh
     - conda --version
-    - conda env create -f environment.yml
-    - conda activate lsdalton
+    - conda create --name lsdalton python=3.7 --yes
+    - conda env update --name lsdalton --file environment.yml
+    - source activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -144,7 +144,7 @@ hybrid-gcc-int64:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
-        -DPython_ROOT_DIR=$CONDA_PREFIX
+        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON

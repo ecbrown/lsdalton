@@ -1,5 +1,3 @@
-get_filename_component(ZLIB_ROOT ${ZLIB_LIBRARIES} PATH)
-
 # PCMSolver does not know profile
 if(CMAKE_BUILD_TYPE MATCHES "profile")
   set(PCM_BUILD_TYPE "release")
@@ -17,7 +15,6 @@ set(ExternalProjectCMakeArgs
   -DBOOST_LIBRARYDIR=${BOOST_LIBRARYDIR}
   -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
   -DENABLE_TESTS=OFF
-  -DZLIB_ROOT=${ZLIB_ROOT}
   -DPYTHON_INTERPRETER=${Python_EXECUTABLE}
   -DENABLE_CXX11_SUPPORT=ON
   -DENABLE_LOGGER=OFF
@@ -48,6 +45,11 @@ add_library(lspcm
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_linrsp.f90
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_precision.f90
     ${PROJECT_SOURCE_DIR}/external/pcmsolver/api/pcmsolver.f90
+  )
+
+target_compile_options(lspcm
+  PRIVATE
+    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 target_include_directories(lspcm

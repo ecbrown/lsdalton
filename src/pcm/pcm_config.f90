@@ -36,8 +36,8 @@ type PCM
      integer :: global_print_unit
      integer :: global_error_unit
      type(lssetting) :: integral_settings
-     integer(4)  :: nr_points
-     integer(4)  :: nr_points_irr
+     integer(c_int)  :: nr_points
+     integer(c_int)  :: nr_points_irr
      real(c_double), allocatable :: tess_cent(:)
 end type PCM
 

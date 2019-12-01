@@ -1,9 +1,7 @@
-name: lsdalton
 channels:
   - conda-forge
   - defaults
 dependencies:
-  - python=3.6
   - blas=*=mkl
   - boost
   - cffi
