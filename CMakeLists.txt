@@ -55,7 +55,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/pcmsolver.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/chemshell.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_src.cmake)
 
-# configure INSTALL_WRKMEM and INSTALL_MMWORK
+# configuration of dalton.in done in 2 steps to be able to set permissions
 set(opt_lsdalton "1") #TRUE, ie. lsdalton
 configure_file(
   dalton.in
@@ -72,17 +72,31 @@ file(
     GROUP_READ GROUP_EXECUTE
     WORLD_READ WORLD_EXECUTE
   )
-
-#include(LibsLSDALTON)
+# install rules for lsdalton bash script
+install(
+  FILES
+    ${PROJECT_BINARY_DIR}/lsdalton
+  DESTINATION
+    dalton
+  PERMISSIONS
+    OWNER_READ OWNER_WRITE OWNER_EXECUTE
+    GROUP_READ GROUP_EXECUTE
+    WORLD_READ WORLD_EXECUTE
+  )
 
 # copy basis/ to build directory
 file(
   COPY ${PROJECT_SOURCE_DIR}/basis
   DESTINATION ${PROJECT_BINARY_DIR}
   )
-
-# this controls "make install" target
-include(ConfigMakeInstall)
+# install rules for basis sets folder
+install(
+  DIRECTORY
+    ${PROJECT_SOURCE_DIR}/basis
+    ${PROJECT_SOURCE_DIR}/tools
+  DESTINATION
+    dalton
+  )
 
 # this controls "make release" target
 include(ConfigMakeRelease)

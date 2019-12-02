@@ -30,6 +30,13 @@ macro(add_lsdalton_pytest)
     ${ARGN}
     )
 
+  install(
+    FILES
+      ${__test_FILE}
+    DESTINATION
+      ${PYMOD_INSTALL_FULLDIR}/..
+    )
+
   file(
     CREATE_LINK
       ${CMAKE_CURRENT_SOURCE_DIR}/${__test_FILE}
@@ -58,13 +65,6 @@ macro(add_lsdalton_pytest)
       COST ${__test_COST}
       )
   endif()
-
-  install(
-    FILES
-      test_${__test_NAME}.py
-    DESTINATION
-      ${PYMOD_INSTALL_FULLDIR}/..
-    )
 endmacro()
 
 # This macro uses runtest v2

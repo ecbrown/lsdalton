@@ -61,6 +61,17 @@ target_link_libraries(lsdalton
 
 add_dependencies(lsdalton binary-info)
 
+install(
+  TARGETS
+    lsdalton
+  DESTINATION
+    dalton
+  PERMISSIONS
+    OWNER_READ OWNER_WRITE OWNER_EXECUTE
+    GROUP_READ GROUP_EXECUTE
+    WORLD_READ WORLD_EXECUTE
+  )
+
 foreach(_dir
   LSint
   SolverUtilities
@@ -131,6 +142,16 @@ if(NOT ENABLE_CHEMSHELL)
     PRIVATE
       lsdalton
     )
+  install(
+    TARGETS
+      lsdalton.x
+    DESTINATION
+      dalton
+    PERMISSIONS
+      OWNER_READ OWNER_WRITE OWNER_EXECUTE
+      GROUP_READ GROUP_EXECUTE
+      WORLD_READ WORLD_EXECUTE
+    )
 endif()
 
 add_executable(lslib_tester.x
@@ -146,4 +167,13 @@ target_link_libraries(lslib_tester.x
   PRIVATE
     lsdalton
   )
-
+install(
+  TARGETS
+    lslib_tester.x
+  DESTINATION
+    dalton
+  PERMISSIONS
+    OWNER_READ OWNER_WRITE OWNER_EXECUTE
+    GROUP_READ GROUP_EXECUTE
+    WORLD_READ WORLD_EXECUTE
+  )

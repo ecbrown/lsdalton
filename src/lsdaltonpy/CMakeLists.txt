@@ -43,7 +43,7 @@ set_target_properties(lsdaltonpy
     INSTALL_RPATH_USE_LINK_PATH ON
     LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/lib
     PUBLIC_HEADER "lsdalton_py.h;${CMAKE_CURRENT_BINARY_DIR}/lsdalton_py_export.h"
-    RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/__init__.py;${CMAKE_CURRENT_BINARY_DIR}/interface_file_names.cfg"
+    RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/__init__.py;${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/interface_file_names.cfg"
   )
 
 # Create symlinks into build tree
