@@ -55,32 +55,20 @@ macro(find_math_libs _service)
     endif()
     set(_lib)
     set(_libs)
-    set(NARGN ${ARGN})
-    foreach(l ${NARGN})
-        set(_stat "")
-        if(ENABLE_GENERIC_MATH)
-            IF((NOT "${l}" STREQUAL "iomp5") AND (NOT "${l}" STREQUAL "pthread") AND
-               (NOT "${l}" STREQUAL "dl") AND (NOT "${l}" STREQUAL "m"))
-                set(_stat "lib${l}.a")
-            endif()
-        endif()
+    foreach(l ${ARGN})
         find_library(_lib
-            NAMES ${_stat} ${l}
+            NAMES ${l}
             PATHS ${${_SERVICE}_ROOT}
             HINTS ${${_SERVICE}_ROOT}/lib64 ${${_SERVICE}_ROOT}/lib
             PATH_SUFFIXES ${MATH_LIBRARY_PATH_SUFFIXES}
             NO_DEFAULT_PATH
             )
         find_library(_lib
-            NAMES ${_stat} ${l}
+            NAMES ${l}
             PATH_SUFFIXES ${MATH_LIBRARY_PATH_SUFFIXES}
             )
         if(_lib)
             set(_libs ${_libs} ${_lib})
-        elseif((${l} STREQUAL "-Wl,--start-group") OR
-               (${l} STREQUAL "-Wl,--end-group") OR
-               (${l} STREQUAL "-Wl,--as-needed"))
-            set(_libs ${_libs} ${l})
         else()
             set(${_SERVICE}_LIBRARIES ${_SERVICE}_LIBRARIES-NOTFOUND)
             set(_libs ${_SERVICE}_LIBRARIES-NOTFOUND)
@@ -213,7 +201,7 @@ macro(config_math_service _SERVICE)
             )
     else()
         if(ENABLE_AUTO_${_SERVICE})
-            message(FATAL_ERROR "-- No external ${_SERVICE} library found (have you set the MATH_ROOT environment variable?)")
+            message(STATUS "No external ${_SERVICE} library found (have you set the MATH_ROOT environment variable?)")
         endif()
         add_definitions(-DUSE_BUILTIN_${_SERVICE})
         set(USE_BUILTIN_${_SERVICE} TRUE)

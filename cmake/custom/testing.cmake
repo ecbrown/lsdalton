@@ -8,7 +8,7 @@ set(BUILDNAME
 # set ctest own timeout
 if(ENABLE_LARGE_TEST)
   set(DART_TESTING_TIMEOUT
-    "18000" # 5 hours 
+    "18000" # 5 hours
     CACHE STRING
     "Set timeout in seconds for every single test"
     )
@@ -150,10 +150,10 @@ macro(add_lsdalton_runtest_v1)
     )
 endmacro()
 # Deprecate add_lsdalton_runtest_v1
-macro(add_lsdalton_runtest_v1)
-  message(DEPRECATION "add_lsdalton_runtest_v1 is deprecated - use add_lsdalton_runtest instead")
-  _add_lsdalton_runtest_v1(${ARGV})
-endmacro()
+#macro(add_lsdalton_runtest_v1)
+#  message(DEPRECATION "add_lsdalton_runtest_v1 is deprecated - use add_lsdalton_runtest instead")
+#  _add_lsdalton_runtest_v1(${ARGV})
+#endmacro()
 
 # This macro uses the TEST bash script
 macro(add_lsdalton_test)
@@ -183,10 +183,10 @@ macro(add_lsdalton_test)
     )
 endmacro()
 # Deprecate add_lsdalton_test
-macro(add_lsdalton_test)
-  message(DEPRECATION "add_lsdalton_test is deprecated - use add_lsdalton_runtest instead")
-  _add_lsdalton_test(${ARGV})
-endmacro()
+#macro(add_lsdalton_test)
+#  message(DEPRECATION "add_lsdalton_test is deprecated - use add_lsdalton_runtest instead")
+#  _add_lsdalton_test(${ARGV})
+#endmacro()
 
 # Also this one uses the TEST bash script
 macro(add_restart_test)
@@ -216,10 +216,10 @@ macro(add_restart_test)
     )
 endmacro()
 # Deprecate add_lsdalton_test
-macro(add_restart_test)
-  message(DEPRECATION "add_restart_test is deprecated - use add_lsdalton_runtest instead")
-  _add_restart_test(${ARGV})
-endmacro()
+#macro(add_restart_test)
+#  message(DEPRECATION "add_restart_test is deprecated - use add_lsdalton_runtest instead")
+#  _add_restart_test(${ARGV})
+#endmacro()
 
 #Use the LSDALTON_DEVELOPER FLAG TO SET SOME SPECIFIC TESTCASES
 set(LSDALTON_DEV $ENV{LSDALTON_DEVELOPER})

@@ -5,7 +5,7 @@ variables:
   LSDALTON_DEVELOPER: "1"
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
   BUILD_COMMAND: "cmake --build . -- --jobs=2 VERBOSE=1"
-  CTEST_COMMAND: "ctest --output-on-failure --verbose -L ContinuousIntegration"
+  CTEST_COMMAND: "ctest --output-on-failure -L ContinuousIntegration"
 
 mpi-gcc-int64:
   image: devcafe/ubuntu18.04-conda:bdb93df144e9
@@ -50,15 +50,14 @@ mpi-gcc-int64:
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
-    - echo Build step executing ${BUILD_COMMAND}
-    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
-    - echo Test step executing ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
+    - echo Build step executing
+    - cmake --build . -- --jobs=2 | tee build.log
+    - echo Test step executing
+    - ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.dat
+      - ${BUILD_NAME}/full_ctest_output.log
 
 openmp-gcc:
   image: devcafe/ubuntu18.04-conda:bdb93df144e9
@@ -101,15 +100,14 @@ openmp-gcc:
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
-    - echo Build step executing ${BUILD_COMMAND}
-    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
-    - echo Test step executing ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
+    - echo Build step executing
+    - cmake --build . -- --jobs=2 | tee build.log
+    - echo Test step executing
+    - ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.dat
+      - ${BUILD_NAME}/full_ctest_output.log
 
 hybrid-gcc-int64:
   image: devcafe/ubuntu18.04-conda:bdb93df144e9
@@ -154,12 +152,11 @@ hybrid-gcc-int64:
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
-    - echo Build step executing ${BUILD_COMMAND}
-    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
-    - echo Test step executing ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
+    - echo Build step executing
+    - cmake --build . -- --jobs=2 | tee build.log
+    - echo Test step executing
+    - ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.dat
+      - ${BUILD_NAME}/full_ctest_output.log

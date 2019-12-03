@@ -10,11 +10,16 @@ module environment
 
   implicit none
 
-  public :: dalton_version, install_basdir, binary_info
+  public :: dalton_version, install_basdir, binary_info, mkl_set_up
 
   private
 
   integer, save :: max_msg_len = 5000
+
+  interface
+     subroutine mkl_set_up() bind(C)
+     end subroutine
+  end interface
 
 contains
 
