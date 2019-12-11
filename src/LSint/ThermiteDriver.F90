@@ -3380,8 +3380,6 @@ IF(dim1*getODgeoComp(iOrder,P%single)*ijk.GT.allocIntmaxTUVdim)THEN
    print*,'dim1',dim1
    print*,'ijk',ijk
    print*,'getODgeoComp',getODgeoComp(iOrder,P%single)
-   print*,'nOperatorComp',nOperatorComp
-   print*,'iOrder',iOrder
    print*,'allocIntmaxTUVdim',allocIntmaxTUVdim
    call lsquit('alloc error : TK1',lupri)
 ENDIF
@@ -4032,7 +4030,7 @@ Integral%nOperatorComp  = 1
 IF(nP*nOrbQ*ntuvP.GT.allocIntmaxTUVdim)THEN
    call lsquit('DistributeHermiteP_regular alloc error3',lupri)
 ENDIF
-IF(nP*PQ%P%p%nTUV*nOrbQ.GT.allocIntmaxTUVdim)THEN
+IF(nP*ntuvP*nOrbQ.GT.allocIntmaxTUVdim)THEN
    call lsquit('DistributeHermiteP_regular alloc error4',lupri)
 ENDIF
 #endif
@@ -6592,16 +6590,17 @@ DO rGeo=0,max(alloc%maxGeoLHS,alloc%maxGeoRHS)
      maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV*max(mPrim*mijk,mOrb))
 
      !DistributeHermiteP
-     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV*mOrb)
+     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrimTUV*mOrb*getODgeoComp(rGeo,.FALSE.))
 
      !ContractEcoeffP
      maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrim*Alloc%LHStype(iAlloc,lGeo+1)%maxijk*mOrb)
 
      !addPQ
-     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb*mOrb)
+     maxTUVdimTEMP = max(maxTUVdimTEMP,mp*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb*mOrb*Input%nGeoDerivComp)
 
      maxPrimTEMP   = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxPrim   *Alloc%RHStype(iPassType,rGeo+1)%maxPrim
-     maxOrbTEMP    = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb *Alloc%RHStype(iPassType,rGeo+1)%maxTotOrb
+     maxOrbTEMP    = mp*Alloc%LHStype(iAlloc,lGeo+1)%maxTotOrb *Alloc%RHStype(iPassType,rGeo+1)%maxTotOrb*&
+     &               Input%nGeoDerivComp
      maxTUVdim     = MAX(maxTUVdim,maxTUVdimTEMP)
      maxPrim       = MAX(maxPRim,maxPrimTEMP)
      maxOrb        = MAX(maxorb,maxOrbTEMP)

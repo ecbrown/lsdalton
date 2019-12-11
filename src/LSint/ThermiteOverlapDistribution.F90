@@ -3728,7 +3728,7 @@ DO iGeo=0,geoderivorder
          l  = l1+l2+iGeo+CMorder+magderiv
          nTUV = ((l+1)*(l+2)*(l+3)/6)!including nEFG if any
          CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,iGeo,single)
-         maxijk = max(maxijk,ijkcart*nOperatorComp,ijk*nOperatorComp*getODgeoComp(iGeo,.FALSE.))
+         maxijk = max(maxijk,ijkcart*nOperatorComp,ijk*nOperatorComp)
          nETUV = nETUV + nTUV*max(ijkcart,ijk)*np*nOperatorComp
          IF (iGeo.GE.1) THEN !For extract differentiated
            CALL GET_IJK(l1,l2,ijk1,ijk2,ijk,ijkcart,.FALSE.,0,single)
