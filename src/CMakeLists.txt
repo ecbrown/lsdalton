@@ -1,38 +1,37 @@
 add_custom_command(
   OUTPUT
-    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+    ${PROJECT_BINARY_DIR}/generated/print_info.c
   COMMAND
-     ${CMAKE_COMMAND} -DTARGET_DIR=${CMAKE_CURRENT_BINARY_DIR}
-                      -DCMAKE_SYSTEM=${CMAKE_SYSTEM}
-                      -DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR}
-                      -DCMAKE_GENERATOR=${CMAKE_GENERATOR}
-                      -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-                      -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-                      -DCMAKE_Fortran_COMPILER_VERSION=${CMAKE_Fortran_COMPILER_VERSION}
-                      -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-                      -DCMAKE_C_COMPILER_VERSION=${CMAKE_C_COMPILER_VERSION}
-                      -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-                      -DCMAKE_CXX_COMPILER_VERSION=${CMAKE_CXX_COMPILER_VERSION}
-                      -DVERSION_FILE=${PROJECT_SOURCE_DIR}/VERSION
-                      -DINSTALL_BASDIR=${PROJECT_BINARY_DIR}/basis
-                      -P ${CMAKE_CURRENT_LIST_DIR}/binary-info.cmake
-  DEPENDS
+    ${CMAKE_COMMAND} -DINPUT_DIR=${CMAKE_CURRENT_LIST_DIR}
+                     -DTARGET_DIR=${PROJECT_BINARY_DIR}
+                     -DCMAKE_SYSTEM=${CMAKE_SYSTEM}
+                     -DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR}
+                     -DCMAKE_GENERATOR=${CMAKE_GENERATOR}
+                     -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+                     -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
+                     -DCMAKE_Fortran_COMPILER_VERSION=${CMAKE_Fortran_COMPILER_VERSION}
+                     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+                     -DCMAKE_C_COMPILER_VERSION=${CMAKE_C_COMPILER_VERSION}
+                     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                     -DCMAKE_CXX_COMPILER_VERSION=${CMAKE_CXX_COMPILER_VERSION}
+                     -DVERSION_FILE=${PROJECT_SOURCE_DIR}/VERSION
+                     -DINSTALL_BASDIR=${PROJECT_BINARY_DIR}/basis
+                     -P ${CMAKE_CURRENT_LIST_DIR}/binary-info.cmake
+  MAIN_DEPENDENCY
     ${CMAKE_CURRENT_LIST_DIR}/print_info.c.in
-  BYPRODUCTS
-    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
-  WORKING_DIRECTORY
-    ${CMAKE_CURRENT_LIST_DIR}
   )
 
 # rebuild print_info.c every time
 add_custom_target(
   binary-info
   ALL
+  COMMAND
+    ${CMAKE_COMMAND} -E touch_nocreate ${CMAKE_CURRENT_LIST_DIR}/print_info.c.in
   DEPENDS
-    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+    ${PROJECT_BINARY_DIR}/generated/print_info.c
   )
 # See here for the reason why: https://gitlab.kitware.com/cmake/cmake/issues/18399
-set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+set_source_files_properties(${PROJECT_BINARY_DIR}/generated/print_info.c
   PROPERTIES
     COMPILE_DEFINITIONS "_XOPEN_SOURCE=500"
     GENERATED 1
@@ -43,7 +42,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/definitions.cmake)
 # define LSDalton library
 add_library(lsdalton
   STATIC
-    ${CMAKE_CURRENT_BINARY_DIR}/generated/print_info.c
+    ${PROJECT_BINARY_DIR}/generated/print_info.c
   )
 
 set_target_properties(lsdalton

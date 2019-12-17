@@ -76,7 +76,7 @@ string(STRIP "${DALTON_VERSION}" DALTON_VERSION)
 
 # generate file print_info.c based on print_info.c.in
 configure_file(
-  print_info.c.in
+  ${INPUT_DIR}/print_info.c.in
   ${TARGET_DIR}/generated/print_info.c
   @ONLY
   )

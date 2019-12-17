@@ -32,6 +32,6 @@ def test_diagonalize(shared_datadir, dal, mol):
 
     CMO, energies = lspy.diagonalize(hamiltonian, metric)
     assert energies == pytest.approx(ref_E)
-    assert CMO == pytest.approx(ref_CMO, , abs=1e-6)
+    assert CMO == pytest.approx(ref_CMO, abs=1e-6)
 
     lspy.destroy()
