@@ -13,5 +13,6 @@ dependencies:
   - pytest-datadir
   - pytest-timeout
   - pytest-xdist
+  - scipy
   - pip:
     - runtest

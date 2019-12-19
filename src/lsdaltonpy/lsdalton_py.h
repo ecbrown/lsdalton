@@ -49,7 +49,8 @@ LSDALTON_PY_API
 void lspy_coulomb_matrix(double *J, const double *D, int nbasis, int ndmat);
 
 LSDALTON_PY_API
-void lspy_exchange_matrix(double *K, const double *D, int nbasis, int ndmat);
+void lspy_exchange_matrix(double *K, const double *D, int nbasis, int ndmat,
+                          bool dsym, bool testElectrons);
 
 LSDALTON_PY_API
 void lspy_exchange_correlation_matrix(double *X, const double *D, int nbasis,

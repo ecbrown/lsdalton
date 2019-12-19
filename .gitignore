@@ -9,3 +9,5 @@ src/deccc/*_sp.F90
 .DS_Store
 venv/
 .direnv
+.ccls-cache
+.mypy_cache

@@ -178,11 +178,15 @@ contains
    !> \param D The AO density matrices (allocated outside)
    !> \param nbasis The number of AO basis functions
    !> \param ndmat The number of AO density matrices functions
-   subroutine lspy_exchange_matrix(K, D, nbasis, ndmat) bind(c)
+   !> \param dsym True if all density matrices are symmetric
+   !> \param testElectrons Test whether electron density integrates to the number of electrons
+   subroutine lspy_exchange_matrix(K, D, nbasis, ndmat, dsym, testElectrons) bind(c)
    integer(c_int), intent(in), value :: nbasis
    integer(c_int), intent(in), value :: ndmat
    real(c_double), intent(inout) :: K(nbasis,nbasis,ndmat)
    real(c_double), intent(in) :: D(nbasis,nbasis,ndmat)
+   logical(c_bool), intent(in), value :: dsym
+   logical(c_bool), intent(in), value :: testElectrons
    !
    integer :: lupri, luerr, nbasis_, ndmat_
 
@@ -190,7 +194,7 @@ contains
    lupri = LSlibconfig%lupri
    nbasis_ = int(nbasis, kind=intk)
    ndmat_ = int(ndmat, kind=intk)
-   call LSlib_get_exchange(K,D,nbasis_,ndmat_,lupri,luerr)
+   call LSlib_get_exchange(K,D,nbasis_,ndmat_,logical(dsym),lupri,luerr,logical(testElectrons))
    end subroutine lspy_exchange_matrix
 
    !> \brief Calculates the XC AO matrix (from the lsdalton instance)

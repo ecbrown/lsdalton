@@ -201,11 +201,11 @@ def coulomb_matrix(Dmat):
     return numpy_matn_routine(_lib.lspy_coulomb_matrix, Dmat)
 
 
-def exchange_matrix(Dmat):
+def exchange_matrix(Dmat, dsym=True, testElectrons=True):
     """Calculates the exchange matrix:
            Dmat is the AO density matrix, numpy array
     """
-    return numpy_matn_routine(_lib.lspy_exchange_matrix, Dmat)
+    return numpy_matn_routine(_lib.lspy_exchange_matrix, Dmat, dsym, testElectrons)
 
 
 def exchange_correlation_matrix(Dmat, testElectrons=True):
