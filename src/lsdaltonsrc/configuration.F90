@@ -71,9 +71,7 @@ use cgto_diff_eri_host_interface, only: cgto_diff_eri_xfac_general
 #endif
 use scf_stats, only: scf_stats_arh_header
 use molecular_hessian_mod, only: geohessian_set_default_config
-#ifdef VAR_XCFUN
 use xcfun_host,only: xcfun_host_init, USEXCFUN, XCFUNDFTREPORT
-#endif
 use ls_util,only: capitalize_string
 #ifdef HAS_PCMSOLVER
 use pcm_config, only: pcmtype, pcm_configure, pcm_input
@@ -4657,49 +4655,31 @@ end module configuration
 #ifdef VAR_MPI
 subroutine lsmpi_setmasterToSlaveFunc(WORD,hfweight)
 use infpar_module
-#ifdef VAR_XCFUN
 use xcfun_host,only: USEXCFUN
-#endif
 use lsmpi_mod
 use lsmpi_bcast
   implicit none
   character(len=1024)  :: WORD
   real(realk) :: hfweight
-  logical :: use_xcfun
-
-  use_xcfun = .false.
-#ifdef VAR_XCFUN
-  use_xcfun = USEXCFUN
-#endif
-
   call ls_mpibcast(WORD,1024,infpar%master,MPI_COMM_LSDALTON)
   call ls_mpibcast(hfweight,infpar%master,MPI_COMM_LSDALTON)
-  call ls_mpibcast(USE_XCFUN,infpar%master,MPI_COMM_LSDALTON)
+  call ls_mpibcast(USEXCFUN,infpar%master,MPI_COMM_LSDALTON)
 end subroutine lsmpi_setmasterToSlaveFunc
 
 subroutine lsmpi_setSlaveFunc()
 use infpar_module
 use lsmpi_mod
 use lsmpi_bcast
-#ifdef VAR_XCFUN
 use xcfun_host,only: xcfun_host_init, USEXCFUN
-#endif
 use IIDFTINT, only: II_DFTsetFunc
 use typedef
   implicit none
   character(len=1024)  :: WORD
   real(realk) :: hfweight
   integer :: ierror
-  logical :: use_xcfun
-
-  use_xcfun = .false.
-#ifdef VAR_XCFUN
-  use_xcfun = USEXCFUN
-#endif
-
   call ls_mpibcast(WORD,1024,infpar%master,MPI_COMM_LSDALTON)
   call ls_mpibcast(hfweight,infpar%master,MPI_COMM_LSDALTON)
-  call ls_mpibcast(USE_XCFUN,infpar%master,MPI_COMM_LSDALTON)
+  call ls_mpibcast(USEXCFUN,infpar%master,MPI_COMM_LSDALTON)
   call II_DFTsetFunc(WORD,hfweight,6)
 end subroutine lsmpi_setSlaveFunc
 
@@ -4707,24 +4687,15 @@ subroutine lsmpi_addSlaveFunc()
 use infpar_module
 use lsmpi_mod
 use lsmpi_bcast
-#ifdef VAR_XCFUN
 use xcfun_host,only: USEXCFUN
-#endif
 use IIDFTINT, only: II_DFTaddFunc
 use typedef
   implicit none
   character(len=1024)  :: WORD
   real(realk) :: hfweight
-  logical :: use_xcfun
-
-  use_xcfun = .false.
-#ifdef VAR_XCFUN
-  use_xcfun = USEXCFUN
-#endif
-
   call ls_mpibcast(WORD,1024,infpar%master,MPI_COMM_LSDALTON)
   call ls_mpibcast(hfweight,infpar%master,MPI_COMM_LSDALTON)
-  call ls_mpibcast(USE_XCFUN,infpar%master,MPI_COMM_LSDALTON)
+  call ls_mpibcast(USEXCFUN,infpar%master,MPI_COMM_LSDALTON)
   call II_DFTaddFunc(WORD,hfweight,6)
 end subroutine lsmpi_addSlaveFunc
 

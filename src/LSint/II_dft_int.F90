@@ -1,15 +1,15 @@
 !> @file
 !> Module containing main exchange-correlation integral driver, and routines to evaluate AOs and electron-densities
-!> \brief 
+!> \brief
 !> \author T. Kjaergaard
-!> \date 2009 
+!> \date 2009
 MODULE IIDFTINT
 use files
 use gridgenerationmodule
 use dft_memory_handling
 use LSparameters
 !use memory_handling
-!WARNING you must not add memory_handling, all memory goes through 
+!WARNING you must not add memory_handling, all memory goes through
 !grid_memory_handling  module so as to determine the memory used in this module.
 use precision
 use TYPEDEF
@@ -21,9 +21,7 @@ use basis_typetype
 use LSmatrix_type
 use lsmatrix_operations_dense
 use LS_UTIL,only: DGEMM_TS
-#ifdef VAR_XCFUN
 use xcfun_host
-#endif
 use lstiming
 use BUILDAOBATCH
 use math_fun
@@ -35,7 +33,7 @@ use lsmpi_type
 #endif
 private
 public :: II_DFTINT, TEST_NELECTRONS, II_DFTsetFunc, II_DFTaddFunc
-! Notes 
+! Notes
 ! OLD NOTATION !   NEW NOTATION
 !==========================================================
 ! NUCO         !   SHELLNPRIM   !nprimitives for the shell
@@ -44,7 +42,7 @@ public :: II_DFTINT, TEST_NELECTRONS, II_DFTsetFunc, II_DFTaddFunc
 ! KMAX         !   MAXNSHELL    !maximum number of shells
 ! NHTYP        !   maxAngmom    !maximum angmom+1
 ! JSTRT        !   PRIEXPSTART  !index to start in PRIEXP for shell
-!========================================================== 
+!==========================================================
 CONTAINS
 !> \brief wrapper exchange-correlation integral routine that build basinf.
 !> \author T. Kjaergaard
@@ -54,7 +52,7 @@ SUBROUTINE II_DFTINT(LUPRI,IPRINT,SETTING,DMAT,NBAST,NDMAT,NGEODRV,DOLND,&
 IMPLICIT NONE
 INTEGER,intent(in)     :: LUPRI,IPRINT,NBAST,NDMAT,NGEODRV
 REAL(REALK),intent(in) :: DMAT(NBAST,NBAST,NDMAT)
-EXTERNAL CB !NAME OF SUBROUTINE TO CALL 
+EXTERNAL CB !NAME OF SUBROUTINE TO CALL
 TYPE(DFTDATATYPE),intent(inout) :: DFTDATA
 TYPE(LSSETTING) :: SETTING
 REAL(REALK)     :: ELECTRONS(NDMAT)
@@ -105,19 +103,19 @@ END SUBROUTINE II_DFTINT
 !>
 !>  The routine first generates a grid which means that it
 !>  generates a number of gridpoints/coordinates with an associated weight
-!>  then follows a loop over all gridpoints - the actual implementation is 
-!>  a loop where in each iteration a batch of gridpoints+weights is 
+!>  then follows a loop over all gridpoints - the actual implementation is
+!>  a loop where in each iteration a batch of gridpoints+weights is
 !>  read from file. In addition to the coordinates and weights there is
-!>  also read which shells contribute to this batch of gridpoints. 
+!>  also read which shells contribute to this batch of gridpoints.
 !>  The shells are transformed into orbitalindexes (BLOCKS) which state
-!>  which orbitals contribute to the gridpoints (which orbitals are active). 
-!>  the number of these active orbitals are determined (NactBas) 
+!>  which orbitals contribute to the gridpoints (which orbitals are active).
+!>  the number of these active orbitals are determined (NactBas)
 !>  INXACT is then created which for a given active index give the orbitalindex
 !>  An active Dmat is then created from the full Dmat.
-!>  Next the (active) gaussian atomic orbitals are created (GAO) for each gridpoint 
+!>  Next the (active) gaussian atomic orbitals are created (GAO) for each gridpoint
 !>  The GAO have dimensions (ngridpoints,NactBAS,NTYPSO)
-!>  NTYPSO is 1 for LDA and 4 for GGA (because we both need the atomic orbitals and 
-!>  the first geometrical derivatives). In general  
+!>  NTYPSO is 1 for LDA and 4 for GGA (because we both need the atomic orbitals and
+!>  the first geometrical derivatives). In general
 !>
 !>  GAO: evaluated orbitals for a batch of grid points.
 !>  GAO(:,:,1) contains orbital values.
@@ -125,19 +123,19 @@ END SUBROUTINE II_DFTINT
 !>  GAO(:,:,5:10) contains second derivatives - if requested.
 !>  GAO(:,:,11:20) contains third derivatives - if requested.
 !>  After requested geometric derivatives, london related derivatives are placed.
-!>  
-!>  From the GAO the density (RHO) is calculated for each grid point and the 
-!>  gradient of the density (GRAD) is calculated. 
+!>
+!>  From the GAO the density (RHO) is calculated for each grid point and the
+!>  gradient of the density (GRAD) is calculated.
 !>  The number of electrons is calculated (an estimate of the error of the grid)
-!>  and a generic function call CB is called. CB is an input argument, so when 
-!>  you call II_DFTINT1 you can call it with for instance II_DFT_KSMGGA, and 
-!>  II_DFTINT1 therefore calls II_DFT_KSMGGA. II_DFT_KSMGGA and all other 
-!>  'worker' routines are for now in the II_dft_ksm.f90 file. 
+!>  and a generic function call CB is called. CB is an input argument, so when
+!>  you call II_DFTINT1 you can call it with for instance II_DFT_KSMGGA, and
+!>  II_DFTINT1 therefore calls II_DFT_KSMGGA. II_DFT_KSMGGA and all other
+!>  'worker' routines are for now in the II_dft_ksm.f90 file.
 SUBROUTINE II_DFTINT1(LUPRI,IPRINT,DMAT,NBAST,DFT,BAS,&
      & NDMAT,NGEODRV,DOLND,CB,DFTDATA,ELECTRONS,&
      & NDER,NTYPSO,NSOB,DOGGA,NELECTRONS,noOMP,UNRES,&
      & USE_MPI,numnodes,node,GridObject,maxNactbast,&
-     & GRIDITERATIONS) 
+     & GRIDITERATIONS)
 IMPLICIT NONE
 !> the logical unit number for the output file
 INTEGER,intent(in) :: LUPRI
@@ -156,11 +154,11 @@ INTEGER,intent(in)  :: NDMAT
 !> the order of geometrical derivative
 INTEGER,intent(in)  :: NGEODRV
 !> do london derivative GAOs?
-LOGICAL,intent(in)  :: DOLND 
-!> Unrestricted 
-LOGICAL,intent(in)  :: UNRES 
-!> the NAME OF external SUBROUTINE TO CALL 
-EXTERNAL CB 
+LOGICAL,intent(in)  :: DOLND
+!> Unrestricted
+LOGICAL,intent(in)  :: UNRES
+!> the NAME OF external SUBROUTINE TO CALL
+EXTERNAL CB
 !> contains the data that must be given to the CB routine
 TYPE(DFTDATATYPE),intent(inout) :: DFTDATA
 !> number of electrons from nummerical integration
@@ -235,7 +233,7 @@ IF(PRINTTIM)THEN
    ENDIF
 #endif
 ENDIF
-IF(SETIT)THEN 
+IF(SETIT)THEN
    !set global variable concerning how many time we should read from disk
    GRIDITERATIONS=IT
 ELSE
@@ -298,7 +296,7 @@ call mem_dft_dealloc(MVALUE)
 call mem_dft_dealloc(NVALUE)
 !
 ! Test on the number of electrons
-!   
+!
 ELECTRONS(1:ndmat) = TELECTRONS(1:ndmat)
 #ifndef VAR_MPI
 IF (DFT%testNelectrons) THEN
@@ -354,12 +352,12 @@ INTEGER,intent(in)  :: NDER
 INTEGER,intent(in)    :: SHELLANGMOM(MAXNSHELL)
 !> the maximum angular momentum
 INTEGER,intent(in)  :: MAXANGMOM
-!> MMM=MAXANGMOM*(MAXANGMOM+1)/2*MAXANGMOM*(MAXANGMOM+1)/2 
+!> MMM=MAXANGMOM*(MAXANGMOM+1)/2*MAXANGMOM*(MAXANGMOM+1)/2
 INTEGER,intent(in)  :: MMM
 !> place in GAO to place LONDON contrib
 INTEGER,intent(in)  :: NSOB
 real(realk),intent(in) :: DMAT(NBAST,NBAST,NDMAT)
-!> the number of unique shells (also different contraction coefficients matrices) 
+!> the number of unique shells (also different contraction coefficients matrices)
 INTEGER,intent(in)  :: ushells
 !> a contraction coefficient matrix for all the unique shells
 TYPE(LSMATRIX),intent(in):: CC(ushells)
@@ -379,8 +377,8 @@ LOGICAl :: DOMETA = .FALSE. !Should be changed to input (perhaps integer 0 lda, 
 !> shoould OpenMP be deactivated
 LOGICAL  :: noOMP
 !> do london derivative GAOs?
-LOGICAL,intent(in) :: DOLND 
-!> the index to start in PRIEXP(MXPRIM) for a given shell index 
+LOGICAL,intent(in) :: DOLND
+!> the index to start in PRIEXP(MXPRIM) for a given shell index
 INTEGER,intent(in) :: PRIEXPSTART(MAXNSHELL)
 !> for a given shell index it gives the corresponding starting orbital
 INTEGER,intent(in)    :: NSTART(MAXNSHELL)
@@ -399,20 +397,20 @@ logical,intent(in) :: unres,Spherical
 integer,intent(in) :: spindex(spsize2)
 integer,intent(in) :: LVALUE(MMM,MAXANGMOM),MVALUE(MMM,MAXANGMOM),NVALUE(MMM,MAXANGMOM)
 integer(kind=ls_mpik),intent(in) ::  node
-!> the NAME OF external SUBROUTINE TO CALL 
-EXTERNAL CB 
-!INTEGER,intent(in) :: XC_JOB 
+!> the NAME OF external SUBROUTINE TO CALL
+EXTERNAL CB
+!INTEGER,intent(in) :: XC_JOB
 !
 !real(realk) :: RHOA(MXBLLEN,NDMAT),GRADA(3,MXBLLEN,NDMAT),WEIGHT(NBUFLEN)
 !real(realk),target :: COOR(3,NBUFLEN)
 !real(realk) :: ACTIVE_DMAT(NBAST*NBAST*NDMAT)
-!real(realk) :: GAO(MXBLLEN*NBAST*NTYPSO) 
+!real(realk) :: GAO(MXBLLEN*NBAST*NTYPSO)
 INTEGER :: NactBAS
 INTEGER,pointer :: SHELLBLOCKS(:,:),BLOCKS(:,:)
 real(realk),pointer :: RHOA(:,:),GRADA(:,:,:),TAU(:,:),WEIGHT(:)
 real(realk),pointer :: COOR(:,:)
 real(realk),pointer :: ACTIVE_DMAT(:)
-real(realk),pointer :: GAO(:) 
+real(realk),pointer :: GAO(:)
 real(realk),pointer :: GAOGMX(:)
 !INTEGER,pointer :: SHELLBLOCKS(:,:),BLOCKS(:,:)
 !INTEGER :: NactBAS
@@ -432,7 +430,7 @@ LUGRID=-1
 call setNoOMP(noOMP)
 call get_quadfilename(filename,nbast,node,GridId)
 INQUIRE(file=filename,EXIST=grid_exists)
-IF(grid_exists)THEN 
+IF(grid_exists)THEN
    CALL LSOPEN(LUGRID,filename,'OLD','UNFORMATTED')
    rewind(LUGRID)
 ELSE
@@ -445,7 +443,7 @@ IF(.NOT.noOMP) call mem_dft_TurnONThread_Memory()
 !$OMP PARALLEL IF(.NOT.noOMP) PRIVATE(XX,NSHELLBLOCKS,SHELLBLOCKS,COOR,COOR_pt,WEIGHT,IPT,NCURLEN,&
 !$OMP ACTIVE_DMAT,BLOCKS,RHOA,GRADA,TAU,GAO,NLEN,NactBAS,INXACT,I,IDMAT,myDFTdata,WORK,WORKLENGTH,W1,&
 !$OMP W2,W3,W4,W5,W6,W7,W8,tid,nthreads,IDMAT1,IDMAT2,WORKLENGTH2,GAOGMX,&
-!$OMP GAOMAX) FIRSTPRIVATE(myBoxMemRequirement)& 
+!$OMP GAOMAX) FIRSTPRIVATE(myBoxMemRequirement)&
 !$OMP SHARED(ushells,CC,CCSTART,CCINDEX,CENT,Dmat,Spherical,dometa,&
 !$OMP dogga,PRIEXPSTART,nsob,shellangmom,MMM,maxangmom,nstart,priexp,rhothr,spsize,spsize2,sphmat,&
 !$OMP spindex,DFTdata,noOMP,NBUFLEN,it,lupri,nbast,maxnshell,ndmat,nder,mxprim,unres,&
@@ -468,7 +466,7 @@ call mem_dft_alloc(TAU,MXBLLEN,NDMAT)
 call mem_dft_alloc(WEIGHT,NBUFLEN)
 call mem_dft_alloc(COOR,3,NBUFLEN)
 call mem_dft_alloc(ACTIVE_DMAT,maxNactBAST*maxNactBAST*NDMAT)
-call mem_dft_alloc(GAO,MXBLLEN*maxNactBAST*NTYPSO) 
+call mem_dft_alloc(GAO,MXBLLEN*maxNactBAST*NTYPSO)
 call mem_dft_alloc(GAOGMX,maxNactBAST)
 !mem required in the ksm_worker routines
 WORKLENGTH = DFTdata%nWorkNactBastNblen*myBoxMemRequirement &
@@ -481,11 +479,11 @@ ELSE
    WORKLENGTH2 = maxNactBAST*maxNactBAST+maxNactBAST+2*MIN(myBoxMemRequirement,MXBLLEN*maxNactBAST)
 ENDIF
 IF (NDER.GT. 0) THEN !Used in BLGETGA1
-   maxKCKTA = maxangmom*(maxangmom+1)/2 
+   maxKCKTA = maxangmom*(maxangmom+1)/2
    WORKLENGTH2 = MAX(WORKLENGTH2,(9+4*maxKCKTA)*MXBLLEN+maxNactBAST)
 ENDIF
 IF(WORKLENGTH.EQ.0)THEN
-   WORKLENGTH = WORKLENGTH2 
+   WORKLENGTH = WORKLENGTH2
 ELSE
    WORKLENGTH = MAX(WORKLENGTH,WORKLENGTH2)
 ENDIF
@@ -505,9 +503,9 @@ DO XX=1+tid,IT,nthreads
 !  The data is read to coor array that will contain
 !  the grid point coordinates and to weight that will contain
 !  the associated weights. These arrays must be preallocated and have
-!  length nbuflen. 
+!  length nbuflen.
 !
-!  The information about the basis function shells relevant for 
+!  The information about the basis function shells relevant for
 !  this chunk of grid points is returned
 !  via nshellblocks and nshellblocks arguments. We do not
 !  return the active shell numbers each other separately. They can be
@@ -546,7 +544,7 @@ DO XX=1+tid,IT,nthreads
          W1 = 1; W2 = NactBAS*NactBAS                   !Dred(NactBas*NactBas)
          W3 = NactBAS*NactBAS+1
          W4 = NactBAS*NactBAS+4*NCURLEN*NactBAS         !GAORED(NCURLEN,NactBAS,4)
-         W5 = NactBAS*NactBAS+4*NCURLEN*NactBAS+1       
+         W5 = NactBAS*NactBAS+4*NCURLEN*NactBAS+1
          W6 = NactBAS*NactBAS+8*NCURLEN*NactBAS         !TMP(NCURLEN,NactBAS,4)
          CALL II_GETRHO_BLOCKED_META(LUPRI,ACTIVE_DMAT,NactBAS,GAO,NTYPSO,&
               & NSHELLBLOCKS,MAXNSHELL,BLOCKS,NCURLEN,NDMAT,RHOA,GRADA,TAU,RHOTHR,MXBLLEN,WORK(W1:W2),&
@@ -558,7 +556,7 @@ DO XX=1+tid,IT,nthreads
          W1 = 1; W2 = NactBAS*NactBAS                   !Dred(NactBas*NactBas)
          W3=  NactBAS*NactBAS+1
          W4 = NactBAS*NactBAS+4*NCURLEN*NactBAS         !GAORED(NCURLEN,NactBAS,4)
-         W5 = NactBAS*NactBAS+4*NCURLEN*NactBAS+1       
+         W5 = NactBAS*NactBAS+4*NCURLEN*NactBAS+1
          W6 = NactBAS*NactBAS+5*NCURLEN*NactBAS         !TMP(NCURLEN,NactBAS)
          CALL II_GETRHO_BLOCKED_GGA(LUPRI,ACTIVE_DMAT,NactBAS,GAO,NTYPSO,&
               & NSHELLBLOCKS,MAXNSHELL,BLOCKS,NCURLEN,NDMAT,RHOA,GRADA,&
@@ -571,7 +569,7 @@ DO XX=1+tid,IT,nthreads
          W1 = 1; W2 = NactBAS*NactBAS                   !DRED(NactBas*NactBas)
          W3=  NactBAS*NactBAS+1
          W4 = NactBAS*NactBAS+NCURLEN*NactBAS           !GAORED(NCURLEN,NactBAS)
-         W5 = NactBAS*NactBAS+NCURLEN*NactBAS+1       
+         W5 = NactBAS*NactBAS+NCURLEN*NactBAS+1
          W6 = NactBAS*NactBAS+2*NCURLEN*NactBAS         !TMP(NCURLEN,NactBAS)
          CALL II_GETRHO_BLOCKED_LDA(LUPRI,ACTIVE_DMAT,NactBAS,GAO,NTYPSO,&
               & NSHELLBLOCKS,MAXNSHELL,BLOCKS,NCURLEN,NDMAT,RHOA,RHOTHR,&
@@ -592,7 +590,7 @@ DO XX=1+tid,IT,nthreads
       ELSE
        DO IDMAT = 1,NDMAT
         DO I = 1, NCURLEN
-         TELECTRONS(IDMAT)=TELECTRONS(IDMAT)+WEIGHT(IPT+I-1)*RHOA(I,IDMAT) 
+         TELECTRONS(IDMAT)=TELECTRONS(IDMAT)+WEIGHT(IPT+I-1)*RHOA(I,IDMAT)
         END DO
        ENDDO
       ENDIF
@@ -609,7 +607,7 @@ call mem_dft_dealloc(TAU)
 call mem_dft_dealloc(WEIGHT)
 call mem_dft_dealloc(COOR)
 call mem_dft_dealloc(ACTIVE_DMAT)
-call mem_dft_dealloc(GAO) 
+call mem_dft_dealloc(GAO)
 call mem_dft_dealloc(INXACT)
 call mem_dft_dealloc(SHELLBLOCKS)
 call mem_dft_dealloc(BLOCKS)
@@ -651,7 +649,7 @@ END SUBROUTINE DETERMINE_NACTIVEORB
 !> \brief build indexhandling from active index to orbitalindex
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE BUILD_INXACT(NactBAS,NSHELLBLOCKS,BLOCKS,INXACT,MAXNSHELL) 
+SUBROUTINE BUILD_INXACT(NactBAS,NSHELLBLOCKS,BLOCKS,INXACT,MAXNSHELL)
 IMPLICIT NONE
 INTEGER,intent(in) :: NSHELLBLOCKS,MAXNSHELL,NactBAS
 INTEGER,intent(in) :: BLOCKS(2,MAXNSHELL)
@@ -673,7 +671,7 @@ END SUBROUTINE BUILD_INXACT
 !> \author T. Kjaergaard
 !> \date 2010
 SUBROUTINE CONSTRUCT_ACTIVE_DMAT(NSHELLBLOCKS,MAXNSHELL,BLOCKS,DMAT,NBAST,ACTIVE_DMAT,NactBAS,NDMAT,INXACT)
-IMPLICIT NONE 
+IMPLICIT NONE
 INTEGER,intent(in)     :: NSHELLBLOCKS,MAXNSHELL,NBAST,NactBAS,NDMAT
 INTEGER,intent(in)     :: BLOCKS(2,MAXNSHELL)
 INTEGER,intent(in)    :: INXACT(NactBAS)
@@ -699,9 +697,9 @@ END SUBROUTINE CONSTRUCT_ACTIVE_DMAT
 !> \author T. Kjaergaard
 !> \date 2010
 !>
-!>  NTYPSO determine how many GAOs, geometrical derivatives and 
+!>  NTYPSO determine how many GAOs, geometrical derivatives and
 !>  london derivatives there is needed. NSOB is the place in GAO
-!>  to place mag derivative GAOs 
+!>  to place mag derivative GAOs
 !>
 SUBROUTINE II_SETUPSOS(GEODRV,DOLND,NBAST,NDER,NTYPSO,NSOB)
 IMPLICIT NONE
@@ -723,7 +721,7 @@ IMPLICIT NONE
   IF (NDER.EQ. 3) NTYPSO = 20
   IF (DOLND) THEN
      NTYPSO = NTYPSO + 3
-     NSOB   = NTYPSO - 2 
+     NSOB   = NTYPSO - 2
      IF (NDER.GT. 0) THEN
         NTYPSO = NTYPSO + 9
      END IF
@@ -779,7 +777,7 @@ call mem_dft_alloc(PA2,NVCLEN)
 SPVAL=1
 !!#if 1
 IF(NDER.GT. 1) THEN
-   ! fixme - this won't scale linearly 
+   ! fixme - this won't scale linearly
    CALL LS_DZERO(GAO(1,1,5),6*NactBAS*NVCLEN)
    IF(NDER.GT. 2)THEN
       CALL LS_DZERO(GAO(1,1,11),10*NactBAS*NVCLEN)
@@ -788,7 +786,7 @@ END IF
 !!!#else
 !! this should be activated one I have modified the II_BLGETGA2 routine
 !!IF(NDER.GT. 2) THEN
-!!   ! fixme - this won't scale linearly 
+!!   ! fixme - this won't scale linearly
 !!   CALL LS_DZERO(GAO(1,1,11),10*NactBAS*NVCLEN)
 !!END IF
 !!#endif
@@ -797,8 +795,8 @@ DO IBL = 1, NBLCNT
    DO ISHELA = IBLCKS(1,IBL),IBLCKS(2,IBL)
 !      IORB =   NSTART(ISHELA)+1  !ORBITALINDEX NOT USED
       SHELLANGMOMA = SHELLANGMOM(ISHELA)
-      KHKTA  = 2*(SHELLANGMOMA-1)+1  
-      KCKTA  = SHELLANGMOMA*(SHELLANGMOMA+1)/2  
+      KHKTA  = 2*(SHELLANGMOMA-1)+1
+      KCKTA  = SHELLANGMOMA*(SHELLANGMOMA+1)/2
       SPVAL= KCKTA*KCKTA
       JSTA = PRIEXPSTART(ISHELA)
       CENX = CENT(1,ISHELA)!+ ORIG(1)
@@ -823,7 +821,7 @@ DO IBL = 1, NBLCNT
 !!$         ENDDO
 !!$      ENDIF
       DO I=1,NVCLEN !gridpoints
-         PA(1,i) = COOR(1,i)-CENX 
+         PA(1,i) = COOR(1,i)-CENX
          PA(2,i) = COOR(2,i)-CENY
          PA(3,i) = COOR(3,i)-CENZ
       END DO
@@ -841,19 +839,19 @@ DO IBL = 1, NBLCNT
          W2 = NVCLEN               !GA(NVCLEN)
          W3 = NVCLEN+1
          W4 = 2*NVCLEN             !GU(NVCLEN)
-         W5 = 2*NVCLEN+1 
+         W5 = 2*NVCLEN+1
          W6 = (2+KCKTA)*NVCLEN     !GAO(NVCLEN,KCKTA)
-         W7 = (2+KCKTA)*NVCLEN+1  
-         W8 = (2+2*KCKTA)*NVCLEN   !GAOX(NVCLEN,KCKTA) 
+         W7 = (2+KCKTA)*NVCLEN+1
+         W8 = (2+2*KCKTA)*NVCLEN   !GAOX(NVCLEN,KCKTA)
          W9 = (2+2*KCKTA)*NVCLEN+1
-         W10= (2+3*KCKTA)*NVCLEN   !GAOY(NVCLEN,KCKTA) 
+         W10= (2+3*KCKTA)*NVCLEN   !GAOY(NVCLEN,KCKTA)
          W11= (2+3*KCKTA)*NVCLEN+1
-         W12= (2+4*KCKTA)*NVCLEN   !GAOZ(NVCLEN,KCKTA) 
+         W12= (2+4*KCKTA)*NVCLEN   !GAOZ(NVCLEN,KCKTA)
          W13= (2+4*KCKTA)*NVCLEN+1
          W14= (3+4*KCKTA)*NVCLEN   !GAX(NVCLEN)
          W15= (3+4*KCKTA)*NVCLEN+1
          W16= (4+4*KCKTA)*NVCLEN   !GAY(NVCLEN)
-         W17= (4+4*KCKTA)*NVCLEN+1 
+         W17= (4+4*KCKTA)*NVCLEN+1
          W18= (5+4*KCKTA)*NVCLEN   !GAZ(NVCLEN)
          W19= (5+4*KCKTA)*NVCLEN+1
          W20= (6+4*KCKTA)*NVCLEN   !P0(NVCLEN)
@@ -905,7 +903,7 @@ DO IBL = 1, NBLCNT
             END DO
          END IF
       END IF
-!!$      IF (NDER.GT. 1.OR.SHELLANGMOMA .GE. 3.OR.DOLND) THEN !d orbitals or deriv      
+!!$      IF (NDER.GT. 1.OR.SHELLANGMOMA .GE. 3.OR.DOLND) THEN !d orbitals or deriv
 !!$         call mem_dft_dealloc(LVALUE)
 !!$         call mem_dft_dealloc(MVALUE)
 !!$         call mem_dft_dealloc(NVALUE)
@@ -1061,7 +1059,7 @@ IF (NRED.GT. 0) THEN
       IF(XCintNoOMP)THEN
          CALL DGEMM("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED,NVCLEN,&
               &     DRED(1:NRED*NRED),NRED,0.0E0_realk,TMP,NVCLEN)
-      ELSE !Use Thread Safe version 
+      ELSE !Use Thread Safe version
          CALL DGEMM_TS("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED,NVCLEN,&
               &     DRED(1:NRED*NRED),NRED,0.0E0_realk,TMP,NVCLEN)
       ENDIF
@@ -1167,13 +1165,13 @@ DO IBL=1, NBLOCKS
 ENDDO
 IF (NRED.GT. 0) THEN
    DO IDMAT=1,NDMAT
-      IF(NRED.EQ.NactBAS)THEN 
+      IF(NRED.EQ.NactBAS)THEN
          !no screening
          !First half-contraction of Gaussian AO with density-matrix
          IF(XCintNoOMP)THEN
             CALL DGEMM("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED,NVCLEN,&
                  &     DMAT(1:NRED,1:NRED,IDMAT),NRED,0.0E0_realk,TMP,NVCLEN)
-         ELSE !Use Thread Safe version 
+         ELSE !Use Thread Safe version
             CALL DGEMM_TS("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED,NVCLEN,&
                  &     DMAT(1:NRED,1:NRED,IDMAT),NRED,0.0E0_realk,TMP,NVCLEN)
          ENDIF
@@ -1191,7 +1189,7 @@ IF (NRED.GT. 0) THEN
          IF(XCintNoOMP)THEN
             CALL DGEMM("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED,NVCLEN,&
                  &     DRED,NRED,0.0E0_realk,TMP,NVCLEN)
-         ELSE !Use Thread Safe version 
+         ELSE !Use Thread Safe version
             CALL DGEMM_TS("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED,NVCLEN,&
                  &     DRED,NRED,0.0E0_realk,TMP,NVCLEN)
          ENDIF
@@ -1215,7 +1213,7 @@ IF (NRED.GT. 0) THEN
    !Hack Severeal functionals does not handle a zero density - so
    !     we set these values explicitly to some small value.
    !     Should instead skip these contributions.
-   DO IDMAT=1,NDMAT   
+   DO IDMAT=1,NDMAT
       DO K = 1, NVCLEN
          IF (ABS(RHO(K,IDMAT)).LE. 1.0E-20_realk) RHO(K,IDMAT) = 1.0E-20_realk
          IF (ABS(GRAD(1,K,IDMAT)).LE. 1.0E-20_realk) GRAD(1,K,IDMAT) = 1.0E-20_realk
@@ -1316,7 +1314,7 @@ DO IBL=1, NBLOCKS
 ENDDO
 IF (NRED.GT. 0) THEN
    DO IDMAT=1,NDMAT
-      IF(NRED.EQ.NactBAS)THEN 
+      IF(NRED.EQ.NactBAS)THEN
          !no screening
          !First half-contraction of Gaussian AO with density-matrix
          IF(XCintNoOMP)THEN
@@ -1328,7 +1326,7 @@ IF (NRED.GT. 0) THEN
                  &     DMAT(1:NRED,1:NRED,IDMAT),NRED,0.0E0_realk,TMP(:,:,3),NVCLEN)
             CALL DGEMM("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED(:,:,4),NVCLEN,&
                  &     DMAT(1:NRED,1:NRED,IDMAT),NRED,0.0E0_realk,TMP(:,:,4),NVCLEN)
-         ELSE !Use Thread Safe version 
+         ELSE !Use Thread Safe version
             CALL DGEMM_TS("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED(:,:,1),NVCLEN,&
                  &     DMAT(1:NRED,1:NRED,IDMAT),NRED,0.0E0_realk,TMP(:,:,1),NVCLEN)
             CALL DGEMM_TS("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED(:,:,2),NVCLEN,&
@@ -1358,7 +1356,7 @@ IF (NRED.GT. 0) THEN
                  &     DRED,NRED,0.0E0_realk,TMP(:,:,3),NVCLEN)
             CALL DGEMM("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED(:,:,4),NVCLEN,&
                  &     DRED,NRED,0.0E0_realk,TMP(:,:,4),NVCLEN)
-         ELSE !Use Thread Safe version 
+         ELSE !Use Thread Safe version
             CALL DGEMM_TS("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED(:,:,1),NVCLEN,&
                  &     DRED,NRED,0.0E0_realk,TMP(:,:,1),NVCLEN)
             CALL DGEMM_TS("N","N",NVCLEN,NRED,NRED,1E0_realk,GAORED(:,:,2),NVCLEN,&
@@ -1390,7 +1388,7 @@ IF (NRED.GT. 0) THEN
    !Hack Severeal functionals does not handle a zero density - so
    !     we set these values explicitly to some small value.
    !     Should instead skip these contributions.
-   DO IDMAT=1,NDMAT   
+   DO IDMAT=1,NDMAT
       DO K = 1, NVCLEN
          IF (ABS(RHO(K,IDMAT)).LE. 1.0E-20_realk) RHO(K,IDMAT) = 1.0E-20_realk
          IF (ABS(GRAD(1,K,IDMAT)).LE. 1.0E-20_realk) GRAD(1,K,IDMAT) = 1.0E-20_realk
@@ -1472,11 +1470,11 @@ DO K = 1, NVCLEN
    GMAX = MAX(GMAX,ABS(GA(K)))
 END DO
 
-!     
+!
 !     contracted orbitals
 !
 IF (SHELLANGMOMA .EQ. 1) THEN      !s orbitals
-   IF (GMAX .GT. DFTHRI) THEN 
+   IF (GMAX .GT. DFTHRI) THEN
       DO K = 1, NVCLEN
          GAO(K,ISTART1,1) = GA(K)
       END DO
@@ -1506,7 +1504,7 @@ ELSEIF (SHELLANGMOMA .EQ. 3) THEN !d orbitals
             GAO(K,ISTART4,1) = PA(1,K)*PA(3,K)*GA(K)
             GAO(K,ISTART5,1) = 0.5E0_realk*(PA(1,K)*PA(1,K) - PA(2,K)*PA(2,K))*GA(K)
          END DO
-      ELSE 
+      ELSE
          CALL LS_DZERO(GAO(1,ISTART1,1),NVCLEN)
          CALL LS_DZERO(GAO(1,ISTART2,1),NVCLEN)
          CALL LS_DZERO(GAO(1,ISTART3,1),NVCLEN)
@@ -1526,7 +1524,7 @@ ELSEIF (SHELLANGMOMA .EQ. 3) THEN !d orbitals
             GAO(K,ISTART2,1) = PA_2*GAX
             GAO(K,ISTART3,1) = PA_3*GAX
             GAO(K,ISTART4,1) = PA_2*GAY
-            GAO(K,ISTART5,1) = PA_3*GAY 
+            GAO(K,ISTART5,1) = PA_3*GAY
             GAO(K,ISTART6,1) = PA_3*GAZ
          END DO
       ELSE
@@ -1555,7 +1553,7 @@ ELSEIF (SHELLANGMOMA .EQ. 4) THEN !f orbitals
          DO K = 1, NVCLEN
             GAO(K,ISTART+1,1) = &
                  & + 0.612372435695794E0_realk*CINT2(K,2) &
-                 & - 0.204124145231932E0_realk*CINT2(K,7) 
+                 & - 0.204124145231932E0_realk*CINT2(K,7)
          ENDDO
          DO K = 1, NVCLEN
             GAO(K,ISTART+2,1) = CINT2(K,5)
@@ -1662,7 +1660,7 @@ SUBROUTINE II_BLGETGA1(LUPRI,NVCLEN,NactBAS,NTYPSO,SHELLANGMOMA,KHKTA,KCKTA,MXPR
                      & CSP,GAO,IADR,PA,PA2,DFTHRI,CC,CCSTART,PRIEXP,LVALUE,MVALUE,&
                      & NVALUE,SPVAL,Spherical,GA,GU,CAO,CAOX,CAOY,CAOZ,GAX,GAY,GAZ,&
                      & P0,FX,FY,FZ)
- 
+
 IMPLICIT NONE
 INTEGER,intent(in)        :: NVCLEN,NactBAS,MXPRIM,KHKTA,JSTA,KCKTA,LUPRI,SHELLANGMOMA
 INTEGER,intent(in)        :: SPVAL,IADR,NTYPSO,LVALUE(SPVAL),MVALUE(SPVAL),NVALUE(SPVAL)
@@ -1732,7 +1730,7 @@ IF (SHELLANGMOMA .EQ. 1) THEN
       END DO
       DO K = 1, NVCLEN
          GAO(K,ISTART1,IZ) = PA(3,K)*GU(K)
-      END DO  
+      END DO
    ELSE
       CALL LS_DZERO(GAO(1,ISTART1,I0),NVCLEN)
       CALL LS_DZERO(GAO(1,ISTART1,IX),NVCLEN)
@@ -1822,7 +1820,7 @@ ELSE
             END DO
          ELSE
             TEMPI = ISTART+ICOMPA
-            DO K = 1, NVCLEN            
+            DO K = 1, NVCLEN
                GAO(K,TEMPI,I0) = GA(K)*P0(K)
             END DO
             DO K = 1, NVCLEN
@@ -1841,13 +1839,13 @@ ELSE
             DO K = 1, NVCLEN
                GAO(K,ISTART1,I0) = CSP(1,2)*CAO(K,2)
                GAO(K,ISTART2,I0) = CSP(2,5)*CAO(K,5)
-               GAO(K,ISTART3,I0) = CSP(3,1)*CAO(K,1) + CSP(3,4)*CAO(K,4)& 
+               GAO(K,ISTART3,I0) = CSP(3,1)*CAO(K,1) + CSP(3,4)*CAO(K,4)&
                &                               + CSP(3,6)*CAO(K,6)
                GAO(K,ISTART4,I0) = CSP(4,3)*CAO(K,3)
                GAO(K,ISTART5,I0) = CSP(5,1)*CAO(K,1) + CSP(5,4)*CAO(K,4)
                GAO(K,ISTART1,IX) = CSP(1,2)*CAOX(K,2)
                GAO(K,ISTART2,IX) = CSP(2,5)*CAOX(K,5)
-               GAO(K,ISTART3,IX) = CSP(3,1)*CAOX(K,1) + CSP(3,4)*CAOX(K,4)& 
+               GAO(K,ISTART3,IX) = CSP(3,1)*CAOX(K,1) + CSP(3,4)*CAOX(K,4)&
                &                                + CSP(3,6)*CAOX(K,6)
                GAO(K,ISTART4,IX) = CSP(4,3)*CAOX(K,3)
                GAO(K,ISTART5,IX) = CSP(5,1)*CAOX(K,1) + CSP(5,4)*CAOX(K,4)
@@ -1859,7 +1857,7 @@ ELSE
                GAO(K,ISTART5,IY) = CSP(5,1)*CAOY(K,1) + CSP(5,4)*CAOY(K,4)
                GAO(K,ISTART1,IZ) = CSP(1,2)*CAOZ(K,2)
                GAO(K,ISTART2,IZ) = CSP(2,5)*CAOZ(K,5)
-               GAO(K,ISTART3,IZ) = CSP(3,1)*CAOZ(K,1) + CSP(3,4)*CAOZ(K,4)& 
+               GAO(K,ISTART3,IZ) = CSP(3,1)*CAOZ(K,1) + CSP(3,4)*CAOZ(K,4)&
                &                                + CSP(3,6)*CAOZ(K,6)
                GAO(K,ISTART4,IZ) = CSP(4,3)*CAOZ(K,3)
                GAO(K,ISTART5,IZ) = CSP(5,1)*CAOZ(K,1) + CSP(5,4)*CAOZ(K,4)
@@ -1867,10 +1865,10 @@ ELSE
          ELSE
             DO I = 1, KHKTA
                DO K = 1, NVCLEN
-                  P0(K) = D0 
-                  FX(K) = D0 
-                  FY(K) = D0 
-                  FZ(K) = D0 
+                  P0(K) = D0
+                  FX(K) = D0
+                  FY(K) = D0
+                  FZ(K) = D0
                END DO
                DO J = 1, KCKTA
                   SPHFAC = CSP(I,J)
@@ -1995,7 +1993,7 @@ DO IV = 1, NVCLEN
             L = LVALUETK(ICOMPA)
             M = MVALUETK(ICOMPA)
             N = NVALUETK(ICOMPA)
-!                            
+!
             PXD = D0
             PYD = D0
             PZD = D0
@@ -2014,7 +2012,7 @@ DO IV = 1, NVCLEN
             PXP = TAPAX*PX0
             PYP = TAPAY*PY0
             PZP = TAPAZ*PZ0
-            P000 = PX0*PY0*PZ0 
+            P000 = PX0*PY0*PZ0
             IF (SHELLANGMOMA.EQ. 1) THEN
                ! s orbitals
                GAXX = TAPAX*TAPAX + TALPH
@@ -2031,7 +2029,7 @@ DO IV = 1, NVCLEN
                GAXY = TAPAX*TAPAY*P000+(PXP*PYM+PXM*PYP)*PZ0
                GAXZ = TAPAX*TAPAZ*P000+(PXP*PZM+PXM*PZP)*PY0
                GAYZ = TAPAY*TAPAZ*P000+(PYP*PZM+PYM*PZP)*PX0
-            ELSE 
+            ELSE
                ! d and higher orbitals
                GAXX = (TAPAX*TAPAX + TALPH*(2*L+1))*P000 + PXD*PY0*PZ0
                GAYY = (TAPAY*TAPAY + TALPH*(2*M+1))*P000 + PX0*PYD*PZ0
@@ -2041,16 +2039,16 @@ DO IV = 1, NVCLEN
                GAYZ = TAPAY*TAPAZ*P000 + (PYP*PZM+PYM*PZP+PYM*PZM)*PX0
             END IF
             IF (Spherical.AND.SHELLANGMOMA.GT. 2) THEN
-               CAOXX(ICOMPA) = CAOXX(ICOMPA) + GAXX*GA 
-               CAOXY(ICOMPA) = CAOXY(ICOMPA) + GAXY*GA 
+               CAOXX(ICOMPA) = CAOXX(ICOMPA) + GAXX*GA
+               CAOXY(ICOMPA) = CAOXY(ICOMPA) + GAXY*GA
                CAOXZ(ICOMPA) = CAOXZ(ICOMPA) + GAXZ*GA
                CAOYY(ICOMPA) = CAOYY(ICOMPA) + GAYY*GA
                CAOYZ(ICOMPA) = CAOYZ(ICOMPA) + GAYZ*GA
                CAOZZ(ICOMPA) = CAOZZ(ICOMPA) + GAZZ*GA
             ELSE
                TEMPI = ISTART+ICOMPA
-               GAOXX(IV,TEMPI) = GAOXX(IV,TEMPI) + GAXX*GA 
-               GAOXY(IV,TEMPI) = GAOXY(IV,TEMPI) + GAXY*GA 
+               GAOXX(IV,TEMPI) = GAOXX(IV,TEMPI) + GAXX*GA
+               GAOXY(IV,TEMPI) = GAOXY(IV,TEMPI) + GAXY*GA
                GAOXZ(IV,TEMPI) = GAOXZ(IV,TEMPI) + GAXZ*GA
                GAOYY(IV,TEMPI) = GAOYY(IV,TEMPI) + GAYY*GA
                GAOYZ(IV,TEMPI) = GAOYZ(IV,TEMPI) + GAYZ*GA
@@ -2061,12 +2059,12 @@ DO IV = 1, NVCLEN
    END DO
    IF (Spherical.AND.SHELLANGMOMA.GT. 2) THEN
       DO I = 1,KHKTA
-         SPHXX = D0 
-         SPHXY = D0 
-         SPHXZ = D0 
-         SPHYY = D0 
-         SPHYZ = D0 
-         SPHZZ = D0 
+         SPHXX = D0
+         SPHXY = D0
+         SPHXZ = D0
+         SPHYY = D0
+         SPHYZ = D0
+         SPHZZ = D0
          DO J = 1, KCKTA
             SPHFAC = CSP(I,J)
 !            IF (ABS(SPHFAC).GT.D0) THEN
@@ -2171,7 +2169,7 @@ END SUBROUTINE SHELL_TO_ACTORB
 !> \brief build spherical transformation matrices
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE Build_PRECALCULATED_SPHMAT(LUPRI,MAXANGMOM,SIZE,SPHMAT,SPINDEX) 
+SUBROUTINE Build_PRECALCULATED_SPHMAT(LUPRI,MAXANGMOM,SIZE,SPHMAT,SPINDEX)
 IMPLICIT NONE
 INTEGER,intent(in)        :: MAXANGMOM,SIZE,LUPRI
 INTEGER,intent(inout)     :: SPINDEX(MAXANGMOM+1)
@@ -2188,7 +2186,7 @@ INTEGER  :: M,Ncol,Nrow,INDEX,NDIM,STARTINDEX
 IF(MAXANGMOM .LE. 1)CALL LSQUIT('ERROR IN Build_PRECALCULATED_SPHMAT',lupri)
 ! CALL LS_DZERO(SPHMAT,SIZE) SHOULD BE DONE OUTSIDE
 
-nANGMOM=MAXANGMOM+1 
+nANGMOM=MAXANGMOM+1
 NSIZE=0
 STARTINDEX=1
 SPINDEX(1)=1
@@ -2198,18 +2196,18 @@ DO I=3,nANGMOM
    L = I-1 !angmom
    NRow = 2*L+1
    NCol = (L+1)*(L+2)/2
-DO M1 = 0, 2*L 
+DO M1 = 0, 2*L
    M = M1 - L
    IF (L.EQ. 1) THEN
-      IF (M .EQ. -1) MADR =  0  
-      IF (M .EQ.  0) MADR =  1 
-      IF (M .EQ.  1) MADR = -1 
+      IF (M .EQ. -1) MADR =  0
+      IF (M .EQ.  0) MADR =  1
+      IF (M .EQ.  1) MADR = -1
    ELSE
       MADR = M
    END IF
    MABS = ABS(M)
    V0 = 0
-   IF (M .LT. 0) V0 = 1 
+   IF (M .LT. 0) V0 = 1
    FACNRM = D1
    IF (M .NE. 0) FACNRM = SQRT(D2*FACULT(L+MABS,LUPRI)*&
         &FACULT(L-MABS,LUPRI))/(FACULT(L,LUPRI)*(D2**MABS))
@@ -2221,7 +2219,7 @@ DO M1 = 0, 2*L
       !        almost 6.4.48 in the book
       FAC3 = FACNRM*BINOM(L,T/2,LUPRI)*BINOM(L-T/2,MABS+T/2,LUPRI)&
            &                    *BINOM(T/2,U/2,LUPRI)*BINOM(MABS,V,LUPRI)
-      DO A = 0, MIN(0,T+MABS-U-V) 
+      DO A = 0, MIN(0,T+MABS-U-V)
       DO B = 0, MIN(0,U+V)
       DO C = 0, MIN(0,L-T-MABS)
          !           6.4.47 in the book
@@ -2235,7 +2233,7 @@ DO M1 = 0, 2*L
             Z = L-T-MABS-2*C-R
             TOT = X + Y + Z
             IADR = 1 + (2*L+1)*(NCRT(X,Y,Z)-1) + L + MADR+NSIZE
-            SPHMAT(IADR) = SPHMAT(IADR) + FACTOR 
+            SPHMAT(IADR) = SPHMAT(IADR) + FACTOR
          ENDDO
          ENDDO
          ENDDO
@@ -2246,7 +2244,7 @@ DO M1 = 0, 2*L
    ENDDO
    ENDDO
 ENDDO
-   NSIZE= NSIZE+Nrow*Ncol 
+   NSIZE= NSIZE+Nrow*Ncol
    STARTINDEX=STARTINDEX+Nrow*Ncol
 ENDDO
 END SUBROUTINE BUILD_PRECALCULATED_SPHMAT
@@ -2257,17 +2255,11 @@ Character(*),intent(IN)      :: Func
 Real(realk),intent(INOUT)    :: hfweight
 integer                      :: lupri
 integer                      :: ierror,length
-logical                      :: use_xcfun
-
-use_xcfun = .false.
-#ifdef VAR_XCFUN
-use_xcfun = USEXCFUN
-#endif
 
 !For dft calculations, check whether xcfun is to be used or not and 
 !send the functional string accordingly either to the PS  
 !or to the XCfun interface
-IF(.NOT.use_xcfun)THEN
+IF(.NOT.USEXCFUN)THEN
    length = len_trim(Func)
    if (length.gt.1024) &
       & call lsquit('Functional string length exceed 80',-1)
@@ -2277,7 +2269,7 @@ ELSE
 #ifdef VAR_XCFUN
    call xcfun_host_init(Func,hfweight,lupri)
 #else
-   call lsquit('Error: II_DFTsetFunc with usexcfun_save set to true, but program compiled without XCFUN',-1)
+   call lsquit('Error: II_DFTsetFunc with usexcfun set to true, but program compiled without XCFUN',-1)
 #endif
 ENDIF
 
@@ -2306,7 +2298,7 @@ ELSE
 !  call lsquit('Error: II_DFTaddFunc not yet implemented for XCFUN',-1)
   call xcfun_host_augment_func(Func,GGAfactor,lupri)
 #else
-  call lsquit('Error: II_DFTaddFunc with usexcfun_save set to true, but program compiled without XCFUN',-1)
+  call lsquit('Error: II_DFTaddFunc with usexcfun set to true, but program compiled without XCFUN',-1)
 #endif
 ENDIF
 #ifdef VAR_MPI

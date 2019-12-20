@@ -127,29 +127,29 @@ if(NOT ENABLE_MPI)
 endif()
 
 if(ENABLE_XCFUN)
-  add_lsdalton_runtest_v1(
+  add_lsdalton_runtest(
     NAME
       LSDALTON_dftfunc_GGAKey
     LABELS
       "ContinuousIntegration"
     )
-  add_lsdalton_runtest_v1(
+  add_lsdalton_runtest(
     NAME
       LSDALTON_UDFT
     )
-  add_lsdalton_runtest_v1(
+  add_lsdalton_runtest(
     NAME
       LSDALTON_admm_df_unres
     )
   if(ENABLE_RSP)
-    add_lsdalton_runtest_v1(
+    add_lsdalton_runtest(
       NAME
         LSDALTON_df_admm_beta_cam100_xcfun
       LABELS
         "ContinuousIntegration"
       )
   else()
-    add_lsdalton_runtest_v1(
+    add_lsdalton_runtest(
       NAME
         LSDALTON_df_admm_alpha_cam100_xcfun
       LABELS

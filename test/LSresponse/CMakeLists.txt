@@ -46,10 +46,10 @@ if(ENABLE_RSP)
   add_lsdalton_test(NAME LSresponse_mcd_calc       LABELS "lsresponse")
 
   if(ENABLE_XCFUN)
-    add_lsdalton_runtest_v1(NAME LSresponse_xcfun_lda_molgrad LABELS "xcfun;lsresponse;ContinuousIntegration")
-    add_lsdalton_runtest_v1(NAME LSresponse_xcfun_gga_molgrad LABELS "xcfun;lsresponse")
-    add_lsdalton_runtest_v1(NAME LSresponse_xcfun_lda_linrsp  LABELS "xcfun;lsresponse;ContinuousIntegration")
-    add_lsdalton_runtest_v1(NAME LSresponse_xcfun_gga_linrsp  LABELS "xcfun;lsresponse")
+    add_lsdalton_runtest(NAME LSresponse_xcfun_gga_linrsp  LABELS "xcfun;lsresponse")
+    add_lsdalton_runtest(NAME LSresponse_xcfun_gga_molgrad LABELS "xcfun;lsresponse")
+    add_lsdalton_runtest(NAME LSresponse_xcfun_lda_linrsp  LABELS "xcfun;lsresponse;ContinuousIntegration")
+    add_lsdalton_runtest(NAME LSresponse_xcfun_lda_molgrad LABELS "xcfun;lsresponse;ContinuousIntegration")
   endif()
 
   # TODO Uncomment or remove
