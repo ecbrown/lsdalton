@@ -3,11 +3,6 @@ cmake_minimum_required(VERSION 3.14 FATAL_ERROR)
 # set project name and languanges that are involved
 project(LSDALTON LANGUAGES Fortran C CXX)
 
-# The Python interpreter is needed to run tests with Radovan's runtest
-# Further, it is required to get the (optional) Python interface working
-# At least 3.6 required, since earlier versions reached end-of-life
-find_package(Python 3.6 REQUIRED COMPONENTS Interpreter)
-
 # these are paths that CMake will search for cmake
 # module files that end with .cmake
 list(APPEND CMAKE_MODULE_PATH

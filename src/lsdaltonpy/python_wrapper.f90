@@ -9,13 +9,84 @@ module lsdalton_python_wrapper
 
    private
 
+   interface
+     subroutine logger_C(message, level) bind(C, name="logger")
+       import
+       character(kind=c_char, len=1), intent(in) :: message(*)
+       integer(c_int), intent(in), value :: level
+     end subroutine
+   end interface
+
+   public lspy_new
+   public lspy_delete
+   public lspy_deposit
+   public lspy_balance
+
    public lspy_create, lspy_destroy, lspy_natoms, lspy_nbasis, lspy_nelectrons, &
      &    lspy_overlap_matrix, lspy_kinetic_energy_matrix, &
      &    lspy_nuclear_electron_attraction_matrix, lspy_coulomb_matrix, &
      &    lspy_exchange_matrix, lspy_exchange_correlation_matrix, &
      &    lspy_fock_matrix, lspy_diagonalize, lspy_eri
 
+   type :: lspy
+      private
+      real(c_double) :: balance
+      logical :: is_initialized = .false.
+   end type
+
 contains
+
+   function lspy_new() result(context) bind(c)
+     type(lspy), pointer :: f_context
+     type(c_ptr) :: context
+
+     allocate(f_context)
+     f_context%balance = 0.0d0
+     f_context%is_initialized = .true.
+     context = c_loc(f_context)
+   end function
+
+   subroutine lspy_delete(context) bind(c)
+     type(c_ptr), value :: context
+     type(lspy), pointer :: f_context
+
+     call c_f_pointer(context, f_context)
+     call check_valid_context(f_context)
+     f_context%balance = 0.0d0
+     f_context%is_initialized = .false.
+     deallocate(f_context)
+   end subroutine
+
+   subroutine check_valid_context(f_context)
+     type(lspy), pointer, intent(in) :: f_context
+     if (.not. associated(f_context)) then
+        print *, 'ERROR: context is not associated'
+        stop 1
+     end if
+     if (.not. f_context%is_initialized) then
+        print *, 'ERROR: context is not initialized'
+        stop 1
+     end if
+   end subroutine
+
+   subroutine lspy_deposit(context, amount) bind(c)
+     type(c_ptr), value :: context
+     real(c_double), value :: amount
+     type(lspy), pointer :: f_context
+
+     call c_f_pointer(context, f_context)
+     call check_valid_context(f_context)
+     f_context%balance = f_context%balance + amount
+   end subroutine
+
+   real(c_double) function lspy_balance(context) result(balance) bind(c)
+     type(c_ptr), value, intent(in) :: context
+     type(lspy), pointer :: f_context
+
+     call c_f_pointer(context, f_context)
+     call check_valid_context(f_context)
+     balance = f_context%balance
+   end function
 
    !> \brief Creates an lsdalton instance by reading the LSDALTON.INP and MOLECULE.INP
    !> \author S. Reine
@@ -30,6 +101,7 @@ contains
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
 
+   call logger('hellooooooooo', 20)
    call LSlib_init(OnMaster,lupri,luerr, &
         & carray_to_fstring(dalfile, len_dalfile), &
         & carray_to_fstring(molfile, len_molfile))
@@ -309,6 +381,29 @@ contains
         if (array_c(i) == c_null_char) exit
         string_f03(i:i) = array_c(i)
      end do
+   end function
+
+   subroutine logger(message, level)
+     character(len=*), intent(in) :: message
+     integer, intent(in) :: level
+
+     call logger_C(fstring_to_carray(message), int(level, kind=c_int))
+   end subroutine
+
+   ! \brief Convert a Fortran string into a C string.
+   ! \param[in] string_f03 a Fortran character string.
+   ! \return array_c Null-terminated C string in a character array.
+   ! \author Roberto Di Remigio
+   pure function fstring_to_carray(string_f03) result(array_c)
+     character(len=*), intent(in) :: string_f03
+     character(kind=c_char, len=1) :: array_c(len(string_f03)+1)
+
+     integer :: i
+
+     do i = 1, len(string_f03)
+        array_c(i) = string_f03(i:i)
+     end do
+     array_c(i) = c_null_char
    end function
 
  end module lsdalton_python_wrapper

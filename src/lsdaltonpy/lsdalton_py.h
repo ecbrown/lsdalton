@@ -14,8 +14,8 @@
 extern "C" {
 #endif
 
-/* struct lsdalton_context;
- typedef struct account_context account_context_t; */
+LSDALTON_PY_API
+const char *dalton_version();
 
 LSDALTON_PY_API
 void lspy_create(const char *dalfile, int len_dalfile, const char *molfile,

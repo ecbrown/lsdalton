@@ -143,6 +143,12 @@ if(ENABLE_TENSORS)
     )
 endif()
 
+if(ENABLE_PYTHON_INTERFACE)
+  list(APPEND _definitions
+    HAS_PYTHON_INTERFACE
+    )
+endif()
+
 set_directory_properties(
   PROPERTY
     COMPILE_DEFINITIONS

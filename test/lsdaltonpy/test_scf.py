@@ -32,7 +32,7 @@ def test_diagonalize(shared_datadir, dal, mol):
     lspy.create(dal, mol)
 
     # Diagonalize using LSDALTON
-    CMO, energies = lspy.diagonalize(hamiltonian, metric)
+    energies, CMO = lspy.diagonalize(hamiltonian, metric)
     # Diagonalize using scipy.linalg.eigh
     energies_, CMO_ = eigh(a=hamiltonian, b=metric, check_finite=False)
     # Transpose eigenvector matrix obtained with SciPy
