@@ -713,6 +713,9 @@ end subroutine ls_dcopy
          WRITE (LUPRIN,'(/2A/)') ' Reason: ',TEXT
       endif
 
+#ifdef HAS_PYTHON_INTERFACE
+      call log_error(TEXT)
+#endif
 
 #if  defined (SYS_AIX) || defined (SYS_UNIX)
 !     Write to stderr
@@ -1693,3 +1696,45 @@ use precision
   
     end subroutine ls_getenv
   end module ls_env
+
+  module ls_string
+    use, intrinsic :: iso_c_binding, only: c_char, c_null_char, c_int
+
+    implicit none
+
+    contains
+
+      ! \brief Convert a C string into a Fortran string.
+      ! \param[in] array_c a null-terminated C string in a character array.
+      ! \return string_f03 Fortran character string (without null termination).
+      pure function carray_to_fstring(array_c, len_array_c) result(string_f03)
+        integer(c_int), intent(in) :: len_array_c
+        character(kind=c_char, len=1), intent(in) :: array_c(len_array_c)
+        character(len=len_array_c-1) :: string_f03
+
+        integer(c_int) :: i
+
+        ! Don't copy any (presumably garbage) from beyond the null character.
+        string_f03 = ''
+        do i = 1, len_array_c-1
+           if (array_c(i) == c_null_char) exit
+           string_f03(i:i) = array_c(i)
+        end do
+      end function
+
+      ! \brief Convert a Fortran string into a C string.
+      ! \param[in] string_f03 a Fortran character string.
+      ! \return array_c Null-terminated C string in a character array.
+      ! \author Roberto Di Remigio
+      pure function fstring_to_carray(string_f03) result(array_c)
+        character(len=*), intent(in) :: string_f03
+        character(kind=c_char, len=1) :: array_c(len(string_f03)+1)
+
+        integer :: i
+
+        do i = 1, len(string_f03)
+           array_c(i) = string_f03(i:i)
+        end do
+        array_c(i) = c_null_char
+      end function
+  end module

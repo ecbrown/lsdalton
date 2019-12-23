@@ -7,7 +7,7 @@ import pytest
 import lsdaltonpy as lspy
 
 
-def test_diagonalize(shared_datadir, dal, mol):
+def test_diagonalize(shared_datadir, lspy_instance):
     hamiltonian = np.load(
         pathlib.Path(shared_datadir / "hamiltonian.npy").resolve(),
         mmap_mode="r",
@@ -29,8 +29,6 @@ def test_diagonalize(shared_datadir, dal, mol):
         allow_pickle=False,
     )
 
-    lspy.create(dal, mol)
-
     # Diagonalize using LSDALTON
     energies, CMO = lspy.diagonalize(hamiltonian, metric)
     # Diagonalize using scipy.linalg.eigh
@@ -47,5 +45,3 @@ def test_diagonalize(shared_datadir, dal, mol):
     # Cross-check with SciPy eigh
     assert CMO_ == pytest.approx(ref_CMO)
     assert CMO_ == pytest.approx(CMO)
-
-    lspy.destroy()

@@ -4,17 +4,19 @@ module lsdalton_python_wrapper
 
    use lslib_state
    use precision
+   use ls_string
 
    implicit none
 
    private
 
    interface
-     subroutine logger_C(message, level) bind(C, name="logger")
-       import
-       character(kind=c_char, len=1), intent(in) :: message(*)
-       integer(c_int), intent(in), value :: level
-     end subroutine
+      ! This function is provided by the Python/C interface layer
+      subroutine logger(message, level) bind(C)
+        import
+        character(kind=c_char, len=1), intent(in) :: message(*)
+        integer(c_int), intent(in), value :: level
+      end subroutine logger
    end interface
 
    public lspy_new
@@ -101,10 +103,10 @@ contains
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
 
-   call logger('hellooooooooo', 20)
    call LSlib_init(OnMaster,lupri,luerr, &
         & carray_to_fstring(dalfile, len_dalfile), &
-        & carray_to_fstring(molfile, len_molfile))
+        & carray_to_fstring(molfile, len_molfile), &
+        & logger)
 
    end subroutine lspy_create
 
@@ -364,46 +366,5 @@ contains
    call LSlib_get_eri(eri,dims_,spec(1:5),.FALSE.,lupri,luerr)
 
    end subroutine lspy_eri
-
-   ! \brief Convert a C string into a Fortran string.
-   ! \param[in] array_c a null-terminated C string in a character array.
-   ! \return string_f03 Fortran character string (without null termination).
-   pure function carray_to_fstring(array_c, len_array_c) result(string_f03)
-     integer(c_int), intent(in) :: len_array_c
-     character(kind=c_char, len=1), intent(in) :: array_c(len_array_c)
-     character(len=len_array_c-1) :: string_f03
-
-     integer(c_int) :: i
-
-     ! Don't copy any (presumably garbage) from beyond the null character.
-     string_f03 = ''
-     do i = 1, len_array_c-1
-        if (array_c(i) == c_null_char) exit
-        string_f03(i:i) = array_c(i)
-     end do
-   end function
-
-   subroutine logger(message, level)
-     character(len=*), intent(in) :: message
-     integer, intent(in) :: level
-
-     call logger_C(fstring_to_carray(message), int(level, kind=c_int))
-   end subroutine
-
-   ! \brief Convert a Fortran string into a C string.
-   ! \param[in] string_f03 a Fortran character string.
-   ! \return array_c Null-terminated C string in a character array.
-   ! \author Roberto Di Remigio
-   pure function fstring_to_carray(string_f03) result(array_c)
-     character(len=*), intent(in) :: string_f03
-     character(kind=c_char, len=1) :: array_c(len(string_f03)+1)
-
-     integer :: i
-
-     do i = 1, len(string_f03)
-        array_c(i) = string_f03(i:i)
-     end do
-     array_c(i) = c_null_char
-   end function
 
  end module lsdalton_python_wrapper

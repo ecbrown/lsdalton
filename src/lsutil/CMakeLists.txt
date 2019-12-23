@@ -95,6 +95,7 @@ list(APPEND _f_srcs
   ${CMAKE_CURRENT_LIST_DIR}/wannier_types.F90
   ${CMAKE_CURRENT_LIST_DIR}/wannier_utils.F90
   ${CMAKE_CURRENT_LIST_DIR}/workarounds.F90
+  ${CMAKE_CURRENT_LIST_DIR}/logging.f90
   )
 
 set_property(
