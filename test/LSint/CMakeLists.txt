@@ -10,7 +10,7 @@ add_lsdalton_runtest_v1(
   NAME
   LSDALTON_segmented
   )
-add_lsdalton_runtest_v1(
+add_lsdalton_runtest(
   NAME
   LSDALTON_dfK
   )

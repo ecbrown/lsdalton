@@ -18,8 +18,8 @@ def test_diagonalize(shared_datadir, lspy_instance):
         mmap_mode="r",
         allow_pickle=False,
     )
-    ref_CMO = np.load(
-        pathlib.Path(shared_datadir / "CMO.npy").resolve(),
+    ref_density = np.load(
+        pathlib.Path(shared_datadir / "density_CMO.npy").resolve(),
         mmap_mode="r",
         allow_pickle=False,
     )
@@ -36,12 +36,18 @@ def test_diagonalize(shared_datadir, lspy_instance):
     # Transpose eigenvector matrix obtained with SciPy
     CMO_ = np.transpose(CMO_)
 
+
+    # Create density matrix
+    density = np.matmul(CMO, np.transpose(CMO))
+    density_ = np.matmul(CMO_, np.transpose(CMO_))
+
+    energies = energies
     assert energies == pytest.approx(ref_E)
     # Cross-check with SciPy eigh
     assert energies_ == pytest.approx(ref_E)
     assert energies_ == pytest.approx(energies)
 
-    assert CMO == pytest.approx(ref_CMO)
+    assert density == pytest.approx(ref_density)
     # Cross-check with SciPy eigh
-    assert CMO_ == pytest.approx(ref_CMO)
-    assert CMO_ == pytest.approx(CMO)
+    assert density_ == pytest.approx(ref_density)
+    assert density_ == pytest.approx(density)

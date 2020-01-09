@@ -1,8 +1,9 @@
 cffi
 runtest
 pre-commit
-pytest
+pytest==5.3.1
 numpy
+scipy
 pytest-datadir
 pytest-timeout
 pytest-xdist

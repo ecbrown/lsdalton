@@ -1,6 +1,6 @@
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/${PYMOD_INSTALL_FULLDIR}/../data)
 foreach(_f
-    CMO.npy
+    density.npy
     ERI_2.npy
     ERI_3.npy
     ERI_4.npy
