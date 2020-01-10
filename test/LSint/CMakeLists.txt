@@ -157,7 +157,7 @@ if(ENABLE_XCFUN)
       )
   endif()
 else()
-  add_lsdalton_test(LSDALTON_dftfunc_GGAKey_psfun )
+  add_lsdalton_test(NAME LSDALTON_dftfunc_GGAKey_psfun )
   add_lsdalton_runtest_v1(
     NAME
       LSDALTON_UDFT_psfun
