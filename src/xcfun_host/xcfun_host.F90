@@ -1,6 +1,8 @@
 module xcfun_host
   use precision
+#ifdef VAR_XCFUN
   use xcfun
+#endif
   implicit none
   type xc_functional
     character(len=1024)         :: DFTfuncString
@@ -38,6 +40,7 @@ module xcfun_host
     character(*),intent(in) :: DFTfuncString
     real(realk),intent(inout) :: hfweight
     !
+#ifdef VAR_XCFUN
     character(len=80),pointer     :: DFTfuncStringSingle(:)
     integer                       :: Ipos,nStrings,ierr,I,ierrLDA,ierrGGA,ierrMETA,ierrHF
     !logical                       :: GGAkeyString,ErfString           deprecated
@@ -54,8 +57,13 @@ module xcfun_host
     IF (XCFUNfunctional.EQ.-1) THEN
        CALL xcfun_host_add_functional(DFTfuncString,hfweight,lupri)
     ENDIF
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
+
   end subroutine xcfun_host_init
 
+#ifdef VAR_XCFUN
   FUNCTION xcfun_host_get_func(DFTfuncString,hfweight)
   implicit none
   character(*) :: DFTfuncString
@@ -253,12 +261,14 @@ module xcfun_host
     nullify(current%next)
 
   end subroutine xcfun_host_add_functional
+#endif
 
   subroutine xcfun_host_augment_func(DFTfuncString,hfweight,lupri)
     implicit none
     integer                     :: lupri
     character(*),intent(in)     :: DFTfuncString
     real(realk),intent(in)      :: hfweight
+#ifdef VAR_XCFUN
     !
     type(xc_functional),pointer :: current
     character(len=1024)         :: augmentedFunc
@@ -277,12 +287,14 @@ module xcfun_host
     weight = hfweight
     call xcfun_host_init(augmentedFunc,weight,lupri)
 
+#endif
   end subroutine xcfun_host_augment_func
 
 
   subroutine xcfundftreport(lupri)
     implicit none
     integer :: lupri
+#ifdef VAR_XCFUN
     integer     :: Ipos,nStrings,ierr,I,ierrLDA,ierrGGA,ierrMETA,ierrHF
     logical     :: GGAkeyString
     real(realk) :: hfweight
@@ -321,6 +333,9 @@ module xcfun_host
     ELSE
        WRITE(lupri,'(4X,A)')'The Functional chosen contains no exact exchange contribution'
     ENDIF
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfundftreport
 
   subroutine xcfun_host_type(DOGGA,DOMETA)
@@ -330,8 +345,12 @@ module xcfun_host
     integer :: Ipos,nStrings,ierr,I,ierrLDA,ierrGGA,ierrMETA,ierrHF
     logical :: GGAkeyString
     real(realk),pointer :: WeightSingle(:)
+#ifdef VAR_XCFUN
     DOGGA = XCFUN_DOGGA
     DOMETA = XCFUN_DOMETA
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_host_type
 
   subroutine xcfun_host_set_order(order,unres,type)
@@ -343,6 +362,7 @@ module xcfun_host
     !> type : LDA,GGA,META see xcfun_type_lda,xcfun_type_gga,xcfun_type_metagga
     integer,intent(in) :: type
     integer :: ierrLDA,ierrGGA,ierrMETA
+#ifdef VAR_XCFUN    
     IF(type.EQ.xcfun_type_lda)THEN
        if(unres)THEN
           ierrLDA = xc_eval_setup(XCFUNfunctional,XC_A_B,XC_PARTIAL_DERIVATIVES,order)
@@ -380,6 +400,7 @@ module xcfun_host
     ELSE
        call lsquit('unknown xcfun type in xcfun_set_order',-1)
     ENDIF
+#endif
   end subroutine xcfun_host_set_order
   
 !LDA PART
@@ -389,19 +410,27 @@ module xcfun_host
     INTEGER,intent(IN)        :: NPNT
     REAL(REALK),intent(in)    :: XCFUNINPUT(1,NPNT)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(2,NPNT)
+#ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
     call xc_eval(XCFUNfunctional,NPNT,XCFUNINPUT,XCFUNOUTPUT)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_lda_xc_eval
 
   subroutine xcfun_lda_unres_xc_single_eval(XCFUNINPUT,XCFUNOUTPUT)
     implicit none
     REAL(REALK),intent(in) :: XCFUNINPUT(2,1)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(3,1)
+#ifdef VAR_XCFUN
     !na = rho_alpha = XCFUNINPUT(1,1) 
     !nb = rho_beta = XCFUNINPUT(2,1) 
     call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d na
     ! XCFUNOUTPUT(3,1) - d Exc/d nb
@@ -412,6 +441,7 @@ module xcfun_host
     REAL(REALK),intent(in) :: XCFUNINPUT(1,1)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(3,1)
     integer :: ierrLDA
+#ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
 !    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,2)
     call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
@@ -419,6 +449,9 @@ module xcfun_host
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d^2 Exc/d rho^2
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun2_lda_xc_single_eval
 
   subroutine xcfun3_lda_xc_single_eval(XCFUNINPUT,XCFUNOUTPUT)
@@ -426,6 +459,7 @@ module xcfun_host
     REAL(REALK),intent(in) :: XCFUNINPUT(1,1)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(4,1)
     integer :: ierrLDA
+#ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
 !    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,2)
     call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
@@ -434,6 +468,9 @@ module xcfun_host
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d^2 Exc/d rho^2
     ! XCFUNOUTPUT(4,1) - d^3 Exc/d rho^3
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun3_lda_xc_single_eval
 
 !GGA PART
@@ -623,12 +660,16 @@ module xcfun_host
     ! out(164,1) d^3 Exc / d by bz bz
     ! out(165,1) d^3 Exc / d bz bz bz
     integer :: ierr
+#ifdef VAR_XCFUN
     ierr = xc_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ,XC_PARTIAL_DERIVATIVES,order)
     IF(ierr.NE.0) then
        print*,'ierr from xcfun',ierr
        call lsquit('Unexpected error from xcfun',-1)
     endif
     call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_gga_unres_components_xc_single_eval
 
   subroutine xcfun_gga_components_xc_single_eval(XCFUNINPUT,ndim,XCFUNOUTPUT,ORDER)
@@ -686,12 +727,16 @@ module xcfun_host
     ! out(34,1) d^3 Exc / d ny nz nz
     ! out(35,1) d^3 Exc / d nz nz nz
     integer :: ierr
+#ifdef VAR_XCFUN
     ierr = xc_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ,XC_PARTIAL_DERIVATIVES,order)
     IF(ierr.NE.0) then
        print*,'ierr from xcfun',ierr
        call lsquit('Unexpected error from xcfun',-1)
     endif
     call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_gga_components_xc_single_eval
 
 
@@ -699,6 +744,7 @@ module xcfun_host
     implicit none
     REAL(REALK),intent(in) :: XCFUNINPUT(2,1)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(3,1)
+#ifdef VAR_XCFUN
     integer :: ierrGGA
     !rho = XCFUNINPUT(1,1) 
     !gg = |grad|^2 = XCFUNINPUT(2,1)
@@ -707,6 +753,9 @@ module xcfun_host
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d Exc/d gg
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_gga_xc_single_eval
 
   subroutine xcfun2_gga_xc_single_eval(XCFUNINPUT,XCFUNOUTPUT)
@@ -715,6 +764,7 @@ module xcfun_host
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(6,1)
     !
     integer :: ierrGGA
+#ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
     !gg = |grad|^2 = XCFUNINPUT(2,1) 
     ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,2)
@@ -726,6 +776,9 @@ module xcfun_host
     ! XCFUNOUTPUT(4,1) - d^2 Exc/d rho^2
     ! XCFUNOUTPUT(5,1) - d^2 Exc/d rho d gg
     ! XCFUNOUTPUT(6,1) - d^2 Exc/d gg^2
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun2_gga_xc_single_eval
 
   subroutine xcfun3_gga_xc_single_eval(XCFUNINPUT,XCFUNOUTPUT)
@@ -734,6 +787,7 @@ module xcfun_host
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(10,1)
     !
     integer :: ierrGGA
+#ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
     !|grad|^2 = gg = XCFUNINPUT(2,1) 
     ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,3)
@@ -754,6 +808,9 @@ module xcfun_host
     ! XCFUNOUTPUT(8,1) - d^3 Exc/d rho^2 d gg
     ! XCFUNOUTPUT(9,1) - d^3 Exc/d rho gg^2
     ! XCFUNOUTPUT(10,1) -d^3 Exc/d gg^3
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun3_gga_xc_single_eval
 
 !METAGGA
@@ -1071,12 +1128,16 @@ module xcfun_host
     ! out(285,1) d^3 Exc / d taua taub taub
     ! out(286,1) d^3 Exc / d taub taub taub
     integer :: ierr
+#ifdef VAR_XCFUN
 !    ierr = xc_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ_TAUA_TAUB,XC_PARTIAL_DERIVATIVES,order)
 !    IF(ierr.NE.0) then
 !       print*,'ierr from xcfun',ierr
 !       call lsquit('Unexpected error from xcfun',-1)
 !    endif
     call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_metagga_unres_components_xc_single_eval
 
   subroutine xcfun_metagga_components_xc_single_eval(XCFUNINPUT,XCFUNOUTPUT,order)
@@ -1152,18 +1213,23 @@ module xcfun_host
     ! out(55,1) d^3 Exc / d nz tau tau
     ! out(56,1) d^3 Exc / d tau tau tau
     integer :: ierr
+#ifdef VAR_XCFUN
 !    ierr = xc_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ_TAUN,XC_PARTIAL_DERIVATIVES,order)
 !    IF(ierr.NE.0) then
 !       print*,'ierr from xcfun',ierr
 !       call lsquit('Unexpected error from xcfun',-1)
 !    endif
     call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_metagga_components_xc_single_eval
 
   subroutine xcfun_meta_xc_single_eval(XCFUNINPUT,XCFUNOUTPUT)
     implicit none
     REAL(REALK),intent(in) :: XCFUNINPUT(3,1)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(4,1)
+#ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1)   = \sum_{\mu \nu} D_{\mu \nu} chi_{mu} \times chi_{nu}
     !gg = |grad|^2 = XCFUNINPUT(2,1) = \sum_{\mu \nu} D_{\mu \nu} (\nabla chi_{mu} \times chi_{nu} + chi_{mu} \times \nabla chi_{nu})
     !tau = XCFUNINPUT(3,1)  = \sum_{\mu \nu} D_{\mu \nu} half nabla chi_{mu} \times \nabla chi_{nu}
@@ -1172,12 +1238,16 @@ module xcfun_host
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d Exc/d gg
     ! XCFUNOUTPUT(4,1) - d Exc/d tau
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_meta_xc_single_eval
 
   subroutine xcfun_gga_unres_xc_single_eval(XCFUNINPUT,XCFUNOUTPUT)
     implicit none
     REAL(REALK),intent(in) :: XCFUNINPUT(5,1)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(6,1)
+#ifdef VAR_XCFUN
     !na = rho_alpha = XCFUNINPUT(1,1) 
     !nb = rho_beta = XCFUNINPUT(2,1) 
     !gaa = |grad_alpha|^2 = XCFUNINPUT(3,1) 
@@ -1190,13 +1260,21 @@ module xcfun_host
     ! XCFUNOUTPUT(4,1) - d Exc/d gaa
     ! XCFUNOUTPUT(5,1) - d Exc/d gab
     ! XCFUNOUTPUT(6,1) - d Exc/d gbb
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_gga_unres_xc_single_eval
 
   subroutine xcfun_host_free()
     implicit none
+#ifdef VAR_XCFUN
     call xc_free_functional(XCFUNfunctional)
+#else
+    call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
+#endif
   end subroutine xcfun_host_free
 
+#ifdef VAR_XCFUN
   SUBROUTINE determine_nStrings(string,n)
     implicit none
     character(len=*), intent(in) :: string
@@ -1310,5 +1388,7 @@ module xcfun_host
     enddo MAJOR
 
   END SUBROUTINE TRIM_STRINGS
+
+#endif
 
 end module xcfun_host

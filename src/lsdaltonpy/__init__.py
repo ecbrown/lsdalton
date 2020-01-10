@@ -4,8 +4,6 @@ __version__ = version()
 
 __all__ = [
     "__version__",
-    #"new",
-    #"delete",
     "create",
     "destroy",
     "number_atoms",
