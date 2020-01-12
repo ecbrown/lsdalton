@@ -11,8 +11,6 @@ mpi-gcc-int64:
   image: quay.io/dev-cafe/ubuntu18.04-conda
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
-    DALTON_NUM_MPI_PROCS: "3"
-    OMP_NUM_THREADS: "1"
   before_script:
     - whoami
     - uname -a
@@ -32,8 +30,6 @@ mpi-gcc-int64:
     - mpicc --version
     - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
-    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
     - git submodule sync --recursive
     - git submodule update --init --recursive
   script:
@@ -53,7 +49,7 @@ mpi-gcc-int64:
     - echo Build step executing
     - cmake --build . -- --jobs=2 | tee build.log
     - echo Test step executing
-    - ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=1 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
@@ -63,8 +59,6 @@ openmp-gcc:
   image: quay.io/dev-cafe/ubuntu18.04-conda
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
-    DALTON_NUM_MPI_PROCS: "1"
-    OMP_NUM_THREADS: "6"
   before_script:
     - whoami
     - uname -a
@@ -84,7 +78,6 @@ openmp-gcc:
     - gcc --version
     - g++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
     - git submodule sync --recursive
     - git submodule update --init --recursive
   script:
@@ -103,7 +96,7 @@ openmp-gcc:
     - echo Build step executing
     - cmake --build . -- --jobs=2 | tee build.log
     - echo Test step executing
-    - ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
@@ -113,8 +106,6 @@ hybrid-gcc-int64:
   image: quay.io/dev-cafe/ubuntu18.04-conda
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
-    DALTON_NUM_MPI_PROCS: "3"
-    OMP_NUM_THREADS: "2"
   before_script:
     - whoami
     - uname -a
@@ -134,8 +125,6 @@ hybrid-gcc-int64:
     - mpicc --version
     - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
-    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
     - git submodule sync --recursive
     - git submodule update --init --recursive
   script:
@@ -155,7 +144,7 @@ hybrid-gcc-int64:
     - echo Build step executing
     - cmake --build . -- --jobs=2 | tee build.log
     - echo Test step executing
-    - ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=2 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
