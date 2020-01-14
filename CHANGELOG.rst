@@ -5,12 +5,29 @@ ChangeLog
 Unreleased
 ----------
 
+Added
++++++
+
+- Python bindings generated using `CFFI <https://cffi.readthedocs.io>`_ in API-mode
+
+Breaking
+++++++++
+
+- Minimum required Python version is 3.6
+- Minimum required CMake version is 3.14
+
 Changed
 +++++++
 
 - Update PCMSolver to its 1.2.3 version
 - Derivative integrals/integral components for general-order electrostatic potentials
 - Minor improvements for geometry optimization: retain original atomic ordering and print xyz file
+- Source files are specified per directory, linked into ``OBJECT`` libraries,
+  and finally into a single ``lsdalton`` library
+- Tests are declared to CTest per directory. The macros for declaring tests have
+  changed. They are still variadic, but they now accept named parameters
+- Added ``environment.yml`` file to manage development environment with Conda
+- ``lsdaltonpy`` tests now have reference files in ``.npy`` format. Closes #63
 
 LSDalton release v2018.0 (2018-11-19)
 -------------------------------------
