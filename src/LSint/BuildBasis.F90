@@ -16,7 +16,7 @@ MODULE BUILDBASISSET
   use molecule_typetype
   use basis_typetype
   use basis_type
-  use environment, only: install_basdir
+  use globals, only: install_basdir
   INTEGER,parameter :: str_len = 400
   TYPE CAR_BASIS
     CHARACTER(len=str_len) :: p

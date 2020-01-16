@@ -85,7 +85,7 @@ list(APPEND _f_srcs
   ${CMAKE_CURRENT_LIST_DIR}/par_mod.F90
   ${CMAKE_CURRENT_LIST_DIR}/pbc_lattice_type.F90
   ${CMAKE_CURRENT_LIST_DIR}/pbc_lattice_vectors.F90
-  ${CMAKE_CURRENT_LIST_DIR}/environment.f90
+  ${CMAKE_CURRENT_LIST_DIR}/globals.f90
   ${CMAKE_CURRENT_LIST_DIR}/pseudoinverse.F90
   ${CMAKE_CURRENT_LIST_DIR}/purification_type.F90
   ${CMAKE_CURRENT_LIST_DIR}/response_prop_op.F90

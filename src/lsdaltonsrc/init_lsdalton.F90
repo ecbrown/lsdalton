@@ -27,7 +27,7 @@ module init_lsdalton_mod
   use lsparameters,only: EARLYBACKGROUNDBUFFER
   use lsmpi_Bcast,only: ls_mpibcast
   use DEC_typedef_module, only: DECinfo
-  use environment, only: dalton_version, binary_info
+  use globals, only: dalton_version, binary_info
   private
   public :: open_lsdalton_files,init_lsdalton_and_get_lsitem, &
        & get_lsitem_from_input,finalize_lsdalton_driver_and_free
