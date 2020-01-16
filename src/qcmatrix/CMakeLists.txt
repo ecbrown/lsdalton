@@ -37,12 +37,17 @@ add_external(qcmatrix)
 unset(ExternalProjectCMakeArgs)
 
 # Wrapper of QcMatrix library
+add_library(ls_qcmatrix_backend
+  OBJECT
+    ${CMAKE_CURRENT_LIST_DIR}/qcmatrix_backend.F90
+  )
+# Wrapper of QcMatrix library
 add_library(ls_qcmatrix_wrapper
   OBJECT
     ${CMAKE_CURRENT_LIST_DIR}/ls_qcmatrix_wrapper.F90
-    ${CMAKE_CURRENT_LIST_DIR}/qcmatrix_backend.F90
   )
 
+add_dependencies(qcmatrix ls_qcmatrix_backend)
 add_dependencies(ls_qcmatrix_wrapper qcmatrix)
 
 # LSDALTON/qcmatrix/qcmatrix_backend.F90 needs the header files of the QcMatrix library

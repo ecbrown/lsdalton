@@ -86,5 +86,6 @@ target_link_libraries(lsdalton
     ls_openrsp_wrapper
   )
 
+add_dependencies(openrsp qcmatrix)
 add_dependencies(ls_openrsp_wrapper openrsp)
 add_dependencies(ls_openrsp_wrapper LSint)
