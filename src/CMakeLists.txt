@@ -131,7 +131,7 @@ if(NOT ENABLE_CHEMSHELL)
     )
   target_compile_options(lsdalton.x
     PRIVATE
-      "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+      "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
     )
   set_target_properties(lsdalton.x PROPERTIES LINKER_LANGUAGE Fortran)
   target_link_libraries(lsdalton.x
@@ -156,7 +156,7 @@ add_executable(lslib_tester.x
   )
 target_compile_options(lslib_tester.x
   PRIVATE
-    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+    "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 set_target_properties(lslib_tester.x PROPERTIES LINKER_LANGUAGE Fortran)
 target_link_libraries(lslib_tester.x

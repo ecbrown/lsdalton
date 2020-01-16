@@ -79,6 +79,8 @@ target_link_libraries(ls_openrsp_wrapper
   PUBLIC
     ${OPENRSP_LIB_DIR}/libopenrsp.a
     ls_qcmatrix_wrapper
+    LSint
+    responsesolver
   )
 
 target_link_libraries(lsdalton
@@ -88,4 +90,3 @@ target_link_libraries(lsdalton
 
 add_dependencies(openrsp qcmatrix)
 add_dependencies(ls_openrsp_wrapper openrsp)
-add_dependencies(ls_openrsp_wrapper LSint)
