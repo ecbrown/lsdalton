@@ -43,6 +43,8 @@ add_library(ls_qcmatrix_wrapper
     ${CMAKE_CURRENT_LIST_DIR}/qcmatrix_backend.F90
   )
 
+add_dependencies(ls_qcmatrix_wrapper qcmatrix)
+
 # LSDALTON/qcmatrix/qcmatrix_backend.F90 needs the header files of the QcMatrix library
 target_include_directories(ls_qcmatrix_wrapper
   PUBLIC
@@ -56,6 +58,10 @@ target_include_directories(ls_qcmatrix_wrapper
 target_link_libraries(ls_qcmatrix_wrapper
   PUBLIC
     ${PROJECT_BINARY_DIR}/external/lib/libqcmatrix.a
+  )
+target_link_libraries(ls_qcmatrix_wrapper
+  PUBLIC
+    lsutil
   )
 
 target_link_libraries(lsdalton
