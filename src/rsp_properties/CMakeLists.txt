@@ -8,7 +8,7 @@ add_library(rsp_properties
 
 target_compile_options(rsp_properties
   PRIVATE
-    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+    "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 target_link_libraries(rsp_properties

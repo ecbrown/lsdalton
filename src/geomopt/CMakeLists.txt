@@ -1,31 +1,33 @@
-add_library(geomopt
-  OBJECT
+list(APPEND _f_srcs
    ${CMAKE_CURRENT_LIST_DIR}/LSopt-input.F90
    ${CMAKE_CURRENT_LIST_DIR}/ls_opt.F90
    ${CMAKE_CURRENT_LIST_DIR}/ls_opt2.F90
    ${CMAKE_CURRENT_LIST_DIR}/ls_redint.F90
    ${CMAKE_CURRENT_LIST_DIR}/q_to_x.F90
-   ${CMAKE_CURRENT_LIST_DIR}/dqdx.cpp
   )
 
-string (REPLACE ";" " " _flags "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}")
-set_source_files_properties(
-  ${CMAKE_CURRENT_LIST_DIR}/LSopt-input.F90
-  ${CMAKE_CURRENT_LIST_DIR}/ls_opt.F90
-  ${CMAKE_CURRENT_LIST_DIR}/ls_opt2.F90
-  ${CMAKE_CURRENT_LIST_DIR}/ls_redint.F90
-  ${CMAKE_CURRENT_LIST_DIR}/q_to_x.F90
-  PROPERTIES
+set_property(
+  SOURCE
+    ${_f_srcs}
+  APPEND_STRING
+  PROPERTY
     COMPILE_FLAGS
-      "${_flags}"
+      "${_LSDALTON_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
-string (REPLACE ";" " " _flags "${CMAKE_CXX_FLAGS};${LSDALTON_CXX_FLAGS};${CMAKE_CXX_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_CXX_FLAGS_${CMAKE_BUILD_TYPE}}")
-set_source_files_properties(
-  ${CMAKE_CURRENT_LIST_DIR}/dqdx.cpp
-  PROPERTIES
+set_property(
+  SOURCE
+    ${CMAKE_CURRENT_LIST_DIR}/dqdx.cpp
+  APPEND_STRING
+  PROPERTY
     COMPILE_FLAGS
-      "${_flags}"
+      "${_LSDALTON_CXX_FLAGS} ${_LSDALTON_CXX_FLAGS_${CMAKE_BUILD_TYPE}}"
+  )
+
+add_library(geomopt
+  OBJECT
+    ${CMAKE_CURRENT_LIST_DIR}/dqdx.cpp
+    "${_f_srcs}"
   )
 
 target_link_libraries(geomopt

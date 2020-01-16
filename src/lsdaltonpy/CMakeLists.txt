@@ -37,17 +37,19 @@ generate_export_header(_lsdaltonpy
 set_property(
   SOURCE
     ${CMAKE_CURRENT_LIST_DIR}/python_wrapper.f90
+  APPEND_STRING
   PROPERTY
-  COMPILE_FLAGS
-    "${CMAKE_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS} ${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+    COMPILE_FLAGS
+      "${_LSDALTON_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 set_property(
   SOURCE
     ${PROJECT_BINARY_DIR}/generated/_lsdaltonpy.c
+  APPEND_STRING
   PROPERTY
-  COMPILE_FLAGS
-    "${CMAKE_C_FLAGS} ${_LSDALTON_C_FLAGS} ${CMAKE_C_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}"
+    COMPILE_FLAGS
+      "${_LSDALTON_C_FLAGS} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 target_include_directories(_lsdaltonpy

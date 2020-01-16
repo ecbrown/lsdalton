@@ -101,9 +101,10 @@ list(APPEND _f_srcs
 set_property(
   SOURCE
     ${_f_srcs}
+  APPEND_STRING
   PROPERTY
     COMPILE_FLAGS
-      "${CMAKE_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS} ${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+      "${_LSDALTON_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 list(APPEND _c_srcs
@@ -115,9 +116,10 @@ list(APPEND _c_srcs
 set_property(
   SOURCE
     ${_c_srcs}
+  APPEND_STRING
   PROPERTY
     COMPILE_FLAGS
-      "${CMAKE_C_FLAGS} ${_LSDALTON_C_FLAGS} ${CMAKE_C_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}"
+      "${_LSDALTON_C_FLAGS} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 add_library(lsutil

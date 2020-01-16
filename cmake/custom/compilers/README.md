@@ -28,7 +28,7 @@ Then in order of priority:
 ```
 target_compile_options(SolverUtilities
   PRIVATE
-    "${CMAKE_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS};${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+    "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 ```
 2. **Set flags as `COMPILE_FLAGS` property on source files**.
@@ -36,17 +36,19 @@ target_compile_options(SolverUtilities
 set_property(
   SOURCE
     ${_f_srcs}
+  APPEND_STRING
   PROPERTY
     COMPILE_FLAGS
-      "${CMAKE_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS} ${CMAKE_Fortran_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+      "${_LSDALTON_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 set_property(
   SOURCE
     ${_c_srcs}
+  APPEND_STRING
   PROPERTY
     COMPILE_FLAGS
-      "${CMAKE_C_FLAGS} ${_LSDALTON_C_FLAGS} ${CMAKE_C_FLAGS_${CMAKE_BUILD_TYPE}} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}"
+      "${_LSDALTON_C_FLAGS} ${_LSDALTON_C_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 ```
 **NOTE** the lack of semicolons ";" **and** the underscore in the project-local variable names!!!
