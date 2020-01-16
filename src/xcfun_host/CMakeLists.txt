@@ -8,6 +8,11 @@ target_compile_options(xcfun_host
     "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
+target_link_libraries(xcfun_host
+  PUBLIC
+    lsutil
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     xcfun_host
@@ -46,7 +51,6 @@ if(ENABLE_XCFUN)
 
   target_link_libraries(xcfun_host
     PUBLIC
-      lsutil
       ${PROJECT_BINARY_DIR}/external/lib/libxcfun_f90_bindings.a
       ${PROJECT_BINARY_DIR}/external/lib/libxcfun.a
     )
