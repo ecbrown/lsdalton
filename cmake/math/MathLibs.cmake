@@ -11,7 +11,6 @@
 # implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # -----------------------------------------------------------------------------
 
-
 #-------------------------------------------------------------------------------
 # SYSTEM_NATIVE
 
@@ -19,13 +18,13 @@ set(SYSTEM_NATIVE_BLAS_INCLUDE_PATH_SUFFIXES)
 set(SYSTEM_NATIVE_LAPACK_INCLUDE_PATH_SUFFIXES)
 
 set(SYSTEM_NATIVE_BLAS_HEADERS   cblas.h)
-set(SYSTEM_NATIVE_LAPACK_HEADERS clapack.h)
+set(SYSTEM_NATIVE_LAPACK_HEADERS lapacke.h)
 
 set(SYSTEM_NATIVE_BLAS_LIBRARY_PATH_SUFFIXES)
 set(SYSTEM_NATIVE_LAPACK_LIBRARY_PATH_SUFFIXES)
 
-set(SYSTEM_NATIVE_BLAS_LIBS   blas)
-set(SYSTEM_NATIVE_LAPACK_LIBS lapack)
+set(SYSTEM_NATIVE_BLAS_LIBS   cblas blas)
+set(SYSTEM_NATIVE_LAPACK_LIBS lapacke lapack)
 
 #-------------------------------------------------------------------------------
 # ESSL
@@ -77,16 +76,16 @@ set(ATLAS_LAPACK_LIBS atlas lapack)
 # no lapack in OPENBLAS, set OPENBLAS_LAPACK_* to ATLAS and SYSTEM-NATIVE values
 
 set(OPENBLAS_BLAS_INCLUDE_PATH_SUFFIXES)
-set(OPENBLAS_LAPACK_INCLUDE_PATH_SUFFIXES atlas)
+set(OPENBLAS_LAPACK_INCLUDE_PATH_SUFFIXES)
 
-set(OPENBLAS_BLAS_HEADERS   cblas_openblas.h)
-set(OPENBLAS_LAPACK_HEADERS clapack.h)
+set(OPENBLAS_BLAS_HEADERS cblas.h openblas_config.h f77blas.h)
+set(OPENBLAS_LAPACK_HEADERS lapacke.h lapacke_config.h lapacke_mangling.h lapacke_utils.h)
 
-set(OPENBLAS_BLAS_LIBRARY_PATH_SUFFIXES)
-set(OPENBLAS_LAPACK_LIBRARY_PATH_SUFFIXES atlas atlas-base atlas-base/atlas atlas-sse3)
+set(OPENBLAS_BLAS_LIBRARY_PATH_SUFFIXES openblas)
+set(OPENBLAS_LAPACK_LIBRARY_PATH_SUFFIXES openblas)
 
-set(OPENBLAS_BLAS_LIBS   openblas)
-set(OPENBLAS_LAPACK_LIBS atlas lapack)
+set(OPENBLAS_BLAS_LIBS  openblas)
+set(OPENBLAS_LAPACK_LIBS openblas)
 
 #-------------------------------------------------------------------------------
 # MKL
@@ -94,8 +93,8 @@ set(OPENBLAS_LAPACK_LIBS atlas lapack)
 set(MKL_BLAS_INCLUDE_PATH_SUFFIXES)
 set(MKL_LAPACK_INCLUDE_PATH_SUFFIXES)
 
-set(MKL_BLAS_HEADERS   mkl_cblas.h)
-set(MKL_LAPACK_HEADERS mkl_lapack.h)
+set(MKL_BLAS_HEADERS   mkl.h)
+set(MKL_LAPACK_HEADERS mkl.h)
 
 if(${CMAKE_HOST_SYSTEM_PROCESSOR} STREQUAL "x86_64")
     set(MKL_BLAS_LIBRARY_PATH_SUFFIXES   intel64 em64t)
@@ -170,7 +169,7 @@ set(MKL_BLAS_LIBS3 ${_scalapack_lib} ${_compiler_mkl_interface}${_lib_suffix} ${
 # ancient MKL BLAS
 set(MKL_BLAS_LIBS4 mkl guide m)
 
-set(MKL_LAPACK_LIBS mkl_lapack95${_lib_suffix} ${_compiler_mkl_interface}${_lib_suffix})
+set(MKL_LAPACK_LIBS ${_compiler_mkl_interface}${_lib_suffix} ${_thread_lib} mkl_core pthread m dl)
 
 # older MKL LAPACK
 set(MKL_LAPACK_LIBS2 mkl_lapack)

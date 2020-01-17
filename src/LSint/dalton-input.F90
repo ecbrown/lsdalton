@@ -19,7 +19,7 @@ use lattice_vectors, only: pbc_setup_default
 use basis_type, only: copy_basissetinfo, free_basissetinfo,&
      & freeBrakebasinfo,initBrakebasinfo,&
      & copybrakebasinfo,buildbasisfrombrakebasinf,print_basissetinfo,&
-     & print_brakebas, add_basissetinfo, buildEmptyBRAKEBASINFO
+     & print_brakebas, buildEmptyBRAKEBASINFO
 use basis_typetype,only: nullifyBasisset,nullifyMainBasis,&
      & BasParamLABEL,nBasisBasParam,GCTBasParam,BRAKEBASINFO,&
      & RegBasParam,CABBasParam,AuxBasParam
@@ -44,7 +44,7 @@ CONTAINS
 !> \brief initiate the lsitem structure which contain all info about integralevaluation schemes, molecule and basisset.
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE ls_init(ls,lupri,luerr,nbast,integral,dodft,doDEC,doprint)
+SUBROUTINE ls_init(ls,lupri,luerr,nbast,integral,dodft,doDEC,doprint,dalfile,molfile)
 implicit none
 !> contains everything needed for integralevaluation (incl. molecule,basis)
 TYPE(LSITEM) :: ls
@@ -62,15 +62,31 @@ Logical      :: doprint
 Logical      :: dodft
 !> is this a DEC calculation or a HF calculation
 Logical      :: doDEC
+character(len=*),optional,intent(in) :: dalfile, molfile
 !!!!!!!!!!!!!!!!!!!!!!!!
 TYPE(LSITEM) :: FRAGMENT
 integer :: nATOMS,nBASIS,nbasisfull,I
 integer,pointer :: ATOMS(:),BASIS(:)
+character(len=5000) :: dalf
+character(len=5000) :: molf
+
+if(present(dalfile)) then
+   dalf = dalfile
+else
+   dalf = "LSDALTON.INP"
+end if
+
+if(present(molfile)) then
+   molf = molfile
+else
+   molf = "MOLECULE.INP"
+end if
+
 ls%lupri = lupri
 ls%luerr = luerr
 ls%optlevel = 3 
 call init_AO_parameters
-CALL dalton_init(ls%input,lupri,luerr,nbast,integral,dodft,doDEC,doprint)
+CALL dalton_init(ls%input,lupri,luerr,nbast,integral,dodft,doDEC,doprint,trim(dalf),trim(molf))
 CALL typedef_init_setting(ls%setting)
 call screen_init()
 CALL typedef_set_default_setting(ls%setting,ls%input)
@@ -138,7 +154,7 @@ END SUBROUTINE ls_free
 !> the name ls%input indicate that it is input information, while
 !> ls%setting is the current info about molecule,basis, etc.
 !>
-SUBROUTINE dalton_init(intinp,LUPRI,LUERR,nbast,integral,dodft,doDEC,doprint)
+SUBROUTINE dalton_init(intinp,LUPRI,LUERR,nbast,integral,dodft,doDEC,doprint,dalfile,molfile)
 implicit none
 !> contains info about input from LSDALTON.INP(only integral info) and MOLECULE.INP
 TYPE(DALTONINPUT)    :: intinp
@@ -156,6 +172,7 @@ logical              :: dodft
 logical              :: doDEC
 !> should we print to output file
 LOGICAL              :: doprint
+character(len=*),intent(in) :: dalfile, molfile
 !
 TYPE(BASISSETLIBRARYITEM) :: LIBRARY(nBasisBasParam)
 integer              :: LUCME,IDUMMY,I
@@ -183,8 +200,8 @@ call nullifyMainBasis(intinp%BASIS)
 !IF (doprint) THEN
    !CALL PRINT_INTRO(LUPRI)
    CALL LS_TSTAMP('     Start simulation',LUPRI)
-   CALL PRINT_MOL_FILE(LUPRI)
-   CALL PRINT_DALTON_FILE(LUPRI)
+   CALL PRINT_MOL_FILE(LUPRI,molfile)
+   CALL PRINT_DALTON_FILE(LUPRI,dalfile)
 !ENDIF
 
 !*************************************************
@@ -205,11 +222,11 @@ IF(intinp%DALTON%TIMINGS) CALL LSTIMER('READ DALTONFILE',TIM1,TIM2,LUPRI)
 !*
 !*************************************************
 call pbc_setup_default(latt_config)
-  call wanniertypes_set_default(wconf)
+call wanniertypes_set_default(wconf)
 
 CALL READ_MOLFILE_AND_BUILD_MOLECULE(LUPRI,intinp%MOLECULE,LIBRARY,doprint,&
      & intinp%dalton%molprint,intinp%dalton%DoSpherical,intinp%dalton%basis,&
-     & latt_config,wconf,intinp%dalton%atombasis)
+     & latt_config,wconf,intinp%dalton%atombasis,trim(molfile))
 IF(.NOT.intinp%dalton%DoSpherical)THEN
    !use Cartesian Ecoefficients for Cartesian basis functions. 
    intinp%DALTON%HermiteEcoeff = .FALSE.
@@ -340,7 +357,7 @@ END SUBROUTINE dalton_finalize
 !> \brief print dalton file
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE PRINT_DALTON_FILE(LUPRI)
+SUBROUTINE PRINT_DALTON_FILE(LUPRI,dalfile)
 !> the logical unit number for the output file
 implicit none
 INTEGER            :: LUCMD !Logical unit number for the daltoninput
@@ -348,6 +365,7 @@ INTEGER            :: IDUMMY,LUPRI
 character(len=100)  :: WORD
 character(len=2)   :: PROMPT
 LOGICAL            :: DONE_LINSCA,file_exist
+character(len=*),intent(in) :: dalfile
 
 WRITE(LUPRI,*) '                     '
 WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
@@ -355,12 +373,12 @@ WRITE(LUPRI,'(4X,A)') '         PRINTING THE LSDALTON.INP FILE '
 WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
 WRITE(LUPRI,*) '                     '
 
-INQUIRE(file='LSDALTON.INP',EXIST=file_exist) 
+INQUIRE(file=trim(dalfile),EXIST=file_exist) 
 IF(file_exist)THEN
   LUCMD=-1
-  CALL LSOPEN(LUCMD,'LSDALTON.INP','OLD','FORMATTED')
+  CALL LSOPEN(LUCMD,trim(dalfile),'OLD','FORMATTED')
 ELSE
-  CALL LSQUIT('LSDALTON.INP does not exist',lupri)
+  CALL LSQUIT(trim(dalfile)//' does not exist',lupri)
 ENDIF
 rewind(LUCMD)
 DO
@@ -384,7 +402,7 @@ END SUBROUTINE PRINT_DALTON_FILE
 !> \brief print molecule file
 !> \author T. Kjaergaard
 !> \date 2010
-SUBROUTINE PRINT_MOL_FILE(LUPRI)
+SUBROUTINE PRINT_MOL_FILE(LUPRI,molfile)
 implicit none
 !> the logical unit number for the output file
 integer            :: lupri
@@ -399,6 +417,7 @@ real(realk)        :: Q
 logical            :: DoOwn
 CHARACTER(len=1) :: KASYM(3,3),CRT
 CHARACTER(len=2) :: SYMTXT,ID3
+character(len=*),intent(in) :: molfile
 
 WRITE(LUPRI,*) '                     '
 WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
@@ -406,12 +425,12 @@ WRITE(LUPRI,'(4X,A)') '         PRINTING THE MOLECULE.INP FILE '
 WRITE(LUPRI,'(4X,A)') '---------------------------------------------------'
 WRITE(LUPRI,*) '                     '
 nAtoms = 0
-INQUIRE(file='MOLECULE.INP',EXIST=file_exist) 
+INQUIRE(file=trim(molfile),EXIST=file_exist) 
 IF(file_exist)THEN
   LUINFO=-1
-  CALL LSOPEN(LUINFO,'MOLECULE.INP','OLD','FORMATTED')
+  CALL LSOPEN(LUINFO,trim(molfile),'OLD','FORMATTED')
 ELSE
-  CALL LSQUIT('MOLECULE.INP does not exist',lupri)
+  CALL LSQUIT(trim(molfile)//' does not exist',lupri)
 ENDIF
 
 rewind(LUINFO)

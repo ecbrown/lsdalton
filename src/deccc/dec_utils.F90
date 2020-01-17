@@ -32,7 +32,7 @@ module dec_fragment_utils
   use papi_module
   use gpu_interfaces  
   use BlockDGEMMWrapper_module
-
+  
   ! F12 DEPENDENCIES 
   ! *****************************************
   !use f12_routines_module

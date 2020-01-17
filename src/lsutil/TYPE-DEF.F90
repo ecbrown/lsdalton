@@ -1,4 +1,4 @@
-!> @file 
+!> @file
 !> contains many structure and associated subroutine
 MODULE TYPEDEFTYPE
   use,intrinsic :: iso_c_binding,only:c_ptr
@@ -18,7 +18,9 @@ MODULE TYPEDEFTYPE
 #ifdef VAR_MPI
  use infpar_module
 #endif
+#ifdef ENABLE_FRAME
  use ls_frame_input_module, only: ls_frame_input
+#endif
 
 Integer,parameter :: df_solver_cholesky           = 1  ! Default for solving fitting equations
 Integer,parameter :: df_solver_svd                = 2
@@ -36,11 +38,11 @@ END TYPE INTEGERP
 !* THE DALTON INPUT FILE
 !*
 !*****************************************
-! WARNING WARNING  WARNING WARNING 
+! WARNING WARNING  WARNING WARNING
 ! when modifing this type def
-! remember to modify mpicopy_integralconfig (in lsmpi-operations.F90) 
+! remember to modify mpicopy_integralconfig (in lsmpi-operations.F90)
 ! accordingly
-! WARNING WARNING  WARNING WARNING 
+! WARNING WARNING  WARNING WARNING
 TYPE integralconfig
 !PARAMETERS FROM **INTEGRALS   DECLERATION
 LOGICAL  :: CONTANG  !Specifies that the AO-shell ordering is contracted first then
@@ -49,7 +51,7 @@ LOGICAL  :: NOGCINTEGRALTRANSFORM
 LOGICAL  :: FORCEGCBASIS
 LOGICAL  :: noOMP
 LOGICAL  :: UNRES
-LOGICAL  :: CFG_LSDALTON !.RUN LINSCA SPECIFIED 
+LOGICAL  :: CFG_LSDALTON !.RUN LINSCA SPECIFIED
 LOGICAL  :: TRILEVEL
 LOGICAL  :: DOPASS
 LOGICAL  :: DENSFIT
@@ -151,7 +153,7 @@ LOGICAL  :: NOFAMILY
 LOGICAL  :: Hermiteecoeff
 LOGICAL  :: DoSpherical
 LOGICAL  :: UNCONT !FORCE UNCONTRACTED BASIS
-LOGICAL  :: NOSEGMENT !DISABLE SEGMENTS 
+LOGICAL  :: NOSEGMENT !DISABLE SEGMENTS
 
 !* JOB REQUESTS
 LOGICAL  :: DO3CENTEROVL
@@ -160,7 +162,7 @@ LOGICAL  :: MIXEDOVERLAP
 
 !*CAUCHY-SCHWARZ INTEGRAL PARAMETERS
 !THE ONE THRESHOLD TO RULE THEM ALL
-REAL(REALK):: THRESHOLD  
+REAL(REALK):: THRESHOLD
 !THESE THRESHOLDS TELL HOW THEY SHOULD BE SET COMPARED TO THE ONE THRESHOLD
 REAL(REALK) :: CS_THRESHOLD
 REAL(REALK) :: OE_THRESHOLD
@@ -189,9 +191,9 @@ LOGICAL  :: PS_SCREEN
 LOGICAL  :: PS_DEBUG
 !Screen OD-batches by AO-batch extent
 LOGICAL  :: OD_SCREEN
-!Multipole Based Integral Estimate screening 
+!Multipole Based Integral Estimate screening
 LOGICAL  :: MBIE_SCREEN
-!Distance-dependent Schwarz-based integral estimate screening 
+!Distance-dependent Schwarz-based integral estimate screening
 LOGICAL  :: QQR_SCREEN
 !Fragment molecule into to distinct parts, and construct matrices block by block
 LOGICAL     :: FRAGMENT
@@ -227,8 +229,10 @@ REAL(REALK) :: CAMbeta
 REAL(REALK) :: CAMmu
 !DFT PARAMETERS
 TYPE(DFTparam) :: DFT
-!> Input options for the FraME interface 
+!> Input options for the FraME interface
+#ifdef ENABLE_FRAME
 type(ls_frame_input) :: frame_input
+#endif
 !EXCHANGE FACTOR
 REAL(REALK) :: exchangeFactor
 !MOLECULE INFO
@@ -242,10 +246,10 @@ LOGICAL     :: PreCalcDFscreening
 LOGICAL     :: PreCalcF12screening
 END TYPE integralconfig
 
-! WARNING WARNING  WARNING WARNING 
+! WARNING WARNING  WARNING WARNING
 ! when modifing this type def
 ! remember to modify mpicopy_schem (in lsmpi-operations.F90) accordingly
-! WARNING WARNING  WARNING WARNING 
+! WARNING WARNING  WARNING WARNING
 TYPE LSINTSCHEME
 !PARAMETERS FROM **INTEGRALS   DECLERATION
 LOGICAL  :: NOBQBQ ! switches off the point charge--point charge repulsion contribution (NUCPOT)
@@ -322,9 +326,9 @@ LOGICAL  :: NOFAMILY
 LOGICAL  :: Hermiteecoeff
 LOGICAL  :: DoSpherical
 LOGICAL  :: UNCONT !FORCE UNCONTRACTED BASIS
-LOGICAL  :: NOSEGMENT !DISABLE SEGMENTS 
+LOGICAL  :: NOSEGMENT !DISABLE SEGMENTS
 LOGICAL  :: ContAng  !Specifies that the AO-shell ordering is contracted first then
-                     !angular components (for genereally contracted functions) 
+                     !angular components (for genereally contracted functions)
                      !Default is angular first then contracted
 
 !* JOB REQUESTS
@@ -335,12 +339,12 @@ INTEGER     :: CMORDER !Highest cartesian moment order
 INTEGER     :: CMimat
 LOGICAL     :: MIXEDOVERLAP
 !If OD_MOM true expand multipole moments around OD-center, else use MOM_CENTER
-LOGICAL     :: OD_MOM 
+LOGICAL     :: OD_MOM
 Real(realk) :: MOM_CENTER(3)
 
 !*CAUCHY-SCHWARZ INTEGRAL PARAMETERS
 !THE ONE THRESHOLD TO RULE THEM ALL
-REAL(REALK):: THRESHOLD  
+REAL(REALK):: THRESHOLD
 !THESE THRESHOLDS TELL HOW THEY SHOULD BE SET COMPARED TO THE ONE THRESHOLD
 REAL(REALK) :: CS_THRESHOLD
 REAL(REALK) :: OE_THRESHOLD
@@ -372,10 +376,10 @@ LOGICAL  :: PS_int
 LOGICAL  :: PS_SCREEN
 LOGICAL  :: PS_DEBUG
 !Screen OD-batches by AO-batch extent
-LOGICAL     :: OD_SCREEN 
-!Multipole Based Integral Estimate screening 
+LOGICAL     :: OD_SCREEN
+!Multipole Based Integral Estimate screening
 LOGICAL     :: MBIE_SCREEN
-!Distance-dependent Schwarz-based integral estimate screening 
+!Distance-dependent Schwarz-based integral estimate screening
 LOGICAL  :: QQR_SCREEN
 !Fragment molecule into to distinct parts, and construct matrices block by block
 LOGICAL     :: FRAGMENT
@@ -395,7 +399,7 @@ LOGICAL     :: ADMMP
 LOGICAL     :: ADMM_separateX
 LOGICAL     :: ADMM_2ERI
 LOGICAL     :: PRINT_EK3
-! Used for internal storage - to pass this information from energy to gradient 
+! Used for internal storage - to pass this information from energy to gradient
 ! to avoid redundant recalculation in the gradient
 real(realk) :: ADMM_CONSTRAIN_FACTOR
 real(realk) :: ADMM_LARGE_LAMBDA
@@ -409,10 +413,12 @@ REAL(REALK) :: CAMmu
 REAL(REALK) :: exchangeFactor !EXCHANGE FACTOR
 !DFT PARAMETERS
 TYPE(DFTparam) :: DFT
+#ifdef ENABLE_FRAME
 TYPE(ls_frame_input) :: frame !Electrostatic potential through FraME
+#endif
 
 LOGICAL :: INCREMENTAL !Use incremental scheme (density-difference KS-matrix build)
-  
+
 logical   :: DO_PROP
 integer   :: PropOper
 logical   :: ForceRIMP2memReduced
@@ -428,8 +434,8 @@ END TYPE LSINTSCHEME
 !*****************************************
 TYPE BASISSETLIBRARYITEM
 Character(len=80)         :: BASISSETNAME(maxBasisSetInLIB)
-!'pointcharge' if no basissets  
-integer                   :: nbasissets   
+!'pointcharge' if no basissets
+integer                   :: nbasissets
 integer                   :: nCharges(maxBasisSetInLIB)
 real(realk)               :: Charges(maxBasisSetInLIB,maxNumberOfChargesinLIB)
 logical                   :: pointcharges(maxBasisSetInLIB,maxNumberOfChargesinLIB)
@@ -507,9 +513,9 @@ END TYPE FRAGMENT_PT
 
 !*****************************************
 !*
-!* OBJECT CONTAINING INFORMATION ABOUT 
+!* OBJECT CONTAINING INFORMATION ABOUT
 !* THE INPUT TO THE DALTON PROGRAM
-!* Change daltoninput_set_default(DALTON)! 
+!* Change daltoninput_set_default(DALTON)!
 !*****************************************
 TYPE DALTONINPUT
 LOGICAL                    :: DO_DFT
@@ -546,7 +552,7 @@ LOGICAL                   :: isset
 #ifdef VAR_MPI
 TYPE(AOATOMINFO)         :: AO(4)
 integer(kind=short),pointer  :: LHSGAB(:,:) !nbatches*nbatches
-integer(kind=short),pointer  :: RHSGAB(:,:) 
+integer(kind=short),pointer  :: RHSGAB(:,:)
 integer(kind=short),pointer  :: LHSDMAT(:,:)
 integer(kind=short),pointer  :: RHSDMAT(:,:)
 integer(kind=short)      :: maxgabRHS
@@ -562,7 +568,7 @@ END TYPE REDUCEDSCREENINGINFO
 
 !*****************************************
 !*
-!* OBJECT CONTAINING INFORMATION ABOUT 
+!* OBJECT CONTAINING INFORMATION ABOUT
 !* THE INTEGRAL SETTINGS
 !*  - used for interfacing with LSint (IntegralInterface.f90)
 !*
@@ -570,86 +576,86 @@ END TYPE REDUCEDSCREENINGINFO
 !> \brief Contrains the settings for the ls-integral routines
 TYPE LSSETTING
 INTEGER(kind=ls_mpik)      :: comm !MPI communicator
-LOGICAL                    :: IntegralTransformGC                                                  
-LOGICAL                    :: DO_DFT                                                               
-REAL(REALK)                :: EDISP  !empiricial dispersion correction                             
-INTEGER                    :: nAO != 4 Number of AOs, e.g. the 4 for four-center                   
-                                     !two-electron Coulomb-repulsion integrals (ab|cd)                                                     
-TYPE(MOLECULE_PT),pointer  :: MOLECULE(:) !One for each AO                                         
-TYPE(BASIS_PT),pointer     :: BASIS(:)    !One for each AO                                         
-TYPE(MOLECULE_PT),pointer  :: FRAGMENT(:) !One for each AO                                         
-TYPE(LSINTSCHEME)          :: SCHEME !The specifications on how to run the integrals               
-TYPE(IOITEM)               :: IO !Keeps track of the different files that are stored on disk       
-!TYPE(SCREENITEM)           :: SCREEN !Keeps track of the different screening matrices             
-INTEGER,pointer            :: Batchindex(:) !One for each AO, zero if full AObatch is requested    
-INTEGER,pointer            :: Batchsize(:) !One for each AO                                        
+LOGICAL                    :: IntegralTransformGC
+LOGICAL                    :: DO_DFT
+REAL(REALK)                :: EDISP  !empiricial dispersion correction
+INTEGER                    :: nAO != 4 Number of AOs, e.g. the 4 for four-center
+                                     !two-electron Coulomb-repulsion integrals (ab|cd)
+TYPE(MOLECULE_PT),pointer  :: MOLECULE(:) !One for each AO
+TYPE(BASIS_PT),pointer     :: BASIS(:)    !One for each AO
+TYPE(MOLECULE_PT),pointer  :: FRAGMENT(:) !One for each AO
+TYPE(LSINTSCHEME)          :: SCHEME !The specifications on how to run the integrals
+TYPE(IOITEM)               :: IO !Keeps track of the different files that are stored on disk
+!TYPE(SCREENITEM)           :: SCREEN !Keeps track of the different screening matrices
+INTEGER,pointer            :: Batchindex(:) !One for each AO, zero if full AObatch is requested
+INTEGER,pointer            :: Batchsize(:) !One for each AO
 INTEGER,pointer            :: Batchdim(:) !dim for teach AO Batchindex, zero if full AObatch is requested
-INTEGER,pointer            :: molID(:) !unique identifier for different molecules, used for screening matrices, default 0 
+INTEGER,pointer            :: molID(:) !unique identifier for different molecules, used for screening matrices, default 0
 LOGICAL,pointer            :: sameMOL(:,:)  !Specifies if the different MOLECULES are identical
-LOGICAL,pointer            :: sameBAS(:,:)  !Specifies if the different BASIS are identical    
+LOGICAL,pointer            :: sameBAS(:,:)  !Specifies if the different BASIS are identical
 LOGICAL,pointer            :: sameFRAG(:,:) !Specifies if the different FRAGMENTS are identical
-LOGICAL,pointer            :: molBuild(:) !Specifies if the MOLECULEs have been built          
-                                          !(i.e. not set to point to a molecule)               
-LOGICAL,pointer            :: basBuild(:) !Specifies if the BASISes have been built            
-LOGICAL,pointer            :: fragBuild(:) !Specifies if the FRAGMENTs have been built         
-!===========================================================================                                                              
-!Density-matrix information:                                                                                                 
-! The main integral drivers (Thermite) uses LSTENSOR-type matrices/tensors for storage of                                     
-! density-matrices, integrals, Fock-matrices and so on. On calling the II-routines however,                                  
+LOGICAL,pointer            :: molBuild(:) !Specifies if the MOLECULEs have been built
+                                          !(i.e. not set to point to a molecule)
+LOGICAL,pointer            :: basBuild(:) !Specifies if the BASISes have been built
+LOGICAL,pointer            :: fragBuild(:) !Specifies if the FRAGMENTs have been built
+!===========================================================================
+!Density-matrix information:
+! The main integral drivers (Thermite) uses LSTENSOR-type matrices/tensors for storage of
+! density-matrices, integrals, Fock-matrices and so on. On calling the II-routines however,
 ! there are two options, either calling them with MATRIX-type or with REAL(REALK)-type matrices.
 TYPE(LSTENSOR),pointer     :: lst_dLHS   !LHS density in LSTENSOR format (used in integral routines)
-TYPE(LSTENSOR),pointer     :: lst_dRHS   !RHS density in LSTENSOR format                            
-TYPE(matrixp),pointer      :: DmatLHS(:) !Used for passing LHS density                              
-TYPE(matrixp),pointer      :: DmatRHS(:) !Used for passing RHS density                              
-Real(realk),pointer        :: DfullLHS(:,:,:) !Used for passing LHS density                         
-Real(realk),pointer        :: DfullRHS(:,:,:) !Used for passing RHS density                         
-Integer                    :: nDmatLHS   !Number of LHS densities                                   
-Integer                    :: nDmatRHS   !Number of RHS densities                                   
-Logical                    :: lstensor_attached !Specified if lstensor has been attached or not     
+TYPE(LSTENSOR),pointer     :: lst_dRHS   !RHS density in LSTENSOR format
+TYPE(matrixp),pointer      :: DmatLHS(:) !Used for passing LHS density
+TYPE(matrixp),pointer      :: DmatRHS(:) !Used for passing RHS density
+Real(realk),pointer        :: DfullLHS(:,:,:) !Used for passing LHS density
+Real(realk),pointer        :: DfullRHS(:,:,:) !Used for passing RHS density
+Integer                    :: nDmatLHS   !Number of LHS densities
+Integer                    :: nDmatRHS   !Number of RHS densities
+Logical                    :: lstensor_attached !Specified if lstensor has been attached or not
 Logical                    :: LHSdmat    !Specifying whether the LHS density-matrix has been assigned
-Logical                    :: RHSdmat    !Specifying whether the RHS density-mat                     
-Logical                    :: LHSdmatAlloc   !Specifying if LHSdmatAlloc alloced                     
-Logical                    :: RHSdmatAlloc   !Specifying if RHSdmatAlloc alloced                     
+Logical                    :: RHSdmat    !Specifying whether the RHS density-mat
+Logical                    :: LHSdmatAlloc   !Specifying if LHSdmatAlloc alloced
+Logical                    :: RHSdmatAlloc   !Specifying if RHSdmatAlloc alloced
 Logical                    :: LHSdfull    !Specifying whether the LHS density-matrix has been assigned
 Logical                    :: RHSdfull    !Specifying whether the RHS density-matrix has been assigned
-Logical                    :: LHSdalloc   !Specifying if LHSdfull alloced                             
-Logical                    :: RHSdalloc   !Specifying if RHSdfull alloced      
+Logical                    :: LHSdalloc   !Specifying if LHSdfull alloced
+Logical                    :: RHSdalloc   !Specifying if RHSdfull alloced
 Logical                    :: LHSSameAsRHSDmat !if the input%lst_DLHS should point to the RHS dmat
-!  Screening matrices 
-type(lstensor),pointer    :: LST_GAB_LHS                                                              
-type(lstensor),pointer    :: LST_GAB_RHS                                                              
-integer                    :: iLST_GAB_LHS !index in screenitem                                       
-integer                    :: iLST_GAB_RHS                                                            
-integer(kind=short)        :: CS_MAXELM_LHS                                                           
-integer(kind=short)        :: CS_MAXELM_RHS                                                           
-integer(kind=short)        :: PS_MAXELM_LHS                                                           
-integer(kind=short)        :: PS_MAXELM_RHS                                                           
+!  Screening matrices
+type(lstensor),pointer    :: LST_GAB_LHS
+type(lstensor),pointer    :: LST_GAB_RHS
+integer                    :: iLST_GAB_LHS !index in screenitem
+integer                    :: iLST_GAB_RHS
+integer(kind=short)        :: CS_MAXELM_LHS
+integer(kind=short)        :: CS_MAXELM_RHS
+integer(kind=short)        :: PS_MAXELM_LHS
+integer(kind=short)        :: PS_MAXELM_RHS
 !===========================================================================
 !> \param Specifying the symmetry of the LHS density-matrix for each nDmatLHS (0 not set, 1=sym, 2=anti-sym, 3=no-sym, 4=zero)
-Integer,pointer            :: DsymLHS(:)                                                   
+Integer,pointer            :: DsymLHS(:)
 !> \param Specifying the symmetry of the RHS density-matrix for each nDmatRHS (0 not set, 1=sym, 2=anti-sym, 3=no-sym, 4=zero)
-Integer,pointer            :: DsymRHS(:)                                                   
-Integer                    :: LHSdmatAOindex1                                              
-Integer                    :: LHSdmatAOindex2                                              
-Integer                    :: RHSdmatAOindex1                                              
-Integer                    :: RHSdmatAOindex2                                              
+Integer,pointer            :: DsymRHS(:)
+Integer                    :: LHSdmatAOindex1
+Integer                    :: LHSdmatAOindex2
+Integer                    :: RHSdmatAOindex1
+Integer                    :: RHSdmatAOindex2
 ! Fragment and node info
-INTEGER                    :: numFragments !Number of fragments to partition molecule into 
-TYPE(FRAGMENTITEM)         :: FRAGMENTS    !Information about the fragments                
-Integer(kind=ls_mpik)      :: numNodes     !Number of MPI nodes                            
+INTEGER                    :: numFragments !Number of fragments to partition molecule into
+TYPE(FRAGMENTITEM)         :: FRAGMENTS    !Information about the fragments
+Integer(kind=ls_mpik)      :: numNodes     !Number of MPI nodes
 !Integer value defining the node number within the lssetting%comm communicator
-Integer(kind=ls_mpik)      :: node         
+Integer(kind=ls_mpik)      :: node
 !TYPE(OUTPUTSPEC)           :: OUTSPEC !The specifications on how the output should be given
-TYPE(INTEGRALOUTPUT)       :: OUTPUT  !The structure containing the output                  
+TYPE(INTEGRALOUTPUT)       :: OUTPUT  !The structure containing the output
 !if you add a structure to this type remember to add it to MPI_ALLOC_DALTONINPUT
-TYPE(GaussianGeminal)      :: GGem !Information about the Gaussian geminal expansion        
-TYPE(ReducedScreeningInfo) :: RedCS !Batchinformation and batchwise screening and density matrices  
+TYPE(GaussianGeminal)      :: GGem !Information about the Gaussian geminal expansion
+TYPE(ReducedScreeningInfo) :: RedCS !Batchinformation and batchwise screening and density matrices
 REAL(REALK)                :: GPUMAXMEM !Maximum Memory on Device
 END TYPE LSSETTING
 
 !*****************************************
 !*
-!* OBJECT CONTAINING INFORMATION ABOUT 
+!* OBJECT CONTAINING INFORMATION ABOUT
 !* THE INTEGRAL SETTINGS OBJECT
 !*   - used for IntegralInterface.f90
 !*
@@ -666,7 +672,7 @@ END TYPE LSITEM
 
 !*****************************************
 !*
-!* OBJECT CONTAINING INFORMATION ABOUT 
+!* OBJECT CONTAINING INFORMATION ABOUT
 !* THE GEOMETRICAL HESSIAN SETTINGS
 !*
 !*****************************************
@@ -685,10 +691,10 @@ END TYPE geoHessianConfig
 !*                                                                           *
 !*****************************************************************************
 type pltinfo
-  
-   ! Note: If you change the character length 80 here, remember to change it accordingly 
+
+   ! Note: If you change the character length 80 here, remember to change it accordingly
    !       in pltinfo_set_default_config.
- 
+
    !> Input file from which orbitals or density is read
    character(len=80) :: inputfile
    !> Output PLT file where information about orbitals,density at grid points are written
@@ -712,11 +718,11 @@ type pltinfo
    !> The first point in the grid box is (X1,Y1,Z1).
    !> The remaining grid points are then defined by going out in the X,Y, and Z directions
    !> with step sizes deltax,deltay, and deltaz, until there are nX, nY, and nZ points
-   !> in the X,Y, and Z directions (giving a total number of gridpoints: nGRIDPOINTS=nX*nY*nZ). 
+   !> in the X,Y, and Z directions (giving a total number of gridpoints: nGRIDPOINTS=nX*nY*nZ).
 
    !> Was gridbox defined in input
    logical :: gridbox_defined
-    !> Number of grid points in X,Y,Z directions 
+    !> Number of grid points in X,Y,Z directions
    integer     :: nX,nY,nZ
     !> Total number of gridpoints (nX*nY*nZ)
    integer     :: nGRIDPOINTS
@@ -749,9 +755,13 @@ end type mpi_realk
 private
 public :: INTEGERP,integralconfig,LSINTSCHEME,BASISSETLIBRARYITEM,&
      & BLOCK,BLOCKINFO,FRAGMENTINFO,FRAGMENTINFO_PT,FRAGMENTITEM,&
-     & FRAGMENT_PT,DALTONINPUT,AOBATCHINFO,AOATOMINFO,&
+     & FRAGMENT_PT,DALTONINPUT,&
      & REDUCEDSCREENINGINFO,LSSETTING,LSITEM,geoHessianConfig,&
      & pltinfo,mpi_realk
+
+#ifdef VAR_MPI
+public :: AOATOMINFO,AOBATCHINFO
+#endif
 
 contains
 

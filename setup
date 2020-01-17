@@ -88,10 +88,6 @@ def parse_input():
             action='store_true',
             default=False,
             help='enable MPI [default: %(default)s]')
-    group.add_argument('--sgi-mpt',
-            action='store_true',
-            default=False,
-            help='enable SGI MPT [default: %(default)s]')
     group.add_argument('--omp',
             action='store_true',
             default=False,
@@ -142,10 +138,6 @@ def parse_input():
             action='store_true',
             default=False,
             help='build using SCALASCA profiler mode [default: %(default)s]')
-    group.add_argument('--vampirtrace',
-            action='store_true',
-            default=False,
-            help='build using Vampirtrace instrumentation [default: %(default)s]')
 
     group = parser.add_argument_group('advanced options')
     group.add_argument('--check',
@@ -243,14 +235,12 @@ def gen_cmake_command(args):
         command = ' %s ' % args.cmake + command
 
     command += ' -DENABLE_MPI=%s'            % translate_cmake(args.mpi)
-    command += ' -DENABLE_SGI_MPT=%s'        % translate_cmake(args.sgi_mpt)
     command += ' -DENABLE_OMP=%s'            % translate_cmake(args.omp)
     command += ' -DENABLE_64BIT_INTEGERS=%s' % translate_cmake(args.int64)
     command += ' -DENABLE_GPU=%s'            % translate_cmake(args.gpu)
     command += ' -DENABLE_CUBLAS=%s'         % translate_cmake(args.cublas)
     command += ' -DENABLE_CSR=%s'            % translate_cmake(args.csr)
     command += ' -DENABLE_SCALASCA=%s'       % translate_cmake(args.scalasca)
-    command += ' -DENABLE_VAMPIRTRACE=%s'    % translate_cmake(args.vampirtrace)
     command += ' -DENABLE_TIMINGS=%s'        % translate_cmake(args.timings)
     command += ' -DENABLE_STATIC_LINKING=%s' % translate_cmake(args.static)
 
@@ -326,7 +316,6 @@ def gen_cmake_command(args):
     if args.prefix:
         command += ' -DCMAKE_INSTALL_PREFIX=' + args.prefix
 
-    command += ' -DCMAKE_ARGS="--no-warn-unused-cli"'
     command += ' -DCMAKE_BUILD_TYPE=%s' % args.type
 
     if args.define:

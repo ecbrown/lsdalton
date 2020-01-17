@@ -23,7 +23,9 @@ module dec_driver_slave_module
   use lsparameters
   use memory_handling
   use iso_c_binding, only: c_size_t
+#ifdef VAR_CUDA
   use gpu_interfaces
+#endif
 
   ! DEC DEPENDENCIES (within deccc directory) 
   ! *****************************************

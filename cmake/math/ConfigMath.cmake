@@ -11,11 +11,12 @@
 # implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # -----------------------------------------------------------------------------
 
-
 if(ENABLE_64BIT_INTEGERS)
     set(MATH_LIB_SEARCH_ORDER MKL ACML)
+elseif(APPLE)
+    set(MATH_LIB_SEARCH_ORDER MKL SYSTEM_NATIVE OPENBLAS ESSL ATLAS ACML)  # prefer Accelerate unless MKL
 else()
-    set(MATH_LIB_SEARCH_ORDER MKL ESSL OPENBLAS ATLAS ACML SYSTEM_NATIVE)
+    set(MATH_LIB_SEARCH_ORDER MKL OPENBLAS ESSL ATLAS ACML SYSTEM_NATIVE)
 endif()
 
 if(NOT DEFINED MKL_FLAG)
@@ -36,8 +37,8 @@ if(NOT DEFINED MKL_FLAG)
     endif()
 endif()
 
-include(MathLibs)
-include(MathLibsFunctions)
+include(${CMAKE_CURRENT_LIST_DIR}/MathLibs.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/MathLibsFunctions.cmake)
 
 foreach(_service BLAS LAPACK)
     if(ENABLE_BUILTIN_${_service})
@@ -45,7 +46,7 @@ foreach(_service BLAS LAPACK)
             message(FATAL_ERROR "ENABLE_BUILTIN_${_service} and ENABLE_AUTO_${_service} together makes no sense")
         endif()
         set(USE_BUILTIN_${_service} TRUE)
-        message("-- ${_service}: using builtin implementation (slow)")
+        message(STATUS "${_service}: using builtin implementation (slow)")
     else()
         set(USE_BUILTIN_${_service} FALSE)
     endif()
@@ -61,7 +62,7 @@ foreach(_service BLAS LAPACK)
             ${EXTERNAL_LIBS}
             ${EXPLICIT_${_service}_LIB}
             )
-        message("-- ${_service}: using explit library (${EXPLICIT_${_service}_LIB})")
+        message(STATUS "${_service}: using explicit library (${EXPLICIT_${_service}_LIB})")
     endif()
 endforeach()
 
@@ -74,7 +75,7 @@ if(ENABLE_CRAY_WRAPPERS)
         #    message(FATAL_ERROR "ENABLE_CRAY_WRAPPERS and ENABLE_AUTO_${_service} together makes no sense")
         #endif()
     endforeach()
-    message("-- Use CRAY wrappers; this disables math detection and builtin math libraries")
+    message(STATUS "Use CRAY wrappers; this disables math detection and builtin math libraries")
 endif()
 
 if(DEFINED MKL_FLAG)
@@ -90,9 +91,9 @@ if(DEFINED MKL_FLAG)
         ${EXTERNAL_LIBS}
         ${MKL_FLAG}
         )
-    message("-- User set explicit MKL flag which is passed to the compiler and linker: ${MKL_FLAG}")
-    message("-- This disables math detection and builtin math libraries")
-    message("-- Setting -DHAVE_MKL_BLAS and -DHAVE_MKL_LAPACK")
+    message(STATUS "User set explicit MKL flag which is passed to the compiler and linker: ${MKL_FLAG}")
+    message(STATUS "This disables math detection and builtin math libraries")
+    message(STATUS "Setting -DHAVE_MKL_BLAS and -DHAVE_MKL_LAPACK")
     add_definitions(-DHAVE_MKL_BLAS)
     add_definitions(-DHAVE_MKL_LAPACK)
 endif()

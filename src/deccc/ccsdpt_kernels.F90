@@ -25,7 +25,9 @@ module ccsdpt_kernels_module
 #ifdef VAR_OPENACC
   use openacc
 #endif
+#ifdef VAR_CUDA
   use gpu_interfaces
+#endif
 
   ! DEC DEPENDENCIES (within deccc directory)  
   ! *****************************************

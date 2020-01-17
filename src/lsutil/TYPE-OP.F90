@@ -1,4 +1,4 @@
-!> @file 
+!> @file
 !> contains many structure and associated subroutine
 MODULE TYPEDEF
  use TYPEDEFTYPE
@@ -27,7 +27,9 @@ MODULE TYPEDEF
  use memory_handling
  use GCtransMod
  use f12_module
+#ifdef ENABLE_FRAME
  use ls_frame_input_module, only : ls_frame_copy_input, ls_frame_print_input
+#endif
 #ifdef VAR_MPI
  use infpar_module
  use lsmpi_param
@@ -74,13 +76,18 @@ public :: set_integral_comm, integral_set_default_config, PRINT_LSITEM, &
      & typedef_init_setting, typedef_free_setting, &
      & typedef_setIntegralSchemeFromInput, typedef_printScheme, alloc_sync_ls, &
      & ALLOC_SYNC_DALTONINPUT, ALLOC_SYNC_BASISSETINFO, &
-     & print_reduced_screening_info, print_aoAtomInfo, print_aoBatchInfo, &
+     & print_reduced_screening_info, &
      & copy_reduced_screening_info, init_reduced_screen_info, &
-     & init_aoAtomInfo, free_reduced_screen_info, free_aoAtomInfo, &
-     & free_aobatchinfo, typedef_setlist_valence2full, getAtomicCenters,&
+     & free_reduced_screen_info, &
+     & typedef_setlist_valence2full, getAtomicCenters,&
      & getNbasis,count_ncore,retrieve_output,typedef_setMolecules,&
      & print_basic_info, daltoninput_set_default, TurboMoleReorderMatrix, &
      & DumpMatrixToDiskGIMIC, DumpDxMatrixToDiskGIMIC
+
+#ifdef VAR_MPI
+public :: init_aoAtomInfo,free_aoAtomInfo,free_aobatchinfo,&
+     & print_aoAtomInfo,print_aoBatchInfo
+#endif
 
 Contains
 subroutine set_integral_comm(setting,comm)
@@ -90,10 +97,10 @@ integer :: comm
 setting%comm = comm
 end subroutine set_integral_comm
 
-!> \brief 
+!> \brief
 !> \author
 !> \date
-!> \param 
+!> \param
 INTEGER FUNCTION getNbasis(AOtype,intType,MOLECULE,LUPRI)
 implicit none
 integer           :: AOtype,intType
@@ -195,7 +202,7 @@ DALTON%ADMM_FUNC     = 'B88X'
 DALTON%ADMM_separateX= .FALSE.
 DALTON%ADMM_2ERI     = .FALSE.
 DALTON%PRINT_EK3     = .FALSE.
-DALTON%ADMMBASISFILE = .FALSE. !we do not produce ADMMmin.dat file 
+DALTON%ADMMBASISFILE = .FALSE. !we do not produce ADMMmin.dat file
 DALTON%ADMMexchangeMetric = .FALSE.
 DALTON%NOFAMILY = .FALSE.
 DALTON%Hermiteecoeff = .TRUE.
@@ -212,7 +219,7 @@ DALTON%LSDASCREEN = .TRUE.
 DALTON%LSDAJENGINE = .TRUE.
 DALTON%LSDACOULOMB = .FALSE.
 DALTON%LSDALINK = .TRUE.
-DALTON%LSDASCREEN_THRLOG = 0 
+DALTON%LSDASCREEN_THRLOG = 0
 DALTON%DAJENGINE = .FALSE.
 DALTON%DACOULOMB = .FALSE.
 DALTON%DALINK = .FALSE.
@@ -283,19 +290,19 @@ DALTON%THRESHOLD = 1.0E-8_realk    !target accuracy in energy
 ! so the Integralthreshold used in Coulomb is
 ! Integralthreshold = DALTON%THRESHOLD * DALTON%J_THR
 !=======================================================
-DALTON%J_THR = 1.0E-2_realk != 1.0E-10_realk Integralthreshold 
-DALTON%K_THR = 1.0E+0_realk != 1.0E-8_realk Integralthreshold 
-!DALTON%J_THR and DALTON%K_THR may be modified in 
-!set_final_config_and_print, depending on #elec see 
+DALTON%J_THR = 1.0E-2_realk != 1.0E-10_realk Integralthreshold
+DALTON%K_THR = 1.0E+0_realk != 1.0E-8_realk Integralthreshold
+!DALTON%J_THR and DALTON%K_THR may be modified in
+!set_final_config_and_print, depending on #elec see
 !.DYNINTTHR (which should be default)
 DALTON%ONEEL_THR = 1.0E-7_realk ! so 1.0E-15_realk
 !=======================================================
-! The Other thresholds which is set according to the Integralthreshold 
+! The Other thresholds which is set according to the Integralthreshold
 !=======================================================
-DALTON%CS_THRESHOLD = 1.0E+0_realk!1.0E-10_realk for J,K  1.0E-15_realk for oneel  
-DALTON%OE_THRESHOLD = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel  
-DALTON%PS_THRESHOLD = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel  
-DALTON%OD_THRESHOLD = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel  
+DALTON%CS_THRESHOLD = 1.0E+0_realk!1.0E-10_realk for J,K  1.0E-15_realk for oneel
+DALTON%OE_THRESHOLD = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel
+DALTON%PS_THRESHOLD = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel
+DALTON%OD_THRESHOLD = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel
 DALTON%PARI_THRESHOLD = 1.0E-4_realk! so 1.0E-14_realk ...
 DALTON%PARI_SVD_THRESHOLD = 1.0E-10_realk
 DALTON%NRPARI_PCHOL_THRESHOLD1 = 1.0E-11_realk
@@ -306,7 +313,7 @@ DALTON%NRPARI_EXP = 0.3E0_realk
 DALTON%NRPARI_SPHERICAL = .true.
 DALTON%NRPARI_CLEBSCHGORDON = .false.
 DALTON%NRPARI_CONTR = .true.
-DALTON%MM_SCREEN    = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel  
+DALTON%MM_SCREEN    = 1.0E-1_realk!1.0E-11_realk for J,K  1.0E-16_realk for oneel
 
 DALTON%CS_SCREEN = .TRUE.
 DALTON%PARI_SCREEN = .TRUE.
@@ -361,7 +368,7 @@ IMPLICIT NONE
 TYPE(DALTONINPUT)   :: intinp
 intinp%DO_DFT = .FALSE.
 intinp%POTNUC = 0.0E0_realk
-intinp%nfock = 0 
+intinp%nfock = 0
 NULLIFY(intinp%MOLECULE)
 call integral_set_default_config(intinp%DALTON)
 NULLIFY(intinp%BASIS)
@@ -416,7 +423,7 @@ end SUBROUTINE daltoninput_set_default
 !*
 !*****************************************
 
-!> \brief print lsitem 
+!> \brief print lsitem
 !> \author S. Reine and T. Kjaergaard
 !> \date 2010
 !> \param LS the lsitem
@@ -459,7 +466,7 @@ CALL PRINT_DALTONITEM(LUPRI,DALTON%DALTON)
 CALL PRINT_IOITEM(DALTON%IO,LUPRI)
 END SUBROUTINE PRINT_DALTONINPUT
 
-!> \brief print the lssetting 
+!> \brief print the lssetting
 !> \author S. Reine and T. Kjaergaard
 !> \date 2010
 !> \param set the lssetting structure
@@ -485,9 +492,9 @@ DO I=1,SET%nAO
    CALL PRINT_MOLECULEINFO(LUPRI,SET%MOLECULE(I)%p,SET%BASIS(I)%p,1)
    DO J=1,nBasisBasParam
       IF(SET%SCHEME%BASIS(J))THEN
-         CALL PRINT_MOLECULE_AND_BASIS(LUPRI,SET%MOLECULE(I)%p,SET%BASIS(I)%p%BINFO(J))   
+         CALL PRINT_MOLECULE_AND_BASIS(LUPRI,SET%MOLECULE(I)%p,SET%BASIS(I)%p%BINFO(J))
          CALL PRINT_BASISSETINFO(LUPRI,SET%BASIS(I)%p%BINFO(J))
-         CALL PRINT_MOLECULE_AND_BASIS(LUPRI,SET%FRAGMENT(I)%p,SET%BASIS(I)%p%BINFO(J))   
+         CALL PRINT_MOLECULE_AND_BASIS(LUPRI,SET%FRAGMENT(I)%p,SET%BASIS(I)%p%BINFO(J))
       ENDIF
    ENDDO
    WRITE(LUPRI,*)'FRAGMENT AND BASIS'
@@ -526,8 +533,8 @@ ELSE
 ENDIF
 IF(SET%RHSdfull)THEN
    WRITE(lupri,*)'RHSdalloc',SET%RHSdalloc
-   dim1 = SIZE(SET%DfullRHS, 1)  
-   dim2 = SIZE(SET%DfullRHS, 2)  
+   dim1 = SIZE(SET%DfullRHS, 1)
+   dim2 = SIZE(SET%DfullRHS, 2)
    DO imat = 1,SET%nDmatRHS
       WRITE(LUPRI,*)'THE RHS DENSITY REAL(REALK) NR=',Imat,'Dim=',dim1,dim2,'Sym=',SET%DsymRHS(Imat)
       call ls_output(SET%DfullRHS(:,:,imat),1,dim1,1,dim2,dim1,dim2,1,lupri)
@@ -548,8 +555,8 @@ ELSE
 ENDIF
 IF(SET%LHSdfull)THEN
    WRITE(lupri,*)'LHSdalloc',SET%LHSdalloc
-   dim1 = SIZE(SET%DfullLHS, 1)  
-   dim2 = SIZE(SET%DfullLHS, 2)  
+   dim1 = SIZE(SET%DfullLHS, 1)
+   dim2 = SIZE(SET%DfullLHS, 2)
    DO imat = 1,SET%nDmatLHS
       WRITE(LUPRI,*)'THE RHS DENSITY REAL(REALK) NR=',Imat,'Dim=',dim1,dim2,'Sym=',SET%DsymLHS(Imat)
       call ls_output(SET%DfullLHS(:,:,imat),1,dim1,1,dim2,dim1,dim2,1,lupri)
@@ -622,11 +629,11 @@ END SUBROUTINE PRINT_LSSETTING
 !!$ do mynum = 0,nodtot-1
 !!$  LUI=-1
 !!$  CALL lsOPEN(LUI,'VerifySetting'//mynum,'UNKNOWN','UNFORMATTED')
-!!$  
+!!$
 !!$  READ(LUI,*)Setting2%comm
 !!$  READ(LUI,*)Setting2%IntegralTransformGC
 !!$  allocate(Setting2%BASIS(4))
-!!$  
+!!$
 !!$  do IAO=1,4
 !!$   READ(LUI,*)Setting2%BASIS(IAO)%p%REGULAR%natomtypes
 !!$   READ(LUI,*)Setting2%BASIS(IAO)%p%REGULAR%nChargeindex
@@ -642,7 +649,7 @@ END SUBROUTINE PRINT_LSSETTING
 !!$   READ(LUI,*)Setting2%BASIS(IAO)%p%ADMM%nChargeindex
 !!$   READ(LUI,*)Setting2%BASIS(IAO)%p%VALENCE%natomtypes
 !!$   READ(LUI,*)Setting2%BASIS(IAO)%p%VALENCE%nChargeindex
-!!$      
+!!$
 !!$   IF(Setting2%BASIS(IAO)%p%REGULAR%natomtypes.GT.0)THEN
 !!$      allocate(Setting2%BASIS(IAO)%p%REGULAR%ATOMTYPE(Setting%BASIS(IAO)%p%REGULAR%natomtypes))
 !!$   ENDIF
@@ -679,7 +686,7 @@ END SUBROUTINE PRINT_LSSETTING
 !!$   IF(Setting2%BASIS(IAO)%p%VALENCE%nChargeindex.GT.0)THEN
 !!$      allocate(Setting2%BASIS(IAO)%p%VALENCE%Chargeindex(Setting%BASIS(IAO)%p%VALENCE%nChargeindex))
 !!$   ENDIF
-!!$   
+!!$
 !!$   READ(LUI,*)Setting2%BASIS(IAO)%p
 !!$
 !!$         !compare
@@ -687,8 +694,8 @@ END SUBROUTINE PRINT_LSSETTING
 !!$            print*,'Setting2%BASIS(IAO)%p.EQ.Setting%BASIS(IAO)%p'
 !!$         ELSE
 !!$            call lsquit('Setting%BASIS(IAO)%p not correct',-1)
-!!$         ENDIF         
-!!$      enddo      
+!!$         ENDIF
+!!$      enddo
 !!$
 !!$      deallocate(Setting2%BASIS)
 !!$      call lsclose(LUI,'DELETE')
@@ -1144,7 +1151,9 @@ WRITE(LUPRI,'(2X,A35,F16.8)') 'CAMmu',DALTON%CAMmu
 !DFT PARAMETERS
 call WRITE_FORMATTET_DFT_param(LUPRI,DALTON%DFT)
 !FraME PARAMETERS
+#ifdef ENABLE_FRAME
 call ls_frame_print_input(dalton%frame_input,LUPRI)
+#endif
 !EXCHANGE FACTOR
 WRITE(LUPRI,'(2X,A35,F16.8)') 'exchangeFactor',DALTON%exchangeFactor
 WRITE(LUPRI,'(2X,A35,7X,L1)')'ForceRIMP2memReduced ',DALTON%ForceRIMP2memReduced
@@ -1190,7 +1199,7 @@ TYPE(MOLECULEINFO),intent(in) :: MOLECULE
 INTEGER,intent(in)            :: LUPRI
 !
 INTEGER             :: I,TOTCHARGE,TOTprim,TOTcont,icharge,R,set,type
-CHARACTER(len=45)   :: CC 
+CHARACTER(len=45)   :: CC
 LOGICAl             :: printbas,printed_dots
 INTEGER             :: oldset,oldtype,K,J,atom_of_type,L
 WRITE(LUPRI,*) '                     '
@@ -1215,7 +1224,7 @@ printed_dots=.FALSE.
 PRINTBAS = .TRUE.
 DO I=1,MOLECULE%nAtoms
    IF(basInfo%labelindex .EQ. 0)THEN
-      ICHARGE = INT(MOLECULE%ATOM(I)%charge) 
+      ICHARGE = INT(MOLECULE%ATOM(I)%charge)
       type= basInfo%Chargeindex(ICHARGE)
    ELSE
       type=MOLECULE%ATOM(I)%IDtype(R)
@@ -1232,7 +1241,7 @@ DO I=1,MOLECULE%nAtoms
          ENDIF
       ENDIF
    ELSE
-      atom_of_type = 0 
+      atom_of_type = 0
       printed_dots=.FALSE.
    ENDIF
 
@@ -1250,7 +1259,7 @@ DO I=1,MOLECULE%nAtoms
               & MOLECULE%ATOM(I)%Charge,&
               & 'pointcharge         ',0,0, ' '
       ELSEIF(MOLECULE%ATOM(I)%phantom)THEN
-         CALL BASTYP(LUPRI,MOLECULE,basInfo,I,type,CC)         
+         CALL BASTYP(LUPRI,MOLECULE,basInfo,I,type,CC)
          WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & 0.0E0_realk,&
@@ -1258,7 +1267,7 @@ DO I=1,MOLECULE%nAtoms
               & basInfo%ATOMTYPE(type)%Totnprim,&
               & basInfo%ATOMTYPE(type)%Totnorb, CC
       ELSE
-         CALL BASTYP(LUPRI,MOLECULE,basInfo,I,type,CC)         
+         CALL BASTYP(LUPRI,MOLECULE,basInfo,I,type,CC)
          WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,2X,I7,1X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & MOLECULE%ATOM(I)%Charge,&
@@ -1279,7 +1288,7 @@ WRITE (LUPRI,'(4X,A)')'--------------------------------------------------------&
 WRITE(LUPRI,*) '                     '
 END SUBROUTINE PRINT_MOLECULE_AND_BASIS
 
-!call like 
+!call like
 ! call Atom_for_each_basisfunc(LUPRI,Setting%MOLECULE(1)%p,Setting%BASIS(1)%p%REGULAR,&
 !    &Atom_for_each_bas,nbast)
 !  and the XYZ coordinate of the molecule is in
@@ -1296,16 +1305,16 @@ integer,intent(inout) ::  Atom_for_each_bas(nbast)
 !
 integer :: ibasis,I,Icharge,type,J,R
 iF(MOLECULE%nbastREG.NE.nbast)call lsquit('dim mismatch in Atom_for_each_basisfunc',-1)
-ibasis = 0 
+ibasis = 0
 DO I=1,MOLECULE%nAtoms
    IF(basInfo%labelindex .EQ. 0)THEN
-      ICHARGE = INT(MOLECULE%ATOM(I)%charge) 
+      ICHARGE = INT(MOLECULE%ATOM(I)%charge)
       type= basInfo%Chargeindex(ICHARGE)
    ELSE
       R = basInfo%labelindex
       type=MOLECULE%ATOM(I)%IDtype(R)
    ENDIF
-   IF(MOLECULE%ATOM(I)%pointcharge)CYCLE   
+   IF(MOLECULE%ATOM(I)%pointcharge)CYCLE
    DO J = 1, basInfo%ATOMTYPE(type)%Totnorb
       ibasis = ibasis + 1
       Atom_for_each_bas(ibasis) = I
@@ -1327,7 +1336,7 @@ TYPE(MOLECULEINFO),intent(in) :: MOLECULE
 INTEGER,intent(in)            :: LUPRI
 !
 INTEGER             :: I,TOTCHARGE,TOTprim,TOTcont,icharge,R,set,type
-CHARACTER(len=45)   :: CC 
+CHARACTER(len=45)   :: CC
 LOGICAl             :: printbas,printed_dots
 INTEGER             :: oldset,oldtype,K,J,atom_of_type,L
 WRITE (LUPRI,'(4X,A,I7)') 'Total number of atoms        :',MOLECULE%natoms
@@ -1348,7 +1357,7 @@ printed_dots=.FALSE.
 PRINTBAS = .TRUE.
 DO I=1,MOLECULE%nAtoms
    IF(basInfo%labelindex .EQ. 0)THEN
-      ICHARGE = INT(MOLECULE%ATOM(I)%charge) 
+      ICHARGE = INT(MOLECULE%ATOM(I)%charge)
       type= basInfo%Chargeindex(ICHARGE)
    ELSE
       type=MOLECULE%ATOM(I)%IDtype(R)
@@ -1365,16 +1374,16 @@ DO I=1,MOLECULE%nAtoms
          ENDIF
       ENDIF
    ELSE
-      atom_of_type = 0 
+      atom_of_type = 0
       printed_dots=.FALSE.
    ENDIF
 
    IF(MOLECULE%ATOM(I)%pointcharge.OR.MOLECULE%ATOM(I)%phantom)THEN
       IF(MOLECULE%ATOM(I)%pointcharge.AND.MOLECULE%ATOM(I)%phantom)THEN
-         !no charges and no basis functions. 
+         !no charges and no basis functions.
       ELSEIF(MOLECULE%ATOM(I)%pointcharge)THEN
          !pointcharges have charges but no basis functions
-         TOTCHARGE=TOTCHARGE+INT(MOLECULE%ATOM(I)%charge) 
+         TOTCHARGE=TOTCHARGE+INT(MOLECULE%ATOM(I)%charge)
       ELSEIF(MOLECULE%ATOM(I)%phantom)THEN
          !Phantom atoms have no charges only basis functions
          TOTprim=TOTprim+basInfo%ATOMTYPE(type)%Totnprim
@@ -1401,14 +1410,14 @@ DO I=1,MOLECULE%nAtoms
               & 'pointcharge         ',&
               & 0, CC
       ELSEIF(MOLECULE%ATOM(I)%phantom)THEN
-         CALL BASTYP2(LUPRI,MOLECULE,basInfo,I,type,CC)         
+         CALL BASTYP2(LUPRI,MOLECULE,basInfo,I,type,CC)
          WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & 0.0E0_realk,&
               & 'GC Minimal Basis    ',&
               & basInfo%ATOMTYPE(type)%Totnorb, CC
       ELSE
-         CALL BASTYP2(LUPRI,MOLECULE,basInfo,I,type,CC)         
+         CALL BASTYP2(LUPRI,MOLECULE,basInfo,I,type,CC)
          WRITE (LUPRI,'(4X,I7,1X,A4,1X,F7.3,1X,A20,1X,I7,3X,A45)') &
               & I,MOLECULE%ATOM(I)%NAME,&
               & MOLECULE%ATOM(I)%Charge,&
@@ -1435,16 +1444,16 @@ END SUBROUTINE PRINT_LEVEL2BASIS
 !> \param molecule the molecule structure
 !> \param basisinfo the basis info structure
 !> \param I not used
-!> \param type the atomtype in the BASISINFO structure 
+!> \param type the atomtype in the BASISINFO structure
 !> \param CC the label used in print molecule and basis
 SUBROUTINE BASTYP(LUPRI,MOLECULE,BASISINFO,I,type,CC)
 implicit none
 TYPE(BASISSETINFO)  :: BASISINFO
 TYPE(MOLECULEINFO)  :: MOLECULE
-CHARACTER(len=45)   :: CC 
+CHARACTER(len=45)   :: CC
 CHARACTER(len=1)    :: CC1
-CHARACTER(len=1)    :: spdfgh(10)=(/'s','p','d','f','g','h','i','j','k','l'/) 
-CHARACTER(len=2)    :: CC2 
+CHARACTER(len=1)    :: spdfgh(10)=(/'s','p','d','f','g','h','i','j','k','l'/)
+CHARACTER(len=2)    :: CC2
 INTEGER             :: I,J,L,IND,K,type,set,LUPRI
 
 CC='                                             '
@@ -1507,16 +1516,16 @@ END SUBROUTINE BASTYP
 !> \param molecule the molecule structure
 !> \param basisinfo the basis info structure
 !> \param I not used
-!> \param type the atomtype in the BASISINFO structure 
+!> \param type the atomtype in the BASISINFO structure
 !> \param CC the label used in print molecule and basis
 SUBROUTINE BASTYP2(LUPRI,MOLECULE,BASISINFO,I,type,CC)
 implicit none
 TYPE(BASISSETINFO)  :: BASISINFO
 TYPE(MOLECULEINFO)  :: MOLECULE
-CHARACTER(len=45)   :: CC 
+CHARACTER(len=45)   :: CC
 CHARACTER(len=1)    :: CC1
-CHARACTER(len=1)    :: spdfgh(10)=(/'s','p','d','f','g','h','i','j','k','l'/) 
-CHARACTER(len=2)    :: CC2 
+CHARACTER(len=1)    :: spdfgh(10)=(/'s','p','d','f','g','h','i','j','k','l'/)
+CHARACTER(len=2)    :: CC2
 INTEGER             :: I,J,L,IND,K,type,set,LUPRI
 
 CC='                                             '
@@ -1560,7 +1569,7 @@ DO I=1,SETTING%nAO
    WRITE(LUPRI,*)'AO NUMBER',I
    WRITE(LUPRI,*)'FRAGMENT AND BASIS'
    CALL PRINT_MOLECULEINFO(LUPRI,SETTING%FRAGMENT(I)%p,SETTING%BASIS(I)%p,0)
-   CALL PRINT_MOLECULE_AND_BASIS(LUPRI,SETTING%FRAGMENT(I)%p,SETTING%BASIS(I)%p%BINFO(RegBasParam))   
+   CALL PRINT_MOLECULE_AND_BASIS(LUPRI,SETTING%FRAGMENT(I)%p,SETTING%BASIS(I)%p%BINFO(RegBasParam))
 ENDDO
 
 CALL PRINT_FRAGMENTITEM(SETTING%FRAGMENTS,LUPRI)
@@ -1593,7 +1602,7 @@ end subroutine print_fragmentitem
 !> \date 2010
 !> \param lupri the logical unit number to write to
 !> \param fragment the fragmentinfo to be printet
-!> \param Label 
+!> \param Label
 SUBROUTINE PRINT_FRAGMENTINFO(LUPRI,FRAGMENT,LABEL)
 implicit none
 TYPE(FRAGMENTINFO) :: FRAGMENT
@@ -1618,7 +1627,7 @@ STRING(5) = 'Valence'
 STRING(6) = 'ADMM   '
 DO I=1,FRAGMENT%numFragments
    WRITE(LUPRI,'(2X,I3,6X,A7,6X,I3,7X,I3,12X,I3,12X,I3,4X,I3)') I, STRING(LABEL), &
-        & FRAGMENT%nPrimOrb(I,LABEL),& 
+        & FRAGMENT%nPrimOrb(I,LABEL),&
         & FRAGMENT%nContOrb(I,LABEL), FRAGMENT%nStartContOrb(I,LABEL), &
         & FRAGMENT%nStartPrimOrb(I,LABEL), FRAGMENT%nATOMS(I)
 ENDDO
@@ -1629,7 +1638,7 @@ END SUBROUTINE PRINT_FRAGMENTINFO
 !> \date 2010
 !> \param lupri the logical unit number to write to
 !> \param blocks the blockinfo to be printet
-!> \param Label 
+!> \param Label
 SUBROUTINE PRINT_BLOCKINFO(LUPRI,BLOCKS,LABEL)
 implicit none
 TYPE(BLOCKINFO) :: BLOCKS
@@ -1651,9 +1660,9 @@ WRITE(LUPRI,'(1X,A,I3)') 'Number of blocks    = ',BLOCKS%numBlocks
 DO I=1,BLOCKS%numBlocks
    WRITE(LUPRI,'(1X,I5,1X,I5,1X,I6,1X,I6,1X,I6,1X,I6,2X,I6,2X,I6,1X,I4)') &
         & BLOCKS%blocks(I)%fragment1,&
-        & BLOCKS%blocks(I)%fragment2, BLOCKS%blocks(I)%nbast1,& 
+        & BLOCKS%blocks(I)%fragment2, BLOCKS%blocks(I)%nbast1,&
         & BLOCKS%blocks(I)%nbast2, BLOCKS%blocks(I)%nAtoms1, &
-        & BLOCKS%blocks(I)%nAtoms2, BLOCKS%blocks(I)%startOrb1,& 
+        & BLOCKS%blocks(I)%nAtoms2, BLOCKS%blocks(I)%startOrb1,&
         & BLOCKS%blocks(I)%startOrb2, BLOCKS%blocks(I)%node
 ENDDO
 
@@ -1671,7 +1680,7 @@ SUBROUTINE LS_FILLBUFFER(OUTPUT,JE,M,IB,IA,J1,J2,IBTCH,IND,EXT,OD1,OD2,OD3,SPHIN
    INTEGER      :: I, ATOMA, ATOMB, ISCOOR
    REAL(REALK)  :: EXT,OD1,OD2,OD3,SPHINT
    I = OUTPUT%IBUFI
-   OUTPUT%IBUF(1,I)=JE 
+   OUTPUT%IBUF(1,I)=JE
    OUTPUT%IBUF(2,I)=M
    OUTPUT%IBUF(3,I)=iB
    OUTPUT%IBUF(4,I)=iA
@@ -1741,7 +1750,7 @@ END SUBROUTINE LS_EMPTYRBUF
 !> \author S. Reine
 !> \date 2010
 SUBROUTINE LS_FILLNUCBUF(OUTPUT,CHARGE,X,Y,Z)
-   IMPLICIT NONE 
+   IMPLICIT NONE
    TYPE(INTEGRALOUTPUT) :: OUTPUT
    REAL(REALK)          :: CHARGE, X,Y,Z
    INTEGER              :: I
@@ -1763,7 +1772,7 @@ SUBROUTINE LS_EMPTYNUCBUF(OUTPUT,RBUFFER,LUINTMR)
    INTEGER :: LUINTMR, II,I
    II = (OUTPUT%IBUFN-1)*OUTPUT%MAXBUFN
    WRITE(LUINTMR) II
-   WRITE(LUINTMR) (RBUFFER(I),I=1,II)   
+   WRITE(LUINTMR) (RBUFFER(I),I=1,II)
    OUTPUT%IBUFN = 1
 END SUBROUTINE LS_EMPTYNUCBUF
 
@@ -1771,7 +1780,7 @@ END SUBROUTINE LS_EMPTYNUCBUF
 !> \author S. Reine
 !> \date 2010
 !>
-!> and ATTENTION: passes the MMBUFLEN, MAXBUFN, MAXBUFR, MAXBUFI parameters 
+!> and ATTENTION: passes the MMBUFLEN, MAXBUFN, MAXBUFR, MAXBUFI parameters
 !>                to the COMMON block variables in cbifmm.h
 !>                which are needed in the fmm routines
 !>
@@ -1810,7 +1819,7 @@ SUBROUTINE LS_FREEMMBUF(OUTPUT)
    call mem_dealloc(OUTPUT%NBUF)
 END SUBROUTINE LS_FREEMMBUF
 
-!> \brief 
+!> \brief
 !> \author S. Reine
 !> \date 2010
 SUBROUTINE INITBUFMEM(IBUFFER,RBUFFER,NBUFFER,MAXI,MAXR,MAXN,MAXL)
@@ -1833,7 +1842,7 @@ END SUBROUTINE INITBUFMEM
 !> \author T. Kjaergaard
 !> \date 2012
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 SUBROUTINE retrieve_output_slave(lupri,setting)
 implicit none
 TYPE(LSSETTING) :: setting
@@ -1846,12 +1855,12 @@ END SUBROUTINE retrieve_output_slave
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
-!> \param singleMAT the output matrix 
+!> \param setting contains the output in lstensor format
+!> \param singleMAT the output matrix
 SUBROUTINE retrieve_output_mat_single(lupri,setting,singleMAT,IntegralTransformGC)
 implicit none
 TYPE(LSSETTING) :: setting
-TYPE(MATRIX)    :: singleMAT 
+TYPE(MATRIX)    :: singleMAT
 integer,intent(in) :: lupri
 logical,intent(in) :: IntegralTransformGC
 !
@@ -1873,7 +1882,7 @@ if(IntegralTransformGC)THEN
       ELSE
          call Build_mat_from_lst(lupri,setting%Output%resultTensor,matAO)
       ENDIF
-   ENDIF  
+   ENDIF
    call retrieve_postprocess(setting%Output%postprocess(1),matAO,lupri)
    call AO2GCAO_transform_matrixF(matAO,setting,lupri,singleMAT)
    call mat_free(matAO)
@@ -1925,7 +1934,7 @@ IF(postprocess.NE.0)THEN
       call mat_init(TMP,MAT%ncol,MAT%nrow)
       call util_get_antisymm_part(MAT,TMP)
       call mat_assign(MAT,TMP)
-      call mat_free(TMP)      
+      call mat_free(TMP)
    CASE DEFAULT
       CALL LSQUIT('unkown type in retrieve_postprocess',-1)
    END SELECT
@@ -1937,7 +1946,7 @@ end subroutine retrieve_postprocess
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param tensor the output lstensor
 SUBROUTINE retrieve_output_lstensor(lupri,setting,tensor,IntegralTransformGC)
 implicit none
@@ -1961,7 +1970,7 @@ END SUBROUTINE retrieve_output_lstensor
 !> \author J. Rekkedal
 !> \date 2012
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param tensor the output lstensor
 SUBROUTINE retrieve_output_maxGabelm(lupri,setting,maxGAB,IntegralTransformGC)
 implicit none
@@ -1974,7 +1983,7 @@ INTEGER(kind=short),intent(out)        :: maxGAB
 if(IntegralTransformGC) then
   write(lupri,*) 'In retrieve_output_int_short'
   write(*,*) 'In retrieve_output_int_short'
-  call lsquit('IntegralTransformGC not implemented yet',lupri) 
+  call lsquit('IntegralTransformGC not implemented yet',lupri)
 else
   maxGab=setting%Output%resulttensor%maxgabelm
 endif
@@ -1989,7 +1998,7 @@ END SUBROUTINE retrieve_output_maxGabelm
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param tensor the output lstensor
 SUBROUTINE retrieve_screen_output(lupri,setting,tensor,IntegralTransformGC)
 implicit none
@@ -2013,8 +2022,8 @@ END SUBROUTINE retrieve_screen_output
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
-!> \param arrayMAT the output matrix 
+!> \param setting contains the output in lstensor format
+!> \param arrayMAT the output matrix
 SUBROUTINE retrieve_output_mat_array(lupri,setting,arrayMAT,IntegralTransformGC)
 implicit none
 TYPE(LSSETTING) :: setting
@@ -2051,7 +2060,7 @@ if(IntegralTransformGC)THEN
       call AO2GCAO_transform_matrixF(matAO(I),setting,lupri,arrayMAT(I))
       call mat_free(matAO(I))
    enddo
-   call mem_dealloc(matAO)   
+   call mem_dealloc(matAO)
 else
    IF(setting%Output%memdistResultTensor)then
       IF(size(arrayMAT).GT.1)call lsquit('ndmat .gt. 1 in retrieve_output_mat_array scalapack',-1)
@@ -2069,7 +2078,7 @@ else
    ENDIF
    do I=1,size(arrayMAT)
       call retrieve_postprocess(setting%Output%postprocess(I),arrayMAT(I),lupri)
-   enddo   
+   enddo
 endif
 call lstensor_free(setting%Output%resultTensor)
 deallocate(setting%Output%resultTensor)
@@ -2082,7 +2091,7 @@ END SUBROUTINE retrieve_output_mat_array
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param fullmat the output 5 dim array
 SUBROUTINE retrieve_output_5dim(lupri,setting,fullMAT,IntegralTransformGC)
 implicit none
@@ -2113,7 +2122,7 @@ END SUBROUTINE retrieve_output_5dim
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param fullmat the output 5 dim array
 SUBROUTINE retrieve_output_4dim(lupri,setting,fullMAT,IntegralTransformGC)
 implicit none
@@ -2183,7 +2192,7 @@ end subroutine retrieve_postprocess_full
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param fullmat the output 3 dim array
 SUBROUTINE retrieve_output_3dim(lupri,setting,fullMAT,IntegralTransformGC)
 implicit none
@@ -2229,7 +2238,7 @@ END SUBROUTINE retrieve_output_3dim
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param fullmat the output 2 dim array
 SUBROUTINE retrieve_output_2dim(lupri,setting,fullMAT,IntegralTransformGC)
 implicit none
@@ -2277,19 +2286,19 @@ ELSE
   call lstensor_free(setting%Output%resultTensor)
   deallocate(setting%Output%resultTensor)
   nullify(setting%Output%resultTensor)
-  
+
   if(IntegralTransformGC)THEN
      naodim = IntOutOp_DetermineDimension(n1)
      call mem_alloc(fullAO,naodim,naodim)
      call dcopy(ndim1*ndim2*ndim3*ndim4*ndim5,fullMATtmp,1,fullAO,1)
-     call mem_dealloc(fullMATtmp)     
+     call mem_dealloc(fullMATtmp)
      call AO2GCAO_transform_fullF(fullAO,fullMAT,n1,naodim,setting,lupri)
      call mem_dealloc(fullAO)
   else
      call dcopy(ndim1*ndim2*ndim3*ndim4*ndim5,fullMATtmp,1,fullMAT,1)
      call mem_dealloc(fullMATtmp)
   endif
-     
+
   IF(setting%Output%postprocess(1).NE.0)then
      call retrieve_postprocess_full(setting%Output%postprocess(1),&
           & fullMAT,n1,lupri)
@@ -2314,7 +2323,7 @@ END SUBROUTINE retrieve_output_2dim
 !> \author S. Reine
 !> \date 2011-01-27
 !> \param lupri the logical unit number for the output
-!> \param setting contains the output in lstensor format 
+!> \param setting contains the output in lstensor format
 !> \param fullmat the output 1 dim array
 SUBROUTINE retrieve_output_1dim(lupri,setting,fullMAT,IntegralTransformGC)
 implicit none
@@ -2414,13 +2423,13 @@ do I = 1,nAO
    newsetting%Basis(I)%p%WBASIS = oldsetting%basis(I)%p%WBASIS
    do J=1,nBasisBasParam
       IF(newsetting%Basis(I)%p%WBASIS(J))THEN
-         call copy_basissetinfo(oldsetting%basis(I)%p%BINFO(J),newsetting%basis(I)%p%BINFO(J)) 
+         call copy_basissetinfo(oldsetting%basis(I)%p%BINFO(J),newsetting%basis(I)%p%BINFO(J))
       ENDIF
    enddo
    newsetting%Batchindex(I) = oldsetting%Batchindex(I)
    newsetting%Batchsize(I) = oldsetting%Batchsize(I)
    newsetting%Batchdim(I) = oldsetting%Batchdim(I)
-   newsetting%molID(I) = oldsetting%molID(I) 
+   newsetting%molID(I) = oldsetting%molID(I)
 enddo
 
 newsetting%molBuild = .TRUE.
@@ -2448,7 +2457,7 @@ newSETTING%RHSdfull = oldSETTING%RHSdfull
 
 NULLIFY(newSETTING%DsymLHS)
 NULLIFY(newSETTING%DsymRHS)
- 
+
 IF(newSETTING%LHSdmat)THEN
    call lsquit('copy setting errror1',lupri)
 ENDIF
@@ -2466,15 +2475,15 @@ newSETTING%RHSdmatAlloc = .FALSE.
 
 IF(newSETTING%RHSdfull)THEN
    call lsquit('copy setting errror4',lupri)
-ENDIF 
+ENDIF
 
-newSETTING%LHSdmatAOindex1 = oldSETTING%LHSdmatAOindex1 
-newSETTING%LHSdmatAOindex2 = oldSETTING%LHSdmatAOindex2 
+newSETTING%LHSdmatAOindex1 = oldSETTING%LHSdmatAOindex1
+newSETTING%LHSdmatAOindex2 = oldSETTING%LHSdmatAOindex2
 newSETTING%RHSdmatAOindex1 = oldSETTING%RHSdmatAOindex1
 newSETTING%RHSdmatAOindex2 = oldSETTING%RHSdmatAOindex2
 newSETTING%numFragments = oldSETTING%numFragments
 newSETTING%numNodes = oldSETTING%numNodes
-newSETTING%node  = oldSETTING%node 
+newSETTING%node  = oldSETTING%node
 newsetting%SCHEME = oldsetting%SCHEME
 
 call COPY_IOITEM(oldsetting%IO,newsetting%IO)
@@ -2772,7 +2781,7 @@ NULLIFY(SETTING%DsymLHS)
 NULLIFY(SETTING%DsymRHS)
 CALL io_init(SETTING%IO)
 CALL init_GGem(SETTING%GGem)
-SETTING%GPUMAXMEM = 0.0E0_realk 
+SETTING%GPUMAXMEM = 0.0E0_realk
 
 NULLIFY(SETTING%LST_GAB_LHS)
 NULLIFY(SETTING%LST_GAB_RHS)
@@ -2846,7 +2855,7 @@ ENDIF
 
 IF(setting%LHSdmatAlloc)THEN
    do I=1,SETTING%nDmatLHS
-      IF(setting%scheme%memdist.AND.matrix_type.EQ.mtype_scalapack)THEN      
+      IF(setting%scheme%memdist.AND.matrix_type.EQ.mtype_scalapack)THEN
          !do nothing
       ELSE
          call mat_free(setting%DmatLHS(I)%p)
@@ -2859,7 +2868,7 @@ ENDIF
 
 IF(setting%RHSdmatAlloc)THEN
    do I=1,SETTING%nDmatRHS
-      IF(setting%scheme%memdist.AND.matrix_type.EQ.mtype_scalapack)THEN      
+      IF(setting%scheme%memdist.AND.matrix_type.EQ.mtype_scalapack)THEN
          !do nothing
       ELSE
          call mat_free(setting%DmatRHS(I)%p)
@@ -2886,7 +2895,7 @@ IF(associated(setting%LST_GAB_LHS))THEN
 !#ifdef VAR_MPI
 !! FIXME THIS IS UGLY
 !   IF(setting%node.NE.infpar%master)then
-!      call lstensor_free(setting%LST_GAB_LHS) 
+!      call lstensor_free(setting%LST_GAB_LHS)
 !   ENDIF
 !#endif
 ENDIF
@@ -2894,10 +2903,10 @@ ENDIF
 IF(associated(setting%LST_GAB_RHS))THEN
    DEALLOCATE(SETTING%LST_GAB_RHS)
    NULLIFY(SETTING%LST_GAB_RHS)
-!#ifdef VAR_MPI 
+!#ifdef VAR_MPI
 !! FIXME THIS IS UGLY
 !   IF(setting%node.NE.infpar%master)then
-!      call lstensor_free(setting%LST_GAB_RHS) 
+!      call lstensor_free(setting%LST_GAB_RHS)
 !   ENDIF
 !#endif
 ENDIF
@@ -2912,7 +2921,7 @@ ENDIF
 
 END SUBROUTINE typedef_free_setting
 
-!> \brief set up the lsint scheme from the integralconfig 
+!> \brief set up the lsint scheme from the integralconfig
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param dalton_inp the integralconfig structure
@@ -2930,7 +2939,7 @@ scheme%DOPASS                = dalton_inp%DOPASS
 scheme%DENSFIT               = dalton_inp%DENSFIT
 scheme%DENSFIT_SOLVER        = dalton_inp%DENSFIT_SOLVER
 scheme%DENSFIT_SVD_THRESHOLD = dalton_inp%DENSFIT_SVD_THRESHOLD
-scheme%DF_K                  = dalton_inp%DF_K   
+scheme%DF_K                  = dalton_inp%DF_K
 scheme%MATRICESINMEMORY      = dalton_inp%MATRICESINMEMORY
 scheme%MEMDIST               = dalton_inp%MEMDIST
 scheme%AOPRINT               = dalton_inp%AOPRINT
@@ -2996,13 +3005,13 @@ scheme%CMstart               = 0
 scheme%CMiMat                = 0
 scheme%MIXEDOVERLAP          = dalton_inp%MIXEDOVERLAP
 scheme%ADMM_EXCHANGE         = dalton_inp%ADMM_EXCHANGE
-scheme%ADMM1                 = dalton_inp%ADMM1 
+scheme%ADMM1                 = dalton_inp%ADMM1
 scheme%ADMMQ                 = dalton_inp%ADMMQ
 scheme%ADMMS                 = dalton_inp%ADMMS
 scheme%ADMMP                 = dalton_inp%ADMMP
 scheme%ADMM_separateX        = dalton_inp%ADMM_separateX
 scheme%ADMMexchangeMetric    = dalton_inp%ADMMexchangeMetric
-scheme%ADMM_2ERI             = dalton_inp%ADMM_2ERI 
+scheme%ADMM_2ERI             = dalton_inp%ADMM_2ERI
 scheme%PRINT_EK3             = dalton_inp%PRINT_EK3
 scheme%THRESHOLD             = dalton_inp%THRESHOLD
 scheme%CS_THRESHOLD          = dalton_inp%CS_THRESHOLD
@@ -3022,7 +3031,7 @@ scheme%NRPARI_CONTR        = dalton_inp%NRPARI_CONTR
 scheme%J_THR                 = dalton_inp%J_THR
 scheme%K_THR                 = dalton_inp%K_THR
 scheme%ONEEL_THR             = dalton_inp%ONEEL_THR
-scheme%IntThreshold          = 1.0E2_realk 
+scheme%IntThreshold          = 1.0E2_realk
 scheme%CS_SCREEN             = dalton_inp%CS_SCREEN
 scheme%PARI_SCREEN           = dalton_inp%PARI_SCREEN
 scheme%OE_SCREEN             = dalton_inp%OE_SCREEN
@@ -3054,11 +3063,13 @@ scheme%ForceRIMP2memReduced  = dalton_inp%ForceRIMP2memReduced
 scheme%PreCalcDFscreening    = dalton_inp%PreCalcDFscreening
 scheme%PreCalcF12screening    = dalton_inp%PreCalcF12screening
 
-!DFT parameters 
+!DFT parameters
 call dft_setIntegralSchemeFromInput(scheme%DFT,dalton_inp%DFT)
 
 !FraME parameters
+#ifdef ENABLE_FRAME
 call ls_frame_copy_input(scheme%frame,dalton_inp%frame_input)
+#endif
 
 scheme%INCREMENTAL  = .FALSE.
 scheme%DO_PROP      = .FALSE.
@@ -3070,7 +3081,7 @@ END SUBROUTINE typedef_setIntegralSchemeFromInput
 !> \author T. Kjaergaard
 !> \date 2010
 !> \param scheme the lsintscheme structure to be printet
-!> \param iunit the logical unit number of output 
+!> \param iunit the logical unit number of output
 SUBROUTINE typedef_printScheme(scheme,IUNIT)
 implicit none
 TYPE(LSINTSCHEME),INTENT(IN) :: scheme
@@ -3102,7 +3113,7 @@ WRITE(IUNIT,'(3X,A22,L7)') 'LSDALINK              ', scheme%LSDALINK
 WRITE(IUNIT,'(3X,A22,L7)') 'LSDASCREEN_THRLOG     ', scheme%LSDASCREEN_THRLOG
 WRITE(IUNIT,'(3X,A22,L7)') 'DAJENGINE             ', scheme%DAJENGINE
 WRITE(IUNIT,'(3X,A22,L7)') 'DACOULOMB             ', scheme%DACOULOMB
-WRITE(IUNIT,'(3X,A22,L7)') 'DALINK                ', scheme%DALINK  
+WRITE(IUNIT,'(3X,A22,L7)') 'DALINK                ', scheme%DALINK
 WRITE(IUNIT,'(3X,A22,L7)') 'DASCREEN_THRLOG       ', scheme%DASCREEN_THRLOG
 WRITE(IUNIT,'(3X,A22,L7)') 'DEBUGOVERLAP          ', scheme%DEBUGOVERLAP
 WRITE(IUNIT,'(3X,A22,L7)') 'DEBUG4CENTER          ', scheme%DEBUG4CENTER
@@ -3112,17 +3123,17 @@ WRITE(IUNIT,'(3X,A22,L7)') 'DEBUGKINETIC          ', scheme%DEBUGKINETIC
 WRITE(IUNIT,'(3X,A22,L7)') 'DEBUGNUCPOT           ', scheme%DEBUGNUCPOT
 WRITE(IUNIT,'(3X,A22,L7)') 'DO4CENTERERI          ', scheme%DO4CENTERERI
 WRITE(IUNIT,'(3X,A22,L7)') 'OVERLAP_DF_J          ', scheme%OVERLAP_DF_J
-WRITE(IUNIT,'(3X,A22,L7)') 'PARI_J                ', scheme%PARI_J          
-WRITE(IUNIT,'(3X,A22,L7)') 'PARI_K                ', scheme%PARI_K 
-WRITE(IUNIT,'(3X,A22,L7)') 'MOPARI_K              ', scheme%MOPARI_K          
+WRITE(IUNIT,'(3X,A22,L7)') 'PARI_J                ', scheme%PARI_J
+WRITE(IUNIT,'(3X,A22,L7)') 'PARI_K                ', scheme%PARI_K
+WRITE(IUNIT,'(3X,A22,L7)') 'MOPARI_K              ', scheme%MOPARI_K
 WRITE(IUNIT,'(3X,A22,L7)') 'SIMPLE_PARI           ', scheme%SIMPLE_PARI
 WRITE(IUNIT,'(3X,A22,L7)') 'NON_ROBUST_PARI       ', scheme%NON_ROBUST_PARI
 WRITE(IUNIT,'(3X,A22,L7)') 'NON_ROBUST2_PARI      ', scheme%NON_ROBUST2_PARI
 WRITE(IUNIT,'(3X,A22,L7)') 'NON_ROBUST2_PARI_J    ', scheme%NON_ROBUST2_PARI_J
 WRITE(IUNIT,'(3X,A22,L7)') 'NON_ROBUST2_PARI_K    ', scheme%NON_ROBUST2_PARI_K
 WRITE(IUNIT,'(3X,A22,L7)') 'NON_ROBUST2_MOPARI_K    ', scheme%NON_ROBUST2_MOPARI_K
-WRITE(IUNIT,'(3X,A22,L7)') 'PARI_CHARGE           ', scheme%PARI_CHARGE     
-WRITE(IUNIT,'(3X,A22,L7)') 'PARI_DIPOLE           ', scheme%PARI_DIPOLE     
+WRITE(IUNIT,'(3X,A22,L7)') 'PARI_CHARGE           ', scheme%PARI_CHARGE
+WRITE(IUNIT,'(3X,A22,L7)') 'PARI_DIPOLE           ', scheme%PARI_DIPOLE
 WRITE(IUNIT,'(3X,A22,L7)') 'TIMINGS               ', scheme%TIMINGS
 WRITE(IUNIT,'(3X,A22,L7)') 'nonSphericalETUV      ', scheme%nonSphericalETUV
 WRITE(IUNIT,'(3X,A22,L7)') 'HIGH_RJ000_ACCURACY   ', scheme%HIGH_RJ000_ACCURACY
@@ -3131,26 +3142,26 @@ WRITE(IUNIT,'(3X,A22,I7)') 'MM_TLMAX              ', scheme%MM_TLMAX
 WRITE(IUNIT,'(3X,A22,G14.2)') 'MM_SCREEN             ', scheme%MM_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'DO_MMGRD              ', scheme%DO_MMGRD
 WRITE(IUNIT,'(3X,A22,L7)') 'MM_NOSCREEN           ', scheme%MM_NOSCREEN
-WRITE(IUNIT,'(3X,A22,L7)') 'NO_MMFILES            ', scheme%NO_MMFILES            
-WRITE(IUNIT,'(3X,A22,L7)') 'MM_NO_ONE             ', scheme%MM_NO_ONE             
-WRITE(IUNIT,'(3X,A22,L7)') 'CREATED_MMFILES       ', scheme%CREATED_MMFILES       
-WRITE(IUNIT,'(3X,A22,L7)') 'USEBUFMM              ', scheme%USEBUFMM              
-WRITE(IUNIT,'(3X,A22,I7)') 'MMunique_ID1          ', scheme%MMunique_ID1          
-WRITE(IUNIT,'(3X,A22,L7)') 'NOFAMILY              ', scheme%NOFAMILY              
+WRITE(IUNIT,'(3X,A22,L7)') 'NO_MMFILES            ', scheme%NO_MMFILES
+WRITE(IUNIT,'(3X,A22,L7)') 'MM_NO_ONE             ', scheme%MM_NO_ONE
+WRITE(IUNIT,'(3X,A22,L7)') 'CREATED_MMFILES       ', scheme%CREATED_MMFILES
+WRITE(IUNIT,'(3X,A22,L7)') 'USEBUFMM              ', scheme%USEBUFMM
+WRITE(IUNIT,'(3X,A22,I7)') 'MMunique_ID1          ', scheme%MMunique_ID1
+WRITE(IUNIT,'(3X,A22,L7)') 'NOFAMILY              ', scheme%NOFAMILY
 WRITE(IUNIT,'(3X,A22,L7)') 'Hermiteecoeff           ', scheme%Hermiteecoeff
-WRITE(IUNIT,'(3X,A22,L7)') 'DoSpherical           ', scheme%DoSpherical           
-WRITE(IUNIT,'(3X,A22,L7)') 'UNCONT                ', scheme%UNCONT                
-WRITE(IUNIT,'(3X,A22,L7)') 'NOSEGMENT             ', scheme%NOSEGMENT             
-WRITE(IUNIT,'(3X,A22,L7)') 'ContAng               ', scheme%ContAng               
-WRITE(IUNIT,'(3X,A22,L7)') 'DO3CENTEROVL          ', scheme%DO3CENTEROVL          
-WRITE(IUNIT,'(3X,A22,L7)') 'DO2CENTERERI          ', scheme%DO2CENTERERI          
+WRITE(IUNIT,'(3X,A22,L7)') 'DoSpherical           ', scheme%DoSpherical
+WRITE(IUNIT,'(3X,A22,L7)') 'UNCONT                ', scheme%UNCONT
+WRITE(IUNIT,'(3X,A22,L7)') 'NOSEGMENT             ', scheme%NOSEGMENT
+WRITE(IUNIT,'(3X,A22,L7)') 'ContAng               ', scheme%ContAng
+WRITE(IUNIT,'(3X,A22,L7)') 'DO3CENTEROVL          ', scheme%DO3CENTEROVL
+WRITE(IUNIT,'(3X,A22,L7)') 'DO2CENTERERI          ', scheme%DO2CENTERERI
 WRITE(IUNIT,'(3X,A22,L7)') 'CMSTART               ', scheme%CMSTART
 WRITE(IUNIT,'(3X,A22,L7)') 'CMORDER               ', scheme%CMORDER
 WRITE(IUNIT,'(3X,A22,I7)') 'CMIMAT                ', scheme%CMIMAT
 WRITE(IUNIT,'(3X,A22,L7)') 'MIXEDOVERLAP          ', scheme%MIXEDOVERLAP
 WRITE(IUNIT,'(3X,A22,L7)') 'ADMM_EXCHANGE         ', scheme%ADMM_EXCHANGE
-WRITE(IUNIT,'(3X,A22,L7)') 'ADMM1                 ', scheme%ADMM1 
-WRITE(IUNIT,'(3X,A22,L7)') 'ADMM_2ERI             ', scheme%ADMM_2ERI 
+WRITE(IUNIT,'(3X,A22,L7)') 'ADMM1                 ', scheme%ADMM1
+WRITE(IUNIT,'(3X,A22,L7)') 'ADMM_2ERI             ', scheme%ADMM_2ERI
 WRITE(IUNIT,'(3X,A22,L7)') 'ADMMQ                 ', scheme%ADMMQ
 WRITE(IUNIT,'(3X,A22,L7)') 'ADMMS                 ', scheme%ADMMS
 WRITE(IUNIT,'(3X,A22,L7)') 'ADMMP                 ', scheme%ADMMP
@@ -3175,23 +3186,23 @@ WRITE(IUNIT,'(3X,A22,G14.2)') 'NRPARI_CONTR        ', scheme%NRPARI_CONTR
 WRITE(IUNIT,'(3X,A22,G14.2)') 'J_THR                 ', scheme%J_THR
 WRITE(IUNIT,'(3X,A22,G14.2)') 'K_THR                 ', scheme%K_THR
 WRITE(IUNIT,'(3X,A22,G14.2)') 'ONEEL_THR             ', scheme%ONEEL_THR
-WRITE(IUNIT,'(3X,A22,G14.2)') 'IntThreshold          ', scheme%IntThreshold     
-WRITE(IUNIT,'(3X,A22,L7)') 'CS_SCREEN             ', scheme%CS_SCREEN             
+WRITE(IUNIT,'(3X,A22,G14.2)') 'IntThreshold          ', scheme%IntThreshold
+WRITE(IUNIT,'(3X,A22,L7)') 'CS_SCREEN             ', scheme%CS_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'PARI_SCREEN           ', scheme%PARI_SCREEN
-WRITE(IUNIT,'(3X,A22,L7)') 'OE_SCREEN             ', scheme%OE_SCREEN             
+WRITE(IUNIT,'(3X,A22,L7)') 'OE_SCREEN             ', scheme%OE_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'savegabtomem          ', scheme%savegabtomem
 WRITE(IUNIT,'(3X,A22,L7)') 'reCalcGab             ', scheme%reCalcGab
 WRITE(IUNIT,'(3X,A22,L7)') 'CS_int                ', scheme%CS_int
 WRITE(IUNIT,'(3X,A22,L7)') 'PS_int                ', scheme%PS_int
-WRITE(IUNIT,'(3X,A22,L7)') 'PS_SCREEN             ', scheme%PS_SCREEN             
-WRITE(IUNIT,'(3X,A22,L7)') 'PS_DEBUG              ', scheme%PS_DEBUG              
-WRITE(IUNIT,'(3X,A22,L7)') 'OD_SCREEN             ', scheme%OD_SCREEN  
+WRITE(IUNIT,'(3X,A22,L7)') 'PS_SCREEN             ', scheme%PS_SCREEN
+WRITE(IUNIT,'(3X,A22,L7)') 'PS_DEBUG              ', scheme%PS_DEBUG
+WRITE(IUNIT,'(3X,A22,L7)') 'OD_SCREEN             ', scheme%OD_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'MBIE_SCREEN           ', scheme%MBIE_SCREEN
 WRITE(IUNIT,'(3X,A22,L7)') 'QQR_SCREEN            ', scheme%QQR_SCREEN
-WRITE(IUNIT,'(3X,A22,L7)') 'FRAGMENT              ', scheme%FRAGMENT              
-WRITE(IUNIT,'(3X,A22,I16)') 'numAtomsPerFragment   ', scheme%numAtomsPerFragment   
-WRITE(IUNIT,'(3X,A22,I7)') 'LU_LUINTM             ', scheme%LU_LUINTM             
-WRITE(IUNIT,'(3X,A22,I7)') 'LU_LUINTR             ', scheme%LU_LUINTR             
+WRITE(IUNIT,'(3X,A22,L7)') 'FRAGMENT              ', scheme%FRAGMENT
+WRITE(IUNIT,'(3X,A22,I16)') 'numAtomsPerFragment   ', scheme%numAtomsPerFragment
+WRITE(IUNIT,'(3X,A22,I7)') 'LU_LUINTM             ', scheme%LU_LUINTM
+WRITE(IUNIT,'(3X,A22,I7)') 'LU_LUINTR             ', scheme%LU_LUINTR
 WRITE(IUNIT,'(3X,A22,L7)') 'SR EXCHANGE           ', scheme%SR_EXCHANGE
 WRITE(IUNIT,'(3X,A22,L7)') 'CAM                   ', scheme%CAM
 WRITE(IUNIT,'(3X,A22,G14.2)') 'CAMalpha              ', scheme%CAMalpha
@@ -3199,7 +3210,9 @@ WRITE(IUNIT,'(3X,A22,G14.2)') 'CAMbeta               ', scheme%CAMbeta
 WRITE(IUNIT,'(3X,A22,G14.2)') 'CAMmu                 ', scheme%CAMmu
 WRITE(IUNIT,'(3X,A22,G14.2)') 'exchangeFactor        ', scheme%exchangeFactor
 call WRITE_FORMATTET_DFT_PARAM(IUNIT,scheme%DFT)
+#ifdef ENABLE_FRAME
 call ls_frame_print_input(scheme%frame,IUNIT)
+#endif
 WRITE(IUNIT,'(3X,A22,L7)')'INCREMENTAL           ', scheme%INCREMENTAL
 WRITE(IUNIT,'(3X,A22,L7)')'DO_PROP               ', scheme%DO_PROP
 WRITE(IUNIT,'(3X,A22,I7)')'PropOper              ', scheme%PropOper
@@ -3210,7 +3223,7 @@ WRITE(IUNIT,'(3X,A22,I7)')'PreCalcF12screening   ', scheme%PreCalcF12screening
 
 END SUBROUTINE typedef_printScheme
 
-!> \brief copy ls to newls 
+!> \brief copy ls to newls
 !> \author Branislav Jansik
 !> \date 2010-03-03
 !> \param ls lsitem structure containing full integral,molecule,basis info
@@ -3227,14 +3240,14 @@ TYPE(LSITEM) :: newls,ls
   newls%luerr = ls%luerr
 END SUBROUTINE alloc_sync_ls
 
-!> \brief 
+!> \brief
 !> \author Branislav Jansik
 !> \date 2010-03-03
-!> \param 
-!> \param 
-!> \param 
-!> \param 
-!> \param 
+!> \param
+!> \param
+!> \param
+!> \param
+!> \param
 SUBROUTINE alloc_sync_daltoninput(NDALTON,DALTON,lupri)
 IMPLICIT NONE
 TYPE(daltoninput) :: DALTON
@@ -3247,7 +3260,7 @@ integer :: I
   !ALL STRUCTURES IN THIS STRUCTURE LIKE, THE DALTONITEM IS COPIED BY THIS
   !LINE, ALTHOUGH ALL STRUCTURES WHICH INCLUDES POINTERS ARE NOT COPIED CORRECTLY
   !WE THEREFORE NEED TO ALLOCATE ALL THE POINTERS AND THEN COPY THE CONTENT OF
-  ! THESE POINTERS 
+  ! THESE POINTERS
 
 ! THE MOLECULE  (CONTAINS THE POINTER MOLECULEINFO%ATOM)
   NULLIFY(NDALTON%MOLECULE)
@@ -3264,7 +3277,7 @@ integer :: I
   NDALTON%MOLECULE%ATOM = DALTON%MOLECULE%ATOM
   call mem_alloc(NDALTON%AUXMOLECULE%ATOM,DALTON%AUXMOLECULE%nAtoms)
   NDALTON%AUXMOLECULE%ATOM = DALTON%AUXMOLECULE%ATOM
-  
+
   !THE SAME IS DONE FOR THE BASISSETINFO
   DO I=1,nBasisBasParam
      CALL ALLOC_SYNC_BASISSETINFO(NDALTON%BASIS%BINFO(I),DALTON%BASIS%BINFO(I))
@@ -3295,7 +3308,7 @@ INTEGER            :: I,J,K,L,nrow,nsize,icharge,maxcharge,ncol
   NBASISINFO%natomtypes = BASISINFO%natomtypes
   NULLIFY(NBASISINFO%ATOMTYPE)
   call mem_alloc(NBASISINFO%ATOMTYPE,BASISINFO%natomtypes)
-  NBASISINFO%ATOMTYPE = BASISINFO%ATOMTYPE  
+  NBASISINFO%ATOMTYPE = BASISINFO%ATOMTYPE
   maxcharge = 0
   NBASISINFO%nAtomtypes = BASISINFO%nAtomtypes
   DO J=1,BASISINFO%nAtomtypes
@@ -3319,7 +3332,7 @@ INTEGER            :: I,J,K,L,nrow,nsize,icharge,maxcharge,ncol
            NBASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%Exponents(:) = &
                 & BASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%Exponents(:)
            NBASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%nrow = nrow
-           NBASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%ncol = ncol 
+           NBASISINFO%ATOMTYPE(J)%SHELL(K)%segment(L)%ncol = ncol
         ENDDO
      ENDDO
   ENDDO
@@ -3371,7 +3384,7 @@ IF (iprint.GT.1) THEN
       IF (redCS%LHSDMATset) THEN
         write(IUNIT,'(3X,A)') 'Printing LHSDMAT  dim:',redCS%nbatches(1),redCS%nbatches(2)
         write(IUNIT,'(3X,A,I6)') 'maxDmat LHS:',redCS%maxDmatLHS
-        call shortint_output(redCS%LHSDMAT,redCS%nbatches(1),redCS%nbatches(2),iunit)   
+        call shortint_output(redCS%LHSDMAT,redCS%nbatches(1),redCS%nbatches(2),iunit)
       ELSE
         write(IUNIT,'(3X,A)') 'LHSDMAT not set'
       ENDIF
@@ -3552,8 +3565,8 @@ END SUBROUTINE free_aobatchinfo
 !> \brief create a list to convert valence to full
 !> \author Branislav Jansik
 !> \date 2010-03-03
-!> \param list 
-!> \param vlist 
+!> \param list
+!> \param vlist
 !> \param len
 !> \param ls lsitem structure containing full integral,molecule,basis info
 !> \param vbasis valence basis
@@ -3575,14 +3588,14 @@ logical :: MoveL3
  do i=1, nAtoms
     IF(ls%input%MOLECULE%ATOM(i)%pointcharge)CYCLE
     IF(vbasis%labelindex .EQ. 0)THEN
-       icharge = INT(ls%input%MOLECULE%ATOM(i)%charge) 
+       icharge = INT(ls%input%MOLECULE%ATOM(i)%charge)
        itype = ls%input%BASIS%BINFO(REGBASPARAM)%chargeindex(icharge)
     ELSE
        itype = ls%input%MOLECULE%ATOM(i)%IDtype(REGBASPARAM)
     ENDIF
 
     nAngmom = vbasis%ATOMTYPE(itype)%nAngmom
-    
+
     len = len + nAngmom
  enddo
 
@@ -3603,15 +3616,15 @@ logical :: MoveL3
        ENDIF
     ENDIF
     IF(vbasis%labelindex .EQ. 0)THEN
-       icharge = INT(ls%input%MOLECULE%ATOM(i)%charge) 
+       icharge = INT(ls%input%MOLECULE%ATOM(i)%charge)
        itype = ls%input%BASIS%BINFO(REGBASPARAM)%chargeindex(icharge)
     ELSE
        itype = ls%input%MOLECULE%ATOM(i)%IDtype(REGBASPARAM)
     ENDIF
 
     IF(MoveL3)THEN
-       !Special case with Phantom basis functions at level 3 but not on level 2       
-       nAngmom = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%nAngmom       
+       !Special case with Phantom basis functions at level 3 but not on level 2
+       nAngmom = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%nAngmom
        kmult = 1
        do ang = 0,nAngmom-1
           norb =  ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
@@ -3621,24 +3634,24 @@ logical :: MoveL3
     ELSE
        vnAngmom = vbasis%ATOMTYPE(itype)%nAngmom
        nAngmom = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%nAngmom
-       
+
        kmult = 1
        do ang = 0,vnAngmom-1
           norb = ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
           vnorb = vbasis%ATOMTYPE(itype)%SHELL(ang+1)%norb
-          
+
           iend =  istart  + (vnorb*kmult) -1
           viend = vistart  + (vnorb*kmult) -1
-          
+
           list(k,1)=  istart;   list(k,2)=  iend
           vlist(k,1)= vistart;  vlist(k,2)= viend
-          
+
           k = k + 1
           istart =  istart + (norb*kmult)
           vistart = viend + 1
           kmult = kmult + 2
        enddo
-       
+
        do ang=vnAngmom, nAngmom-1
           norb =  ls%input%BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype)%SHELL(ang+1)%norb
           istart = istart + (norb*kmult)
@@ -3663,7 +3676,7 @@ integer :: ncore, i, icharge,nAtoms
   do i=1,nAtoms
     if(ls%setting%MOLECULE(1)%p%ATOM(i)%Phantom)CYCLE
     icharge = INT(ls%setting%MOLECULE(1)%p%ATOM(i)%charge)
-  
+
     if (icharge.gt. 2)  ncore = ncore + 1
     if (icharge.gt. 12) ncore = ncore + 4
     if (icharge.gt. 20) ncore = ncore + 4
@@ -3727,7 +3740,7 @@ subroutine DumpMatrixToDiskGIMIC(ls,D,Filename)
         WRITE(dens_lun,*) 2.0E0_realk*CAODENS(i,j)
      enddo
   enddo
-  WRITE(dens_lun,*) "" 
+  WRITE(dens_lun,*) ""
   call lsclose(dens_lun,'KEEP')
   call mem_dealloc(CAODENS)
 end subroutine DumpMatrixToDiskGIMIC
@@ -3746,7 +3759,7 @@ subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
   real(realk),pointer     :: XCAODENS(:,:),TMP(:,:)
   integer :: dens_lun,i,j, icoor
   !
-  
+
   call mem_alloc(TMP,Dx%nrow,Dx%ncol)
   call mat_to_full(DX, 1.0E0_realk, TMP)
   call mem_alloc(XCAODENS,Dx%nrow,Dx%ncol)
@@ -3760,10 +3773,10 @@ subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
   !enddo
   !Reorder to Turbomole Format
   !do icoor=1,3
-  
+
   Write(*,*) "LABELindex", ls%input%BASIS%BINFO(1)%Labelindex
   call TurboMoleReorderMatrix(ls%input%BASIS,ls%input%MOLECULE,Dx%nrow,TMP,XCAODENS)
-  
+
   !call mem_dealloc(TMP)
   dens_lun=-1
   call lsopen(dens_lun,TRIM(Filename),'UNKNOWN','FORMATTED','APPEND')
@@ -3779,7 +3792,7 @@ subroutine DumpDxMatrixToDiskGIMIC(ls,Dx,Filename)
         WRITE(dens_lun,*) -4.0E0_realk*XCAODENS(i,j)
      enddo
   enddo
-  WRITE(dens_lun,*) "" 
+  WRITE(dens_lun,*) ""
   call lsclose(dens_lun,'KEEP')
   call mem_dealloc(XCAODENS)
   DEALLOCATE(TMP)
@@ -3800,24 +3813,24 @@ integer :: Offset(maxAOangmom),iiOrb
 integer :: iOrbindex(n),iOrb,nOrbComp
 integer :: MaxAngmom,R,I,ii,icharge,itype1,iang,norb,jj
 !The D functions in dalton and turbomole comes in different order
-!so does F,G,H,.. 
+!so does F,G,H,..
 integer :: Dalton2Turbo(21,3:6)
-!The D ordering 
+!The D ordering
 integer :: Dalton2TurboD(6)
 DATA Dalton2TurboD /1,4,5,2,6,3/
-!The F ordering 
+!The F ordering
 integer :: Dalton2TurboF(10)
 DATA Dalton2TurboF /1,4,5,6,10,8,2,7,9,3/
 
 !Fixed/correct order upto F
-!The G ordering 
+!The G ordering
 integer :: Dalton2TurboG(15)
 !DATA Dalton2TurboG /1,11,15,2,3,7,12,10,14,4,6,13,5,8,9/
 
 
 DATA Dalton2TurboG /1,4,5,10,13,11,6,14,15,8,2,7,12,9,3/
 
-!The H ordering 
+!The H ordering
 integer :: Dalton2TurboH(21)
 DATA Dalton2TurboH /1,16,21,2,3,11,17,15,20,4,6,7,18,10,19,5,12,14,8,9,13/
 
@@ -3842,12 +3855,12 @@ enddo
 !print*,'MAT IN'
 !call ls_output(MATIN,1,n,1,n,n,n,1,6)
 
-!R = Label index is the related to how Basis Info is used/saved 
+!R = Label index is the related to how Basis Info is used/saved
 R = BASIS%BINFO(REGBASPARAM)%Labelindex
 !Determine number of S orbitals, number of P orbitals, ..
-nOrbsAng = 0 
+nOrbsAng = 0
 IF(R .EQ. 0)THEN
-   !Loop over atoms 
+   !Loop over atoms
    DO I=1,MOLECULE%Natoms
       !If the atom is a Phantom atom it has basis functions but no charge
       IF(MOLECULE%ATOM(I)%phantom)call lsquit('.GIMIC and phantom atoms not tested ',-1)
@@ -3855,9 +3868,9 @@ IF(R .EQ. 0)THEN
       ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
       !Itype is the index in the Basis structure
       ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
-      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, ..
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
-         !number of orbital shells for the given angular momentum 
+         !number of orbital shells for the given angular momentum
          nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
          !number of orbital coefficients 1 for S, 3 for P, 5/6 for D, ...
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
@@ -3867,7 +3880,7 @@ IF(R .EQ. 0)THEN
             !Using cartesian functions 1,3,6,..
             nOrbComp = iAng*(iAng+1)/2
          ENDIF
-         !total number of orbitals for this angular momentum  
+         !total number of orbitals for this angular momentum
          nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
       ENDDO
    ENDDO
@@ -3875,9 +3888,9 @@ ELSE
    DO I=1,MOLECULE%Natoms
       IF(MOLECULE%ATOM(I)%phantom)call lsquit('.GIMIC and phantom atoms not tested ',-1)
       ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
-      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, ..
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
-         !number of orbital shells for the given angular momentum 
+         !number of orbital shells for the given angular momentum
          nOrb = BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%SHELL(iAng)%norb
          !number of orbital coefficients 1 for S, 3 for P, 5/6 for D, ...
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
@@ -3887,12 +3900,12 @@ ELSE
             !Using cartesian functions 1,3,6,..
             nOrbComp = iAng*(iAng+1)/2
          ENDIF
-         !total number of orbitals for this angular momentum  
+         !total number of orbitals for this angular momentum
          nOrbsAng(iAng) = nOrbsAng(iAng) + nOrb*nOrbComp
       ENDDO
    ENDDO
 ENDIF
-!Determine maximum angular momentum in the basis set. 
+!Determine maximum angular momentum in the basis set.
 MaxAngmom=0
 do iAng=1,maxAOangmom
    IF(nOrbsAng(iAng).GT.0)MaxAngmom=iAng
@@ -3905,14 +3918,14 @@ do iAng=2,MaxAngmom
 enddo
 
 !Determine location in Turbomole array
-ii=0 
-nOrbsAng = 0 
+ii=0
+nOrbsAng = 0
 IF(R .EQ. 0)THEN
    DO I=1,MOLECULE%Natoms
       IF(MOLECULE%ATOM(I)%phantom)CYCLE
       ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
       ITYPE1 = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
-      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, ..
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
             nOrbComp = 2*iAng-1
@@ -3927,18 +3940,18 @@ IF(R .EQ. 0)THEN
                ii = ii + 1 !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
                iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
             ENDDO
-         ELSEIF(iAng.GT.6)THEN 
+         ELSEIF(iAng.GT.6)THEN
            call lsquit('Option not tested, higher than H functions ',-1)
          ELSEIF(iAng.GE.3)THEN !D or higher functions
             IF(.NOT.BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
                DO iiOrb = 1,nOrb
                   DO iOrb = 1,nOrbComp
                      !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
-                     ii = ii + 1 
+                     ii = ii + 1
                      iOrbindex(ii) =Offset(iAng)+nOrbsAng(iAng)+Dalton2Turbo(iOrb,iAng)+(iiOrb-1)*nOrbComp
                   ENDDO
                ENDDO
-            ELSE               
+            ELSE
                call lsquit('Option not tested',-1)
             ENDIF
          ENDIF
@@ -3949,7 +3962,7 @@ ELSE
    DO I=1,MOLECULE%Natoms
       IF(MOLECULE%ATOM(I)%phantom)CYCLE
       ITYPE1 = MOLECULE%ATOM(I)%IDtype(RegBasParam)
-      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, .. 
+      !Loop over angular momentum of the I atom of type Itype1: iAng=1 correspong to S, iAng=2 P, ..
       DO iAng = 1,BASIS%BINFO(REGBASPARAM)%ATOMTYPE(itype1)%nANGMOM
          IF(BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
             nOrbComp = 2*iAng-1
@@ -3964,18 +3977,18 @@ ELSE
                ii = ii + 1 !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
                iOrbindex(ii) = Offset(iAng) + nOrbsAng(iAng) + iOrb
             ENDDO
-         ELSEIF(iAng.GT.6)THEN 
+         ELSEIF(iAng.GT.6)THEN
            call lsquit('Option not tested, higher than H functions ',-1)
          ELSEIF(iAng.GE.3)THEN !D or higher functions
             IF(.NOT.BASIS%BINFO(REGBASPARAM)%SPHERICAL)THEN
                DO iiOrb = 1,nOrb
                   DO iOrb = 1,nOrbComp
                      !ii is the Dalton index, iOrbindex(ii) is the corresponding Turbomole index
-                     ii = ii + 1 
+                     ii = ii + 1
                      iOrbindex(ii) =Offset(iAng)+nOrbsAng(iAng)+Dalton2Turbo(iOrb,iAng)+(iiOrb-1)*nOrbComp
                   ENDDO
                ENDDO
-            ELSE               
+            ELSE
                call lsquit('Option not tested',-1)
             ENDIF
          ENDIF

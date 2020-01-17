@@ -5,14 +5,12 @@ variables:
   LSDALTON_DEVELOPER: "1"
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
   BUILD_COMMAND: "cmake --build . -- --jobs=2 VERBOSE=1"
-  CTEST_COMMAND: "ctest --output-on-failure --verbose -L ContinuousIntegration"
+  CTEST_COMMAND: "ctest --output-on-failure -L ContinuousIntegration"
 
 mpi-gcc-int64:
-  image: devcafe/ubuntu16.04-gcc5.3.1-openmpi1.10-mkl2017.4.239:latest
+  image: quay.io/dev-cafe/ubuntu18.04-conda
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
-    DALTON_NUM_MPI_PROCS: "3"
-    OMP_NUM_THREADS: "1"
   before_script:
     - whoami
     - uname -a
@@ -21,23 +19,24 @@ mpi-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv -p python3
-    - source venv/bin/activate
-    - pip install -r requirements.txt
+    - conda --version
+    - conda create --name lsdalton python=3.7 --yes
+    - conda env update --name lsdalton --file environment.yml
+    - source activate lsdalton
     - cmake --version
+    - type -P python
     - python -V
     - mpif90 --version
     - mpicc --version
     - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
-    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
     - git submodule sync --recursive
     - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
+        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -47,22 +46,19 @@ mpi-gcc-int64:
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
-    - echo Build step executing ${BUILD_COMMAND}
-    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
-    - echo Test step executing ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
+    - echo Build step executing
+    - cmake --build . -- --jobs=2 | tee build.log
+    - echo Test step executing
+    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=1 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.dat
+      - ${BUILD_NAME}/full_ctest_output.log
 
 openmp-gcc:
-  image: devcafe/ubuntu16.04-gcc5.3.1-openmpi1.10-mkl2017.4.239:latest
+  image: quay.io/dev-cafe/ubuntu18.04-conda
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
-    DALTON_NUM_MPI_PROCS: "1"
-    OMP_NUM_THREADS: "6"
   before_script:
     - whoami
     - uname -a
@@ -71,22 +67,24 @@ openmp-gcc:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv -p python3
-    - source venv/bin/activate
-    - pip install -r requirements.txt
+    - conda --version
+    - conda create --name lsdalton python=3.7 --yes
+    - conda env update --name lsdalton --file environment.yml
+    - source activate lsdalton
     - cmake --version
+    - type -P python
     - python -V
     - gfortran --version
     - gcc --version
     - g++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
     - git submodule sync --recursive
     - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
+        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
@@ -95,22 +93,19 @@ openmp-gcc:
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
-    - echo Build step executing ${BUILD_COMMAND}
-    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
-    - echo Test step executing ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
+    - echo Build step executing
+    - cmake --build . -- --jobs=2 | tee build.log
+    - echo Test step executing
+    - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.dat
+      - ${BUILD_NAME}/full_ctest_output.log
 
 hybrid-gcc-int64:
-  image: devcafe/ubuntu16.04-gcc5.3.1-openmpi1.10-mkl2017.4.239:latest
+  image: quay.io/dev-cafe/ubuntu18.04-conda
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
-    DALTON_NUM_MPI_PROCS: "3"
-    OMP_NUM_THREADS: "2"
   before_script:
     - whoami
     - uname -a
@@ -119,23 +114,24 @@ hybrid-gcc-int64:
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - virtualenv venv -p python3
-    - source venv/bin/activate
-    - pip install -r requirements.txt
+    - conda --version
+    - conda create --name lsdalton python=3.7 --yes
+    - conda env update --name lsdalton --file environment.yml
+    - source activate lsdalton
     - cmake --version
+    - type -P python
     - python -V
     - mpif90 --version
     - mpicc --version
     - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - echo DALTON_NUM_MPI_PROCS=${DALTON_NUM_MPI_PROCS}
-    - echo OMP_NUM_THREADS=${OMP_NUM_THREADS}
     - git submodule sync --recursive
     - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
+        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -145,12 +141,11 @@ hybrid-gcc-int64:
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
-    - echo Build step executing ${BUILD_COMMAND}
-    - bash ${CI_PROJECT_DIR}/.scripts/ci_build.sh
-    - echo Test step executing ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_test.py ${CTEST_COMMAND}
-    - python ${CI_PROJECT_DIR}/.scripts/ci_print_failing.py
+    - echo Build step executing
+    - cmake --build . -- --jobs=2 | tee build.log
+    - echo Test step executing
+    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=2 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.dat
+      - ${BUILD_NAME}/full_ctest_output.log

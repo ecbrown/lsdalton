@@ -4,7 +4,6 @@ MODULE ThermiteIntTransform_module
 use precision
 use memory_handling
 use ls_util
-use BlockDGEMMWrapper_module
 use iso_c_binding, only: c_ptr
 !use lstiming
 !!
@@ -31,21 +30,21 @@ CONTAINS
 !> \brief nullify module variables for AO to MO transform
 !> \author Thomas Kjaergaard
 !> \date Marts 2015
-subroutine nullThermiteIntTransform() 
+subroutine nullThermiteIntTransform()
 implicit none
 nullify(TITGindexToLocal)
 nullify(TCMO1)
 nullify(TCMO2)
 nullify(TOrbToFull)
 nullify(TmpAlphaCD)
-nullify(iLocalTIT)  
-nullify(iLocalTIT2)  
+nullify(iLocalTIT)
+nullify(iLocalTIT2)
 end subroutine nullThermiteIntTransform
 
 !> \brief init module variables for AO to MO transform
 !> \author Thomas Kjaergaard
 !> \date Marts 2015
-subroutine InitThermiteIntTransform1(GindexToLocal,nAux) 
+subroutine InitThermiteIntTransform1(GindexToLocal,nAux)
 implicit none
 integer :: nAux
 integer :: GindexToLocal(nAux)
@@ -82,11 +81,11 @@ subroutine InitThermiteIntTransform(n1,nMO1,n2,nMO2,C1,C2,nA,MaxN,nthreads,&
   call mem_alloc(TOrbToFull,MaxN,nthreads)
   nullify(TmpAlphaCD)
   DoThermiteIntTransform = .TRUE.
-  call mem_alloc(iLocalTIT,nthreads)  
+  call mem_alloc(iLocalTIT,nthreads)
   iLocalTIT = 0
-  call mem_alloc(iLocalTIT2,nthreads)  
+  call mem_alloc(iLocalTIT2,nthreads)
   iLocalTIT2 = 0
-  nTITthreads = nthreads 
+  nTITthreads = nthreads
 end subroutine InitThermiteIntTransform
 
 !> \brief init OpenMP thread ID variable
@@ -149,7 +148,7 @@ IF(nTITthreads.GT.1)THEN
    ENDIF
 ELSE
    call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray,M,TCMO2,&
-        & K,0.0E0_realk,TmpAlphaCD,M)   
+        & K,0.0E0_realk,TmpAlphaCD,M)
 ENDIF
 #else
 call dgemm('N','N',M,N,K,1.0E0_realk,TmpArray(1,1,1,TITThreadID),M,TCMO2,&
@@ -192,7 +191,7 @@ subroutine DF3centerTrans2(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,&
   !
   integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A,off1,M,N,K,nA,TID
   real(realk) :: TMP
-  !No OpenMP as this is inside a OpenMP region. 
+  !No OpenMP as this is inside a OpenMP region.
   !Tmp(nAuxA,nvirt,I) = AlphaCD2(nAuxA*nBast*I)*Cvirt(nbast,nvirt)
   TID = TITThreadID
   nA = iLocalTIT2(TITThreadID)
@@ -216,10 +215,10 @@ subroutine DF3centerTrans2(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,&
            FullAlphaCD(A,ADIAG,IDIAG) = TmpArray(ALPHAAUX+(ADIAG-1)*nAuxA+offset)
         enddo
      enddo
-  enddo  
+  enddo
 end subroutine DF3centerTrans2
 
-!> \brief copy intermediate to result 
+!> \brief copy intermediate to result
 !> \author Thomas Kjaergaard
 !> \date Marts 2015
 subroutine DF3centerCopy2(nvirt,nocc,nbast,nAuxA,nAFull,AlphaCD2,FullAlphaCD)
@@ -297,7 +296,7 @@ subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullA
   nA = iLocalTIT2(TITThreadID)
   !$OMP PARALLEL DO DEFAULT(none) &
   !$OMP PRIVATE(IDIAG,ADIAG,ALPHAAUX,A,TMP) SHARED(nA,nvirt,&
-  !$OMP FullAlphaCD,TOrbToFull,TID,AlphaCD2,nAuxA,nocc,nbast,Cvirt) 
+  !$OMP FullAlphaCD,TOrbToFull,TID,AlphaCD2,nAuxA,nocc,nbast,Cvirt)
   do IDIAG = 1,nocc
      do ADIAG = 1,nvirt
         do ALPHAAUX = 1,nA
@@ -306,7 +305,7 @@ subroutine DF3centerTrans2OMP(nvirt,nocc,nbast,nAuxA,nAFull,Cvirt,AlphaCD2,FullA
            do ALPHA = 1,nbast
               TMP = TMP + Cvirt(ALPHA,ADIAG)*AlphaCD2(ALPHAAUX,ALPHA,IDIAG)
            enddo
-           FullAlphaCD(A,ADIAG,IDIAG) = TMP           
+           FullAlphaCD(A,ADIAG,IDIAG) = TMP
         enddo
      enddo
   enddo
@@ -324,12 +323,12 @@ subroutine DF3centerCopy2OMP(nvirt,nocc,nbast,nAuxA,nAFull,AlphaCD2,FullAlphaCD)
   !
   integer ::ADIAG,IDIAG,ALPHAAUX,ALPHA,A,TID,nA
   real(realk) :: TMP
-  TID = TITThreadID 
+  TID = TITThreadID
   nA = iLocalTIT2(TID)
   !$OMP PARALLEL DO COLLAPSE(2) DEFAULT(none) &
   !$OMP PRIVATE(ADIAG,IDIAG,ALPHAAUX,A) &
   !$OMP SHARED(nvirt,nocc,nbast,AlphaCD2,&
-  !$OMP        FullAlphaCD,iLocalTIT2,TOrbToFull,TID,nA) 
+  !$OMP        FullAlphaCD,iLocalTIT2,TOrbToFull,TID,nA)
   do IDIAG = 1,nocc
      do ADIAG = 1,nvirt
         do ALPHAAUX = 1,iLocalTIT2(TID)
@@ -356,13 +355,13 @@ subroutine FreeThermiteIntTransform(use_bg_buf)
 !     call mem_dealloc(TCMO1)
 !     call mem_dealloc(TCMO2)
      call mem_dealloc(TOrbToFull)
-     call mem_dealloc(iLocalTIT)  
-     call mem_dealloc(iLocalTIT2)  
+     call mem_dealloc(iLocalTIT)
+     call mem_dealloc(iLocalTIT2)
   ENDIF
   IF(associated(TITGindexToLocal))THEN
      call mem_dealloc(TITGindexToLocal)
   ENDIF
-  call nullThermiteIntTransform() 
+  call nullThermiteIntTransform()
 end subroutine FreeThermiteIntTransform
 
 END MODULE ThermiteIntTransform_module

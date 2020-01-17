@@ -34,11 +34,9 @@ module ri_util_module
 #ifdef VAR_OPENACC
   use openacc
 #endif
-#if defined(VAR_CUDA) || defined(VAR_OPENACC)
   use gpu_interfaces
-#endif
   use BlockDGEMMWrapper_module
-
+  
   ! DEC DEPENDENCIES (within deccc directory)
   ! *****************************************
   use dec_fragment_utils

@@ -32,7 +32,6 @@ MODULE IntegralInterfaceModuleDF
   use matrix_util, only: mat_get_isym, matfull_get_isym
 !  use,intrinsic :: iso_c_binding,only:c_f_pointer, c_loc,C_PTR
   use ThermiteIntTransform_module
-  use BlockDGEMMWrapper_module
   public :: II_get_df_coulomb_mat,II_get_df_J_gradient, &
          II_get_df_exchange_mat, II_get_pari_df_exchange_mat,&
          init_IIDF_matrix,free_IIDF_matrix,&
@@ -141,7 +140,7 @@ contains
           ENDIF
           call lsquit('II_get_pari_df_coulomb_mat_simple_full not imple',-1)
           !CALL II_get_pari_df_coulomb_mat_simple(LUPRI,LUERR,SETTING,D(1),F(1))
-       ELSE 
+       ELSE
           call lsquit('II_get_pari_df_coulomb_mat_full not imple',-1)
 !          CALL II_get_pari_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F,ndmat)
           ! CALL II_get_NRpari_df_coulomb_mat(LUPRI,LUERR,SETTING,D,F)
@@ -396,7 +395,7 @@ contains
     call mat_to_full(D,1E0_realk,Dfull(:,:,1))
     !In case of linear dependencies F may have a dimension smaller than nBastReg
     call mat_zero(F)
-    call mat_init(TmpF,nBastReg,nBastReg)       
+    call mat_init(TmpF,nBastReg,nBastReg)
     call mat_zero(TmpF)
     Jmat(1)%p => TmpF
     call mem_alloc(Jfull,nBastReg,nBastReg,1,1,ndmat)
@@ -543,10 +542,10 @@ contains
     CALL freeMolecularOrbitalInfo(orbitalInfo)
 
     IF(setting%IntegralTransformGC)THEN
-       CALL mat_set_from_full(Jfull(:,:,1,1,1),0.5E0_realk,TmpF)    
+       CALL mat_set_from_full(Jfull(:,:,1,1,1),0.5E0_realk,TmpF)
        call AO2GCAO_transform_matrixF(TmpF,setting,lupri,F)
     ELSE
-       CALL mat_set_from_full(Jfull(:,:,1,1,1),0.5E0_realk,F)           
+       CALL mat_set_from_full(Jfull(:,:,1,1,1),0.5E0_realk,F)
     ENDIF
     call mat_free(TmpF)
     CALL mem_dealloc(Jfull)
@@ -1652,11 +1651,11 @@ contains
     IF (SETTING%SCHEME%NON_ROBUST_PARI) THEN
        IF(setting%IntegralTransformGC)THEN
           call mat_init(TmpF,nBastReg,nBastReg)
-          call mat_set_from_full(Jfull(:,:,1,1,1),0.5_realk,TmpF) !NON-ROBUST PARI          
+          call mat_set_from_full(Jfull(:,:,1,1,1),0.5_realk,TmpF) !NON-ROBUST PARI
           call AO2GCAO_transform_matrixF(TmpF,setting,lupri,F)
           call mat_free(TmpF)
        ELSE
-          call mat_set_from_full(Jfull(:,:,1,1,1),0.5_realk,F) !NON-ROBUST PARI          
+          call mat_set_from_full(Jfull(:,:,1,1,1),0.5_realk,F) !NON-ROBUST PARI
        ENDIF
     ELSE
        IF(setting%IntegralTransformGC)THEN
@@ -2631,37 +2630,37 @@ do Idmat=1,ndmat
    ndmattmp = 1
 
    ISYM = matfull_get_isym(D,n3,n4)
-   IF(ISYM.EQ.1.OR.ISYM.EQ.3)THEN 
+   IF(ISYM.EQ.1.OR.ISYM.EQ.3)THEN
       !ISYM=1 means the the matrix D is symmetric
       !ISYM=3 means the the matrix D is nonsymmetric
 
       !In case ISYM=2 D is antisym and J(D)=0 (sum_CD (AB|CD) D_CD = 0)
       !In case ISYM=4 D=0 and J(D)=0
-      
+
       call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
       IF(nbast.NE.nbasis)THEN
          call lsquit('ERROR in dimensions in II_get_regular_df_coulomb_mat',-1)
       ENDIF
-      
+
       !Calculates the electronic and nuclear multipole moments
       IF(SETTING%SCHEME%FMM)THEN
          call lsquit('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1 )
       ENDIF
-      
+
       CALL ls_attachDmatToSetting(D,n3,n4,1,setting,'RHS',3,4,lupri)
-      
+
       !(alpha|rho) - for FMM this is only the non-classical contribution
       call mat_init(galpha,naux,ndmattmp)
       call initIntegralOutputDims(setting%Output,naux,1,1,1,ndmattmp)
       call ls_jengine(AODFdefault,AOempty,AORdefault,AORdefault,CoulombOperator,RegularSpec,&
            &          ContractedInttype,SETTING,LUPRI,LUERR)
       CALL retrieve_Output(lupri,setting,galpha,.FALSE.)
-      
+
       !Addes the classical contribution
       IF(SETTING%SCHEME%FMM)THEN
          CALL LSQUIT('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1)
       ENDIF
-      
+
       CALL ls_freeDmatFromSetting(setting)
       call LSTIMER('GALPHA',TSTART,TEND,LUPRI)
 
@@ -2681,7 +2680,7 @@ do Idmat=1,ndmat
       call ls_jengine(AORdefault,AORdefault,AODFdefault,AOempty,CoulombOperator,RegularSpec,ContractedInttype,&
            &          SETTING,LUPRI,LUERR)
       CALL retrieve_Output(lupri,setting,F,setting%IntegralTransformGC)
-      
+
       IF(SETTING%SCHEME%FMM)THEN
          call lsquit('Error in II_get_regular_df_coulomb_mat_full: FMM not implemented',-1 )
       ENDIF
@@ -2998,13 +2997,13 @@ CALL LSTIMER('START ',TSTART,TEND,LUPRI)
 oper=OverlapOperator
 Coulomb = oper.EQ.CoulombOperator
 call getMolecularDimensions(SETTING%MOLECULE(1)%p,nAtoms,nBasis,nAux)
-!FIXME change this loop to proper handling of multiple Densities. 
-do idmat=1,ndmat 
+!FIXME change this loop to proper handling of multiple Densities.
+do idmat=1,ndmat
    !
    call mat_init(D(1),Din(idmat)%nrow,Din(idmat)%ncol)
    call mat_init(FAO(1),nBasis,nBasis)
-   CALL mat_assign(D(1),Din(idmat))   
-!   CALL mat_assign(F(1),Fin(idmat))   
+   CALL mat_assign(D(1),Din(idmat))
+!   CALL mat_assign(F(1),Fin(idmat))
    ndmat2 = 1
 
    ISYM = mat_get_isym(D(1))
@@ -3016,9 +3015,9 @@ do idmat=1,ndmat
       !In case ISYM=4 D=0 and J(D)=0
 
       !CALL LSHEADER(lupri,'II_get_overlap_df_coulomb_mat')
-      !set threshold 
-      SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR      
-      
+      !set threshold
+      SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%J_THR
+
       !<alpha|w|rho>
       CALL ls_attachDmatToSetting(D,ndmat2,setting,'LHS',1,2,.TRUE.,lupri)
       CALL ls_attachDmatToSetting(D,ndmat2,setting,'RHS',3,4,.TRUE.,lupri)
@@ -3158,13 +3157,13 @@ do idmat=1,ndmat
       IF(setting%IntegralTransformGC)THEN
          call AO2GCAO_transform_matrixF(FAO(1),setting,lupri,Fin(idmat))
       ELSE
-         CALL mat_assign(Fin(idmat),FAO(1))   
+         CALL mat_assign(Fin(idmat),FAO(1))
       ENDIF
    ELSE
       CALL MAT_ZERO(Fin(idmat))
-   ENDIF   
-   CALL mat_free(D(1))   
-   CALL mat_free(FAO(1))   
+   ENDIF
+   CALL mat_free(D(1))
+   CALL mat_free(FAO(1))
    call LSTIMER('FIT-JO idmat',TSTART,TEND,LUPRI)
 ENDDO
 CALL LSTIMER('FIT-JO',TSTART,TEND,LUPRI)
@@ -3435,7 +3434,7 @@ call mem_dealloc(cX2alpha)
 !IF(setting%IntegralTransformGC)THEN
 !   do ideriv=1,nderiv
 !      call AO2GCAO_transform_matrixF(Jx(ideriv),setting,lupri)
-!   enddo   
+!   enddo
 !ENDIF
 do ideriv=1,3
 !   WRITE(lupri,*)'DF: FINAL Jx(',ideriv,')  setting%IntegralTransformGC',setting%IntegralTransformGC
@@ -3774,10 +3773,10 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   TYPE(LSSETTING),intent(inout) :: SETTING
   character,intent(in)  :: intspec(4)
   logical,intent(in) :: AOtoMO,MemDebugPrint,noMOtransVirt
-  real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2),IntegralThreshold  
+  real(realk),intent(in) :: C1(n1,nMO1),C2(n2,nMO2),IntegralThreshold
   integer,intent(in) :: GindexToLocal(nAux)
   logical,intent(in) :: use_bg_bufInput
-  type(c_ptr),optional :: cublas_handleIN   
+  type(c_ptr),optional :: cublas_handleIN
   !
   real(realk) :: TSTART,TEND,saveintTHRESHOLD
   real(realk),pointer :: TmpAlphaCD(:),w0(:)
@@ -3787,7 +3786,7 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
   integer(kind=8) :: n8,w0size,w1size
   type(C_PTR) :: cpointer
 !  use_bg_buf = .FALSE.
-!  IF(present(use_bg_bufInput)) use_bg_buf = use_bg_bufInput 
+!  IF(present(use_bg_bufInput)) use_bg_buf = use_bg_bufInput
   use_bg_buf = use_bg_bufInput
   call nullThermiteIntTransform()
   call InitThermiteIntTransform1(GindexToLocal,nAux)
@@ -3957,17 +3956,10 @@ SUBROUTINE II_get_RI_AlphaCD_3CenterIntFullOnAllNN(LUPRI,LUERR,FullAlphaCD,&
            IF(MemDebugPrint)call stats_globalmem(6)
            call mem_alloc(TmpAlphaCD,n8,'IIDF3C:TmpAlphaCD')
         ENDIF
-!        IF(present(cublas_handleIN))THEN
-!           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,&
-!                & 0.0E0_realk,TmpAlphaCD,M,cublas_handleIN)
-!        ELSE
-!           call LSBLOCKEDHOSTDGEMM('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,&
-!                & 0.0E0_realk,TmpAlphaCD,M)
-!        ENDIF
         call dgemm('N','N',M,N,K,1.0E0_realk,FullAlphaCD,M,C2,K,0.0E0_realk,TmpAlphaCD,M)
 !        print*,'II_get_RI_AlphaCD_3CenterIntFullOnAll:    FullAlphaCD(1:nA,1:4) HALF'
 !        call ls_output(TmpAlphaCD,1,dim1,1,4,dim1,n1*nMO2,1,6)
-        
+
         w1size = dim1*(nMO1*i8)*nMO2
         IF(use_bg_buf)THEN
            !do nothing
@@ -4045,12 +4037,12 @@ subroutine DF3centerTrans4(nvirt,nocc,nbast,nAuxA,Cvirt,AlphaCD2,FullAlphaCD)
   !$OMP SHARED(nvirt,nocc,nbast,nAuxA,Cvirt,AlphaCD2,FullAlphaCD)
   do IDIAG = 1,nocc
    do ADIAG = 1,nvirt
-    do ALPHAAUX = 1,nAUXA           
+    do ALPHAAUX = 1,nAUXA
      FullAlphaCD(ALPHAAUX,ADIAG,IDIAG) = 0.0E0_realk
     enddo
     do ALPHA = 1,nbast
      TMP = Cvirt(ALPHA,ADIAG)
-     do ALPHAAUX = 1,nAUXA           
+     do ALPHAAUX = 1,nAUXA
       FullAlphaCD(ALPHAAUX,ADIAG,IDIAG)=FullAlphaCD(ALPHAAUX,ADIAG,IDIAG)+TMP*AlphaCD2(ALPHAAUX,ALPHA,IDIAG)
      enddo
     enddo
@@ -4996,7 +4988,7 @@ ELSE
    call LSTIMER('ALBE  ',TSTART,TEND,LUPRI)
 
 !*** Useful debug code, not compiled by default
-#if 0 
+#if 0
 !KEEP, comes in handy at times /SR
 !CODE to calculate and print the condition number of (alpha|beta)
    call mat_Condition_Number(alphabeta,conditionNum)
@@ -5004,9 +4996,9 @@ ELSE
 !CODE END condition number
 #endif
 
-#if 0 
+#if 0
 !KEEP, comes in handy at times /SR
-!CODE to invesitgate the effect of a diagonal preconditioning (identical to a Coulomb metric normalization 
+!CODE to invesitgate the effect of a diagonal preconditioning (identical to a Coulomb metric normalization
 !     of the auxiliary basis.)
 
    !Make a copy of alphabeta for the diagonal preconditioning
@@ -5048,27 +5040,27 @@ ELSE
      !
      ! and later solve for c in two steps (dpotrs)
      !
-     !    c = U^T( U g ) 
+     !    c = U^T( U g )
      !
      ! by backward-forward substitution
      CALL mat_dpotrf(alphabeta)
-  
+
      !Save Cholesky-factors to file
      call io_add_filename(SETTING%IO,Filename,LUPRI)
      call io_write_mat(alphabeta,Filename,SETTING%IO,LUPRI,LUERR)
 
 
    case (df_solver_svd,df_solver_svd_regularization)
-     ! SVD, identical to diagonalization (dsyev) for positive semi-definite matrices 
+     ! SVD, identical to diagonalization (dsyev) for positive semi-definite matrices
      !
      !   V = P^T D P
      !
      ! to later solve for c in three steps
      !
-     !   c = P^T [ D^-1 ( P g ) ] 
+     !   c = P^T [ D^-1 ( P g ) ]
      !
-     ! where P is a unitary matrix (for which P^T = P^{-1}) and where D is a 
-     ! diagonal matrix. In order to remove linear dependencies in the basis two 
+     ! where P is a unitary matrix (for which P^T = P^{-1}) and where D is a
+     ! diagonal matrix. In order to remove linear dependencies in the basis two
      ! options exists
      !
      !   1) hard cut-off by setting reciprocal diagonal elements to zero (df_solver_svd)
@@ -5087,7 +5079,7 @@ ELSE
      CALL mat_dsyev(alphabeta,alphabeta_diag,naux)
 
      tolerance = maxval(alphabeta_diag) * setting%scheme%densfit_svd_threshold
-     
+
      write(lupri,*) 'SVD solver threshold', setting%scheme%densfit_svd_threshold, &
      &              ', maximal eigenvalue', maxval(alphabeta_diag), &
      &              ' and minimal eigenvalue', minval(alphabeta_diag)
@@ -5129,11 +5121,11 @@ ENDIF !io_file_exist
 
 !  Solve the system A*X = B, using the Cholesky-factorization if A and overwriting B with X.
 select case(df_solver)
-case (df_solver_cholesky)                         ! c = U^T( U g ) 
+case (df_solver_cholesky)                         ! c = U^T( U g )
 
   CALL mat_dpotrs(alphabeta,calpha)
 
-case (df_solver_svd,df_solver_svd_regularization) ! c = P^T [ D^-1 ( P g ) ] 
+case (df_solver_svd,df_solver_svd_regularization) ! c = P^T [ D^-1 ( P g ) ]
 
   call mat_init(tmp,naux,ndmattmp)
   call mem_alloc(tmp_full,naux,ndmattmp)

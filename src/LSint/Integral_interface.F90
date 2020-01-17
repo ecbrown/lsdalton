@@ -536,11 +536,16 @@ logical              :: do_nuc, dogeoderiv, nofamily, IntegralTransformGC
 integer              :: geoOrder, intSpec, nGeoDeriv, AO1, AO2, n1, n2, naux
 character(80)        :: fitname
 type(matrix)         :: fit_ep
+logical              :: do_frame_df_matrix
 
 CALL LSTIMER('START ',TS,TE,LUPRI)
 
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
 
+do_frame_df_matrix = .false.
+#ifdef ENABLE_FRAME
+do_frame_df_matrix = setting%scheme%frame%df_matrix
+#endif
 
 !Consistency testing
 IF (startOrder.LT.0) call lsquit('Error in II_get_ep_mat. StartOrder < 0',lupri)
@@ -587,7 +592,7 @@ molecule => setting%MOLECULE(1)%p
 call typedef_setMolecules(setting,molecule,1,2,point,3)
 CALL ls_setDefaultFragments(setting)
 
-IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.setting%scheme%frame%df_matrix)) THEN
+IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.do_frame_df_matrix)) THEN
   !Calculate the integrals and contract with the charges: sum_N (ab|R(N)) charge(N)
   call II_get_nucel_mat(LUPRI,LUERR,SETTING,ep(1))
 ELSE
@@ -597,7 +602,7 @@ ELSE
   nofamily = setting%scheme%nofamily
   setting%scheme%nofamily = .TRUE.
 
-  IF (setting%scheme%frame%df_matrix) THEN
+  IF (do_frame_df_matrix) THEN
     naux = getNbasis(AODFdefault,ContractedintType,SETTING%MOLECULE(1)%p,LUPRI)
     AO1  = AODFdefault
     AO2  = AOempty
@@ -633,7 +638,7 @@ ELSE
   CALL tt_getIntegrals(AO1,AO2,AOpCharge,AOempty,epOperator,intSpec,ContractedInttype, &
        &               setting,lupri,luerr,geoDerivOrder=geoOrder,EPparam=(/startOrder,endOrder,nEPcomp/))
 
-  IF (setting%scheme%frame%df_matrix) THEN
+  IF (do_frame_df_matrix) THEN
     ! And so we code, in debug mode...
     call lsquit('EP moment df_matrix not yet implemented. /SR',lupri)
   ELSE
@@ -665,7 +670,7 @@ CALL LSTIMER('EP-int ',TS,TE,LUPRI)
   ep_integrals(1:n1,1:n2,1:npoints,1:nEPcomp*nGeoDeriv) => ep_elements(:)
 
 
-  IF (setting%scheme%frame%df_matrix) THEN
+  IF (do_frame_df_matrix) THEN
     ! And so we code, in debug mode...
     call mem_alloc(alpha_ep,naux,nGeoDeriv)
     DO i=1,naux
@@ -723,7 +728,7 @@ CALL LSTIMER('jengine',TS,TE,LUPRI)
 
 
     IF (setting%scheme%intprint.GE.5) THEN
-      IF (setting%scheme%frame%df_matrix) THEN
+      IF (do_frame_df_matrix) THEN
         write(lupri,*) 'DF-EP integrals from LSDALTON'
       ELSE
         write(lupri,*) 'EP integrals from LSDALTON'
@@ -1172,10 +1177,16 @@ real(realk),pointer        :: ep_integrals(:,:,:,:)
 logical                    :: do_nuc, dogeoderiv, nofamily
 integer                    :: geoOrder, intSpec, nGeoDeriv, naux, AO1, AO2, n1, n2
 Character(80)              :: fitname
+logical                    :: do_frame_df_potential
 
 CALL LSTIMER('START ',TS,TE,LUPRI)
 !set threshold
 SETTING%SCHEME%intTHRESHOLD=SETTING%SCHEME%THRESHOLD*SETTING%SCHEME%ONEEL_THR
+
+do_frame_df_potential = .false.
+#ifdef ENABLE_FRAME
+do_frame_df_potential = setting%scheme%frame%df_potential
+#endif
 
 !Consistency testing
 IF (startOrder.LT.0) call lsquit('Error in II_get_ep_potential. StartOrder < 0',lupri)
@@ -1211,7 +1222,7 @@ ENDIF
 nbasis = getNbasis(AORdefault,ContractedintType,molecule,LUPRI)
 naux   = getNbasis(AODFdefault,ContractedintType,molecule,LUPRI)
 
-IF (setting%scheme%frame%df_potential) THEN
+IF (do_frame_df_potential) THEN
   AO1 = AODFdefault
   AO2 = AOempty
   n1  = naux
@@ -1235,7 +1246,7 @@ call build_pointMolecule(Point,R,npoints,lupri)
 
 do_nuc = endOrder.EQ.0
 
-IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.setting%scheme%frame%df_potential)) THEN
+IF (do_nuc.AND.(geoOrder.EQ.0).AND.(.NOT.do_frame_df_potential)) THEN
 
   call initIntegralOutputDims(setting%output,npoints,1,1,1,1)
   CALL ls_attachDmatToSetting(D_GC,1,setting,'RHS',3,4,.TRUE.,lupri)
@@ -1262,7 +1273,7 @@ ELSE
 
   ep_integrals(1:n1,1:n2,1:npoints,1:nEPcomp*nGeoDeriv) => ep_elements(:)
 
-  IF (setting%scheme%frame%df_potential) THEN
+  IF (do_frame_df_potential) THEN
     call mat_init(calpha,naux,1)
     write(fitname,'(A6,I3)') 'CALPHA',1
     IF (.not.io_file_exist(fitname,SETTING%IO)) call lsquit('Error in II_get_ep_potential. CALPHA does not exsit!',-1)

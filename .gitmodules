@@ -4,9 +4,6 @@
 [submodule "external/xcfun"]
 	path = external/xcfun
 	url = https://github.com/dftlibs/xcfun.git
-[submodule "external/ls-matrix-defop"]
-	path = external/ls-matrix-defop
-	url = https://gitlab.com/dalton/matrix-defop.git
 [submodule "external/pcmsolver"]
 	path = external/pcmsolver
 	url = https://github.com/PCMSolver/pcmsolver.git

@@ -9,10 +9,6 @@ use memory_handling
 use basis_typetype
 private
 public ::  DETERMINE_MAXCOOR, PRINT_MOL, &
-     & write_atom_to_disk, &
-     & read_atom_from_disk, &
-     & write_moleculeinfo_to_disk, &
-     & read_moleculeinfo_from_disk, &
      & init_Moleculeinfo, &
      & free_Moleculeinfo, &
      & build_atomicmolecule, &
@@ -36,8 +32,6 @@ CONTAINS
 !# COPY_MOLECULE
 !# MPICOPY_ATOM
 !# MPICOPY_MOLECULE
-!# write_moleculeinfo_to_disk
-!# read_moleculeinfo_from_disk
 !# 
 !################################################################
 

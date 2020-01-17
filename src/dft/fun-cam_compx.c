@@ -34,7 +34,7 @@ Complementary (i.e. (Slater+B88X)-camx) X-only part of cam...
 #define _XOPEN_SOURCE_EXTENDED 1
 #endif
 /* Use BSD's strncasecmp() */
-#define _BSD_SOURCE 1
+#define _DEFAULT_SOURCE 1
 
 #include <math.h>
 

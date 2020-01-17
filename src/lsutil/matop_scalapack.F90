@@ -148,13 +148,11 @@ module matrix_operations_scalapack
        & Job_density_from_orbs, Job_dsyev, Job_dpotrf, Job_dpotrs, Job_test_to_full, &
        & Job_add_block, Job_print_global, Job_dsyevx, Job_setlowertriangular_zero, Job_scal_dia, &
        & Job_dmul, Job_hmul, Job_dger, Job_create_block, Job_hdiv, Job_min, Job_scal_dia_vec, &
-       & Job_to_full3D,BLOCK_SIZE, ALLOC_IN_DARRAY,indxl2g, PLUGIN_MAX,PLUGIN_SQ2,PLUGIN_EXTRACT,&
-       & PLUGIN_ADD,DLEN_, mat_scalapack_create_block, GRIDINFO_FREE, GRIDINFO_SETUP,&
-       & fillVisual,STA_null,STA_BuildAlocalFromBuffer,STA_BuildAllBufferFromFull, &
-       & STA_BuildFullFromAllBuffer,STA_BuildBufferFromAlocal,STA_BuildBufferFromFull,&
-       & PDM_DSCINIT, pdladiag, mat_scalapack_dsyevx_aux, mat_scalapack_dpotrf_aux,&
+       & Job_to_full3D,BLOCK_SIZE, ALLOC_IN_DARRAY,&
+       & DLEN_, mat_scalapack_create_block, GRIDINFO_FREE, GRIDINFO_SETUP,&
+       & PDM_DSCINIT, mat_scalapack_dsyevx_aux, mat_scalapack_dpotrf_aux,&
        & mat_scalapack_dpotrs_aux, mat_scalapack_ao_precond_aux, scalapack_scal_dia_aux,&
-       & scalapack_scal_dia_vec_aux, Job_add_to_diag, PLUGIN_ADD2, Job_read_from_disk,&
+       & scalapack_scal_dia_vec_aux, Job_add_to_diag, Job_read_from_disk,&
        & Job_write_to_disk, mat_scalapack_write_single_mat_to_disk,&
        & mat_scalapack_read_single_mat_from_disk,mat_scalapack_add_to_diagonal,&
        & mat_scalapack_read_single_mat_from_disk_aux, &
@@ -165,9 +163,15 @@ module matrix_operations_scalapack
        & mat_scalapack_section,Job_dgesvd,mat_scalapack_dgesvd, Job_insert_section,&
        & mat_scalapack_insert_section, mat_scalapack_dgesvd_aux, Job_sparsity,&
        & mat_scalapack_report_sparsity,mat_scalapack_vecmul,Job_vecmul,scalapack_vecmul,&
-       & mat_scalapack_orbspread_hesslin, scalapack_orbspread_hesslin, PDM_SYNC2, &
+       & mat_scalapack_orbspread_hesslin, scalapack_orbspread_hesslin, &
        & Job_orbshesslin, mat_scalapack_chol, mat_scalapack_chol_aux, Job_chol
-  
+
+#ifdef VAR_SCALAPACK
+  public :: fillVisual,indxl2g,pdladiag,PDM_SYNC2,PLUGIN_ADD,PLUGIN_ADD2,&
+       & PLUGIN_EXTRACT,PLUGIN_MAX,PLUGIN_SQ2,STA_BuildAllBufferFromFull,&
+       & STA_BuildBufferFromAlocal,STA_BuildFullFromAllBuffer,STA_BuildBufferFromFull,&
+       & STA_null,STA_BuildAlocalFromBuffer
+#endif
 
   contains
     SUBROUTINE DARRAY_NULLIFY

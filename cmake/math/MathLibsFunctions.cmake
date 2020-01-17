@@ -190,31 +190,6 @@ macro(config_math_service _SERVICE)
     endif()
 
     if(${_SERVICE}_FOUND)
-
-        # take care of omp flags
-        if(ENABLE_THREADED_MKL)
-            set(_omp_flag)
-            if(HAVE_MKL_BLAS OR HAVE_MKL_LAPACK)
-                if(MKL_COMPILER_BINDINGS MATCHES Intel)
-                    if("${CMAKE_Fortran_COMPILER_VERSION}" VERSION_LESS "15.0.0.20140528")
-                      set(_omp_flag -openmp)
-                    else()
-                      set(_omp_flag -qopenmp)
-                    endif()
-                endif()
-                if(MKL_COMPILER_BINDINGS MATCHES GNU)
-                    set(_omp_flag -fopenmp)
-                endif()
-                if(MKL_COMPILER_BINDINGS MATCHES PGI)
-                    set(_omp_flag -mp)
-                endif()
-            endif()
-            if(HAVE_MKL_${_SERVICE})
-                set(${_SERVICE}_LIBRARIES -Wl,--start-group ${${_SERVICE}_LIBRARIES} ${_omp_flag} -Wl,--end-group)
-            endif()
-            unset(_omp_flag)
-        endif()
-
         find_package_message(${_SERVICE}
             "Found ${_SERVICE}: ${${_SERVICE}_TYPE} (${${_SERVICE}_LIBRARIES})"
             "[${${_SERVICE}_LIBRARIES}]"
@@ -226,7 +201,7 @@ macro(config_math_service _SERVICE)
             )
     else()
         if(ENABLE_AUTO_${_SERVICE})
-            message("-- No external ${_SERVICE} library found (have you set the MATH_ROOT environment variable?)")
+            message(STATUS "No external ${_SERVICE} library found (have you set the MATH_ROOT environment variable?)")
         endif()
         add_definitions(-DUSE_BUILTIN_${_SERVICE})
         set(USE_BUILTIN_${_SERVICE} TRUE)
@@ -235,7 +210,15 @@ endmacro()
 
 macro(find_math_library _myservice _mytype)
     set(MATH_INCLUDE_PATH_SUFFIXES ${${_mytype}_${_myservice}_INCLUDE_PATH_SUFFIXES})
-    if(${_myservice}_LANG STREQUAL "C")
+    #if(${_myservice}_LANG STREQUAL "C")
+    #    find_math_header(${_myservice} ${${_mytype}_${_myservice}_HEADERS})
+    #endif()
+    # yes really, both unsets are needed
+    unset(${_myservice}_INCLUDE_DIRS)
+    unset(${_myservice}_INCLUDE_DIRS CACHE)
+    if(${_mytype} STREQUAL "MKL")
+        # fyi: special-casing is an ugly way of doing this.
+        #   better way would be extra variable specifying whether calling code (per dist) needs headers found.
         find_math_header(${_myservice} ${${_mytype}_${_myservice}_HEADERS})
     endif()
     set(MATH_LIBRARY_PATH_SUFFIXES ${${_mytype}_${_myservice}_LIBRARY_PATH_SUFFIXES})

@@ -16,6 +16,7 @@ MODULE BUILDBASISSET
   use molecule_typetype
   use basis_typetype
   use basis_type
+  use globals, only: install_basdir
   INTEGER,parameter :: str_len = 400
   TYPE CAR_BASIS
     CHARACTER(len=str_len) :: p
@@ -583,7 +584,7 @@ IF (BASISDIR(1:1) .NE. '/') THEN
 !        BASISDIR=INSTALL_BASDIR
 !        while the following line make sure that INSTALL_BASDIR can be 131 long
 BASISDIR=&
-&INSTALL_BASDIR
+&trim(install_basdir())
 #endif
      IF (doprint) WRITE(LUPRI,'(A,A)') ' Default basis set library used:',TRIM(BASISDIR)
 ELSE

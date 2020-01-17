@@ -11,8 +11,9 @@ use infpar_module
 private
 
 public :: DFT_set_default_config,dft_setIntegralSchemeFromInput,&
-     & WRITE_FORMATTET_DFT_PARAM,free_DFTdata,mpicopy_DFTparam,&
-     & initDFTdatatype,copyDFTdata,DFTdataReduction,mpicopy_DFTdata
+     & WRITE_FORMATTET_DFT_PARAM,free_DFTdata,&
+     & initDFTdatatype,copyDFTdata,DFTdataReduction,&
+     & mpicopy_DFTparam,mpicopy_DFTdata
 
 CONTAINS
 subroutine DFT_set_default_config(DFT)
@@ -186,98 +187,6 @@ IF (associated(DFTdata%grad))THEN
 ENDIF
 end subroutine free_DFTdata
 
-
-subroutine mpicopy_DFTparam(DFT,master)
-implicit none
-integer(kind=ls_mpik) :: master
-type(DFTparam) :: DFT
-integer :: i
-call LS_MPI_BUFFER(DFT%IGRID,Master)
-call LS_MPI_BUFFER(DFT%IDFTtype,Master)
-call LS_MPI_BUFFER(DFT%RADIALGRID,Master)
-call LS_MPI_BUFFER(DFT%PARTITIONING,Master)
-call LS_MPI_BUFFER(DFT%ZdependenMaxAng,Master)
-call LS_MPI_BUFFER(DFT%GRIDDONE,Master)
-call LS_MPI_BUFFER(DFT%RADINT,Master)
-call LS_MPI_BUFFER(DFT%ANGMIN,Master)
-call LS_MPI_BUFFER(DFT%ANGINT,Master)
-call LS_MPI_BUFFER(DFT%HRDNES,Master)
-call LS_MPI_BUFFER(DFT%DFTELS,Master)
-call LS_MPI_BUFFER(DFT%DFTHR0,Master)
-call LS_MPI_BUFFER(DFT%DFTHRI,Master)
-call LS_MPI_BUFFER(DFT%DFTHRL,Master)
-call LS_MPI_BUFFER(DFT%RHOTHR,Master)
-call LS_MPI_BUFFER(DFT%NOPRUN,Master)
-call LS_MPI_BUFFER(DFT%DFTASC,Master)
-call LS_MPI_BUFFER(DFT%DFTPOT,Master)
-call LS_MPI_BUFFER(DFT%DODISP,Master)
-!SR&AB Orbital-free DFT param
-call LS_MPI_BUFFER(DFT%DOORBFREE,Master)
-IF(DFT%DOORBFREE)THEN
-   call LS_MPI_BUFFER(DFT%ORBFREE%numberTSfunc,Master)
-   DO i=1,DFT%ORBFREE%numberTSfunc
-      call LS_MPI_BUFFER(DFT%ORBFREE%TScoeff(i),Master)
-      call LS_MPI_BUFFER(DFT%ORBFREE%TSfunc(i),Master)
-   ENDDO
-   call LS_MPI_BUFFER(DFT%ORBFREE%kineticFac,Master)
-ENDIF
-!AMT New Dispersion values
-call LS_MPI_BUFFER(DFT%DO_DFTD2,Master)
-call LS_MPI_BUFFER(DFT%L_INP_D2PAR,Master)
-call LS_MPI_BUFFER(DFT%D2_s6_inp,Master)  
-call LS_MPI_BUFFER(DFT%D2_alp_inp,Master)
-call LS_MPI_BUFFER(DFT%D2_rs6_inp,Master)
-call LS_MPI_BUFFER(DFT%DODISP2,Master)
-call LS_MPI_BUFFER(DFT%DODISP3,Master)
-call LS_MPI_BUFFER(DFT%DO_DFTD3,Master)
-call LS_MPI_BUFFER(DFT%DO_BJDAMP,Master)
-call LS_MPI_BUFFER(DFT%DO_3BODY,Master)
-call LS_MPI_BUFFER(DFT%L_INP_D3PAR,Master)
-call LS_MPI_BUFFER(DFT%D3_s6_inp,Master)
-call LS_MPI_BUFFER(DFT%D3_alp_inp,Master)
-call LS_MPI_BUFFER(DFT%D3_rs6_inp,Master)
-call LS_MPI_BUFFER(DFT%D3_rs18_inp,Master)
-call LS_MPI_BUFFER(DFT%D3_s18_inp,Master)
-!AMT
-call LS_MPI_BUFFER(DFT%DFTIPT,Master)
-call LS_MPI_BUFFER(DFT%DFTBR1,Master)
-call LS_MPI_BUFFER(DFT%DFTBR2,Master)
-call LS_MPI_BUFFER(DFT%DFTADD,Master)
-call LS_MPI_BUFFER(DFT%DISPDONE,Master)
-call LS_MPI_BUFFER(DFT%TURBO,Master)
-call LS_MPI_BUFFER(DFT%NBUFLEN,Master)
-call LS_MPI_BUFFER(DFT%dftfunc,Master)
-call LS_MPI_BUFFER(DFT%testNelectrons,Master)
-call LS_MPI_BUFFER(DFT%LB94,Master)
-call LS_MPI_BUFFER(DFT%CS00,Master)
-call LS_MPI_BUFFER(DFT%CS00shift,Master)
-call LS_MPI_BUFFER(DFT%CS00eHOMO,Master)
-call LS_MPI_BUFFER(DFT%CS00ZND1,Master)
-call LS_MPI_BUFFER(DFT%CS00ZND2,Master)
-call LS_MPI_BUFFER(DFT%HFexchangeFac,Master)
-call LS_MPI_BUFFER(DFT%XCFUN,Master)
-do i=1,size(DFT%dftfuncObject)
-   call LS_MPI_BUFFER(DFT%dftfuncObject(i),Master)
-enddo
-do i=1,size(DFT%GridObject)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%RADIALGRID,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%PARTITIONING,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%ZdependenMaxAng,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%GRIDDONE,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%RADINT,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%ANGMIN,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%ANGINT,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%HRDNES,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%NOPRUN,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%TURBO,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%NBUFLEN,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%Id,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%NBAST,Master)
-   call LS_MPI_BUFFER(DFT%GridObject(i)%Numnodes,Master)
-enddo
-
-end subroutine mpicopy_DFTparam
-
 subroutine initDFTdatatype(DFTdata)
 implicit none
 type(DFTDATATYPE) :: DFTdata
@@ -426,7 +335,101 @@ nullify(inputDFTDATA%orb2atom)
 
 end subroutine DFTdataReduction
 
+subroutine mpicopy_DFTparam(DFT,master)
+implicit none
+type(DFTparam) :: DFT
 #ifdef VAR_MPI
+integer(kind=ls_mpik) :: master
+integer :: i
+call LS_MPI_BUFFER(DFT%IGRID,Master)
+call LS_MPI_BUFFER(DFT%IDFTtype,Master)
+call LS_MPI_BUFFER(DFT%RADIALGRID,Master)
+call LS_MPI_BUFFER(DFT%PARTITIONING,Master)
+call LS_MPI_BUFFER(DFT%ZdependenMaxAng,Master)
+call LS_MPI_BUFFER(DFT%GRIDDONE,Master)
+call LS_MPI_BUFFER(DFT%RADINT,Master)
+call LS_MPI_BUFFER(DFT%ANGMIN,Master)
+call LS_MPI_BUFFER(DFT%ANGINT,Master)
+call LS_MPI_BUFFER(DFT%HRDNES,Master)
+call LS_MPI_BUFFER(DFT%DFTELS,Master)
+call LS_MPI_BUFFER(DFT%DFTHR0,Master)
+call LS_MPI_BUFFER(DFT%DFTHRI,Master)
+call LS_MPI_BUFFER(DFT%DFTHRL,Master)
+call LS_MPI_BUFFER(DFT%RHOTHR,Master)
+call LS_MPI_BUFFER(DFT%NOPRUN,Master)
+call LS_MPI_BUFFER(DFT%DFTASC,Master)
+call LS_MPI_BUFFER(DFT%DFTPOT,Master)
+call LS_MPI_BUFFER(DFT%DODISP,Master)
+!SR&AB Orbital-free DFT param
+call LS_MPI_BUFFER(DFT%DOORBFREE,Master)
+IF(DFT%DOORBFREE)THEN
+   call LS_MPI_BUFFER(DFT%ORBFREE%numberTSfunc,Master)
+   DO i=1,DFT%ORBFREE%numberTSfunc
+      call LS_MPI_BUFFER(DFT%ORBFREE%TScoeff(i),Master)
+      call LS_MPI_BUFFER(DFT%ORBFREE%TSfunc(i),Master)
+   ENDDO
+   call LS_MPI_BUFFER(DFT%ORBFREE%kineticFac,Master)
+ENDIF
+!AMT New Dispersion values
+call LS_MPI_BUFFER(DFT%DO_DFTD2,Master)
+call LS_MPI_BUFFER(DFT%L_INP_D2PAR,Master)
+call LS_MPI_BUFFER(DFT%D2_s6_inp,Master)  
+call LS_MPI_BUFFER(DFT%D2_alp_inp,Master)
+call LS_MPI_BUFFER(DFT%D2_rs6_inp,Master)
+call LS_MPI_BUFFER(DFT%DODISP2,Master)
+call LS_MPI_BUFFER(DFT%DODISP3,Master)
+call LS_MPI_BUFFER(DFT%DO_DFTD3,Master)
+call LS_MPI_BUFFER(DFT%DO_BJDAMP,Master)
+call LS_MPI_BUFFER(DFT%DO_3BODY,Master)
+call LS_MPI_BUFFER(DFT%L_INP_D3PAR,Master)
+call LS_MPI_BUFFER(DFT%D3_s6_inp,Master)
+call LS_MPI_BUFFER(DFT%D3_alp_inp,Master)
+call LS_MPI_BUFFER(DFT%D3_rs6_inp,Master)
+call LS_MPI_BUFFER(DFT%D3_rs18_inp,Master)
+call LS_MPI_BUFFER(DFT%D3_s18_inp,Master)
+!AMT
+call LS_MPI_BUFFER(DFT%DFTIPT,Master)
+call LS_MPI_BUFFER(DFT%DFTBR1,Master)
+call LS_MPI_BUFFER(DFT%DFTBR2,Master)
+call LS_MPI_BUFFER(DFT%DFTADD,Master)
+call LS_MPI_BUFFER(DFT%DISPDONE,Master)
+call LS_MPI_BUFFER(DFT%TURBO,Master)
+call LS_MPI_BUFFER(DFT%NBUFLEN,Master)
+call LS_MPI_BUFFER(DFT%dftfunc,Master)
+call LS_MPI_BUFFER(DFT%testNelectrons,Master)
+call LS_MPI_BUFFER(DFT%LB94,Master)
+call LS_MPI_BUFFER(DFT%CS00,Master)
+call LS_MPI_BUFFER(DFT%CS00shift,Master)
+call LS_MPI_BUFFER(DFT%CS00eHOMO,Master)
+call LS_MPI_BUFFER(DFT%CS00ZND1,Master)
+call LS_MPI_BUFFER(DFT%CS00ZND2,Master)
+call LS_MPI_BUFFER(DFT%HFexchangeFac,Master)
+call LS_MPI_BUFFER(DFT%XCFUN,Master)
+do i=1,size(DFT%dftfuncObject)
+   call LS_MPI_BUFFER(DFT%dftfuncObject(i),Master)
+enddo
+do i=1,size(DFT%GridObject)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%RADIALGRID,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%PARTITIONING,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%ZdependenMaxAng,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%GRIDDONE,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%RADINT,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%ANGMIN,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%ANGINT,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%HRDNES,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%NOPRUN,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%TURBO,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%NBUFLEN,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%Id,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%NBAST,Master)
+   call LS_MPI_BUFFER(DFT%GridObject(i)%Numnodes,Master)
+enddo
+#else
+integer :: master
+#endif
+
+end subroutine mpicopy_DFTparam
+
 !> \brief mpi copy the DFTdata structure
 !> \author T. Kjaergaard
 !> \date 2011
@@ -434,6 +437,7 @@ end subroutine DFTdataReduction
 SUBROUTINE mpicopy_DFTdata(DFTdata,mynum)
 implicit none
 type(DFTDATATYPE) :: DFTdata
+#ifdef VAR_MPI
 integer(kind=ls_mpik):: mynum
 !
 integer(kind=ls_mpik) :: master
@@ -554,9 +558,10 @@ if(TESTassociatedgrad)then
 else
    IF(SLAVE)nullify(DFTDATA%grad)   
 endif
+#else
+integer :: mynum
+#endif
 
 end subroutine mpicopy_DFTdata
-
-#endif
 
 END MODULE dft_type

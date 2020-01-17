@@ -45,7 +45,7 @@ C           Added routine filecopy_c to copy file 1 to file 2.
    CALL PUTWA(UNIT, SOURCE, ADDR, COUNT, IERR) 
 
    Currently the I/O is syncronous and unbuffered */
-#define _BSD_SOURCE 1
+#define _DEFAULT_SOURCE 1
 #define _LARGEFILE64_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
@@ -138,9 +138,8 @@ void
 FSYM(walltm)(double *ai)
 {
   struct timeval tp;
-  struct timezone tzp;
 
-  (void) gettimeofday(&tp,&tzp);
+  (void) gettimeofday(&tp,NULL);
   *ai = (double) tp.tv_sec + ((double) tp.tv_usec) * 1.0e-6;
 }
 

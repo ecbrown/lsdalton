@@ -6,24 +6,31 @@
 !> \date 2014-01-22
 !> \param lupri The print unit
 !> \param luerr The error unit
-SUBROUTINE LSlib_init(OnMaster,lupri,luerr)
+SUBROUTINE LSlib_init(OnMaster,lupri,luerr,dalfile,molfile,logs)
 use precision
 use lslib_state
 use configuration, only: config_set_default_config, config_read_input
 use daltoninfo, only: ls_init
+use logging, only: logger_init
+use, intrinsic :: iso_c_binding, only: c_funptr
 implicit none
 logical,intent(OUT)       :: OnMaster
 integer,intent(IN)        :: lupri,luerr
+character(len=*),intent(in) :: dalfile, molfile
+type(c_funptr), intent(in), value :: logs
 !
 logical :: dodft
+
+call logger_init(logs)
 
 call lsinit_all(OnMaster,lupri,luerr,tstart,tend)
 
 IF (OnMaster) THEN
   call config_set_default_config(LSlibconfig)
-  call config_read_input(LSlibconfig,lupri,luerr)
+  call config_read_input(LSlibconfig,lupri,luerr,dalfile,molfile)
   doDFT = LSlibconfig%opt%calctype.EQ.LSlibconfig%opt%dftcalc
-  call ls_init(ls,lupri,luerr,nbasis,LSlibconfig%integral,dodft,.false.,.false.)
+  call ls_init(ls,lupri,luerr,nbasis,LSlibconfig%integral,dodft,.false.,.false.,&
+       & dalfile,molfile)
   state_set = .TRUE.
 ENDIF
 

@@ -27,6 +27,7 @@ module init_lsdalton_mod
   use lsparameters,only: EARLYBACKGROUNDBUFFER
   use lsmpi_Bcast,only: ls_mpibcast
   use DEC_typedef_module, only: DECinfo
+  use globals, only: dalton_version, binary_info
   private
   public :: open_lsdalton_files,init_lsdalton_and_get_lsitem, &
        & get_lsitem_from_input,finalize_lsdalton_driver_and_free
@@ -55,10 +56,8 @@ SUBROUTINE init_lsdalton_and_get_lsitem(lupri,luerr,nbast,ls,config)
    ! Initializations 
    CALL PRINT_INTRO(LUPRI)
    call lsmpi_print(lupri)
-#ifdef BINARY_INFO_AVAILABLE
-   call print_binary_info(lupri)
+   call binary_info(lupri)
    WRITE(lupri,*)' '
-#endif
 
    ! Timing of individual steps
    CALL LSTIMER('START ',TIMSTR,TIMEND,lupri)
@@ -240,10 +239,6 @@ SUBROUTINE print_intro(lupri)
   integer,intent(in)        :: lupri
   integer                   :: I
 
-#ifdef BINARY_INFO_AVAILABLE
-! sets DALTON_VERSION
-#include "dalton_config.h"
-#endif
   WRITE(LUPRI,*)' '
   WRITE(LUPRI,*)'    ******************************************************************    '
   WRITE(LUPRI,*)'    **********  LSDalton - An electronic structure program  **********    '
@@ -251,11 +246,7 @@ SUBROUTINE print_intro(lupri)
   WRITE(LUPRI,*)' '
   write(LUPRI,*)' '
 
-#ifdef BINARY_INFO_AVAILABLE
-  WRITE (LUPRI,'(4X,A)')'This is output from LSDalton '//DALTON_VERSION
-#else
-  WRITE (LUPRI,'(4X,A)')'This is output from LSDalton '
-#endif
+  WRITE (LUPRI,'(4X,A)')'This is output from LSDalton '//trim(dalton_version())
   write(LUPRI,*)' '
   write(lupri,*)' '
 

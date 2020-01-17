@@ -33,8 +33,8 @@ while [ -h "$SOURCE" ]; do # resolve $SOURCE until the file is no longer a symli
 done
 SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 
-LSLIB_TEST=$SCRIPT_DIR/lslib_tester.x
-DALTON_EXECUTABLE=$SCRIPT_DIR/$dalton.x
+LSLIB_TEST=$SCRIPT_DIR/bin/lslib_tester.x
+DALTON_EXECUTABLE=$SCRIPT_DIR/bin/$dalton.x
 
 which mpirun &> /dev/null # check if mpirun exists, if not, then assume mpiexec
 if [ $? -eq 0 ]; then

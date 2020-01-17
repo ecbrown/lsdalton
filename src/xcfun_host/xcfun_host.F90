@@ -15,7 +15,7 @@ module xcfun_host
   end type xc_functional
 
   integer,save :: XCFunFunctional
-  logical :: USEXCFUN,XCFUN_DOGGA,XCFUN_DOMETA
+  logical,save :: USEXCFUN,XCFUN_DOGGA,XCFUN_DOMETA
   integer,parameter :: xcfun_type_lda=1
   integer,parameter :: xcfun_type_gga=2
   integer,parameter :: xcfun_type_metagga=3

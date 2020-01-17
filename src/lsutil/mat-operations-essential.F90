@@ -79,12 +79,11 @@ MODULE matrix_operations
    logical,save :: INFO_memory! = .false. !default no memory printout
 
    private
-   public ::  matrixfiletype2, matrixfiletype, &
-        & mtype_symm_dense, mtype_dense, mtype_unres_dense, mtype_csr,&
+   public :: mtype_symm_dense, mtype_dense, mtype_unres_dense, mtype_csr,&
         & mtype_scalapack, matrix_type, &
         & SET_MATRIX_DEFAULT, mat_select_type, mat_finalize, mat_pass_info,&
         & mat_timings, mat_no_of_matmuls, mat_select_tmp_type, &
-        & mat_init, mat_free, mat_get_nrow, mat_get_ncol, allocated_memory,&
+        & mat_init, mat_free, mat_get_nrow, mat_get_ncol,&
         & stat_deallocated_memory,mat_set_from_full,mat_to_full,mat_print,&
         & mat_trans,mat_chol,mat_dpotrf,mat_dpotrs,mat_dpotri,mat_inv,&
         & mat_clone,mat_assign,mat_mpicopy,mat_copy,mat_mul,mat_add,mat_daxpy,&

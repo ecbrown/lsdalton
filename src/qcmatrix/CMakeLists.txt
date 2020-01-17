@@ -1,7 +1,3 @@
-# Wrapper of QcMatrix library
-add_library(ls_qcmatrix_wrapper
-            ls_qcmatrix_wrapper.F90)
-
 # Sets the external QcMatrix library, and a library libls_qcmatrix.a will be generated
 set(ExternalProjectCMakeArgs
     -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
@@ -40,23 +36,42 @@ add_external(qcmatrix)
 
 unset(ExternalProjectCMakeArgs)
 
+# Wrapper of QcMatrix library
+add_library(ls_qcmatrix_backend
+  OBJECT
+    ${CMAKE_CURRENT_LIST_DIR}/qcmatrix_backend.F90
+  )
+target_link_libraries(ls_qcmatrix_backend
+  PUBLIC
+    lsutil
+  )
+# Wrapper of QcMatrix library
+add_library(ls_qcmatrix_wrapper
+  OBJECT
+    ${CMAKE_CURRENT_LIST_DIR}/ls_qcmatrix_wrapper.F90
+  )
+
+add_dependencies(qcmatrix ls_qcmatrix_backend)
+add_dependencies(ls_qcmatrix_wrapper qcmatrix)
+
 # LSDALTON/qcmatrix/qcmatrix_backend.F90 needs the header files of the QcMatrix library
-include_directories(${PROJECT_SOURCE_DIR}/external/qcmatrix/include)
+target_include_directories(ls_qcmatrix_wrapper
+  PUBLIC
+    ${PROJECT_SOURCE_DIR}/external/qcmatrix/include
+  )
 
 # Because QcMatrix will use the matrix module of LSDALTON, we can not put it after
 # matrixulib as in the external libraries. Instead, we put QcMatrix library into
 # LS_QCMATRIX_LIBS, which will be used for linking together with Gen1Int, OpenRSP
 # and TDRSP libraries
-#
-# Adds libmatrixulib.a to external QcMatrix library due to dependency
-# problem (QcMatrix depends on libmatrixulib.a)
-set(LS_QCMATRIX_LIBS
+target_link_libraries(ls_qcmatrix_wrapper
+  PUBLIC
     ${PROJECT_BINARY_DIR}/external/lib/libqcmatrix.a
-    ${PROJECT_BINARY_DIR}/lib/libmatrixulib.a)
-set(LS_QCMATRIX_LIBS
-    ${LS_QCMATRIX_LIBS}
-    PARENT_SCOPE)
+    lsutil
+    ls_qcmatrix_backend
+  )
 
-add_dependencies(qcmatrix matrixulib)
-add_dependencies(ls_qcmatrix_wrapper matrixulib)
-add_dependencies(ls_qcmatrix_wrapper qcmatrix)
+target_link_libraries(lsdalton
+  PUBLIC
+    ls_qcmatrix_wrapper
+  )

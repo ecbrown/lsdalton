@@ -137,6 +137,8 @@ contains
     integer(kind=ls_mpik) :: ierr,comm
     IERR=0
     call MPI_BARRIER(comm,ierr)
+#else
+    integer :: comm
 #endif 
   end subroutine lsmpi_barrier
 
@@ -147,6 +149,8 @@ contains
     integer(kind=ls_mpik) :: ierr
     IERR=0
     call MPI_COMM_FREE(comm, IERR)
+#else
+    integer :: comm
 #endif 
   end subroutine lsmpi_comm_free
 
@@ -217,13 +221,15 @@ contains
     print*,'# Character elements     ',nCha
   END SUBROUTINE PRINTMPIBUFFERSIZES
 
-#ifdef VAR_MPI
     SUBROUTINE GET_MPI_COMM_SELF(outputcomm)
+#ifdef VAR_MPI
       implicit none
       integer(kind=ls_mpik),intent(inout) :: OutputComm   
       OutputComm = MPI_COMM_SELF !Predefined Communicator - the local processor
-    END SUBROUTINE GET_MPI_COMM_SELF
+#else
+      integer,intent(inout) :: outputcomm
 #endif
+    END SUBROUTINE GET_MPI_COMM_SELF
 
   end module lsmpi_typeParam
 

@@ -1,18 +1,33 @@
-cmake_minimum_required(VERSION 2.8 FATAL_ERROR)
+add_library(cuda
+  OBJECT
+    ${CMAKE_CURRENT_LIST_DIR}/BlockedDgemm.F90
+    ${CMAKE_CURRENT_LIST_DIR}/gpu_interfaces.F90
+  )
 
-project(cuda_interface)
+set_property(
+  SOURCE
+    ${CMAKE_CURRENT_LIST_DIR}/BlockedDgemm.F90
+    ${CMAKE_CURRENT_LIST_DIR}/gpu_interfaces.F90
+  APPEND_STRING
+  PROPERTY
+    COMPILE_FLAGS
+      "${_LSDALTON_Fortran_FLAGS} ${_LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+  )
 
-enable_language(CXX)
-
-find_package(CUDA)
-
-if(CUDA_FOUND)
-    set(CUDA_NVCC_FLAGS ${CUDA_NVCC_FLAGS};-gencode arch=compute_35,code=sm_35; -ccbin gcc)
-
-    cuda_compile(
-        cuda_objects
-        cuda_api.cu
-        )
-
-    cuda_add_library(cuda_interface ${cuda_objects})
+if(ENABLE_CUDA)
+  enable_language(CUDA)
+  target_sources(cuda
+    PRIVATE
+      ${CMAKE_CURRENT_LIST_DIR}/cuda_api.cu
+    )
 endif()
+
+target_link_libraries(cuda
+  PUBLIC
+    lsutil
+  )
+
+target_link_libraries(lsdalton
+  PUBLIC
+    cuda
+  )
