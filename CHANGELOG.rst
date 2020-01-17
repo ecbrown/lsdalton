@@ -28,6 +28,12 @@ Changed
   changed. They are still variadic, but they now accept named parameters
 - Added ``environment.yml`` file to manage development environment with Conda
 - ``lsdaltonpy`` tests now have reference files in ``.npy`` format. Closes #63
+- Update XCFun to its 2.0.0a1 version. Note that XCFun is not cloned anymore as
+  a submodule of LSDALTON, but rather downloaded at configuration if need be.
+  This change allows you to use pre-installed versions of the library: if XCFun
+  was installed in ``<xcfun-prefix>`` then it can be used by LSDALTON passing
+  this flag to the ``setup`` script:
+  ``-DXCFun_DIR=<xcfun-prefix>/share/cmake/XCFun``
 
 LSDalton release v2018.0 (2018-11-19)
 -------------------------------------
