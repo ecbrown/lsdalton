@@ -411,10 +411,11 @@ module xcfun_host
     REAL(REALK),intent(in)    :: XCFUNINPUT(1,NPNT)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(2,NPNT)
 #ifdef VAR_XCFUN
-    !rho = XCFUNINPUT(1,1) 
-    call xc_eval(XCFUNfunctional,NPNT,XCFUNINPUT,XCFUNOUTPUT)
+    ! rho = XCFUNINPUT(1,1)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
+    if (npnt .eq. 0) return
+    call xc_eval(XCFUNfunctional,NPNT,XCFUNINPUT,XCFUNOUTPUT)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
