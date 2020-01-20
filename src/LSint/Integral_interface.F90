@@ -3419,7 +3419,7 @@ Integer,optional      :: geoderiv
 Logical,optional      :: add
 !
 Logical               :: dogeoderiv,doadd,contract34,contract24
-integer               :: intSpec,geoOrder
+integer               :: intSpec,geoOrder,Oper
 real(realk),parameter :: D1 = 1.0E0_realk
 type(tt_type)         :: tt1
 Integer               :: a(3),nc,i
@@ -3471,6 +3471,10 @@ IF (contract34) fac = D1                            ! Coulomb-type - Simen: more
                                                     !                       2 rather than 1 for closed shell
 IF (contract24) fac = setting%scheme%exchangeFactor ! Exchange type
 
+Oper = CoulombOperator   !Regular Coulomb metric 
+IF (contract24.AND.SETTING%SCHEME%CAM) Oper = CAMOperator       !Coulomb attenuated method
+
+
 IF (.NOT.(contract34.OR.contract24)) &
     & call lsquit('WARNING: only Coulomb and exchange type contractions have been tested. Proceed with caution',-1)
 
@@ -3515,7 +3519,7 @@ ENDIF
 call initIntegralOutputDims(setting%output,dim1,dim2,dim3,dim4,dim5)
  
 CALL tt_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
-     &CoulombOperator,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
+     &Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
 call freeIntegralOutputDims(setting%output)
 
@@ -3574,7 +3578,7 @@ Integer,optional,intent(IN)   :: geoderiv
 Logical,optional,intent(IN)   :: add
 !
 Logical               :: dogeoderiv,doadd,contract1234,contract1324
-integer               :: intSpec,geoOrder,n_a_acc,n_b_acc,a(3),b(3)
+integer               :: intSpec,geoOrder,n_a_acc,n_b_acc,a(3),b(3),Oper
 integer               :: n,ioff,e,s,i
 real(realk),parameter :: D1 = 1.0E0_realk, D2=2E0_realk
 real(realk)           :: fac,ts,te
@@ -3629,6 +3633,10 @@ fac = D1
 IF (contract1234) fac = D1                            ! Coulomb-type - Simen: more natural with a factor 
                                                       !                       2 rather than 1 for closed shell
 IF (contract1324) fac = setting%scheme%exchangeFactor ! Exchange type
+
+Oper = CoulombOperator   !Regular Coulomb metric 
+IF (contract1324.AND.SETTING%SCHEME%CAM) Oper = CAMOperator       !Coulomb attenuated method
+
 IF (.NOT.(contract1234.OR.contract1324)) &
     & call lsquit('WARNING: only Coulomb and exchange type contractions have been tested. Proceed with caution',-1)
 
@@ -3686,7 +3694,7 @@ call initIntegralOutputDims(setting%output,dim1,dim2,dim3,dim4,dim5)
 
 !Calculation and contraction of integrals (according to tt_contract rules)
 CALL tt_getIntegrals(AORdefault,AORdefault,AORdefault,AORdefault,&
-     &CoulombOperator,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
+     &Oper,intSpec,ContractedInttype,SETTING,LUPRI,LUERR,geoOrder)
 
 call freeIntegralOutputDims(setting%output)
 
