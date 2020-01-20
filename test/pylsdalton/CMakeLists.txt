@@ -1,6 +1,6 @@
 add_lsdalton_pytest(
   NAME
-    lsdaltonpy_integrals
+    pylsdalton_integrals
   FILE
     test_integrals.py
   LABELS
@@ -9,7 +9,7 @@ add_lsdalton_pytest(
 
 add_lsdalton_pytest(
   NAME
-    lsdaltonpy_scf
+    pylsdalton_scf
   FILE
     test_scf.py
   LABELS

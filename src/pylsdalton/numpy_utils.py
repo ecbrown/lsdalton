@@ -1,10 +1,10 @@
 import numpy as np
 
-from ._lsdaltonpy import ffi, lib
+from ._pylsdalton import ffi, lib
 
 
 def numpy_mat1_routine(routine):
-    N = lib.lspy_nbasis()
+    N = lib.pylsd_nbasis()
     mat = np.zeros(shape=(N, N), dtype=np.float64)
     pmat = ffi.from_buffer("double*", mat, require_writable=True)
     routine(pmat, N)
@@ -12,7 +12,7 @@ def numpy_mat1_routine(routine):
 
 
 def numpy_matn_routine(routine, Dmat, *args):
-    N = lib.lspy_nbasis()
+    N = lib.pylsd_nbasis()
     nmat = 1
     if len(Dmat.shape) == 3:
         nmat = Dmat.shape[0]
@@ -25,7 +25,7 @@ def numpy_matn_routine(routine, Dmat, *args):
 
 
 def numpy_XC_matrix(routine, Dmat, testElectrons):
-    N = lib.lspy_nbasis()
+    N = lib.pylsd_nbasis()
     nmat = 1
     if len(Dmat.shape) == 3:
         nmat = Dmat.shape[0]
@@ -42,7 +42,7 @@ def numpy_XC_matrix(routine, Dmat, testElectrons):
 
 
 def numpy_diagonalize(routine, Hmat, Smat):
-    N = lib.lspy_nbasis()
+    N = lib.pylsd_nbasis()
     pH = ffi.from_buffer("double*", Hmat)
     pS = ffi.from_buffer("double*", Smat)
     MOs = np.zeros(shape=(N, N), dtype=np.float64)

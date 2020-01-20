@@ -7,8 +7,8 @@ from cffi import FFI
 
 ffibuilder = FFI()
 
-definitions = ["-DLSDALTON_PY_API=", "-DLSDALTON_PY_NOINCLUDE"]
-header = Path(__file__).resolve().parent / "lsdalton_py.h"
+definitions = ["-DPYLSDALTON_API=", "-DPYLSDALTON_NOINCLUDE"]
+header = Path(__file__).resolve().parent / "pylsdalton.h"
 command = ["cc", "-E"] + definitions + [str(header)]
 interface = check_output(command).decode("utf-8")
 
@@ -27,10 +27,10 @@ ffibuilder.cdef("\n".join(_interface))
 # to make the declared functions, types and globals available,
 # so it is often just the "#include".
 ffibuilder.set_source(
-    "_lsdaltonpy",
+    "_pylsdalton",
     """
-     #include "lsdalton_py.h"
+     #include "pylsdalton.h"
 """,
 )
 
-ffibuilder.emit_c_code("_lsdaltonpy.c")
+ffibuilder.emit_c_code("_pylsdalton.c")

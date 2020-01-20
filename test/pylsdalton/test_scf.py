@@ -1,13 +1,13 @@
 import pathlib
 
 import numpy as np
-from scipy.linalg import eigh
 import pytest
+from scipy.linalg import eigh
 
-import lsdaltonpy as lspy
+import pylsdalton as pylsd
 
 
-def test_diagonalize(shared_datadir, lspy_instance):
+def test_diagonalize(shared_datadir, pylsd_instance):
     hamiltonian = np.load(
         pathlib.Path(shared_datadir / "hamiltonian.npy").resolve(),
         mmap_mode="r",
@@ -30,16 +30,15 @@ def test_diagonalize(shared_datadir, lspy_instance):
     )
 
     # Diagonalize using LSDALTON
-    energies, CMO = lspy.diagonalize(hamiltonian, metric)
+    energies, CMO = pylsd.diagonalize(hamiltonian, metric)
     # Diagonalize using scipy.linalg.eigh
     energies_, CMO_ = eigh(a=hamiltonian, b=metric, check_finite=False)
     # Transpose eigenvector matrix obtained with SciPy
     CMO_ = np.transpose(CMO_)
 
-
     # Create density matrix
-    density = np.matmul(CMO, np.transpose(CMO))
-    density_ = np.matmul(CMO_, np.transpose(CMO_))
+    density = np.einsum("ik,jk->ij", CMO, CMO)
+    density_ = np.einsum("ik,jk->ij", CMO_, CMO_)
 
     energies = energies
     assert energies == pytest.approx(ref_E)

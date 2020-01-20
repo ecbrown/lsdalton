@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ._lsdaltonpy import ffi, lib
+from ._pylsdalton import ffi, lib
 from .numpy_utils import *
 
 
@@ -119,32 +119,32 @@ def create(dalfile="LSDALTON.INP", molfile="MOLECULE.INP"):
 
     dal = ffi.new("char[]", str(dalfile).encode("ascii"))
     mol = ffi.new("char[]", str(molfile).encode("ascii"))
-    lib.lspy_create(dal, len(dal), mol, len(mol))
+    lib.pylsd_create(dal, len(dal), mol, len(mol))
 
 
 def destroy():
     """Destroy the LSDALTON instance."""
-    lib.lspy_destroy()
+    lib.pylsd_destroy()
 
 
 def number_atoms():
     """Number of atoms."""
-    return lib.lspy_natoms()
+    return lib.pylsd_natoms()
 
 
 def number_basis():
     """Number of regular basis functions."""
-    return lib.lspy_nbasis()
+    return lib.pylsd_nbasis()
 
 
 def number_aux():
     """Number of auxiliary basis functions."""
-    return lib.lspy_nauxbasis()
+    return lib.pylsd_nauxbasis()
 
 
 def number_electrons():
     """Number of electrons."""
-    return lib.lspy_nelectrons()
+    return lib.pylsd_nelectrons()
 
 
 def overlap_matrix():
@@ -155,7 +155,7 @@ def overlap_matrix():
     S : np.array
       The overlap matrix.
     """
-    return numpy_mat1_routine(lib.lspy_overlap_matrix)
+    return numpy_mat1_routine(lib.pylsd_overlap_matrix)
 
 
 def kinetic_energy_matrix():
@@ -166,7 +166,7 @@ def kinetic_energy_matrix():
     T : np.array
       The kinetic energy matrix.
     """
-    return numpy_mat1_routine(lib.lspy_kinetic_energy_matrix)
+    return numpy_mat1_routine(lib.pylsd_kinetic_energy_matrix)
 
 
 def nuclear_electron_attraction_matrix():
@@ -177,7 +177,7 @@ def nuclear_electron_attraction_matrix():
     V : np.array
       The nuclear-electron attraction matrix.
     """
-    return numpy_mat1_routine(lib.lspy_nuclear_electron_attraction_matrix)
+    return numpy_mat1_routine(lib.pylsd_nuclear_electron_attraction_matrix)
 
 
 def coulomb_matrix(Dmat):
@@ -193,7 +193,7 @@ def coulomb_matrix(Dmat):
     J : np.array
       The Coulomb matrices.
     """
-    return numpy_matn_routine(lib.lspy_coulomb_matrix, Dmat)
+    return numpy_matn_routine(lib.pylsd_coulomb_matrix, Dmat)
 
 
 def exchange_matrix(Dmat, dsym=True, testElectrons=True):
@@ -214,7 +214,7 @@ def exchange_matrix(Dmat, dsym=True, testElectrons=True):
     K : np.array
       The exchange matrices.
     """
-    return numpy_matn_routine(lib.lspy_exchange_matrix, Dmat, dsym, testElectrons)
+    return numpy_matn_routine(lib.pylsd_exchange_matrix, Dmat, dsym, testElectrons)
 
 
 def exchange_correlation_matrix(Dmat, testElectrons=True):
@@ -235,7 +235,7 @@ def exchange_correlation_matrix(Dmat, testElectrons=True):
     E_XC : np.array
       A vector of exchange-correlation energies.
     """
-    return numpy_XC_matrix(lib.lspy_exchange_correlation_matrix, Dmat, testElectrons)
+    return numpy_XC_matrix(lib.pylsd_exchange_correlation_matrix, Dmat, testElectrons)
 
 
 def fock_matrix(Dmat, testElectrons=True):
@@ -254,7 +254,7 @@ def fock_matrix(Dmat, testElectrons=True):
     F : np.array
       The Fock matrices.
     """
-    return numpy_matn_routine(lib.lspy_fock_matrix, Dmat, testElectrons)
+    return numpy_matn_routine(lib.pylsd_fock_matrix, Dmat, testElectrons)
 
 
 def diagonalize(Hmat, Smat):
@@ -286,7 +286,7 @@ def diagonalize(Hmat, Smat):
        E, CMO = eigh(a=Hmat, b=Smat)
        CMO = np.transpose(CMO)
     """
-    return numpy_diagonalize(lib.lspy_diagonalize, Hmat, Smat)
+    return numpy_diagonalize(lib.pylsd_diagonalize, Hmat, Smat)
 
 
 def eri(specs):
@@ -328,13 +328,13 @@ def eri(specs):
     dims = [1, 1, 1, 1, 1]
     for i in range(4):
         if specs[i] == "R":
-            dims[i] = lib.lspy_nbasis()
+            dims[i] = lib.pylsd_nbasis()
         elif specs[i] == "D":
-            dims[i] = lib.lspy_nauxbasis()
+            dims[i] = lib.pylsd_nauxbasis()
         elif specs[i] == "E":
             dims[i] = int(1)
         elif specs[i] == "N":
-            dims[i] = lib.lspy_natom()
+            dims[i] = lib.pylsd_natom()
         else:
             raise TypeError("Unknown AO specifier ", specs[i])
 
@@ -345,5 +345,5 @@ def eri(specs):
     dim = ffi.new("int[5]", dims)
     spec = ffi.new("char[5]", specs.encode("ascii"))
     eri_ptr = ffi.from_buffer("double*", eris, require_writable=True)
-    lib.lspy_eri(eri_ptr, dim, spec)
+    lib.pylsd_eri(eri_ptr, dim, spec)
     return eris
