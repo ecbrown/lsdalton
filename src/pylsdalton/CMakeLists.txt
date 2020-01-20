@@ -78,7 +78,6 @@ list(APPEND _pys
   ${CMAKE_CURRENT_SOURCE_DIR}/shim.py
   )
 
-file(TO_NATIVE_PATH "lib/${PYMOD_INSTALL_LIBDIR}/pylsdalton" PYMOD_INSTALL_FULLDIR)
 set_target_properties(_pylsdalton
   PROPERTIES
     SUFFIX "${Python_MODULE_EXTENSION}"

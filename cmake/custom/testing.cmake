@@ -56,7 +56,7 @@ macro(add_lsdalton_pytest)
 
   set_tests_properties(${__test_NAME}
     PROPERTIES
-    LABELS "${__test_LABELS};lsdaltonpy"
+    LABELS "${__test_LABELS};pylsdalton"
     )
 
   if(__test_COST)

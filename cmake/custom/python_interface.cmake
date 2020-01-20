@@ -18,6 +18,7 @@ else()
   message(STATUS "Setting option PYMOD_INSTALL_LIBDIR: ${PYMOD_INSTALL_LIBDIR}")
   set(PYMOD_INSTALL_LIBDIR "${PYMOD_INSTALL_LIBDIR}" CACHE STRING "Location within CMAKE_INSTALL_LIBDIR to which Python modules are installed" FORCE)
 endif()
+file(TO_NATIVE_PATH "lib/${PYMOD_INSTALL_LIBDIR}/pylsdalton" PYMOD_INSTALL_FULLDIR)
 
 # Get file extension for Python module
 execute_process(
