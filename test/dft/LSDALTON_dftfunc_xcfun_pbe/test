@@ -3,18 +3,24 @@
 import os
 import sys
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
-from runtest_lsdalton import Filter, TestRun
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))  # isort: skip
 
-test = TestRun(__file__, sys.argv)
+from runtest import version_info, get_filter, cli, run
+from runtest_config import configure
 
-f = Filter()
-f.add(string = 'Final DFT energy',
-      rel_tolerance = 1.0e-8)
 
-f.add(string = 'Allocated memory (TOTAL)')
+assert version_info.major == 2
 
-test.run(['pbe.dal'], ['h2o.mol'], {'out': f})
+options = cli()
 
-sys.exit(test.return_code)
+f = [
+    get_filter(string="Final DFT energy", rel_tolerance=1.0e-8),
+    get_filter(string="Allocated memory (TOTAL)"),
+]
 
+ierr = 0
+for inp in ["pbe.dal", "arh_pbe.dal"]:
+    for mol in ["h2o.mol"]:
+        ierr += run(options, configure, input_files=[inp, mol], filters={"out": f})
+
+sys.exit(ierr)

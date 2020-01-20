@@ -45,4 +45,3 @@ set_property(
   PROPERTY
     COMPILE_DEFINITIONS VAR_GFORTRAN
   )
-
