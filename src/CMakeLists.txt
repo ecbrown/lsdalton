@@ -121,7 +121,7 @@ if(ENABLE_PYTHON_INTERFACE)
   else()
     # TODO verify that CFFI is actually available
     message(STATUS "Python interface via CFFI ENABLED")
-    add_subdirectory(lsdaltonpy)
+    add_subdirectory(pylsdalton)
   endif()
 endif()
 

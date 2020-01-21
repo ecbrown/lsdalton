@@ -42,5 +42,5 @@ if(ENABLE_CHEMSHELL)
 endif()
 
 if(ENABLE_PYTHON_INTERFACE)
-  add_subdirectory(lsdaltonpy)
+  add_subdirectory(pylsdalton)
 endif()
