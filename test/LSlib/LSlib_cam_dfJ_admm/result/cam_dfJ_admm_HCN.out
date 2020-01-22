@@ -1,10 +1,8 @@
+ The XCfun module is deactivated, PS functional evaluation is used instead
  This is a CAM functional with
  config%integral%CAMalpha  0.19000000000000000     
  config%integral%CAMbeta  0.46000000000000002     
  config%integral%CAMmu  0.33000000000000002     
-    The Functional chosen is a GGA type functional
-    The Functional chosen contains an exact exchange contribution
-    with the weight:  1.00000000E+00
 
          Start simulation
                       
@@ -28,6 +26,8 @@
              PRINTING THE LSDALTON.INP FILE 
     ---------------------------------------------------
                       
+    **GENERAL
+    .PSFUN
     **WAVE FUNCTIONS
     .DFT
      CAMB3LYP
@@ -103,32 +103,29 @@ Starting lslib_test with nbast =      38, natoms =       3 and nelectrons =     
                        One-electron AO-matrix matrix: RMS and index-weighted sum      2.2773987502   -395.6147111192
                    Coulomb AO-matrix matrix number 1: RMS and index-weighted sum     10.6195478859   1926.7180086612
                    Coulomb AO-matrix matrix number 2: RMS and index-weighted sum     21.2390957719   3853.4360173225
-    The Functional chosen is a GGA type functional
-    The Functional chosen contains no exact exchange contribution
     Total Number of grid points:       18344
 
     Max allocated memory, Grid                    0.970 MB
 
-    The Functional chosen is a GGA type functional
-    The Functional chosen contains no exact exchange contribution
-                  Exchange AO-matrix matrix number 1: RMS and index-weighted sum      1.2752776396   -173.5697023354
-                  Exchange AO-matrix matrix number 2: RMS and index-weighted sum      2.6005805408   -357.1094843616
+                  Exchange AO-matrix matrix number 1: RMS and index-weighted sum      1.2752776396   -173.5697023350
+                  Exchange AO-matrix matrix number 2: RMS and index-weighted sum      2.6005805408   -357.1094843614
     Total Number of grid points:       18344
 
     Max allocated memory, Grid                    0.970 MB
 
-                        XC AO-matrix matrix number 1: RMS and index-weighted sum      0.0797906954    -14.1077410547
-                        XC AO-matrix matrix number 2: RMS and index-weighted sum      0.0951978761    -16.7740354247
- The Coulomb energy contribution    7633.7186294916655     
- The Coulomb energy contribution    30534.874517966571     
- ADMM exchange energy contribution:   -402.32371677840592     
- ADMM EdXC:    40.509930938899878     
- ADMM exchange energy contribution:   -402.32371677840638     
- ADMM exchange energy contribution:   -1609.2948671136237     
- ADMM EdXC:    95.088115780794112     
- ADMM exchange energy contribution:   -1609.2948671136219     
-                   Fock/KS AO-matrix matrix number 1: RMS and index-weighted sum     18.0137313383   3270.1438628132
-                   Fock/KS AO-matrix matrix number 2: RMS and index-weighted sum     38.1529890579   6937.3738037394
+                        XC AO-matrix matrix number 1: RMS and index-weighted sum      0.3301047919    -56.3011482952
+                        XC AO-matrix matrix number 2: RMS and index-weighted sum      0.4113821111    -70.2203579273
+ The Coulomb energy contribution    7633.7186294916974     
+ The Coulomb energy contribution    30534.874517966728     
+ ADMM exchange energy contribution:   -402.32371677838393     
+ ADMM EdXC:    40.509930939103334     
+ ADMM exchange energy contribution:   -402.32371677838455     
+ ADMM exchange energy contribution:   -1609.2948671135357     
+ ADMM EdXC:    95.088115780990634     
+ ADMM exchange energy contribution:   -1609.2948671135382     
+ XC energy contribution:   -172.61253514835428       -429.25316683144649     
+                   Fock/KS AO-matrix matrix number 1: RMS and index-weighted sum     17.7693439613   3227.9504555731
+                   Fock/KS AO-matrix matrix number 2: RMS and index-weighted sum     37.8426386770   6883.9274812371
         Coulomb AO-matrix matrix from eri (Mulliken): RMS and index-weighted sum     21.2391238000   3853.4469497776
        Exchange AO-matrix matrix from eri (Mulliken): RMS and index-weighted sum      3.3674681962   -498.0975251910
            Coulomb AO-matrix matrix from eri (Dirac): RMS and index-weighted sum     21.2391238000   3853.4469497776
@@ -137,7 +134,7 @@ Starting lslib_test with nbast =      38, natoms =       3 and nelectrons =     
                                     kinetic gradient: RMS and index-weighted sum     12.8881214803      6.8872551533
                                          ne gradient: RMS and index-weighted sum    159.2728728812    -51.2572187260
                                  1-electron gradient: RMS and index-weighted sum    146.5591432405    -44.3699635728
-                                    Coulomb gradient: RMS and index-weighted sum   3860.3948174360   1244.6809866126
+                                    Coulomb gradient: RMS and index-weighted sum   3860.3948174362   1244.6809866128
 
 
                      grad_k2 contribution to gradient
@@ -151,16 +148,16 @@ Starting lslib_test with nbast =      38, natoms =       3 and nelectrons =     
                     grad_xc2 contribution to gradient
                     ---------------------------------
 
-   H       -0.0000000000           -0.0000000000            0.9805113392
-   N       -0.0000000000           -0.0000000000            1.4475445231
-   C        0.0000000000            0.0000000000           -2.4279023173
+   H       -0.0000000000           -0.0000000000            0.9805113391
+   N       -0.0000000000           -0.0000000000            1.4475445232
+   C       -0.0000000000            0.0000000000           -2.4279023174
 
 
                     grad_XC3 contribution to gradient
                     ---------------------------------
 
-   H       -0.0000000000            0.0000000000           -2.0003750599
-   N        0.0000000000            0.0000000000            6.7059593765
+   H       -0.0000000000            0.0000000000           -2.0003750598
+   N        0.0000000000            0.0000000000            6.7059593764
    C       -0.0000000000            0.0000000000           -4.7057491186
 
 
@@ -185,32 +182,32 @@ Starting lslib_test with nbast =      38, natoms =       3 and nelectrons =     
 
    H        0.0000000000           -0.0000000000            2.4636222160
    N        0.0000000000           -0.0000000000            3.2930467693
-   C        0.0000000000           -0.0000000000           -5.7563148892
+   C        0.0000000000            0.0000000000           -5.7563148892
 
 
                     grad_XC3 contribution to gradient
                     ---------------------------------
 
-   H        0.0000000000           -0.0000000000           -4.8851069846
+   H        0.0000000000            0.0000000000           -4.8851069845
    N        0.0000000000            0.0000000000           16.2456083871
-   C        0.0000000000            0.0000000000          -11.3608924700
+   C        0.0000000000            0.0000000000          -11.3608924699
 
 
                     ADMM_proj contribution to gradient
                     ----------------------------------
 
-   H        0.0000000000           -0.0000000000           -7.5850508124
-   N        0.0000000000           -0.0000000000          273.0541590757
-   C       -0.0000000000            0.0000000000         -265.4691082633
-                                   Exchange gradient: RMS and index-weighted sum    189.4934614456      5.9916419384
+   H        0.0000000000           -0.0000000000           -7.5850508123
+   N       -0.0000000000           -0.0000000000          273.0541590758
+   C       -0.0000000000            0.0000000000         -265.4691082634
+                                   Exchange gradient: RMS and index-weighted sum    189.4934614456      5.9916419383
 
 
                      Coulomb contribution to gradient
                      --------------------------------
 
-   H        0.0000000000            0.0000000000         2736.4608053631
-   N        0.0000000000            0.0000000000        -9206.9645705638
-   C        0.0000000000            0.0000000000         6470.5037652007
+   H        0.0000000000            0.0000000000         2736.4608053630
+   N        0.0000000000            0.0000000000        -9206.9645705643
+   C        0.0000000000            0.0000000000         6470.5037652013
 
 
                      grad_k2 contribution to gradient
@@ -224,16 +221,16 @@ Starting lslib_test with nbast =      38, natoms =       3 and nelectrons =     
                     grad_xc2 contribution to gradient
                     ---------------------------------
 
-   H       -0.0000000000           -0.0000000000            0.9805113392
-   N       -0.0000000000           -0.0000000000            1.4475445231
-   C        0.0000000000            0.0000000000           -2.4279023173
+   H       -0.0000000000           -0.0000000000            0.9805113391
+   N       -0.0000000000           -0.0000000000            1.4475445232
+   C       -0.0000000000            0.0000000000           -2.4279023174
 
 
                     grad_XC3 contribution to gradient
                     ---------------------------------
 
-   H       -0.0000000000            0.0000000000           -2.0003750599
-   N        0.0000000000            0.0000000000            6.7059593765
+   H       -0.0000000000            0.0000000000           -2.0003750598
+   N        0.0000000000            0.0000000000            6.7059593764
    C       -0.0000000000            0.0000000000           -4.7057491186
 
 
@@ -258,34 +255,34 @@ Starting lslib_test with nbast =      38, natoms =       3 and nelectrons =     
 
    H        0.0000000000           -0.0000000000            2.4636222160
    N        0.0000000000           -0.0000000000            3.2930467693
-   C        0.0000000000           -0.0000000000           -5.7563148892
+   C        0.0000000000            0.0000000000           -5.7563148892
 
 
                     grad_XC3 contribution to gradient
                     ---------------------------------
 
-   H        0.0000000000           -0.0000000000           -4.8851069846
+   H        0.0000000000            0.0000000000           -4.8851069845
    N        0.0000000000            0.0000000000           16.2456083871
-   C        0.0000000000            0.0000000000          -11.3608924700
+   C        0.0000000000            0.0000000000          -11.3608924699
 
 
                     ADMM_proj contribution to gradient
                     ----------------------------------
 
-   H        0.0000000000           -0.0000000000           -7.5850508124
-   N        0.0000000000           -0.0000000000          273.0541590757
-   C       -0.0000000000            0.0000000000         -265.4691082633
+   H        0.0000000000           -0.0000000000           -7.5850508123
+   N       -0.0000000000           -0.0000000000          273.0541590758
+   C       -0.0000000000            0.0000000000         -265.4691082634
 
 
                     exchange contribution to gradient
                     ---------------------------------
 
-   H        0.0000000000           -0.0000000000         -241.0106570445
+   H        0.0000000000           -0.0000000000         -241.0106570444
    N        0.0000000000           -0.0000000000          464.0462435883
-   C        0.0000000000            0.0000000000         -223.0356347723
-                                 2-electron gradient: RMS and index-weighted sum   3677.2083365816   1250.6726285510
-                                         XC gradient: RMS and index-weighted sum      9.6700098627     -2.8589065082
-                       Reorthonormalization gradient: RMS and index-weighted sum   7377.8324618877    909.3245206223
+   C        0.0000000000            0.0000000000         -223.0356347724
+                                 2-electron gradient: RMS and index-weighted sum   3677.2083365818   1250.6726285511
+                                         XC gradient: RMS and index-weighted sum      9.6700098627     -2.8589065081
+                       Reorthonormalization gradient: RMS and index-weighted sum   7277.5713767941    888.3418400564
            Coulomb gradient from diff-eri (Mulliken): RMS and index-weighted sum    772.0703198086    248.9265410712
                 Nuclear-electron attraction gradient: RMS and index-weighted sum    159.2728728812    -51.2572187260
                          Electric-field contribution: RMS and index-weighted sum     58.0857109748   -100.6074026022
@@ -330,7 +327,7 @@ Starting lslib_test with nbast =      38, natoms =       3 and nelectrons =     
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is  13.30 seconds
-    >>> wall Time used in LSDALTON is  13.31 seconds
+    >>>  CPU Time used in LSDALTON is   8.40 seconds
+    >>> wall Time used in LSDALTON is   8.42 seconds
 
     End simulation
