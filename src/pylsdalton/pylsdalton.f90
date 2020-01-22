@@ -40,7 +40,7 @@ contains
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
 
-   call LSlib_init(OnMaster,lupri,luerr, &
+   call LSlib_init_and_log(OnMaster,lupri,luerr, &
         & carray_to_fstring(dalfile, len_dalfile), &
         & carray_to_fstring(molfile, len_molfile), &
         & logger)

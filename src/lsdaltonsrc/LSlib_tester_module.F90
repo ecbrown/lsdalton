@@ -26,6 +26,7 @@ SUBROUTINE LSlib_test_driver(OnMaster,lupri,luerr,meminfo_slaves)
   type(matrix) :: D
   logical :: dens_exsist, DiskOnMaster=.true., gcbasis
   integer :: restart_lun
+  Integer,parameter   :: realk = 8
 #else
   Integer,parameter   :: realk = 8
 #endif
