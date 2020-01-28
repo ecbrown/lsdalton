@@ -12,8 +12,8 @@ Use ls_util
 Use matrix_module
 Use memory_handling
 !    Serve for size of arrays
-     Integer :: MXCENT 
-     Integer  MXCOOR 
+     Integer :: MXCENT
+     Integer  MXCOOR
      real(realk),external :: ddot
      real(realk),external :: dnorm2
      real(realk),external :: vecang_ls
@@ -49,7 +49,7 @@ Type(opt_setting) :: optinfo
 !    Norms of step and molecular gradient
      optinfo%StepNorm = 0E0_realk
      optinfo%GradNorm = 0E0_realk
-! 
+!
      optinfo%Restart = .FALSE.
 ! Total number of coordinates
      optinfo%NCoordTot = 0
@@ -62,9 +62,10 @@ Type(opt_setting) :: optinfo
      optinfo% Change  = 0E0_realk
      optinfo%ChGradThr    = 0
      optinfo%IcnLevel = -1
+     optinfo%StepTolFac = 1E0_realk
      optinfo%IpDef    = 0
      optinfo%NSPMod   = -1
-     optinfo%Saddle   = .FALSE. 
+     optinfo%Saddle   = .FALSE.
      optinfo%NoTrust  = .FALSE.
      optinfo%ItBreak  = -1
      optinfo%NoHessianWrite = .TRUE.
@@ -81,7 +82,7 @@ Type(opt_setting) :: optinfo
      optinfo%Rebid = .FALSE.
      optinfo%NumPre = 0
      optinfo%Pre = 0
-     optinfo%TotRj = 0 
+     optinfo%TotRj = 0
      optinfo%Redic = -1
      optinfo%NIntCoord = 0
      optinfo%Stblz = -1
@@ -162,7 +163,7 @@ Type(opt_setting) :: optinfo
      optinfo%ForBac = .FALSE.
      optinfo%displ = 1E-03_realk
      optinfo%numsteps = 0          !number of geometry steps as input
-     optinfo%stepnum = 0           !current step number 
+     optinfo%stepnum = 0           !current step number
      optinfo%IndHes = 0
 !    Scanning along coordinates
      optinfo%simple_scan = .FALSE.
@@ -184,8 +185,8 @@ Type(opt_setting) :: optinfo
      optinfo%FMPES = .FALSE.
      optinfo%Ext_force = 0E0_realk
      optinfo%Att_atom = 0
-! 
-End subroutine Optimization_set_default_config 
+!
+End subroutine Optimization_set_default_config
 !=========================!
 ! LS_optimization_input   !
 !=========================!
@@ -201,11 +202,11 @@ Integer :: NAtoms,i
 Character(Len = 70) :: Keyword
 Character(Len = 1) :: Prompt
 Integer :: FileStatus
-Character(Len=7), dimension(88) :: KwordTABLE = &
+Character(Len=7), dimension(89) :: KwordTABLE = &
           (/'.PRINT ', '.MAX IT', '.TRUSTR', '.TR FAC', &
             '.TR LIM', '.MAX RE', '.NOTRUS', '.ENERGY', &
             '.GRADIE', '.STEP T', '.CONDIT', '.NOBREA', &
-            '.SP BAS', '.DYNOPT', '.VISUAL', '.VRML  ', & 
+            '.SP BAS', '.DYNOPT', '.VISUAL', '.VRML  ', &
             '.SYMTHR', '.TRSTRG', '.VR-BON', '.VR-EIG', &
             '.INITHE', '.INITEV', '.HESFIL', '.REJINI', &
             '.STEEPD', '.RANKON', '.PSB   ', '.DFP   ', &
@@ -223,7 +224,8 @@ Character(Len=7), dimension(88) :: KwordTABLE = &
             '.NOHSWR', '.FREEZE', '.FRZITR', '.REDSPA', &
             '.CARTRS', '.FORBAC', '.SCANSI', '.SCANST', &
             '.NUMOPT', '.NUMESH', '.NOHOPE', '.ITERBT', &
-            '.DERORD', '.OLDIBT', '.SHANKS', '.FMPES '/)
+            '.DERORD', '.OLDIBT', '.SHANKS', '.FMPES ', &
+            '.STPTOL' /)
 ! Number of cartesian coordinates
 optinfo%IcartCoord = NAtoms*3
 !
@@ -251,9 +253,9 @@ Do
                  Case('.MAX IT')
                    Read(lucmd,*) optinfo%MaxIter
                  Case('.TRUSTR')
-                   Read(lucmd,*) optinfo%TrustRad 
-                   optinfo%TrustCh = .TRUE.             
-                 Case('.TR FAC') 
+                   Read(lucmd,*) optinfo%TrustRad
+                   optinfo%TrustCh = .TRUE.
+                 Case('.TR FAC')
                    Read(lucmd,*) optinfo%TrustIn,optinfo%TrustDe
                    optinfo%TrustCh = .TRUE.
                    optinfo%TrustFc = .TRUE.
@@ -287,7 +289,7 @@ Do
                     Call lsquit('.SP BAS not implemented in LSDALTON',lupri)
 !                   Read(lucmd,*) optinfo%SpBText
 !                   optinfo%DoSpE = .TRUE.
-                  Case('.DYNOPT') 
+                  Case('.DYNOPT')
                      optinfo%dynopt = .TRUE.
                  Case('.PREOPT')
                     Call lsquit('.PREOPT not implemented in LSDALTON',lupri)
@@ -330,11 +332,11 @@ Do
                     Call lsquit('.RANKON not implemented in LSDALTON',lupri)
 !                   optinfo%RanKon = .TRUE.
                  Case('.PSB   ')
-                   optinfo%PSB = .TRUE. 
+                   optinfo%PSB = .TRUE.
                  Case('.DFP   ')
-                   optinfo%DFP = .TRUE. 
+                   optinfo%DFP = .TRUE.
                  Case('.BFGS  ')
-                   optinfo%BFGS = .TRUE. 
+                   optinfo%BFGS = .TRUE.
                  Case('.NEWTON')
                    Write(lupri,*)'NEWTON optinon is not available in LSDALTON'
                    Call LSQuit('Hessian not available in LSDALTON',lupri)
@@ -352,14 +354,14 @@ Do
                    optinfo%Baker = .TRUE.
 !                 Case('.M-BFGS')
                  Case('.CARTES')
-                    optinfo%CartCoord = .TRUE. 
+                    optinfo%CartCoord = .TRUE.
                     optinfo%RedInt = .FALSE.
                  Case('.REDINT')
                     If (optinfo%CartCoord) then
                        Call LSQuit('The user must choose&
                                  & between optimization in cartesian or&
                                  & internal coordinates', lupri)
-                    Endif       
+                    Endif
                     optinfo%RedInt = .TRUE.
                     optinfo%CartCoord = .FALSE.
                  Case('.INIRED')
@@ -383,13 +385,13 @@ Do
                        Read(lucmd,*) optinfo%ICon
                        If (optinfo%ICon .LE. 0) then
                           Write(lupri,'(/,A,I2,A/)') &
-                          'The constrained coordinate should be & 
-                          &between 1 and ',(8*NAtoms),'!' 
+                          'The constrained coordinate should be &
+                          &between 1 and ',(8*NAtoms),'!'
                           Call LSQuit('Illegal constrained coordinate',lupri)
-                       Endif 
+                       Endif
                        optinfo%IConstr(optinfo%Icon) = 1
                      Enddo
-                     optinfo%ConOpt = .TRUE.  
+                     optinfo%ConOpt = .TRUE.
                  Case('.MODHES')
 !                    Call lsquit('.MODHES not implemented in LSDALTON',lupri)
                      optinfo%ModHes = .TRUE.
@@ -428,7 +430,7 @@ Do
                      optinfo%Saddle = .TRUE.
                  Case('.MODE  ')
                     Call lsquit('.MODE not implemented in LSDALTON',lupri)
-!                    Read(lucmd,*)optinfo%NSPMod 
+!                    Read(lucmd,*)optinfo%NSPMod
                  Case('.BOFILL')
                     optinfo%Bofill = .TRUE.
                  Case('.NOAUX ')
@@ -458,8 +460,8 @@ Do
 !                       Read(lucmd,*) optinfo%AddCoordArray(i,1), &
 !                       optinfo%AddCoordArray(i,2),optinfo%AddCoordArray(i,3),&
 !                       optinfo%AddCoordArray(i,4)
-!                    Enddo 
-!                    optinfo%AddCoord = .TRUE. 
+!                    Enddo
+!                    optinfo%AddCoord = .TRUE.
                  ! Removing coordinates
                  Case('.REMOVE')
                     Call lsquit('.REMOVE not implemented in LSDALTON',lupri)
@@ -473,13 +475,13 @@ Do
 !                       Read(lucmd,*) optinfo%IRemove
 !                       If (optinfo%IRemove .LE. 0) then
 !                          Write(lupri,'(/,A,I2,A/)') &
-!                          'The removed coordinate number should be & 
-!                          &between 1 and ',(30*NAtoms),'!' 
+!                          'The removed coordinate number should be &
+!                          &between 1 and ',(30*NAtoms),'!'
 !                          Call LSQuit('Illegal coordinate number',lupri)
-!                       Endif 
+!                       Endif
 !                       optinfo%IConstr(optinfo%IRemove) = 2
 !                     Enddo
-!                     optinfo%RemCoord = .TRUE.  
+!                     optinfo%RemCoord = .TRUE.
                  Case('.NOADDA')
                     Call lsquit('.NOADDA not implemented in LSDALTON',lupri)
 !                    optinfo%NoAdda = .TRUE.
@@ -501,6 +503,15 @@ Do
                  Case('.VTIGHT')
                     optinfo%IcnLevel = 5
                     optinfo%ChgThresh = optinfo%ChgThresh + 1
+                 ! Step tolerance factor, to adjust the tolerance of both the 
+                 ! step length and the maximal step lenght allowed for convergence
+                 ! STPTOL = 1E2_realk increases the tolerance level by 100, thus 
+                 ! allowing convergence even is the steps are large (can be needed 
+                 ! for loosly coupled interactions (eg. for weak complex interaction,
+                 ! embedding etc.). Not that .BAKER convergence criteria can also be 
+                 ! used for such cases
+                 Case('.STPTOL')
+                    Read(lucmd,*) optinfo%StepTolFac
                  Case('.NOHSWR')
                     Call lsquit('.NOHSWR not implemented in LSDALTON',lupri)
 !                    optinfo%NoHessianWrite = .TRUE.
@@ -523,14 +534,14 @@ Do
 !                          between 1 and', NAtoms,'!'
 !                         Call LSQuit(lupri,'Illegal frozen atom.')
 !                       Endif
-!                      optinfo%FreezeArray(i) = optinfo%NFrAtom 
+!                      optinfo%FreezeArray(i) = optinfo%NFrAtom
 !                    Enddo
                  Case('.FRZITR')
                     Call lsquit('.FRIZTR not implemented in LSDALTON',lupri)
 !                    Read(lucmd,*) optinfo%IterFreeze
                  Case('.REDSPA')
                      optinfo%RedSpa = .TRUE.
-                     Read(lucmd,*) optinfo%Hess_dim                              
+                     Read(lucmd,*) optinfo%Hess_dim
                      If (optinfo%Hess_dim .LE. 0) then
                         Write(lupri,'(A,I2,A/)') &
                         'Number of  coordinates in reduced space  must be at least 1!'
@@ -541,15 +552,15 @@ Do
                         Read(lucmd,*) optinfo%Red_space(i)
                         If (optinfo%Red_Space(i) .LE. 0) then
                            Write(lupri,'(/,A,I2,A/)') &
-                           'The coordinate in reduced space number should be & 
-                           &between 1 and ',(30*NAtoms),'!' 
+                           'The coordinate in reduced space number should be &
+                           &between 1 and ',(30*NAtoms),'!'
                            Call mem_dealloc(optinfo%Red_space)
                            Call LSQuit('Illegal coordinate number',lupri)
-                        Endif 
+                        Endif
                      Enddo
                  Case('.CARTRS')
                      optinfo%CartRS = .TRUE.
-                     Read(lucmd,*) optinfo%Red_Atoms                              
+                     Read(lucmd,*) optinfo%Red_Atoms
                      If (optinfo%Red_Atoms .LE. 0) then
                         Write(lupri,'(A,I2,A/)') &
                         'Number of atoms in reduced space  must be at least 1!'
@@ -561,20 +572,20 @@ Do
                         If ((optinfo%Cart_Red_Space(i) .LE. 0) .OR. &
                         &  (optinfo%Cart_Red_Space(i) .GT. NAtoms)) then
                            Write(lupri,'(/,A,I2,A/)') &
-                           'The atom in reduced space number should be & 
-                           &between 1 and ',(NAtoms),'!' 
+                           'The atom in reduced space number should be &
+                           &between 1 and ',(NAtoms),'!'
                            Call mem_dealloc(optinfo%Cart_Red_Space)
                            Call LSQuit('Illegal coordinate number',lupri)
-                        Endif 
+                        Endif
                      Enddo
                   Case('.DISPLA')
                       Read(lucmd,*) optinfo%displ
                   Case('.FORBAC')
                       optinfo%ForBac = .TRUE.
-                  Case('.SCANSI') 
+                  Case('.SCANSI')
                      optinfo%simple_scan = .TRUE.
                      Read(lucmd,*) optinfo%ScanCoord
-                  Case('.SCANST') 
+                  Case('.SCANST')
                      Read(lucmd,*) optinfo%Scan_step
                   Case('.NOHOPE')
                      optinfo%New_stepping = .FALSE.
@@ -614,7 +625,7 @@ Subroutine Final_opt_config(optinfo,lupri,NAtoms)
 ! Checking parameters and printing the settings
 Implicit none
 Type(opt_setting) :: optinfo  ! Information
-Integer :: lupri              ! File unit for output 
+Integer :: lupri              ! File unit for output
 Integer :: NType,NINFO,i,j,NAtoms,ITmp
 
 NTYPE = 0
@@ -903,7 +914,7 @@ ELSE
       IF (optinfo%InrdHess) THEN
          IF (optinfo%NEWTON .OR. optinfo%QUADSD) THEN
             WRITE(LUPRI,'(A)') &
-                ' .INIRED only has effect when 1st order & 
+                ' .INIRED only has effect when 1st order &
              & method has been specified.'
             WRITE(LUPRI,'(A)') ' Keyword ignored.'
             optinfo%InrdHess = .FALSE.
@@ -1027,21 +1038,21 @@ ELSE
             WRITE(LUPRI,*)
             optinfo%TrustRg = .FALSE.
          ELSE
-            WRITE(LUPRI,*) & 
+            WRITE(LUPRI,*) &
             'Trust region method will be used to control step (default).'
             WRITE(LUPRI,*)
             optinfo%TrustRg = .TRUE.
          END IF
       ELSE
          IF (optinfo%GDIIS) THEN
-            WRITE(LUPRI,*) & 
+            WRITE(LUPRI,*) &
            'Geometrical DIIS not suitable for saddle point optimization.&
            & Using image function.'
             optinfo%GDIIS = .FALSE.
             optinfo%RatFun = .FALSE.
             optinfo%TrustRg = .TRUE.
          ELSE IF (optinfo%RatFun) THEN
-            WRITE(LUPRI,*) & 
+            WRITE(LUPRI,*) &
            'Partitioned rational function method will be used to control step.'
             optinfo%TrustRg = .FALSE.
          ELSE
@@ -1050,7 +1061,7 @@ ELSE
             optinfo%TrustRg = .TRUE.
          END IF
          IF (optinfo%NSPMod .LT. 0) THEN
-            WRITE(LUPRI,*) & 
+            WRITE(LUPRI,*) &
             'The eigenvector corresponding to the lowest eigenvalue is chosen'
             WRITE(LUPRI,*) 'as reaction mode (default).'
          ELSE
@@ -1079,51 +1090,43 @@ ENDIF
 !     Tweaked convergence criterias more suitable for large systems (linsca)
 !
 IF (optinfo%NatNorm) THEN
- WRITE(LUPRI,'(/A)') &
- ' New thresholding scheme for geometry convergence will be used'
- IF ((optinfo%IcnLevel .GT. 0) .AND. ((optinfo%GradThr .NE. optinfo%DEFTH2) &
+    WRITE(LUPRI,'(/A)') &
+    ' New thresholding scheme for geometry convergence will be used'
+    IF ((optinfo%IcnLevel .GT. 0) .AND. ((optinfo%GradThr .NE. optinfo%DEFTH2) &
     .OR. (optinfo%ThrStep .NE. optinfo%DefTh2))) THEN
-    WRITE(LUPRI,'(/,A)') & 
-  & ' WARNING! Conflicting specifications of convergence thresholds'
-    WRITE(LUPRI,'(A/A/)') & 
-   ' Please use *either* ''GRADIE'' and ''STEP T'' *or* one of the keywords',&
-  & ' ''.VLOOSE'', ''.LOOSE'', ''.TIGHT'' and ''.VTIGHT.'''
-    CALL LSQuit('Conflicting specifications of convergence threshold',lupri)
- ELSE IF (optinfo%IcnLevel .GT. 0) THEN
+        WRITE(LUPRI,'(/,A)') &
+        & ' WARNING! Conflicting specifications of convergence thresholds'
+        WRITE(LUPRI,'(A/A/)') &
+        ' Please use *either* ''GRADIE'' and ''STEP T'' *or* one of the keywords',&
+        & ' ''.VLOOSE'', ''.LOOSE'', ''.TIGHT'' and ''.VTIGHT.'''
+        CALL LSQuit('Conflicting specifications of convergence threshold',lupri)
+    ELSE IF (optinfo%IcnLevel .GT. 0) THEN
 !
 !     VLOOSE, LOOSE, TIGHT and VTIGHT are simply predefined threshold for
 !     the gradient convergence criteria
-!            
-    IF (optinfo%IcnLevel .EQ. 1) THEN
-       optinfo%GradThr = 1E-3_realk
-       optinfo%ThrStep = 3E-3_realk
-    ELSE IF (optinfo%IcnLevel .EQ. 2) THEN
-       optinfo%GradThr = 1E-4_realk
-       optinfo%ThrStep = 3E-4_realk
-    ELSE IF (optinfo%IcnLevel .EQ. 4) THEN
-        optinfo%GradThr = 1E-6_realk
-        optinfo%ThrStep = 3E-6_realk
-    ELSE IF (optinfo%IcnLevel.EQ. 5) THEN
-        optinfo%GradThr = 1E-7_realk
-        optinfo%ThrStep = 3E-7_realk
-    END IF
- ELSE
-    IF (optinfo%GradThr .NE. optinfo%DEFTH2) THEN
-      IF ((optinfo%GradThr .LE. 0E0_realk) .OR. (optinfo%GradThr .GT. 0.1E0_realk)) &
-        &  WRITE(LUPRI,*) 'RMS gradient threshold negative or larger than 0.1, value is reset!'
-      ELSE
-!     Default value for new scheme
-          optinfo%GradThr = 1E-5_realk
-      END IF
+!
+        IF (optinfo%IcnLevel .EQ. 1) THEN
+            optinfo%GradThr = 1E-3_realk
+        ELSE IF (optinfo%IcnLevel .EQ. 2) THEN
+            optinfo%GradThr = 1E-4_realk
+        ELSE IF (optinfo%IcnLevel .EQ. 4) THEN
+            optinfo%GradThr = 1E-6_realk
+        ELSE IF (optinfo%IcnLevel.EQ. 5) THEN
+            optinfo%GradThr = 1E-7_realk
+        END IF
+    ELSE
+        IF (optinfo%GradThr .NE. optinfo%DEFTH2) THEN
+            IF ((optinfo%GradThr .LE. 0E0_realk) .OR. (optinfo%GradThr .GT. 0.1E0_realk)) &
+            &  WRITE(LUPRI,*) 'RMS gradient threshold negative or larger than 0.1, value is reset!'
+        ELSE
+!       Default value for new scheme
+            optinfo%GradThr = 1E-5_realk
+        END IF
     ENDIF
-    IF (optinfo%ThrStep .NE.optinfo%DefTh2) THEN
-      IF ((optinfo%ThrStep .LE. 0E0_realk) .OR. (optinfo%ThrStep .GT. 0.3E0_realk)) &
-        &  WRITE(LUPRI,*) 'RMS step threshold negative or larger than 0.3, value is reset!'
-      ELSE
-!     Default value for new scheme
-          optinfo%ThrStep = 3E-5_realk
-      END IF
-    END IF
+END IF
+
+!   Default step is the same as gradient threshold times three
+    optinfo%ThrStep = 3*optinfo%GradThr*optinfo%StepTolFac
     optinfo%ThGradMax = optinfo%GradThr*5E0_realk
     optinfo%ThStepMax = optinfo%ThrStep*5E0_realk
     WRITE(LUPRI,'(A)') ' -------------------------------------------------------------'
@@ -1250,7 +1253,7 @@ IF (optinfo%GEOALL) WRITE(LUPRI,'(/A/)') ' Geometry analysis will be printed for
    ' Geometries are stabilized by ignoring all &
     &digits beyond digit number ', optinfo%Stblz
     WRITE(LUPRI,'(A/A)') &
-             ' WARNING: This is an experimental feature!', & 
+             ' WARNING: This is an experimental feature!', &
             & ' Use it at your own risk the result may or&
              & may not be meaningful...'
    ENDIF
