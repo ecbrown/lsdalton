@@ -1,0 +1,18 @@
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - blas=*=mkl
+  - boost
+  - cffi
+  - cmake
+  - mkl-include
+  - numpy
+  - pip
+  - pytest
+  - pytest-datadir
+  - pytest-timeout
+  - pytest-xdist
+  - scipy
+  - pip:
+    - runtest
