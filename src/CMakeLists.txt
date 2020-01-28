@@ -15,7 +15,7 @@ add_custom_command(
                      -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
                      -DCMAKE_CXX_COMPILER_VERSION=${CMAKE_CXX_COMPILER_VERSION}
                      -DVERSION_FILE=${PROJECT_SOURCE_DIR}/VERSION
-                     -DINSTALL_BASDIR=${PROJECT_BINARY_DIR}/basis
+                     -DINSTALL_BASDIR=${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/lsdalton/basis
                      -P ${CMAKE_CURRENT_LIST_DIR}/binary-info.cmake
   MAIN_DEPENDENCY
     ${CMAKE_CURRENT_LIST_DIR}/print_info.c.in
@@ -64,7 +64,7 @@ install(
   TARGETS
     lsdalton
   DESTINATION
-    dalton
+    ${CMAKE_INSTALL_LIBDIR}
   PERMISSIONS
     OWNER_READ OWNER_WRITE OWNER_EXECUTE
     GROUP_READ GROUP_EXECUTE
@@ -142,7 +142,7 @@ if(NOT ENABLE_CHEMSHELL)
     TARGETS
       lsdalton.x
     DESTINATION
-      dalton
+      ${CMAKE_INSTALL_BINDIR}
     PERMISSIONS
       OWNER_READ OWNER_WRITE OWNER_EXECUTE
       GROUP_READ GROUP_EXECUTE
@@ -163,11 +163,12 @@ target_link_libraries(lslib_tester.x
   PRIVATE
     lsdalton
   )
+
 install(
   TARGETS
     lslib_tester.x
   DESTINATION
-    dalton
+    ${CMAKE_INSTALL_BINDIR}
   PERMISSIONS
     OWNER_READ OWNER_WRITE OWNER_EXECUTE
     GROUP_READ GROUP_EXECUTE

@@ -3,7 +3,6 @@ list(APPEND LSDALTON_C_FLAGS
   "-wd981"
   "-wd279"
   "-wd383"
-  "-vec-report0"
   "-wd1572"
   "-wd1777"
   "-restrict"

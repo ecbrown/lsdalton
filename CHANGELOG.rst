@@ -34,6 +34,28 @@ Changed
   was installed in ``<xcfun-prefix>`` then it can be used by LSDALTON passing
   this flag to the ``setup`` script:
   ``-DXCFun_DIR=<xcfun-prefix>/share/cmake/XCFun``
+- The structure of the install tree has been changed to conform to the GNU
+  standard. Assuming you install into the folder ``<install-prefix>``, the
+  directory structure will be as follows::
+
+    <install-prefix>/
+                    ├── bin
+                    │   ├── lsdalton
+                    │   ├── lsdalton.x
+                    │   └── lslib_tester.x
+                    ├── lib
+                    │   └── python
+                    │       ├── conftest.py
+                    │       ├── data
+                    │       ├── pylsdalton
+                    │       ├── test_integrals.py
+                    │       └── test_scf.py
+                    ├── lib64
+                    │   └── liblsdalton.a
+                    └── share
+                        └── lsdalton
+                            ├── basis
+                            └── tools
 
 LSDalton release v2018.0 (2018-11-19)
 -------------------------------------
