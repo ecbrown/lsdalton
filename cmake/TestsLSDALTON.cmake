@@ -355,6 +355,7 @@ add_lsdalton_runtest(LSresponse/LSresponse_DFT_alpha_NoOpenRSP   "linsca;lsrespo
 add_lsdalton_runtest(LSresponse/LSresponse_DFT_excit_NoOpenRSP   "linsca;lsresponse")
 add_lsdalton_runtest(LSresponse/LSresponse_DFT_NTO               "linsca;lsresponse")
 add_lsdalton_runtest(geomopt/geoopt_constrain                    "linsca")
+add_lsdalton_runtest(geomopt/geomopt_indept_step_threshold       "linsca")
 add_lsdalton_test(geomopt/cartes_bfgs_min                        "linsca")
 add_lsdalton_test(geomopt/redint_bfgs                            "linsca")
 add_lsdalton_test(geomopt/redint_bofill_ts                       "linsca")
