@@ -3,12 +3,6 @@ cmake_minimum_required(VERSION 3.14)
 # set project name and languanges that are involved
 project(LSDALTON LANGUAGES Fortran C CXX)
 
-# these are paths that CMake will search for cmake
-# module files that end with .cmake
-list(APPEND CMAKE_MODULE_PATH
-  ${PROJECT_SOURCE_DIR}/cmake
-  )
-
 option(ENABLE_CODE_COVERAGE "Enable code coverage"                             OFF)
 option(ENABLE_GEN1INT       "Enable Gen1Int library"                           OFF)
 option(ENABLE_FRAME         "Enable FraME library"                             OFF)
@@ -59,18 +53,25 @@ file(
   COPY
     ${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/lsdalton
   DESTINATION
-    ${PROJECT_BINARY_DIR}
+    ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}
   FILE_PERMISSIONS
     OWNER_READ OWNER_WRITE OWNER_EXECUTE
     GROUP_READ GROUP_EXECUTE
     WORLD_READ WORLD_EXECUTE
   )
+# For backwards compatibility
+file(
+  CREATE_LINK
+    ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}/lsdalton
+    ${PROJECT_BINARY_DIR}/lsdalton
+  SYMBOLIC
+  )
 # install rules for lsdalton bash script
 install(
   FILES
-    ${PROJECT_BINARY_DIR}/lsdalton
+    ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}/lsdalton
   DESTINATION
-    dalton
+    ${CMAKE_INSTALL_BINDIR}
   PERMISSIONS
     OWNER_READ OWNER_WRITE OWNER_EXECUTE
     GROUP_READ GROUP_EXECUTE
@@ -80,7 +81,7 @@ install(
 # copy basis/ to build directory
 file(
   COPY ${PROJECT_SOURCE_DIR}/basis
-  DESTINATION ${PROJECT_BINARY_DIR}
+  DESTINATION ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/lsdalton
   )
 # install rules for basis sets folder
 install(
@@ -88,11 +89,8 @@ install(
     ${PROJECT_SOURCE_DIR}/basis
     ${PROJECT_SOURCE_DIR}/tools
   DESTINATION
-    dalton
+    ${CMAKE_INSTALL_DATADIR}/lsdalton
   )
-
-# this controls "make release" target
-include(ConfigMakeRelease)
 
 # check the LSDALTON source with a python script
 add_custom_command(

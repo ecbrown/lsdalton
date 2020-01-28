@@ -30,19 +30,17 @@ if(ENABLE_XCFUN)
     FetchContent_Declare(xcfun_sources
       QUIET
       URL
-        https://github.com/dftlibs/xcfun/archive/v2.0.0a1.tar.gz
+        https://github.com/dftlibs/xcfun/archive/v2.0.0a2.tar.gz
       )
 
     FetchContent_GetProperties(xcfun_sources)
 
     set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/external)
-    set(CMAKE_BUILD_TYPE ${CMAKE_BUILD_TYPE})
-    set(CMAKE_C_COMPILER ${CMAKE_C_COMPILER})
-    set(CMAKE_CXX_COMPILER ${CMAKE_CXX_COMPILER})
     set(ENABLE_TESTALL FALSE CACHE BOOL "")
     set(ENABLE_64BIT_INTEGERS ${ENABLE_64BIT_INTEGERS} CACHE BOOL "")
-    set(XCFun_XC_MAX_ORDER 6 CACHE BOOL "")  # TODO Maybe as a user-facing option?
     set(STATIC_LIBRARY_ONLY TRUE CACHE BOOL "")
+    set(XCFun_XC_MAX_ORDER 6)  # TODO Maybe as a user-facing option?
+    set(XCFun_ENABLE_PYTHON_INTERFACE FALSE)
 
     if(NOT xcfun_sources_POPULATED)
       FetchContent_Populate(xcfun_sources)

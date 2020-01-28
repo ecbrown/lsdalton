@@ -591,6 +591,8 @@ ELSE
      IF (doprint) WRITE(LUPRI,'(A,A)') ' User supplied basis set directory :',TRIM(BASISDIR)
 END IF
 
+WRITE(LUPRI,'(A,A)') 'Using basis set library located: ',TRIM(BASISDIR)
+
 NBASDIR = 1
 IPOS    = 1
 lastbasis = .FALSE.

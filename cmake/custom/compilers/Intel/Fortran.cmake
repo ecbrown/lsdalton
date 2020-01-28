@@ -1,6 +1,5 @@
 list(APPEND LSDALTON_Fortran_FLAGS
   "-fpp"
-  "-assume byterecl"
   )
 
 if(DEFINED MKL_FLAG)

@@ -83,7 +83,7 @@ macro(add_lsdalton_runtest)
       ${__test_NAME}
     COMMAND
       ${Python_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/${__test_NAME}/test
-      --binary-dir=$<TARGET_FILE_DIR:lsdalton.x>/..
+      --binary-dir=$<TARGET_FILE_DIR:lsdalton.x>
       --work-dir=${CMAKE_CURRENT_BINARY_DIR}
       --verbose
       #--launch-agent ${__test_LAUNCH_AGENT}  # TODO Understand how to use this for MPI testing
@@ -136,7 +136,7 @@ macro(add_lsdalton_runtest_v1)
       ${__test_NAME}
     COMMAND
       ${Python_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/${__test_NAME}/test
-      --binary-dir=$<TARGET_FILE_DIR:lsdalton.x>/..
+      --binary-dir=$<TARGET_FILE_DIR:lsdalton.x>
       --work-dir=${CMAKE_CURRENT_BINARY_DIR}
       --verbose
       --log=${CMAKE_CURRENT_BINARY_DIR}/${__test_NAME}/runtest.stderr.log
@@ -172,7 +172,7 @@ macro(add_lsdalton_test)
     NAME
       ${__test_NAME}
     COMMAND
-      ${CMAKE_CURRENT_LIST_DIR}/../TEST -lsdalton ${PROJECT_BINARY_DIR}/lsdalton ${__folder}/${__test_NAME}
+      ${CMAKE_CURRENT_LIST_DIR}/../TEST -lsdalton ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}/lsdalton ${__folder}/${__test_NAME}
     WORKING_DIRECTORY
       ${CMAKE_CURRENT_BINARY_DIR}
     )
@@ -205,7 +205,7 @@ macro(add_restart_test)
     NAME
       ${__test_NAME}
     COMMAND
-      ${CMAKE_CURRENT_LIST_DIR}/../TEST -lsdalton ${PROJECT_BINARY_DIR}/lsdalton -param "-restart -D" ${__folder}/${__test_NAME}
+      ${CMAKE_CURRENT_LIST_DIR}/../TEST -lsdalton ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}/lsdalton -param "-restart -D" ${__folder}/${__test_NAME}
     WORKING_DIRECTORY
       ${CMAKE_CURRENT_BINARY_DIR}
     )
