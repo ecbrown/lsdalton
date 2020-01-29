@@ -13,8 +13,12 @@ add_lsdalton_runtest(NAME gfff_multi_freq_cfg LABELS "openrsp;ContinuousIntegrat
 add_lsdalton_runtest(NAME gfff_static LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(NAME gg LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(NAME ggf LABELS "openrsp;ContinuousIntegration")
+add_lsdalton_runtest(NAME ggff LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(NAME ggff_static LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(NAME ggg LABELS "openrsp;ContinuousIntegration")
+add_lsdalton_runtest(NAME gggf LABELS "openrsp;ContinuousIntegration")
+add_lsdalton_runtest(NAME gggg LABELS "openrsp;ContinuousIntegration")
+add_lsdalton_runtest(NAME multi_prop LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(NAME multi_prop_and_freq_cfg LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(NAME tpa LABELS "openrsp;ContinuousIntegration")
 
