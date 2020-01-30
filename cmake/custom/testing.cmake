@@ -84,7 +84,7 @@ macro(add_lsdalton_runtest)
     COMMAND
       ${Python_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/${__test_NAME}/test
       --binary-dir=$<TARGET_FILE_DIR:lsdalton.x>
-      --work-dir=${CMAKE_CURRENT_BINARY_DIR}
+      --work-dir=${CMAKE_CURRENT_BINARY_DIR}/${__test_NAME}
       --verbose
       #--launch-agent ${__test_LAUNCH_AGENT}  # TODO Understand how to use this for MPI testing
     WORKING_DIRECTORY
