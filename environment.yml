@@ -14,5 +14,7 @@ dependencies:
   - pytest-timeout
   - pytest-xdist
   - scipy
+  - docopt
+  - matplotlib
   - pip:
     - runtest

@@ -14,6 +14,7 @@ Type opt_setting
      Integer :: IpDef
      Integer :: NSPMod
      Logical :: Saddle
+     Real(realk) :: StepTolFac
      Logical :: NoTrust
      Integer :: ItBreak
      Logical :: NoHessianWrite
