@@ -256,8 +256,8 @@ class decinfo_class:
 
 
       if (esti):
-        self.nesti = self.sfragjobs*(self.sfragjobs-1) // 2 # tot num of pairs
-        for i in range(self.nesti):
+        self.nesti = self.sfragjobs*(self.sfragjobs-1)/2 # tot num of pairs
+        for i in range(int(self.nesti)):
           self.esti.append(fragment_class())
           self.esti[i].ecorrocc.append(0.0)
       for i in range(self.nfragjobs):
@@ -303,7 +303,7 @@ class decinfo_class:
 
         # Get estimated pairs info:
         if("Estimated occupied pair energies" in filelines[i] and not exclude):
-          for j in range(self.nesti):
+          for j in range(int(self.nesti)):
             self.esti[j].fragid    = int(filelines[i+skip+j].split()[elfragid])
             self.esti[j].fragpid   = int(filelines[i+skip+j].split()[elfragpid])
             self.esti[j].dist      = float(filelines[i+skip+j].split()[2])

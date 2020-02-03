@@ -1,0 +1,4142 @@
+  
+     ******************************************************************    
+     **********  LSDalton - An electronic structure program  **********    
+     ******************************************************************    
+  
+  
+    This is output from LSDalton v2018.0
+  
+  
+     IF RESULTS OBTAINED WITH THIS CODE ARE PUBLISHED,
+     THE FOLLOWING PAPER SHOULD BE CITED:
+     
+     K. Aidas, C. Angeli, K. L. Bak, V. Bakken, R. Bast,
+     L. Boman, O. Christiansen, R. Cimiraglia, S. Coriani,
+     P. Dahle, E. K. Dalskov, U. Ekstroem, T. Enevoldsen,
+     J. J. Eriksen, P. Ettenhuber, B. Fernandez,
+     L. Ferrighi, H. Fliegl, L. Frediani, K. Hald,
+     A. Halkier, C. Haettig, H. Heiberg,
+     T. Helgaker, A. C. Hennum, H. Hettema,
+     E. Hjertenaes, S. Hoest, I.-M. Hoeyvik,
+     M. F. Iozzi, B. Jansik, H. J. Aa. Jensen,
+     D. Jonsson, P. Joergensen, J. Kauczor,
+     S. Kirpekar, T. Kjaergaard, W. Klopper,
+     S. Knecht, R. Kobayashi, H. Koch, J. Kongsted,
+     A. Krapp, K. Kristensen, A. Ligabue,
+     O. B. Lutnaes, J. I. Melo, K. V. Mikkelsen, R. H. Myhre,
+     C. Neiss, C. B. Nielsen, P. Norman,
+     J. Olsen, J. M. H. Olsen, A. Osted,
+     M. J. Packer, F. Pawlowski, T. B. Pedersen,
+     P. F. Provasi, S. Reine, Z. Rinkevicius,
+     T. A. Ruden, K. Ruud, V. Rybkin,
+     P. Salek, C. C. M. Samson, A. Sanchez de Meras,
+     T. Saue, S. P. A. Sauer, B. Schimmelpfennig,
+     K. Sneskov, A. H. Steindal, K. O. Sylvester-Hvid,
+     P. R. Taylor, A. M. Teale, E. I. Tellgren,
+     D. P. Tew, A. J. Thorvaldsen, L. Thoegersen,
+     O. Vahtras, M. A. Watson, D. J. D. Wilson,
+     M. Ziolkowski, and H. AAgren,
+     "The Dalton quantum chemistry program system",
+     WIREs Comput. Mol. Sci. (doi: 10.1002/wcms.1172)
+  
+  
+                                               
+    LSDalton authors in alphabetical order (main contribution(s) in parenthesis)
+    ----------------------------------------------------------------------------
+    Vebjoern Bakken,        University of Oslo,                    Norway   (Geometry optimizer)
+    Ashleigh Barnes,        Oak Ridge National Laboratory,         USA      (ML-DEC)
+    Radovan Bast,           UiT The Arctic University of Norway,   Norway   (CMake, Testing)
+    Pablo Baudin,           Aarhus University,                     Denmark  (DEC,CCSD)
+    Dmytro Bykov,           Oak Ridge National Laboratory,         USA      (ML-DEC)
+    Sonia Coriani,          Technical University of Denmark,       Denmark  (Response)
+    Roberto Di Remigio,     UiT The Arctic University of Norway,   Norway   (PCM)
+    Karen Dundas,           UiT The Arctic University of Norway,   Norway   (OpenRSP)
+    Patrick Ettenhuber,     Aarhus University,                     Denmark  (CCSD)
+    Janus Juul Eriksen,     Aarhus University,                     Denmark  (CCSD(T), DEC)
+    Luca Frediani,          UiT The Arctic University of Norway,   Norway   (PCM, Supervision)
+    Daniel Henrik Friese,   Heinrich-Heine-Universitat Dusseldorf, Germany  (OpenRSP)
+    Bin Gao,                UiT The Arctic University of Norway,   Norway   (OpenRSP, QcMatrix)
+    Trygve Helgaker,        University of Oslo,                    Norway   (Supervision)
+    Stinne Hoest,           Aarhus University,                     Denmark  (SCF optimization)
+    Ida-Marie Hoeyvik,      Aarhus University,                     Denmark  (Orbital localization, SCF opt)
+    Robert Izsak,           University of Oslo,                    Norway   (ADMM)
+    Branislav Jansik,       Aarhus University,                     Denmark  (Trilevel, orbital localization)
+    Frank Jensen,           Aarhus University,                     Denmark  (ADMM basis sets)
+    Poul Joergensen,        Aarhus University,                     Denmark  (Supervision)
+    Joanna Kauczor,         Aarhus University,                     Denmark  (Response solver)
+    Thomas Kjaergaard,      Aarhus University,                     Denmark  (RSP, INT, DEC, SCF, Input, MPI, 
+                                                                             MAT)
+    Andreas Krapp,          University of Oslo,                    Norway   (FMM, dispersion-corrected DFT)
+    Kasper Kristensen,      Aarhus University,                     Denmark  (Response, DEC)
+    Chandan Kumar,          University of Oslo,                    Norway   (Nuclei-selected NMR shielding)
+    Patrick Merlot,         University of Oslo,                    Norway   (ADMM)
+    Cecilie Nygaard,        Aarhus University,                     Denmark  (SOEO)
+    Jeppe Olsen,            Aarhus University,                     Denmark  (Supervision)
+    Elisa Rebolini,         University of Oslo,                    Norway   (MO-PARI-K)
+    Simen Reine,            University of Oslo,                    Norway   (Integrals and approximations, 
+                                                                             XC, MPI, OpenMP, geo.opt.)
+    Magnus Ringholm,        UiT The Arctic University of Norway,   Norway   (OpenRSP)
+    Kenneth Ruud,           UiT The Arctic University of Norway,   Norway   (OpenRSP, Supervision)
+    Vladimir Rybkin,        University of Oslo,                    Norway   (Geometry optimizer, dynamics)
+    Pawel Salek,            KTH Stockholm,                         Sweden   (FMM, DFT functionals)
+    Andrew M. Teale,        University of Nottingham               England  (E-coefficients)
+    Erik Tellgren,          University of Oslo,                    Norway   (Density fitting, E-coefficients)
+    Andreas J. Thorvaldsen, University of Tromsoe,                 Norway   (Response)
+    Lea Thoegersen,         Aarhus University,                     Denmark  (SCF optimization)
+    Mark Watson,            University of Oslo,                    Norway   (FMM)
+    Lukas Wirz,             University of Oslo,                    Norway   (NR-PARI)
+    Marcin Ziolkowski,      Aarhus University,                     Denmark  (DEC)
+  
+  
+     NOTE:
+      
+     This is an experimental code for the evaluation of molecular
+     energies and properties using various electronic structure models.
+     The authors accept no responsibility for the performance of the code or
+     for the correctness of the results.
+      
+     The code (in whole or part) is provided under a licence and
+     is not to be reproduced for further distribution without
+     the written permission of the authors or their representatives.
+      
+     See the home page "http://daltonprogram.org"
+     for further information.
+  
+  
+     Who compiled             | karen
+     Host                     | karen-ThinkPad-T460
+     System                   | Linux-5.0.0-37-generic
+     CMake generator          | Unix Makefiles
+     Processor                | x86_64
+     64-bit integers          | OFF
+     MPI                      | OFF
+     Fortran compiler         | /usr/bin/gfortran
+     Fortran compiler version | GNU Fortran (Ubuntu 7.4.0-1ubuntu1~18.04.1) 7.4.0
+     C compiler               | /usr/bin/gcc
+     C compiler version       | gcc (Ubuntu 7.4.0-1ubuntu1~18.04.1) 7.4.0
+     C++ compiler             | /usr/bin/g++
+     C++ compiler version     | g++ (Ubuntu 7.4.0-1ubuntu1~18.04.1) 7.4.0
+     Static linking           | OFF
+     Last Git revision        | 7a9e062ff4dbfd9fcc6e75f182dc878d699f3cb2
+     Git branch               | 68-add-option-for-independent-step-threshold-in-ge
+                              | ometry-optimization
+     Configuration time       | 2020-01-20 15:15:41.963809
+  
+ Default 1st order method will be used: BFGS update.
+ Optimization will be performed in redundant internal coordinates.
+ Model Hessian will be used as initial Hessian.
+ The model Hessian    parameters of Roland Lindh will be used.
+
+ Current Hessian will not be written out to DALTON.HES.
+
+
+ Trust region method will be used to control step (default).
+
+
+ New thresholding scheme for geometry convergence will be used
+ -------------------------------------------------------------
+ Root-mean-square gradient threshold set to    :      1.00D-05
+ Maximum gradient element threshold set to     :      5.00D-05
+ Root-mean-square step threshold set to        :      3.00D+01
+ Maximum step element threshold set to         :      1.50D+02
+
+         Start simulation
+     Date and time (Linux)  : Mon Jan 20 15:17:43 2020
+     Host name              : karen-ThinkPad-T460                     
+                      
+    ---------------------------------------------------
+             PRINTING THE MOLECULE.INP FILE 
+    ---------------------------------------------------
+                      
+    BASIS                                   
+    STO-3G                                  
+    Constrained geometry optimization of eth
+                                            
+    Atomtypes=2                                                                                                             
+    Charge=6.0 Atoms=2                                                                                                      
+    C     0.0000000000        0.0000000000        1.7547876282             *                                                
+    C     0.0000000000        0.0000000000       -1.7547876282             *                                                
+    Charge=1.0 Atoms=6                                                                                                      
+    H     1.6808445513        0.9704360937        2.4445545504             *                                                
+    H    -1.6808445513        0.9704360937        2.4445545504             *                                                
+    H     0.0000000000       -1.9408721894        2.4445545504             *                                                
+    H     1.6808445513       -0.9704360937       -2.4445545504             *                                                
+    H    -1.6808445513       -0.9704360937       -2.4445545504             *                                                
+    H     0.0000000000        1.9408721894       -2.4445545504             *                                                
+                      
+    ---------------------------------------------------
+             PRINTING THE LSDALTON.INP FILE 
+    ---------------------------------------------------
+                      
+    **WAVE FUNCTION
+    .HF
+    **OPTIMIZE
+    .SPONE
+    *END OF INPUT
+ 
+ 
+                      
+    Atoms and basis sets
+      Total number of atoms        :      8
+      THE  REGULAR   is on R =   1
+    ---------------------------------------------------------------------
+      atom label  charge basisset                prim     cont   basis
+    ---------------------------------------------------------------------
+          1 C      6.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          2 C      6.000 STO-3G                    15        5 [6s3p|2s1p]                                  
+          3 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          4 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          5 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          6 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          7 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+          8 H      1.000 STO-3G                     3        1 [3s|1s]                                      
+    ---------------------------------------------------------------------
+    total         18                               48       16
+    ---------------------------------------------------------------------
+                      
+                      
+    Basic Molecule/Basis information
+    --------------------------------------------------------------------
+      Molecular Charge                   :    0.0000
+      Regular basisfunctions             :       16
+      Primitive Regular basisfunctions   :       48
+    --------------------------------------------------------------------
+                      
+    Configuration:
+    ==============
+    This is a Single core calculation. (no OpenMP)
+    This is a serial calculation (no MPI)
+
+    You have requested Augmented Roothaan-Hall optimization
+    => explicit averaging is turned off!
+
+    Expand trust radius if ratio is larger than:            0.75
+    Contract trust radius if ratio is smaller than:         0.25
+    On expansion, trust radius is expanded by a factor      1.20
+    On contraction, trust radius is contracted by a factor  0.70
+
+    Maximum size of subspace in ARH linear equations:       2
+
+    Density subspace min. method    : None                    
+    Density optimization            : Augmented RH optimization          
+
+    Maximum size of Fock/density queue in averaging:   10
+
+    Convergence threshold for gradient        :   0.10E-03
+     
+    We perform the calculation in the Grand Canonical basis
+    (see PCCP 2009, 11, 5805-5813)
+    To use the standard input basis use .NOGCBASIS
+ 
+    Since the input basis set is a segmented contracted basis we
+    perform the integral evaluation in the more efficient
+    standard input basis and then transform to the Grand 
+    Canonical basis, which is general contracted.
+    You can force the integral evaluation in Grand 
+    Canonical basis by using the keyword
+    .NOGCINTEGRALTRANSFORM
+     
+    The Overall Screening threshold is set to              :  1.0000E-08
+    The Screening threshold used for Coulomb               :  1.0000E-10
+    The Screening threshold used for Exchange              :  1.0000E-08
+    The Screening threshold used for One-electron operators:  1.0000E-15
+    The SCF Convergence Criteria is applied to the gradnorm in OAO basis
+
+    End of configuration!
+
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    9.965E-15 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+ ndim =          16
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.252749163688
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2438702065    0.00000000000    0.00      0.00000    0.00    1.118E-01 ###
+      2    -78.2556987998   -0.01182859332    0.00      0.00000   -0.00    3.033E-02 ###
+      3    -78.2565877123   -0.00088891251    0.00      0.00000   -0.00    1.929E-03 ###
+      4    -78.2565905549   -0.00000284257    0.00      0.00000   -0.00    1.256E-04 ###
+      5    -78.2565905695   -0.00000001462    0.00      0.00000   -0.00    6.641E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.34 seconds
+    >>> wall Time used in SCF iterations is   0.34 seconds
+
+    Total no. of matmuls in SCF optimization:        333
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     5 iterations!
+
+    Calculation of virtual orbital energies converged in     5 iterations!
+
+     E(LUMO):                         0.437085 au
+    -E(HOMO):                        -0.388785 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.825871 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01182859332    0.0000   -0.0000    0.0000000
+      3   -0.00088891251    0.0000   -0.0000    0.0000000
+      4   -0.00000284257    0.0000   -0.0000    0.0000000
+      5   -0.00000001462    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.24387020652221735872      0.111765712339259D+00
+        2           -78.25569879983785881450      0.303343063186631D-01
+        3           -78.25658771234577670839      0.192880927239394D-02
+        4           -78.25659055491641424851      0.125572450096818D-03
+        5           -78.25659056954091852276      0.664122727279854D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.256590569541
+          Nuclear repulsion:                      38.922921861519
+          Electronic energy:                    -117.179512431060
+
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C        0.0000000000            0.0000001089           -2.2655279835
+   C        0.0000000000           -0.0000001089            2.2655279835
+   H       -1.4139598412           -0.8163501233           -0.8153296802
+   H        1.4139598412           -0.8163501233           -0.8153296802
+   H        0.0000000000            1.6327001339           -0.8153296358
+   H       -1.4139598412            0.8163501233            0.8153296802
+   H        1.4139598412            0.8163501233            0.8153296802
+   H        0.0000000000           -1.6327001339            0.8153296358
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C       -0.0000000000            0.0000000775           -2.8579702436
+   C        0.0000000000           -0.0000000775            2.8579702436
+   H       -2.4136635841           -1.3935294425           -1.3175267714
+   H        2.4136635841           -1.3935294425           -1.3175267714
+   H        0.0000000000            2.7870588006           -1.3175267331
+   H       -2.4136635841            1.3935294425            1.3175267714
+   H        2.4136635841            1.3935294425            1.3175267714
+   H       -0.0000000000           -2.7870588006            1.3175267331
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C        0.0000000000           -0.0000000100           -0.0560357899
+   C       -0.0000000000            0.0000000100            0.0560357899
+   H        0.2675115011            0.1544478512            0.1220274923
+   H       -0.2675115011            0.1544478512            0.1220274923
+   H       -0.0000000000           -0.3088956920            0.1220274881
+   H        0.2675115011           -0.1544478512           -0.1220274923
+   H       -0.2675115011           -0.1544478512           -0.1220274923
+   H        0.0000000000            0.3088956920           -0.1220274881
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C       -0.0000000000            0.0000000674           -2.9140060335
+   C        0.0000000000           -0.0000000674            2.9140060335
+   H       -2.1461520830           -1.2390815913           -1.1954992791
+   H        2.1461520830           -1.2390815913           -1.1954992791
+   H        0.0000000000            2.4781631086           -1.1954992450
+   H       -2.1461520830            1.2390815913            1.1954992791
+   H        2.1461520830            1.2390815913            1.1954992791
+   H       -0.0000000000           -2.4781631086            1.1954992450
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C        0.0000000000           -0.0000001888            5.0416126265
+   C       -0.0000000000            0.0000001888           -5.0416126265
+   H        4.0731979486            2.3516620946            2.2427644822
+   H       -4.0731979486            2.3516620946            2.2427644822
+   H       -0.0000000000           -4.7033239892            2.2427643976
+   H        4.0731979486           -2.3516620946           -2.2427644822
+   H       -4.0731979486           -2.3516620946           -2.2427644822
+   H        0.0000000000            4.7033239892           -2.2427643976
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C       -0.0000000000            0.0000000291            0.2021093766
+   C        0.0000000000           -0.0000000291           -0.2021093766
+   H       -0.3663812935           -0.2115303520           -0.1581193555
+   H        0.3663812935           -0.2115303520           -0.1581193555
+   H        0.0000000000            0.4230606749           -0.1581193443
+   H       -0.3663812935            0.2115303520            0.1581193555
+   H        0.3663812935            0.2115303520            0.1581193555
+   H       -0.0000000000           -0.4230606749            0.1581193443
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C       -0.0000000000            0.0000000047            0.0572589769
+   C        0.0000000000           -0.0000000047           -0.0572589769
+   H       -0.1452044651           -0.0838338441           -0.0690447477
+   H        0.1452044651           -0.0838338441           -0.0690447477
+   H        0.0000000000            0.1676676837           -0.0690447464
+   H       -0.1452044651            0.0838338441            0.0690447477
+   H        0.1452044651            0.0838338441            0.0690447477
+   H       -0.0000000000           -0.1676676837            0.0690447464
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C       -0.0000000000            0.0000000213            0.1214469629
+   C       -0.0000000000           -0.0000000213           -0.1214469629
+   H        0.0015002658            0.0008661839            0.0047714197
+   H       -0.0015002658            0.0008661839            0.0047714197
+   H       -0.0000000000           -0.0017323882            0.0047714261
+   H        0.0015002658           -0.0008661839           -0.0047714197
+   H       -0.0015002658           -0.0008661839           -0.0047714197
+   H        0.0000000000            0.0017323882           -0.0047714261
+
+
+ RMS gradient norm (au):      0.0351504711995736
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00000000    -0.00000001    -0.12502079     0.00000000
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00000001     0.12502079    -0.01081370    -0.00624332
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.05677818     0.01081370    -0.00624332    -0.05677818
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00000000     0.01248664    -0.05677817    -0.01081370
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.00624332     0.05677818     0.01081370     0.00624332
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.05677818     0.00000000    -0.01248664     0.05677817
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.25004158     0.01221889     0.01221889     0.01221884
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.01221889     0.01221889     0.01221884    -0.16979097
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.16979097    -0.16979097    -0.16979097    -0.16979097
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.16979097     0.03305786     0.03305786     0.03305789
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.03429525    -0.03429528    -0.03429528     0.03305786
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.03305786     0.03305789    -0.03429525    -0.03429528
+
+               Column  25     Column  26     Column  27     Column  28
+       1      -0.03429528    -0.00000001     3.14159265    -0.00000001
+
+               Column  29     Column  30     Column  31     Column  32
+       1      -3.14159265     0.00000001     0.00000001    -0.00000001
+
+               Column  33     Column  34
+       1       0.00000001     3.14159265
+
+ Norm of internal step   5.464322243543
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00000006     0.00000000    -0.96072121    -0.00000002
+
+               Column   5     Column   6     Column   7     Column   8
+       1       2.01728686     1.16468107     0.00000000    -0.00000002
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.25717891     1.04719722    -2.03516284     1.17500215
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00000014     0.00000000    -0.00000004     0.10427753
+
+               Column  17     Column  18
+       1      -0.00211326    -0.00366025
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.01200148  0.04049889  0.93712353  3.14159265  |  0.500000     -78.25659057
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          F          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x      0.0000000000
+   2            y     -0.0000000102
+   3            z      1.6297668380
+ 
+   4   C        x      0.0000000000
+   5            y      0.0000000102
+   6            z     -1.6297668380
+ 
+   7   H        x      1.6700308503
+   8            y      0.9641927711
+   9            z      2.3877763660
+ 
+  10   H        x     -1.6700308503
+  11            y      0.9641927711
+  12            z      2.3877763660
+ 
+  13   H        x     -0.0000000000
+  14            y     -1.9283855466
+  15            z      2.3877763784
+ 
+  16   H        x      1.6700308503
+  17            y     -0.9641927711
+  18            z     -2.3877763660
+ 
+  19   H        x     -1.6700308503
+  20            y     -0.9641927711
+  21            z     -2.3877763660
+ 
+  22   H        x      0.0000000000
+  23            y      1.9283855466
+  24            z     -2.3877763784
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       0
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.256591
+ Norm of gradient               :       0.069980
+ Norm of step                   :       0.500000
+ Updated trust radius           :       0.500000
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.027E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.313641472342
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2716988106    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.2834555020   -0.01175669143    0.00      0.00000   -0.00    3.040E-02 ###
+      3    -78.2842847973   -0.00082929526    0.00      0.00000   -0.00    3.280E-03 ###
+      4    -78.2842935522   -0.00000875491    0.00      0.00000   -0.00    1.632E-04 ###
+      5    -78.2842935777   -0.00000002545    0.00      0.00000   -0.00    6.878E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.37 seconds
+    >>> wall Time used in SCF iterations is   0.37 seconds
+
+    Total no. of matmuls in SCF optimization:        680
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     5 iterations!
+
+    Calculation of virtual orbital energies converged in     5 iterations!
+
+     E(LUMO):                         0.523731 au
+    -E(HOMO):                        -0.429486 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     0.953217 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01175669143    0.0000   -0.0000    0.0000000
+      3   -0.00082929526    0.0000   -0.0000    0.0000000
+      4   -0.00000875491    0.0000   -0.0000    0.0000000
+      5   -0.00000002545    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.27169881060751777113      0.113060528821899D+00
+        2           -78.28345550203981417781      0.304043643535803D-01
+        3           -78.28428479730172284690      0.327962855540628D-02
+        4           -78.28429355221027208245      0.163213608900349D-03
+        5           -78.28429357766103180438      0.687835796466171D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.284293577661
+          Nuclear repulsion:                      39.947315027725
+          Electronic energy:                    -118.231608605386
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.2842935777      -78.2565905695  -0.0277030081  -0.0266486740   1.0395642236
+
+ Trust radius squarely increased due to very good ratio.
+ Updated trust radius   0.72000
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C       -0.0000000000            0.0000000550           -2.6716991732
+   C       -0.0000000000           -0.0000000550            2.6716991732
+   H       -1.4007538861           -0.8087256466           -0.8742027380
+   H        1.4007538861           -0.8087256466           -0.8742027380
+   H        0.0000000000            1.6174512593           -0.8742027366
+   H       -1.4007538861            0.8087256466            0.8742027380
+   H        1.4007538861            0.8087256466            0.8742027380
+   H       -0.0000000000           -1.6174512593            0.8742027366
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C       -0.0000000000            0.0000001321           -2.8172453518
+   C       -0.0000000000           -0.0000001321            2.8172453518
+   H       -2.3881411930           -1.3787940138           -1.4553699455
+   H        2.3881411930           -1.3787940138           -1.4553699455
+   H        0.0000000000            2.7575879586           -1.4553699692
+   H       -2.3881411930            1.3787940138            1.4553699455
+   H        2.3881411930            1.3787940138            1.4553699455
+   H       -0.0000000000           -2.7575879586            1.4553699692
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C        0.0000000000           -0.0000000129           -0.0855966194
+   C        0.0000000000            0.0000000129            0.0855966194
+   H        0.2619133369            0.1512157417            0.1352164222
+   H       -0.2619133369            0.1512157417            0.1352164222
+   H       -0.0000000000           -0.3024314753            0.1352164252
+   H        0.2619133369           -0.1512157417           -0.1352164222
+   H       -0.2619133369           -0.1512157417           -0.1352164222
+   H        0.0000000000            0.3024314753           -0.1352164252
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C       -0.0000000000            0.0000001192           -2.9028419712
+   C       -0.0000000000           -0.0000001192            2.9028419712
+   H       -2.1262278561           -1.2275782721           -1.3201535233
+   H        2.1262278561           -1.2275782721           -1.3201535233
+   H        0.0000000000            2.4551564834           -1.3201535440
+   H       -2.1262278561            1.2275782721            1.3201535233
+   H        2.1262278561            1.2275782721            1.3201535233
+   H       -0.0000000000           -2.4551564834            1.3201535440
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C        0.0000000000           -0.0000001975            5.4163366672
+   C        0.0000000000            0.0000001975           -5.4163366672
+   H        4.0317600013            2.3277377938            2.4525274833
+   H       -4.0317600013            2.3277377938            2.4525274833
+   H       -0.0000000000           -4.6554754778            2.4525275082
+   H        4.0317600013           -2.3277377938           -2.4525274833
+   H       -4.0317600013           -2.3277377938           -2.4525274833
+   H        0.0000000000            4.6554754778           -2.4525275082
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C       -0.0000000000            0.0000000158            0.1751244114
+   C        0.0000000000           -0.0000000158           -0.1751244114
+   H       -0.3588635072           -0.2071899487           -0.1743126916
+   H        0.3588635072           -0.2071899487           -0.1743126916
+   H        0.0000000000            0.4143798850           -0.1743126932
+   H       -0.3588635072            0.2071899487            0.1743126916
+   H        0.3588635072            0.2071899487            0.1743126916
+   H       -0.0000000000           -0.4143798850            0.1743126932
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C       -0.0000000000            0.0000000057            0.0578016073
+   C       -0.0000000000           -0.0000000057           -0.0578016073
+   H       -0.1414592320           -0.0816715287           -0.0740709182
+   H        0.1414592320           -0.0816715287           -0.0740709182
+   H        0.0000000000            0.1633430539           -0.0740709199
+   H       -0.1414592320            0.0816715287            0.0740709182
+   H        0.1414592320            0.0816715287            0.0740709182
+   H        0.0000000000           -0.1633430539            0.0740709199
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C        0.0000000000           -0.0000000018            0.0747215415
+   C       -0.0000000000            0.0000000018           -0.0747215415
+   H        0.0044555199            0.0025723976            0.0097876122
+   H       -0.0044555199            0.0025723976            0.0097876122
+   H        0.0000000000           -0.0051447961            0.0097876144
+   H        0.0044555199           -0.0025723976           -0.0097876122
+   H       -0.0044555199           -0.0025723976           -0.0097876122
+   H        0.0000000000            0.0051447961           -0.0097876144
+
+
+ RMS gradient norm (au):      0.0222675166416635
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.00119340    -0.00207055    -0.12770822    -0.00119647
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00206883     0.12770822     0.00669720     0.00803111
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.18502843    -0.00911291     0.00543332    -0.18179872
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00360822    -0.01139331    -0.17857300     0.00926183
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.00517537     0.18179872    -0.01167100    -0.00257186
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.17857295     0.00360654     0.00981550     0.18502848
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.25541645    -0.00909655    -0.00919878    -0.00930146
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00919878    -0.00930148    -0.00909653    -0.27197685
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.26970974    -0.27424338    -0.27424332    -0.27197685
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.26970980    -0.02797150    -0.02629022    -0.02460619
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.02524381     0.02745475     0.02965878    -0.02629022
+
+               Column  21     Column  22     Column  23     Column  24
+       1      -0.02460614    -0.02797155     0.02965877     0.02524382
+
+               Column  25     Column  26     Column  27     Column  28
+       1       0.02745475     0.00116644     0.00495341     0.00495159
+
+               Column  29     Column  30     Column  31     Column  32
+       1      -0.00261867     0.00116830     0.00116647     0.00116827
+
+               Column  33     Column  34
+       1       0.00495523     0.00495341
+
+ Norm of internal step   0.720002460050
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00000000     0.00000014    -1.09104235     0.00000000
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00799770    -0.00461747     0.00000266    -0.00000000
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.80372463     0.01457630    -0.01517310     0.00876019
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00000009     0.00000000     0.00000000     0.48642172
+
+               Column  17     Column  18
+       1       0.00326347     0.00565249
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00771656  0.02316455  0.12347940  0.27424338  |  0.720000     -78.28429358
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          F          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x     -0.0011933991
+   2            y     -0.0020705643
+   3            z      1.5020586154
+ 
+   4   C        x     -0.0011964743
+   5            y     -0.0020688182
+   6            z     -1.5020586153
+ 
+   7   H        x      1.6767280476
+   8            y      0.9722238826
+   9            z      2.2027479382
+ 
+  10   H        x     -1.6791437601
+  11            y      0.9696260899
+  12            z      2.2059776498
+ 
+  13   H        x      0.0036082202
+  14            y     -1.9397788609
+  15            z      2.2092033823
+ 
+  16   H        x      1.6792926848
+  17            y     -0.9693681449
+  18            z     -2.2059776504
+ 
+  19   H        x     -1.6817018542
+  20            y     -0.9667646288
+  21            z     -2.2092034173
+ 
+  22   H        x      0.0036065351
+  23            y      1.9382010448
+  24            z     -2.2027479028
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       1
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.284294
+ Energy change from last geom.  :      -0.027703
+ Norm of gradient               :       0.044995
+ Norm of step                   :       0.720000
+ Updated trust radius           :       0.720000
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.382E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.474844266395
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2923751861    0.00000000000    0.00      0.00000    0.00    1.126E-01 ###
+      2    -78.3034479344   -0.01107274825    0.00      0.00000   -0.00    2.942E-02 ###
+      3    -78.3041656505   -0.00071771615    0.00      0.00000   -0.00    3.269E-03 ###
+      4    -78.3041743102   -0.00000865962    0.00      0.00000   -0.00    1.480E-04 ###
+      5    -78.3041743315   -0.00000002137    0.00      0.00000   -0.00    6.220E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.33 seconds
+    >>> wall Time used in SCF iterations is   0.33 seconds
+
+    Total no. of matmuls in SCF optimization:       1027
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     7 iterations!
+
+    Calculation of virtual orbital energies converged in     7 iterations!
+
+     E(LUMO):                         0.638274 au
+    -E(HOMO):                        -0.454187 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.092460 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01107274825    0.0000   -0.0000    0.0000000
+      3   -0.00071771615    0.0000   -0.0000    0.0000000
+      4   -0.00000865962    0.0000   -0.0000    0.0000000
+      5   -0.00000002137    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29237518614148427787      0.112609823400961D+00
+        2           -78.30344793438780470751      0.294203290096822D-01
+        3           -78.30416565054235888965      0.326924007664640D-02
+        4           -78.30417431016688567524      0.147961849021532D-03
+        5           -78.30417433153237993793      0.622004917306867D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.304174331532
+          Nuclear repulsion:                      41.581078480092
+          Electronic energy:                    -119.885252811624
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.3041743315      -78.2842935777  -0.0198807539  -0.0222843096   0.8921413413
+
+ Trust radius increased due to good ratio.
+ Updated trust radius   0.86400
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C        0.0037036205            0.0064320401           -3.4565516485
+   C        0.0037185051            0.0064234603            3.4565516483
+   H       -1.4489457052           -0.8409959211           -0.8833018180
+   H        1.4490896611           -0.8385215706           -0.8854326125
+   H       -0.0038506635            1.6730871928           -0.8875610922
+   H       -1.4507258040            0.8356876875            0.8854326129
+   H        1.4508613571            0.8332088407            0.8875611325
+   H       -0.0038509710           -1.6753217297            0.8833017776
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C        0.0100837339            0.0175266581           -3.3270983020
+   C        0.0101367824            0.0174963064            3.3270983014
+   H       -2.4846997761           -1.4455907741           -1.3032924001
+   H        2.4841638085           -1.4439193775           -1.3083726393
+   H       -0.0095566164            2.8719884688           -1.3134591764
+   H       -2.4925527256            1.4293893460            1.3083726409
+   H        2.4919931983            1.4277179596            1.3134592903
+   H       -0.0095684049           -2.8746085873            1.3032922852
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C       -0.0010922584           -0.0018976815           -0.0509857031
+   C       -0.0010973200           -0.0018947801            0.0509857032
+   H        0.2679342722            0.1559078771            0.1134176010
+   H       -0.2678933652            0.1557605900            0.1140286428
+   H        0.0010520114           -0.3097711565            0.1146403852
+   H        0.2688393061           -0.1541221721           -0.1140286429
+   H       -0.2687956879           -0.1539745095           -0.1146403984
+   H        0.0010530418            0.3099918325           -0.1134175878
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C        0.0089914755            0.0156289767           -3.3780840051
+   C        0.0090394624            0.0156015263            3.3780840046
+   H       -2.2167655039           -1.2896828969           -1.1898747991
+   H        2.2162704433           -1.2881587875           -1.1943439965
+   H       -0.0085046050            2.5622173123           -1.1988187912
+   H       -2.2237134195            1.2752671739            1.1943439980
+   H        2.2231975104            1.2737434501            1.1988188919
+   H       -0.0085153631           -2.5646167549            1.1898746974
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C       -0.0148171665           -0.0257477423            6.7925557287
+   C       -0.0148897492           -0.0257061504           -6.7925557277
+   H        4.1804641484            2.4301489172            2.2920092216
+   H       -4.1799596817            2.4257774522            2.2997234172
+   H        0.0143252879           -4.8301857110            2.3074420416
+   H        4.1907646859           -2.4070626344           -2.2997234193
+   H       -4.1902260949           -2.4026868049           -2.3074422058
+   H        0.0143385701            4.8354626738           -2.2920090564
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C        0.0013207571            0.0022936814            0.0402993498
+   C        0.0013260094            0.0022906532           -0.0402993499
+   H       -0.3668721322           -0.2132346025           -0.1568311975
+   H        0.3667800526           -0.2128056923           -0.1575514359
+   H       -0.0012293591            0.4237469987           -0.1582718760
+   H       -0.3676851581            0.2112380035            0.1575514361
+   H        0.3675903430            0.2108088460            0.1582718921
+   H       -0.0012305127           -0.4243378881            0.1568311813
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C        0.0005027175            0.0008730399            0.0340820682
+   C        0.0005047191            0.0008718919           -0.0340820682
+   H       -0.1434468881           -0.0834397005           -0.0614293034
+   H        0.1434812590           -0.0833649374           -0.0617899331
+   H       -0.0005374548            0.1659318056           -0.0621510441
+   H       -0.1439367809            0.0825759500            0.0617899331
+   H        0.1439698824            0.0825004533            0.0621510500
+   H       -0.0005374543           -0.1659485029            0.0614292975
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C       -0.0002985959           -0.0005200042            0.0323014929
+   C       -0.0003010532           -0.0005186187           -0.0323014929
+   H        0.0044339190            0.0027957962            0.0005721037
+   H       -0.0043382657            0.0029264644            0.0006054392
+   H        0.0002032053           -0.0052024016            0.0006392382
+   H        0.0047035234           -0.0022938195           -0.0006054392
+   H       -0.0046070019           -0.0024252147           -0.0006392393
+   H        0.0002042690            0.0052377982           -0.0005721026
+
+
+ RMS gradient norm (au):      0.0096902684945440
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00239971     0.00415578    -0.07677849     0.00239924
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00415626     0.07677849    -0.02697283    -0.01143353
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.02923163     0.02098007    -0.02127839    -0.04119040
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00358142     0.02856261    -0.05307159    -0.02891760
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.00753018     0.04119041     0.02294525     0.01738298
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.05307184     0.00358475    -0.02907588     0.02923138
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.15355698    -0.01433763    -0.01445364    -0.01456818
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.01445364    -0.01456817    -0.01433764    -0.11777212
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.12621775    -0.10927854    -0.10927885    -0.11777211
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.12621744     0.02734267     0.02112729     0.01495882
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.02041658    -0.02195859    -0.02353655     0.02112729
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.01495859     0.02734291    -0.02353652    -0.02041661
+
+               Column  25     Column  26     Column  27     Column  28
+       1      -0.02195858     0.00731284     0.00131403     0.00132984
+
+               Column  29     Column  30     Column  31     Column  32
+       1       0.01329572     0.00729691     0.00731272     0.00729703
+
+               Column  33     Column  34
+       1       0.00129822     0.00131403
+
+ Norm of internal step   0.338316028590
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00000059     0.00007644    -0.61431120    -0.00000000
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00000235     0.00081452     0.00001925    -0.00000064
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.27699628     0.03184689     0.00002437     0.03616057
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00008509    -0.00000167     0.00000000    -0.02017474
+
+               Column  17     Column  18
+       1       0.03146897     0.00002712
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00372365  0.01029451  0.05802072  0.15355698  |  0.864000     -78.30417433
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          F          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x      0.0012063123
+   2            y      0.0020852131
+   3            z      1.4252801251
+ 
+   4   C        x      0.0012027668
+   5            y      0.0020874369
+   6            z     -1.4252801244
+ 
+   7   H        x      1.6497552151
+   8            y      0.9607903512
+   9            z      2.1735163094
+ 
+  10   H        x     -1.6581636938
+  11            y      0.9483477019
+  12            z      2.1647872455
+ 
+  13   H        x      0.0071896378
+  14            y     -1.9112162509
+  15            z      2.1561317888
+ 
+  16   H        x      1.6503750850
+  17            y     -0.9618379677
+  18            z     -2.1647872418
+ 
+  19   H        x     -1.6587566046
+  20            y     -0.9493816514
+  21            z     -2.1561315789
+ 
+  22   H        x      0.0071912814
+  23            y      1.9091251669
+  24            z     -2.1735165236
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       2
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.304174
+ Energy change from last geom.  :      -0.019881
+ Norm of gradient               :       0.047472
+ Norm of step                   :       0.338314
+ Updated trust radius           :       0.864000
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    7.701E-15 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.622762891600
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2939267973    0.00000000000    0.00      0.00000    0.00    1.136E-01 ###
+      2    -78.3048291377   -0.01090234044    0.00      0.00000   -0.00    2.917E-02 ###
+      3    -78.3054938883   -0.00066475056    0.00      0.00000   -0.00    3.627E-03 ###
+      4    -78.3055044242   -0.00001053587    0.00      0.00000   -0.00    1.393E-04 ###
+      5    -78.3055044432   -0.00000001903    0.00      0.00000   -0.00    6.099E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.34 seconds
+    >>> wall Time used in SCF iterations is   0.34 seconds
+
+    Total no. of matmuls in SCF optimization:       1364
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     7 iterations!
+
+    Calculation of virtual orbital energies converged in     5 iterations!
+
+     E(LUMO):                         0.651172 au
+    -E(HOMO):                        -0.457750 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.108922 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01090234044    0.0000   -0.0000    0.0000000
+      3   -0.00066475056    0.0000   -0.0000    0.0000000
+      4   -0.00001053587    0.0000   -0.0000    0.0000000
+      5   -0.00000001903    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29392679729043891257      0.113597013718517D+00
+        2           -78.30482913772931397034      0.291655801482408D-01
+        3           -78.30549388828485746217      0.362662278737063D-02
+        4           -78.30550442415760414860      0.139252648915674D-03
+        5           -78.30550444318888025919      0.609949244081956D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.305504443189
+          Nuclear repulsion:                      42.657539207049
+          Electronic energy:                    -120.963043650237
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.3055044432      -78.3041743315  -0.0013301117  -0.0030168629   0.4408923045
+
+ Trust radius set equal to norm of step.
+ Updated trust radius   0.33831
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C       -0.0048578935           -0.0083657380           -3.8424297445
+   C       -0.0048163355           -0.0083905266            3.8424297435
+   H       -1.4662363849           -0.8528860177           -0.9463541213
+   H        1.4765919476           -0.8425817645           -0.9407584987
+   H       -0.0055105270            1.7038412148           -0.9352087821
+   H       -1.4679931689            0.8574752873            0.9407584964
+   H        1.4783251102            0.8471484139            0.9352086832
+   H       -0.0055027479           -1.6962408693            0.9463542234
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C       -0.0086501311           -0.0148516342           -3.0888951194
+   C       -0.0085377972           -0.0149187531            3.0888951161
+   H       -2.4442890414           -1.4223621793           -1.4045560275
+   H        2.4625780144           -1.4047900394           -1.3875304270
+   H       -0.0096362857            2.8420032558           -1.3705961116
+   H       -2.4478728150            1.4302601942            1.3875304215
+   H        2.4660652643            1.4126564858            1.3705955043
+   H       -0.0096572084           -2.8279973298            1.4045566436
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C        0.0008618854            0.0014775436           -0.0949650981
+   C        0.0008487304            0.0014853322            0.0949650985
+   H        0.2615221446            0.1521698825            0.1232105173
+   H       -0.2634031075            0.1502292068            0.1212347880
+   H        0.0010185722           -0.3038764082            0.1192713716
+   H        0.2618038560           -0.1529991918           -0.1212347873
+   H       -0.2636739857           -0.1510561095           -0.1192713017
+   H        0.0010219046            0.3025697445           -0.1232105884
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C       -0.0077882457           -0.0133740906           -3.1838602175
+   C       -0.0076890668           -0.0134334209            3.1838602146
+   H       -2.1827668968           -1.2701922968           -1.2813455101
+   H        2.1991749069           -1.2545608326           -1.2662956390
+   H       -0.0086177135            2.5381268476           -1.2513247400
+   H       -2.1860689590            1.2772610024            1.2662956342
+   H        2.2023912786            1.2616003763            1.2513242026
+   H       -0.0086353037           -2.5254275853            1.2813460552
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C        0.0143426790            0.0246490877            6.9244254555
+   C        0.0141767823            0.0247481011           -6.9244254509
+   H        4.1506578240            2.4149558157            2.4649368105
+   H       -4.1810592587            2.3853435919            2.4406443445
+   H        0.0160686700           -4.8249554269            2.4164977982
+   H        4.1562976993           -2.4282318748           -2.4406443363
+   H       -4.1865684940           -2.3985620408           -2.4164970344
+   H        0.0160840980            4.8020527462           -2.4649375872
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C       -0.0012939306           -0.0022247083            0.0277750058
+   C       -0.0012797819           -0.0022330956           -0.0277750060
+   H       -0.3645893139           -0.2120755949           -0.1719365630
+   H        0.3672501182           -0.2094771717           -0.1697367246
+   H       -0.0013665100            0.4237773251           -0.1675484649
+   H       -0.3650376020            0.2133093624            0.1697367238
+   H        0.3676852069            0.2107052546            0.1675483992
+   H       -0.0013681866           -0.4217813717            0.1719366297
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C       -0.0004325083           -0.0007421053            0.0517849745
+   C       -0.0004264610           -0.0007456743           -0.0517849748
+   H       -0.1389528693           -0.0808175531           -0.0650267705
+   H        0.1398967272           -0.0797267279           -0.0639913994
+   H       -0.0005115197            0.1612865127           -0.0629650293
+   H       -0.1389937308            0.0812907633            0.0639913991
+   H        0.1399339772            0.0802002727            0.0629649954
+   H       -0.0005136152           -0.1607454881            0.0650268051
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C       -0.0000298991           -0.0000575545           -0.0223045262
+   C       -0.0000348629           -0.0000546163            0.0223045265
+   H       -0.0018876409           -0.0010156469            0.0002738456
+   H        0.0018544412           -0.0010029048           -0.0001379171
+   H        0.0000623999            0.0020764733           -0.0005492181
+   H       -0.0017957615            0.0011045407            0.0001379172
+   H        0.0017670789            0.0010922766            0.0005492460
+   H        0.0000642445           -0.0021425682           -0.0002738738
+
+
+ RMS gradient norm (au):      0.0065271669902797
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.00259175    -0.00447492     0.03037879    -0.00257977
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00448241    -0.03037879     0.01378671    -0.00222647
+
+               Column   9     Column  10     Column  11     Column  12
+       1       0.00098873    -0.00236583     0.01363640     0.01827063
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00884837    -0.00692323     0.03542116     0.01299227
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.00476914    -0.01827063    -0.00157163    -0.01112472
+
+               Column  21     Column  22     Column  23     Column  24
+       1      -0.03542181    -0.00882164     0.01082621    -0.00098807
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.06075758     0.00377188     0.00392447     0.00408130
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00392447     0.00408132     0.00377187     0.04713521
+
+               Column   9     Column  10     Column  11     Column  12
+       1       0.05928474     0.03487618     0.03487706     0.04713520
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.05928387    -0.01605647    -0.00705235     0.00186860
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.00821274     0.00746825     0.00669023    -0.00705234
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.00186923    -0.01605710     0.00669022     0.00821274
+
+               Column  25     Column  26     Column  27     Column  28
+       1       0.00746825    -0.01153063    -0.00654186    -0.00654729
+
+               Column  29     Column  30     Column  31     Column  32
+       1      -0.01651355    -0.01152478    -0.01153021    -0.01152520
+
+               Column  33     Column  34
+       1      -0.00653643    -0.00654186
+
+ Norm of internal step   0.140082196001
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00017573     0.00000154    -0.24024927     0.00000000
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00000403     0.00657336    -0.00000260    -0.00034820
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.11277945     0.05919252     0.00011948     0.04002429
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00005314    -0.00000064     0.00000000     0.02134722
+
+               Column  17     Column  18
+       1      -0.00004218    -0.04947744
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00231019  0.00721080  0.02402390  0.06075758  |  0.338314     -78.30550444
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          F          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x     -0.0013854350
+   2            y     -0.0023897051
+   3            z      1.4556589152
+ 
+   4   C        x     -0.0013770019
+   5            y     -0.0023949735
+   6            z     -1.4556589131
+ 
+   7   H        x      1.6635419264
+   8            y      0.9585638833
+   9            z      2.1745050345
+ 
+  10   H        x     -1.6605295276
+  11            y      0.9619840987
+  12            z      2.1830578715
+ 
+  13   H        x     -0.0016587308
+  14            y     -1.9181394806
+  15            z      2.1915529483
+ 
+  16   H        x      1.6633673582
+  17            y     -0.9570688273
+  18            z     -2.1830578742
+ 
+  19   H        x     -1.6603282307
+  20            y     -0.9605063724
+  21            z     -2.1915533894
+ 
+  22   H        x     -0.0016303586
+  23            y      1.9199513768
+  24            z     -2.1745045927
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       3
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.305504
+ Energy change from last geom.  :      -0.001330
+ Norm of gradient               :       0.031976
+ Norm of step                   :       0.140082
+ Updated trust radius           :       0.338314
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.092E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.566121478927
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945279647    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054729785   -0.01094501383    0.00      0.00000   -0.00    2.922E-02 ###
+      3    -78.3061559186   -0.00068294011    0.00      0.00000   -0.00    3.476E-03 ###
+      4    -78.3061656444   -0.00000972578    0.00      0.00000   -0.00    1.441E-04 ###
+      5    -78.3061656647   -0.00000002035    0.00      0.00000   -0.00    6.153E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.39 seconds
+    >>> wall Time used in SCF iterations is   0.39 seconds
+
+    Total no. of matmuls in SCF optimization:       1711
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     7 iterations!
+
+    Calculation of virtual orbital energies converged in     7 iterations!
+
+     E(LUMO):                         0.655763 au
+    -E(HOMO):                        -0.460592 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.116355 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01094501383    0.0000   -0.0000    0.0000000
+      3   -0.00068294011    0.0000   -0.0000    0.0000000
+      4   -0.00000972578    0.0000   -0.0000    0.0000000
+      5   -0.00000002035    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29452796467964503790      0.113117311910205D+00
+        2           -78.30547297850597487923      0.292243580079815D-01
+        3           -78.30615591861192115175      0.347608246742972D-02
+        4           -78.30616564439114313245      0.144080080289804D-03
+        5           -78.30616566473787543146      0.615316877222014D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306165664738
+          Nuclear repulsion:                      42.237320574187
+          Electronic energy:                    -120.543486238925
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.3061656647      -78.3055044432  -0.0006612215  -0.0007555755   0.8751230824
+
+ Trust radius increased due to good ratio.
+ Updated trust radius   0.33831
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C        0.0048262983            0.0083710676           -3.6735511385
+   C        0.0048371248            0.0083664651            3.6735511357
+   H       -1.4679304222           -0.8469682947           -0.9155462170
+   H        1.4626278464           -0.8495498852           -0.9212315679
+   H        0.0004815270            1.6881435019           -0.9268823420
+   H       -1.4670457534            0.8418978385            0.9212315700
+   H        1.4617342803            0.8444886430            0.9268825734
+   H        0.0004690988           -1.6947493362            0.9155459865
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C        0.0100009329            0.0172882658           -3.1831149556
+   C        0.0099737804            0.0173089209            3.1831149423
+   H       -2.4700576944           -1.4257090081           -1.3463935019
+   H        2.4597093998           -1.4300474457           -1.3627878716
+   H        0.0004232023            2.8384225366           -1.3789690073
+   H       -2.4683122692            1.4151468255            1.3627878831
+   H        2.4579341880            1.4195774644            1.3789702769
+   H        0.0003284603           -2.8519875594            1.3463922341
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C       -0.0010137782           -0.0017575687           -0.0778096852
+   C       -0.0010153979           -0.0017570638            0.0778096869
+   H        0.2649921967            0.1529707416            0.1172296048
+   H       -0.2639550117            0.1534976825            0.1191414967
+   H       -0.0000299517           -0.3047069344            0.1210304419
+   H        0.2649104181           -0.1518428688           -0.1191414980
+   H       -0.2638689465           -0.1523793702           -0.1210305891
+   H       -0.0000195288            0.3059753818           -0.1172294579
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C        0.0089871547            0.0155306971           -3.2609246408
+   C        0.0089583825            0.0155518571            3.2609246292
+   H       -2.2050654977           -1.2727382666           -1.2291638971
+   H        2.1957543881           -1.2765497632           -1.2436463749
+   H        0.0003932505            2.5337156022           -1.2579385654
+   H       -2.2034018512            1.2633039567            1.2436463851
+   H        2.1940652416            1.2671980942            1.2579396878
+   H        0.0003089315           -2.5460121776            1.2291627761
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C       -0.0158263028           -0.0273910966            6.8571243275
+   C       -0.0158112909           -0.0274067813           -6.8571243100
+   H        4.1815841125            2.4132903752            2.3707258551
+   H       -4.1649073679            2.4206363611            2.3944138101
+   H       -0.0009365192           -4.8064833788            2.4178338249
+   H        4.1787864843           -2.3965970051           -2.3944138248
+   H       -4.1620680706           -2.4040522711           -2.4178354455
+   H       -0.0008210453            4.8280037966           -2.3707242373
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C        0.0013843934            0.0024038771            0.0347975329
+   C        0.0013898221            0.0024012009           -0.0347975340
+   H       -0.3674832849           -0.2121114694           -0.1637033808
+   H        0.3660469368           -0.2127890856           -0.1658742082
+   H        0.0000566648            0.4224938353           -0.1680207183
+   H       -0.3673042465            0.2106113595            0.1658742095
+   H        0.3658620189            0.2112959382            0.1680208598
+   H        0.0000476955           -0.4243056559            0.1637032392
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C        0.0005017702            0.0008714276            0.0444448290
+   C        0.0005038694            0.0008703899           -0.0444448300
+   H       -0.1410655022           -0.0814533028           -0.0624851153
+   H        0.1405690448           -0.0817867997           -0.0634913500
+   H       -0.0000030206            0.1623672920           -0.0644887612
+   H       -0.1411139799            0.0808429435            0.0634913506
+   H        0.1406157088            0.0811810165            0.0644888326
+   H       -0.0000078905           -0.1628929670            0.0624850443
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C       -0.0001266862           -0.0002140272            0.0018909100
+   C       -0.0001220921           -0.0002168682           -0.0018909091
+   H        0.0000394055            0.0000190417           -0.0001727552
+   H        0.0000908481           -0.0000391728            0.0001703091
+   H       -0.0000080975            0.0002368526            0.0005034379
+   H       -0.0000793467            0.0000590932           -0.0001703097
+   H        0.0002091789            0.0001114208           -0.0005034919
+   H       -0.0000032101            0.0000436598            0.0001728088
+
+
+ RMS gradient norm (au):      0.0005786222144692
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00399906     0.00675020    -0.00173223     0.00384706
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00683971     0.00173224    -0.00107184    -0.00080108
+
+               Column   9     Column  10     Column  11     Column  12
+       1       0.02034197    -0.00268232    -0.00281123    -0.00362960
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00009157    -0.00322843    -0.02733810    -0.00109312
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.00372801     0.00362962    -0.00274976    -0.00169295
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.02734004    -0.00015750    -0.00132821    -0.02034394
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.00346447     0.00022112     0.00027006     0.00032179
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00027006     0.00032179     0.00022114    -0.00435401
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.02099325     0.01270017     0.01269755    -0.00435400
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.02099064     0.01149625    -0.00109889    -0.01335940
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.00102680     0.00105337     0.00099664    -0.00109890
+
+               Column  21     Column  22     Column  23     Column  24
+       1      -0.01336131     0.01149818     0.00099662     0.00102679
+
+               Column  25     Column  26     Column  27     Column  28
+       1       0.00105338     0.00398258    -0.00421526    -0.00414446
+
+               Column  29     Column  30     Column  31     Column  32
+       1       0.01210835     0.00391052     0.00398131     0.00391179
+
+               Column  33     Column  34
+       1      -0.00428604    -0.00421525
+
+ Norm of internal step   0.046522198797
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00052758     0.00000142    -0.01485299    -0.00000002
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00002469    -0.00597434    -0.00034466    -0.00000608
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.01294129     0.00736416    -0.00008762     0.05883197
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00000290    -0.00037291     0.00000001    -0.01127562
+
+               Column  17     Column  18
+       1      -0.00103954     0.06774359
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00027241  0.00064776  0.00797849  0.02099325  |  0.338314     -78.30616566
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          F          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x      0.0026136246
+   2            y      0.0043604933
+   3            z      1.4539266824
+ 
+   4   C        x      0.0024700562
+   5            y      0.0044447319
+   6            z     -1.4539266740
+ 
+   7   H        x      1.6624700845
+   8            y      0.9577628076
+   9            z      2.1948470021
+ 
+  10   H        x     -1.6632118521
+  11            y      0.9591728676
+  12            z      2.1794282743
+ 
+  13   H        x     -0.0017503044
+  14            y     -1.9213679075
+  15            z      2.1642148503
+ 
+  16   H        x      1.6622742431
+  17            y     -0.9607968407
+  18            z     -2.1794282514
+ 
+  19   H        x     -1.6630779927
+  20            y     -0.9621993213
+  21            z     -2.1642133461
+ 
+  22   H        x     -0.0017878594
+  23            y      1.9186231692
+  24            z     -2.1948485375
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       4
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.306166
+ Energy change from last geom.  :      -0.000661
+ Norm of gradient               :       0.002835
+ Norm of step                   :       0.046522
+ Updated trust radius           :       0.338314
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    7.646E-15 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.568015356953
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945271856    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054651805   -0.01093799497    0.00      0.00000   -0.00    2.921E-02 ###
+      3    -78.3061471557   -0.00068197517    0.00      0.00000   -0.00    3.473E-03 ###
+      4    -78.3061568643   -0.00000970856    0.00      0.00000   -0.00    1.435E-04 ###
+      5    -78.3061568845   -0.00000002019    0.00      0.00000   -0.00    6.174E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.36 seconds
+    >>> wall Time used in SCF iterations is   0.36 seconds
+
+    Total no. of matmuls in SCF optimization:       2058
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     9 iterations!
+
+    Calculation of virtual orbital energies converged in     6 iterations!
+
+     E(LUMO):                         0.655744 au
+    -E(HOMO):                        -0.460409 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.116153 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01093799497    0.0000   -0.0000    0.0000000
+      3   -0.00068197517    0.0000   -0.0000    0.0000000
+      4   -0.00000970856    0.0000   -0.0000    0.0000000
+      5   -0.00000002019    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29452718556700574482      0.113108165485808D+00
+        2           -78.30546518053287741168      0.292143908171627D-01
+        3           -78.30614715570709449821      0.347325240804712D-02
+        4           -78.30615686426310162460      0.143525635164346D-03
+        5           -78.30615688445499245063      0.617448930882378D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306156884455
+          Nuclear repulsion:                      42.259823192008
+          Electronic energy:                    -120.565980076463
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.3061568845      -78.3061656647   0.0000087803  -0.0000241406  -0.3637147585
+
+
+ Step rejected because ratio between predicted
+ and actual energy change is :    -0.363715
+ Minimum for quadratic model :     0.495805
+ Norm of new step            :     0.023066
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.133E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.567129502916
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945425236    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054834320   -0.01094090837    0.00      0.00000   -0.00    2.922E-02 ###
+      3    -78.3061658390   -0.00068240697    0.00      0.00000   -0.00    3.474E-03 ###
+      4    -78.3061755518   -0.00000971281    0.00      0.00000   -0.00    1.438E-04 ###
+      5    -78.3061755721   -0.00000002026    0.00      0.00000   -0.00    6.143E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.37 seconds
+    >>> wall Time used in SCF iterations is   0.37 seconds
+
+    Total no. of matmuls in SCF optimization:       2389
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     9 iterations!
+
+    Calculation of virtual orbital energies converged in     7 iterations!
+
+     E(LUMO):                         0.655766 au
+    -E(HOMO):                        -0.460508 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.116274 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01094090837    0.0000   -0.0000    0.0000000
+      3   -0.00068240697    0.0000   -0.0000    0.0000000
+      4   -0.00000971281    0.0000   -0.0000    0.0000000
+      5   -0.00000002026    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29454252363245814195      0.113110866146667D+00
+        2           -78.30548343200609906489      0.292183799658581D-01
+        3           -78.30616583898037674771      0.347393180405368D-02
+        4           -78.30617555179358646456      0.143767526023187D-03
+        5           -78.30617557205118828279      0.614335712433472D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306175572051
+          Nuclear repulsion:                      42.248734272522
+          Electronic energy:                    -120.554909844573
+
+
+Acceptable step has been found.
+ WARNING WRITE_MOLECULE_OUTPUT subroutine is overwriting file
+ with filename:MOLECULE.004
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C       -0.0021950117           -0.0035378436           -3.6814315242
+   C       -0.0019671782           -0.0036713170            3.6814315080
+   H       -1.4649427385           -0.8436349723           -0.9230080485
+   H        1.4651349675           -0.8459819644           -0.9208428995
+   H        0.0019000381            1.6932147782           -0.9187519654
+   H       -1.4652093013            0.8458532148            0.9208428944
+   H        1.4654171267            0.8482530216            0.9187517004
+   H        0.0018620974           -1.6904949173            0.9230083348
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C       -0.0046707783           -0.0071021727           -3.1884194776
+   C       -0.0038177338           -0.0076004957            3.1884194249
+   H       -2.4653102469           -1.4192065935           -1.3663024578
+   H        2.4659877519           -1.4230189276           -1.3599574580
+   H        0.0037262159            2.8494840819           -1.3538829164
+   H       -2.4653642506            1.4240988606            1.3599574566
+   H        2.4658627445            1.4279694067            1.3538814222
+   H        0.0035862973           -2.8446241597            1.3663040061
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C        0.0004731940            0.0007324302           -0.0773339001
+   C        0.0003979172            0.0007763930            0.0773339062
+   H        0.2645688984            0.1522967963            0.1195318463
+   H       -0.2646148632            0.1526818974            0.1187904214
+   H       -0.0004079270           -0.3057224363            0.1180808129
+   H        0.2645338116           -0.1528222824           -0.1187904212
+   H       -0.2645594577           -0.1532145363           -0.1180806398
+   H       -0.0003915732            0.3052717382           -0.1195320256
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C       -0.0041975842           -0.0063697425           -3.2657533778
+   C       -0.0034198167           -0.0068241028            3.2657533311
+   H       -2.2007413485           -1.2669097972           -1.2467706115
+   H        2.2013728887           -1.2703370303           -1.2411670366
+   H        0.0033182888            2.5437616456           -1.2358021035
+   H       -2.2008304390            1.2712765782            1.2411670354
+   H        2.2013032868            1.2747548704            1.2358007824
+   H        0.0031947241           -2.5393524215            1.2467719805
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C        0.0073224915            0.0113439564            6.8710425755
+   C        0.0061663817            0.0120196423           -6.8710425016
+   H        4.1733356267            2.4027794776            2.4000454254
+   H       -4.1742796653            2.4093137388            2.3909119678
+   H       -0.0059918452           -4.8236634029            2.3821456477
+   H        4.1736664957           -2.4103757779           -2.3909119611
+   H       -4.1744195396           -2.4170213553           -2.3821437474
+   H       -0.0057999454            4.8156037210           -2.4000474061
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C       -0.0006386528           -0.0010272216            0.0333024914
+   C       -0.0005704992           -0.0010671061           -0.0333024981
+   H       -0.3667178081           -0.2111340420           -0.1663635056
+   H        0.3668088738           -0.2116988489           -0.1655293240
+   H        0.0005295815            0.4238706536           -0.1647303723
+   H       -0.3667409909            0.2118164257            0.1655293232
+   H        0.3668180118            0.2123940213            0.1647302066
+   H        0.0005114838           -0.4231538821            0.1663636788
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C       -0.0002285400           -0.0003598795            0.0442230331
+   C       -0.0001974797           -0.0003780149           -0.0442230360
+   H       -0.1409381859           -0.0811241000           -0.0637001982
+   H        0.1409371045           -0.0813085031           -0.0633068130
+   H        0.0002215471            0.1627972147           -0.0629288942
+   H       -0.1408837684            0.0814008830            0.0633068127
+   H        0.1408757499            0.0815904890            0.0629288106
+   H        0.0002135726           -0.1626180892            0.0637002851
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C        0.0000627028            0.0000492692            0.0013831979
+   C        0.0000114079            0.0000791016           -0.0013831967
+   H       -0.0000044543           -0.0000234339            0.0002030616
+   H       -0.0000258308           -0.0000126079            0.0000658947
+   H       -0.0000223897           -0.0000191108           -0.0000676877
+   H        0.0000019960           -0.0000286763           -0.0000658955
+   H       -0.0000053645           -0.0000289528            0.0000677526
+   H       -0.0000180675           -0.0000155891           -0.0002031270
+
+
+ RMS gradient norm (au):      0.0004053851687656
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.00076538    -0.00110109    -0.00250946    -0.00057156
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00121458     0.00250945    -0.00094235     0.00239230
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.00684616    -0.00096591    -0.00128979    -0.00273597
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00247810     0.00011332     0.00094114    -0.00063433
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.00148192     0.00273595    -0.00114122     0.00220223
+
+               Column  21     Column  22     Column  23     Column  24
+       1      -0.00094293     0.00254266     0.00037952     0.00684798
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.00501890    -0.00004856    -0.00000594     0.00008158
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00000594     0.00008160    -0.00004857    -0.00449593
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.00200524    -0.00758408    -0.00758167    -0.00449594
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00200763    -0.00228903    -0.00003963     0.00174305
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.00005440     0.00019069     0.00036837    -0.00003962
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.00174480    -0.00229080     0.00036837     0.00005442
+
+               Column  25     Column  26     Column  27     Column  28
+       1       0.00019069     0.00173420     0.00331202     0.00319522
+
+               Column  29     Column  30     Column  31     Column  32
+       1       0.00027432     0.00185214     0.00173534     0.00185099
+
+               Column  33     Column  34
+       1       0.00342880     0.00331201
+
+ Norm of internal step   0.016200764695
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00064486     0.00000573     0.02040059     0.00000002
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00000129     0.00058157    -0.00000791    -0.00063901
+
+               Column   9     Column  10     Column  11     Column  12
+       1       0.01238909    -0.01380219    -0.00002725    -0.01047696
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00000051    -0.00029535    -0.00000002    -0.00786523
+
+               Column  17     Column  18
+       1       0.00006718     0.01080747
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00015119  0.00046610  0.00277841  0.00758408  |  0.023066     -78.30617557
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          F          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x     -0.0001680570
+   2            y     -0.0001440091
+   3            z      1.4522906096
+ 
+   4   C        x     -0.0000411747
+   5            y     -0.0002183919
+   6            z     -1.4522906089
+ 
+   7   H        x      1.6620681486
+   8            y      0.9605590009
+   9            z      2.1777445292
+ 
+  10   H        x     -1.6628253486
+  11            y      0.9593004898
+  12            z      2.1785223263
+ 
+  13   H        x      0.0007739705
+  14            y     -1.9196268270
+  15            z      2.1789397109
+ 
+  16   H        x      1.6621910524
+  17            y     -0.9603991192
+  18            z     -2.1785223378
+ 
+  19   H        x     -1.6628328013
+  20            y     -0.9591435110
+  21            z     -2.1789409780
+ 
+  22   H        x      0.0008342100
+  23            y      1.9196723675
+  24            z     -2.1777432513
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       5
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.306176
+ Energy change from last geom.  :      -0.000010
+ Norm of gradient               :       0.001986
+ Norm of step                   :       0.016201
+ Updated trust radius           :       0.023066
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.315E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.570826942486
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945531596    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054884485   -0.01093528887    0.00      0.00000   -0.00    2.921E-02 ###
+      3    -78.3061694206   -0.00068097216    0.00      0.00000   -0.00    3.481E-03 ###
+      4    -78.3061791718   -0.00000975113    0.00      0.00000   -0.00    1.432E-04 ###
+      5    -78.3061791919   -0.00000002011    0.00      0.00000   -0.00    6.143E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.35 seconds
+    >>> wall Time used in SCF iterations is   0.35 seconds
+
+    Total no. of matmuls in SCF optimization:       2736
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     7 iterations!
+
+    Calculation of virtual orbital energies converged in     7 iterations!
+
+     E(LUMO):                         0.655491 au
+    -E(HOMO):                        -0.460267 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.115758 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01093528887    0.0000   -0.0000    0.0000000
+      3   -0.00068097216    0.0000   -0.0000    0.0000000
+      4   -0.00000975113    0.0000   -0.0000    0.0000000
+      5   -0.00000002011    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29455315961655514911      0.113130722952037D+00
+        2           -78.30548844848324563372      0.292106849494840D-01
+        3           -78.30616942064017393932      0.348121487616309D-02
+        4           -78.30617917177366393844      0.143245068251633D-03
+        5           -78.30617919188728137669      0.614332504677847D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306179191887
+          Nuclear repulsion:                      42.281645874197
+          Electronic energy:                    -120.587825066084
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.3061791919      -78.3061755721  -0.0000036198  -0.0000052763   0.6860553803
+
+ Trust radius set equal to norm of step.
+ Updated trust radius   0.01620
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C        0.0006756587            0.0005485441           -3.6987640139
+   C        0.0001392428            0.0008629164            3.6987640153
+   H       -1.4657000666           -0.8470993464           -0.9209857302
+   H        1.4659981288           -0.8459151275           -0.9214511450
+   H       -0.0007908860            1.6923587255           -0.9217341816
+   H       -1.4655831815            0.8466338233            0.9214511515
+   H        1.4660207585            0.8454940907            0.9217348381
+   H       -0.0007596547           -1.6928836262            0.9209850658
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C        0.0016069420            0.0009358532           -3.1899775685
+   C        0.0000130866            0.0018701177            3.1899775652
+   H       -2.4667955443           -1.4258226732           -1.3569956904
+   H        2.4672897403           -1.4238682723           -1.3586198883
+   H       -0.0014889971            2.8483963529           -1.3592249964
+   H       -2.4667513621            1.4248007515            1.3586199135
+   H        2.4675274320            1.4229078236            1.3592286445
+   H       -0.0014012973           -2.8492199534            1.3569920202
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C       -0.0001522476           -0.0001044891           -0.0776226892
+   C       -0.0000148910           -0.0001850029            0.0776226896
+   H        0.2646024582            0.1529422047            0.1183822185
+   H       -0.2646598039            0.1527378159            0.1185714657
+   H        0.0001624634           -0.3055479147            0.1186428410
+   H        0.2646047827           -0.1528331137           -0.1185714686
+   H       -0.2646934210           -0.1526331613           -0.1186432635
+   H        0.0001506592            0.3056236612           -0.1183817936
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C        0.0014546944            0.0008313641           -3.2676002577
+   C       -0.0000018043            0.0016851149            3.2676002548
+   H       -2.2021930861           -1.2728804685           -1.2386134719
+   H        2.2026299363           -1.2711304564           -1.2400484226
+   H       -0.0013265337            2.5428484382           -1.2405821553
+   H       -2.2021465794            1.2719676378            1.2400484449
+   H        2.2028340110            1.2702746622            1.2405853811
+   H       -0.0012506382           -2.5435962922            1.2386102266
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C       -0.0024231575           -0.0015849012            6.8904573634
+   C       -0.0001695659           -0.0029058361           -6.8904573611
+   H        4.1756428160            2.4134598236            2.3877749602
+   H       -4.1764804515            2.4101300855            2.3900233116
+   H        0.0024263144           -4.8215159152            2.3909734406
+   H        4.1754746766           -2.4118721046           -2.3900233460
+   H       -4.1767673378           -2.4086554166           -2.3909780895
+   H        0.0022967058            4.8229442645           -2.3877702793
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C        0.0001928235            0.0001613203            0.0312032273
+   C        0.0000438562            0.0002486219           -0.0312032273
+   H       -0.3668071725           -0.2120057527           -0.1651953457
+   H        0.3668691555           -0.2117132878           -0.1653969123
+   H       -0.0002142359            0.4235339437           -0.1654856702
+   H       -0.3667837281            0.2118612493            0.1653969153
+   H        0.3668981495            0.2115812916            0.1654860760
+   H       -0.0001988483           -0.4236673862            0.1651949368
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C        0.0000682293            0.0000540321            0.0443076121
+   C        0.0000128901            0.0000864709           -0.0443076124
+   H       -0.1408952354           -0.0814385650           -0.0630607674
+   H        0.1409341677           -0.0813362257           -0.0631589622
+   H       -0.0000874968            0.1627092355           -0.0632001263
+   H       -0.1409063520            0.0813844032            0.0631589637
+   H        0.1409540766            0.0812788064            0.0632003307
+   H       -0.0000802795           -0.1627381573            0.0630605618
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C       -0.0000317517            0.0000103594           -0.0003960686
+   C        0.0000246189           -0.0000227120            0.0003960693
+   H        0.0000472554            0.0000356910           -0.0000803549
+   H       -0.0000490632            0.0000349880           -0.0000321305
+   H        0.0000071621           -0.0000655724           -0.0000286929
+   H        0.0000548355           -0.0000249910            0.0000321295
+   H       -0.0000603422           -0.0000265656            0.0000285364
+   H        0.0000072851            0.0000588026            0.0000805117
+
+
+ RMS gradient norm (au):      0.0001217234684594
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00034360     0.00003033     0.00057489    -0.00014373
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00031587    -0.00057489     0.00027189    -0.00093124
+
+               Column   9     Column  10     Column  11     Column  12
+       1       0.00181317     0.00067690     0.00038200     0.00059246
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00071941     0.00018325     0.00066531    -0.00000683
+
+               Column  17     Column  18     Column  19     Column  20
+       1       0.00077858    -0.00059243     0.00051921    -0.00053002
+
+               Column  21     Column  22     Column  23     Column  24
+       1      -0.00066061    -0.00094163    -0.00022877    -0.00181790
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00114980    -0.00006989    -0.00009933    -0.00011121
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00009933    -0.00011125    -0.00006985     0.00071535
+
+               Column   9     Column  10     Column  11     Column  12
+       1       0.00115210     0.00199417     0.00198788     0.00071537
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00115837     0.00075404    -0.00016693     0.00016592
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.00022286    -0.00026864    -0.00029554    -0.00016695
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.00016131     0.00075866    -0.00029553    -0.00022287
+
+               Column  25     Column  26     Column  27     Column  28
+       1      -0.00026864    -0.00059504    -0.00096942    -0.00070320
+
+               Column  29     Column  30     Column  31     Column  32
+       1      -0.00048989    -0.00086427    -0.00059805    -0.00086126
+
+               Column  33     Column  34
+       1      -0.00123563    -0.00096942
+
+ Norm of internal step   0.004583699636
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00001519    -0.00156540     0.00480295    -0.00000001
+
+               Column   5     Column   6     Column   7     Column   8
+       1       0.00005866    -0.00000018    -0.00187245    -0.00001770
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.00366088    -0.00485561     0.00000457    -0.00164539
+
+               Column  13     Column  14     Column  15     Column  16
+       1       0.00000857    -0.00094119    -0.00000000     0.00346352
+
+               Column  17     Column  18
+       1      -0.00156340     0.00000482
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00005875  0.00014168  0.00078610  0.00199417  |  0.016201     -78.30617919
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          F          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x      0.0001755450
+   2            y     -0.0001136841
+   3            z      1.4528654947
+ 
+   4   C        x     -0.0001849070
+   5            y      0.0000974779
+   6            z     -1.4528654946
+ 
+   7   H        x      1.6623400378
+   8            y      0.9596277592
+   9            z      2.1795577039
+ 
+  10   H        x     -1.6621484481
+  11            y      0.9596824936
+  12            z      2.1791147831
+ 
+  13   H        x      0.0000545631
+  14            y     -1.9194435774
+  15            z      2.1796050170
+ 
+  16   H        x      1.6621842216
+  17            y     -0.9596205354
+  18            z     -2.1791147675
+ 
+  19   H        x     -1.6623135897
+  20            y     -0.9596735299
+  21            z     -2.1796015830
+ 
+  22   H        x     -0.0001074227
+  23            y      1.9194435961
+  24            z     -2.1795611535
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       6
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.306179
+ Energy change from last geom.  :      -0.000004
+ Norm of gradient               :       0.000596
+ Norm of step                   :       0.004584
+ Updated trust radius           :       0.016201
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.058E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.570210048199
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945516272    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054885785   -0.01093695136    0.00      0.00000   -0.00    2.921E-02 ###
+      3    -78.3061698418   -0.00068126328    0.00      0.00000   -0.00    3.481E-03 ###
+      4    -78.3061795917   -0.00000974986    0.00      0.00000   -0.00    1.434E-04 ###
+      5    -78.3061796118   -0.00000002016    0.00      0.00000   -0.00    6.143E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.36 seconds
+    >>> wall Time used in SCF iterations is   0.36 seconds
+
+    Total no. of matmuls in SCF optimization:       3083
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     7 iterations!
+
+    Calculation of virtual orbital energies converged in     5 iterations!
+
+     E(LUMO):                         0.655564 au
+    -E(HOMO):                        -0.460317 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.115882 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01093695136    0.0000   -0.0000    0.0000000
+      3   -0.00068126328    0.0000   -0.0000    0.0000000
+      4   -0.00000974986    0.0000   -0.0000    0.0000000
+      5   -0.00000002016    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29455162715561300502      0.113130450593186D+00
+        2           -78.30548857851323418799      0.292129001757932D-01
+        3           -78.30616984179641804076      0.348092868163945D-02
+        4           -78.30617959165147112799      0.143414507912316D-03
+        5           -78.30617961181209807364      0.614266531410575D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306179611812
+          Nuclear repulsion:                      42.274475556724
+          Electronic energy:                    -120.580655168536
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.3061796118      -78.3061791919  -0.0000004199  -0.0000004798   0.8752863549
+
+ Trust radius increased due to good ratio.
+ Updated trust radius   0.01620
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C       -0.0007260961            0.0004637686           -3.6937750603
+   C        0.0007592174           -0.0004064333            3.6937750609
+   H       -1.4656243450           -0.8462109724           -0.9216244012
+   H        1.4657557650           -0.8462983378           -0.9213967952
+   H        0.0000677391            1.6923542212           -0.9216545832
+   H       -1.4657933832            0.8462331926            0.9213967846
+   H        1.4655887695            0.8462367140            0.9216527997
+   H       -0.0000276667           -1.6923721528            0.9216261946
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C       -0.0021963761            0.0013727362           -3.1873400580
+   C        0.0022705551           -0.0012443232            3.1873400579
+   H       -2.4660385263           -1.4239032932           -1.3601046535
+   H        2.4663658719           -1.4240480018           -1.3588046536
+   H        0.0001738216            2.8475716836           -1.3601946374
+   H       -2.4664435848            1.4239134243            1.3588046240
+   H        2.4659843014            1.4239387022            1.3601847606
+   H       -0.0001160628           -2.8476009282            1.3601145600
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C        0.0001883053           -0.0001193169           -0.0778342814
+   C       -0.0001960658            0.0001058823            0.0778342814
+   H        0.2645481563            0.1527555410            0.1187581949
+   H       -0.2645851515            0.1527682607            0.1186076890
+   H       -0.0000220290           -0.3054802246            0.1187687333
+   H        0.2645936272           -0.1527535827           -0.1186076856
+   H       -0.2645428002           -0.1527594616           -0.1187675895
+   H        0.0000159578            0.3054829019           -0.1187593422
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C       -0.0020080708            0.0012534193           -3.2651743394
+   C        0.0020744892           -0.0011384409            3.2651743394
+   H       -2.2014903701           -1.2711477521           -1.2413464585
+   H        2.2017807204           -1.2712797411           -1.2401969646
+   H        0.0001517926            2.5420914590           -1.2414259041
+   H       -2.2018499576            1.2711598416            1.2401969384
+   H        2.2014415012            1.2711792406            1.2414171711
+   H       -0.0001001050           -2.5421180263            1.2413552177
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C        0.0030933523           -0.0019451898            6.8824507440
+   C       -0.0032080495            0.0017466365           -6.8824507445
+   H        4.1747512126            2.4104778399            2.3918288376
+   H       -4.1752522170            2.4107266983            2.3901787905
+   H       -0.0002613677           -4.8206249134            2.3919578147
+   H        4.1753750874           -2.4105139197           -2.3901787474
+   H       -4.1746558703           -2.4105423567           -2.3919452226
+   H        0.0001578524            4.8206752049           -2.3918414723
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C       -0.0002000181            0.0001291163            0.0320750129
+   C        0.0002103116           -0.0001112971           -0.0320750128
+   H       -0.3667712091           -0.2117780479           -0.1655783629
+   H        0.3668304622           -0.2118022525           -0.1654344205
+   H        0.0000283679            0.4235170312           -0.1655901043
+   H       -0.3668411833            0.2117836863            0.1654344166
+   H        0.3667626546            0.2117834836            0.1655890047
+   H       -0.0000193857           -0.4235217200            0.1655794664
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C       -0.0000757386            0.0000486542            0.0444102876
+   C        0.0000794325           -0.0000422597           -0.0444102876
+   H       -0.1408787694           -0.0813474307           -0.0632586741
+   H        0.1408877653           -0.0813468640           -0.0631861791
+   H        0.0000127177            0.1626772913           -0.0632643279
+   H       -0.1408922499            0.0813390973            0.0631861773
+   H        0.1408763161            0.0813497616            0.0632637744
+   H       -0.0000094736           -0.1626782501            0.0632592294
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C        0.0000834286           -0.0000502313           -0.0000133552
+   C       -0.0000845989            0.0000482054            0.0000133553
+   H       -0.0000134809           -0.0000063631            0.0000209408
+   H        0.0000024959           -0.0000004970           -0.0000355689
+   H       -0.0000007505            0.0000150892            0.0000228953
+   H       -0.0000016866            0.0000018980            0.0000355694
+   H        0.0000133710            0.0000068432           -0.0000224727
+   H        0.0000012214           -0.0000149444           -0.0000213641
+
+
+ RMS gradient norm (au):      0.0000320736801535
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1      -0.00067922     0.00049811     0.00020602     0.00076568
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00034838    -0.00020602    -0.00023686    -0.00005098
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.00009673    -0.00019917     0.00031838     0.00153674
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00055763     0.00021457    -0.00059893     0.00037298
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.00001732    -0.00153678     0.00046227    -0.00037968
+
+               Column  21     Column  22     Column  23     Column  24
+       1       0.00058510     0.00007195    -0.00023470     0.00011059
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00041227    -0.00000557    -0.00000149    -0.00001969
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00000149    -0.00001959    -0.00000567     0.00208703
+
+               Column   9     Column  10     Column  11     Column  12
+       1      -0.00059182    -0.00025795    -0.00023948     0.00208700
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00061026    -0.00044179     0.00126986    -0.00070703
+
+               Column  17     Column  18     Column  19     Column  20
+       1      -0.00002639    -0.00004077    -0.00005963     0.00126988
+
+               Column  21     Column  22     Column  23     Column  24
+       1      -0.00069351    -0.00045533    -0.00005966    -0.00002636
+
+               Column  25     Column  26     Column  27     Column  28
+       1      -0.00004077    -0.00060097    -0.00029813    -0.00110200
+
+               Column  29     Column  30     Column  31     Column  32
+       1      -0.00009109     0.00021175    -0.00059212     0.00020290
+
+               Column  33     Column  34
+       1       0.00050574    -0.00029814
+
+ Norm of internal step   0.004099145912
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1       0.00468373     0.00004464     0.00169481    -0.00000000
+
+               Column   5     Column   6     Column   7     Column   8
+       1      -0.00000004     0.00001300    -0.00005285    -0.00549009
+
+               Column   9     Column  10     Column  11     Column  12
+       1       0.00116576     0.00137573     0.00069486     0.00000228
+
+               Column  13     Column  14     Column  15     Column  16
+       1      -0.00271588    -0.00002577    -0.00000000    -0.00083889
+
+               Column  17     Column  18
+       1       0.00000216    -0.00066434
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00001582  0.00003137  0.00070300  0.00208703  |  0.016201     -78.30617961
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      F          T          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                            Next geometry (au)
+                            ------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x     -0.0005036737
+   2            y      0.0003844308
+   3            z      1.4530715104
+ 
+   4   C        x      0.0005807748
+   5            y     -0.0002509046
+   6            z     -1.4530715111
+ 
+   7   H        x      1.6621031738
+   8            y      0.9595767767
+   9            z      2.1794609752
+ 
+  10   H        x     -1.6623476159
+  11            y      0.9600008706
+  12            z      2.1806515220
+ 
+  13   H        x     -0.0005030683
+  14            y     -1.9192290068
+  15            z      2.1790060912
+ 
+  16   H        x      1.6625572032
+  17            y     -0.9596378522
+  18            z     -2.1806515451
+ 
+  19   H        x     -1.6618513240
+  20            y     -0.9600532139
+  21            z     -2.1790164837
+ 
+  22   H        x     -0.0000354699
+  23            y      1.9192088995
+  24            z     -2.1794505589
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       7
+ End of optimization            :       F 
+ Energy at this geometry is     :     -78.306180
+ Energy change from last geom.  :      -0.000000
+ Norm of gradient               :       0.000157
+ Norm of step                   :       0.004099
+ Updated trust radius           :       0.016201
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    7.912E-15 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.569926407812
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945506173    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054881151   -0.01093749772    0.00      0.00000   -0.00    2.921E-02 ###
+      3    -78.3061694951   -0.00068138000    0.00      0.00000   -0.00    3.481E-03 ###
+      4    -78.3061792430   -0.00000974790    0.00      0.00000   -0.00    1.435E-04 ###
+      5    -78.3061792631   -0.00000002017    0.00      0.00000   -0.00    6.143E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.35 seconds
+    >>> wall Time used in SCF iterations is   0.36 seconds
+
+    Total no. of matmuls in SCF optimization:       3430
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     8 iterations!
+
+    Calculation of virtual orbital energies converged in     7 iterations!
+
+     E(LUMO):                         0.655473 au
+    -E(HOMO):                        -0.460376 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.115849 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01093749772    0.0000   -0.0000    0.0000000
+      3   -0.00068138000    0.0000   -0.0000    0.0000000
+      4   -0.00000974790    0.0000   -0.0000    0.0000000
+      5   -0.00000002017    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29455061733855814055      0.113129450710799D+00
+        2           -78.30548811505711626069      0.292136529117010D-01
+        3           -78.30616949505773050078      0.348054493783448D-02
+        4           -78.30617924295498255560      0.143464608496104D-03
+        5           -78.30617926312928034349      0.614284938131589D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306179263129
+          Nuclear repulsion:                      42.271785805662
+          Electronic energy:                    -120.577965068791
+
+
+
+             StepInfo:Energy difference to previous geometry:
+             ------------------------------------------------
+
+
+      Energy       Old_Energy     Actual_diff  Predicted_diff  Ratio
+
+      -78.3061792631      -78.3061796118   0.0000003487  -0.0000001481  -2.3537748997
+
+
+ Step rejected because ratio between predicted
+ and actual energy change is :    -2.353775
+ Minimum for quadratic model :     0.497599
+ Norm of new step            :     0.002040
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.133E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.570069098039
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945512881    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054885093   -0.01093722118    0.00      0.00000   -0.00    2.921E-02 ###
+      3    -78.3061698304   -0.00068132114    0.00      0.00000   -0.00    3.481E-03 ###
+      4    -78.3061795793   -0.00000974888    0.00      0.00000   -0.00    1.434E-04 ###
+      5    -78.3061795995   -0.00000002017    0.00      0.00000   -0.00    6.143E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.39 seconds
+    >>> wall Time used in SCF iterations is   0.39 seconds
+
+    Total no. of matmuls in SCF optimization:       3761
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     7 iterations!
+
+    Calculation of virtual orbital energies converged in     7 iterations!
+
+     E(LUMO):                         0.655521 au
+    -E(HOMO):                        -0.460348 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.115868 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01093722118    0.0000   -0.0000    0.0000000
+      3   -0.00068132114    0.0000   -0.0000    0.0000000
+      4   -0.00000974888    0.0000   -0.0000    0.0000000
+      5   -0.00000002017    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29455128808523056705      0.113129948747498D+00
+        2           -78.30548850926227544278      0.292132728033675D-01
+        3           -78.30616983040528111815      0.348073794527672D-02
+        4           -78.30617957928672012713      0.143439086320407D-03
+        5           -78.30617959945423933732      0.614261658363065D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306179599454
+          Nuclear repulsion:                      42.273138057462
+          Electronic energy:                    -120.579317656916
+
+
+Step rejected because energy is increasing.
+ Updated trust radius   0.00204
+ Minimum for quadratic model :     0.499915
+ Norm of new step            :     0.001020
+ 
+    Matrix type: mtype_dense
+ 
+    A set of atomic calculations are performed in order to construct
+    the Grand Canonical Basis set (see PCCP 11, 5805-5813 (2009))
+    as well as JCTC 5, 1027 (2009)
+    This is done in order to use the TRILEVEL starting guess and 
+    perform orbital localization
+    This is Level 1 of the TRILEVEL starting guess and is performed per default.
+    The use of the Grand Canonical Basis can be deactivated using .NOGCBASIS
+    under the **GENERAL section. This is NOT recommended if you do TRILEVEL 
+    or orbital localization.
+ 
+
+    Level 1 atomic calculation on STO-3G Charge   6
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1    -36.7619269639    0.00000000000    0.00      0.00000    0.00    1.035E-14 ###
+
+    Level 1 atomic calculation on STO-3G Charge   1
+    ================================================
+  
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift  AO gradient ###
+    ******************************************************************************** ###
+      1     -0.2729303720    0.00000000000    0.00      0.00000    0.00    0.000E+00 ###
+ 
+    Matrix type: mtype_dense
+
+    First density: Atoms in molecule guess
+
+    Iteration 0 energy:      -77.570139632001
+ 
+    Diagonalize the Atoms in Molecule Fock Matrix to obtain Initial Density
+    Preparing to do S^1/2 decomposition...
+  
+    Relative convergence threshold for solver:  1.00000000E-02
+    SCF Convergence criteria for gradient norm:  9.99999975E-05
+    ******************************************************************************** ###
+     it            E(SCF)          dE(SCF)    exit        alpha RHshift OAO gradient ###
+    ******************************************************************************** ###
+      1    -78.2945514981    0.00000000000    0.00      0.00000    0.00    1.131E-01 ###
+      2    -78.3054885839   -0.01093708574    0.00      0.00000   -0.00    2.921E-02 ###
+      3    -78.3061698760   -0.00068129215    0.00      0.00000   -0.00    3.481E-03 ###
+      4    -78.3061796254   -0.00000974937    0.00      0.00000   -0.00    1.434E-04 ###
+      5    -78.3061796455   -0.00000002016    0.00      0.00000   -0.00    6.143E-06 ###
+    SCF converged in      5 iterations
+    >>>  CPU Time used in SCF iterations is   0.32 seconds
+    >>> wall Time used in SCF iterations is   0.32 seconds
+
+    Total no. of matmuls in SCF optimization:       4092
+
+    Number of occupied orbitals:       9
+    Number of virtual orbitals:        7
+
+    Number of occupied orbital energies to be found:       1
+    Number of virtual orbital energies to be found:        1
+
+
+    Calculation of HOMO-LUMO gap
+    ============================
+
+    Calculation of occupied orbital energies converged in     6 iterations!
+
+    Calculation of virtual orbital energies converged in     5 iterations!
+
+     E(LUMO):                         0.655543 au
+    -E(HOMO):                        -0.471666 au
+    -------------------------------------------------
+     HOMO-LUMO Gap (iteratively):     1.127209 au
+
+
+    ********************************************************
+     it       dE(HF)          exit   RHshift    RHinfo 
+    ********************************************************
+      1    0.00000000000    0.0000    0.0000    0.0000000
+      2   -0.01093708574    0.0000   -0.0000    0.0000000
+      3   -0.00068129215    0.0000   -0.0000    0.0000000
+      4   -0.00000974937    0.0000   -0.0000    0.0000000
+      5   -0.00000002016    0.0000   -0.0000    0.0000000
+
+    ======================================================================
+                       LINSCF ITERATIONS:
+      It.nr.               Energy                 OAO Gradient norm
+    ======================================================================
+        1           -78.29455149812352487970      0.113130198647598D+00
+        2           -78.30548858385995458775      0.292130859790937D-01
+        3           -78.30616987601425194043      0.348083338292649D-02
+        4           -78.30617962538264009709      0.143426707949045D-03
+        5           -78.30617964554647869591      0.614260623765165D-05
+
+          SCF converged !!!! 
+             >>> Final SCF results from LSDALTON <<<
+
+
+          Final HF energy:                       -78.306179645546
+          Nuclear repulsion:                      42.273807149091
+          Electronic energy:                    -120.579986794637
+
+
+Acceptable step has been found.
+ WARNING WRITE_MOLECULE_OUTPUT subroutine is overwriting file
+ with filename:MOLECULE.007
+
+
+
+        *************************************************************
+        *            MOLECULAR GRADIENT RESULTS (in a.u.)           *
+        *************************************************************
+
+
+
+
+                   nuclear rep contribution to gradient
+                   ------------------------------------
+
+   C       -0.0000234403           -0.0000432174           -3.6933916483
+   C       -0.0000257008           -0.0000419093            3.6933916495
+   H       -1.4656907321           -0.8461221554           -0.9215796774
+   H        1.4656326746           -0.8462538365           -0.9215568665
+   H        0.0000784159            1.6924209879           -0.9215313453
+   H       -1.4656936595            0.8461482121            0.9215568625
+   H        1.4656403583            0.8462784039            0.9215313483
+   H        0.0000820839           -1.6923864853            0.9215796774
+
+
+                     Coulomb contribution to gradient
+                     --------------------------------
+
+   C       -0.0000394576           -0.0000832998           -3.1872413577
+   C       -0.0000523974           -0.0000758185            3.1872413598
+   H       -2.4661949975           -1.4236861333           -1.3598397508
+   H        2.4660949968           -1.4239155000           -1.3597694367
+   H        0.0001375779            2.8476860133           -1.3596931059
+   H       -2.4661944972            1.4237431705            1.3597694246
+   H        2.4660996354            1.4239621538            1.3596931175
+   H        0.0001491396           -2.8476305861            1.3598397492
+
+
+                    exchange contribution to gradient
+                    ---------------------------------
+
+   C        0.0000037728            0.0000086499           -0.0778365002
+   C        0.0000056033            0.0000075922            0.0778364999
+   H        0.2645691729            0.1527305000            0.1187289628
+   H       -0.2645581267            0.1527548657            0.1187207353
+   H       -0.0000148482           -0.3054939983            0.1187118444
+   H        0.2645686579           -0.1527366261           -0.1187207339
+   H       -0.2645581386           -0.1527598583           -0.1187118458
+   H       -0.0000160935            0.3054888749           -0.1187289626
+
+
+                   twoElectron contribution to gradient
+                   ------------------------------------
+
+   C       -0.0000356847           -0.0000746499           -3.2650778578
+   C       -0.0000467941           -0.0000682264            3.2650778597
+   H       -2.2016258246           -1.2709556334           -1.2411107880
+   H        2.2015368701           -1.2711606342           -1.2410487014
+   H        0.0001227297            2.5421920150           -1.2409812615
+   H       -2.2016258393            1.2710065444            1.2410486907
+   H        2.2015414968            1.2712022956            1.2409812717
+   H        0.0001330462           -2.5421417111            1.2411107865
+
+
+                   nuc-el attr contribution to gradient
+                   ------------------------------------
+
+   C        0.0000665832            0.0001346108            6.8819502941
+   C        0.0000832637            0.0001249662           -6.8819502975
+   H        4.1749955313            2.4101509966            2.3914954438
+   H       -4.1748276391            2.4105343191            2.3913953530
+   H       -0.0002294855           -4.8208228008            2.3912859261
+   H        4.1749977817           -2.4102396396           -2.3913953356
+   H       -4.1748402612           -2.4106101418           -2.3912859418
+   H       -0.0002457740            4.8207276896           -2.3914954421
+
+
+                     kinetic contribution to gradient
+                     --------------------------------
+
+   C       -0.0000057294           -0.0000125626            0.0321291425
+   C       -0.0000080131           -0.0000112432           -0.0321291422
+   H       -0.3668025067           -0.2117487691           -0.1655512515
+   H        0.3667880326           -0.2117820533           -0.1655421246
+   H        0.0000201105            0.4235434383           -0.1655322655
+   H       -0.3668026550            0.2117567280            0.1655421230
+   H        0.3667893211            0.2117891354            0.1655322669
+   H        0.0000214399           -0.4235346735            0.1655512514
+
+
+                  reorthonomal contribution to gradient
+                  -------------------------------------
+
+   C       -0.0000019030           -0.0000042366            0.0444120969
+   C       -0.0000027169           -0.0000037664           -0.0444120968
+   H       -0.1408876333           -0.0813315811           -0.0632460669
+   H        0.1408815522           -0.0813442820           -0.0632417361
+   H        0.0000079950            0.1626800932           -0.0632369922
+   H       -0.1408869910            0.0813348624            0.0632417353
+   H        0.1408810957            0.0813469706            0.0632369929
+   H        0.0000086012           -0.1626780601            0.0632460669
+
+
+                         Molecular gradient (au)
+                         -----------------------
+
+   C       -0.0000001743           -0.0000000557            0.0000220273
+   C        0.0000000389           -0.0000001791           -0.0000220273
+   H       -0.0000111654           -0.0000071423            0.0000076600
+   H        0.0000114904           -0.0000064870            0.0000059244
+   H       -0.0000002343            0.0000137336            0.0000040616
+   H       -0.0000113631            0.0000067073           -0.0000059242
+   H        0.0000120107            0.0000066638           -0.0000040621
+   H       -0.0000006028           -0.0000132405           -0.0000076599
+
+
+ RMS gradient norm (au):      0.0000097209216820
+
+
+
+
+                 Cartesian step from back-transformation
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1    -5.392750D-06  -1.001726D-05  -3.466731D-05  -5.979741D-06
+
+               Column   5     Column   6     Column   7     Column   8
+       1    -9.689837D-06   3.466759D-05   6.830499D-06   1.091381D-04
+
+               Column   9     Column  10     Column  11     Column  12
+       1    -1.586902D-04  -9.014818D-05  -4.440684D-05  -1.195419D-04
+
+               Column  13     Column  14     Column  15     Column  16
+       1     8.805285D-05  -5.432183D-05  -8.236048D-05   6.613261D-06
+
+               Column  17     Column  18     Column  19     Column  20
+       1    -1.002758D-04   1.195246D-04  -9.107419D-05   4.909265D-05
+
+               Column  21     Column  22     Column  23     Column  24
+       1     8.235694D-05   9.109825D-05   6.048075D-05   1.587108D-04
+
+
+                 Internal step from back-transformation:
+                 ---------------------------------------
+
+
+
+                                  HOBIT
+                                  -----
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1    -6.933490D-05   2.171116D-05   2.251843D-05   2.455042D-05
+
+               Column   5     Column   6     Column   7     Column   8
+       1     2.251834D-05   2.455003D-05   2.171075D-05  -1.103867D-04
+
+               Column   9     Column  10     Column  11     Column  12
+       1    -8.260790D-05  -1.380395D-04  -1.380169D-04  -1.103991D-04
+
+               Column  13     Column  14     Column  15     Column  16
+       1    -8.261846D-05  -6.850095D-05  -4.860348D-05  -2.926278D-05
+
+               Column  17     Column  18     Column  19     Column  20
+       1     5.080318D-05   5.273391D-05   4.948135D-05  -4.859430D-05
+
+               Column  21     Column  22     Column  23     Column  24
+       1    -2.925479D-05  -6.851737D-05   4.948191D-05   5.080188D-05
+
+               Column  25     Column  26     Column  27     Column  28
+       1     5.273387D-05   8.824448D-05   9.926823D-05   1.013084D-04
+
+               Column  29     Column  30     Column  31     Column  32
+       1     7.518693D-05   8.621068D-05   8.825086D-05   8.619872D-05
+
+               Column  33     Column  34
+       1     9.722247D-05   9.926264D-05
+
+ Norm of internal step   0.000437096383
+
+
+                      Step in delocalized internals:
+                      ------------------------------
+
+
+               Column   1     Column   2     Column   3     Column   4
+       1    -1.948153D-08   6.217771D-06   3.071528D-04  -4.039025D-10
+
+               Column   5     Column   6     Column   7     Column   8
+       1    -1.905494D-08  -1.773707D-05  -1.387481D-06   2.721197D-08
+
+               Column   9     Column  10     Column  11     Column  12
+       1     3.416944D-04   5.474358D-04  -3.074872D-08  -9.506727D-05
+
+               Column  13     Column  14     Column  15     Column  16
+       1    -6.917587D-06  -1.158585D-08   1.102024D-09  -4.822156D-04
+
+               Column  17     Column  18
+       1     1.070346D-04  -9.382870D-08
+
+
+
+ ------------------------------------------------------------+---------------------------
+              RMS grad    Max grad    RMS step    Max step   |  Tr.rad.        Energy
+ ------------------------------------------------------------+---------------------------
+ Curr.val.   0.00000787  0.00001503  0.00007496  0.00013804  |  0.001020     -78.30617965
+ Threshold   0.00001000  0.00005000 30.00000000150.00000000  |
+ Converged?      T          T          T          T      |
+ ------------------------------------------------------------+---------------------------
+
+
+
+
+
+                       Optimization Control Center
+                       ---------------------------
+
+
+
+                           Final geometry (au)
+                           -------------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x      0.0000065844
+   2            y      0.0000102256
+   3            z      1.4529167425
+ 
+   4   C        x      0.0000055619
+   5            y      0.0000108152
+   6            z     -1.4529167427
+ 
+   7   H        x      1.6622811162
+   8            y      0.9596150769
+   9            z      2.1795336419
+ 
+  10   H        x     -1.6621979925
+  11            y      0.9597616921
+  12            z      2.1794970580
+ 
+  13   H        x     -0.0000841517
+  14            y     -1.9193902014
+  15            z      2.1794560299
+ 
+  16   H        x      1.6622770035
+  17            y     -0.9596248431
+  18            z     -2.1794970520
+ 
+  19   H        x     -1.6621985978
+  20            y     -0.9597679790
+  21            z     -2.1794560354
+ 
+  22   H        x     -0.0000895239
+  23            y      1.9193852136
+  24            z     -2.1795336423
+
+
+                         Optimization information
+                         ------------------------
+
+ Iteration number               :       8
+ End of optimization            :       T 
+ Energy at this geometry is     :     -78.306180
+ Energy change from last geom.  :      -0.000000
+ Norm of gradient               :       0.000048
+ Norm of step                   :       0.000437
+ Updated trust radius           :       0.001020
+
+
+                           End of Optimization 
+                          ---------------------
+
+
+
+                              Final geometry
+                              --------------
+
+   Total number of coordinates: 24
+   Written in atomic units    
+ 
+   1   C        x      0.0000065844
+   2            y      0.0000102256
+   3            z      1.4529167425
+ 
+   4   C        x      0.0000055619
+   5            y      0.0000108152
+   6            z     -1.4529167427
+ 
+   7   H        x      1.6622811162
+   8            y      0.9596150769
+   9            z      2.1795336419
+ 
+  10   H        x     -1.6621979925
+  11            y      0.9597616921
+  12            z      2.1794970580
+ 
+  13   H        x     -0.0000841517
+  14            y     -1.9193902014
+  15            z      2.1794560299
+ 
+  16   H        x      1.6622770035
+  17            y     -0.9596248431
+  18            z     -2.1794970520
+ 
+  19   H        x     -1.6621985978
+  20            y     -0.9597679790
+  21            z     -2.1794560354
+ 
+  22   H        x     -0.0000895239
+  23            y      1.9193852136
+  24            z     -2.1795336423
+ Iter      Energy        Change       GradNorm  Index   StepLen   TrustRad #Rej
+ -------------------------------------------------------------------------------
+   0      -78.256591     0.000000     0.069980    0    0.500000    0.500000   0 
+   1      -78.284294    -0.027703     0.044995    0    0.720000    0.720000   0 
+   2      -78.304174    -0.019881     0.047472    0    0.338314*   0.864000   0 
+   3      -78.305504    -0.001330     0.031976    0    0.140082*   0.338314   0 
+   4      -78.306166    -0.000661     0.002835    0    0.023066*   0.338314   1 
+   5      -78.306176    -0.000010     0.001986    0    0.016201*   0.023066   0 
+   6      -78.306179    -0.000004     0.000596    0    0.004584*   0.016201   0 
+   7      -78.306180    -0.000000     0.000157    0    0.001020*   0.016201   2 
+   8      -78.306180    -0.000000     0.000048    0    0.000437*   0.001020   0 
+
+ Geometry converged in            9  iterations!
+
+ Energy at final geometry is       :     -78.306180 a.u.
+ Energy change during optimization :      -0.049589 a.u.
+                                           -130.196 kJ/mol
+
+    Total no. of matmuls used:                      4124
+    Total no. of Fock/KS matrix evaluations:          72
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+                      Memory statistics          
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+ 
+      Max allocated memory, TOTAL                         80.427 MB
+      Max allocated memory, type(matrix)                  71.680 kB
+      Max allocated memory, real(realk)                   80.216 MB
+      Max allocated memory, integer                       55.995 kB
+      Max allocated memory, logical                        1.092 kB
+      Max allocated memory, character                      2.480 kB
+      Max allocated memory, AOBATCH                       38.480 kB
+      Max allocated memory, ODBATCH                        9.680 kB
+      Max allocated memory, LSAOTENSOR                    41.344 kB
+      Max allocated memory, SLSAOTENSOR                   36.800 kB
+      Max allocated memory, ATOMTYPEITEM                 153.056 kB
+      Max allocated memory, ATOMITEM                       5.328 kB
+      Max allocated memory, LSMATRIX                       2.688 kB
+      Max allocated memory, OverlapT                     158.656 kB
+      Max allocated memory, linkshell                      2.520 kB
+      Max allocated memory, integrand                     64.512 kB
+      Max allocated memory, integralitem                  12.597 MB
+      Max allocated memory, IntWork                      174.384 kB
+      Max allocated memory, Overlap                      581.992 kB
+      Max allocated memory, ODitem                         7.040 kB
+      Max allocated memory, LStensor                      31.435 kB
+    *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
+
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+    This is a non MPI calculation so naturally no memory is allocated on slaves!
+    >>>  CPU Time used in LSDALTON is  10.20 seconds
+    >>> wall Time used in LSDALTON is  10.24 seconds
+
+    End simulation
+     Date and time (Linux)  : Mon Jan 20 15:17:53 2020
+     Host name              : karen-ThinkPad-T460                     
