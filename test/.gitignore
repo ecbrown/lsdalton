@@ -8,3 +8,9 @@
 */*.out.filtered
 */*.out.reference
 */*.stdout
+*.rsp_tensor.diff
+*.rsp_tensor.filtered
+*.rsp_tensor.reference
+openrsp/*/*.out
+openrsp/*/*.rsp_tensor
+openrsp/*/*.stderr
