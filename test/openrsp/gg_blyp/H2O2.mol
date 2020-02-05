@@ -1,0 +1,10 @@
+ATOMBASIS
+This file have been generated using the WRITE_MOLECULE_OUTPUT subroutine
+Output is in Bohr
+Atomtypes=2    Charge=0   Nosymmetry
+Charge= 1.00  Atoms=2     Basis=STO-3G
+H          1.69509813     -0.01831334      1.84778681
+H         -0.83741626     -1.47927283     -1.84733382
+Charge= 8.00  Atoms=2     Basis=STO-3G
+O          0.12223015      0.06073168     -1.31223000
+O         -0.11825048     -0.07620551      1.31178901

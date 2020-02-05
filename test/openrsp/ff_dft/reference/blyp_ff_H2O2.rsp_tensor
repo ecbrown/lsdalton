@@ -1,0 +1,33 @@
+ VERSION
+ 1
+ NUM_PROPERTIES
+           1
+ NEW_PROPERTY
+ ORDER
+           2
+ NUM_FREQ_CFGS
+           1
+ OPERATORS
+ EL  
+ EL  
+ NUM COMPONENTS
+           3
+           3
+ FREQUENCIES
+ CONFIGURATION
+   0.0000000000000000     
+   0.0000000000000000     
+ VALUES
+ CONFIGURATION
+           1           1
+  -4.7808065367803971     
+           1           2
+  -1.7774141706722275     
+           1           3
+  -2.6314754149427597     
+           2           2
+  -2.7224870949599826     
+           2           3
+  -1.5196072125662019     
+           3           3
+  -8.1294051255142019     
