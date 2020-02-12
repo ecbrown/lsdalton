@@ -138,6 +138,8 @@ module ls_openrsp_callback
     ! callback subroutines
     integer(kind=INTK), private :: ls_pert_orders(OPENRSP_NUM_PERT)
 
+    integer, private :: num_atoms_in_mol
+    
     public :: ls_openrsp_init_cfg
     public :: ls_openrsp_linear_rsp_solver
     public :: ls_openrsp_get_nuc_contrib
@@ -199,6 +201,7 @@ module ls_openrsp_callback
         type(openrsp_solver_cfg_t), intent(inout) :: ls_rsp_solver_cfg
         type(openrsp_nucham_cfg_t), intent(inout) :: ls_nucham_cfg
         type(openrsp_integral_cfg_t), intent(inout) :: ls_integral_cfg
+        num_atoms_in_mol = num_atoms
         ! sets the configuration for linear response equation/response eigenvalue solvers
         ls_rsp_solver_cfg%nbast = nbast
         ls_rsp_solver_cfg%lupri = lupri
@@ -1402,30 +1405,35 @@ module ls_openrsp_callback
                     allocate(tmp_exp(2))
                     offset_exp = 0
                     
-                    do imat = 1, 3
-                        do idens = 1, num_dmat
+                    k = 1
+                    do idens = 1, num_dmat
+                        do imat = 1, 3
                             ierr = QcMatGetMatProdTrace_f(A=val_int(imat),           &
                                                           B=dens_mat(idens),         &
                                                           op_B=MAT_NO_OPERATION,     &
                                                           num_blocks=NUM_COMPONENTS, &
                                                           trace=tmp_exp)
                                                           
-                            val_exp(offset_exp+2*idens-1:offset_exp+2*idens) = &
-                                val_exp(offset_exp+2*idens-1:offset_exp+2*idens)+ 2.0*tmp_exp
+                            val_exp(k:k + 1) = &
+                                val_exp(k:k + 1)+ 2.0*tmp_exp
                             if (ierr/=QSUCCESS) then
                                 write(ls_integral_cfg%lupri,100) idens, num_dmat, imat
                                 call lsquit('ls_openrsp_one_oper_exp>> call QcMatGetMatProdTrace_f()', &
                                             ls_integral_cfg%lupri)
                             end if
+                            k = k + 2
                         end do
+
+                     end do
+                     do imat = 1, 3
                         ierr = QcMatDestroy_f(A=val_int(imat))
                         if (ierr/=QSUCCESS) then
-                            write(ls_integral_cfg%lupri,100) imat
-                            call lsquit('ls_openrsp_one_oper_exp>> call QcMatDestroy_f()', &
+                           write(ls_integral_cfg%lupri,100) imat
+                           call lsquit('ls_openrsp_one_oper_exp>> call QcMatDestroy_f()', &
                                         ls_integral_cfg%lupri)
                         end if
-                        offset_exp = offset_exp+2*num_dmat
-                    end do
+                     end do
+                    
                     deallocate(tmp_exp)
                     deallocate(val_int)
                 end if
@@ -2337,7 +2345,17 @@ module ls_openrsp_callback
                                    mem_dealloc
         use matrix_operations, only: mat_init,   &
                                      mat_assign, &
-                                     mat_free
+                                     mat_free,   &
+                                     mat_daxpy,   &
+                                     mat_set_from_full,   &
+                                     mat_to_full
+        use lsdalton_xcint_interface, only: xcint_set_grid,  &
+                                            xcint_integrate, &
+                                            XCINT_MODE_RKS, &
+                                            XCINT_PERT_EL, &
+                                            XCINT_PERT_GEO, &
+                                            XCINT_PERT_MAG_CGO, &
+                                            XCINT_PERT_MAG_LAO
         integer(kind=INTK), intent(in) :: xc_len_tuple, num_freq_configs
         integer(kind=QcPertInt), intent(in) :: xc_pert_tuple(xc_len_tuple)
         integer(kind=INTK), intent(in) :: pert_freq_category(xc_len_tuple * num_freq_configs)
@@ -2347,36 +2365,55 @@ module ls_openrsp_callback
         type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
+        ! data type of AO density matrices
+        integer(kind=INTK)  data_type(1)
         ! configuration of integrals
         type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_exp(:)
-         
         ! offset of expectation values
         integer(kind=INTK) offset_exp
         ! error information, loop counters
         integer(kind=4) ierr
-        integer(kind=INTK) i, j, k, m, n, p, s
+        integer(kind=INTK) i, j, k, m, n, p, s, t
         
         integer :: perts_for_xcint(xc_len_tuple)
-        integer :: xc_num_pert, ans_offset, curr_nblks, curr_npert, curr_pid, nblks
+        integer :: xc_num_pert, ans_offset, curr_nblks, curr_npert, curr_pid, nblks, nbast,nbsq
         integer, allocatable, dimension(:) :: geo_components, dmat_offsets, blk_sizes
         integer, allocatable, dimension(:) :: curr_offsets, curr_ind, curr_blk_sizes
         
         type(pid_tuple) :: pert
         type(pid_tuple), dimension(:), allocatable :: pert_powerset
         
-        type(QcMat), allocatable, dimension(:) :: dmat_holder_array
-        type(Matrix) :: tmp_mat
+        ! LSDalton Matrix pointer to the XC contribution
+        type(Matrix), pointer :: ptr_val_int
+        ! LSDalton Matrix pointer to the density matrix
+        type(Matrix), pointer :: ptr_dens_mat
         
         ! Simplified integer perturbation tuple array
         integer, allocatable, dimension(:,:) :: perts_int, curr_pert_int, blk_info, indices
         integer, allocatable, dimension(:,:) :: curr_blk_info
+           
+        real(kind=realk) :: dummy
+        real(kind=realk) :: num_electrons
+        real(kind=realk), allocatable :: dmat(:)
+        real(kind=realk), allocatable :: vxc(:)
+        type(matrix)     :: vxc_mat
         
         real :: tmp_xc_val(1), dummy_real(1)
-
         
-!         write(*,*) 'XC mat callback routine invoked'
+        write(*,*) 'Got into XC get mat routine'
+        
+        ! gets configuration of integrals
+        call c_f_pointer(user_ctx, ls_integral_cfg)
+
+!         return
+        
+        write(*,*) 'Going to set grid'
+        
+        call xcint_set_grid() 
+
+        write(*,*) 'XC mat callback routine invoked'
 
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
@@ -2395,6 +2432,28 @@ module ls_openrsp_callback
 !               write(*,*) 'dmat idx tuple', dmat_idx_tuple
 !               write(*,*) 'geo components', geo_components
            
+              ! allocates memory for density matrices used by XCint
+              nbast = ls_integral_cfg%nbast
+              allocate(dmat(2*nbast*nbast))
+              dmat = 0.0d0
+              
+! write(*,*) 'A'            
+              ! converts unperturbed density matrix to LSDALTON Matrix type
+              !FIXME: the unperturbed density matrix should be always real, right?
+              call ls_qcmatrix_get_host_mat(dens_mat(1), &
+                                            QREALMAT,    &
+                                            ptr_dens_mat)
+              call mat_to_full(ptr_dens_mat,1E0_realk,dmat(1:nbast*nbast))
+
+              ! this matrix will hold the output XC matrix or matrix
+              ! derivatives
+              ! it is OK to output this directly into an allocated matrix but
+              ! note that XCint
+              ! outputs vxc in double precision floats and assumes square,
+              ! dense matrices
+              allocate(vxc(nbast*nbast))
+              call mat_init(vxc_mat,nbast,nbast)
+
               do i = 1, num_int
                                
 !                  write(*,*) 'dmat offsets:', 1, i + 1
@@ -2406,9 +2465,54 @@ module ls_openrsp_callback
                     
                  ! MaR: Will only work when XCINT_PERT_NULL is implemented in XCint
                  ! If left unimplemented, consider switch to XCINT_PERT_EL as a hack
-                 
-                 !call xcint_wakeup_workers()
-                 
+
+                 ! gets the data type of the perturbed density matrix
+                 ierr = QcMatGetDataType_f(A=dens_mat(i+1),               &
+                                           num_blocks=NUM_COMPONENTS,     &
+                                           idx_block_row=IDX_BLOCKS(1:1), &
+                                           idx_block_col=IDX_BLOCKS(2:2), &
+                                           data_type=data_type)
+                 if (ierr/=QSUCCESS) then
+                     write(ls_integral_cfg%lupri,100) i
+                     call lsquit('ls_openrsp_xc_mat>> call QcMatGetDataType_f()', &
+                                 ls_integral_cfg%lupri)
+                 end if
+                 if (data_type(1)/=QREALMAT) then
+                     write(ls_integral_cfg%lupri,100) i
+                     call lsquit('ls_openrsp_xc_mat>> only real density matrices allowed', &
+                                 ls_integral_cfg%lupri)
+                 end if
+                 ! converts a perturbed density matrix to LSDALTON Matrix type
+                 call ls_qcmatrix_get_host_mat(dens_mat(i+1), &
+                                               data_type(1),  &
+                                               ptr_dens_mat)
+                 call mat_to_full(ptr_dens_mat,1E0_realk,dmat(nbast*nbast+1:2*nbast*nbast))
+
+                 vxc = 0.0d0
+                 call xcint_integrate(mode=XCINT_MODE_RKS,                   &
+                                      num_perturbations=1,                   &
+                                      perturbations=(/XCINT_PERT_EL/),       &
+                                      components=geo_components,             &
+                                      num_dmat=dmat_num_tuple,               &
+                                      perturbation_indices=dmat_idx_tuple,   &
+!                                     dmat=(/dens_mat(1), dens_mat(i + 1)/), &  ! now wrong since qcmatrix types are passed
+                                      dmat=dmat, &
+                                      get_exc=0,              &
+                                      exc=dummy,                  &
+                                      get_vxc=1,              &
+                                      vxc=vxc,                  &
+                                      num_electrons=num_electrons)
+
+!FIXME: whenever XCint accepts complex density matrices, the following
+!conversion and addition should be updated too
+                 ! converts XC contribution to LSDALTON Matrix type
+                 call ls_qcmatrix_get_host_mat(val_int(i), &
+                                               QREALMAT,   &
+                                               ptr_val_int)
+                 call mat_set_from_full(vxc,1E0_realk,vxc_mat)
+                 call mat_daxpy(1E0_realk,vxc_mat,ptr_val_int)
+
+ 
 !               call xcint_integrate(XCINT_MODE_RKS,               &
 !                                    1,                  &
 !                                    XCINT_PERT_NULL,              &
@@ -2429,6 +2533,9 @@ module ls_openrsp_callback
               
               end do
               
+              call mat_free(vxc_mat)
+              deallocate(dmat)              
+              deallocate(vxc)
               deallocate(geo_components)
               
               return
@@ -2465,15 +2572,14 @@ module ls_openrsp_callback
            case (OPENRSP_GEO_PERT)
            
                 ls_pert_orders(OPENRSP_GEO_PERT) = ls_pert_orders(OPENRSP_GEO_PERT) + 1
-                perts_int(i, 3) = 3 * 4 ! * num_atoms ! Find how to get number of atoms
-                ! NOW SET TO 4 ATOMS FOR DEBUGGING
-!                 perts_for_xcint(i) = XCINT_PERT_GEO
+                perts_int(i, 3) = 3 * num_atoms_in_mol
+                perts_for_xcint(i) = XCINT_PERT_GEO
                 
            case (OPENRSP_EL_PERT)
            
                 ls_pert_orders(OPENRSP_EL_PERT) = ls_pert_orders(OPENRSP_EL_PERT) + 1
                 perts_int(i, 3) = 3
-!                 perts_for_xcint(i) = XCINT_PERT_EL
+                perts_for_xcint(i) = XCINT_PERT_EL
                 
            case (OPENRSP_ELGR_PERT)
            
@@ -2485,13 +2591,13 @@ module ls_openrsp_callback
            
                 ls_pert_orders(OPENRSP_MAG_PERT) = ls_pert_orders(OPENRSP_MAG_PERT) + 1
                 perts_int(i, 3) = 3
-!                 perts_for_xcint(i) = XCINT_PERT_MAG
+                perts_for_xcint(i) = XCINT_PERT_MAG_LAO
                 
            case (OPENRSP_MAG0_PERT)
            
                 ls_pert_orders(OPENRSP_MAG0_PERT) = ls_pert_orders(OPENRSP_MAG0_PERT) + 1
                 perts_int(i, 3) = 3
-!                 perts_for_xcint(i) = XCINT_PERT_MAG0
+                perts_for_xcint(i) = XCINT_PERT_MAG_CGO
            
            case default
            
@@ -2595,7 +2701,27 @@ module ls_openrsp_callback
         ans_offset = 0
         
         m = 0
+
+        ! Size of basis set and it square for indexing and allocation
+        nbast = ls_integral_cfg%nbast
+        nbsq = nbast*nbast
         
+        ! allocates memory for density matrices used by XCint
+        allocate(dmat(dmat_num_tuple*nbast*nbast))
+        dmat = 0.0d0
+        
+        ! First matrix is always unperturbed D
+        ! converts unperturbed density matrix to LSDALTON Matrix type
+        ! Assuming real unperturbed density matrix
+        call ls_qcmatrix_get_host_mat(dens_mat(1), &
+                                      QREALMAT,    &
+                                      ptr_dens_mat)
+        call mat_to_full(ptr_dens_mat,1E0_realk,dmat(1:nbsq))
+
+        ! allocates memory for results from XCint        
+        allocate(vxc(nbast*nbast))
+        call mat_init(vxc_mat,nbast,nbast)
+
         ! For each frequency configuration:
         do i = 1, num_freq_configs
         
@@ -2668,25 +2794,16 @@ module ls_openrsp_callback
                  
               end do
               
-              ! Create appropriate dmat holder array and fill using available offset data
-              ! for addressing
-           
-              allocate(dmat_holder_array(dmat_num_tuple))
+              ! Fill dmat holder array using available offset data for addressing
+              do n = 2, dmat_num_tuple
+
+                 write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
               
-                 ! First matrix is always unperturbed D
-                 ! Or use QcMat assignment
-!                dmat_holder_array(1) = dens_mat(1)                 
-                 
-!                  write(*,*) 'dmat holder pos', 1, 'from big dmat pos', 1
-              
-!               do n = 2, dmat_num_tuple
-              
-!                  write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
-              
-                 ! Or use QcMat assignment
-!                  dmat_holder_array(n) = dens_mat(dmat_offsets(n) + curr_offsets(n))                 
-              
-!               end do
+                 call ls_qcmatrix_get_host_mat(dens_mat(dmat_offsets(n) + curr_offsets(n)), &
+                                               QREALMAT, ptr_dens_mat)
+                 call mat_to_full(ptr_dens_mat,1E0_realk,dmat((n - 1) * nbsq + 1 : n * nbsq))
+                            
+              end do
            
               ! For GEO perturbations: Make "component" array from appropriate subset of current
               ! index to give XCint           
@@ -2726,34 +2843,53 @@ module ls_openrsp_callback
               ! Find out the best way to handle this
               ! Removed dmat_to_comp_argument
               
-!               write(*,*) 'Callback argument summary:'
+!               write(*,*) 'about to go oob'
+!               write(*,*) size(dmat_idx_tuple)
+!               write(*,*) dmat_idx_tuple(1:3)
+!               write(*,*) 'passed oob'
 !               
-!               write(*,*) 'xc num pert', xc_num_pert
-!               write(*,*) 'perts for xcint', perts_for_xcint
-!               write(*,*) 'geo components', geo_components
-!               write(*,*) 'dmat num_tuple', dmat_num_tuple
-!               write(*,*) 'dmat idx tuple', dmat_idx_tuple
               
-!               call xcint_wakeup_workers()
-!               call xcint_integrate(INSERT_CONTEXT_HERE
-!                                    XCINT_MODE_RKS,               &
-!                                    INSERT_NUM_POINTS_HERE,       &
-!                                    INSERT_POINT_POINTER_HERE_4X_NUM_POINTS, &
-!                                    xc_num_pert,                  &
-!                                    perts_for_xcint,              &
-!                                    geo_components,               &
-!                                    dmat_num_tuple,               &
-!                                    dmat_idx_tuple,               &
-!                                    dmat_holder_array,            &
-!                                    0,                            &
-!                                    INSERT_DUMMY_ANSWER,          &
-!                                    1,                            &
-!                                    tmp_mat, &
-!                                    INSERT_NUM_ELECTRONS_WILL_BE_OVERWRITTEN)
+              do t = 1, dmat_num_tuple
+              
+                 write(*,*) 'dmat', t
+                 write(*,*) dmat((t - 1)*nbast*nbast + 1:(t)*nbast*nbast)
+                 write(*,*) ' '
+              
+              end do
+              
+              write(*,*) 'perturbations', perts_for_xcint
+              write(*,*) 'perturbation indices', (/(dmat_idx_tuple(t) - 1, t = 1, size(dmat_idx_tuple))/)
 
+              vxc = 0.0d0
+              
+              call xcint_integrate(mode=XCINT_MODE_RKS,               &
+                                   num_perturbations=xc_num_pert,&
+                                   perturbations=perts_for_xcint, &
+                                   components=geo_components,               &
+                                   num_dmat=dmat_num_tuple,               &
+                                   perturbation_indices= &
+                                   (/(dmat_idx_tuple(t) - 1, t = 1, size(dmat_idx_tuple))/),    &
+                                   dmat=dmat,                         &
+                                   get_exc=0,                            &
+                                   exc=dummy,          &
+                                   get_vxc=1,                            &
+                                   vxc=vxc, &
+                                   num_electrons=num_electrons)
+
+              write(*,*) 'vxc result', vxc                     
+                                   
 
               ! Assign result to answer array (now dummy code)
               ! val_int(ans_offset) = val_int(ans_offset) + tmp_mat
+
+!FIXME: whenever XCint accepts complex density matrices, the following
+!conversion and addition should be updated too
+              ! converts XC contribution to LSDALTON Matrix type
+              call ls_qcmatrix_get_host_mat(val_int(ans_offset), &
+                                            QREALMAT,            &
+                                            ptr_val_int)
+              call mat_set_from_full(vxc,1E0_realk,vxc_mat)
+              call mat_daxpy(1E0_realk,vxc_mat,ptr_val_int)
 
               
               ! Deallocate/destroy tmp matrix (now dummy code)
@@ -2762,7 +2898,6 @@ module ls_openrsp_callback
            
            
               deallocate(geo_components)
-              deallocate(dmat_holder_array)
               deallocate(curr_offsets)
            
            end do
@@ -2812,7 +2947,11 @@ module ls_openrsp_callback
            m = m + xc_len_tuple
            
         end do
-        
+
+        call mat_free(vxc_mat)
+        deallocate(dmat)
+        deallocate(vxc)
+100     format("ls_openrsp_xc_mat>> ",4I8)
     end subroutine
     
     
@@ -2845,7 +2984,17 @@ module ls_openrsp_callback
                                    mem_dealloc
         use matrix_operations, only: mat_init,   &
                                      mat_assign, &
-                                     mat_free
+                                     mat_free,   &
+                                     mat_daxpy,   &
+                                     mat_set_from_full,   &
+                                     mat_to_full
+        use lsdalton_xcint_interface, only: xcint_set_grid, &
+                                            xcint_integrate, &
+                                            XCINT_MODE_RKS, &
+                                            XCINT_PERT_EL, &
+                                            XCINT_PERT_GEO, &
+                                            XCINT_PERT_MAG_CGO, &
+                                            XCINT_PERT_MAG_LAO
         integer(kind=INTK), intent(in) :: xc_len_tuple, num_freq_configs
         integer(kind=QcPertInt), intent(in) :: xc_pert_tuple(xc_len_tuple)
         integer(kind=INTK), intent(in) :: pert_freq_category(xc_len_tuple * num_freq_configs)
@@ -2859,32 +3008,43 @@ module ls_openrsp_callback
         type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary results from LSDALTON
         real(kind=realk), allocatable :: tmp_exp(:)
-         
         ! offset of expectation values
         integer(kind=INTK) offset_exp
         ! error information, loop counters
         integer(kind=4) ierr
-        integer(kind=INTK) i, j, k, m, n, p, s
+        integer(kind=INTK) i, j, k, m, n, p, s, t, v
         
         integer :: perts_for_xcint(xc_len_tuple)
-        integer :: xc_num_pert, ans_offset, curr_nblks, curr_npert, curr_pid, nblks
+        integer :: xc_num_pert, ans_offset, curr_nblks, curr_npert, curr_pid, nblks,nbast,nbsq
         integer, allocatable, dimension(:) :: geo_components, dmat_offsets, blk_sizes
         integer, allocatable, dimension(:) :: curr_offsets, curr_ind, curr_blk_sizes
         
         type(pid_tuple) :: pert
         type(pid_tuple), dimension(:), allocatable :: pert_powerset
         
-        type(QcMat), allocatable, dimension(:) :: dmat_holder_array
-        
         ! Simplified integer perturbation tuple array
         integer, allocatable, dimension(:,:) :: perts_int, curr_pert_int, blk_info, indices
         integer, allocatable, dimension(:,:) :: curr_blk_info
         
-        real :: tmp_xc_val(1), dummy_real(1)
-
+        ! LSDalton Matrix pointer to the density matrix
+        type(Matrix), pointer :: ptr_dens_mat
+        ! full array for density matrices used by XCint
+        real(kind=realk), allocatable :: dmat(:)
+        ! dummy matrix for passing to xcint
+        real(kind=realk), allocatable :: dummy_vxc(:)
         
-!         write(*,*) 'XC exp callback routine invoked'
 
+        real(kind=realk) :: tmp_xc_val, num_electrons
+        
+        integer :: mode
+        
+        ! gets configuration of integrals
+        call c_f_pointer(user_ctx, ls_integral_cfg)
+
+!         return
+        
+        call xcint_set_grid()
+        
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
 
@@ -2913,15 +3073,14 @@ module ls_openrsp_callback
            case (OPENRSP_GEO_PERT)
            
                 ls_pert_orders(OPENRSP_GEO_PERT) = ls_pert_orders(OPENRSP_GEO_PERT) + 1
-                perts_int(i, 3) = 3 * 4 ! * num_atoms ! Find how to get number of atoms
-                ! NOW SET TO 4 ATOMS FOR DEBUGGING
-!                 perts_for_xcint(i) = XCINT_PERT_GEO
+                perts_int(i, 3) = 3 * num_atoms_in_mol
+                perts_for_xcint(i) = XCINT_PERT_GEO
                 
            case (OPENRSP_EL_PERT)
            
                 ls_pert_orders(OPENRSP_EL_PERT) = ls_pert_orders(OPENRSP_EL_PERT) + 1
                 perts_int(i, 3) = 3
-!                 perts_for_xcint(i) = XCINT_PERT_EL
+                perts_for_xcint(i) = XCINT_PERT_EL
                 
            case (OPENRSP_ELGR_PERT)
            
@@ -2933,13 +3092,13 @@ module ls_openrsp_callback
            
                 ls_pert_orders(OPENRSP_MAG_PERT) = ls_pert_orders(OPENRSP_MAG_PERT) + 1
                 perts_int(i, 3) = 3
-!                 perts_for_xcint(i) = XCINT_PERT_MAG
+                perts_for_xcint(i) = XCINT_PERT_MAG_LAO
                 
            case (OPENRSP_MAG0_PERT)
            
                 ls_pert_orders(OPENRSP_MAG0_PERT) = ls_pert_orders(OPENRSP_MAG0_PERT) + 1
                 perts_int(i, 3) = 3
-!                 perts_for_xcint(i) = XCINT_PERT_MAG0
+                perts_for_xcint(i) = XCINT_PERT_MAG_CGO
            
            case default
            
@@ -3044,6 +3203,32 @@ module ls_openrsp_callback
         
         m = 0
         
+        
+        
+        
+        ! Size of basis set and it square for indexing and allocation
+        nbast = ls_integral_cfg%nbast
+        nbsq = nbast*nbast
+        
+        ! allocates memory for density matrices used by XCint
+        allocate(dmat(dmat_num_tuple*nbsq))
+        dmat = 0.0d0
+        
+        ! First matrix is always unperturbed D
+        ! converts unperturbed density matrix to LSDALTON Matrix type
+        ! Assuming real unperturbed density matrix
+        call ls_qcmatrix_get_host_mat(dens_mat(1), &
+                                      QREALMAT,    &
+                                      ptr_dens_mat)
+        call mat_to_full(ptr_dens_mat,1E0_realk,dmat(1:nbsq))
+        
+        ! allocate dummy vxc argument
+        allocate(dummy_vxc(nbast*nbast))
+        dummy_vxc = 0.0d0
+        
+        
+
+
         ! For each frequency configuration:
         do i = 1, num_freq_configs
         
@@ -3116,25 +3301,16 @@ module ls_openrsp_callback
                  
               end do
               
-              ! Create appropriate dmat holder array and fill using available offset data
-              ! for addressing
-           
-              allocate(dmat_holder_array(dmat_num_tuple))
+              ! Fill dmat holder array using available offset data for addressing
+              do n = 2, dmat_num_tuple
+
+                 write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
               
-                 ! First matrix is always unperturbed D
-                 ! Or use QcMat assignment
-!                dmat_holder_array(1) = dens_mat(1)                 
-                 
-!                  write(*,*) 'dmat holder pos', 1, 'from big dmat pos', 1
-              
-!               do n = 2, dmat_num_tuple
-              
-!                  write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
-              
-                 ! Or use QcMat assignment
-!                  dmat_holder_array(n) = dens_mat(dmat_offsets(n) + curr_offsets(n))                 
-              
-!               end do
+                 call ls_qcmatrix_get_host_mat(dens_mat(dmat_offsets(n) + curr_offsets(n)), &
+                                               QREALMAT, ptr_dens_mat)
+                 call mat_to_full(ptr_dens_mat,1E0_realk,dmat((n - 1) * nbsq + 1 : n * nbsq))
+                            
+              end do
            
               ! For GEO perturbations: Make "component" array from appropriate subset of current
               ! index to give XCint           
@@ -3162,19 +3338,44 @@ module ls_openrsp_callback
               ! Increment answer holder array counter by one
               ans_offset = ans_offset + 1
               
-              tmp_xc_val = (/0.0/)
+              tmp_xc_val = 0.0d0
               
-!               write(*,*) 'Callback argument summary:'
-!               
-!               write(*,*) 'xc num pert', xc_num_pert
-!               write(*,*) 'perts for xcint', perts_for_xcint
-!               write(*,*) 'geo components', geo_components
-!               write(*,*) 'dmat num_tuple', dmat_num_tuple
-!               write(*,*) 'dmat idx tuple', dmat_idx_tuple
-!               
+              
+              write(*,*) 'XC exp argument summary:'
+              write(*,*) 'num perturbations', xc_num_pert
+              write(*,*) 'perturbations', perts_for_xcint
+              write(*,*) 'components', geo_components
+              write(*,*) 'num dmat', dmat_num_tuple
+              
+              do t = 1, dmat_num_tuple
+              
+                 write(*,*) 'dmat', t
+                 write(*,*) dmat((t - 1)*nbast*nbast + 1:(t)*nbast*nbast)
+                 write(*,*) ' '
+              
+              end do
+              write(*,*) 'perturbation indices', (/(dmat_idx_tuple(t) - 1, t = 1, size(dmat_idx_tuple))/)
+              
 
+              call xcint_integrate(mode=XCINT_MODE_RKS,               &
+                                   num_perturbations=xc_num_pert,&
+                                   perturbations=perts_for_xcint, &
+                                   components=geo_components,               &
+                                   num_dmat=dmat_num_tuple,               &
+!                                    perturbation_indices=dmat_idx_tuple,    &
+                                   perturbation_indices= &
+                                   (/(dmat_idx_tuple(t) - 1, t = 1, size(dmat_idx_tuple))/),    &
+                                   dmat=dmat,                         &
+                                   get_exc=1,                            &
+                                   exc=tmp_xc_val,          &
+                                   get_vxc=0,                            &
+                                   vxc=dummy_vxc, &
+                                   num_electrons=num_electrons)
               
-              ! Make XCint call
+              
+              
+              write(*,*) 'result from xc exp', tmp_xc_val
+              
               
               ! FIXME (MaR): some arguments may not be c type
               ! (dmat_num_tuple, dmat_idx_tuple and more)
@@ -3187,21 +3388,20 @@ module ls_openrsp_callback
 !                                    geo_components,               &
 !                                    dmat_num_tuple,               &
 !                                    dmat_idx_tuple,               &
-!                                    dmat_holder_array,            &
+!                                    dmat,                         &
 !                                    1,                            &
 !                                    tmp_xc_val,                   &
 !                                    0)
               
               
               ! Add returned data to appropriate answer holder array element
-!               val_exp(ans_offset) = val_exp(ans_offset) + cmplx(tmp_xc_val(1), 0.0d0)
+              val_exp(2 * ans_offset - 1) = val_exp(2 * ans_offset - 1 ) + tmp_xc_val
 
 
            
            
            
               deallocate(geo_components)
-              deallocate(dmat_holder_array)
               deallocate(curr_offsets)
            
            end do
@@ -3252,7 +3452,9 @@ module ls_openrsp_callback
            
         end do
         
+        deallocate(dummy_vxc)
         
+        deallocate(dmat)
         
         
 !         xc_num_pert = xc_len_tuple
@@ -3586,10 +3788,11 @@ module ls_openrsp_callback
 !            m = m + xc_len_tuple
 !            
 !         end do
+100     format("ls_openrsp_xc_exp>> ",4I8)
         
     end subroutine
     
-    
+        
     
 
 end module ls_openrsp_callback

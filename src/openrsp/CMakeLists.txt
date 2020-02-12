@@ -26,6 +26,56 @@ if(cmake_build_type_tolower STREQUAL "debug")
   set(OPENRSP_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -DOPENRSP_DEBUG")
 endif()
 
+option(ENABLE_XCINT "Enable XCint interface and library" ON)
+if(ENABLE_XCINT)
+  include(FetchContent)
+
+  FetchContent_Populate(xcint_sources
+    QUIET
+    GIT_REPOSITORY
+      https://github.com/dftlibs/xcint.git
+    GIT_TAG
+      52d9df1b17c0b0f110f9b3eea96973e972f2e116
+    )
+
+  add_subdirectory(
+    ${xcint_sources_SOURCE_DIR}
+    ${xcint_sources_BINARY_DIR}
+    )
+
+  add_library(
+    lsdalton_xcint_interface
+    lsdalton_xcint_interface.F90
+    )
+
+  target_compile_options(
+    lsdalton_xcint_interface
+    PRIVATE
+      "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+    )
+
+  target_link_libraries(
+    lsdalton_xcint_interface
+    PRIVATE
+      xcint_fortran
+      xcint
+      lsutil
+    )
+
+  target_include_directories(
+    lsdalton_xcint_interface
+    PRIVATE
+      ${PROJECT_BINARY_DIR}/src/openrsp/xcint_sources-build/modules/
+    )
+
+  target_link_libraries(
+    ls_openrsp_wrapper
+    PRIVATE
+      lsdalton_xcint_interface
+    )
+endif()
+
+
 # Because QcMatrix library generates a header file in its build directory,
 # and OpenRSP needs this header file and other header files in the
 # source repository of QcMatrix library, and the macro add_external()
@@ -73,6 +123,11 @@ set(OPENRSP_LIB_DIR
 target_include_directories(ls_openrsp_wrapper
   PUBLIC
     ${OPENRSP_HEADER_DIR}
+  )
+
+target_compile_options(ls_openrsp_wrapper
+  PRIVATE
+    "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 target_link_libraries(ls_openrsp_wrapper
