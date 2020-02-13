@@ -29,7 +29,7 @@ use soeo_typedef,only: soeoinp_set_default_config
 !use matrix_module!, only: matrix
 use typedef, only: integral_set_default_config
 use arhDensity, only: arh_set_default_config
-use av_utilities, only: av_set_default_config, av_shutdown
+use av_utilities, only: av_set_default_config
 use diagonalization, only: diag_lshift_dorth, &
      & diag_lshift_search, diag_lshift_none, diag_lshift_vanlenthe, &
      & diag_set_default_config
@@ -261,7 +261,6 @@ implicit none
    !> Contains info, settings and data for entire calculation
    type(ConfigItem), intent(inout) :: config
 
-   call av_shutdown(config%av)
    call free_Moleculeinfo(config%Molecule)
    call free_MCDinputitem(config%response%MCDinput)
 end subroutine config_shutdown

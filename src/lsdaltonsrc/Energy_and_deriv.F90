@@ -166,15 +166,18 @@ contains
           call mat_free(config%decomp%lcv_CMO)
        endif
 
-       if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then !FIXME: put this somewhere else!
-          ! Need to free memory allocated previously in LSDALTON driver
-          call mat_free(config%av%Fprev)
-          call mat_free(config%av%Dprev)
+       if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
           call mat_init(config%av%Fprev,nbast,nbast)
           call mat_init(config%av%Dprev,nbast,nbast)
        endif
 
        Call scfloop(H1,F,D,S,E,ls,config)
+
+       if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
+          call mat_free(config%av%Fprev)
+          call mat_free(config%av%Dprev)
+       endif
+
        if (config%opt%cfg_incremental) call ks_free_incremental_fock()
        ! Add a Grimme correction to the energy
        ! E = E + ls%setting%EDISP

@@ -15,7 +15,7 @@ MODULE av_utilities
    USE Matrix_operations
    private
    public :: util_HistoryStore, cfg_set, AvItem, av_set_default_config,&
-        & av_shutdown, queue_init, queue_free, queue_on_disk, queue_from_disk,&
+        & queue_init, queue_free, queue_on_disk, queue_from_disk,&
         & add_to_queue, Queue_update_TrDSDS, flush_queue, get_average_arr, &
         & util_GET_PROJ_PART
    !> \brief Stores Fock/density mats for DIIS and EDIIS
@@ -208,20 +208,6 @@ implicit none
       av%DEBUG_RH_MU_E        = .false.
 
 end subroutine av_set_default_config
-
-!> \brief Free matrices used for SCF averaging.
-!> \author S. Host
-!> \date March 2010
-!> \param av Used to store info about SCF averaging
-subroutine av_shutdown(av)
-implicit none
-   type(AvItem), intent(inout) :: av
-
-   if (av%CFG_averaging == av%CFG_AVG_van_lenthe) then
-      call mat_free(av%Fprev)
-      call mat_free(av%Dprev)
-   endif
-end subroutine av_shutdown
 
    !> \brief Initialize queue.
    !> \author L. Thogersen
