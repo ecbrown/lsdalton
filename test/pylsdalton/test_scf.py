@@ -29,6 +29,7 @@ def test_diagonalize(shared_datadir, pylsd_instance):
         allow_pickle=False,
     )
 
+    nocc = pylsd.number_electrons()//2
     # Diagonalize using LSDALTON
     energies, CMO = pylsd.diagonalize(hamiltonian, metric)
     # Diagonalize using scipy.linalg.eigh
@@ -37,8 +38,9 @@ def test_diagonalize(shared_datadir, pylsd_instance):
     CMO_ = np.transpose(CMO_)
 
     # Create density matrix
-    density = np.einsum("ik,jk->ij", CMO, CMO)
-    density_ = np.einsum("ik,jk->ij", CMO_, CMO_)
+    density = np.einsum("ki,kj->ij", CMO[0:nocc,:], CMO[0:nocc,:])
+    density_ = np.einsum("ki,kj->ij", CMO_[0:nocc,:], CMO_[0:nocc,:])
+    density__ = pylsd.diagonal_density(hamiltonian, metric)
 
     energies = energies
     assert energies == pytest.approx(ref_E)
@@ -47,6 +49,5 @@ def test_diagonalize(shared_datadir, pylsd_instance):
     assert energies_ == pytest.approx(energies)
 
     assert density == pytest.approx(ref_density)
-    # Cross-check with SciPy eigh
-    assert density_ == pytest.approx(ref_density)
     assert density_ == pytest.approx(density)
+    assert density__ == pytest.approx(density)

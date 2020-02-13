@@ -18,6 +18,7 @@ __all__ = [
     "exchange_correlation_matrix"
     "fock_matrix"
     "eri",
+    "diagonal_density",
     "sample_dal",
     "sample_mol",
 ]

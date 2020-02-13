@@ -92,7 +92,7 @@ def test_XC(shared_datadir, pylsd_instance):
         allow_pickle=False,
     )
 
-    XC, EXC = pylsd.exchange_correlation_matrix(density, testElectrons=False)
+    EXC, XC = pylsd.exchange_correlation_matrix(density, testElectrons=False)
 
     ref_XC = np.load(
         pathlib.Path(shared_datadir / "XC.npy").resolve(),

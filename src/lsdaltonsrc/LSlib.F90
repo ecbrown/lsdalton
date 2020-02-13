@@ -380,6 +380,74 @@ matrix_type = mtype_save
 
 END SUBROUTINE LSlib_diagonalize
 
+!> \brief Calculates the AO density by diagonalization, and construction from the occupied MOs
+!> \author S. Reine
+!> \date 2019-11-20
+!> \param D The AO density matrix
+!> \param H The AO hamiltonian matrix
+!> \param S The AO overlap matrix
+!> \param nbast The number of AO basis functions
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The default error-unit. If -1 on input it opens default LSDALTON.ERR
+!>
+!> Solves
+!>    H C = E S C, and constructs D = C C^T
+!>
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_diagonal_density(D, H, S, nbast, lupri, luerr)
+  use precision
+  use Matrix_module
+  use Matrix_Operations
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+  use matrix_operations_aux, only: mat_density_from_orbs
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,lupri,luerr
+Real(realk),intent(out) :: D(nbast,nbast)
+Real(realk),intent(in)  :: H(nbast,nbast)
+Real(realk),intent(in)  :: S(nbast,nbast)
+!
+TYPE(MATRIX),target   :: Cmat,Dmat,Hmat,Smat
+Integer               :: mtype_save, nocc
+real(realk), pointer  :: E(:)
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_diagonal_density error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_diagonal_density. Basis-function mismatch',lupri)
+IF (matrix_type.EQ.mtype_unres_dense) &
+     & CALL lsQUIT('Error in LSlib_diagonal_density. Unrestricted not implemented', lupri)
+
+nocc = LSlibconfig%integral%nelectrons/2
+
+!this will most likely fail for ScaLapack
+mtype_save = matrix_type
+matrix_type = mtype_dense
+
+call mem_alloc(E,nbast)
+CALL mat_init(Cmat,nbast,nbast)
+CALL mat_init(Dmat,nbast,nbast)
+CALL mat_init(Hmat,nbast,nbast)
+CALL mat_init(Smat,nbast,nbast)
+call dcopy(nbast*nbast,H,1,Hmat%elms,1)
+call dcopy(nbast*nbast,S,1,Smat%elms,1)
+
+CALL mat_diag_f(Hmat,Smat,E,Cmat)
+CALL mat_density_from_orbs(Cmat,Dmat,nocc,nocc,nocc)
+
+call dcopy(nbast*nbast,Dmat%elms,1,D,1)
+
+CALL mat_free(Smat)
+CALL mat_free(Hmat)
+CALL mat_free(Dmat)
+CALL mat_free(Cmat)
+call mem_dealloc(E)
+
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_diagonal_density
+
 !> \brief Calculates the Exchange AO-matrix
 !> \author S. Reine
 !> \date 2013-01-22

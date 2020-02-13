@@ -3,7 +3,7 @@ import sys
 import numpy as np
 from cffi import FFI
 sys.path.append(os.getenv('LSDALTON_PY_MODULE_PATH'))
-import lsdaltonpy # isort: skip
+import pylsdalton # isort: skip
 
 dal = '''**GENERAL
 .TIME
@@ -31,32 +31,32 @@ with open("LSDALTON.INP", "w") as dal_file:
 with open("MOLECULE.INP", "w") as mol_file:
     mol_file.write(mol)
 
-lsdaltonpy.create()
+pylsdalton.create()
 
-natoms = lsdaltonpy.number_atoms()
-nbasis = lsdaltonpy.number_basis()
-naux = lsdaltonpy.number_aux()
-nelectron = lsdaltonpy.number_electrons()
+natoms = pylsdalton.number_atoms()
+nbasis = pylsdalton.number_basis()
+naux = pylsdalton.number_aux()
+nelectron = pylsdalton.number_electrons()
 nocc = nelectron/int(2)
 
 print("---dimensions: Atoms = ", natoms, " nBasis = ", nbasis, " nAux = ", naux, " nElectrons =", nelectron)
 print("---number of occupied orbitals", nocc)
 
 #LSDalton calls to 1-electron matrices
-overlap = lsdaltonpy.overlap_matrix()
-kinetic = lsdaltonpy.kinetic_energy_matrix()
-nucel = lsdaltonpy.nuclear_electron_attraction_matrix()
+overlap = pylsdalton.overlap_matrix()
+kinetic = pylsdalton.kinetic_energy_matrix()
+nucel = pylsdalton.nuclear_electron_attraction_matrix()
 oneel = np.add(kinetic, nucel)
 
 #H1 start guess
-CMO, orbital_energies = lsdaltonpy.diagonalize(oneel, overlap)
-occ_mos = CMO[0:int(nocc)-1,:]
-density = np.matmul(np.transpose(occ_mos), occ_mos)
+orbital_energies, CMO = pylsdalton.diagonalize(oneel, overlap)
+occ_mos = CMO[0:int(nocc),:]
+
+density = np.einsum("ki,kj->ij", occ_mos, occ_mos)
 
 density2 = np.zeros(shape=(2,nbasis,nbasis), dtype=np.float64)
 density2[0,:,:] = density
 density2[1,:,:] = density
-
 
 print("---core-nucleous oribtal energies", orbital_energies)
 print("---number of occupied electrons", nocc)
@@ -64,6 +64,8 @@ print("---homo energy", orbital_energies[int(nocc)-1])
 print("---lumo energy", orbital_energies[int(nocc)])
 print("---MOs")
 print(CMO)
+print("---occ MOs")
+print(occ_mos)
 
 print("---H1DIAG density")
 print(density)
@@ -72,9 +74,9 @@ print("--trace(DS) electrons", trace)
 
 
 #LSDalton calls to 2-electron matrices
-coulomb = lsdaltonpy.coulomb_matrix(density)
-exchange = lsdaltonpy.exchange_matrix(density2)
-exchange_correlation, XC_energy = lsdaltonpy.exchange_correlation_matrix(density, testElectrons = False)
+coulomb = pylsdalton.coulomb_matrix(density)
+exchange = pylsdalton.exchange_matrix(density2)
+exchange_correlation, XC_energy = pylsdalton.exchange_correlation_matrix(density, testElectrons = False)
 
 fock = oneel + np.multiply(2.0, coulomb) + exchange + exchange_correlation
 
@@ -99,7 +101,7 @@ print(fock)
 #
 
 #Full fock matrix in one LSDalton call
-ffock = lsdaltonpy.fock_matrix(density, testElectrons = False)
+ffock = pylsdalton.fock_matrix(density, testElectrons = False)
 print("---ffock")
 print(ffock)
 
@@ -107,7 +109,7 @@ print("---diff")
 print(ffock - fock)
 
 # 4-center electron-repulsion integrals (ERIs)
-eri = lsdaltonpy.eri('RRRRC')
+eri = pylsdalton.eri('RRRRC')
 
 # Form Coulomb matrix from ERIs 
 Jeri = np.einsum('abcde,cd', eri, density)
@@ -123,11 +125,11 @@ print(Jeri - coulomb)
 
 # - Integrals
 #       (ab|alpha)
-ab_alpha = lsdaltonpy.eri('DERRC')
+ab_alpha = pylsdalton.eri('DERRC')
 ab_alpha.shape = (nbasis, nbasis, naux)
 
 #       (alpha|beta)
-alpha_beta = lsdaltonpy.eri('DEDEC')
+alpha_beta = pylsdalton.eri('DEDEC')
 alpha_beta.shape = (naux, naux)
 
 
@@ -158,7 +160,7 @@ print(dfJ)
 #print("---eri")
 #print(eri.tolist())
 
-#alpha_beta = lsdaltonpy.eri('DEDEH')
+#alpha_beta = pylsdalton.eri('DEDEH')
 
-lsdaltonpy.destroy()
+pylsdalton.destroy()
 

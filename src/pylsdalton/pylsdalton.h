@@ -66,6 +66,10 @@ void pylsd_diagonalize(double *C, double *E, const double *H, const double *S,
                       int nbasis);
 
 PYLSDALTON_API
+void pylsd_diagonal_density(double *D, const double *H, const double *S,
+                      int nbasis);
+
+PYLSDALTON_API
 void pylsd_eri(double *eri, const int *dims, const char spec[5]);
 
 #ifdef __cplusplus
