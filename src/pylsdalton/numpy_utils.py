@@ -38,7 +38,7 @@ def numpy_XC_matrix(routine, Dmat, testElectrons):
     pXC = ffi.from_buffer("double*", XC_energy, require_writable=True)
 
     routine(pmat, pDmat, N, nmat, pXC, testElectrons)
-    return mat, XC_energy
+    return XC_energy, mat
 
 
 def numpy_diagonalize(routine, Hmat, Smat):
@@ -51,3 +51,12 @@ def numpy_diagonalize(routine, Hmat, Smat):
     pE = ffi.from_buffer("double*", energies, require_writable=True)
     routine(pMOs, pE, pH, pS, N)
     return energies, MOs
+
+def numpy_diagonal_density(routine, Hmat, Smat):
+    N = lib.pylsd_nbasis()
+    pH = ffi.from_buffer("double*", Hmat)
+    pS = ffi.from_buffer("double*", Smat)
+    D = np.zeros(shape=(N, N), dtype=np.float64)
+    pD = ffi.from_buffer("double*", D, require_writable=True)
+    routine(pD, pH, pS, N)
+    return D

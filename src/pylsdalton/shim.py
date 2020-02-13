@@ -288,6 +288,40 @@ def diagonalize(Hmat, Smat):
     """
     return numpy_diagonalize(lib.pylsd_diagonalize, Hmat, Smat)
 
+def diagonal_density(Hmat, Smat):
+    r"""Solves the secular equations
+    .. math::
+       \mathbf{H}\mathbf{C} = \mathbf{S}\mathbf{C}\epsilon
+       
+       and constructs the AO density matrix from
+    .. math::
+       \mathbf{D} = \mathbf{C}\mathbf{C}^T
+
+
+    Parameters
+    ----------
+    Hmat : np.array
+      The AO-basis Hamiltonian matrix.
+    Smat : np.array
+      The AO-basis metric matrix, e.g. AO overlap matrix.
+
+    Returns
+    -------
+    Dmat : np.array
+      The AO density matrix
+
+    Notes
+    -----
+    Using this function is equivalent to:
+
+    .. code-block:: python
+
+       from scipy.linalg import eigh
+       E, CMO = eigh(a=Hmat, b=Smat)
+       CMO_occ = CMO[0:nocc,:]
+       Dmat = np.transpose(CMO_occ)*CMO_occ
+    """
+    return numpy_diagonal_density(lib.pylsd_diagonal_density, Hmat, Smat)
 
 def eri(specs):
     r"""Calculates electron-repulsion integrals.

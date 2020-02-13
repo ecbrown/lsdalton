@@ -57,7 +57,7 @@ contains
    OnMaster       = .TRUE.
    luerr = LSlibconfig%luerr
    lupri = LSlibconfig%lupri
-   call LSlib_free(OnMaster,lupri,luerr)
+   call LSlib_free(OnMaster,lupri,luerr, .FALSE.)
 
    end subroutine pylsd_destroy
 
@@ -283,6 +283,28 @@ contains
    call LSlib_diagonalize(C,E,H,S,nbasis_,lupri,luerr)
 
    end subroutine pylsd_diagonalize
+
+   !> \brief Calculates the AO density from MOs obtained by diagonalization (from the lsdalton instance)
+   !> \author S. Reine
+   !> \date 2020-02-12
+   !> \param D The AO density matrix (allocated outside)
+   !> \param H The AO Hamiltonian matrix (allocated outside)
+   !> \param S The AO overlap matrix (allocated outside)
+   !> \param nbasis The number of AO basis functions
+   subroutine pylsd_diagonal_density(D, H, S, nbasis) bind(c)
+   integer(c_int), intent(in), value :: nbasis
+   real(c_double), intent(inout) :: D(nbasis,nbasis)
+   real(c_double), intent(in) :: H(nbasis,nbasis)
+   real(c_double), intent(in) :: S(nbasis,nbasis)
+   !
+   integer                    :: lupri, luerr, nbasis_
+
+   luerr = LSlibconfig%luerr
+   lupri = LSlibconfig%lupri
+   nbasis_ = int(nbasis, kind=intk)
+   call LSlib_diagonal_density(D, H, S, nbasis_, lupri, luerr)
+
+   end subroutine pylsd_diagonal_density
 
    !> \brief Calculates the electron-repulsion integrals (ERIs) (from the lsdalton instance)
    !> \author S. Reine
