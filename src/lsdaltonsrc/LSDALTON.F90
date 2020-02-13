@@ -305,7 +305,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
              config%decomp%decompMatInit_lcv_CMO = .FALSE.
           endif
 
-          if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then !FIXME: put this somewhere else!
+          if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
              call mat_init(config%av%Fprev,nbast,nbast)
              call mat_init(config%av%Dprev,nbast,nbast)
           endif
@@ -315,6 +315,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
           config%opt%opt_quit=.false.
           call scfloop(H1,F,D,S,E,ls,config)
 
+        if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
+           call mat_free(config%av%Fprev)
+           call mat_free(config%av%Dprev)
+        endif
 
           call mat_scal(2._realk,D(1))
 
@@ -425,7 +429,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
         CALL Print_Memory_info(lupri,'after decomposition')
 
-        if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then !FIXME: put this somewhere else!
+        if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
            call mat_init(config%av%Fprev,ndim,ndim)
            call mat_init(config%av%Dprev,ndim,ndim)
         endif
@@ -474,6 +478,10 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
               call scfloop(H1,F,D,S,E,ls,config)
            endif
            CALL Print_Memory_info(lupri,'after scfloop')
+        endif
+        if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
+           call mat_free(config%av%Fprev)
+           call mat_free(config%av%Dprev)
         endif
 
         IF(config%decomp%cfg_DumpDensRestart)THEN !default true

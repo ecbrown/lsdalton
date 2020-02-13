@@ -2227,7 +2227,7 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
   endif
 #endif
   
-  if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then !FIXME: put this somewhere else!
+  if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
      call mat_init(config%av%Fprev,nbast,nbast)
      call mat_init(config%av%Dprev,nbast,nbast)
   endif
@@ -2241,6 +2241,12 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
      call revert_Low_accuracy_start_settings(config%lupri,ls,config,LAStype)
   ENDIF
   call scfloop(H1,F,Dval,S,E,ls,config)
+
+  if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
+     call mat_free(config%av%Fprev)
+     call mat_free(config%av%Dprev)
+  endif
+
   write(   * ,'(4X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
   write(config%lupri,'(4X,A)') 'Level 2 minimization done! Starting Level 3 minimization...'
   Write(ls%lupri,'(4X,A)')'Level 3 is the final level of the TRILEVEL algorithm '
@@ -2250,10 +2256,6 @@ nbastL3 = ls%input%basis%BINFO(REGBASPARAM)%nbast !nbast for level 3 basis
   write(config%lupri,*)
   config%opt%optlevel = 3
   ls%optlevel = 3
-   if (config%av%CFG_averaging == config%av%CFG_AVG_van_lenthe) then
-      call mat_free(config%av%Fprev)
-      call mat_free(config%av%Dprev)
-   endif
 
   !Dump level 2 density matrix to disk
   !densL2_lun = -1
