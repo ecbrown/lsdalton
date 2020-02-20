@@ -4,8 +4,6 @@ variables:
   GIT_SUBMODULE_STRATEGY: "recursive"
   LSDALTON_DEVELOPER: "1"
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
-  BUILD_COMMAND: "cmake --build . -- --jobs=2 VERBOSE=1"
-  CTEST_COMMAND: "ctest --output-on-failure -L ContinuousIntegration"
 
 mpi-gcc-int64:
   image: quay.io/dev-cafe/ubuntu18.04-conda
@@ -47,7 +45,7 @@ mpi-gcc-int64:
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing
-    - cmake --build . -- --jobs=2 | tee build.log
+    - cmake --build . -- | tee build.log
     - echo Test step executing
     - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=1 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
@@ -94,7 +92,7 @@ openmp-gcc:
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing
-    - cmake --build . -- --jobs=2 | tee build.log
+    - cmake --build . -- | tee build.log
     - echo Test step executing
     - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
@@ -142,7 +140,7 @@ hybrid-gcc-int64:
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing
-    - cmake --build . -- --jobs=2 | tee build.log
+    - cmake --build . -- | tee build.log
     - echo Test step executing
     - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=2 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
