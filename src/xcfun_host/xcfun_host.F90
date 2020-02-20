@@ -1,12 +1,15 @@
 module xcfun_host
   use precision
+  use, intrinsic :: iso_c_binding, only: c_ptr, &
+                                         c_null_ptr, &
+                                         c_associated
 #ifdef VAR_XCFUN
   use xcfun
 #endif
   implicit none
   type xc_functional
     character(len=1024)         :: DFTfuncString
-    integer                     :: XCFUNfunctional
+    type(c_ptr)                 :: XCFUNfunctional
     integer                     :: len
     logical                     :: gga
     logical                     :: meta
@@ -14,7 +17,7 @@ module xcfun_host
     type(xc_functional),pointer :: next
   end type xc_functional
 
-  integer,save :: XCFunFunctional
+  type(c_ptr),save :: XCFunFunctional
   logical,save :: USEXCFUN,XCFUN_DOGGA,XCFUN_DOMETA
   integer,parameter :: xcfun_type_lda=1
   integer,parameter :: xcfun_type_gga=2
@@ -54,7 +57,7 @@ module xcfun_host
     XCFUNfunctional = xcfun_host_get_func(DFTfuncString,hfweight)
 
     !Generate a new functional if it does not already exist
-    IF (XCFUNfunctional.EQ.-1) THEN
+    IF (.not. c_associated(XCFUNfunctional)) THEN
        CALL xcfun_host_add_functional(DFTfuncString,hfweight,lupri)
     ENDIF
 #else
@@ -64,21 +67,21 @@ module xcfun_host
   end subroutine xcfun_host_init
 
 #ifdef VAR_XCFUN
-  FUNCTION xcfun_host_get_func(DFTfuncString,hfweight)
+  FUNCTION xcfun_host_get_func(DFTfuncString,hfweight) result(fun)
   implicit none
   character(*) :: DFTfuncString
   real(realk)  :: hfweight
-  integer      :: xcfun_host_get_func
+  type(c_ptr)  :: fun
   !
   integer :: ifunc,lenght
   type(xc_functional),pointer   :: current
 
   lenght = len(DFTfuncString)
-  xcfun_host_get_func = -1
   current => xcfun_host_first
+  fun = c_null_ptr
   DO ifunc=1,num_xc_functionals
     IF (DFTfuncString(1:lenght) == current%DFTfuncString(1:lenght)) THEN
-      xcfun_host_get_func = current%XCFUNfunctional
+      fun                 = current%XCFUNfunctional
       hfweight            = current%hfweight
       XCFUN_DOGGA         = current%gga
       XCFUN_DOMETA        = current%meta
@@ -92,7 +95,7 @@ module xcfun_host
   subroutine xcfun_host_add_functional(DFTfuncString,hfweight,lupri)
     implicit none
     integer                       :: lupri
-    character(*),intent(in)       :: DFTfuncString
+    character(len=*),intent(in)   :: DFTfuncString
     real(realk),intent(inout)     :: hfweight
     !
     character(len=80),pointer     :: DFTfuncStringSingle(:)
@@ -112,17 +115,18 @@ module xcfun_host
       xcfun_host_last => current
     ENDIF
 
-    XCFUNfunctional = xc_new_functional()
+    XCFUNfunctional = xcfun_new()
 
-    IF (XCFUNfunctional.EQ.-1) &
-     &CALL LSQUIT('Error in xcfun_host_add_functional, xcfun internal maximum number of functionals reached',lupri)
+    IF (.not. c_associated(XCFUNfunctional)) then
+       CALL LSQUIT('Error in xcfun_host_add_functional, xcfun internal maximum number of functionals reached',lupri)
+    end if
 
     admm_ggacorr = .FALSE.
     IPOS = INDEX(DFTfuncString,'GGAKEY')
     if (IPOS.NE.0) then
-       !GGAkeyString = .TRUE.       
+       !GGAkeyString = .TRUE.
        call determine_nStrings(DFTfuncString(IPOS+7:),nStrings)
-       
+
        allocate(DFTfuncStringSingle(nStrings))
        allocate(WeightSingle(nStrings))
        call trim_strings(DFTfuncString(IPOS+7:),nStrings,&
@@ -173,7 +177,7 @@ module xcfun_host
     
     !XCFUNfunctional = xc_new_functional()
     do I=1,nStrings
-       ierr = xc_set(XCFUNfunctional,DFTfuncStringSingle(I),WeightSingle(I))
+       ierr = xcfun_set(XCFUNfunctional,trim(DFTfuncStringSingle(I)),WeightSingle(I))
        IF(DFTfuncStringSingle(I)(1:6).EQ.'GGAKEY')THEN
           !The input string to xcfun_host_augment_func can easily be for instance
           !GGAKEY BECKEX=1 BECKECAMX=-1 CAM_ALPHA=0.210 CAM_BETA=0.790 RANGESEP_MU=0.450
@@ -198,23 +202,23 @@ module xcfun_host
     !Test for the different types of functional (LDA,GGA,META)
     !we start assuming that we only need the parameters need for LDA:
     ! \frac{\partial f}{\partial \rho} 
-    !if xc_eval_setup gives an error then this assumption is wrong and 
+    !if xcfun_eval_setup gives an error then this assumption is wrong and 
     !we try to assume that we only need the parameters need for GGA:
     ! \frac{\partial f}{\partial \rho} 
     ! \frac{\partial f}{\partial |\nabla \rho|^{2}}
-    !if xc_eval_setup gives an error then this assumption is wrong and 
+    !if xcfun_eval_setup gives an error then this assumption is wrong and 
     !it must be a META GGA
     ! \frac{\partial f}{\partial \rho} 
     ! \frac{\partial f}{\partial |\nabla \rho|^{2}}
     ! \frac{\partial f}{\partial \tau}
     !Test if this is a LDA type
-    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
+    ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
     IF(ierrLDA.NE.0)THEN
        !Test if this is a GGA type
-       ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
+       ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
        IF(ierrGGA.NE.0)THEN
        !Test if this is a Meta type
-          ierrMETA = xc_eval_setup(XCFUNfunctional,XC_N_GNN_TAUN,XC_PARTIAL_DERIVATIVES,1)
+          ierrMETA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN_TAUN,XC_PARTIAL_DERIVATIVES,1)
           IF(ierrMETA.NE.0)THEN
              call lsquit('Error determining the correct XC type.',lupri)
           ELSE
@@ -236,7 +240,7 @@ module xcfun_host
     IF (admm_ggacorr) THEN
       !hfweight is an input, not an output
     ELSE
-      ierrHF = xc_get(XCFUNfunctional,'EXX',hfweight)
+      ierrHF = xcfun_get(XCFUNfunctional,'EXX',hfweight)
       IF(ierrHF.NE.0)THEN
          call lsquit('Error determining exact (HF) exchange weight.',lupri)
       ENDIF
@@ -298,13 +302,13 @@ module xcfun_host
     integer     :: Ipos,nStrings,ierr,I,ierrLDA,ierrGGA,ierrMETA,ierrHF
     logical     :: GGAkeyString
     real(realk) :: hfweight
-    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
+    ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
     IF(ierrLDA.NE.0)THEN
        !Test if this is a GGA type
-       ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
+       ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
        IF(ierrGGA.NE.0)THEN
           !Test if this is a Meta type
-          ierrMETA = xc_eval_setup(XCFUNfunctional,XC_N_GNN_TAUN,XC_PARTIAL_DERIVATIVES,1)
+          ierrMETA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN_TAUN,XC_PARTIAL_DERIVATIVES,1)
           IF(ierrMETA.NE.0)THEN
              call lsquit('Error determining the correct XC type.',lupri)
           ELSE
@@ -323,7 +327,7 @@ module xcfun_host
        XCFUN_DOGGA = .FALSE.
        XCFUN_DOMETA = .FALSE.
     ENDIF
-    ierrHF = xc_get(XCFUNfunctional,'EXX',hfweight)
+    ierrHF = xcfun_get(XCFUNfunctional,'EXX',hfweight)
     IF(ierrHF.NE.0)THEN
        call lsquit('Error determining exact (HF) exchange weight.',lupri)
     ENDIF
@@ -365,36 +369,36 @@ module xcfun_host
 #ifdef VAR_XCFUN    
     IF(type.EQ.xcfun_type_lda)THEN
        if(unres)THEN
-          ierrLDA = xc_eval_setup(XCFUNfunctional,XC_A_B,XC_PARTIAL_DERIVATIVES,order)
+          ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_A_B,XC_PARTIAL_DERIVATIVES,order)
        else
-          ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,order)
+          ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,order)
        endif
        IF(ierrLDA.NE.0) then
           print*,'ierrLDA',ierrLDA,'order',order,'unres',unres
-          print*,'error in xc_eval_setup() for LDA'
+          print*,'error in xcfun_eval_setup() for LDA'
           call lsquit('xcfun_set_order LDA error',-1)
        endif
     ELSEIF(type.EQ.xcfun_type_gga)THEN
        if(unres)THEN
-          ierrGGA = xc_eval_setup(XCFUNfunctional,XC_A_B_GAA_GAB_GBB,XC_PARTIAL_DERIVATIVES,order)
+          ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_A_B_GAA_GAB_GBB,XC_PARTIAL_DERIVATIVES,order)
        else
-          ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ,XC_PARTIAL_DERIVATIVES,order)
+          ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ,XC_PARTIAL_DERIVATIVES,order)
        endif
        IF(ierrGGA.NE.0) then
           print*,'ierrGGA',ierrGGA,'order',order,'unres',unres
-          print*,'error in xc_eval_setup() for GGA'
+          print*,'error in xcfun_eval_setup() for GGA'
           call lsquit('xcfun_set_order GGA error',-1)
        endif
     ELSEIF(type.EQ.xcfun_type_metagga)THEN
        call lsquit('METAGGA not yet working for xcfun/lsdalton combination',-1)
        if(unres)THEN
-!          ierrMETA = xc_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ_TAUA_TAUB,XC_PARTIAL_DERIVATIVES,order)
+!          ierrMETA = xcfun_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ_TAUA_TAUB,XC_PARTIAL_DERIVATIVES,order)
        else
-!          ierrMETA = xc_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ_TAUN,XC_PARTIAL_DERIVATIVES,order)
+!          ierrMETA = xcfun_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ_TAUN,XC_PARTIAL_DERIVATIVES,order)
        endif
        IF(ierrMETA.NE.0) then
           print*,'ierrMETA',ierrMETA,'order',order,'unres',unres
-          print*,'error in xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,order)'
+          print*,'error in xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,order)'
           call lsquit('xcfun_set_order METAGGA error',-1)
        endif
     ELSE
@@ -410,12 +414,22 @@ module xcfun_host
     INTEGER,intent(IN)        :: NPNT
     REAL(REALK),intent(in)    :: XCFUNINPUT(1,NPNT)
     REAL(REALK),intent(inout) :: XCFUNOUTPUT(2,NPNT)
+    REAL(REALK) :: input_data(1, 1)
+    REAL(REALK) :: output_data(2, 1)
+    INTEGER :: i
 #ifdef VAR_XCFUN
     ! rho = XCFUNINPUT(1,1)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     if (npnt .eq. 0) return
-    call xc_eval(XCFUNfunctional,NPNT,XCFUNINPUT,XCFUNOUTPUT)
+    do i = 1, npnt
+       input_data(1, 1) = xcfuninput(1, i)
+       call xcfun_eval(xcfunfunctional, 1, input_data, output_data)
+       xcfunoutput(:, i) = output_data(:, 1)
+    end do
+    ! radovan: this "vectorized" form segfaults and i don't have enough time to find out why
+    !          but inside it's evaluating point-wise anyway
+!   call xcfun_eval(XCFUNfunctional,NPNT,XCFUNINPUT,XCFUNOUTPUT)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
@@ -428,7 +442,7 @@ module xcfun_host
 #ifdef VAR_XCFUN
     !na = rho_alpha = XCFUNINPUT(1,1) 
     !nb = rho_beta = XCFUNINPUT(2,1) 
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
@@ -444,9 +458,9 @@ module xcfun_host
     integer :: ierrLDA
 #ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
-!    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,2)
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
-!    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
+!    ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,2)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+!    ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d^2 Exc/d rho^2
@@ -462,9 +476,9 @@ module xcfun_host
     integer :: ierrLDA
 #ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
-!    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,2)
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
-!    ierrLDA = xc_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
+!    ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,2)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+!    ierrLDA = xcfun_eval_setup(XCFUNfunctional,XC_N,XC_PARTIAL_DERIVATIVES,1)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d^2 Exc/d rho^2
@@ -662,12 +676,12 @@ module xcfun_host
     ! out(165,1) d^3 Exc / d bz bz bz
     integer :: ierr
 #ifdef VAR_XCFUN
-    ierr = xc_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ,XC_PARTIAL_DERIVATIVES,order)
+    ierr = xcfun_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ,XC_PARTIAL_DERIVATIVES,order)
     IF(ierr.NE.0) then
        print*,'ierr from xcfun',ierr
        call lsquit('Unexpected error from xcfun',-1)
     endif
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
@@ -729,12 +743,12 @@ module xcfun_host
     ! out(35,1) d^3 Exc / d nz nz nz
     integer :: ierr
 #ifdef VAR_XCFUN
-    ierr = xc_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ,XC_PARTIAL_DERIVATIVES,order)
+    ierr = xcfun_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ,XC_PARTIAL_DERIVATIVES,order)
     IF(ierr.NE.0) then
        print*,'ierr from xcfun',ierr
        call lsquit('Unexpected error from xcfun',-1)
     endif
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
@@ -749,8 +763,8 @@ module xcfun_host
     integer :: ierrGGA
     !rho = XCFUNINPUT(1,1) 
     !gg = |grad|^2 = XCFUNINPUT(2,1)
-    ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d Exc/d gg
@@ -768,9 +782,9 @@ module xcfun_host
 #ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
     !gg = |grad|^2 = XCFUNINPUT(2,1) 
-    ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,2)
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
-    ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
+    ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,2)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d Exc/d gg
@@ -791,13 +805,13 @@ module xcfun_host
 #ifdef VAR_XCFUN
     !rho = XCFUNINPUT(1,1) 
     !|grad|^2 = gg = XCFUNINPUT(2,1) 
-    ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,3)
+    ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,3)
     IF(ierrGGA.NE.0) then
        print*,'ierrGGA',ierrGGA
        call lsquit('fun3 too large1',-1)
     endif
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
-    ierrGGA = xc_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    ierrGGA = xcfun_eval_setup(XCFUNfunctional,XC_N_GNN,XC_PARTIAL_DERIVATIVES,1)
     IF(ierrGGA.NE.0) call lsquit('fun3 too large2',-1)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
@@ -1130,12 +1144,12 @@ module xcfun_host
     ! out(286,1) d^3 Exc / d taub taub taub
     integer :: ierr
 #ifdef VAR_XCFUN
-!    ierr = xc_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ_TAUA_TAUB,XC_PARTIAL_DERIVATIVES,order)
+!    ierr = xcfun_eval_setup(XCFUNfunctional,XC_A_B_AX_AY_AZ_BX_BY_BZ_TAUA_TAUB,XC_PARTIAL_DERIVATIVES,order)
 !    IF(ierr.NE.0) then
 !       print*,'ierr from xcfun',ierr
 !       call lsquit('Unexpected error from xcfun',-1)
 !    endif
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
@@ -1215,12 +1229,12 @@ module xcfun_host
     ! out(56,1) d^3 Exc / d tau tau tau
     integer :: ierr
 #ifdef VAR_XCFUN
-!    ierr = xc_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ_TAUN,XC_PARTIAL_DERIVATIVES,order)
+!    ierr = xcfun_eval_setup(XCFUNfunctional,XC_N_NX_NY_NZ_TAUN,XC_PARTIAL_DERIVATIVES,order)
 !    IF(ierr.NE.0) then
 !       print*,'ierr from xcfun',ierr
 !       call lsquit('Unexpected error from xcfun',-1)
 !    endif
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
@@ -1234,7 +1248,7 @@ module xcfun_host
     !rho = XCFUNINPUT(1,1)   = \sum_{\mu \nu} D_{\mu \nu} chi_{mu} \times chi_{nu}
     !gg = |grad|^2 = XCFUNINPUT(2,1) = \sum_{\mu \nu} D_{\mu \nu} (\nabla chi_{mu} \times chi_{nu} + chi_{mu} \times \nabla chi_{nu})
     !tau = XCFUNINPUT(3,1)  = \sum_{\mu \nu} D_{\mu \nu} half nabla chi_{mu} \times \nabla chi_{nu}
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d rho
     ! XCFUNOUTPUT(3,1) - d Exc/d gg
@@ -1254,7 +1268,7 @@ module xcfun_host
     !gaa = |grad_alpha|^2 = XCFUNINPUT(3,1) 
     !gab = grad_alpha*grad_beta = XCFUNINPUT(4,1) 
     !gbb = |grad_beta|^2 = XCFUNINPUT(5,1) 
-    call xc_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
+    call xcfun_eval(XCFUNfunctional,1,XCFUNINPUT,XCFUNOUTPUT)
     ! XCFUNOUTPUT(1,1) - Exc
     ! XCFUNOUTPUT(2,1) - d Exc/d na
     ! XCFUNOUTPUT(3,1) - d Exc/d nb
@@ -1269,7 +1283,7 @@ module xcfun_host
   subroutine xcfun_host_free()
     implicit none
 #ifdef VAR_XCFUN
-    call xc_free_functional(XCFUNfunctional)
+    call xcfun_delete(XCFUNfunctional)
 #else
     call lsquit('xcfun not activated -DVAR_XCFUN (can only be done using cmake)',-1)
 #endif
