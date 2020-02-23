@@ -1,3 +1,7 @@
+if(ENABLE_64BIT_INTEGERS)
+  message(FATAL_ERROR "OpenRSP does not support 64bit integers (ENABLE_64BIT_INTEGERS and ENABLE_OPENRSP cannot be both ON)")
+endif()
+
 # OpenRSP wrapper sources
 list(APPEND _srcs
   ls_openrsp_perturbations.F90
