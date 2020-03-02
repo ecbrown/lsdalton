@@ -20,7 +20,7 @@ mpi-gcc-int64:
     - conda --version
     - conda create --name lsdalton python=3.7 --yes
     - conda env update --name lsdalton --file environment.yml
-    - source activate lsdalton
+    - source /opt/conda/bin/activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -68,7 +68,7 @@ openmp-gcc:
     - conda --version
     - conda create --name lsdalton python=3.7 --yes
     - conda env update --name lsdalton --file environment.yml
-    - source activate lsdalton
+    - source /opt/conda/bin/activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -116,7 +116,7 @@ hybrid-gcc-int64:
     - conda --version
     - conda create --name lsdalton python=3.7 --yes
     - conda env update --name lsdalton --file environment.yml
-    - source activate lsdalton
+    - source /opt/conda/bin/activate lsdalton
     - cmake --version
     - type -P python
     - python -V
