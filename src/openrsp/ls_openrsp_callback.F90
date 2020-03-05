@@ -2402,18 +2402,12 @@ module ls_openrsp_callback
         
         real :: tmp_xc_val(1), dummy_real(1)
         
-        write(*,*) 'Got into XC get mat routine'
-        
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
 
 !         return
         
-        write(*,*) 'Going to set grid'
-        
         call xcint_set_grid() 
-
-        write(*,*) 'XC mat callback routine invoked'
 
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
@@ -2426,18 +2420,11 @@ module ls_openrsp_callback
            
               allocate(geo_components(0))
            
-!               write(*,*) 'Null case in callback routine'
-              
-!               write(*,*) 'dmat num_tuple', dmat_num_tuple
-!               write(*,*) 'dmat idx tuple', dmat_idx_tuple
-!               write(*,*) 'geo components', geo_components
-           
               ! allocates memory for density matrices used by XCint
               nbast = ls_integral_cfg%nbast
               allocate(dmat(2*nbast*nbast))
               dmat = 0.0d0
               
-! write(*,*) 'A'            
               ! converts unperturbed density matrix to LSDALTON Matrix type
               !FIXME: the unperturbed density matrix should be always real, right?
               call ls_qcmatrix_get_host_mat(dens_mat(1), &
@@ -2456,8 +2443,6 @@ module ls_openrsp_callback
 
               do i = 1, num_int
                                
-!                  write(*,*) 'dmat offsets:', 1, i + 1
-      
                  ! Initialize tmp matrix to hold answer (now dummy code)
 !                  call mat_init(tmp_mat,     &
 !                                ls_integral_cfg%nbast, &
@@ -2694,8 +2679,6 @@ module ls_openrsp_callback
            
         end do
         
-!         write(*,*) 'Preparing to make xc call'
-        
         ! Prepare and make XCint call
         
         ans_offset = 0
@@ -2749,12 +2732,8 @@ module ls_openrsp_callback
            call make_triangulated_indices(nblks, blk_info, product(blk_sizes), indices)
            
 
-!            write(*,*) 'I made indices', indices
-           
            ! For each index in property:
            do j = 1, size(indices,1)
-           
-!               write(*,*) 'index is', indices(j,:)
            
               allocate(curr_offsets(dmat_num_tuple))           
            
@@ -2797,8 +2776,6 @@ module ls_openrsp_callback
               ! Fill dmat holder array using available offset data for addressing
               do n = 2, dmat_num_tuple
 
-                 write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
-              
                  call ls_qcmatrix_get_host_mat(dens_mat(dmat_offsets(n) + curr_offsets(n)), &
                                                QREALMAT, ptr_dens_mat)
                  call mat_to_full(ptr_dens_mat,1E0_realk,dmat((n - 1) * nbsq + 1 : n * nbsq))
@@ -2825,41 +2802,11 @@ module ls_openrsp_callback
               
               end do
            
-           
-              ! Initialize tmp matrix for answer storage (now dummy code)
-!               call mat_init(tmp_mat,     &
-!                             ls_integral_cfg%nbast, &
-!                             ls_integral_cfg%nbast)
-                               
-           
-           
               ! Increment answer holder array counter by one
               ans_offset = ans_offset + 1
               
               ! Make XCint call
               
-              ! FIXME (MaR): some arguments may not be c type
-              ! (dmat_num_tuple, dmat_idx_tuple and more)
-              ! Find out the best way to handle this
-              ! Removed dmat_to_comp_argument
-              
-!               write(*,*) 'about to go oob'
-!               write(*,*) size(dmat_idx_tuple)
-!               write(*,*) dmat_idx_tuple(1:3)
-!               write(*,*) 'passed oob'
-!               
-              
-              do t = 1, dmat_num_tuple
-              
-                 write(*,*) 'dmat', t
-                 write(*,*) dmat((t - 1)*nbast*nbast + 1:(t)*nbast*nbast)
-                 write(*,*) ' '
-              
-              end do
-              
-              write(*,*) 'perturbations', perts_for_xcint
-              write(*,*) 'perturbation indices', (/(dmat_idx_tuple(t) - 1, t = 1, size(dmat_idx_tuple))/)
-
               vxc = 0.0d0
               
               call xcint_integrate(mode=XCINT_MODE_RKS,               &
@@ -2876,11 +2823,6 @@ module ls_openrsp_callback
                                    vxc=vxc, &
                                    num_electrons=num_electrons)
 
-              write(*,*) 'vxc result', vxc                     
-                                   
-
-              ! Assign result to answer array (now dummy code)
-              ! val_int(ans_offset) = val_int(ans_offset) + tmp_mat
 
 !FIXME: whenever XCint accepts complex density matrices, the following
 !conversion and addition should be updated too
@@ -2891,12 +2833,6 @@ module ls_openrsp_callback
               call mat_set_from_full(vxc,1E0_realk,vxc_mat)
               call mat_daxpy(1E0_realk,vxc_mat,ptr_val_int)
 
-              
-              ! Deallocate/destroy tmp matrix (now dummy code)
-              ! call mat_deallocate(tmp_mat)
-           
-           
-           
               deallocate(geo_components)
               deallocate(curr_offsets)
            
@@ -3195,16 +3131,11 @@ module ls_openrsp_callback
            
         end do
         
-!         write(*,*) 'Preparing to make xc call'
-        
         ! Prepare and make XCint call
         
         ans_offset = 0
         
         m = 0
-        
-        
-        
         
         ! Size of basis set and it square for indexing and allocation
         nbast = ls_integral_cfg%nbast
@@ -3226,8 +3157,6 @@ module ls_openrsp_callback
         allocate(dummy_vxc(nbast*nbast))
         dummy_vxc = 0.0d0
         
-        
-
 
         ! For each frequency configuration:
         do i = 1, num_freq_configs
@@ -3255,13 +3184,9 @@ module ls_openrsp_callback
            
            call make_triangulated_indices(nblks, blk_info, product(blk_sizes), indices)
            
-
-!            write(*,*) 'I made indices', indices
            
            ! For each index in property:
            do j = 1, size(indices,1)
-           
-!               write(*,*) 'index is', indices(j,:)
            
               allocate(curr_offsets(dmat_num_tuple))           
            
@@ -3304,8 +3229,6 @@ module ls_openrsp_callback
               ! Fill dmat holder array using available offset data for addressing
               do n = 2, dmat_num_tuple
 
-                 write(*,*) 'dmat holder pos', n, 'from big dmat pos', dmat_offsets(n) + curr_offsets(n)
-              
                  call ls_qcmatrix_get_host_mat(dens_mat(dmat_offsets(n) + curr_offsets(n)), &
                                                QREALMAT, ptr_dens_mat)
                  call mat_to_full(ptr_dens_mat,1E0_realk,dmat((n - 1) * nbsq + 1 : n * nbsq))
@@ -3331,38 +3254,19 @@ module ls_openrsp_callback
                  end if
               
               end do
-           
-           
-           
+
            
               ! Increment answer holder array counter by one
               ans_offset = ans_offset + 1
               
               tmp_xc_val = 0.0d0
-              
-              
-              write(*,*) 'XC exp argument summary:'
-              write(*,*) 'num perturbations', xc_num_pert
-              write(*,*) 'perturbations', perts_for_xcint
-              write(*,*) 'components', geo_components
-              write(*,*) 'num dmat', dmat_num_tuple
-              
-              do t = 1, dmat_num_tuple
-              
-                 write(*,*) 'dmat', t
-                 write(*,*) dmat((t - 1)*nbast*nbast + 1:(t)*nbast*nbast)
-                 write(*,*) ' '
-              
-              end do
-              write(*,*) 'perturbation indices', (/(dmat_idx_tuple(t) - 1, t = 1, size(dmat_idx_tuple))/)
-              
+
 
               call xcint_integrate(mode=XCINT_MODE_RKS,               &
                                    num_perturbations=xc_num_pert,&
                                    perturbations=perts_for_xcint, &
                                    components=geo_components,               &
                                    num_dmat=dmat_num_tuple,               &
-!                                    perturbation_indices=dmat_idx_tuple,    &
                                    perturbation_indices= &
                                    (/(dmat_idx_tuple(t) - 1, t = 1, size(dmat_idx_tuple))/),    &
                                    dmat=dmat,                         &
@@ -3374,32 +3278,9 @@ module ls_openrsp_callback
               
               
               
-              write(*,*) 'result from xc exp', tmp_xc_val
-              
-              
-              ! FIXME (MaR): some arguments may not be c type
-              ! (dmat_num_tuple, dmat_idx_tuple and more)
-              ! Find out the best way to handle this
-              ! Removed dmat_to_comp_argument
-!               call xcint_wakeup_workers()
-!               call xcint_integrate(XCINT_MODE_RKS,               &
-!                                    xc_num_pert,                 &
-!                                    perts_for_xcint,              &
-!                                    geo_components,               &
-!                                    dmat_num_tuple,               &
-!                                    dmat_idx_tuple,               &
-!                                    dmat,                         &
-!                                    1,                            &
-!                                    tmp_xc_val,                   &
-!                                    0)
-              
-              
               ! Add returned data to appropriate answer holder array element
               val_exp(2 * ans_offset - 1) = val_exp(2 * ans_offset - 1 ) + tmp_xc_val
 
-
-           
-           
            
               deallocate(geo_components)
               deallocate(curr_offsets)
@@ -3455,339 +3336,7 @@ module ls_openrsp_callback
         deallocate(dummy_vxc)
         
         deallocate(dmat)
-        
-        
-!         xc_num_pert = xc_len_tuple
-!         
-!         ! Setup perturbation information
-!         ! Includes setup of perturbation specification data for XCint
-!
-!FIXME: the determination of \var{ls_pert_orders} should be performed in ls_openrsp_perturbations.F90, such as the subroutine ls_openrsp_get_pert_orders()
-!         ls_pert_orders = 0
-!         
-!         allocate(perts_int(xc_len_tuple, 3))
-!         
-!         do i = 1, xc_len_tuple
-!         
-!            perts_int(i, 1) = xc_pert_tuple(i)
-!         
-!            select case (xc_pert_tuple(i))
-!            
-!            ! It may be desirable to make some holder array for dimensionality
-!            ! of perturbations in an earlier setup phase and store that as a 
-!            ! global variable
-!            
-!            ! Reinstate perts_for_xcint assignments once connected
-!           
-!            case (OPENRSP_GEO_PERT)
-!            
-!                 ls_pert_orders(OPENRSP_GEO_PERT) = ls_pert_orders(OPENRSP_GEO_PERT) + 1
-!                 perts_int(i, 3) = 3 ! * num_atoms ! Find how to get number of atoms
-! !                 perts_for_xcint(i) = XCINT_PERT_GEO
-!                 
-!            case (OPENRSP_EL_PERT)
-!            
-!                 ls_pert_orders(OPENRSP_EL_PERT) = ls_pert_orders(OPENRSP_EL_PERT) + 1
-!                 perts_int(i, 3) = 3
-! !                 perts_for_xcint(i) = XCINT_PERT_EL
-!                 
-!            case (OPENRSP_ELGR_PERT)
-!            
-!                 ls_pert_orders(OPENRSP_ELGR_PERT) = ls_pert_orders(OPENRSP_ELGR_PERT) + 1
-!                 perts_int(i, 3) = 6
-! !                 perts_for_xcint(i) = XCINT_PERT_ELGR
-!                 
-!            case (OPENRSP_MAG_PERT)
-!            
-!                 ls_pert_orders(OPENRSP_MAG_PERT) = ls_pert_orders(OPENRSP_MAG_PERT) + 1
-!                 perts_int(i, 3) = 3
-! !                 perts_for_xcint(i) = XCINT_PERT_MAG
-!                 
-!            case (OPENRSP_MAG0_PERT)
-!            
-!                 ls_pert_orders(OPENRSP_MAG0_PERT) = ls_pert_orders(OPENRSP_MAG0_PERT) + 1
-!                 perts_int(i, 3) = 3
-! !                 perts_for_xcint(i) = XCINT_PERT_MAG0
-!            
-!            case default
-!            
-!               ! Error case: Unrecognized perturbation category
-!            
-!            end select
-!         
-!         end do
-! 
-! 
-!         
-!         ! Make offset array for density matrices to update upon completion of a freq config
-!         allocate(dmat_offsets(dmat_num_tuple))
-!         dmat_offsets = 0
-!         
-!         
-!         ! Call recursive routine (using only pids) to determine powerset subset ordering: 
-!         ! Answer is array of pid datatype instances
-!         
-!         allocate(pert_powerset(2**xc_len_tuple))
-!         m = 1
-!         
-!         pert%npert = xc_len_tuple
-!         allocate(pert%pid(xc_len_tuple))
-!         pert%pid = (/(i, i = 1, xc_len_tuple)/)
-!         
-!         call ls_openrsp_powerset(pert, m, 2**xc_len_tuple, pert_powerset)
-!         
-! 
-!         m = 0
-!         
-!         ! Create initial "macro offsets" for dmat tuple
-!         ! For each frequency configuration:
-!         do i = 1, num_freq_configs
-!         
-!            ! Update perturbation array with correct frequency category information
-!            do j = 1, xc_len_tuple
-!            
-!               perts_int(j, 2) = pert_freq_category(m + j)
-!            
-!            end do
-!         
-!            
-!            
-!            do j = 1, dmat_num_tuple - 1
-!            
-!               ! Find pids, construct temp pert integer array, get size and increment
-!               curr_npert = pert_powerset(dmat_idx_tuple(j))%npert
-!               
-!               allocate(curr_pert_int(curr_npert, 3))
-!               
-!               do k = 1, curr_npert
-!               
-!                  curr_pid = pert_powerset(dmat_idx_tuple(j))%pid(k)
-!               
-!                  curr_pert_int(k, :) = perts_int(curr_pid, :)
-!                  
-!               end do
-!               
-!               ! Find property size
-!         
-!               nblks = get_num_blks(xc_len_tuple, curr_pert_int)
-!            
-!               allocate(blk_sizes(nblks))
-!               allocate(blk_info(nblks, 3))
-!            
-!               blk_info = get_blk_info(nblks, xc_len_tuple, curr_pert_int)
-!            
-!               blk_sizes = get_triangular_sizes(nblks, blk_info(1:nblks, 2), &
-!                                                       blk_info(1:nblks, 3))
-!                                                    
-! 
-!               ! Increase offsets                                                   
-!               dmat_offsets(j) = dmat_offsets(j) + product(blk_sizes)
-!                                                    
-!               deallocate(blk_info)
-!               deallocate(blk_sizes)
-!               
-!            end do
-!            
-!            m = m + xc_len_tuple
-!            
-!         end do
-!         
-!         ! The previous loop gave size of each block of dmats
-!         ! Now make accumulated offset
-!         do i = dmat_num_tuple, 1, -1
-!         
-!            dmat_offsets(i) = (-1) * dmat_offsets(i) + sum(dmat_offsets(1:i))
-!         
-!         end do
-!         
-!         
-!         ! Prepare and make XCint call
-!         
-!         ans_offset = 0
-!         ! For each frequency configuration:
-!         do i = 1, num_freq_configs
-!         
-!            ! Update perturbation array with correct frequency category information
-!            do j = 1, xc_len_tuple
-!            
-!               perts_int(j, 2) = pert_freq_category(m + j)
-!            
-!            end do
-!         
-!            ! Find property size and block information and make indices
-!         
-!            nblks = get_num_blks(xc_len_tuple, perts_int)
-!            
-!            allocate(blk_sizes(nblks))
-!            allocate(blk_info(nblks, 3))
-!            
-!            blk_info = get_blk_info(nblks, xc_len_tuple, perts_int)
-!            
-!            blk_sizes = get_triangular_sizes(nblks, blk_info(1:nblks, 2), &
-!                                                    blk_info(1:nblks, 3))
-!                                                    
-!            allocate(indices(product(blk_sizes), xc_len_tuple))
-!            
-!            call make_triangulated_indices(nblks, blk_info, product(blk_sizes), indices)
-!            
-! 
-!            ! For each index in property:
-!            do j = 1, size(indices,1)
-!            
-!               allocate(curr_offsets(dmat_num_tuple))           
-!            
-!               ! Get appropriate intra-block, intra-freq-cfg offsets for fetching from big dmat array
-!               do n = 1, dmat_num_tuple
-!               
-!                  curr_npert = pert_powerset(dmat_idx_tuple(n))%npert
-!                  
-!                  allocate(curr_pert_int(curr_npert, 3))
-!                  allocate(curr_ind(curr_npert))
-!               
-!                  do k = 1, curr_npert
-!               
-!                     curr_pid = pert_powerset(dmat_idx_tuple(n))%pid(k)
-!                     curr_ind(k) = indices(j,curr_pid)
-!                     curr_pert_int(k, :) = perts_int(curr_pid, :)
-!                     
-!                  end do
-!                  
-!                  
-!                  curr_nblks = get_num_blks(xc_len_tuple, curr_pert_int)
-!            
-!                  allocate(curr_blk_sizes(curr_nblks))
-!                  allocate(curr_blk_info(curr_nblks, 3))
-!            
-!                  curr_blk_info = get_blk_info(curr_nblks, curr_npert, curr_pert_int)
-!            
-!                  curr_blk_sizes = get_triangular_sizes(curr_nblks, blk_info(1:curr_nblks, 2), &
-!                                                        blk_info(1:curr_nblks, 3))
-!                                                    
-!                  
-!                  curr_offsets(n) = get_triang_blks_offset(curr_nblks, curr_npert, curr_blk_info, &
-!                                                        curr_blk_sizes, curr_ind)
-!                  
-!                  
-!                  deallocate(curr_blk_info)
-!                  deallocate(curr_blk_sizes)
-!                  deallocate(curr_pert_int)
-!                  deallocate(curr_ind)
-!                  
-!               end do
-!            
-!               ! Create appropriate dmat holder array and fill using available offset data
-!               ! for addressing
-!            
-!               allocate(dmat_holder_array(dmat_num_tuple))
-!               
-!               do n = 1, dmat_num_tuple
-!               
-!                  ! Or use QcMat assignment
-!                  dmat_holder_array(n) = dens_mat(dmat_offsets(n) + curr_offsets(n))                 
-!               
-!               end do
-!            
-!               ! For GEO perturbations: Make "component" array from appropriate subset of current
-!               ! index to give XCint           
-!            
-!               allocate(geo_components(2*ls_pert_orders(OPENRSP_GEO_PERT)))
-!               
-!               k = 1
-!               
-!               do n = 1, xc_len_tuple
-!               
-!                  if (perts_int(i, 1) == OPENRSP_GEO_PERT) then
-!                     
-!                     geo_components(k) = indices(j,n)
-!                     geo_components(k + 1) = indices(j,n)
-!                  
-!                     k = k + 2
-!                  
-!                  end if
-!               
-!               end do
-!            
-!               ! Increment answer holder array counter by one
-!               ans_offset = ans_offset + 1
-!               
-!               tmp_xc_val = (/0.0/)
-!               
-!               ! Make XCint call
-!               
-!               ! FIXME (MaR): some arguments may not be c type
-!               ! (dmat_num_tuple, dmat_idx_tuple and more)
-!               ! Find out the best way to handle this
-!               ! Removed dmat_to_comp_argument
-! !               call xcint_wakeup_workers()
-! !               call xcint_integrate(XCINT_MODE_RKS,               &
-! !                                    xc_num_pert,                 &
-! !                                    perts_for_xcint,              &
-! !                                    geo_components,               &
-! !                                    dmat_num_tuple,               &
-! !                                    dmat_idx_tuple,               &
-! !                                    dmat_holder_array,            &
-! !                                    1,                            &
-! !                                    tmp_xc_val,                   &
-! !                                    0)
-!               
-!               
-!               ! Add returned data to appropriate answer holder array element
-!               val_exp(ans_offset) = val_exp(ans_offset) + cmplx(tmp_xc_val(1), 0.0d0)
-!            
-!            
-!               deallocate(geo_components)
-!               deallocate(dmat_holder_array)
-!               deallocate(curr_offsets)
-!            
-!            
-!            end do
-!            
-!            
-!            deallocate(indices)
-!            deallocate(blk_info)
-!            deallocate(blk_sizes)
-!            
-!               
-!            ! Increment elements in block offset array for density matrices
-!            do j = 1, dmat_num_tuple
-!            
-!               ! Find pids, construct temp pert integer array, get size and increment
-!               curr_npert = pert_powerset(dmat_idx_tuple(j))%npert
-!               
-!               allocate(curr_pert_int(curr_npert, 3))
-!               
-!               do k = 1, curr_npert
-!               
-!                  curr_pid = pert_powerset(dmat_idx_tuple(j))%pid(k)
-!               
-!                  curr_pert_int(k, :) = perts_int(curr_pid, :)
-!                  
-!               end do
-!               
-!               ! Find property size
-!         
-!               nblks = get_num_blks(xc_len_tuple, curr_pert_int)
-!            
-!               allocate(blk_sizes(nblks))
-!               allocate(blk_info(nblks, 3))
-!            
-!               blk_info = get_blk_info(nblks, curr_npert, curr_pert_int)
-!            
-!               blk_sizes = get_triangular_sizes(nblks, blk_info(1:nblks, 2), &
-!                                                       blk_info(1:nblks, 3))
-!                                                    
-!               dmat_offsets(j) = dmat_offsets(j) + product(blk_sizes)
-!                                                    
-!               deallocate(blk_info)
-!               deallocate(blk_sizes)
-!               
-!               deallocate(curr_pert_int)
-!               
-!            end do
-!            
-!            m = m + xc_len_tuple
-!            
-!         end do
+
 100     format("ls_openrsp_xc_exp>> ",4I8)
         
     end subroutine
