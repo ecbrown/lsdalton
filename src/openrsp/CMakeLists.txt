@@ -38,18 +38,25 @@ if(ENABLE_XCINT)
 
   include(FetchContent)
 
-  FetchContent_Populate(xcint_sources
+  set(_xcint_sha "d0f8a6799449c3dfa02f983e631f0b9c58fa00cd")
+  FetchContent_Declare(xcint_sources
     QUIET
-    GIT_REPOSITORY
-      https://github.com/dftlibs/xcint.git
-    GIT_TAG
-      52d9df1b17c0b0f110f9b3eea96973e972f2e116
+    URL
+      https://github.com/dftlibs/xcint/archive/${_xcint_sha}.tar.gz
     )
 
-  add_subdirectory(
-    ${xcint_sources_SOURCE_DIR}
-    ${xcint_sources_BINARY_DIR}
-    )
+  FetchContent_GetProperties(xcint_sources)
+
+  set(ENABLE_XCINT_UNIT_TESTS FALSE CACHE BOOL "")
+
+  if(NOT xcint_sources_POPULATED)
+    FetchContent_Populate(xcint_sources)
+
+    add_subdirectory(
+      ${xcint_sources_SOURCE_DIR}
+      ${xcint_sources_BINARY_DIR}
+      )
+  endif()
 
   add_library(
     lsdalton_xcint_interface
