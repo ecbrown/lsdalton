@@ -17,12 +17,13 @@ module ls_openrsp_wrapper
                                    IDX_BLOCKS
     use OpenRSP_f
     use ls_openrsp_perturbations
+#if defined(ENABLE_XCINT)
     use lsdalton_xcint_interface, only: print_basis_set_info, &
                                         xcint_init,           &
                                         xcint_finalize,       &
                                         xcint_set_basis,      &
                                         xcint_set_functional
-
+#endif
     use Matrix_module, only: Matrix, &
                              Matrixp
 
@@ -1293,13 +1294,15 @@ integer(kind=INTK) :: max_mat = 0
                                      ls_rsp_solver_cfg,                &
                                      ls_nucham_cfg,                    &
                                      ls_integral_cfg)
+#if defined(ENABLE_XCINT)
             ! initializes XCint
             if (ls_setting%do_dft) then
                 call xcint_init()
                 call print_basis_set_info(ls_setting)
                 call xcint_set_basis(ls_setting)
                 call xcint_set_functional(trim(ls_setting%scheme%dft%dftfunc))
-            end if                                     
+            end if
+#endif
             ! creates the context of response theory calculations
             !FIXME: num_atoms will be removed, probably in next release
             ierr = OpenRSPCreate_f(open_rsp, num_atoms)
@@ -1773,10 +1776,12 @@ integer(kind=INTK) :: max_mat = 0
         ! cleans up
         if (associated(ls_openrsp_input%ls_rspfun_input) .or. &
             associated(ls_openrsp_input%ls_residue_input)) then
+#if defined(ENABLE_XCINT)
             ! finalizes XCint
             if (ls_setting%do_dft) then
                 call xcint_finalize()
             end if
+#endif
             ierr = QcMatDestroy_f(A=F_unpert)
             if (ierr/=QSUCCESS) then
                 write(lupri,100) ierr

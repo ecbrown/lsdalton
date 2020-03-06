@@ -32,6 +32,10 @@ endif()
 
 option(ENABLE_XCINT "Enable XCint interface and library" ON)
 if(ENABLE_XCINT)
+  #Bin Gao: add definition of ENABLE_XCINT so that subroutines related to
+  #XCint and XCFun will not be compiled in wrapper and callback
+  add_definitions(-DENABLE_XCINT)
+
   include(FetchContent)
 
   FetchContent_Populate(xcint_sources

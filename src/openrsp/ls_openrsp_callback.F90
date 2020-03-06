@@ -970,6 +970,10 @@ module ls_openrsp_callback
                                      mat_daxpy, &
                                      mat_free
         use TYPEDEF, only: retrieve_output
+#if defined(VAR_LSDEBUG)
+        use files, only: lsopen, lsclose
+        use qcmatrix_f, only: QcMatWrite_f, ASCII_VIEW
+#endif
         integer(kind=INTK), intent(in) :: oper_num_pert
         integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
@@ -986,6 +990,12 @@ module ls_openrsp_callback
         integer(kind=INTK) imat, jmat, kmat
         ! error information
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=1024) file_mat
+#endif
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (oper_num_pert)
@@ -1148,6 +1158,20 @@ module ls_openrsp_callback
                end if
             end if
         end select
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_one_oper_mat.dat', 'UNKNOWN', 'FORMATTED')
+        write(lunit,*) oper_num_pert
+        write(lunit,*) oper_pert_labels
+        write(lunit,*) oper_pert_orders
+        do imat = 1, num_int
+            write(file_mat,"(A,I2.2,A,99I2.2)") "one_oper_mat_", oper_num_pert, "_", &
+                                            oper_pert_labels, oper_pert_orders, imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(val_int(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        call lsclose(lunit, 'KEEP')
+#endif
         return
 100     format("ls_openrsp_one_oper_mat>> ",8I8)
     end subroutine ls_openrsp_one_oper_mat
@@ -2349,6 +2373,7 @@ module ls_openrsp_callback
                                      mat_daxpy,   &
                                      mat_set_from_full,   &
                                      mat_to_full
+#if defined(ENABLE_XCINT)
         use lsdalton_xcint_interface, only: xcint_set_grid,  &
                                             xcint_integrate, &
                                             XCINT_MODE_RKS, &
@@ -2356,6 +2381,7 @@ module ls_openrsp_callback
                                             XCINT_PERT_GEO, &
                                             XCINT_PERT_MAG_CGO, &
                                             XCINT_PERT_MAG_LAO
+#endif
         integer(kind=INTK), intent(in) :: xc_len_tuple, num_freq_configs
         integer(kind=QcPertInt), intent(in) :: xc_pert_tuple(xc_len_tuple)
         integer(kind=INTK), intent(in) :: pert_freq_category(xc_len_tuple * num_freq_configs)
@@ -2365,6 +2391,7 @@ module ls_openrsp_callback
         type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_int
         type(QcMat), intent(inout) :: val_int(num_int)
+#if defined(ENABLE_XCINT)
         ! data type of AO density matrices
         integer(kind=INTK)  data_type(1)
         ! configuration of integrals
@@ -2411,7 +2438,9 @@ module ls_openrsp_callback
         
         write(*,*) 'Going to set grid'
         
-        call xcint_set_grid() 
+#if defined(ENABLE_XCINT)
+        call xcint_set_grid()
+#endif
 
         write(*,*) 'XC mat callback routine invoked'
 
@@ -2952,6 +2981,14 @@ module ls_openrsp_callback
         deallocate(dmat)
         deallocate(vxc)
 100     format("ls_openrsp_xc_mat>> ",4I8)
+#else
+        ! configuration of integrals
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
+        ! gets configuration of integrals
+        call c_f_pointer(user_ctx, ls_integral_cfg)
+        call lsquit('ls_openrsp_xc_mat>> not implemented without XCint', &
+                    ls_integral_cfg%lupri)
+#endif
     end subroutine
     
     
@@ -2988,6 +3025,7 @@ module ls_openrsp_callback
                                      mat_daxpy,   &
                                      mat_set_from_full,   &
                                      mat_to_full
+#if defined(ENABLE_XCINT)
         use lsdalton_xcint_interface, only: xcint_set_grid, &
                                             xcint_integrate, &
                                             XCINT_MODE_RKS, &
@@ -2995,6 +3033,7 @@ module ls_openrsp_callback
                                             XCINT_PERT_GEO, &
                                             XCINT_PERT_MAG_CGO, &
                                             XCINT_PERT_MAG_LAO
+#endif
         integer(kind=INTK), intent(in) :: xc_len_tuple, num_freq_configs
         integer(kind=QcPertInt), intent(in) :: xc_pert_tuple(xc_len_tuple)
         integer(kind=INTK), intent(in) :: pert_freq_category(xc_len_tuple * num_freq_configs)
@@ -3004,6 +3043,7 @@ module ls_openrsp_callback
         type(C_PTR), intent(in) :: user_ctx
         integer(kind=INTK), intent(in) :: num_exp
         real(kind=realk), intent(inout) :: val_exp(2*num_exp)
+#if defined(ENABLE_XCINT)
         ! configuration of integrals
         type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
         ! temporary results from LSDALTON
@@ -3789,7 +3829,14 @@ module ls_openrsp_callback
 !            
 !         end do
 100     format("ls_openrsp_xc_exp>> ",4I8)
-        
+#else
+        ! configuration of integrals
+        type(openrsp_integral_cfg_t), pointer :: ls_integral_cfg
+        ! gets configuration of integrals
+        call c_f_pointer(user_ctx, ls_integral_cfg)
+        call lsquit('ls_openrsp_xc_exp>> not implemented without XCint', &
+                    ls_integral_cfg%lupri)
+#endif
     end subroutine
     
         
