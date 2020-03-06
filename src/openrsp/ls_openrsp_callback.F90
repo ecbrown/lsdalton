@@ -41,6 +41,11 @@ module ls_openrsp_callback
     use RSPsolver, only: rsp_molcfg
     use TYPEDEFTYPE, only: LSSETTING
 
+#if defined(VAR_LSDEBUG)
+    use files, only: lsopen, lsclose
+    use qcmatrix_f, only: QcMatWrite_f, ASCII_VIEW
+#endif
+
     implicit none
 
     ! configurations for linear response equation solver
@@ -288,6 +293,14 @@ module ls_openrsp_callback
         integer(kind=INTK) imat, ifreq, offset_freq, ipert, icomp
         ! error information
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=128) file_mat
+        ! counter for how many times the subroutine is called
+        integer, save :: counter = 0
+#endif
         ! gets configuration of the linear response solver
         call c_f_pointer(user_ctx, ls_rsp_solver_cfg)
         ! allocates memory for temporary matrices
@@ -378,6 +391,25 @@ module ls_openrsp_callback
         call mat_free(tmp_X_sol(1))
         call mem_dealloc(tmp_RHS_mat)
         call mem_dealloc(tmp_X_sol)
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_solver_mat.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
+        write(lunit,*) num_pert
+        write(lunit,*) num_comps
+        write(lunit,*) num_freq_sums
+        write(lunit,"(4F16.8)") freq_sums
+        write(lunit,*) dot_product(num_comps,num_freq_sums)
+        do imat = 1, dot_product(num_comps,num_freq_sums)
+            write(file_mat,"(A,I2.2,A,I2.2)") "rhs_mat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(RHS_mat(imat), trim(file_mat), ASCII_VIEW)
+            write(file_mat,"(A,I2.2,A,I2.2)") "solution_mat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(X_sol(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        call lsclose(lunit, 'KEEP')
+        counter = counter+1
+#endif
         return
 100     format("ls_openrsp_linear_rsp_solver>> ",4I8)
     end subroutine ls_openrsp_linear_rsp_solver
@@ -414,6 +446,12 @@ module ls_openrsp_callback
         real(kind=realk), allocatable :: tmp_val(:)
         integer(kind=INTK) ival
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=128) file_mat
+#endif
         ! gets configuration of nuclear Hamiltonian
         call c_f_pointer(user_ctx, ls_nucham_cfg)
         select case (nuc_num_pert)
@@ -528,6 +566,15 @@ module ls_openrsp_callback
                 deallocate(tmp_val)
             end if
         end select
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_nuc_contrib.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
+        write(lunit,*) nuc_num_pert
+        write(lunit,*) nuc_pert_labels
+        write(lunit,*) nuc_pert_orders
+        write(lunit,"(4F16.8)") val_nuc
+        call lsclose(lunit, 'KEEP')
+#endif
         return
     end subroutine ls_openrsp_get_nuc_contrib
 
@@ -589,6 +636,14 @@ module ls_openrsp_callback
         integer(kind=INTK) imat, jmat
         ! error information
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=128) file_mat
+        ! counter for how many times the subroutine is called
+        integer, save :: counter = 0
+#endif
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (bra_num_pert)
@@ -696,6 +751,27 @@ module ls_openrsp_callback
                             ls_integral_cfg%lupri)
             end if
         end select
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_overlap_mat.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
+        write(lunit,*) bra_num_pert
+        write(lunit,*) bra_pert_labels
+        write(lunit,*) bra_pert_orders
+        write(lunit,*) ket_num_pert
+        write(lunit,*) ket_pert_labels
+        write(lunit,*) ket_pert_orders
+        write(lunit,*) oper_num_pert
+        write(lunit,*) oper_pert_labels
+        write(lunit,*) oper_pert_orders
+        write(lunit,*) num_int
+        do imat = 1, num_int
+            write(file_mat,"(A,I2.2,A,I2.2)") "overlap_mat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(val_int(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        call lsclose(lunit, 'KEEP')
+        counter = counter+1
+#endif
         return
 100     format("ls_openrsp_overlap_mat>> ",8I8)
     end subroutine ls_openrsp_overlap_mat
@@ -766,6 +842,14 @@ module ls_openrsp_callback
         integer(kind=INTK) imat
         ! error information
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=128) file_mat
+        ! counter for how many times the subroutine is called
+        integer, save :: counter = 0
+#endif
         integer i, j, k, m, n, p, s, num_exp_call
 
         ! matrix pointer to the AO density matrices
@@ -937,6 +1021,29 @@ module ls_openrsp_callback
                             ls_integral_cfg%lupri)
             end if
         end select
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_overlap_exp.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
+        write(lunit,*) bra_num_pert
+        write(lunit,*) bra_pert_labels
+        write(lunit,*) bra_pert_orders
+        write(lunit,*) ket_num_pert
+        write(lunit,*) ket_pert_labels
+        write(lunit,*) ket_pert_orders
+        write(lunit,*) oper_num_pert
+        write(lunit,*) oper_pert_labels
+        write(lunit,*) oper_pert_orders
+        write(lunit,*) num_dmat
+        do imat = 1, num_dmat
+            write(file_mat,"(A,I2.2,A,I2.2)") "overlap_exp_dmat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(dens_mat(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        write(lunit,*) num_exp
+        write(lunit,"(4F16.8)") val_exp
+        call lsclose(lunit, 'KEEP')
+        counter = counter+1
+#endif
         return
 100     format("ls_openrsp_overlap_exp>> ",8I8)
     end subroutine ls_openrsp_overlap_exp
@@ -970,10 +1077,6 @@ module ls_openrsp_callback
                                      mat_daxpy, &
                                      mat_free
         use TYPEDEF, only: retrieve_output
-#if defined(VAR_LSDEBUG)
-        use files, only: lsopen, lsclose
-        use qcmatrix_f, only: QcMatWrite_f, ASCII_VIEW
-#endif
         integer(kind=INTK), intent(in) :: oper_num_pert
         integer(kind=QcPertInt), intent(in) :: oper_pert_labels(oper_num_pert)
         integer(kind=INTK), intent(in) :: oper_pert_orders(oper_num_pert)
@@ -994,7 +1097,9 @@ module ls_openrsp_callback
         ! unit number for writing debug information
         integer lunit
         ! file name of matrices
-        character(len=1024) file_mat
+        character(len=128) file_mat
+        ! counter for how many times the subroutine is called
+        integer, save :: counter = 0
 #endif
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
@@ -1160,17 +1265,18 @@ module ls_openrsp_callback
         end select
 #if defined(VAR_LSDEBUG)
         lunit = -1
-        call lsopen(lunit, 'openrsp_one_oper_mat.dat', 'UNKNOWN', 'FORMATTED')
+        call lsopen(lunit, 'openrsp_one_oper_mat.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
         write(lunit,*) oper_num_pert
         write(lunit,*) oper_pert_labels
         write(lunit,*) oper_pert_orders
+        write(lunit,*) num_int
         do imat = 1, num_int
-            write(file_mat,"(A,I2.2,A,99I2.2)") "one_oper_mat_", oper_num_pert, "_", &
-                                            oper_pert_labels, oper_pert_orders, imat
+            write(file_mat,"(A,I2.2,A,I2.2)") "one_oper_mat_", counter, "_", imat
             write(lunit,*) trim(file_mat)
             ierr = QcMatWrite_f(val_int(imat), trim(file_mat), ASCII_VIEW)
         end do
         call lsclose(lunit, 'KEEP')
+        counter = counter+1
 #endif
         return
 100     format("ls_openrsp_one_oper_mat>> ",8I8)
@@ -1222,6 +1328,14 @@ module ls_openrsp_callback
         integer(kind=INTK) imat, idens
         ! error information
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=128) file_mat
+        ! counter for how many times the subroutine is called
+        integer, save :: counter = 0
+#endif
         integer num_exp_call, n, k, i, j, m, s, p, t
 
         ! matrix pointer to the AO density matrices
@@ -1463,6 +1577,23 @@ module ls_openrsp_callback
                 end if
             end if
         end select
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_one_oper_exp.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
+        write(lunit,*) oper_num_pert
+        write(lunit,*) oper_pert_labels
+        write(lunit,*) oper_pert_orders
+        write(lunit,*) num_dmat
+        do imat = 1, num_dmat
+            write(file_mat,"(A,I2.2,A,I2.2)") "one_oper_exp_dmat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(dens_mat(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        write(lunit,*) num_exp
+        write(lunit,"(4F16.8)") val_exp
+        call lsclose(lunit, 'KEEP')
+        counter = counter+1
+#endif
         return
 100     format("ls_openrsp_one_oper_exp>> ",8I8)
     end subroutine ls_openrsp_one_oper_exp
@@ -1523,6 +1654,14 @@ module ls_openrsp_callback
         integer(kind=INTK) imat, jmat, kmat
         ! error information
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=128) file_mat
+        ! counter for how many times the subroutine is called
+        integer, save :: counter = 0
+#endif
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
         select case (oper_num_pert)
@@ -1910,6 +2049,27 @@ module ls_openrsp_callback
                 end if
             end if
         end select
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_two_oper_mat.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
+        write(lunit,*) oper_num_pert
+        write(lunit,*) oper_pert_labels
+        write(lunit,*) oper_pert_orders
+        write(lunit,*) num_dmat
+        do imat = 1, num_dmat
+            write(file_mat,"(A,I2.2,A,I2.2)") "two_oper_dmat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(dens_mat(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        write(lunit,*) num_int
+        do imat = 1, num_int
+            write(file_mat,"(A,I2.2,A,I2.2)") "two_oper_mat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(val_int(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        call lsclose(lunit, 'KEEP')
+        counter = counter+1
+#endif
         return
 100     format("ls_openrsp_two_oper_mat>> ",8I8)
     end subroutine ls_openrsp_two_oper_mat
@@ -1972,6 +2132,14 @@ module ls_openrsp_callback
         integer(kind=INTK) imat, idens
         ! error information
         integer(kind=4) ierr
+#if defined(VAR_LSDEBUG)
+        ! unit number for writing debug information
+        integer lunit
+        ! file name of matrices
+        character(len=128) file_mat
+        ! counter for how many times the subroutine is called
+        integer, save :: counter = 0
+#endif
         integer(kind=INTK) i, j, k, m, n, p, s, num_exp_call
         integer(kind=INTK) num_contract_total, l_now, r_now
 
@@ -2170,6 +2338,30 @@ module ls_openrsp_callback
                 end if
             end if
         end select
+#if defined(VAR_LSDEBUG)
+        lunit = -1
+        call lsopen(lunit, 'openrsp_two_oper_exp.dat', 'UNKNOWN', 'FORMATTED', 'APPEND')
+        write(lunit,*) oper_num_pert
+        write(lunit,*) oper_pert_labels
+        write(lunit,*) oper_pert_orders
+        write(lunit,*) dmat_len_tuple
+        write(lunit,*) num_LHS_dmat
+        write(lunit,*) num_RHS_dmat
+        do imat = 1, sum(num_LHS_dmat)
+            write(file_mat,"(A,I2.2,A,I2.2)") "two_oper_exp_lhs_dmat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(LHS_dens_mat(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        do imat = 1, sum(num_RHS_dmat)
+            write(file_mat,"(A,I2.2,A,I2.2)") "two_oper_exp_rhs_dmat_", counter, "_", imat
+            write(lunit,*) trim(file_mat)
+            ierr = QcMatWrite_f(RHS_dens_mat(imat), trim(file_mat), ASCII_VIEW)
+        end do
+        write(lunit,*) num_exp
+        write(lunit,"(4F16.8)") val_exp
+        call lsclose(lunit, 'KEEP')
+        counter = counter+1
+#endif
         return
 100     format("ls_openrsp_two_oper_exp>> ",8I8)
     end subroutine ls_openrsp_two_oper_exp
