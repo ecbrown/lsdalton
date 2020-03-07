@@ -2,25 +2,22 @@ if(ENABLE_64BIT_INTEGERS)
   message(FATAL_ERROR "OpenRSP does not support 64bit integers (ENABLE_64BIT_INTEGERS and ENABLE_OPENRSP cannot be both ON)")
 endif()
 
-# OpenRSP wrapper sources
-list(APPEND _srcs
-  ls_openrsp_perturbations.F90
-  interface_nuclear.F90
-  rsp_nucpot.F90
-  ls_openrsp_callback.F90
-  ls_openrsp_wrapper.F90
-  )
-if(ENABLE_FRAME)
-  list(APPEND _srcs
-    ls_openrsp_frame_callback.F90
-    )
-endif()
-
 # Wrapper of OpenRSP library
 add_library(ls_openrsp_wrapper
   OBJECT
-    "${_srcs}"
+    ls_openrsp_perturbations.F90
+    interface_nuclear.F90
+    rsp_nucpot.F90
+    ls_openrsp_callback.F90
+    ls_openrsp_wrapper.F90
   )
+
+if(ENABLE_FRAME)
+  target_sources(ls_openrsp_wrapper
+    PRIVATE
+      ls_openrsp_frame_callback.F90
+    )
+endif()
 
 # Enable OpenRSP debug mode in case of debug build type
 if(cmake_build_type_tolower STREQUAL "debug")
@@ -32,10 +29,6 @@ endif()
 
 option(ENABLE_XCINT "Enable XCint interface and library" ON)
 if(ENABLE_XCINT)
-  #Bin Gao: add definition of ENABLE_XCINT so that subroutines related to
-  #XCint and XCFun will not be compiled in wrapper and callback
-  add_definitions(-DENABLE_XCINT)
-
   include(FetchContent)
 
   set(_xcint_sha "d0f8a6799449c3dfa02f983e631f0b9c58fa00cd")
@@ -48,6 +41,7 @@ if(ENABLE_XCINT)
   FetchContent_GetProperties(xcint_sources)
 
   set(ENABLE_XCINT_UNIT_TESTS FALSE CACHE BOOL "")
+  set(ENABLE_FC_SUPPORT FALSE CACHE BOOL "")
 
   if(NOT xcint_sources_POPULATED)
     FetchContent_Populate(xcint_sources)
@@ -58,35 +52,24 @@ if(ENABLE_XCINT)
       )
   endif()
 
-  add_library(
-    lsdalton_xcint_interface
-    lsdalton_xcint_interface.F90
+  target_sources(ls_openrsp_wrapper
+    PRIVATE
+      lsdalton_xcint_interface.F90
+      ${xcint_sources_SOURCE_DIR}/api/xcint.f90
     )
 
-  target_compile_options(
-    lsdalton_xcint_interface
-    PRIVATE
-      "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+  #Bin Gao: add definition of ENABLE_XCINT so that subroutines related to
+  #XCint and XCFun will not be compiled in wrapper and callback
+  target_compile_definitions(ls_openrsp_wrapper
+    PUBLIC
+      ENABLE_XCINT
     )
 
-  target_link_libraries(
-    lsdalton_xcint_interface
+  target_link_libraries(ls_openrsp_wrapper
     PRIVATE
-      xcint_fortran
+      xcfun_host
       xcint
       lsutil
-    )
-
-  target_include_directories(
-    lsdalton_xcint_interface
-    PRIVATE
-      ${PROJECT_BINARY_DIR}/src/openrsp/xcint_sources-build/modules/
-    )
-
-  target_link_libraries(
-    ls_openrsp_wrapper
-    PRIVATE
-      lsdalton_xcint_interface
     )
 endif()
 

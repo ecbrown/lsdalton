@@ -34,7 +34,6 @@ if(ENABLE_XCFUN)
 
     FetchContent_GetProperties(xcfun_sources)
 
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/external)
     set(ENABLE_TESTALL FALSE CACHE BOOL "")
     set(STATIC_LIBRARY_ONLY TRUE CACHE BOOL "")
     set(XCFUN_MAX_ORDER 6)  # TODO Maybe as a user-facing option?
