@@ -100,14 +100,14 @@ add_lsdalton_runtest(
   COST
     140
   )
-add_lsdalton_runtest(
-  NAME
-    gggg
-  LABELS
-    "openrsp;ContinuousIntegration"
-  COST
-    180
-  )
+#add_lsdalton_runtest(
+#  NAME
+#    gggg
+#  LABELS
+#    "openrsp;ContinuousIntegration"
+#  COST
+#    180
+#  )
 add_lsdalton_runtest(NAME ggg_lda LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(NAME ggg LABELS "openrsp;ContinuousIntegration")
 add_lsdalton_runtest(
