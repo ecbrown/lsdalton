@@ -1272,6 +1272,9 @@ integer(kind=INTK) :: max_mat = 0
         integer(kind=INTK) iext, jext, kext, iorder
         ! error information
         integer(kind=4) ierr
+        
+        integer :: iprp, jprt, gctr, kprp
+        
         if (associated(ls_openrsp_input%ls_rspfun_input) .or. &
             associated(ls_openrsp_input%ls_residue_input)) then
             ! gets the number of atoms
@@ -1559,6 +1562,40 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> failed to allocate val_props', &
                             lupri)
             end if
+            
+            ! FIXME MaR: Extra handling to stop the calculation if more than 3 GEO orders
+            ! are requested for any property
+            ! This restriction to be lifted pending resolution of memory issues inside HODI
+            ! 
+
+            kprp = 0
+            
+            do iprp = 1, ls_openrsp_input%ls_rspfun_input%num_props
+            
+               gctr = 0
+               
+               do jprt = 1, ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
+               
+                  if (ls_openrsp_input%ls_rspfun_input%pert_tuple(kprp + jprt) == 1) then
+                  
+                     gctr = gctr + 1
+                  
+                  end if
+                  
+                  if (gctr >= 4) then
+                  
+    call lsquit('ls_openrsp_run>> OpenRSP with > 3 order of geometric pert. temp. disabled  ', &
+                         lupri)
+                  
+                  end if
+               
+               end do
+               
+               kprp = kprp + ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
+            
+            end do
+
+            ! END FIXME
             
             
             ! run the calculations using OpenRSP library
