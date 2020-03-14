@@ -96,7 +96,6 @@ openmp-gcc:
     - cmake --build . -- | tee build.log
     - echo Test step executing
     - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
-    - env OMP_NUM_THREADS=6 ctest --output-on-failure -L slowpoke --timeout 2000 | tee -a full_ctest_output.log
   artifacts:
     paths:
       - ${BUILD_NAME}/build.log

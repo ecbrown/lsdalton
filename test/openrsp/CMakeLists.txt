@@ -12,7 +12,7 @@ add_lsdalton_runtest(
   NAME
     ff_dft
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     1800
   )
@@ -40,7 +40,7 @@ add_lsdalton_runtest(
   NAME
     gf_dft
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     1800
   )
@@ -48,7 +48,7 @@ add_lsdalton_runtest(
   NAME
     gff_dft
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     1800
   )
@@ -62,7 +62,7 @@ add_lsdalton_runtest(
   NAME
     gg_b3lyp
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     1800
   )
@@ -70,7 +70,7 @@ add_lsdalton_runtest(
   NAME
     gg_blyp
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     1800
   )
@@ -88,7 +88,7 @@ add_lsdalton_runtest(
   NAME
     ggf_lda
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     550
   )
@@ -114,7 +114,7 @@ add_lsdalton_runtest(
   NAME
     gg_lda
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     450
   )
@@ -123,7 +123,7 @@ add_lsdalton_runtest(
   NAME
     gg_pbe0
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     1800
   )
@@ -131,7 +131,7 @@ add_lsdalton_runtest(
   NAME
     gg_pbe
   LABELS
-    "openrsp;slowpoke"
+    "openrsp;ContinuousIntegration"
   COST
     1800
   )
