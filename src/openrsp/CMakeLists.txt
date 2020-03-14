@@ -1,22 +1,23 @@
-# OpenRSP wrapper sources
-list(APPEND _srcs
-  ls_openrsp_perturbations.F90
-  interface_nuclear.F90
-  rsp_nucpot.F90
-  ls_openrsp_callback.F90
-  ls_openrsp_wrapper.F90
-  )
-if(ENABLE_FRAME)
-  list(APPEND _srcs
-    ls_openrsp_frame_callback.F90
-    )
+if(ENABLE_64BIT_INTEGERS)
+  message(FATAL_ERROR "OpenRSP does not support 64bit integers (ENABLE_64BIT_INTEGERS and ENABLE_OPENRSP cannot be both ON)")
 endif()
 
 # Wrapper of OpenRSP library
 add_library(ls_openrsp_wrapper
   OBJECT
-    "${_srcs}"
+    ls_openrsp_perturbations.F90
+    interface_nuclear.F90
+    rsp_nucpot.F90
+    ls_openrsp_callback.F90
+    ls_openrsp_wrapper.F90
   )
+
+if(ENABLE_FRAME)
+  target_sources(ls_openrsp_wrapper
+    PRIVATE
+      ls_openrsp_frame_callback.F90
+    )
+endif()
 
 # Enable OpenRSP debug mode in case of debug build type
 if(cmake_build_type_tolower STREQUAL "debug")
@@ -25,6 +26,53 @@ if(cmake_build_type_tolower STREQUAL "debug")
   set(OPENRSP_C_FLAGS "${CMAKE_C_FLAGS} -DOPENRSP_DEBUG")
   set(OPENRSP_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -DOPENRSP_DEBUG")
 endif()
+
+option(ENABLE_XCINT "Enable XCint interface and library" ON)
+if(ENABLE_XCINT)
+  include(FetchContent)
+
+  set(_xcint_sha "8cec70ef45ad70c50032708f7f92d0f42ec9fede")
+  FetchContent_Declare(xcint_sources
+    QUIET
+    URL
+      https://github.com/dftlibs/xcint/archive/${_xcint_sha}.tar.gz
+    )
+
+  FetchContent_GetProperties(xcint_sources)
+
+  set(ENABLE_XCINT_UNIT_TESTS FALSE CACHE BOOL "")
+  set(ENABLE_FC_SUPPORT FALSE CACHE BOOL "")
+
+  if(NOT xcint_sources_POPULATED)
+    FetchContent_Populate(xcint_sources)
+
+    add_subdirectory(
+      ${xcint_sources_SOURCE_DIR}
+      ${xcint_sources_BINARY_DIR}
+      )
+  endif()
+
+  target_sources(ls_openrsp_wrapper
+    PRIVATE
+      lsdalton_xcint_interface.F90
+      ${xcint_sources_SOURCE_DIR}/api/xcint.f90
+    )
+
+  #Bin Gao: add definition of ENABLE_XCINT so that subroutines related to
+  #XCint and XCFun will not be compiled in wrapper and callback
+  target_compile_definitions(ls_openrsp_wrapper
+    PUBLIC
+      ENABLE_XCINT
+    )
+
+  target_link_libraries(ls_openrsp_wrapper
+    PRIVATE
+      xcfun_host
+      xcint
+      lsutil
+    )
+endif()
+
 
 # Because QcMatrix library generates a header file in its build directory,
 # and OpenRSP needs this header file and other header files in the
@@ -73,6 +121,11 @@ set(OPENRSP_LIB_DIR
 target_include_directories(ls_openrsp_wrapper
   PUBLIC
     ${OPENRSP_HEADER_DIR}
+  )
+
+target_compile_options(ls_openrsp_wrapper
+  PRIVATE
+    "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
 target_link_libraries(ls_openrsp_wrapper

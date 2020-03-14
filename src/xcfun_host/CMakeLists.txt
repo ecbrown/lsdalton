@@ -29,12 +29,11 @@ if(ENABLE_XCFUN)
     FetchContent_Declare(xcfun_sources
       QUIET
       URL
-        https://github.com/dftlibs/xcfun/archive/v2.0.0a5.tar.gz
+        https://github.com/dftlibs/xcfun/archive/v2.0.0a6.tar.gz
       )
 
     FetchContent_GetProperties(xcfun_sources)
 
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/external)
     set(ENABLE_TESTALL FALSE CACHE BOOL "")
     set(STATIC_LIBRARY_ONLY TRUE CACHE BOOL "")
     set(XCFUN_MAX_ORDER 6)  # TODO Maybe as a user-facing option?

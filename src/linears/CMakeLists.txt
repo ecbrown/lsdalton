@@ -71,6 +71,7 @@ target_link_libraries(linears
     SolverUtilities
     lsutil
     "$<$<BOOL:${ENABLE_RSP}>:responsesolver>"
+    "$<$<BOOL:${ENABLE_OPENRSP}>:ls_openrsp_wrapper>"
   )
 
 target_link_libraries(lsdalton

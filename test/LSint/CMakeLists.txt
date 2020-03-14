@@ -147,6 +147,8 @@ if(ENABLE_XCFUN)
         LSDALTON_df_admm_beta_cam100_xcfun
       LABELS
         "ContinuousIntegration"
+      COST
+        200
       )
   else()
     add_lsdalton_runtest(

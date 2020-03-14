@@ -18,7 +18,7 @@ mpi-gcc-int64:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - conda --version
-    - conda create --name lsdalton python=3.7 --yes
+    - conda create --name lsdalton python=3.7 --yes -c conda-forge
     - conda env update --name lsdalton --file environment.yml
     - source activate lsdalton
     - cmake --version
@@ -66,7 +66,7 @@ openmp-gcc:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - conda --version
-    - conda create --name lsdalton python=3.7 --yes
+    - conda create --name lsdalton python=3.7 --yes -c conda-forge
     - conda env update --name lsdalton --file environment.yml
     - source activate lsdalton
     - cmake --version
@@ -87,6 +87,7 @@ openmp-gcc:
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
         -DENABLE_XCFUN=ON
+        -DENABLE_OPENRSP=ON
         -DENABLE_PCMSOLVER=ON
         -DENABLE_PYTHON_INTERFACE=ON
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
@@ -113,7 +114,7 @@ hybrid-gcc-int64:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - conda --version
-    - conda create --name lsdalton python=3.7 --yes
+    - conda create --name lsdalton python=3.7 --yes -c conda-forge
     - conda env update --name lsdalton --file environment.yml
     - source activate lsdalton
     - cmake --version

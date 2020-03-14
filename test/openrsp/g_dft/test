@@ -16,7 +16,7 @@ f = [
 options = cli()
 
 ierr = 0
-for inp in ['lda.dal', 'blyp.dal', 'pbe.dal', 'b3lyp.dal', 'pbe0.dal']:
+for inp in ['lda.dal', 'blyp.dal', 'pbe.dal', 'b3lyp.dal', 'pbe0.dal', 'camb3lyp.dal']:
     for mol in ['H2O2.mol']:
         ierr += run(options,
                     configure,

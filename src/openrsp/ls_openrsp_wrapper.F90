@@ -17,7 +17,13 @@ module ls_openrsp_wrapper
                                    IDX_BLOCKS
     use OpenRSP_f
     use ls_openrsp_perturbations
-
+#if defined(ENABLE_XCINT)
+    use lsdalton_xcint_interface, only: print_basis_set_info, &
+                                        xcint_init,           &
+                                        xcint_finalize,       &
+                                        xcint_set_basis,      &
+                                        xcint_set_functional
+#endif
     use Matrix_module, only: Matrix, &
                              Matrixp
 
@@ -1266,6 +1272,9 @@ integer(kind=INTK) :: max_mat = 0
         integer(kind=INTK) iext, jext, kext, iorder
         ! error information
         integer(kind=4) ierr
+        
+        integer :: iprp, jprt, gctr, kprp
+        
         if (associated(ls_openrsp_input%ls_rspfun_input) .or. &
             associated(ls_openrsp_input%ls_residue_input)) then
             ! gets the number of atoms
@@ -1288,6 +1297,15 @@ integer(kind=INTK) :: max_mat = 0
                                      ls_rsp_solver_cfg,                &
                                      ls_nucham_cfg,                    &
                                      ls_integral_cfg)
+#if defined(ENABLE_XCINT)
+            ! initializes XCint
+            if (ls_setting%do_dft) then
+                call xcint_init()
+                call print_basis_set_info(ls_setting)
+                call xcint_set_basis(ls_setting)
+                call xcint_set_functional(trim(ls_setting%scheme%dft%dftfunc))
+            end if
+#endif
             ! creates the context of response theory calculations
             !FIXME: num_atoms will be removed, probably in next release
             ierr = OpenRSPCreate_f(open_rsp, num_atoms)
@@ -1421,17 +1439,19 @@ integer(kind=INTK) :: max_mat = 0
 #endif
             end if
             ! adds XC functionals
-            ierr = OpenRSPAddXCFun_f(open_rsp,                  &
-                                     OPENRSP_XCFUN_NUM_PERT,    &
-                                     OPENRSP_XCFUN_PERT_LABELS, &
-                                     OPENRSP_XCFUN_PERT_ORDERS, &
-                                     c_loc(ls_integral_cfg),    &
-                                     ls_openrsp_xc_mat,         &
-                                     ls_openrsp_xc_exp)
-            if (ierr/=QSUCCESS) then
-                write(lupri,100) ierr
-                call lsquit('ls_openrsp_run>> call OpenRSPAddXCFun_f()', &
-                            lupri)
+            if (ls_setting%do_dft) then
+                ierr = OpenRSPAddXCFun_f(open_rsp,                  &
+                                         OPENRSP_XCFUN_NUM_PERT,    &
+                                         OPENRSP_XCFUN_PERT_LABELS, &
+                                         OPENRSP_XCFUN_PERT_ORDERS, &
+                                         c_loc(ls_integral_cfg),    &
+                                         ls_openrsp_xc_mat,         &
+                                         ls_openrsp_xc_exp)
+                if (ierr/=QSUCCESS) then
+                    write(lupri,100) ierr
+                    call lsquit('ls_openrsp_run>> call OpenRSPAddXCFun_f()', &
+                                lupri)
+                end if
             end if
             ! sets the context of linear response equation solver
             ierr = OpenRSPSetLinearRSPSolver_f(open_rsp,                 &
@@ -1542,6 +1562,40 @@ integer(kind=INTK) :: max_mat = 0
                 call lsquit('ls_openrsp_run>> failed to allocate val_props', &
                             lupri)
             end if
+            
+            ! FIXME MaR: Extra handling to stop the calculation if more than 3 GEO orders
+            ! are requested for any property
+            ! This restriction to be lifted pending resolution of memory issues inside HODI
+            ! 
+
+            kprp = 0
+            
+            do iprp = 1, ls_openrsp_input%ls_rspfun_input%num_props
+            
+               gctr = 0
+               
+               do jprt = 1, ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
+               
+                  if (ls_openrsp_input%ls_rspfun_input%pert_tuple(kprp + jprt) == 1) then
+                  
+                     gctr = gctr + 1
+                  
+                  end if
+                  
+                  if (gctr >= 4) then
+                  
+    call lsquit('ls_openrsp_run>> OpenRSP with > 3 order of geometric pert. temp. disabled  ', &
+                         lupri)
+                  
+                  end if
+               
+               end do
+               
+               kprp = kprp + ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
+            
+            end do
+
+            ! END FIXME
             
             
             ! run the calculations using OpenRSP library
@@ -1759,6 +1813,12 @@ integer(kind=INTK) :: max_mat = 0
         ! cleans up
         if (associated(ls_openrsp_input%ls_rspfun_input) .or. &
             associated(ls_openrsp_input%ls_residue_input)) then
+#if defined(ENABLE_XCINT)
+            ! finalizes XCint
+            if (ls_setting%do_dft) then
+                call xcint_finalize()
+            end if
+#endif
             ierr = QcMatDestroy_f(A=F_unpert)
             if (ierr/=QSUCCESS) then
                 write(lupri,100) ierr
