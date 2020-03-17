@@ -97,7 +97,7 @@ const char *report_mpi_toggle() {
 
 const char *report_omp_toggle() {
 /* clang-format off */
-#ifdef _OPENMP
+#if defined VAR_OMP || defined _OPENMP
   return "OpenMP parallelization   | ON\n";
 #else
   return "OpenMP parallelization   | OFF\n";

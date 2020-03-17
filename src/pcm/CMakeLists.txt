@@ -23,6 +23,7 @@ set(ExternalProjectCMakeArgs
   -DENABLE_GENERIC=OFF
   -DENABLE_OPENMP=OFF
   -DSTATIC_LIBRARY_ONLY=ON
+  -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
   )
 
 add_external(pcmsolver)
@@ -75,4 +76,3 @@ target_link_libraries(lsdalton
     lspcm
     "${PCMSOLVER_LIBS}"
   )
-
