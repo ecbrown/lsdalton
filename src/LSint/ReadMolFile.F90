@@ -1546,8 +1546,8 @@ IF (ATOMBASIS) THEN
    ENDIF
 
    !Auxiliary basisset
-   IPOS2 = INDEX(TEMPLINE,'AUX')
-   IPOS = INDEX(TEMPLINE,'Aux')
+   IPOS2 = INDEX(TEMPLINE,'AUX=')
+   IPOS = INDEX(TEMPLINE,'Aux=')
    IF (IPOS .EQ. 0) IPOS=IPOS2
    IF (IPOS .NE. 0) THEN
       BASIS(AuxBasParam)=.TRUE.
@@ -1573,7 +1573,7 @@ IF (ATOMBASIS) THEN
    IPOS = INDEX(TEMPLINE,'CABSP')
    IF (IPOS .NE. 0) CALL LSQUIT('CABSP have been renamed to CABS',-1)
    !CABS basisset - Complementary Auxiliary basis set
-   IPOS = INDEX(TEMPLINE,'CABS')
+   IPOS = INDEX(TEMPLINE,'CABS=')
    IF (IPOS .NE. 0) THEN
       BASIS(CABBasParam)=.TRUE.
       IPOS2 = INDEX(TEMPLINE(IPOS:),'=')
@@ -1596,7 +1596,7 @@ IF (ATOMBASIS) THEN
    ENDIF
 
    !JK basisset
-   IPOS = INDEX(TEMPLINE,'JK')
+   IPOS = INDEX(TEMPLINE,'JK=')
    IF (IPOS .NE. 0) THEN
       BASIS(JKBasParam)=.TRUE.
       IPOS2 = INDEX(TEMPLINE(IPOS:),'=')
@@ -1618,8 +1618,8 @@ IF (ATOMBASIS) THEN
    ENDIF
 
    !ADMM basisset
-   IPOS2 = INDEX(TEMPLINE,'admm')
-   IPOS = INDEX(TEMPLINE,'ADMM')
+   IPOS2 = INDEX(TEMPLINE,'admm=')
+   IPOS = INDEX(TEMPLINE,'ADMM=')
    IF (IPOS .EQ. 0) IPOS=IPOS2
    IF (IPOS .NE. 0) THEN
       BASIS(ADMBasParam)=.TRUE.
