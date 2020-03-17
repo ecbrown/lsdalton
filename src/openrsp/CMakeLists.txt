@@ -31,7 +31,7 @@ option(ENABLE_XCINT "Enable XCint interface and library" ON)
 if(ENABLE_XCINT)
   include(FetchContent)
 
-  set(_xcint_sha "8cec70ef45ad70c50032708f7f92d0f42ec9fede")
+  set(_xcint_sha "64a557a08d8885c9495cb50630cde5669788a8f9")
   FetchContent_Declare(xcint_sources
     QUIET
     URL

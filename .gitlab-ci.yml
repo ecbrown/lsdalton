@@ -42,10 +42,11 @@ mpi-gcc-int64:
         -DENABLE_XCFUN=ON
         -DENABLE_PCMSOLVER=ON
         -DENABLE_PYTHON_INTERFACE=ON
+        -DCMAKE_INSTALL_PREFIX=$HOME/Software/lsdalton
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing
-    - cmake --build . -- | tee build.log
+    - cmake --build . --target install -- | tee build.log
     - echo Test step executing
     - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=1 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
@@ -90,10 +91,11 @@ openmp-gcc:
         -DENABLE_OPENRSP=ON
         -DENABLE_PCMSOLVER=ON
         -DENABLE_PYTHON_INTERFACE=ON
+        -DCMAKE_INSTALL_PREFIX=$HOME/Software/lsdalton
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing
-    - cmake --build . -- | tee build.log
+    - cmake --build . --target install -- | tee build.log
     - echo Test step executing
     - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
@@ -138,10 +140,11 @@ hybrid-gcc-int64:
         -DENABLE_XCFUN=ON
         -DENABLE_PCMSOLVER=ON
         -DENABLE_PYTHON_INTERFACE=ON
+        -DCMAKE_INSTALL_PREFIX=$HOME/Software/lsdalton
         -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
     - cd ${BUILD_NAME}
     - echo Build step executing
-    - cmake --build . -- | tee build.log
+    - cmake --build . --target install -- | tee build.log
     - echo Test step executing
     - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=2 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
