@@ -31,7 +31,9 @@ option(ENABLE_XCINT "Enable XCint interface and library" ON)
 if(ENABLE_XCINT)
   include(FetchContent)
 
-  set(_xcint_sha "64a557a08d8885c9495cb50630cde5669788a8f9")
+  set(_xcint_sha
+    "4b6da1bdf1e240d9040dc5aed66e0cba54d41b2f"
+    )
   FetchContent_Declare(xcint_sources
     QUIET
     URL
@@ -72,7 +74,6 @@ if(ENABLE_XCINT)
       lsutil
     )
 endif()
-
 
 # Because QcMatrix library generates a header file in its build directory,
 # and OpenRSP needs this header file and other header files in the
