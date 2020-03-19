@@ -110,8 +110,6 @@ endif()
 
 if(ENABLE_PCMSOLVER)
   add_subdirectory(pcm)
-  set(PCMSOLVER_PARSE_DIR ${PROJECT_BINARY_DIR}/external/bin PARENT_SCOPE)
-  set(PYMOD_INSTALL_DIR "${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/python" PARENT_SCOPE)
 endif()
 
 if(ENABLE_PYTHON_INTERFACE)

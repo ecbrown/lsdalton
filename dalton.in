@@ -481,7 +481,7 @@ fi
 if [ "x$pcmfil" != "x" ]; then
   if [ -s $WRKDIR/$pcmfil.$PCMEXT -a -r $WRKDIR/$pcmfil.$PCMEXT ]; then
      cp $WRKDIR/$pcmfil.$PCMEXT pcmsolver.inp
-     PYTHONPATH=@PYMOD_INSTALL_DIR@:$PYTHONPATH python @PCMSOLVER_PARSE_DIR@/go_pcm.py --inp=pcmsolver.inp
+     PYTHONPATH=$INSTALL_DIR/external/@CMAKE_INSTALL_LIBDIR@/python:$PYTHONPATH python $INSTALL_DIR/external/bin/go_pcm.py --inp=pcmsolver.inp
   else
      echo "$WRKDIR/$pcmfil.$PCMEXT for PCM does not exist or is not readable"
      dalton_exitcode=1

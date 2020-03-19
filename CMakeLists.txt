@@ -92,6 +92,16 @@ install(
     ${CMAKE_INSTALL_DATADIR}/lsdalton
   )
 
+install(
+  DIRECTORY
+    ${PROJECT_BINARY_DIR}/external/
+  DESTINATION
+    external
+  PATTERN "*-build" EXCLUDE
+  PATTERN "*-stamp" EXCLUDE
+  PATTERN "*-tmp" EXCLUDE
+  )
+
 # check the LSDALTON source with a python script
 add_custom_command(
   OUTPUT ${PROJECT_BINARY_DIR}/check-source # this is just a dummy
