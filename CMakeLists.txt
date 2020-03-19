@@ -94,14 +94,12 @@ install(
 
 install(
   DIRECTORY
-    ${PROJECT_BINARY_DIR}/external/bin
-    ${PROJECT_BINARY_DIR}/external/lib
-    ${PROJECT_BINARY_DIR}/external/lib64
-    ${PROJECT_BINARY_DIR}/external/include
-    ${PROJECT_BINARY_DIR}/external/share
-    ${PROJECT_BINARY_DIR}/external/openrsp
+    ${PROJECT_BINARY_DIR}/external/
   DESTINATION
     external
+  PATTERN "*-build" EXCLUDE
+  PATTERN "*-stamp" EXCLUDE
+  PATTERN "*-tmp" EXCLUDE
   )
 
 # check the LSDALTON source with a python script
