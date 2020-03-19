@@ -92,6 +92,18 @@ install(
     ${CMAKE_INSTALL_DATADIR}/lsdalton
   )
 
+install(
+  DIRECTORY
+    ${PROJECT_BINARY_DIR}/external/bin
+    ${PROJECT_BINARY_DIR}/external/lib
+    ${PROJECT_BINARY_DIR}/external/lib64
+    ${PROJECT_BINARY_DIR}/external/include
+    ${PROJECT_BINARY_DIR}/external/share
+    ${PROJECT_BINARY_DIR}/external/openrsp
+  DESTINATION
+    external
+  )
+
 # check the LSDALTON source with a python script
 add_custom_command(
   OUTPUT ${PROJECT_BINARY_DIR}/check-source # this is just a dummy
