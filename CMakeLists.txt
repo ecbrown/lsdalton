@@ -3,6 +3,9 @@ cmake_minimum_required(VERSION 3.14)
 # set project name and languanges that are involved
 project(LSDALTON LANGUAGES Fortran C CXX)
 
+# set CMake policies
+cmake_policy(SET CMP0074 NEW)  # CMake will use <PackageName>_ROOT to find packages
+
 option(ENABLE_CODE_COVERAGE "Enable code coverage"                             OFF)
 option(ENABLE_GEN1INT       "Enable Gen1Int library"                           OFF)
 option(ENABLE_FRAME         "Enable FraME library"                             OFF)

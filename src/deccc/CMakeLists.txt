@@ -76,6 +76,7 @@ target_compile_options(deccc
 target_link_libraries(deccc
   PUBLIC
     ${PROJECT_BINARY_DIR}/external/lib/libScaTeLib.a
+    cuda
     lsutil
     LSint
     linears
