@@ -6,21 +6,16 @@ variables:
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
 
 mpi-gcc-int64:
-  image: quay.io/dev-cafe/ubuntu18.04-conda
+  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
-    - whoami
     - uname -a
     - free -m
     - df -h
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - conda --version
-    - conda create --name lsdalton python=3.7 --yes -c conda-forge
-    - conda env update --name lsdalton --file environment.yml
-    - source activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -34,7 +29,6 @@ mpi-gcc-int64:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
-        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -42,34 +36,29 @@ mpi-gcc-int64:
         -DENABLE_XCFUN=ON
         -DENABLE_PCMSOLVER=ON
         -DENABLE_PYTHON_INTERFACE=ON
-        -DCMAKE_INSTALL_PREFIX=$HOME/Software/lsdalton
-        -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
-    - cd ${BUILD_NAME}
+        -DCMAKE_INSTALL_PREFIX=/Software/lsdalton
+        -DBUILDNAME="${BUILD_NAME}"
+    - cd build
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
     - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=1 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
-      - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.log
+      - build/build.log
+      - build/full_ctest_output.log
 
 openmp-gcc:
-  image: quay.io/dev-cafe/ubuntu18.04-conda
+  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
-    - whoami
     - uname -a
     - free -m
     - df -h
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - conda --version
-    - conda create --name lsdalton python=3.7 --yes -c conda-forge
-    - conda env update --name lsdalton --file environment.yml
-    - source activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -83,7 +72,6 @@ openmp-gcc:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
-        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
@@ -91,34 +79,29 @@ openmp-gcc:
         -DENABLE_OPENRSP=ON
         -DENABLE_PCMSOLVER=ON
         -DENABLE_PYTHON_INTERFACE=ON
-        -DCMAKE_INSTALL_PREFIX=$HOME/Software/lsdalton
-        -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
-    - cd ${BUILD_NAME}
+        -DCMAKE_INSTALL_PREFIX=/Software/lsdalton
+        -DBUILDNAME="${BUILD_NAME}"
+    - cd build
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
     - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
-      - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.log
+      - build/build.log
+      - build/full_ctest_output.log
 
 hybrid-gcc-int64:
-  image: quay.io/dev-cafe/ubuntu18.04-conda
+  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
-    - whoami
     - uname -a
     - free -m
     - df -h
     - ulimit -a
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
-    - conda --version
-    - conda create --name lsdalton python=3.7 --yes -c conda-forge
-    - conda env update --name lsdalton --file environment.yml
-    - source activate lsdalton
     - cmake --version
     - type -P python
     - python -V
@@ -132,7 +115,6 @@ hybrid-gcc-int64:
     - mkdir -p ${DALTON_TMPDIR}
     - >
         python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
-        -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -140,14 +122,14 @@ hybrid-gcc-int64:
         -DENABLE_XCFUN=ON
         -DENABLE_PCMSOLVER=ON
         -DENABLE_PYTHON_INTERFACE=ON
-        -DCMAKE_INSTALL_PREFIX=$HOME/Software/lsdalton
-        -DBUILDNAME="${BUILD_NAME}" ${BUILD_NAME}
-    - cd ${BUILD_NAME}
+        -DCMAKE_INSTALL_PREFIX=/Software/lsdalton
+        -DBUILDNAME="${BUILD_NAME}"
+    - cd build
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
     - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=2 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
   artifacts:
     paths:
-      - ${BUILD_NAME}/build.log
-      - ${BUILD_NAME}/full_ctest_output.log
+      - build/build.log
+      - build/full_ctest_output.log
