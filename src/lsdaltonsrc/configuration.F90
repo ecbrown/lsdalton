@@ -1007,7 +1007,7 @@ subroutine read_dft_input(config,lucmd,lupri)
   implicit none
   !> Contains info, settings and data for entire calculation
   type(ConfigItem), intent(inout) :: config
-  character(len=80)  :: WORD,MUWORD,TMPWORD,FormatString,CAMalpha,CAMbeta,CAMmu
+  character(len=80)  :: WORD,MUWORD,TMPWORD,FormatString
   character(len=1024):: XCfunString
   integer,intent(in) :: LUCMD !Logical unit number for the daltoninput
   integer,intent(in) :: LUPRI !Logical unit number for the daltonoutput file
@@ -1090,18 +1090,12 @@ subroutine read_dft_input(config,lucmd,lupri)
                  ENDIF
               ENDIF
               if (USEXCFUN) then
-                 write(CAMalpha,'(G23.16)') config%integral%CAMalpha
-                 write(CAMbeta,'(G23.16)')  config%integral%CAMbeta
-                 write(CAMmu,'(G23.16)')    config%integral%CAMmu
-                 CAMalpha = trim(adjustl(CAMalpha))
-                 CAMbeta  = trim(adjustl(CAMbeta))
-                 CAMmu    = trim(adjustl(CAMmu))
-                 FormatString= "(A18,A11,A18,A10,A18,A29,A13,A18)"
+                 FormatString= "(A18,A11,G22.16,A10,G22.16,A29,A13,G22.16)"
                  write(XCfunString,FormatString) 'GGAKEY BECKECAMX=1',&
-                      & ' CAM_ALPHA=',CAMalpha,&
-                      & ' CAM_BETA=',CAMbeta,&
+                      & ' CAM_ALPHA=',config%integral%CAMalpha,&
+                      & ' CAM_BETA=',config%integral%CAMbeta,&
                       & ' VWN5C=0.19 LYPC=0.81 EXX=1.0',&
-                      & ' RANGESEP_MU=',CAMmu
+                      & ' RANGESEP_MU=',config%integral%CAMmu
                  XCfunString = trim(XCfunString)
               else
                 !If not default camb3lyp parameter values we change them here
