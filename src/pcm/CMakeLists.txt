@@ -1,42 +1,3 @@
-include(ExternalProject)
-ExternalProject_Add(pcmsolver
-  DOWNLOAD_COMMAND ${CMAKE_COMMAND} -E echo "PCMSolver"
-  DOWNLOAD_DIR ${PROJECT_SOURCE_DIR}
-  SOURCE_DIR ${PROJECT_SOURCE_DIR}/external/pcmsolver
-  BINARY_DIR ${PROJECT_BINARY_DIR}/external/pcmsolver-build
-  STAMP_DIR ${PROJECT_BINARY_DIR}/external/pcmsolver-stamp
-  TMP_DIR ${PROJECT_BINARY_DIR}/external/pcmsolver-tmp
-  INSTALL_DIR ${PROJECT_BINARY_DIR}/external
-  CMAKE_ARGS
-    -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-    -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-    -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
-    -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-    -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-    -DBOOST_INCLUDEDIR=${BOOST_INCLUDEDIR}
-    -DBOOST_LIBRARYDIR=${BOOST_LIBRARYDIR}
-    -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
-    -DENABLE_TESTS=OFF
-    -DPYTHON_INTERPRETER=${Python_EXECUTABLE}
-    -DENABLE_CXX11_SUPPORT=ON
-    -DENABLE_LOGGER=OFF
-    -DENABLE_TIMER=OFF
-    -DBUILD_STANDALONE=OFF
-    -DENABLE_GENERIC=OFF
-    -DENABLE_OPENMP=OFF
-    -DSTATIC_LIBRARY_ONLY=ON
-    -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
-  PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/find-zlib.patch
-  )
-
-list(APPEND PCMSOLVER_LIBS
-  ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}
-  ${PROJECT_BINARY_DIR}/external/${CMAKE_INSTALL_LIBDIR}/libpcm.a
-  ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}
-  ${ZLIB_LIBRARIES}
-  )
-
 add_library(lspcm
   OBJECT
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_config.f90
@@ -46,7 +7,6 @@ add_library(lspcm
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_scf.f90
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_linrsp.f90
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_precision.f90
-    ${PROJECT_SOURCE_DIR}/external/pcmsolver/api/pcmsolver.f90
   )
 
 target_compile_options(lspcm
@@ -60,7 +20,55 @@ target_link_libraries(lspcm
     LSint
   )
 
-add_dependencies(lspcm pcmsolver)
+find_package(PCMSolver CONFIG QUIET COMPONENTS static)
+if(TARGET PCMSolver::pcm)
+  get_property(_loc TARGET PCMSolver::pcm PROPERTY LOCATION)
+  message(STATUS "Found PCMSolver: ${_loc} (found version ${PCMSolver_VERSION})")
+else()
+  message(STATUS "Suitable PCMSolver could not be located. Fetching and building!")
+  include(FetchContent)
+  FetchContent_Declare(pcmsolver_sources
+    QUIET
+    URL
+      https://github.com/PCMSolver/pcmsolver/archive/v1.2.3.tar.gz
+    PATCH_COMMAND
+      patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/pcmsolver.patch
+    )
+
+  FetchContent_GetProperties(pcmsolver_sources)
+
+  set(BOOST_INCLUDEDIR ${BOOST_INCLUDEDIR})
+  set(BOOST_LIBRARYDIR ${BOOST_LIBRARYDIR})
+  set(ENABLE_TESTS FALSE CACHE BOOL "")
+  set(PYTHON_INTERPRETER ${Python_EXECUTABLE})
+  set(ENABLE_CXX11_SUPPORT TRUE CACHE BOOL "")
+  set(ENABLE_LOGGER FALSE CACHE BOOL "")
+  set(ENABLE_TIMER FALSE CACHE BOOL "")
+  set(BUILD_STANDALONE FALSE CACHE BOOL "")
+  set(ENABLE_GENERIC FALSE CACHE BOOL "")
+  set(ENABLE_OPENMP FALSE CACHE BOOL "")
+  set(STATIC_LIBRARY_ONLY TRUE CACHE BOOL "")
+  set(CMAKE_INSTALL_LIBDIR ${CMAKE_INSTALL_LIBDIR})
+
+  if(NOT pcmsolver_sources_POPULATED)
+    FetchContent_Populate(pcmsolver_sources)
+
+    add_subdirectory(
+      ${pcmsolver_sources_SOURCE_DIR}
+      ${pcmsolver_sources_BINARY_DIR}
+      )
+  endif()
+endif()
+
+target_sources(lspcm
+  PRIVATE
+    ${PCMSolver_Fortran_SOURCES}
+  )
+
+target_link_libraries(lspcm
+  PUBLIC
+    PCMSolver::pcm
+  )
 
 target_link_libraries(SolverUtilities
   PUBLIC
@@ -70,5 +78,4 @@ target_link_libraries(SolverUtilities
 target_link_libraries(lsdalton
   PUBLIC
     lspcm
-    "${PCMSOLVER_LIBS}"
   )
