@@ -3,7 +3,7 @@
 # autocmake.yml configuration::
 #
 #   docopt:
-#     - "--dec Compile for Chemshell [default: False]."
+#     - "--dec Compile the divide-expand-consolidate module [default: False]."
 #   define: "'-DENABLE_DEC={0}'.format(arguments['--dec'])"
 
 option(ENABLE_DEC "Enable Divide-Expand-Consolidate module" OFF)
@@ -37,46 +37,39 @@ if(TENSORS_ENABLE_REQUEST_MPI3 AND TENSORS_ENABLE_BRUTE_FORCE_FLUSH)
 endif()
 
 if(ENABLE_TENSORS)
-  include(ExternalProject)
-  set(_ScaTeLib_args
-      -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-      -DCMAKE_Fortran_COMPILER_ID=${CMAKE_Fortran_COMPILER_ID}
-      -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-      -DCMAKE_C_COMPILER_ID=${CMAKE_C_COMPILER_ID}
-      -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-      -DCMAKE_CXX_COMPILER_ID=${CMAKE_CXX_COMPILER_ID}
-      -DCMAKE_Fortran_FLAGS=${CMAKE_Fortran_FLAGS}
-      -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-      -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
-      -DENABLE_MPI=${ENABLE_MPI}
-#      -DENABLE_OPENMP=${ENABLE_OMP}
-      -DENABLE_GPU=${ENABLE_GPU}
-      -DENABLE_64BIT_INTEGERS=${ENABLE_64BIT_INTEGERS}
-      -DENABLE_REAL_SP=${ENABLE_REAL_SP}
-      -DENABLE_CRAY_WRAPPERS=${ENABLE_CRAY_WRAPPERS}
-      -DUSE_MPIF_H=${USE_MPIF_H}
-      -DENABLE_TENSOR_CLASS=ON
-      -DENABLE_REQUEST_BASED_MPI3=${TENSORS_ENABLE_REQUEST_MPI3}
-      -DENABLE_BRUTE_FORCE_FLUSH=${TENSORS_ENABLE_BRUTE_FORCE_FLUSH}
-      -DBUILT_AS_SUBMODULE=ON
-      -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-      )
+  message(STATUS "Fetching and building ScaTeLib")
+  set(_scatelib_sha256 "bdf4186c31c2f0633d94853a868412197e1fa62c")
+  include(FetchContent)
+  FetchContent_Declare(scatelib_sources
+    QUIET
+    URL
+      https://gitlab.com/pett/ScaTeLib/-/archive/${_scatelib_sha256}/ScaTeLib-${_scatelib_sha256}.tar.gz
+    PATCH_COMMAND
+      patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/ScaTeLib.patch
+    )
 
-   ExternalProject_Add(ScaTeLib
-      SOURCE_DIR ${PROJECT_SOURCE_DIR}/external/ScaTeLib
-      BINARY_DIR ${PROJECT_BINARY_DIR}/external/ScaTeLib-build
-      STAMP_DIR ${PROJECT_BINARY_DIR}/external/ScaTeLib-stamp
-      TMP_DIR ${PROJECT_BINARY_DIR}/external/ScaTeLib-tmp
-      INSTALL_DIR ${PROJECT_BINARY_DIR}/external
-      CMAKE_ARGS ${_ScaTeLib_args}
-      )
+  FetchContent_GetProperties(scatelib_sources)
 
-  if(CMAKE_Fortran_COMPILER_ID MATCHES Fujitsu)
-    include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/src)
-  else()
-    include_directories(${PROJECT_BINARY_DIR}/external/ScaTeLib-build/modules)
+  set(ENABLE_MPI ${ENABLE_MPI} CACHE BOOL "")
+  #set(DENABLE_OPENMP ${ENABLE_OMP} CACHE BOOL "")
+  set(ENABLE_GPU ${ENABLE_GPU} CACHE BOOL "")
+  set(ENABLE_64BIT_INTEGERS ${ENABLE_64BIT_INTEGERS} CACHE BOOL "")
+  set(ENABLE_REAL_SP ${ENABLE_REAL_SP} CACHE BOOL "")
+  set(ENABLE_CRAY_WRAPPERS ${ENABLE_CRAY_WRAPPERS} CACHE BOOL "")
+  set(USE_MPIF_H ${USE_MPIF_H} CACHE BOOL "")
+  set(ENABLE_TENSOR_CLASS ON CACHE BOOL "")
+  set(ENABLE_REQUEST_BASED_MPI3 ${TENSORS_ENABLE_REQUEST_MPI3} CACHE BOOL "")
+  set(ENABLE_BRUTE_FORCE_FLUSH ${TENSORS_ENABLE_BRUTE_FORCE_FLUSH} CACHE BOOL "")
+  set(BUILT_AS_SUBMODULE ON CACHE BOOL "")
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON CACHE BOOL "")
+
+  if(NOT ScaTeLib_sources_POPULATED)
+    FetchContent_Populate(scatelib_sources)
+
+    add_subdirectory(
+      ${scatelib_sources_SOURCE_DIR}
+      ${scatelib_sources_BINARY_DIR}
+      )
   endif()
-
-  unset(_ScaTeLib_args)
 endif()
 

@@ -20,12 +20,17 @@ target_compile_options(lsdaltonsrc
     "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
+target_include_directories(lsdaltonsrc
+  PRIVATE
+    "$<$<BOOL:${ENABLE_TENSORS}>:${PROJECT_BINARY_DIR}/_deps/scatelib_sources-build/modules>"
+  )
+
 target_link_libraries(lsdaltonsrc
   PUBLIC
     rsp_properties
     pbc2
     wannier
-    $<$<BOOL:${ENABLE_DEC}>:deccc>
+    "$<$<BOOL:${ENABLE_DEC}>:deccc>"
   )
 
 target_link_libraries(lsdalton

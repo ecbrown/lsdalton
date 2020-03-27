@@ -135,6 +135,11 @@ if(ENABLE_LSEEK OR (CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
     )
 endif()
 
+target_include_directories(lsutil
+  PRIVATE
+    "$<$<BOOL:${ENABLE_TENSORS}>:${PROJECT_BINARY_DIR}/_deps/scatelib_sources-build/modules>"
+  )
+
 target_link_libraries(lsdalton
   PUBLIC
     lsutil
