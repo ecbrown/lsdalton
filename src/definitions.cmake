@@ -75,12 +75,6 @@ if(ENABLE_BUILD_TITAN)
     )
 endif()
 
-if(ENABLE_GEN1INT)
-  list(APPEND _definitions
-    BUILD_GEN1INT
-    )
-endif()
-
 if(ENABLE_CHEMSHELL)
   list(APPEND _definitions
     VAR_CHEMSHELL

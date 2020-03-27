@@ -1,6 +1,3 @@
-[submodule "external/gen1int"]
-	path = external/gen1int
-	url = https://gitlab.com/bingao/gen1int.git
 [submodule "external/pcmsolver"]
 	path = external/pcmsolver
 	url = https://github.com/PCMSolver/pcmsolver.git
