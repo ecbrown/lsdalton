@@ -4,9 +4,3 @@
 [submodule "external/ScaTeLib"]
 	path = external/ScaTeLib
 	url = https://gitlab.com/pett/ScaTeLib.git
-[submodule "external/qcmatrix"]
-	path = external/qcmatrix
-	url = https://gitlab.com/bingao/qcmatrix.git
-[submodule "external/openrsp"]
-	path = external/openrsp
-	url = https://github.com/openrsp/openrsp.git
