@@ -1582,9 +1582,9 @@ integer(kind=INTK) :: max_mat = 0
                   
                   end if
                   
-                  if (gctr >= 4) then
+                  if (gctr >= 5) then
                   
-    call lsquit('ls_openrsp_run>> OpenRSP with > 3 order of geometric pert. temp. disabled  ', &
+    call lsquit('ls_openrsp_run>> OpenRSP with > 4 order of geometric pert. temp. disabled  ', &
                          lupri)
                   
                   end if
