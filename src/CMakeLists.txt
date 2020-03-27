@@ -92,10 +92,6 @@ foreach(_dir
   add_subdirectory(${_dir})
 endforeach()
 
-if(ENABLE_GEN1INT)
-  add_subdirectory(gen1int)
-endif()
-
 if(ENABLE_DEC)
   add_subdirectory(deccc)
 endif()

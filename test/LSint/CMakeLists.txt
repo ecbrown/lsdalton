@@ -103,10 +103,6 @@ add_lsdalton_test(NAME LSDALTON_UHF_JENGINE_LINK LABELS "essential;ContinuousInt
 add_lsdalton_test(NAME LSDALTON_UHF_LINK                        )
 add_lsdalton_test(NAME LSDALTON_uncontAObatch            )
 
-if(ENABLE_GEN1INT)
-  add_lsdalton_test(NAME LSDALTON_gen1int LABELS "gen1int")
-endif()
-
 # Conditionally available tests
 if(NOT ENABLE_MPI)
   add_lsdalton_test(NAME LSDALTON_geoderiv         )

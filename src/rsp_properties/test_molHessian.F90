@@ -20,9 +20,6 @@ MODULE test_molecular_hessian_mod
   use integralinterfaceMOD,   only: II_get_J_gradient, &
                                   & II_get_K_gradient, &
                                   & II_get_reorthoNormalization
-#ifdef BUILD_GEN1INT_LSDALTON
-  use gen1int_host
-#endif
   private
 !  private ::  test_first_geoderiv_overlap,&
 !            & test_first_geoderiv_H1_mat,&
@@ -128,24 +125,6 @@ SUBROUTINE test_first_geoderiv_overlap(Natoms,nbast,thresh,setting,lupri,luerr)
   ENDDO
   call get_first_geoderiv_overlap(Sa,Natoms,setting,lupri,luerr)
 
-#ifdef BUILD_GEN1INT_LSDALTON 
-! PATRICK would you pleas ensure that your fucking code compiles!!!!
-
-  ! test only possible if gen1int available
-  call mem_alloc(genSa,3*nAtoms)
-  DO i=1,3*Natoms
-     call mat_init(genSa(i),nbast,nbast)
-     call mat_zero(genSa(i))
-  ENDDO
-  call gen1int_host_get_first_geoderiv_overlap(setting,genSa,nAtoms,lupri)
-  DO i=1,3*Natoms
-     call VerifyMatrices(Sa(i),genSa(i),'genSa',THRESH,lupri)
-     call mat_free(genSa(i))
-  ENDDO
-  call mem_dealloc(genSa)
-  write (lupri,*) '   - geometric first derivative of the overlap matrix: OK'
-  write (*,*)     '   - geometric first derivative of the overlap matrix: OK'
-#endif
   DO i=1,3*Natoms
      call mat_free(Sa(i))
   ENDDO
@@ -186,23 +165,6 @@ SUBROUTINE test_first_geoderiv_H1_mat(Natoms,nbast,thresh,setting,lupri,luerr)
   ENDDO
   call get_first_geoderiv_H1_mat(ha,Natoms,setting,lupri,luerr,0)
   
-
-#ifdef BUILD_GEN1INT_LSDALTON 
-  ! test only possible if gen1int available
-  call mem_alloc(genHa,3*nAtoms)
-  DO i=1,3*Natoms
-     call mat_init(genHa(i),nbast,nbast)
-     call mat_zero(genHa(i))
-  ENDDO
-  call gen1int_host_get_first_geoderiv_h1(setting,genHa,Natoms,lupri)
-  DO i=1,3*Natoms
-     call VerifyMatrices(Sa(i),genHa(i),'genHa',THRESH,lupri)
-     call mat_free(genHa(i))
-  ENDDO
-  call mem_dealloc(genHa)
-  write (lupri,*) '   - geometric first derivative of the one-electron Hamiltonian: OK'
-  write (*,*)     '   - geometric first derivative of the one-electron Hamiltonian: OK'
-#endif
   DO i=1,3*Natoms
      call mat_free(ha(i))
   ENDDO

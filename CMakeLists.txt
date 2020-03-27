@@ -7,7 +7,6 @@ project(LSDALTON LANGUAGES Fortran C CXX)
 cmake_policy(SET CMP0074 NEW)  # CMake will use <PackageName>_ROOT to find packages
 
 option(ENABLE_CODE_COVERAGE "Enable code coverage"                             OFF)
-option(ENABLE_GEN1INT       "Enable Gen1Int library"                           OFF)
 option(ENABLE_FRAME         "Enable FraME library"                             OFF)
 option(ENABLE_TIMINGS       "Enable TIMINGS"                                   OFF)
 option(ENABLE_XCFUN         "Enable XCFUN"                                     ON)
@@ -22,8 +21,8 @@ option(ENABLE_DEVELOPER     "Enable Developer test cases and features"         O
 if(ENABLE_OPENRSP)
   message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
 endif()
-# Gen1Int interface, OpenRSP and FraME need QcMatrix library
-if(ENABLE_GEN1INT OR ENABLE_OPENRSP OR ENABLE_FRAME)
+# OpenRSP and FraME need QcMatrix library
+if(ENABLE_OPENRSP OR ENABLE_FRAME)
   set(ENABLE_QCMATRIX ON CACHE BOOL "Enable QcMatrix library" FORCE)
 endif()
 

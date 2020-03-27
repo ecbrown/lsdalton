@@ -674,7 +674,6 @@ DO
       READWORD = .TRUE.
       config%geoHessian%do_geoHessian = .TRUE.
       config%geoHessian%testContrib   = .FALSE.
-      config%geoHessian%DebugGen1Int  = .FALSE.
       config%geoHessian%IntPrint = 1
       call GEOHESSIAN_INPUT(config%geohessian,readword,word,lucmd,lupri)
    ENDIF
@@ -1658,12 +1657,6 @@ subroutine INTEGRAL_INPUT(integral,readword,word,lucmd,lupri)
         CASE ('.DEBUGTT')
            INTEGRAL%DEBUGTT = .TRUE.
         CASE ('.DEBUGPROP');  INTEGRAL%DEBUGPROP = .TRUE.
-        CASE ('.DEBUGGEN1INT')
-#ifdef BUILD_GEN1INT_LSDALTON
-           INTEGRAL%DEBUGGEN1INT = .TRUE.
-#else
-           call lsquit('.DEBUGGEN1INT requires OpenRSP -DBUILD_GEN1INT_LSDALTON',-1)
-#endif
         CASE ('.DEBUGCGTODIFF')
 #ifdef BUILD_CGTODIFF
            INTEGRAL%DEBUGCGTODIFF = .TRUE.
@@ -1955,11 +1948,6 @@ subroutine GEOHESSIAN_INPUT(geoHessian,readword,word,lucmd,lupri)
      IF(PROMPT(1:1) .EQ. '.') THEN
         SELECT CASE(WORD)
         CASE ('.TEST'); GEOHESSIAN%testContrib=.TRUE.
-#ifdef BUILD_GEN1INT_LSDALTON
-           GEOHESSIAN%DebugGen1Int = .TRUE.
-!#else
-!           call lsquit('.DEBUGGEN1INT requires OpenRSP -DBUILD_GEN1INT_LSDALTON',-1)
-#endif
         CASE ('.INTPRINT');  READ(LUCMD,*) GEOHESSIAN%IntPrint
         CASE DEFAULT
            WRITE (LUPRI,'(/,3A,/)') ' Keyword "',WORD,&

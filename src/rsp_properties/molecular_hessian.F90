@@ -29,9 +29,6 @@ MODULE molecular_hessian_mod
                                     & rsp_solver
     use RSP_util,               only: util_save_MOinfo,&
                                     & util_free_MOstuff
-#ifdef BUILD_GEN1INT_LSDALTON
-  use gen1int_host
-#endif
 
   private   ::  get_first_order_rsp_vectors
 
@@ -60,7 +57,6 @@ CONTAINS
     !
     geoHessianConf%do_geoHessian = .false.
     geoHessianConf%testContrib   = .false.
-    geoHessianConf%DebugGen1Int  = .false.
     geoHessianConf%IntPrint      = 1
   END SUBROUTINE geohessian_set_default_config
 
@@ -161,12 +157,6 @@ CONTAINS
     call get_first_order_rsp_vectors(Xa,S,D,F,RHS_HF,Natoms,setting,config,lupri,luerr,iprint)
 
     ! Calcualte 2nd deriv. of the density matrix and of D_{2n+1} 
-
-    ! calculate the 2nd geo. deriv. of the overlap matrix Sab
-    ! call gen1int_host_get_second_geoderiv_overlap(ls_setting, Sxy, natoms,io_viewer)
-
-    ! calculate the 2nd geo. deriv. of the one-electron Hamiltonian
-    ! call gen1int_host_get_second_geoderiv_h1_expval(ls_setting, D,h1xy, natoms,io_viewer)
 
     ! calculate the 2nd geo. deriv. of the nuc-nuc repulsion
 
