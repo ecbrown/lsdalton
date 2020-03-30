@@ -12,32 +12,22 @@ add_library(ls_openrsp_wrapper
     ls_openrsp_wrapper.F90
   )
 
-if(ENABLE_FRAME)
-  target_sources(ls_openrsp_wrapper
-    PRIVATE
-      ls_openrsp_frame_callback.F90
-    )
-endif()
-
-# Enable OpenRSP debug mode in case of debug build type
-if(cmake_build_type_tolower STREQUAL "debug")
-  set(OPENRSP_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -DOPENRSP_DEBUG")
-  set(OPENRSP_Fortran_FLAGS_DEBUG "${CMAKE_Fortran_FLAGS_DEBUG} -DOPENRSP_DEBUG")
-  set(OPENRSP_C_FLAGS "${CMAKE_C_FLAGS} -DOPENRSP_DEBUG")
-  set(OPENRSP_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -DOPENRSP_DEBUG")
-endif()
+target_compile_options(ls_openrsp_wrapper
+  PRIVATE
+    "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+  )
 
 option(ENABLE_XCINT "Enable XCint interface and library" ON)
 if(ENABLE_XCINT)
   include(FetchContent)
 
-  set(_xcint_sha
+  set(_xcint_sha256
     "4b6da1bdf1e240d9040dc5aed66e0cba54d41b2f"
     )
   FetchContent_Declare(xcint_sources
     QUIET
     URL
-      https://github.com/dftlibs/xcint/archive/${_xcint_sha}.tar.gz
+      https://github.com/dftlibs/xcint/archive/${_xcint_sha256}.tar.gz
     )
 
   FetchContent_GetProperties(xcint_sources)
@@ -75,63 +65,54 @@ if(ENABLE_XCINT)
     )
 endif()
 
-# Because QcMatrix library generates a header file in its build directory,
-# and OpenRSP needs this header file and other header files in the
-# source repository of QcMatrix library, and the macro add_external()
-# does not use the command LIST_SEPARATOR to separate items, we
-# respectively send these two header file directories by defining
-# QCMATRIX_HEADER_DIR and PARENT_INCLUDE_DIR
-#
-# Therefore, the macro add_external() eases the adding of external
-# projects, but it has less functionalities than directly using
-# the CMake function ExternalProject_Add()
-#
-# See OpenRSP library documentation for the meanings of the following
-# CMake arguments
-set(ExternalProjectCMakeArgs
-    -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-    -DCMAKE_INSTALL_PREFIX=${PROJECT_BINARY_DIR}/external
-    -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-    -DCMAKE_Fortran_FLAGS=${OPENRSP_Fortran_FLAGS}
-    -DCMAKE_Fortran_FLAGS_DEBUG=${OPENRSP_Fortran_FLAGS_DEBUG}
-    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-    -DCMAKE_C_FLAGS=${OPENRSP_C_FLAGS}
-    -DCMAKE_C_FLAGS_DEBUG=${OPENRSP_C_FLAGS_DEBUG}
-    -DOPENRSP_USER_CONTEXT=ON
-    -DOPENRSP_ZERO_BASED=OFF
-    -DOPENRSP_BUILD_WEB=OFF
-    -DOPENRSP_TEST_EXECUTABLE=OFF
-    -DOPENRSP_FORTRAN_API=ON
-    -DQCMATRIX_HEADER_DIR=${PROJECT_SOURCE_DIR}/external/qcmatrix/include
-    -DQCMATRIX_MODULE_DIR=${CMAKE_Fortran_MODULE_DIRECTORY}
-    -DQCMATRIX_LIB=${LS_QCMATRIX_LIBS}
-    -DPARENT_INCLUDE_DIR=${PROJECT_BINARY_DIR}/external/qcmatrix-build
-    #-DPARENT_MODULE_DIR=${CMAKE_Fortran_MODULE_DIRECTORY}
-   )
-add_external(openrsp)
-
-unset(ExternalProjectCMakeArgs)
-
-set(OPENRSP_HEADER_DIR
-    ${PROJECT_BINARY_DIR}/external/openrsp/include)
-# Because we use the same name (libopenrsp.a) as that of ls-openrsp submodule,
-# we therefore install OpenRSP into another directory external/openrsp/lib
-set(OPENRSP_LIB_DIR
-    ${PROJECT_BINARY_DIR}/external/openrsp/lib)
-
-target_include_directories(ls_openrsp_wrapper
-  PUBLIC
-    ${OPENRSP_HEADER_DIR}
+message(STATUS "Fetching and building OpenRSP")
+set(_openrsp_sha256 "54ba73b984ffb1a0f8944df5f2153e51bfaa7c5a")
+include(FetchContent)
+FetchContent_Declare(openrsp_sources
+  QUIET
+  URL
+    https://github.com/openrsp/openrsp/archive/${_openrsp_sha256}.tar.gz
   )
 
-target_compile_options(ls_openrsp_wrapper
+FetchContent_GetProperties(openrsp_sources)
+
+set(OPENRSP_USER_CONTEXT ON CACHE BOOL "")
+set(OPENRSP_ZERO_BASED OFF CACHE BOOL "")
+set(OPENRSP_BUILD_WEB OFF CACHE BOOL "")
+set(OPENRSP_TEST_EXECUTABLE OFF CACHE BOOL "")
+set(OPENRSP_FORTRAN_API ON CACHE BOOL "")
+set(QCMATRIX_HEADER_DIR ${PROJECT_BINARY_DIR}/_deps/qcmatrix_sources-src/include CACHE PATH "")
+set(PARENT_INCLUDE_DIR ${PROJECT_BINARY_DIR}/_deps/qcmatrix_sources-build CACHE PATH "")
+
+if(NOT openrsp_sources_POPULATED)
+  FetchContent_Populate(openrsp_sources)
+
+  add_subdirectory(
+    ${openrsp_sources_SOURCE_DIR}
+    ${openrsp_sources_BINARY_DIR}
+    )
+endif()
+
+target_compile_definitions(openrsp
   PRIVATE
-    "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
+    $<$<CONFIG:Debug>:OPENRSP_DEBUG>
   )
+
+target_link_libraries(openrsp
+  PUBLIC
+    qcmatrix
+  )
+
+if(ENABLE_FRAME)
+  target_sources(ls_openrsp_wrapper
+    PRIVATE
+      ls_openrsp_frame_callback.F90
+    )
+endif()
 
 target_link_libraries(ls_openrsp_wrapper
   PUBLIC
-    ${OPENRSP_LIB_DIR}/libopenrsp.a
+    openrsp
     ls_qcmatrix_wrapper
     LSint
     responsesolver
@@ -141,6 +122,3 @@ target_link_libraries(lsdalton
   PUBLIC
     ls_openrsp_wrapper
   )
-
-add_dependencies(openrsp qcmatrix)
-add_dependencies(ls_openrsp_wrapper openrsp)
