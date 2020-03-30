@@ -65,6 +65,11 @@ target_compile_options(linears
     "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
+target_include_directories(linears
+  PRIVATE
+    "$<$<BOOL:${ENABLE_TENSORS}>:${PROJECT_BINARY_DIR}/_deps/scatelib_sources-build/modules>"
+  )
+
 target_link_libraries(linears
   PUBLIC
     LSint

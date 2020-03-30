@@ -7,7 +7,7 @@ set(MPI_FOUND FALSE)
 
 if(ENABLE_MPI)
   if(ENABLE_CRAY_WRAPPERS)
-    message("-- Use CRAY wrappers; this disables MPI detection")
+    message(STATUS "Use CRAY wrappers; this disables MPI detection")
     set(MPI_FOUND TRUE)
   else()
     find_package(MPI REQUIRED COMPONENTS Fortran)

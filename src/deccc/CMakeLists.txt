@@ -59,9 +59,6 @@ add_library(deccc
     ${CMAKE_CURRENT_LIST_DIR}/cc_response_solver.F90
   )
 
-add_dependencies(deccc ScaTeLib)
-add_dependencies(lsutil ScaTeLib)
-
 target_compile_definitions(deccc
   PRIVATE
     $<$<BOOL:${TENSORS_ENABLE_REQUEST_MPI3}>:USE_REQUEST_MPI3_ROUTINES>
@@ -73,9 +70,14 @@ target_compile_options(deccc
     "${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}"
   )
 
+target_include_directories(deccc
+  PRIVATE
+    "$<$<BOOL:${ENABLE_TENSORS}>:${PROJECT_BINARY_DIR}/_deps/scatelib_sources-build/modules>"
+  )
+
 target_link_libraries(deccc
   PUBLIC
-    ${PROJECT_BINARY_DIR}/external/lib/libScaTeLib.a
+    "$<$<BOOL:${ENABLE_TENSORS}>:ScaTeLib>"
     cuda
     lsutil
     LSint
