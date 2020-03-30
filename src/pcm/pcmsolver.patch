@@ -1,0 +1,97 @@
+diff --git a/api/CMakeLists.txt b/api/CMakeLists.txt
+index 754ff98f..99f9f4e5 100644
+--- a/api/CMakeLists.txt
++++ b/api/CMakeLists.txt
+@@ -4,12 +4,27 @@ install(
+   DESTINATION
+     ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}
+   )
++
+ install(
+   FILES
+     ${PROJECT_SOURCE_DIR}/api/PCMInput.h
+   DESTINATION
+     ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}
+   )
++
++if(NOT DEFINED PCMSolver_Fortran_SOURCES)
++  list(APPEND PCMSolver_Fortran_SOURCES
++    ${PROJECT_SOURCE_DIR}/api/pcmsolver.f90
++    )
++  set(PCMSolver_Fortran_SOURCES "${PCMSolver_Fortran_SOURCES}" CACHE INTERNAL "PCMSolver Fortran sources for hosts")
++endif()
++
++configure_file(
++  ${CMAKE_CURRENT_LIST_DIR}/pcmsolver.f90
++  ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}/pcmsolver.f90
++  COPYONLY
++  )
++
+ install(
+   FILES
+     ${PROJECT_SOURCE_DIR}/api/pcmsolver.f90
+diff --git a/cmake/PCMSolverConfig.cmake.in b/cmake/PCMSolverConfig.cmake.in
+index 0dbbd440..82bc229a 100644
+--- a/cmake/PCMSolverConfig.cmake.in
++++ b/cmake/PCMSolverConfig.cmake.in
+@@ -80,6 +80,21 @@ else()
+     endif()
+ endif()
+ 
++# find Fortran 90 source file
++unset(_temp_f90 CACHE)
++find_path(_temp_f90
++  NAMES PCMSolver/pcmsolver.f90
++  PATHS ${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@
++  NO_DEFAULT_PATH)
++if(_temp_f90)
++  list(APPEND ${PN}_Fortran_SOURCES "${_temp_f90}/PCMSolver/pcmsolver.f90")
++else()
++  set(${PN}_FOUND 0)
++  if(NOT CMAKE_REQUIRED_QUIET)
++    message(STATUS "${PN}Config missing component: Fortran 90 module source (${PN}: ${_temp_f90})")
++  endif()
++endif()
++
+ # find executable
+ list(FIND ${PN}_FIND_COMPONENTS "exe" _seek_exe)
+ unset(_temp_exe CACHE)
+diff --git a/cmake/custom/zlib.cmake b/cmake/custom/zlib.cmake
+index 3f567b06..dd8e34a3 100644
+--- a/cmake/custom/zlib.cmake
++++ b/cmake/custom/zlib.cmake
+@@ -1,2 +1,3 @@
++cmake_policy(SET CMP0074 NEW)
+ find_package(ZLIB REQUIRED)
+ include_directories(SYSTEM ${ZLIB_INCLUDE_DIRS})
+diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
+index aa4ae152..0fca2fe6 100644
+--- a/include/CMakeLists.txt
++++ b/include/CMakeLists.txt
+@@ -9,6 +9,8 @@ add_custom_target(
+     $<$<BOOL:${BUILD_CUSTOM_BOOST}>:custom_boost>
+   )
+ 
++add_dependencies(generate-config-hpp update_version)
++
+ install(
+   FILES
+     Citation.hpp
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 0c18230d..df19fed6 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -117,10 +117,13 @@ if(NOT SHARED_LIBRARY_ONLY)
+   add_dependencies(pcm-static generate-config-hpp)
+ endif()
+ 
++# The second alias is useful with FetchContent
+ if(STATIC_LIBRARY_ONLY)
+   add_library(PCMSolver ALIAS pcm-static)
++  add_library(PCMSolver::pcm ALIAS pcm-static)
+ else()
+   add_library(PCMSolver ALIAS pcm-shared)
++  add_library(PCMSolver::pcm ALIAS pcm-shared)
+ endif()
+ 
+ include(GenerateExportHeader)

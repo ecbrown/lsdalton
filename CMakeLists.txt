@@ -94,6 +94,9 @@ install(
     ${CMAKE_INSTALL_DATADIR}/lsdalton
   )
 
+# Create external folder.
+# Avoids the install rule from panicking when no external projects are built
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/external)
 install(
   DIRECTORY
     ${PROJECT_BINARY_DIR}/external/
