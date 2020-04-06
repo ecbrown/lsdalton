@@ -1177,6 +1177,7 @@ integer(kind=INTK) :: max_mat = 0
                                        openrsp_nucham_cfg_t,         &
                                        openrsp_integral_cfg_t,       &
                                        ls_openrsp_init_cfg,          &
+                                       ls_openrsp_free_cfg,          &
                                        OPENRSP_NUCHAM_NUM_PERT,      &
                                        OPENRSP_NUCHAM_PERT_LABELS,   &
                                        OPENRSP_NUCHAM_PERT_ORDERS,   &
@@ -1813,6 +1814,7 @@ integer(kind=INTK) :: max_mat = 0
         ! cleans up
         if (associated(ls_openrsp_input%ls_rspfun_input) .or. &
             associated(ls_openrsp_input%ls_residue_input)) then
+            call ls_openrsp_free_cfg()
 #if defined(ENABLE_XCINT)
             ! finalizes XCint
             if (ls_setting%do_dft) then

@@ -144,8 +144,9 @@ module ls_openrsp_callback
     integer(kind=INTK), private :: ls_pert_orders(OPENRSP_NUM_PERT)
 
     integer, private :: num_atoms_in_mol
-    
+
     public :: ls_openrsp_init_cfg
+    public :: ls_openrsp_free_cfg
     public :: ls_openrsp_linear_rsp_solver
     public :: ls_openrsp_get_nuc_contrib
     public :: ls_openrsp_overlap_mat
@@ -237,6 +238,16 @@ module ls_openrsp_callback
         ls_integral_cfg%num_atoms = num_atoms
         ls_integral_cfg%ls_setting => ls_setting
     end subroutine ls_openrsp_init_cfg
+
+    !> \brief Frees the configurations for callback subroutines
+    !> \author Bin Gao
+    !> \date 2020-04-02
+    subroutine ls_openrsp_free_cfg()
+        use rsp_util, only: util_free_MOstuff
+        !use lsdalton_rsp_equations, only: rsp_eq_sol_empty
+        call util_free_MOstuff()
+        !call rsp_eq_sol_empty()
+    end subroutine ls_openrsp_free_cfg
 
     !> \brief Callback subroutine of linear response equation solver
     !> \author Bin Gao
