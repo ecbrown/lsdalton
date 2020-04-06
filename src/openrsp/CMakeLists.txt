@@ -66,7 +66,7 @@ if(ENABLE_XCINT)
 endif()
 
 message(STATUS "Fetching and building OpenRSP")
-set(_openrsp_sha256 "54ba73b984ffb1a0f8944df5f2153e51bfaa7c5a")
+set(_openrsp_sha256 "41904fc6f880683aaf066399d78ad59379042a0c")
 include(FetchContent)
 FetchContent_Declare(openrsp_sources
   QUIET
@@ -109,6 +109,13 @@ if(ENABLE_FRAME)
       ls_openrsp_frame_callback.F90
     )
 endif()
+
+# If OpenRSP interface needs to call the subroutine rsp_eq_sol_empty() in
+# src/linears/rsp_equations.F90
+#target_sources(ls_openrsp_wrapper
+#  PRIVATE
+#    ${PROJECT_SOURCE_DIR}/src/linears/rsp_equations.F90
+#  )
 
 target_link_libraries(ls_openrsp_wrapper
   PUBLIC
