@@ -50,7 +50,14 @@ diff --git a/cmake/custom/Definitions.cmake b/cmake/custom/Definitions.cmake
 index d75c840..428ef44 100644
 --- a/cmake/custom/Definitions.cmake
 +++ b/cmake/custom/Definitions.cmake
-@@ -21,8 +21,6 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES Fujitsu)
+@@ -1,3 +1,6 @@
++# set CMake policies
++cmake_policy(SET CMP0074 NEW)  # CMake will use <PackageName>_ROOT to find packages
++
+ if(CMAKE_Fortran_COMPILER_ID MATCHES XL)
+    add_definitions(-DVAR_XL)
+ elseif(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
+@@ -21,8 +24,6 @@ elseif(CMAKE_Fortran_COMPILER_ID MATCHES Fujitsu)
     endif()
  endif()
  
@@ -59,7 +66,7 @@ index d75c840..428ef44 100644
  if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
      add_definitions(-DSYS_DARWIN)
      add_definitions(-DSYS_UNIX)
-@@ -47,10 +45,10 @@ if(NOT ENABLE_CRAY_WRAPPERS)
+@@ -47,10 +48,10 @@ if(NOT ENABLE_CRAY_WRAPPERS)
  endif()
  
  #check fortran standard
@@ -250,7 +257,7 @@ diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 index ac8652f..c15d10e 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -11,34 +11,31 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES CRAY)
+@@ -11,37 +11,33 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES CRAY)
     string(REPLACE "-lFALSE" ""  CMAKE_SHARED_LIBRARY_LINK_Fortran_FLAGS "${CMAKE_SHARED_LIBRARY_LINK_Fortran_FLAGS}")
  endif()
  
@@ -292,4 +299,19 @@ index ac8652f..c15d10e 100644
 +   ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/DeployAlgorithm
     )
  
+-
+ #build the library
+ add_library(
+     ScaTeLib
+@@ -49,6 +45,11 @@ add_library(
+     ${COMMON_SOURCES}
+     )
  
++target_include_directories(ScaTeLib
++  PUBLIC
++    ${PROJECT_BINARY_DIR}/modules
++  )
++
+ #build an executable for testing the framework
+ if(NOT BUILT_AS_SUBMODULE)
+    add_executable( ScaTeLib.x ${EXE_SOURCES} )

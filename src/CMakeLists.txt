@@ -1,3 +1,4 @@
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/generated)
 add_custom_command(
   OUTPUT
     ${PROJECT_BINARY_DIR}/generated/print_info.c
@@ -55,7 +56,6 @@ target_link_libraries(lsdalton
     $<$<TARGET_EXISTS:OpenMP::OpenMP_Fortran>:OpenMP::OpenMP_Fortran>
     $<$<TARGET_EXISTS:MPI::MPI_Fortran>:MPI::MPI_Fortran>
     ${EXTERNAL_LIBS}
-    ${LSDALTON_EXTERNAL_LIBS}
   )
 
 add_dependencies(lsdalton binary-info)
