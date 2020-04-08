@@ -179,7 +179,6 @@ CALL SET_ANGULAR(gridang,radint,angint,CHARGE,natoms,NRADPT,nRadialPoints,RADIAL
 
 ! Clear formatted grid file if it was there from before
 call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'unknown', 'formatted')
-
 call lsclose(luformgrid, 'DELETE')
 
 ! Build Atomic and Molecular grids + partitioning
@@ -188,18 +187,8 @@ CALL ComputeCoords(totalpoints,nRadialPoints,natoms,RADIALPOINTS,RADIALWEIGHT,NR
      & PARTITIONING,Charge,nstart,MaxNactBast,iprint,lupri,USE_MPI,numnodes,node,GridId)
 
 ! Write '-1' end of data marker to formatted grid file
-call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'old', 'formatted')
-
-! Closing and re-opening to be able to access as append
-! This is not risky because we have that unit number to ourselves
-! since we lsopen-ed it (and we lsclose it below)
-close(luformgrid, status='keep')
-
-open(unit=luformgrid,file='XC_GRID_FORMATTED', Access = 'append',Status='old', &
-          action='write')
-
+call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'old', 'formatted', 'append')
 write(luformgrid,*) -1
-
 call lsclose(luformgrid, 'KEEP')
 
 call mem_grid_dealloc(RADIALPOINTS)
@@ -710,21 +699,9 @@ SUBROUTINE WRITE_GRID_TO_FILE(npoints, coords, weights)
   inquire(file='XC_GRID_FORMATTED', exist=r_exist)
      
   if (r_exist) then
-  
-     call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'unknown', 'formatted')
-  
-     ! Closing and re-opening to be able to access as append
-     ! This is not risky because we have that unit number to ourselves
-     ! since we lsopen-ed it (and we lsclose it below)
-     close(luformgrid, status='keep')
-  
-     open(unit=luformgrid,file='XC_GRID_FORMATTED', Access = 'append',Status='old', &
-          action='write')
- 
+     call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'unknown', 'formatted', 'append')
   else
-  
      call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'replace', 'formatted')
-  
   end if
   
   WRITE(luformgrid,*) npoints
