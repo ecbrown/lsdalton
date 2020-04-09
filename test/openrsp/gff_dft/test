@@ -13,6 +13,11 @@ f = [
     get_filter(rel_tolerance=2.0e-5, skip_below=0.01),
 ]
 
+f_mem = [
+    get_filter(from_string='Allocated memory (TOTAL):', num_lines=1, abs_tolerance=0.0),
+    get_filter(from_string='Allocated MPI memory a cross', num_lines=1, abs_tolerance=0.0),
+]
+
 options = cli()
 
 ierr = 0
@@ -21,6 +26,6 @@ for inp in ['lda_gff.dal', 'blyp_gff.dal', 'b3lyp_gff.dal', 'pbe_gff.dal', 'pbe0
         ierr += run(options,
                     configure,
                     input_files=[inp, mol],
-                    filters={'rsp_tensor': f})
+                    filters={'rsp_tensor': f, 'out': f_mem})
 
 sys.exit(ierr)

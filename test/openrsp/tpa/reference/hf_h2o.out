@@ -1,0 +1,4 @@
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
+
+    Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
+
