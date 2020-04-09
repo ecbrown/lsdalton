@@ -66,7 +66,7 @@ if(ENABLE_XCINT)
 endif()
 
 message(STATUS "Fetching and building OpenRSP")
-set(_openrsp_sha256 "41904fc6f880683aaf066399d78ad59379042a0c")
+set(_openrsp_sha256 "6478d960f1fdd61db92e812211b747158cf5a175")
 include(FetchContent)
 FetchContent_Declare(openrsp_sources
   QUIET

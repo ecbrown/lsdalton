@@ -13,6 +13,13 @@ f = [
     get_filter(rel_tolerance=1.0e-5),
 ]
 
+
+f_mem = [
+    get_filter(from_string='Allocated memory (TOTAL):', num_lines=1, abs_tolerance=0.0),
+    get_filter(from_string='Allocated MPI memory a cross', num_lines=1, abs_tolerance=0.0),
+]
+
+
 options = cli()
 
 ierr = 0
@@ -21,6 +28,7 @@ for inp in ['hf.dal']:
         ierr += run(options,
                     configure,
                     input_files=[inp, mol],
-                    filters={'rsp_tensor': f})
+                    filters={'rsp_tensor': f, 'out': f_mem})
+#                    filters={'rsp_tensor': f})
 
 sys.exit(ierr)
