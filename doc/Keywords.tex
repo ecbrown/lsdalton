@@ -1880,132 +1880,149 @@ The grid files can be visualized e.g. using the Chimera program~\cite{chimera}.
 
 \section{**OPENRSP}\label{sec:openrsp}
 
-\subsection{Disclaimer}\label{sec:openrsp-warning}
+\subsection{Warning and limitations}\label{sec:openrsp-warning}
 
-\textbf{IMPORTANT:} The version of \textsc{OpenRSP} included in this release of \textsc{LSDalton} is a \textbf{limited version}:
+\textbf{IMPORTANT:} Please read this section before proceeding with
+calculations involving \textsc{OpenRSP}. The version of \textsc{OpenRSP}
+included in this release of \textsc{LSDalton} and the modules to which it is
+connected together have the following limitations:
+
+(FIXME TO BE SETTLED: STOPS FOR UNSUPPORTED DFT PROPERTIES)
 
 \begin{itemize}
-\item The functionality is \textbf{not fully tested}, although a number of tests are operational.
-\item The only level of theory currently available is \textbf{Hartree-Fock}. The support for DFT
-level calculations of a large collection of properties is at a late stage of development.
-\item Calculations can not make full use of MPI parallelism although single-node parallelism for
-perturbed integral contributions is available.
-\item The current release support GNU compilers versions 4.9.2 to 6.4.2, and OpenMPI versions 1.8.4 to 2.1.2. Note that certain compiler setups --- notably Intel compilers --- produce executables that do \textbf{not run correctly}. 
+  \item While several properties can be calculated at both the Hartree--Fock and DFT
+      levels of theory and all properties that can currently be calculated at the
+      DFT level can also be calculated at the HF level, not all
+      properties that can be calculated at the HF level can be calculated at
+      the DFT level.
+  \item Only one excitation tuple~(see definition in
+      Section~\ref{subsec:openrsp-residue}) is supported in residue calculations.
+  \item Calculations cannot make full use of MPI parallelism although
+      single-node parallelism for perturbed integral contributions is
+      available. Calculations of exchange--correlation contributions are
+      currently only sequential and do not presently make use of parallelism.
+      The calculation of exchange--correlation contributions, which is
+      undertaken if a DFT-level calculation is requested, should thus be
+      expected to take up a dominating share of the wall time used and will
+      not make use of more than one processor even if \textsc{LSDalton} is
+      run in a parallel computing enviroment.
+  \item The current release has been found not to run properly when built with
+      Intel 2019 compilers and use with such compilers should be regarded as
+      unsupported.
+  \item \textsc{OpenRSP} makes use of functionality introduced in Fortran 2008
+      and it should therefore be regarded as a requirement to build with a compiler
+      that supports this standard.
+  \item \textsc{OpenRSP} does not currently support the use of 64-bit integers
+      and cannot be expected to build or work if compilation is attempted in a
+      setup using such integers.
 \end{itemize}
 
-Work to address these and other issues is ongoing, and the resulting version will be
-made available in a patch to be released separately. In the meantime, \textbf{we strongly discourage} to use the
-\textsc{OpenRSP} functionality for production calculations.
-The present functionality is offered to allow users to get acquainted with the running 
-of \textsc{OpenRSP} while the patch version is being finalized. Please also note that the features 
-described in this section may not work as intended and the occurrence of passing tests of the 
-\textsc{OpenRSP} functionality does not guarantee that the corresponding calculation setup and results 
-are without errors. 
+In addition to this, the following general warning applies: \textsc{OpenRSP}'s
+functionality is designed to be open-ended and within the bounds of the
+currently supported perturbing operators and the limitations of the modules to
+which it connects, the number of properties that may potentially be calculated
+is large. Only a subset of these properties have been tested and these tests
+are collected in the test folder labeled ``openrsp''. The calculation of a
+given property at the DFT level should not automatically be assumed to give
+correct results based only on the occurrence of passing tests for a calculation
+of this property at the HF level. The occurrence of passing tests for a given
+property is not a guarantee that the calculation of the same property will
+produce correct results for other setups such as a specific other choice of
+system, DFT functional or basis set.
 
-The \textsc{OpenRSP} functionality is \textbf{not enabled by default} when installing \textsc{LSDalton},
-but can be manually activated by adding the \verb|-DENABLE_OPENRSP=ON| flag during setup.
-
+In light of this warning and the limitations in functionality and performance,
+the present version of \textsc{OpenRSP} should be regarded as a tool for the analytic
+calculation of response properties in situations where speed of calculation is
+not the main concern, and the results obtained should be treated with caution.
+We strongly encourage users to verify their results e.g. through the use of
+finite difference methods. Basic functionality to carry out such analysis
+will soon be obtainable from the \textsc{OpenRSP} homepage. Forthcoming development
+will concentrate on optimization of and expanding the parallelism of modules
+connected to \textsc{OpenRSP} and this is expected to lead to substantial
+increases in performance.
 
 \subsection{Citation guide}\label{sec:openrsp-citation}
 
-All published results obtained with the \textsc{OpenRSP} functionality are expected to cite the 
-following references:
+All published results obtained with the \textsc{OpenRSP} functionality are
+expected to cite the following references:
 
 \begin{itemize}
-\item Thorvaldsen, A.~J., Ruud, K., Kristensen, K., J\o rgensen, P., Coriani, S., 
+\item Thorvaldsen, A.~J., Ruud, K., Kristensen, K., J\o rgensen, P., Coriani, S.,
       \textit{J. Chem. Phys.} \textbf{129}, 214108 (2008)
 \item Ringholm, M., Jonsson, D., Ruud, K., \textit{J. Comput. Chem.} \textbf{35}, 622 (2014)
-\item OpenRSP, an open-ended response property library, www.openrsp.org
+\item (FIXME: Link to DOI of released version once minted) OpenRSP, an open-ended response property library, www.openrsp.org
 \end{itemize}
 
-% To be reinstated with the release of the patched version
-%
-%If the results have been calculated using the single residues functionality, i.e. with
-%the \verb|*RESIDUE| keyword, citation of the following reference is expected in addition
-%to the references listed above:
-%
-%\begin{itemize}
-%\item Friese, D.~H., Beerepoot, M.~T.~P., Ringholm, M., Ruud, K., \textit{J. Chem. Theory Comput.}
-%      \textbf{11}, 1129 (2015)
-%\end{itemize}
+If the results have been calculated using the single residues functionality,
+i.e. with the \verb|*RESIDUE| keyword, citation of the following reference is
+expected in addition to the references listed above:
 
-However, please note that \textsc{OpenRSP} calculations intended for publication 
-\textbf{should not be carried out} in the 
-present version, as described in Section \ref{sec:openrsp-warning}, and this citation guide is therefore
-currently included only for informational purposes.
+\begin{itemize}
+\item Friese, D.~H., Beerepoot, M.~T.~P., Ringholm, M., Ruud, K., \textit{J. Chem. Theory Comput.}
+      \textbf{11}, 1129 (2015)
+\end{itemize}
 
-\subsection{Introduction}\label{sec:openrsp-introduction}
 
-\textbf{IMPORTANT:} The version of \textsc{OpenRSP} included in this release of \textsc{LSDalton}
-is a \textbf{limited version}. Please read Section \ref{sec:openrsp-warning} before proceeding.
+\subsection{Introduction to keywords}\label{sec:openrsp-introduction}
 
 This section describes the keywords needed for obtaining molecular properties
-using the \textsc{OpenRSP} library. The functionality described here can be used to 
-calculate response properties for geometric and electric dipole perturbations.
-%and single residues of electric dipole response properties. (to be reinstated with patched version)
-Calculations must currently
-be done at the Hartree-Fock level and the user must make sure that \textsc{LSDalton} 
-is not set to run at other levels of theory.
+using the \textsc{OpenRSP} library. The functionality described here can be
+used to calculate response properties for geometric and electric dipole
+perturbations, and single residues of electric dipole response properties.
 
-\textsc{OpenRSP} can calculate several response properties in one invocation in order to 
-utilize intermediate results that may be common between several properties. An example of a
-collection of properties where this may be fruitful is the collection of the tensor associated 
-with the molecular polarizability and the corresponding tensor for the first hyper-polarizability,
-where perturbed Fock, density and overlap matrices determined during the calculation of one
-of the tensors may potentially be used in the calculation of the other. 
-%However, only one residue of a response property may be calculated per invocation. (to be reinstated with patched version)
+\textsc{OpenRSP} can calculate several response properties in one invocation in
+order to utilize intermediate results that may be common between several
+properties. An example of a collection of properties where this may be useful
+is the collection of the tensor associated with the molecular polarizability
+and the corresponding tensor for the first hyperpolarizability, where perturbed
+Fock, density and overlap matrices determined during the calculation of one of
+the tensors may potentially be used in the calculation of the other.  However,
+only one residue of a response property may be calculated per invocation.
 
-The keyword \verb|**OPENRSP| signifies the beginning of the input section for calculations using
-\textsc{OpenRSP}, and this section has the following general structure:
-
+The keyword \verb|**OPENRSP| signifies the beginning of the input section for
+calculations using \textsc{OpenRSP}, and this section has the following general
+structure:
 
 \begin{description}
   \item[\Keyinfo{**OPENRSP}]
   \item[\Keyinfo{*SOLVER} (optional)]
   \item[\Keyinfo{Response solver flags} (optional)]
-  \item[\Keyinfo{*RESPONSE FUNCTION}]
+  \item[\Keyinfo{*RESPONSE FUNCTION} (for non-residue response properties)]
   \item[\Keyinfo{Optional flags}]
   \item[\Keyinfo{\$PROPERTY}]
   \item[\Keyinfo{Information for property 1}]
   \item[\Keyinfo{\$PROPERTY}]
   \item[\Keyinfo{Information for property 2}]
   \item[\Keyinfo{...}]
+  \item[\Keyinfo{*RESIDUE} (for residues of response functions)]
+  \item[\Keyinfo{.Optional flags}]
+  \item[\Keyinfo{.General information for residues}]
+  \item[\Keyinfo{\$PROPERTY} (limited to one for residue calculations)]
+  \item[\Keyinfo{.Information for residue property 1}]
 \end{description}
 
-% To be reinstated with patched version:
-%
-%  \item[\Keyinfo{*RESIDUE}]
-%  \item[\Keyinfo{.Optional flags}]
-%  \item[\Keyinfo{.General information for residues}]
-%  \item[\Keyinfo{\$PROPERTY}]
-%  \item[\Keyinfo{.Information for residue property 1}]
-%  \item[\Keyinfo{\$PROPERTY}]
-%  \item[\Keyinfo{.Information for residue property 2}]
-%  \item[\Keyinfo{...}]
-
-
-Since \textsc{OpenRSP} strictly returns response properties (using the 
-keyword \verb|*RESPONSE FUNCTION|), 
-% or their residues (using the keyword \verb|*RESIDUE|), (to be reinstated with patched version)
-the user must perform any
-transformation that may be needed to generate the property of interest. For example,
-the molecular polarizability $\alpha_{\alpha \beta}(-\omega;\omega)$ is defined as the negative
- of the corresponding response property, i.e.
-$\alpha_{\alpha \beta}(-\omega;\omega) = - \langle\langle\hat{\mu_{\alpha}};\hat{\mu_{\beta}}
-\rangle\rangle_{\omega}$, and the response tensor returned by \textsc{OpenRSP} must therefore be multiplied
-by $-1$ to obtain the polarizability tensor. 
-% Please note that only one of the \verb|*RESPONSE FUNCTION| or \verb|*RESIDUE| keywords may be used in a given execution of \textsc{LSDalton}. (to be reinstated with patched version)
+The user must choose to include one and only one of the subsections 
+\verb|*RESPONSE FUNCTION| or \verb|*RESIDUE|
+depending on what is to be calculated. Since \textsc{OpenRSP} strictly returns response properties or their residues, the user must furthermore perform any transformation of the
+output data that may be needed to generate the observable property of interest. 
+For example, the molecular polarizability
+$\alpha_{\alpha \beta}(-\omega;\omega)$ is defined as the negative of the
+corresponding response property, i.e.  $\alpha_{\alpha \beta}(-\omega;\omega) =
+- \langle\langle\hat{\mu_{\alpha}};\hat{\mu_{\beta}} \rangle\rangle_{\omega}$,
+and the response tensor returned by \textsc{OpenRSP} must therefore be
+multiplied by $-1$ to obtain the polarizability tensor.
 
 \subsection{General settings}\label{subsec:openrsp-general-settings}
 
 Calculations using \textsc{OpenRSP} should include the following input options
+in the non-\verb|**OPENRSP| part of the \textsc{LSDalton} input file:
 
 \begin{description}
   \item[\Keyinfo{**WAVE FUNCTIONS}]
-  \item[\Keyinfo{.HF}]
+  \item[\Keyinfo{[choice of wavefunction]}]
   \item[\Keyinfo{*DENSOPT}]
   \item[\Keyinfo{.CONVTHR}]
-  \item[\Keyinfo{1.0e-8}]
+  \item[\Keyinfo{1.0e-8} (example threshold)]
   \item[\Keyinfo{**GENERAL}]
   \item[\Keyinfo{.NOGCBASIS}]
   \item[\Keyinfo{**INTEGRAL}]
@@ -2013,37 +2030,41 @@ Calculations using \textsc{OpenRSP} should include the following input options
   \item[\Keyinfo{.NOFAMILY}]
 \end{description}
 
-In the current release, \textsc{OpenRSP} functionality is limited to HF only. We recommend 
-a tight convergence of the HF wavefunction, and deactivation of Family- and GC-basis functionality is required. 
-Furthermore, the integral screening has not been thoroughly tested for the integral components needed for 
-\textsc{OpenRSP} calculations, and we recommend to deactivate screening. Finally note, that the performance of the 
-integral components is far from optimal. This will be improved in coming updates to the code.
+We recommend a tight convergence of the HF wavefunction, and deactivation of
+Family- and GC-basis functionality is required. As mentioned in Section \ref{sec:openrsp-warning}, please note that the efficiency of the module dealing with integral contributions
+is not at present optimal. This will be improved in coming updates.
 
 \subsection{*SOLVER}\label{subsec:openrsp-solver}
 
-This is an optional section to set various options associated with the solution of response equations when such 
-solution is requested by \textsc{OpenRSP}. The input structure for this section is identical to the one described in 
-Section \ref{subsec:responsesolver} but please be advised that not all of the keywords described there may be valid for 
-use with \textsc{OpenRSP}. However, using the \verb|.CONVTHR| keyword to set the equation solution convergence 
-threshold is valid and this is typically the most relevant keyword for use with \textsc{OpenRSP}. Note that if a 
-\verb|*SOLVER| section is entered outside the \verb|**OPENRSP| keyword section of the input file, this may result 
-in the settings entered in that \verb|*SOLVER| section not being passed on to \textsc{OPENRSP}.  
-There is one additional keyword for the \verb|*SOLVER| section of \textsc{OPENRSP}
+This is an optional section to set various options associated with the solution
+of response equations when such solution is requested by \textsc{OpenRSP}. The
+input structure for this section is identical to the one described in Section
+\ref{subsec:responsesolver} but please be advised that not all of the keywords
+described there may be valid for use with \textsc{OpenRSP}. However, using the
+\verb|.CONVTHR| keyword to set the equation solution convergence threshold is
+valid and this is typically the most relevant keyword for use with
+\textsc{OpenRSP}. Note that if a \verb|*SOLVER| section is entered outside the
+\verb|**OPENRSP| keyword section of the input file, this may result in the
+settings entered in that \verb|*SOLVER| section not being passed on to
+\textsc{OpenRSP}.  There is one additional keyword which may be used in the the
+\verb|*SOLVER| section of \textsc{OpenRSP}, namely:
 
 \begin{description}
   \item[\Key{PRINT}] Print convergence information from the response solver to LSDALTON.OUT
 \end{description}
 
-Default settings will be used if the \verb|*SOLVER| section is omitted. Please note that the default solution
-convergence threshold is $10^{-4}$ and that this may be insufficient for satisfactory precision for high-order
-response properties.
+Default settings will be used if the \verb|*SOLVER| section is omitted. Please
+note that the default solution convergence threshold is $10^{-4}$ and that this
+may be insufficient for satisfactory precision for high-order response
+properties: In broad terms, the error resulting from using intermediate results
+obtained with a certain choice of convergence threshold may be propagated and
+amplified when such results are used in later stages of the calculation, and
+the exact precision retained is related to the chosen convergence threshold in
+a non-trivial way.
 
 \subsection{*RESPONSE FUNCTION}\label{subsec:openrsp-rspfun}
 
-\textbf{IMPORTANT:} The version of \textsc{OpenRSP} included in this release of \textsc{LSDalton} is a
-\textbf{limited version}. Please read Section \ref{sec:openrsp-warning} before proceeding.
-
-Molecular response functions can be written as derivatives of a time-averaged 
+Molecular response functions can be expressed as derivatives of a time-averaged
 quasienergy Lagrangian $\left\{L(t)\right\}_{T}$:
 
 \begin{align}
@@ -2059,15 +2080,17 @@ quasienergy Lagrangian $\left\{L(t)\right\}_{T}$:
   \omega_{A}&=-\sum_{j=1}^{M}\omega_{B_{j}},
 \end{align}
 where $\hat{A}, \hat{B}_{1},\cdots,\hat{B}_{M}$ are perturbing operators and
-where $\omega_{A}, \omega_{B_{1}},\cdots,\omega_{B_{M}}$ are their associated frequencies.
-We note that in addition to being able to calculate several different properties in one run,
-\textsc{OpenRSP} can also in one invocation calculate a given property for several frequency configurations 
-$(\omega_{A}, \omega_{B_{1}},\cdots,\omega_{B_{M}})$.
+where $\omega_{A}, \omega_{B_{1}},\cdots,\omega_{B_{M}}$ are their associated
+frequencies.  We note that in addition to being able to calculate several
+different properties in one run, \textsc{OpenRSP} can also in one invocation
+calculate a given property for several frequency configurations $(\omega_{A},
+\omega_{B_{1}},\cdots,\omega_{B_{M}})$.
 
 As indicated in Section \ref{sec:openrsp-introduction}, each property is headed
-by the \Keyinfo{\$PROPERTY} keyword, and there is another input section following this keyword, i.e.
-the ``\Keyinfo{Information for property i}'' as shown in Section \ref{sec:openrsp-introduction}, where $i$ is
-a given property. This input section has a general structure as follows:
+by the \Keyinfo{\$PROPERTY} keyword, and there is another input section
+following this keyword, i.e.  the ``\Keyinfo{Information for property i}'' as
+shown in Section \ref{sec:openrsp-introduction}, where $i$ is a given property.
+This input section has a general structure as follows:
 
 \begin{description}
   \item[\Keyinfo{\$PROPERTY}]
@@ -2076,9 +2099,10 @@ a given property. This input section has a general structure as follows:
     \verb|<Label of perturbation 1>|\newline
     \verb|<Label of perturbation 2>|\newline
     \verb|<...>|\newline
-    Specifies the number of perturbations $N \equiv M + 1$, i.e. the order of energy 
-    derivative to be calculated, and the perturbation labels describing each perturbing operator in
-    Eq.~(\ref{eq-openrsp-rspfun}). Supported labels are
+    Specifies the number of perturbations $N \equiv M + 1$, i.e. the order of
+    energy derivative to be calculated, and the perturbation labels
+    describing each perturbing operator in Eq.~(\ref{eq-openrsp-rspfun}).
+    Supported labels are
     \begin{itemize}
       \item \verb|GEO| (geometric perturbation - Cartesian displacements) and
       \item \verb|EL| (electric dipole perturbation).
@@ -2088,243 +2112,391 @@ a given property. This input section has a general structure as follows:
     \verb|<1st frequency to be specified for configuration 1>|\newline
     \verb|<2nd frequency to be specified for configuration 1>|\newline
     \verb|<...>|\newline
+    \verb|<Last frequency to be specified for configuration 1>|\newline
     \verb|<1st frequency to be specified for configuration 2>|\newline
     \verb|<2nd frequency to be specified for configuration 2>|\newline
     \verb|<...>|\newline
-    Specifies first the the number of different frequency configurations with respect to
-    which the property in question
-    is to be calculated, i.e. the number of different choices of frequencies associated with the
-    perturbing operators, and then all relevant frequency values, i.e. all of the values of
-    $\omega_{A}, \omega_{B_{1}},\omega_{B_{2}},\cdots$ that should be specified for each frequency
-   configuration, in atomic units. Which frequencies that should be specified is explained below.
-   The \Key{FREQUENCY} keyword section may be omitted
-    entirely. In this case, all frequencies for the perturbations associated with the property in question will
-    be set to zero by default. If the \Key{FREQUENCY} keyword section is used, then the following conditions apply:
+    \verb|<Last frequency to be specified for configuration 2>|\newline
+    \verb|<...>|\newline
+    Specifies first the the number of different frequency configurations with
+    respect to which the property in question is to be calculated, i.e. the
+    number of different choices of frequencies associated with the
+    perturbing operators, and then all relevant frequency values, i.e. all
+    of the values of $\omega_{A}, \omega_{B_{1}},\omega_{B_{2}},\cdots$
+    that should be specified for each frequency configuration, in atomic
+    units. Which frequencies that should be specified is explained below.
+    The \Key{FREQUENCY} keyword section may be omitted entirely. In this
+    case, all frequencies for the perturbations associated with the
+    property in question will be set to zero by default. If the
+    \Key{FREQUENCY} keyword section is used, then the following conditions
+    apply:
     \begin{itemize}
-      \item The condition given by Eq.~\ref{eq-openrsp-a-freq} means that the frequency of one of the
-      perturbations depends on the sum of the frequencies of all the other perturbations.
-      \item All \verb|GEO| perturbations are assumed to have a frequency of zero associated with them, but
-      frequencies of \verb|EL| perturbations may take any value.
-      \item Let $M_{\text{EL}}$ be the number of \verb|EL| perturbations for the property in question. Since the present
-      version only supports \verb|GEO| or \verb|EL| perturbations, the two preceding points therefore imply that $M_{\text{EL}} - 1$ frequencies must be specified 
-      to correctly specify a frequency configuration of the property in question: The frequency of the remaining
-      \verb|EL| perturbation will be set equal to the negative sum of the frequencies of all the other 
-      \verb|EL| perturbations.
-      \item All necessary frequencies for one frequency configuration must be given before moving to the next
-      frequency configuration (starting immediately on the next line).
+      \item The condition given by Eq.~\ref{eq-openrsp-a-freq} means that the
+          frequency of one of the perturbations depends on the sum of the
+          frequencies of all the other perturbations.
+      \item All \verb|GEO| perturbations are assumed to have a frequency of
+          zero associated with them, but frequencies of \verb|EL| perturbations
+          may take any value.
+      \item Let $M_{\text{EL}}$ be the number of \verb|EL| perturbations for
+          the property in question. Since the present version only supports
+          \verb|GEO| or \verb|EL| perturbations, the two preceding points
+          therefore imply that $M_{\text{EL}} - 1$ frequencies must be
+          specified to correctly specify a frequency configuration of the
+          property in question: The frequency of the remaining \verb|EL|
+          perturbation will be set equal to the negative sum of the
+          frequencies of all the other \verb|EL| perturbations.
+      \item All necessary frequencies for one frequency configuration must be
+          given before moving to the next frequency configuration (starting
+          immediately on the next line).
     \end{itemize}
-    The examples in Section \ref{subsec:openrsp-rspfun-example} may prove helpful in demonstrating how these conditions are correctly applied.
+    The examples in Section \ref{subsec:openrsp-rspfun-example} may prove
+    helpful in illustrating how these conditions are correctly applied.
   \item[\Key{KN-RULE}]~\newline
-    \verb|<Choice k of (k,n) rule>|\newline
-    Specifies the number $k$ for the $(k, n)$ calculation rule choice, where $k$ may
-    be chosen so that $0\le k\le\left\lfloor\verb|(N - 1)|/2\right\rfloor$ (where $(N - 1)/2$ is 
-    rounded down for even $N$), where $N$ is the total number of perturbations defining the
-    property. \textsc{OpenRSP} will then itself determine the corresponding value of $n$.
-    A detailed explanation of the meaning and significance of the $(k, n)$ rule
-    choice can be found in the literature\cite{kristensen:214103,thorvaldsen:214108} and the user should note
-    that the choice of rule can have a dramatic impact on the required calculation time.
-    A quick summary is that the choice $k = 0$ is equivalent to the so-called
-    $n + 1$ rule while the maximum allowed choice of $k$ is equivalent to the so-called $2n + 1$ rule,
-    while other choices (if possible at a given order) are intermediate between these two.
-    For users not seeking a detailed explanation of the impact and significance of
-    the various rule choices, the following simplified
-    guidelines will in the vast majority of cases provide a good choice of calculation rule:
+    \verb|<Choice k of (k,n) rule>|~\newline
+    Specifies the number $k$ for the $(k, n)$ calculation rule choice, where
+    $k$ may be chosen so that $0\le k\le\left\lfloor\verb|(N - 1)|/2\right\rfloor$
+    (where $(N - 1)/2$ is rounded down for even $N$),
+    where $N$ is the total number of perturbations defining the property.
+    \textsc{OpenRSP} will then itself determine the corresponding value of
+    $n$.  A detailed explanation of the meaning and significance of the
+    $(k, n)$ rule choice can be found in the
+    literature\cite{kristensen:214103,thorvaldsen:214108} and the user
+    should note that the choice of rule can have a dramatic impact on the
+    required calculation time.  A quick summary is that the choice $k = 0$
+    is equivalent to the so-called $n + 1$ rule while the maximum allowed
+    choice of $k$ is equivalent to the so-called $2n + 1$ rule, while other
+    choices (if possible at a given order) are intermediate between these
+    two.  For users not seeking a detailed explanation of the impact and
+    significance of the various rule choices, the following simplified
+    guidelines will in the vast majority of cases provide a good choice of
+    calculation rule:
     \begin{itemize}
-      \item For properties containing only \verb|EL| (electric dipole) or only 
-            \verb|GEO| (geometric) perturbations, choose the maximum allowed value
-            of $k$, i.e. $(N - 1)/2$ (rounded down for even $N$).
-      \item For properties containing both \verb|GEO| and \verb|EL| perturbations,
-            choose $k$ so that $k = N_{\text{GEO}} - 1$, where $N_{\text{GEO}}$ is the number of \verb|GEO| perturbations. If that value of $k$ is higher than the maximum allowed value, then choose $k$ to be the maximum allowed
-value instead.
+      \item For properties containing only \verb|EL| (electric dipole) or only
+          \verb|GEO| (geometric) perturbations, choose the maximum allowed
+          value of $k$, i.e. $(N - 1)/2$ (rounded down for even $N$).
+      \item For properties containing both \verb|GEO| and \verb|EL|
+          perturbations, choose $k$ so that $k = N_{\text{GEO}} - 1$, where
+          $N_{\text{GEO}}$ is the number of \verb|GEO| perturbations. If that
+          value of $k$ is higher than the maximum allowed value, then choose
+          $k$ to be the maximum allowed value instead.
     \end{itemize}
-    The \Key{KN-RULE} keyword section may be omitted entirely and the value of $k$ will then be set equal to zero 
-    by default. We stress that for many properties, this default choice may lead to dramatically increased 
-    calculation times compared to the best choice for $k$ that could have been made.
+    The \Key{KN-RULE} keyword section may be omitted entirely and the value of
+    $k$ will then be set equal to zero by default. We stress that for many
+    properties, this default choice may lead to dramatically increased
+    calculation times compared to the best choice for $k$ that could have been
+    made.
 \end{description}
 
 \subsection{*RESPONSE FUNCTION example}\label{subsec:openrsp-rspfun-example}
 
-\textbf{IMPORTANT:} The version of \textsc{OpenRSP} included in this release of \textsc{LSDalton} is a
-\textbf{limited version}. Please read Section \ref{sec:openrsp-warning} before proceeding.
-
-This section shows \textsc{OpenRSP} input section examples for the 
-calculation of the response properties associated with the following molecular properties:
+This section shows \textsc{OpenRSP} input section examples for the calculation
+of the response properties associated with the following molecular properties:
 
 \begin{itemize}
-\item Cubic force constants, i.e. the third geometric derivative of the energy
+  \item Cubic force constants, i.e. the third geometric derivative of the energy
       $\frac{\partial E}{\partial X_{i} \partial X_{j} \partial X_{k}}$
       where $X_{i}, \ldots$ are Cartesian coordinates of the system:\\
 
-\noindent \verb|**OPENRSP|\newline
-  \verb|*RESPONSE FUNCTION|\newline
-  \verb|$PROPERTY|\newline
-  \verb|.PERTURBATION|\newline
-    \verb|3|\newline
-    \verb|GEO|\newline
-    \verb|GEO|\newline
-    \verb|GEO|\newline
-  \verb|.KN-RULE|\newline
-    \verb|1|\newline
+      \noindent \verb|**OPENRSP|\newline
+      \verb|*RESPONSE FUNCTION|\newline
+      \verb|$PROPERTY|\newline
+      \verb|.PERTURBATION|\newline
+      \verb|3|\newline
+      \verb|GEO|\newline
+      \verb|GEO|\newline
+      \verb|GEO|\newline
+      \verb|.KN-RULE|\newline
+      \verb|1|\newline
 
-We note that all geometric perturbations will have their associated frequency set equal to zero and 
-there is therefore no need for a \verb|.FREQUENCY| section.
+      We note that all geometric perturbations will have their associated frequency
+      set equal to zero and there is therefore no need for a
+      \verb|.FREQUENCY| section.
 
-\item A combined run for the tensor associated with the polarizability gradient 
-      $\frac{\partial\alpha_{\alpha \beta}(-\omega;\omega)}{\partial X_{i}}$,
-      i.e. the first geometric derivative of the second-order 
+  \item A combined run for the tensor associated with the polarizability
+      gradient $\frac{\partial\alpha_{\alpha \beta}(-\omega;\omega)}{\partial
+      X_{i}}$, i.e. the first geometric derivative of the second-order
       electric-dipole-perturbed energy, for the frequency configuration
-      $\omega = 0.072$, and the tensor associated with the first hyperpolarizability Hessian
-      $\frac{\partial^{2} \beta_{\alpha \beta \gamma}(-(\omega_{1} + \omega_{2});\omega_{1}, \omega_{2})}{\partial X_{i} \partial X_{j}}$,
-      i.e. the second geometric derivative of the third-order electric-dipole-perturbed energy,
-      for the two frequency configurations $(\omega_{1}, \omega_{2}) = \{(-0.072, 0.072), (0.036, 0.036)\}$:\\
+      $\omega = 0.072$, and the tensor associated with the first
+      hyperpolarizability Hessian $\frac{\partial^{2} \beta_{\alpha \beta
+      \gamma}(-(\omega_{1} + \omega_{2});\omega_{1}, \omega_{2})}{\partial
+      X_{i} \partial X_{j}}$, i.e. the second geometric derivative of the
+      third-order electric-dipole-perturbed energy, for the two frequency
+      configurations $(\omega_{1}, \omega_{2}) = \{(-0.072, 0.072), (0.036,
+      0.036)\}$:\\
 
-\noindent \verb|**OPENRSP|\newline
-  \verb|*RESPONSE FUNCTION|\newline
-  \verb|$PROPERTY|\newline
-  \verb|.PERTURBATION|\newline
-    \verb|3|\newline
-    \verb|GEO|\newline
-    \verb|EL|\newline
-    \verb|EL|\newline
-  \verb|.FREQUENCY|\newline
-    \verb|1|\newline
-    \verb|0.072|\newline
-  \verb|.KN-RULE|\newline
-    \verb|0|\newline
-  \verb|$PROPERTY|\newline
-  \verb|.PERTURBATION|\newline
-    \verb|5|\newline
-    \verb|GEO|\newline
-    \verb|GEO|\newline
-    \verb|EL|\newline
-    \verb|EL|\newline
-    \verb|EL|\newline
-  \verb|.FREQUENCY|\newline
-    \verb|2|\newline
-    \verb|-0.072|\newline
-    \verb|0.072|\newline
-    \verb|0.036|\newline
-    \verb|0.036|\newline
-  \verb|.KN-RULE|\newline
-    \verb|1|
+      \noindent \verb|**OPENRSP|\newline
+      \verb|*RESPONSE FUNCTION|\newline
+      \verb|$PROPERTY|\newline
+      \verb|.PERTURBATION|\newline
+      \verb|3|\newline
+      \verb|GEO|\newline
+      \verb|EL|\newline
+      \verb|EL|\newline
+      \verb|.FREQUENCY|\newline
+      \verb|1|\newline
+      \verb|0.072|\newline
+      \verb|.KN-RULE|\newline
+      \verb|0|\newline
+      \verb|$PROPERTY|\newline
+      \verb|.PERTURBATION|\newline
+      \verb|5|\newline
+      \verb|GEO|\newline
+      \verb|GEO|\newline
+      \verb|EL|\newline
+      \verb|EL|\newline
+      \verb|EL|\newline
+      \verb|.FREQUENCY|\newline
+      \verb|2|\newline
+      \verb|-0.072|\newline
+      \verb|0.072|\newline
+      \verb|0.036|\newline
+      \verb|0.036|\newline
+      \verb|.KN-RULE|\newline
+      \verb|1|
 \end{itemize}
 
-We note that e.g for the tensor associated with the polarizability gradient, since 
-$\alpha_{\alpha \beta}(-\omega;\omega) = - \langle\langle\hat{\mu_{\alpha}};\hat{\mu_{\beta}}
-\rangle\rangle_{\omega}$, the elements of the calculated response tensor will be the negatives of
-the corresponding elements of $\frac{\partial\alpha_{\alpha \beta}(-\omega;\omega)}{\partial X_{i}}$.
+We note that e.g for the tensor associated with the polarizability gradient,
+since $\alpha_{\alpha \beta}(-\omega;\omega) = -
+\langle\langle\hat{\mu_{\alpha}};\hat{\mu_{\beta}} \rangle\rangle_{\omega}$,
+the elements of the calculated response tensor will be the negatives of the
+corresponding elements of $\frac{\partial\alpha_{\alpha
+\beta}(-\omega;\omega)}{\partial X_{i}}$.
 
-% Disabled: To be reinstated with the patched version
-%
-%\subsection{*RESIDUE}\label{subsec:openrsp-residue}
-%
-%\textbf{IMPORTANT:} The version of \textsc{OpenRSP} included in this release of \textsc{LSDalton} is a
-%\textbf{limited version}. Please read Section \ref{sec:openrsp-warning} before proceeding.
-%
-%The $m$-order residues of response functions can be expressed as
-%\begin{align}
-%  &\lim_{\omega_{B_{\pi_{m}}}\rightarrow\omega_{q_{m}}} %
-%    (\omega_{B_{\pi_{m}}}-\omega_{q_{m}}) %
-%  \biggl[\cdots\biggl[ %
-%  \lim_{\omega_{B_{\pi_{1}}}\rightarrow\omega_{q_{1}}} %
-%    (\omega_{B_{\pi_{1}}}-\omega_{q_{1}})\nonumber\\
-%  \label{eq-openrsp-residues}
-%  &\times\langle\langle\hat{A};\hat{B}_{\pi_{1}},\cdots,\hat{B}_{\pi_{m}}, %
-%    \hat{B}_{\pi_{m+1}}\rangle\rangle_{\omega_{B_{\pi_{1}}},\cdots, %
-%    \omega_{B_{\pi_{m}}},\omega_{B_{\pi_{m+1}}}}\biggr]\cdots\biggr],
-%\end{align}
-%where $\pi_{1},\cdots,\pi_{m},\pi_{m+1}$ are subsets of the set of perturbation
-%indices $\{1,\cdots,n\}$, and
-%\begin{equation}
-%  \label{eq-openrsp-residues-indices}
-%  \begin{cases}
-%    \pi_{i}\ne\emptyset,\quad 1\le i\le m,\\
-%    \pi_{i}\cap\pi_{j}=\emptyset,\quad 1\le i\ne j\le m+1,\\
-%    \cup_{i=1}^{m+1}\pi_{i}=\{1,\cdots,n\},
-%  \end{cases}
-%\end{equation}
-%and $\omega_{q_{j}}$~($1\le j\le m$) in the
-%residues~(\ref{eq-openrsp-residues}) is the frequency where excitation happens
-%from the ground state to an excited state $\left|q_{j}\right\rangle$.
-%
-%For the time being, the excited states should be calculated by the following
-%keywords:
-%\begin{description}
-%  \item[\Keyinfo{**RESPONSE}]
-%  \item[\Keyinfo{.NEXCIT}]
-%  \item[\Keyinfo{<Number of excited states to be solved>}]
-%\end{description}
-%where the \Keyinfo{<Number of excited states to be solved>} should be adequate
-%for all $\left|q_{j}\right\rangle$~($1\le j\le m$) involved in the residues.
-%
-%The order of residues $m$ and $q_{j}$~($1\le j\le m$) are respectively given by
-%the following two keywords:
-%\begin{description}
-%  \item[\Key{ORDER}]~\newline
-%    \verb|<Order of residues>|\newline
-%    Specifies the order of residues $m$ in Eq.~(\ref{eq-openrsp-residues}). 
-%    OpenRSP currently supports only single residue calculation ($m=1$).
-%  \item[\Key{EXCITATION}]~\newline
-%    \verb|<Number of excitation tuples>|\newline
-%    \verb|<q_{1} q_{2} ... q_{m} of excitation tuple 1>|\newline
-%    \verb|<q_{1} q_{2} ... q_{m} of excitation tuple 2>|\newline
-%    \verb|<...>|\newline
-%    Specifies excitation tuples $q_{j}$~($1\le j\le m$) in
-%    Eq.~(\ref{eq-openrsp-residues}). For the time being, OpenRSP only supports
-%    1 excitation tuple.
-%\end{description}
-%These two keywords, taken together, constitute the ``General information for residues''
-%as this term is used in the general \Key{OPENRSP} input section overview in Section \ref{sec:openrsp-introduction}.
-%
-%
-%Similar to the case of response functions, each property for residues is also
-%grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
-%\begin{description}
-%  \item[\Key{PERTURBATION}]~\newline
-%    \verb|<Number of perturbations>|\newline
-%    \verb|<Label of perturbation 1>|\newline
-%    \verb|<Label of perturbation 2>|\newline
-%    \verb|<...>|\newline
-%    Specifies the number of perturbations $n$ and their labels in
-%    Eq.~(\ref{eq-openrsp-residues}). The only currently supported labels for 
-%    single residues are \verb|EL|.
-%  \item[\Key{RESIDUE}]~\newline
-%    \verb|<Number of perturbation indices of subset 1>|\newline
-%    \verb|<Perturbation indices of subset 1>|\newline
-%    \verb|<...>|\newline
-%    \verb|<Number of perturbation indices of subset m>|\newline
-%    \verb|<Perturbation indices of subset m>|\newline
-%    Specifies subsets $\pi_{1},\cdots,\pi_{m}$ in
-%    Eq.~(\ref{eq-openrsp-residues}). For any subset $\pi_{i}$~($1\le i\le m$),
-%    if a negative number is given in
-%    \verb|<Number of perturbation indices of subset i>|, OpenRSP will take the
-%    limitation as $\lim_{\omega_{B_{\pi_{i}}}\rightarrow-\omega_{q_{i}}}$ in
-%    Eq.~(\ref{eq-openrsp-residues}).
-%  \item[\Key{FREQUENCY}]~\newline
-%    \verb|<Number of frequency configurations>|\newline
-%    \verb|<1st frequency to be specified for configuration 1>|\newline
-%    \verb|<2nd frequency to be specified for configuration 1>|\newline
-%    \verb|<...>|\newline
-%    \verb|<1st frequency to be specified for configuration 2>|\newline
-%    \verb|<2nd frequency to be specified for configuration 2>|\newline
-%    \verb|<...>|\newline
-%    Specifies frequencies of perturbations as described in Section \ref{subsec:openrsp-rspfun}.
-%  \item[\Key{KN-RULE}]~\newline
-%    \verb|<Number k of (k,n) rule>|\newline
-%    Specifies the choice of calculation rule as described in the *RESPONSE FUNCTION section.
-%\end{description}
-%
+\subsection{*RESIDUE}\label{subsec:openrsp-residue}
 
-%\subsection{*RESIDUE example}\label{subsec:openrsp-residue-example}
-%
-%Missing, complete this
+\textbf{IMPORTANT:} Please make note of the limitations in residue functionality in this
+release as described in this section and in Section \ref{sec:openrsp-warning}.
+
+The $m$-order residues of response functions can be expressed as
+\begin{align}
+  &\lim_{\omega_{B_{\pi_{m}}}\rightarrow\omega_{q_{m}}} %
+    (\omega_{B_{\pi_{m}}}-\omega_{q_{m}}) %
+  \biggl[\cdots\biggl[ %
+  \lim_{\omega_{B_{\pi_{1}}}\rightarrow\omega_{q_{1}}} %
+    (\omega_{B_{\pi_{1}}}-\omega_{q_{1}})\nonumber\\
+  \label{eq-openrsp-residues}
+  &\times\langle\langle\hat{A};\hat{B}_{\pi_{1}},\cdots,\hat{B}_{\pi_{m}}, %
+    \hat{B}_{\pi_{m+1}}\rangle\rangle_{\omega_{B_{\pi_{1}}},\cdots, %
+    \omega_{B_{\pi_{m}}},\omega_{B_{\pi_{m+1}}}}\biggr]\cdots\biggr],
+\end{align}
+where $\pi_{1},\cdots,\pi_{m},\pi_{m+1}$ are subsets of the set of perturbation
+indices $\{1,\cdots,n\}$, and
+\begin{equation}
+  %\label{eq-openrsp-residues-indices}
+  \begin{cases}
+    \pi_{i}\ne\emptyset,\quad 1\le i\le m,\\
+    \pi_{i}\cap\pi_{j}=\emptyset,\quad 1\le i\ne j\le m+1,\\
+    \cup_{i=1}^{m+1}\pi_{i}=\{1,\cdots,n\},
+  \end{cases}
+\end{equation}
+and $\omega_{q_{j}}$~($1\le j\le m$) in the
+residues~(\ref{eq-openrsp-residues}) is the frequency where excitation happens
+from the ground state to an excited state $\left|q_{j}\right\rangle$.
+
+$\hat{B}_{\pi_{1}}$, $\cdots$, $\hat{B}_{\pi_{m}}$ and $\hat{B}_{\pi_{m+1}}$
+are used for the perturbation operators of the corresponding subsets $\pi_{1}$,
+$\cdots$, $\pi_{m}$ and $\pi_{m+1}$. The notations $\omega_{B_{\pi_{1}}}$,
+$\cdots$, and $\omega_{B_{\pi_{m}}}$ represent the sum of frequencies of the
+corresponding subsets $\pi_{1}$, $\cdots$, and $\pi_{m}$.
+
+In order to calculate the excited states to be used in a residue calculation,
+then in addition to the keywords to be given in the \verb|**OPENRSP| section of
+the input, the \verb|**RESPONSE| section of the \textsc{LSDalton} input file
+must contain
+\begin{description}
+  \item[\Keyinfo{.NEXCIT}]
+  \item[\Keyinfo{<Number of excited states to be solved>}]
+\end{description}
+where the \Keyinfo{<Number of excited states to be solved>} should be adequate
+for all $\left|q_{j}\right\rangle$~($1\le j\le m$) involved in the residues.
+
+We now turn to the \verb|**OPENRSP| and \verb|*RESIDUE| section and subsection of the input.  We name the chosen $q_{1}$, $\cdots$, $q_{m}$ as
+excitation tuple. The order of residues $m$ and $q_{j}$~($1\le j\le m$) are
+respectively chosen by the following two keywords:
+\begin{description}
+  \item[\Key{ORDER}]~\newline
+    \verb|<Order of residues>|\newline
+    Specifies the order of residues $m$ in Eq.~(\ref{eq-openrsp-residues}). 
+    \textsc{OpenRSP} currently supports only single residue calculation ($m=1$).
+  \item[\Key{EXCITATION}]~\newline
+    \verb|<Number of excitation tuples>|\newline
+    \verb|<q_{1} q_{2} ... q_{m} of excitation tuple 1>|\newline
+    \verb|<q_{1} q_{2} ... q_{m} of excitation tuple 2>|\newline
+    \verb|<...>|\newline
+    Specifies excitation tuples $q_{j}$~($1\le j\le m$) in
+    Eq.~(\ref{eq-openrsp-residues}). For the time being, \textsc{OpenRSP} only
+    supports one excitation tuple.
+\end{description}
+These two keywords, taken together, constitute the ``General information for
+residues'' as this term is used in the general \Key{OPENRSP} input section
+overview in Section \ref{sec:openrsp-introduction}.
+
+Similar to the case of response functions, each property for residues is also
+grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
+\begin{description}
+  \item[\Key{PERTURBATION}]~\newline
+    \verb|<Number of perturbations>|\newline
+    \verb|<Label of perturbation 1>|\newline
+    \verb|<Label of perturbation 2>|\newline
+    \verb|<...>|\newline
+    Specifies the number of perturbations $n$ and their labels in
+    Eq.~(\ref{eq-openrsp-residues}). Currently the only supported labels
+    for single residues are \verb|EL|.
+
+    Please note also that the specification above tells all perturbations of
+    Eq.~(\ref{eq-openrsp-residues}), but any of the above
+    perturbations may be selected by the user to play the role of ``excitation'' perturbations 
+    and the perturbation label specified above could in this case be regarded as a
+    ``placeholder'' label. Such designation as ``excitation'' perturbation is
+    specified by the keyword \verb|.RESIDUE|.
+  \item[\Key{RESIDUE}]~\newline
+    \verb|<Number of perturbation indices of subset 1>|\newline
+    \verb|<Perturbation indices of subset 1>|\newline
+    \verb|<...>|\newline
+    \verb|<Number of perturbation indices of subset m>|\newline
+    \verb|<Perturbation indices of subset m>|\newline
+    Specifies subsets $\pi_{1},\cdots,\pi_{m}$ in
+    Eq.~(\ref{eq-openrsp-residues}). For any subset $\pi_{j}$~($1\le j\le m$),
+    if a negative number is given in
+    \verb|<Number of perturbation indices of subset j>|,
+    \textsc{OpenRSP} will take the limit as
+    $\lim_{\omega_{B_{\pi_{j}}}\rightarrow-\omega_{q_{j}}}$ in
+    Eq.~(\ref{eq-openrsp-residues}).
+  \item[\Key{FREQUENCY}]~\newline
+    \verb|<Number of frequency configurations>|\newline
+    \verb|<1st frequency to be specified for configuration 1 and excitation tuple 1>|\newline
+    \verb|<2nd frequency to be specified for configuration 1 and excitation tuple 1>|\newline
+    \verb|<...>|\newline
+    \verb|<Last frequency to be specified for configuration 1 and excitation tuple 1>|\newline
+    \verb|<1st frequency to be specified for configuration 2 and excitation tuple 1>|\newline
+    \verb|<2nd frequency to be specified for configuration 2 and excitation tuple 1>|\newline
+    \verb|<...>|\newline
+    \verb|<Last frequency to be specified for configuration 2 and excitation tuple 1>|\newline
+    \verb|<...>|\newline
+    \verb|<Last frequency to be specified for last configuration and excitation tuple 1>|\newline
+    \verb|<1st frequency to be specified for configuration 1 and excitation tuple 2>|\newline
+    \verb|<...>|\newline
+    Specifies frequencies of perturbations as described in
+    Section~\ref{subsec:openrsp-rspfun} for all excitation tuples. Please
+    note that these frequencies must satisfy
+    $\omega_{B_{\pi_{j}}}=\omega_{q_{j}}$~($1\le j\le m$).
+  \item[\Key{KN-RULE}]~\newline
+    \verb|<Number k of (k,n) rule>|\newline
+    Specifies the choice of calculation rule as described in the *RESPONSE
+    FUNCTION section.
+\end{description}
+
+(FIXME: See the next section and test data for format of returned residue data - is there redundant data?)
+
+\subsection{*RESIDUE example}\label{subsec:openrsp-residue-example}
+
+This section shows \textsc{OpenRSP} input section example for the calculation
+of a response tensor residue which may be used to calculate three-photon absorption~(3PA)
+strength using keywords described in Section~\ref{subsec:openrsp-residue}.
+
+The full example can be found in \verb|test/openrsp/3pa|. The first input section to note
+deals with the computation of excited state(s):
+
+\begin{verbatim}
+**RESPONSE
+.NEXCIT
+ 1
+*SOLVER
+.CONVTHR
+0.0000000001
+\end{verbatim}
+
+This example asks for the first excited state of the system, and it also sets
+the convergence threshold of the response equation solver as
+\verb|0.0000000001|~(default value is set to $10^{-4}$).
+
+The section of \textsc{OpenRSP} begins with the keyword \verb|**OPENRSP|:
+
+\begin{verbatim}
+**OPENRSP
+*RESIDUE
+.ORDER
+ 1
+.EXCITATION
+ 1
+ 1
+$PROPERTY
+.PERTURBATION
+4
+EL
+EL
+EL
+EL
+.RESIDUE
+1
+4
+.FREQUENCY
+1
+-0.10682539533519
+-0.10682539533519
+0.32047618600555677
+.KN-RULE
+1
+\end{verbatim}
+
+Here \verb|*RESIDUE| informs that \textsc{OpenRSP} is to be used for a residue calculation.
+The \verb|.ORDER| keyword specifies the order of residues $m$ which is \verb|1| in this
+example, (i.e. a single residue, which is also the only valid choice in this release).
+
+Secondly, the keyword \verb|.EXCITATION| specifies excitation tuples
+$q_{j}$~($1\le j\le m$) in Eq.~(\ref{eq-openrsp-residues}). 
+\textsc{OpenRSP} currently only supports 1 excitation tuple, and so the only 
+valid choice is \verb|1|, as specified on the next line. The second line after \verb|.EXCITATION| specifies the excitation
+tuple. The number \verb|j| input here means that the
+\verb|j|-th excited state will be chosen as the excitation tuple, and
+consequently, at least \verb|j| excited states should be calculated as specified
+by the keyword \verb|.NEXCIT| described above. In the present case, only the first
+excited state was chosen to be calculated, so the only sensible choice for the excitation
+tuple is the number \verb|1|.
+
+Thirdly, we specify the perturbations to \textsc{OpenRSP} as
+
+\begin{itemize}
+  \item Labels of perturbations---4 electric dipole perturbations as specified under
+    the keyword \verb|.PERTURBATION|;
+  \item For each excitation from the ground state to an excited state
+    $\left|q_{j}\right\rangle$~($1\le j\le m$), which perturbation or
+    perturbations---its frequency or sum of their frequencies---equal(s) the
+    frequency of the excitation.
+
+    This example is a setup for a single residue calculation, not a double residue, 
+    so we only need to
+    specify the above information for one excitation. The number \verb|1| on the line
+    after the keyword \verb|.RESIDUE| means there is one perturbation which will be designated 
+    as an ``excitation perturbation'' and whose frequency
+    is equal to the frequency of the excitation. The number \verb|4| afterwards tells
+    \textsc{OpenRSP} that it is the \verb|4|th perturbation which in this calculation is
+    chosen to play that role. (FIXME: OpenRSP sorts perturbations as described in the ``Format of returned data'' section. Will the designation as ``excitation perturbation'' be robust with respect to this resorting? I.e., if the perturbations were resorted, will OpenRSP still identify the correct perturbation as the excitation perturbation? Test this.) 
+
+  \item Frequencies of all perturbations for each configuration and each
+    excitation tuple as given after the keyword \verb|.FREQUENCY|.
+
+    In the current example, we are interested in one frequency
+    configuration so that only 3 frequencies need to be
+    given, which is $\omega_{1}=-0.10682539533519$,
+    $\omega_{2}=-0.10682539533519$ and $\omega_{3}=0.32047618600555677$. The
+    frequency of perturbation $\hat{A}$ is equal to
+    $-(\omega_{1}+\omega_{2}+\omega_{3})$. (FIXME: It could be confusing that the frequency corresponding to the excitation energy is the third frequency which is specified in this input file, but the excitation perturbation was specified as perturbation number 4. Consider describing this in more detail after investigating the reordering FIXME above.))
+
+    One should also note that $\omega_{3}=0.32047618600555677$ is here equal to the
+    excitation energy from the ground state to the first excited state. In general, the
+    user much make sure that the frequency of the perturbation to be designated as 
+    ``excitation'' perturbation matches the transition frequency to be investigated. 
+    The other frequencies need not in general be equal as in this example.
+\end{itemize}
+
+Last, the keyword \verb|.KN-RULE| specifies that in this calculation, 
+the rule choice $k=1$ is made for the $(k,n)$ rule.
 
 \subsection{Format of returned data from \textsc{OpenRSP}}\label{subsec:openrsp-return-data}
 
-\textbf{IMPORTANT:} The version of \textsc{OpenRSP} included in this release of \textsc{LSDalton} is a \textbf{limited version}. Please read Section \ref{sec:openrsp-warning} before proceeding.
-
-The final results from \textsc{OpenRSP} will be returned as the file \verb|rsp_tensor| which has the following general structure:
- \newline
+The final results from \textsc{OpenRSP} will be returned as the file
+\verb|rsp_tensor| which has the following general structure:\newline
 
  \verb|VERSION|\newline
  \verb|<Version number (currently 1)>|\newline
@@ -2339,18 +2511,18 @@ The final results from \textsc{OpenRSP} will be returned as the file \verb|rsp_t
  \verb|<Perturbing operator 1> |\newline
  \verb|<Perturbing operator 2> |\newline
  \verb|... |\newline
- \verb|NUM COMPONENTS|\newline
+ \verb|NUM_COMPONENTS|\newline
  \verb|<Number of components for perturbation 1> |\newline
  \verb|<Number of components for perturbation 2> |\newline
  \verb|... |\newline
  \verb|FREQUENCIES [Header to mark start of frequency information]|\newline
  \verb|CONFIGURATION [Header to mark start of frequency configuration]|\newline
- \verb|<Frequency corresponding to perturbation 1|\newline     
- \verb|<Frequency corresponding to perturbation 2|\newline     
+ \verb|<Frequency corresponding to perturbation 1>|\newline     
+ \verb|<Frequency corresponding to perturbation 2>|\newline     
  \verb|... |\newline
  \verb|CONFIGURATION [Header to mark start of next frequency configuration (if applicable)]|\newline
- \verb|<Frequency corresponding to perturbation 1|\newline     
- \verb|<Frequency corresponding to perturbation 2|\newline     
+ \verb|<Frequency corresponding to perturbation 1>|\newline     
+ \verb|<Frequency corresponding to perturbation 2>|\newline     
  \verb|...|\newline     
  \verb|VALUES [Header to mark start of response tensor values]|\newline
  \verb|CONFIGURATION [Start of values for frequency configuration #1]|\newline
@@ -2367,90 +2539,176 @@ The final results from \textsc{OpenRSP} will be returned as the file \verb|rsp_t
 Please note the following about the information in the \verb|rsp_tensor| file:
 
 \begin{itemize}
-\item If the \Keyinfo{\$WRITE\_THRES} optional keyword (described in Section \ref{subsubsec:openrsp-write-threshold} was used, elements with absolute value below the threshold thus given will not be printed to \verb|rsp_tensor|. 
-\item For tensor values that are equal by symmetry induced by equivalence between two or more perturbations --- equivalence in this case meaning that both the perturbing operators and the associated frequencies are equal ---
-the output file will only output a value for the first (i.e. lowest-numbered) tensor index associated with such
-a collection of elements. %verify
-For example, for the case of the cubic force constants in the example shown in
-Section \ref{subsec:openrsp-rspfun-example}, the \verb|123|, \verb|132|, \verb|213|, \verb|231|, \verb|312|, and \verb|321| elements are all equal by such symmetry, and thus, out of these elements, only the \verb|123| element will be printed (unless the \Keyinfo{\$WRITE\_THRES} optional keyword was used and the absolute value of this element happens to be smaller than the threshold thus specified, in which case none of the elements listed here would be printed).
-\item The perturbations in the tuple making up the perturbations with respect to which a response tensor is calculated will be sorted by \textsc{OpenRSP} and the indices preceding each printed tensor element value follow this sorted ordering. Please note that this order may differ from the one used in a given input file.
-\begin{itemize}
-\item The ordering can be described as follows:
-\begin{enumerate}
-\item A perturbation of greater dimension will be listed before a perturbation of lower dimension.
-\item If two perturbations have equal dimension but have differing perturbation labels, they will be sorted in reverse alphabetical order.
-\item If two perturbations are equivalent in the two preceding respects, they will be sorted in increasing order of frequency value (negative to positive).
-\end{enumerate}
-\item The ordering of perturbations used for each tensor printed in \verb|rsp_tensor| can be found as follows:
-\begin{itemize}
-\item The tuple of perturbation labels is ordered according to the order of printing in the appropriate \verb|OPERATORS| section.
-\item For each frequency configuration for a given tuple of perturbations, the associated frequencies of the perturbations are ordered according to the order of printing in the appropriate \verb|CONFIGURATION| subsection of the \verb|FREQUENCIES| section.
-\end{itemize}
-\end{itemize}
+  \item If the \Keyinfo{\$WRITE\_THRES} optional keyword (described in Section
+    \ref{subsubsec:openrsp-write-threshold} was used, elements with absolute
+    value below the threshold thus given will not be printed to
+    \verb|rsp_tensor|.
+  \item For tensor values that are deemed equal by symmetry
+    induced by equivalence between two or more perturbations --- equivalence
+    in this case meaning that both the perturbing operators and the
+    associated frequencies are equal --- the output file will only output a
+    value for the first (i.e. lowest-numbered) tensor index associated with
+    such a collection of elements. %verify
+
+    For example, for the case of the cubic force constants in the example shown in
+    Section \ref{subsec:openrsp-rspfun-example}, the \verb|123|,
+    \verb|132|, \verb|213|, \verb|231|, \verb|312|, and \verb|321| elements
+    are all equal by such symmetry, and thus, out of these elements, only
+    the \verb|123| element will be printed (unless the
+    \Keyinfo{\$WRITE\_THRES} optional keyword was used and the absolute
+    value of this element happens to be smaller than the threshold thus
+    specified, in which case none of the elements listed here would be
+    printed).
+  \item The perturbations in the tuple making up the perturbations with respect
+    to which a response tensor is calculated will be sorted by
+    \textsc{OpenRSP} and the indices preceding each printed tensor element
+    value follow this sorted ordering. Please note that this ordering may
+    differ from the one used in a given input file.
+  \begin{itemize}
+    \item The ordering can be described as follows:
+    \begin{enumerate}
+      \item A perturbation of greater dimension will be listed before a
+        perturbation of lower dimension.
+      \item If two perturbations have equal dimension but have differing
+        perturbation labels, they will be sorted in reverse alphabetical
+        order.
+      \item If two perturbations are equivalent in the two preceding respects,
+        they will be sorted in increasing order of frequency value (negative
+        to positive).
+    \end{enumerate}
+  \item The ordering of perturbations used for each tensor printed in
+    \verb|rsp_tensor| can be found as follows:
+    \begin{itemize}
+      \item The tuple of perturbation labels is ordered according to the order
+        of printing in the corresponding \verb|OPERATORS| section.
+      \item For each frequency configuration for a given tuple of
+        perturbations, the associated frequencies of the perturbations are
+        ordered according to the order of printing in the appropriate
+        \verb|CONFIGURATION| subsection of the \verb|FREQUENCIES| section.
+    \end{itemize}
+  \end{itemize}
 \end{itemize}
 
 \subsection{Other optional \textsc{OpenRSP} input}\label{subsec:openrsp-optional-input}
 
-\textbf{IMPORTANT:} The version of \textsc{OpenRSP} included in this release of \textsc{LSDalton} is a \textbf{limited version}. Please read Section \ref{sec:openrsp-warning} before proceeding.
+It is possible to specify one or more pieces of optional input for the
+calculation. This input, if it is to be given, must be entered directly
+following the \Keyinfo{*RESPONSE FUNCTION} keyword and directly before the
+first instance of the \Keyinfo{\$PROPERTY} keyword.
 
-It is possible to specify one or more pieces of optional input for the calculation. This input, if it is to be given, must be entered directly following the \Keyinfo{*RESPONSE FUNCTION} keyword and directly before the first instance of the \Keyinfo{\$PROPERTY} keyword.
-
-% (To be reinstated with the patched version)
-%
-%For residue calculations (i.e. calculations using the \Keyinfo{*RESIDUE} keyword), the correct position to place this %optional input is after the \Key{ORDER} and \Key{EXCITATION} keyword sections.
+For residue calculations (i.e. calculations using the \Keyinfo{*RESIDUE}
+keyword), the correct position to place this optional input is after the
+\Key{ORDER} and \Key{EXCITATION} keyword sections and directly before the
+first instance of the \Keyinfo{\$PROPERTY} keyword.
 
 \subsubsection{\$RESTART\_FLAG}\label{subsubsec:openrsp-restart-flag}
-\textbf{NOTE:} The restarting and intermediate result storage functionality described here may be removed in future versions and should be regarded as particularly experimental.
 
-Specify the use or non-use of intermediate result storage and retrieval. Default: Non-use. Usage:
-\newline
+(\textbf{NOTE:} The restarting and intermediate result storage functionality
+described here is experimental. It cannot be reliably expected to function
+correctly and the user should exercise particular caution in using it. The
+absence of apparent errors when utilizing this functionality should not be
+taken as a guarantee that the final results of the calculation are correct.)
+
+Specify the use or non-use of intermediate result storage and retrieval.
+Default: Non-use. Usage:\newline
 
  \verb|$RESTART_FLAG|\newline
  \verb|<Integer flag: 0 or 3>|\newline
 
-\textsc{OpenRSP} may be set up to store intermediate results obtained during the calculation in cache files, and to retrieve these results and resume the calculation from the nearest possible point if the execution was interrupted (as e.g. may happen if the calculation runs out of time on a batch queueing system).
+\textsc{OpenRSP} may be set up to store intermediate results obtained during
+the calculation in cache files, and to retrieve these results and resume the
+calculation from the nearest possible point if the execution was interrupted
+(as e.g. may happen if the calculation runs out of time on a batch queueing
+system).
 
-The \Keyinfo{\$RESTART\_FLAG} keyword specifies if this restarting and intermediate result storage functionality is to be used. There are two valid values:
+The \Keyinfo{\$RESTART\_FLAG} keyword specifies if this restarting and
+intermediate result storage functionality is to be used. There are two valid
+values:
 
-\verb|0| (default): Do not use any existing restarting information and do not save any intermediate results. If the \Keyinfo{\$RESTART\_FLAG} keyword is not used, this will be the default option.
+\verb|0| (default): Do not use any existing restarting information and do not
+save any intermediate results. If the \Keyinfo{\$RESTART\_FLAG} keyword is not
+used, this will be the default option.
 
-\verb|3|: Save intermediate results and use any existing such stored results if available. Please note the following requirements and limitations when this option is used:
+\verb|3|: Save intermediate results and use any existing such stored results if
+available. Please note the following requirements and limitations when this
+option is used:
 
 \begin{itemize}
-\item The intermediate results will be written to files in the directory from which the execution of \textsc{LSDalton} was started. The names of these files will begin with one of \verb|OPENRSP| or \verb|qcmatrix|.
-\item The number of such cache files may grow quite large and the extent of hard drive I/O associated with this storage (and retrieval) may have a noticeable impact on the calculation time and other concurrent hard drive I/O taking place on the computer system.
-\item For the purpose of retrieving such stored information, \textsc{OpenRSP} will only attempt to find such information in the root directory from which \textsc{LSDalton} was started. For restarting an interrupted execution, the user must therefore take care to put all the cache files (i.e. all the files with names beginning with \verb|OPENRSP| or \verb|qcmatrix|) created in a previous execution into this directory. On a batch queueing system using a separate ``scratch'' space for calculation jobs, this may entail having a run script copy these files into the directory from which \textsc{LSDalton} is to be run.
-\item \textsc{OpenRSP} makes no attempt to verify that any information retrieved from the cache files is correct in the context of the present execution. The user must make sure that the setup for the calculation for which resumption is desired is identical to the one for which the cache files was created.
-\item In a typical execution involving \textsc{OpenRSP}, there will be many calls to routines invoked by but external to \textsc{OpenRSP}. The majority of the computation time will typically take place in these external routines and a few of these calls will frequently be the ones in which the most computation time is spent. Any calculation progress made inside such external routines is not available to store for \textsc{OpenRSP} until their execution is finished and the results are returned to \textsc{OpenRSP}. If the execution was interrupted during such an external call, any progress made during this call will therefore not be possible to later retrieve from the cache that \textsc{OpenRSP} creates, and the loss that this entails may possibly constitute a large part of the spent computation time in the execution that was interrupted.
+  \item The intermediate results will be written to files in the directory from
+      which the execution of \textsc{LSDalton} was started. The names of these
+      files will begin with one of \verb|OPENRSP| or \verb|qcmatrix|.
+  \item The number of such cache files may grow quite large and the extent of
+      hard drive I/O associated with this storage (and retrieval) may have a
+      noticeable impact on the calculation time and other concurrent hard
+      drive I/O taking place on the computer system. If this I/O resource is
+      shared between users of a computer system, the other users may experience
+      diminished performance.
+  \item For the purpose of retrieving such stored information, \textsc{OpenRSP}
+      will only attempt to find such information in the root directory from
+      which \textsc{LSDalton} was started. For restarting an interrupted
+      execution, the user must therefore take care to put all the cache files
+      (i.e. all the files with names beginning with \verb|OPENRSP| or
+      \verb|qcmatrix|) created in a previous execution into this directory.
+      On a batch queueing system using a separate ``scratch'' space for
+      calculation jobs, this may entail having a run script copy these files
+      into the directory from which \textsc{LSDalton} is to be run.
+  \item \textsc{OpenRSP} makes no attempt to verify that any information
+      retrieved from the cache files is correct in the context of the present
+      execution. The user must make sure that the setup for the calculation
+      for which resumption is desired is identical to the one for which the
+      cache files was created.
+  \item In a typical execution involving \textsc{OpenRSP}, there will be many
+      calls to routines invoked by but external to \textsc{OpenRSP}. The
+      majority of the computation time will typically take place in these
+      external routines and a few of these calls will frequently be the ones
+      in which the most computation time is spent. Any calculation progress
+      made inside such external routines is not available to store for
+      \textsc{OpenRSP} until their execution is finished and the results are
+      returned to \textsc{OpenRSP}. If the execution was interrupted during
+      such an external call, any progress made during this call will
+      therefore not be possible to later retrieve from the cache that
+      \textsc{OpenRSP} creates, and the loss that this entails may possibly
+      constitute a large part of the spent computation time in the execution
+      that was interrupted.
 \end{itemize}
-
-
 
 \subsubsection{WRITE\_THRES}\label{subsubsec:openrsp-write-threshold}
 
-Specify a threshold value for the printing of response tensor elements. Default: No threshold. Usage:
-\newline
+Specify a threshold value for the printing of response tensor elements.
+Default: No threshold. Usage:\newline
 
  \verb|$WRITE_THRES|\newline
  \verb|<Floating point number: Tensor element write threshold>|\newline
 
-The file \verb|rsp_tensor| containing the final results from \textsc{OpenRSP} was described in Section \ref{subsec:openrsp-return-data}. If desired, the printing of elements of the resulting response tensor or tensors may be suppressed if the value of such elements is lower than a threshold as specified with the \Keyinfo{\$WRITE\_THRES} keyword. Any elements whose value is greater than or equal to this threshold will still be printed. If the \Keyinfo{\$WRITE\_THRES} keyword is not used, then the default option of no threshold will be applied and there will therefore be no suppression of printing of tensor elements based on their value.
+The file \verb|rsp_tensor| containing the final results from \textsc{OpenRSP}
+was described in Section \ref{subsec:openrsp-return-data}. If desired, the
+printing of elements of the resulting response tensor or tensors may be
+suppressed if the value of such elements is lower than a threshold as specified
+with the \Keyinfo{\$WRITE\_THRES} keyword. Any elements whose value is greater
+than or equal to this threshold will still be printed. If the
+\Keyinfo{\$WRITE\_THRES} keyword is not used, then the default option of no
+threshold will be applied and there will therefore be no suppression of
+printing of tensor elements based on their value.
 
 \subsection{\textsc{OpenRSP} test cases}\label{subsec:openrsp-tests}
 
-\textbf{Disclaimer:} As described in Section \ref{sec:openrsp-warning}, in the present version,
-the occurrence of passing tests of the \textsc{OpenRSP} functionality \textbf{does not guarantee}
-that the corresponding calculation setup and results are without errors.
+\textbf{Disclaimer:} As noted in Section \ref{sec:openrsp-warning}, the occurrence of passing tests of the \textsc{OpenRSP}
+functionality \textbf{does not guarantee} that the corresponding calculation
+setup and results are without errors.
 
-The test cases can be found in the \textbf{LSDALTON/test/openrsp} directory, where \textbf{LSDALTON} is
-the root folder of the \textsc{LSDalton} repository.
+The test cases can be found in the \textbf{LSDALTON/test/openrsp} directory,
+where \textbf{LSDALTON} is the root folder of the \textsc{LSDalton} repository.
 To run test cases after building the code, please use
 \begin{description}
   \item \verb|ctest|
 \end{description}
-with any desired flags, from the directory where \textsc{LSDalton} was built, noting that the \textsc{OpenRSP} test cases can be recognized
-by the \verb|openrsp| name in the title of each. Please also note that the test case
-files contain input files for several properties which may serve as useful references.
+with any desired flags, from the directory where \textsc{LSDalton} was built,
+noting that the \textsc{OpenRSP} test cases can be recognized by the
+\verb|openrsp| tag, and \textsc{OpenRSP} tests that do not involve the calculation
+of exchange--correlation contributions are furthermore tagged with the 
+\verb|nondftopenrsp| tag. Please also note that the test case
+directories contain \textsc{LSDalton} input files which may serve as useful
+references for how to set up calculations of a specific property.
 
 \section{**DEC and **CC}\label{sec:dec}
 
