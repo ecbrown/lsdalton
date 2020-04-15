@@ -22,7 +22,7 @@ if(ENABLE_XCINT)
   include(FetchContent)
 
   set(_xcint_sha256
-    "4b6da1bdf1e240d9040dc5aed66e0cba54d41b2f"
+    "42ba8e4074614fde2da2f5af6928fbed57478989"
     )
   FetchContent_Declare(xcint_sources
     QUIET
