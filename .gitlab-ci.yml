@@ -6,7 +6,7 @@ variables:
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
 
 mpi-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
+  image: registry.gitlab.com/robertodr/lsdalton-ci:a7c1b3ad
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -42,14 +42,22 @@ mpi-gcc-int64:
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
-    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=1 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=1
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=1
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
       - build/build.log
       - build/full_ctest_output.log
 
 openmp-gcc:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
+  image: registry.gitlab.com/robertodr/lsdalton-ci:a7c1b3ad
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -85,14 +93,20 @@ openmp-gcc:
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
-    - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - >
+      env OMP_NUM_THREADS=6
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env OMP_NUM_THREADS=6
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
       - build/build.log
       - build/full_ctest_output.log
 
 hybrid-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
+  image: registry.gitlab.com/robertodr/lsdalton-ci:a7c1b3ad
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -128,7 +142,15 @@ hybrid-gcc-int64:
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
-    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=2 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=2
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=2
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
       - build/build.log

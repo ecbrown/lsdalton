@@ -1,4 +1,4 @@
-import pathlib
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,28 +8,12 @@ import pylsdalton as pylsd
 
 
 def test_diagonalize(shared_datadir, pylsd_instance):
-    hamiltonian = np.load(
-        pathlib.Path(shared_datadir / "hamiltonian.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
-    metric = np.load(
-        pathlib.Path(shared_datadir / "metric.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
-    ref_density = np.load(
-        pathlib.Path(shared_datadir / "density_CMO.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
-    ref_E = np.load(
-        pathlib.Path(shared_datadir / "energies.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    hamiltonian = np.load(Path(shared_datadir / "hamiltonian.npy").resolve(),)
+    metric = np.load(Path(shared_datadir / "metric.npy").resolve(),)
+    ref_density = np.load(Path(shared_datadir / "density_CMO.npy").resolve(),)
+    ref_E = np.load(Path(shared_datadir / "energies.npy").resolve(),)
 
-    nocc = pylsd.number_electrons()//2
+    nocc = pylsd.number_electrons() // 2
     # Diagonalize using LSDALTON
     energies, CMO = pylsd.diagonalize(hamiltonian, metric)
     # Diagonalize using scipy.linalg.eigh
@@ -38,8 +22,8 @@ def test_diagonalize(shared_datadir, pylsd_instance):
     CMO_ = np.transpose(CMO_)
 
     # Create density matrix
-    density = np.einsum("ki,kj->ij", CMO[0:nocc,:], CMO[0:nocc,:])
-    density_ = np.einsum("ki,kj->ij", CMO_[0:nocc,:], CMO_[0:nocc,:])
+    density = np.einsum("ki,kj->ij", CMO[0:nocc, :], CMO[0:nocc, :])
+    density_ = np.einsum("ki,kj->ij", CMO_[0:nocc, :], CMO_[0:nocc, :])
     density__ = pylsd.diagonal_density(hamiltonian, metric)
 
     energies = energies
