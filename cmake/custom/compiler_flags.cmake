@@ -13,7 +13,6 @@
 #   define: "'-DENABLE_BOUNDS_CHECK={0} -DENABLE_64BIT_INTEGERS={0} -DENABLE_STATIC_LINKING={0}'.format(arguments['--check'], arguments['--int64'], arguments['--static'])"
 
 option(ENABLE_BOUNDS_CHECK "Enable bounds checking" OFF)
-option(ENABLE_64BIT_INTEGERS "Enable 64-bit integers" OFF)
 option(ENABLE_STATIC_LINKING "Enable static linking" OFF)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)

@@ -52,6 +52,7 @@ def numpy_diagonalize(routine, Hmat, Smat):
     routine(pMOs, pE, pH, pS, N)
     return energies, MOs
 
+
 def numpy_diagonal_density(routine, Hmat, Smat):
     N = lib.pylsd_nbasis()
     pH = ffi.from_buffer("double*", Hmat)

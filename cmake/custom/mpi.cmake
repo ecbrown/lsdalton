@@ -25,23 +25,25 @@ if(MPI_FOUND)
 
   # test integer size available for MPI module, will fail if using mpif.h
   foreach(_integer_size I4 I8)
-    set(WORK_DIR "${CMAKE_CURRENT_BINARY_DIR}/feature_tests/MPI_tests")
-    set(SRC_DIR  "${CMAKE_CURRENT_LIST_DIR}/feature_tests")
-    configure_file("${SRC_DIR}/test-MPI-f90-mod-${_integer_size}.f90" "${WORK_DIR}/test-MPI-f90-mod-${_integer_size}.f90" COPYONLY)
-    set(SOURCE_FILE "${WORK_DIR}/test-MPI-f90-mod-${_integer_size}.f90")
-    try_compile(MPI_F90_${_integer_size}
-      "${CMAKE_CURRENT_BINARY_DIR}" SOURCES "${SOURCE_FILE}"
-      CMAKE_FLAGS
-        -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
-        -DINCLUDE_DIRECTORIES=${MPI_Fortran_INCLUDE_PATH}
-        -DCMAKE_Fortran_FLAGS=${MPI_Fortran_COMPILE_FLAGS}
-      LINK_LIBRARIES
-        ${MPI_Fortran_LINK_FLAGS}
-        ${MPI_Fortran_LIBRARIES}
+    if(NOT DEFINED MPI_F90_${_integer_size})
+      set(WORK_DIR "${CMAKE_CURRENT_BINARY_DIR}/feature_tests/MPI_tests")
+      set(SRC_DIR  "${CMAKE_CURRENT_LIST_DIR}/feature_tests")
+      configure_file("${SRC_DIR}/test-MPI-f90-mod-${_integer_size}.f90" "${WORK_DIR}/test-MPI-f90-mod-${_integer_size}.f90" COPYONLY)
+      set(SOURCE_FILE "${WORK_DIR}/test-MPI-f90-mod-${_integer_size}.f90")
+      try_compile(MPI_F90_${_integer_size}
+        "${CMAKE_CURRENT_BINARY_DIR}" SOURCES "${SOURCE_FILE}"
+        CMAKE_FLAGS
+          -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
+          -DINCLUDE_DIRECTORIES=${MPI_Fortran_INCLUDE_DIRS}
+          -DCMAKE_Fortran_FLAGS=${MPI_Fortran_COMPILE_FLAGS}
+        LINK_LIBRARIES
+          ${MPI_Fortran_LINK_FLAGS}
+          ${MPI_Fortran_LIBRARIES}
       )
-    unset(WORK_DIR)
-    unset(SRC_DIR)
-    unset(SOURCE_FILE)
+      unset(WORK_DIR)
+      unset(SRC_DIR)
+      unset(SOURCE_FILE)
+    endif()
   endforeach()
 
   if(MPI_F90_I8)

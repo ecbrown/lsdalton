@@ -1,4 +1,4 @@
-import pathlib
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -19,11 +19,7 @@ def test_dimensions(pylsd_instance):
 def test_overlap(shared_datadir, pylsd_instance):
     overlap = pylsd.overlap_matrix()
 
-    ref_S = np.load(
-        pathlib.Path(shared_datadir / "overlap.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    ref_S = np.load(Path(shared_datadir / "overlap.npy").resolve(),)
 
     assert overlap == pytest.approx(ref_S)
 
@@ -31,11 +27,7 @@ def test_overlap(shared_datadir, pylsd_instance):
 def test_kinetic(shared_datadir, pylsd_instance):
     kinetic = pylsd.kinetic_energy_matrix()
 
-    ref_T = np.load(
-        pathlib.Path(shared_datadir / "kinetic.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    ref_T = np.load(Path(shared_datadir / "kinetic.npy").resolve(),)
 
     assert kinetic == pytest.approx(ref_T)
 
@@ -43,85 +35,45 @@ def test_kinetic(shared_datadir, pylsd_instance):
 def test_nucel(shared_datadir, pylsd_instance):
     nucel = pylsd.nuclear_electron_attraction_matrix()
 
-    ref_VNe = np.load(
-        pathlib.Path(shared_datadir / "nucel.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    ref_VNe = np.load(Path(shared_datadir / "nucel.npy").resolve(),)
     assert nucel == pytest.approx(ref_VNe)
 
 
 def test_coulomb(shared_datadir, pylsd_instance):
-    density = np.load(
-        pathlib.Path(shared_datadir / "density.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
 
     coulomb = pylsd.coulomb_matrix(density)
 
-    ref_J = np.load(
-        pathlib.Path(shared_datadir / "coulomb.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    ref_J = np.load(Path(shared_datadir / "coulomb.npy").resolve(),)
     assert coulomb == pytest.approx(ref_J)
 
 
 def test_exchange(shared_datadir, pylsd_instance):
-    density = np.load(
-        pathlib.Path(shared_datadir / "density.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
 
     exchange = pylsd.exchange_matrix(density)
 
-    ref_K = np.load(
-        pathlib.Path(shared_datadir / "exchange.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    ref_K = np.load(Path(shared_datadir / "exchange.npy").resolve(),)
     assert exchange == pytest.approx(ref_K)
 
 
 def test_XC(shared_datadir, pylsd_instance):
-    density = np.load(
-        pathlib.Path(shared_datadir / "density.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
 
     EXC, XC = pylsd.exchange_correlation_matrix(density, testElectrons=False)
 
-    ref_XC = np.load(
-        pathlib.Path(shared_datadir / "XC.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
-    ref_E = np.load(
-        pathlib.Path(shared_datadir / "EXC.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    ref_XC = np.load(Path(shared_datadir / "XC.npy").resolve(),)
+    ref_E = np.load(Path(shared_datadir / "EXC.npy").resolve(),)
     assert XC == pytest.approx(ref_XC)
     assert EXC == pytest.approx(ref_E)
 
 
 def test_Fock(shared_datadir, pylsd_instance):
-    density = np.load(
-        pathlib.Path(shared_datadir / "density.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
 
     fock = pylsd.fock_matrix(density, testElectrons=False)
 
-    ref_F = np.load(
-        pathlib.Path(shared_datadir / "Fock.npy").resolve(),
-        mmap_mode="r",
-        allow_pickle=False,
-    )
+    ref_F = np.load(Path(shared_datadir / "Fock.npy").resolve(),)
     assert fock == pytest.approx(ref_F)
 
 
@@ -133,7 +85,5 @@ def test_Fock(shared_datadir, pylsd_instance):
 def test_eri(shared_datadir, pylsd_instance, specs, ref):
     eri = pylsd.eri(specs)
 
-    reference = np.load(
-        pathlib.Path(shared_datadir / ref).resolve(), mmap_mode="r", allow_pickle=False
-    )
+    reference = np.load(Path(shared_datadir / ref).resolve())
     assert eri == pytest.approx(reference)

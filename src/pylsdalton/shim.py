@@ -288,6 +288,7 @@ def diagonalize(Hmat, Smat):
     """
     return numpy_diagonalize(lib.pylsd_diagonalize, Hmat, Smat)
 
+
 def diagonal_density(Hmat, Smat):
     r"""Solves the secular equations
     .. math::
@@ -322,6 +323,7 @@ def diagonal_density(Hmat, Smat):
        Dmat = np.transpose(CMO_occ)*CMO_occ
     """
     return numpy_diagonal_density(lib.pylsd_diagonal_density, Hmat, Smat)
+
 
 def eri(specs):
     r"""Calculates electron-repulsion integrals.

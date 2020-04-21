@@ -27,6 +27,12 @@ list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
   "-fbacktrace"
   "-fcray-pointer"
   "-Wuninitialized"
+  "-Waliasing"
+  "-Wampersand"
+  "-Wcharacter-truncation"
+  "-Wline-truncation"
+  "-Wsurprising"
+  "-Wunderflow"
   )
 
 list(APPEND LSDALTON_Fortran_FLAGS_RELEASE
