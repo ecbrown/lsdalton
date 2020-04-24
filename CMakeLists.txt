@@ -37,7 +37,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/scalasca.cmake)  # FIXME What's
 set(EXTERNAL_LIBS) # Needed here because we shove math libraries in it...
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/math.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/gpu.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/add_external.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/python_interface.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/dec.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/pcmsolver.cmake)
@@ -93,19 +92,6 @@ install(
     ${PROJECT_SOURCE_DIR}/tools
   DESTINATION
     ${CMAKE_INSTALL_DATADIR}/lsdalton
-  )
-
-# Create external folder.
-# Avoids the install rule from panicking when no external projects are built
-file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/external)
-install(
-  DIRECTORY
-    ${PROJECT_BINARY_DIR}/external/
-  DESTINATION
-    external
-  PATTERN "*-build" EXCLUDE
-  PATTERN "*-stamp" EXCLUDE
-  PATTERN "*-tmp" EXCLUDE
   )
 
 # check the LSDALTON source with a python script
