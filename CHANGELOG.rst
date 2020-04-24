@@ -56,6 +56,8 @@ Changed
                         └── lsdalton
                             ├── basis
                             └── tools
+- External submodules are fetched during configuration, if requested, rather
+  than being bundled as Git submodules.
 
 LSDalton release v2018.0 (2018-11-19)
 -------------------------------------

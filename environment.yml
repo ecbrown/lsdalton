@@ -11,8 +11,6 @@ dependencies:
   - pip
   - pytest
   - pytest-datadir
-  - pytest-timeout
-  - pytest-xdist
   - scipy
   - docopt
   - matplotlib
