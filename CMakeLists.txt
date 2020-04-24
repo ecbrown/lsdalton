@@ -42,8 +42,8 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/python_interface.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/dec.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/pcmsolver.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/chemshell.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_src.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/explicit_libs.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_src.cmake)
 
 # configuration of dalton.in done in 2 steps to be able to set permissions
 set(opt_lsdalton "1") #TRUE, ie. lsdalton
