@@ -17,10 +17,11 @@ if(ENABLE_STATIC_LINKING)
 endif()
 
 list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
-  "-Wall"
+  "-warn"
   "-O0"
   "-g"
   "-traceback"
+  "-debug"
   )
 
 list(APPEND LSDALTON_Fortran_FLAGS_RELEASE

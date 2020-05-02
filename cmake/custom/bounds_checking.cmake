@@ -9,10 +9,10 @@ if(ENABLE_BOUNDS_CHECK)
     if(CMAKE_Fortran_COMPILER_ID MATCHES Intel)
       list(APPEND LSDALTON_Fortran_FLAGS
         "-check all"
-        "-traceback"
-        "-debug all"
-        "-fpstkchk"
         "-ftrapuv"
+        "-traceback"
+        "-debug"
+        "-fp-stack-check"
         )
     endif()
     if(CMAKE_Fortran_COMPILER_ID MATCHES PGI)
