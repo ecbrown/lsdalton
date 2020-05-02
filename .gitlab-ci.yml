@@ -16,8 +16,7 @@ mpi-gcc-int64:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
+    - python3 -V
     - mpifort --version
     - mpicc --version
     - mpic++ --version
@@ -25,7 +24,7 @@ mpi-gcc-int64:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
+        python3 setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -65,8 +64,7 @@ openmp-gcc:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
+    - python3 -V
     - gfortran --version
     - gcc --version
     - g++ --version
@@ -74,7 +72,7 @@ openmp-gcc:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
+        python3 setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
@@ -112,8 +110,7 @@ hybrid-gcc-int64:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
+    - python3 -V
     - mpifort --version
     - mpicc --version
     - mpic++ --version
@@ -121,7 +118,7 @@ hybrid-gcc-int64:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
+        python3 setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -161,8 +158,7 @@ mpi-intel:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
+    - python3 -V
     - mpiifort --version
     - mpiicc --version
     - mpiicpc --version
@@ -170,7 +166,7 @@ mpi-intel:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --type=debug --check
+        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --type=debug --check
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -211,16 +207,15 @@ openmp-intel:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
-    - gfortran --version
-    - gcc --version
-    - g++ --version
+    - python3 -V
+    - ifort --version
+    - icc --version
+    - icpc --version
     - echo BUILD_NAME=${BUILD_NAME}
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
+        python3 setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
@@ -258,8 +253,7 @@ hybrid-intel:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
+    - python3 -V
     - mpiifort --version
     - mpiicc --version
     - mpiicpc --version
@@ -267,7 +261,7 @@ hybrid-intel:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --omp --type=debug --check
+        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --omp --type=debug --check
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
