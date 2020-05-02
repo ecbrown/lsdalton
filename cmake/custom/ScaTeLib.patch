@@ -260,6 +260,35 @@ index 5d18bcf..65792e6 100644
 +   unset(WORK_DIR)
 +   unset(SRC_DIR)
  endif()
+diff --git a/cmake/downloaded/autocmake_omp.cmake b/cmake/downloaded/autocmake_omp.cmake
+index 9784868..d39580e 100644
+--- a/cmake/downloaded/autocmake_omp.cmake
++++ b/cmake/downloaded/autocmake_omp.cmake
+@@ -27,7 +27,7 @@ if(ENABLE_OPENMP)
+             set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -fopenmp")
+         endif()
+         if(CMAKE_Fortran_COMPILER_ID MATCHES Intel)
+-            set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -openmp")
++            set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -qopenmp")
+         endif()
+         if(CMAKE_Fortran_COMPILER_ID MATCHES PGI)
+             set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -mp")
+diff --git a/cmake/downloaded/manualcmake_omp.cmake b/cmake/downloaded/manualcmake_omp.cmake
+index e74baf7..9596c7d 100644
+--- a/cmake/downloaded/manualcmake_omp.cmake
++++ b/cmake/downloaded/manualcmake_omp.cmake
+@@ -22,9 +22,9 @@ option(ENABLE_OPENMP "Enable OpenMP parallelization" OFF)
+ 
+ if(ENABLE_OPENMP)
+    if(CMAKE_Fortran_COMPILER_ID MATCHES GNU) 
+-      set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -fopenmp") 
++      set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -fopenmp")
+    elseif(CMAKE_Fortran_COMPILER_ID MATCHES Intel)
+-      set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -openmp" )
++      set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -qopenmp")
+    elseif(CMAKE_Fortran_COMPILER_ID MATCHES PGI)
+       set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -mp" )
+    elseif(CMAKE_Fortran_COMPILER_ID MATCHES Cray)
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 index ac8652f..3c409f4 100644
 --- a/src/CMakeLists.txt
