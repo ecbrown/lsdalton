@@ -215,7 +215,7 @@ openmp-intel:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python3 setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
+        python3 setup --fc=ifort --cc=icc --cxx=icpc --omp --type=debug --check
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
