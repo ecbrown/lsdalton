@@ -1,5 +1,6 @@
 list(APPEND LSDALTON_Fortran_FLAGS
   "-fpp"
+  "-std03"
   )
 
 if(DEFINED MKL_FLAG)
@@ -27,10 +28,4 @@ list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
 list(APPEND LSDALTON_Fortran_FLAGS_RELEASE
   "-O3"
   "-ip"
-  )
-
-set_property(
-  GLOBAL
-  PROPERTY
-    COMPILE_DEFINITIONS VAR_IFORT
   )

@@ -8,7 +8,7 @@ if(ENABLE_BOUNDS_CHECK)
     endif()
     if(CMAKE_Fortran_COMPILER_ID MATCHES Intel)
       list(APPEND LSDALTON_Fortran_FLAGS
-        "-check all"
+        "-check"
         "-ftrapuv"
         "-traceback"
         "-debug"

@@ -147,7 +147,6 @@ contains
 
   end subroutine list_of_atoms_for_subsystem
 
-
   !> \brief SNOOP-adapted wrapper for generating atoms-in-a-molecule starting guess
   !> \author Kasper Kristensen
   !> \date 2016
@@ -160,9 +159,22 @@ contains
     !> Occ and virt MO coefficients corresponding to ATOMS start guess 
     !> (initialized BEFORE calling this subroutine)
     type(matrix),intent(inout) :: Cocc,Cvirt
-    type(matrix)  :: CMO,D,H1,S,F
-    real(realk), pointer    :: eival(:)
     integer :: nbasis,ndmatalloc,nocc,nocca,noccb
+    type(matrix) :: CMO,H1,S,F
+    type(matrix) :: D(1)
+    real(realk), pointer    :: eival(:)
+
+    interface atoms_start
+       subroutine atoms_start(config,D,H1,S,ls,ndmatalloc)
+         import
+         implicit none
+         type(ConfigItem), intent(in) :: config
+         TYPE(lsitem), intent(inout)  :: ls
+         Type(Matrix), target         :: H1
+         Type(Matrix), intent(inout)  :: D(ndmatalloc),S
+         integer, intent(in)          :: ndmatalloc
+       end subroutine atoms_start
+    end interface atoms_start
 
     if(config%opt%MWPURIFYSTART) then
        call lsquit('atoms_start_snoop_wrapper: Fails with McWeeny purification!',-1)
@@ -177,7 +189,7 @@ contains
 
     ! Get density matrix for atoms-in-a-molecule
     ndmatalloc=1
-    call mat_init(D,nbasis,nbasis)
+    call mat_init(D(ndmatalloc),nbasis,nbasis)
     ! Work around to use proper dimensions in config
     nocc=config%decomp%nocc
     nocca=config%decomp%nocca
@@ -192,9 +204,9 @@ contains
 
     ! Construct Fock matrix for this density
     call mat_init(F,nbasis,nbasis)
-    call dec_fock_transformation(F,D,mylsitem,.true.,incl_h=.true.)
+    call dec_fock_transformation(F,D(1),mylsitem,.true.,incl_h=.true.)
     call mat_free(H1)
-    call mat_free(D)
+    call mat_free(D(1))
 
     ! Diagonalize Fock matrix
     call mat_init(CMO,nbasis,nbasis)

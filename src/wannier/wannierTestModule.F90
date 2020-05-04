@@ -150,7 +150,7 @@ contains
        call zgemm('C','N',norb,norb,norb,c1,matU_k(k)%bloch_array,norb,&
             matU_k(k)%bloch_array,norb,-c1,tmp,norb)
        res = dzasum(norb*norb,tmp,1)/(norb*norb)
-       if (res>= 1.0e-12_realk) call lsquit(-1,'Matrix U(k) is not unitary')
+       if (res>= 1.0e-12_realk) call lsquit('Matrix U(k) is not unitary', -1)
     enddo
     call mem_dealloc(tmp)
     

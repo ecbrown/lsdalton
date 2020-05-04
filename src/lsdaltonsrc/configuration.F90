@@ -4687,14 +4687,15 @@ call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
 call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
 END SUBROUTINE mpi_dftSetCamParam_master
 
-SUBROUTINE mpi_dftSetCamParam_slave()
+SUBROUTINE mpi_dftSetCamParam_slave(comm)
 use infpar_module
 use lsmpi_mod
 use lsmpi_bcast
+integer(kind=ls_mpik) :: comm
 real(realk) :: CAMalpha,CAMbeta,CAMmu
-call ls_mpibcast(CAMalpha,infpar%master,MPI_COMM_LSDALTON)
-call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
-call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMalpha,infpar%master,comm)
+call ls_mpibcast(CAMbeta,infpar%master,comm)
+call ls_mpibcast(CAMmu,infpar%master,comm)
 call dftSetCamParam(CAMalpha,CAMbeta,CAMmu)
 END SUBROUTINE mpi_dftSetCamParam_slave
 

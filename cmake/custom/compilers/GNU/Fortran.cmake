@@ -3,6 +3,7 @@ list(APPEND LSDALTON_Fortran_FLAGS
   "-fcray-pointer"
   "-fautomatic"
   "-fmax-errors=5"
+  "-std=f2003"
   )
 
 if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "i386")
@@ -44,10 +45,4 @@ list(APPEND LSDALTON_Fortran_FLAGS_RELEASE
 
 list(APPEND LSDALTON_Fortran_FLAGS_COVERAGE
   "${CODE_COVERAGE_FLAGS}"
-  )
-
-set_property(
-  GLOBAL
-  PROPERTY
-    COMPILE_DEFINITIONS VAR_GFORTRAN
   )

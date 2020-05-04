@@ -1496,13 +1496,13 @@ DO iAtomC=1,nAtoms
 
 !   Generate K(A,C) += dalpha_ad*alpha_cd
     DO iRegD=1,nRegD
-      call sub_dgemm('T','N',nRegA,nRegC,nAuxA,1E0_realk,dalpha_ad(1,1,startRegD+iRegD-1),nAuxA,&
-   &             alpha_cd(1,1,iRegD),nAuxA,1E0_realk,Kfull(startRegA,startRegC,1,1,1),nBastReg)
+      call sub_dgemm('T','N',nRegA,nRegC,nAuxA,1E0_realk,dalpha_ad(:,:,startRegD+iRegD-1),nAuxA,&
+   &             alpha_cd(:,:,iRegD),nAuxA,1E0_realk,Kfull(startRegA,startRegC,:,:,:),nBastReg)
     ENDDO ! --- end loop iRegD
 
 !   Generate Xalpha_ca
     call sub_DGEMM('N','T',nAuxA*nRegC,nRegA,nRegD,1E0_realk,alpha_cd,nAuxA*nRegC,&
-   &           Dfull(startRegA,startRegD,1),nBastReg,0E0_realk,Xalpha_ca,nAuxA*nRegC)
+   &           Dfull(startRegA,startRegD,:),nBastReg,0E0_realk,Xalpha_ca,nAuxA*nRegC)
 
 !   Make transposition of Xalpha_ca to form Xalpha_ac
     call parik_add_transpose(Xalpha_ac,Xalpha_ca,nAuxA,nRegA,nRegC)
@@ -1515,14 +1515,14 @@ DO iAtomC=1,nAtoms
 
 !    Contract K(A,D) = K(A,D) + dalpha_ca * alpha_cd
      call sub_dgemm('T','N',nRegA,nRegD,nAuxA*nRegC,1E0_realk,dalpha_ca,nAuxA*nRegC,&
-   &            alpha_cd,nAuxA*nRegC,1E0_realk,Kfull(startRegA,startRegD,1,1,1),nBastReg)
+   &            alpha_cd,nAuxA*nRegC,1E0_realk,Kfull(startRegA,startRegD,:,:,:),nBastReg)
 !
      call mem_dealloc(dalpha_ca)
 !
 !    call mem_alloc(Xalpha_da,nAuxA,nRegD,nRegA)
      DO iRegD=1,nRegD
-      CALL sub_DGEMM('N','T',nAuxA,nRegA,nRegC,1E0_realk,alpha_cd(1,1,iRegD),nAuxA,&
-   &             Dfull(startRegA,startRegC,1),nBastReg,1E0_realk,Xalpha_ad(1,1,iRegD+startRegD-1),nAuxA)
+      CALL sub_DGEMM('N','T',nAuxA,nRegA,nRegC,1E0_realk,alpha_cd(:,:,iRegD),nAuxA,&
+   &             Dfull(startRegA,startRegC,:),nBastReg,1E0_realk,Xalpha_ad(:,:,iRegD+startRegD-1),nAuxA)
      ENDDO ! --- end loop iRegD
     END IF
 !    call dgemm('T','N',nAux)
@@ -1537,8 +1537,8 @@ DO iAtomC=1,nAtoms
     call getAtomicOrbitalInfo(orbitalInfo,iAtomB,nRegB,startRegB,endRegB,nAuxB,startAuxB,endAuxB)
     ! --- Contract the "density-weighted integrals" Xalpha_ac with the PARI coeff., and add contributions to K
     call sub_DGEMM('T','N',nRegB,nRegC,nAuxA*nRegA,&
-     &             1E0_realk,calpha_ab(iAtomA)%elements(1,1,startRegB),nAuxA*nRegA,&
-     &             Xalpha_ac,nAuxA*nRegA,1E0_realk,Kfull(startRegB,startRegC,1,1,1),nBastReg)
+     &             1E0_realk,calpha_ab(iAtomA)%elements(:,:,startRegB),nAuxA*nRegA,&
+     &             Xalpha_ac,nAuxA*nRegA,1E0_realk,Kfull(startRegB,startRegC,:,:,:),nBastReg)
 
    ENDIF
   ENDDO ! --- end loop B
@@ -1648,13 +1648,13 @@ DO iAtomC=1,iAtomA
   call sub_DGEMM('T','N',nRegA,nRegC,nAuxA*nBastReg,&
                  factor,dalpha_da,nAuxA*nBastReg,&
                  extracted_alpha_dc_onC,nAuxA*nBastReg,&
-                 1E0_realk,Kfull(startRegA,startRegC,1,1,1),nBastReg)
+                 1E0_realk,Kfull(startRegA,startRegC,:,:,:),nBastReg)
 
   call mem_alloc(fXalpha_ca,nAuxA,nRegC,nRegA)
   ! Xalpha_ca = (alpha|cd) D_da
   call sub_DGEMM('N','T',nAuxA*nRegC,nRegA,nBastReg,&
                  1E0_realk,extracted_alpha_cd_onC,nAuxA*nRegC,&
-                 Dfull(startRegA,1,1),nBastReg,&
+                 Dfull(startRegA,:,:),nBastReg,&
                  0E0_realk,fXalpha_ca,nAuxA*nRegC)
 
   call mem_alloc(fXalpha_ac,nAuxA,nRegA,nRegC)
@@ -1674,14 +1674,14 @@ DO iAtomC=1,iAtomA
 
   ! Contract K(A,D) = K(A,D) + dalpha_ca * alpha_cd
   call sub_DGEMM('T','N',nRegA,nBastReg,nAuxA*nRegC,&
-                 factor,dalpha_da(1,startRegC,1),nAuxA*nBastReg,&
+                 factor,dalpha_da(:,startRegC,1),nAuxA*nBastReg,&
                  extracted_alpha_cd_onC,nAuxA*nRegC,&
-                 1E0_realk,Kfull(startRegA,1,1,1,1),nBastReg)
+                 1E0_realk,Kfull(startRegA,:,:,:,:),nBastReg)
 
 ! X(alpha,A,D) = X(alpha,A,D) + (alpha|CD)*D(A,C)
   call sub_DGEMM('N','T',nAuxA*nBastReg,nRegA,nRegC,&
                  factor,extracted_alpha_dc_onC,nAuxA*nBastReg,&
-                 Dfull(startRegA,startRegC,1),nBastReg,&
+                 Dfull(startRegA,startRegC,:),nBastReg,&
                  1E0_realk,fXalpha_da,nAuxA*nBastReg)
 
   call mem_dealloc(extracted_alpha_cd_onC)
@@ -1694,9 +1694,9 @@ DO iAtomC=1,iAtomA
 
       ! K(B,C) = K(B,C) - calpha_ab * Xalpha_ac
       call sub_DGEMM('T','N',nRegB,nRegC,nAuxA*nRegA,&
-                     factor,calpha_ab(iAtomA)%elements(1,1,startRegB),nAuxA*nRegA,&
+                     factor,calpha_ab(iAtomA)%elements(:,:,startRegB),nAuxA*nRegA,&
                      fXalpha_ac,nAuxA*nRegA,&
-                     1E0_realk,Kfull(startRegB,startRegC,1,1,1),nBastReg)
+                     1E0_realk,Kfull(startRegB,startRegC,:,:,:),nBastReg)
     END IF
   ENDDO ! --- end loop B	
   call mem_dealloc(fXalpha_ac)
@@ -1718,9 +1718,9 @@ DO iAtomB=1,nAtoms
     call getAtomicOrbitalInfo(orbitalInfo,iAtomB,nRegB,startRegB,endRegB,nAuxB,startAuxB,endAuxB)
     ! K(B,D) = K(B,D) - calpha_ab * Xalpha_ad
     call sub_DGEMM('T','N',nRegB,nBastReg,nAuxA*nRegA,&
-                   1E0_realk,calpha_ab(iAtomA)%elements(1,1,startRegB),nAuxA*nRegA,&
+                   1E0_realk,calpha_ab(iAtomA)%elements(:,:,startRegB),nAuxA*nRegA,&
                    fXalpha_ad,nAuxA*nRegA,&
-                   1E0_realk,Kfull(startRegB,1,1,1,1),nBastReg)
+                   1E0_realk,Kfull(startRegB,:,:,:,:),nBastReg)
   END IF
 ENDDO ! --- end loop B	
 call mem_dealloc(fXalpha_ad)

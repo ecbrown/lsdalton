@@ -5039,12 +5039,12 @@ end subroutine AddF12CcouplingCorrection
 
      case(7)
         ! Use CC2 NTO eigenvalues as list
-        if (.not. DECinfo%lofex%nto_cc2) call lsquit("ERROR(lofex_fragment_driver): CC2hack inconsitency")
+        if (.not. DECinfo%lofex%nto_cc2) call lsquit("ERROR(lofex_fragment_driver): CC2hack inconsitency", -1)
         call get_lofex_cc_nto_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
 
      case(8)
         ! Use CIS(D') NTO eigenvalues as list
-        if (.not. DECinfo%lofex%nto_CISDp) call lsquit("ERROR(lofex_fragment_driver): CIS(Dp) inconsitency")
+        if (.not. DECinfo%lofex%nto_CISDp) call lsquit("ERROR(lofex_fragment_driver): CIS(Dp) inconsitency", -1)
         call get_lofex_cc_nto_list(lofex_data%iexc,norb,ncor,nocc,nvir,track_ntos,priority_list)
 
      case default

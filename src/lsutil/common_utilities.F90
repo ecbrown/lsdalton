@@ -773,20 +773,27 @@ end subroutine ls_dcopy
       !> \author T. Kjaergaard
       !> \date Jan 2014
       subroutine LsTraceBack(text)
-        use precision
 #ifdef VAR_IFORT
 #ifndef VAR_INT64
         use IFCORE
         implicit none
         !> Text string to be printed
-        CHARACTER(len=*), intent(in) :: TEXT
+        CHARACTER(len=*) :: TEXT
         WRITE (*,'(/2A/)')"TRACEBACKQQ INFO:",TEXT
         CALL TRACEBACKQQ("TRACEBACKQQ INFO:",USER_EXIT_CODE=-1)
 #else
+        implicit none
+        !> Text string to be printed
+        CHARACTER(len=*), intent(in) :: TEXT
+        WRITE (*,'(/2A/)')"TRACEBACKQQ INFO:",TEXT
         WRITE (*,'(/2A/)')"LsTraceBack do not work using -int64"
 #endif
 #else
-        WRITE (*,'(/2A/)')"LsTraceBack do not work unless ifort is used"
+        implicit none
+        !> Text string to be printed
+        CHARACTER(len=*), intent(in) :: TEXT
+        WRITE (*,'(/2A/)')"TRACEBACKQQ INFO:",TEXT
+        WRITE (*,'(/2A/)')"LsTraceBack does not work unless ifort is used"
 #endif
       end subroutine LsTraceBack
 
