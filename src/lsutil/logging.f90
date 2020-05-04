@@ -37,7 +37,7 @@ contains
     if (is_initialized) then
        call writer(fstring_to_carray(message), int(level, kind=c_int))
     else
-       call lsquit('Logging functionality not initialized!')
+       call lsquit('Logging functionality not initialized!', -1)
     end if
   end subroutine
 
