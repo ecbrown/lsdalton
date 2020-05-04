@@ -5,7 +5,7 @@ variables:
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
 
 mpi-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:fac6efeb
+  image: registry.gitlab.com/robertodr/lsdalton-ci:35640f15
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -53,7 +53,7 @@ mpi-gcc-int64:
       - build/full_ctest_output.log
 
 openmp-gcc:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:fac6efeb
+  image: registry.gitlab.com/robertodr/lsdalton-ci:35640f15
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -99,7 +99,7 @@ openmp-gcc:
       - build/full_ctest_output.log
 
 hybrid-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:fac6efeb
+  image: registry.gitlab.com/robertodr/lsdalton-ci:35640f15
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -147,7 +147,9 @@ hybrid-gcc-int64:
       - build/full_ctest_output.log
 
 mpi-intel:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:fac6efeb
+  image:
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:35640f15"
+    entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-mpi-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -195,7 +197,9 @@ mpi-intel:
       - build/full_ctest_output.log
 
 openmp-intel:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:fac6efeb
+  image:
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:35640f15"
+    entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-openmp-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -240,7 +244,9 @@ openmp-intel:
       - build/full_ctest_output.log
 
 hybrid-intel:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:fac6efeb
+  image:
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:35640f15"
+    entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-hybrid-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
