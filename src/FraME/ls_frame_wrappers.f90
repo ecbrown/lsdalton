@@ -271,11 +271,11 @@ subroutine ls_electronic_potentials(potentials, density, coordinates, &
                                          geom_deriv_order)
 
     if (size(potentials, 1) /= num_sites) then
-        call lsquit('ERROR: potentials array has wrong size')
+        call lsquit('ERROR: potentials array has wrong size', -1)
     else if (size(potentials, 2) /= num_pot_comps) then
-        call lsquit('ERROR: potentials array has wrong size')
+        call lsquit('ERROR: potentials array has wrong size', -1)
     else if (size(potentials, 3) /= num_geo_comps) then
-        call lsquit('ERROR: potentials array has wrong size')
+        call lsquit('ERROR: potentials array has wrong size', -1)
     end if
 
     allocate(ls_potentials(num_sites*num_pot_comps*num_geo_comps))
@@ -288,7 +288,7 @@ subroutine ls_electronic_potentials(potentials, density, coordinates, &
                                         A_ext=ptr_density)
 
     if (qcmat_error /= QSUCCESS) then
-        call lsquit('ERROR: QcMatGetExternalMat failed')
+        call lsquit('ERROR: QcMatGetExternalMat failed', -1)
     end if
 
     call Matrixp_GetMat(ptr_density, tmp_density)
@@ -362,7 +362,7 @@ subroutine ls_multipole_potential_integrals(integrals, coordinates, &
                                            geom_deriv_order)
 
     if (size(integrals) /= num_deriv_comps) then
-        call lsquit('ERROR: integrals array has wrong size')
+        call lsquit('ERROR: integrals array has wrong size', -1)
     end if
 
     call mem_alloc(ls_integrals, num_deriv_comps)
@@ -385,7 +385,7 @@ subroutine ls_multipole_potential_integrals(integrals, coordinates, &
                                             data_type=QREALMAT, &
                                             A_ext=ptr_integrals)
         if (qcmat_error /= QSUCCESS) then
-            call lsquit('ERROR: QcMatGetExternalMat failed')
+            call lsquit('ERROR: QcMatGetExternalMat failed', -1)
         end if
         call Matrixp_GetMat(ptr_integrals, tmp_integrals)
         call mat_daxpy(1.0_REALK, ls_integrals(i), tmp_integrals)

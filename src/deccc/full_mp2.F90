@@ -629,7 +629,7 @@ contains
           IF(nOccbatchesIrestart.NE.nOccbatchesI)THEN
              print*,'Restart Error: nOccbatchesIrestart=',nOccbatchesIrestart
              print*,'Restart Error: nOccbatchesI       =',nOccbatchesI
-             call lsquit('MP2 restart error first integer is wrong')
+             call lsquit('MP2 restart error first integer is wrong', -1)
           ELSE
              IF(noccIstart.EQ.nOccbatchesI)THEN
                 IF(master)WRITE(DECinfo%output,*)'All energies is on file'
@@ -639,7 +639,7 @@ contains
                 IF(master)THEN
                    WRITE(DECinfo%output,*)'MP2 restart error, second integer is wrong. Read:',noccIstart
                 ENDIF
-                call lsquit('MP2 restart error second integer is wrong')             
+                call lsquit('MP2 restart error second integer is wrong', -1)             
              ELSE
                 noccIstart = noccIstart + 1
                 read(restart_lun,'(F28.16)') mp2_energy
@@ -900,7 +900,7 @@ contains
        !I share jnode and noccBJ with the rest (1:nrownodes,jnode)
        receiver = (1+(jnode-1)*nrownodes)-1   !(1,jnode)
        IF(inode.EQ.1)THEN !I collect results
-          IF(receiver.NE.mynum) call lsquit('MPMP2 error in sendredv VOVO')
+          IF(receiver.NE.mynum) call lsquit('MPMP2 error in sendredv VOVO', -1)
           do inodeLoop = 2,nrownodes !all send their contribution to inode=1,jnode=jnode
              sender = inodeLoop+(jnode-1)*nrownodes-1 !(inode,jnode), inode=2,nrownode
 #ifdef VAR_MPI

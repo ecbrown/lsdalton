@@ -375,7 +375,7 @@ CONTAINS
 !
 !      ! get NN part (or total if FQ algorithm) without going via Vff
 !      IF (scheme%LHS_mm_range /= scheme%RHS_mm_range) THEN
-!         CALL LSQUIT('ranges must be equal to get_J_directly')
+!         CALL LSQUIT('ranges must be equal to get_J_directly', -1)
 !      END IF
 !      ! set up density pointer for J-matrix build
 !      dens_ptr => RHS_mms%dens(:)  ! LHS .eq. RHS

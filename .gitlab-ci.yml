@@ -5,7 +5,7 @@ variables:
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
 
 mpi-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:35640f15
+  image: registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -53,7 +53,7 @@ mpi-gcc-int64:
       - build/full_ctest_output.log
 
 openmp-gcc:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:35640f15
+  image: registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -99,7 +99,7 @@ openmp-gcc:
       - build/full_ctest_output.log
 
 hybrid-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:35640f15
+  image: registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -148,7 +148,7 @@ hybrid-gcc-int64:
 
 mpi-intel:
   image:
-    name: "registry.gitlab.com/robertodr/lsdalton-ci:35640f15"
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa"
     entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-mpi-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
@@ -198,7 +198,7 @@ mpi-intel:
 
 openmp-intel:
   image:
-    name: "registry.gitlab.com/robertodr/lsdalton-ci:35640f15"
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa"
     entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-openmp-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
@@ -245,7 +245,7 @@ openmp-intel:
 
 hybrid-intel:
   image:
-    name: "registry.gitlab.com/robertodr/lsdalton-ci:35640f15"
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa"
     entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-hybrid-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"

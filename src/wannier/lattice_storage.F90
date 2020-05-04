@@ -536,7 +536,7 @@ contains
 
     if (.not. ltype%matrices_are_allocated) then
        call lsquit('mod:lattice_storage, s.r.:lts_mat_init_lmatrixarrayp, &
-            & matices not allocated. Are the matrices stored to disk?')
+            & matrices not allocated. Are the matrices stored to disk?', -1)
     endif
     if (any(abs(wu_indxtocoor(indx)) > ltype%cutoffs)) then
        call lsquit('mod: lattice_storage, sr: ls_mat_latinit. Matrix&

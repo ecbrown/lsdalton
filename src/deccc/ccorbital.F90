@@ -209,7 +209,7 @@ contains
           if(.not. found) then
              call print_orbital_info(mylsitem,nocc,natoms,nvirt,OccOrbitals,UnoccOrbitals,&
                   & ncore=MyMolecule%ncore)
-             call lsquit('set_secondary_atom_for_orbitals: Occupied orbital reassigning failed!')
+             call lsquit('set_secondary_atom_for_orbitals: Occupied orbital reassigning failed!', -1)
           end if
 
        end if
@@ -235,7 +235,7 @@ contains
           if(.not. found) then
              call print_orbital_info(mylsitem,nocc,natoms,nvirt,OccOrbitals,UnoccOrbitals,&
                   & ncore=MyMolecule%ncore)
-             call lsquit('set_secondary_atom_for_orbitals: Unoccupied orbital reassigning failed!')
+             call lsquit('set_secondary_atom_for_orbitals: Unoccupied orbital reassigning failed!', -1)
           end if
 
        end if

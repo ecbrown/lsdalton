@@ -225,7 +225,7 @@ contains
              IF(master)THEN
                 WRITE(DECinfo%output,*)'RIMP2 restart error first integer is wrong. Read:',noccJstart
              ENDIF
-             call lsquit('RIMP2 restart error first integer is wrong')             
+             call lsquit('RIMP2 restart error first integer is wrong', -1)             
           ELSE
              noccJstart = noccJstart + 1
              read(restart_lun,'(F28.16)') rimp2_energy

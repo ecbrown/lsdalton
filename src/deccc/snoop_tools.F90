@@ -1494,7 +1494,7 @@ contains
           print *, 'Fragment ',i
           print *, 'dofragSUB1 ', dofragSUB1(i)
           print *, 'dofragSUB2 ', dofragSUB2(i)
-          call lsquit('Orbitals_subsystem_vs_FULL_sanity_check: Final check failed!')
+          call lsquit('Orbitals_subsystem_vs_FULL_sanity_check: Final check failed!', -1)
        end if
     end do
 
