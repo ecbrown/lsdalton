@@ -1,3 +1,8 @@
+module lslib
+
+implicit none
+
+contains
 !> @file
 !> Contains general library routines for integral evaluation
 
@@ -13,7 +18,7 @@ use logging, only: logger_init
 use, intrinsic :: iso_c_binding, only: c_funptr
 implicit none
 logical,intent(OUT)       :: OnMaster
-integer,intent(IN)        :: lupri,luerr
+integer,intent(INOUT)     :: lupri,luerr
 character(len=*),intent(in) :: dalfile, molfile
 type(c_funptr), intent(in), value :: logs
 !
@@ -39,7 +44,7 @@ use configuration, only: config_set_default_config, config_read_input
 use daltoninfo, only: ls_init
 implicit none
 logical,intent(OUT)       :: OnMaster
-integer,intent(IN)        :: lupri,luerr
+integer,intent(INOUT)     :: lupri,luerr
 character(len=*),intent(in) :: dalfile, molfile
 !
 logical :: dodft
@@ -63,9 +68,9 @@ use lslib_state
 use configuration, only: config_shutdown, config_free
 use daltoninfo, only: ls_free
 implicit none
-logical,intent(IN) :: OnMaster
-integer,intent(IN) :: lupri,luerr
-Logical,optional   :: meminfo_slaves
+logical,intent(IN)    :: OnMaster
+integer,intent(INOUT) :: lupri,luerr
+Logical,optional      :: meminfo_slaves
 logical :: memslave
 
 IF (OnMaster) THEN
@@ -1484,6 +1489,7 @@ WRITE(lupri,'(A)')'LSlib Test Successful'
 
 END SUBROUTINE LSlib_debug
 
+end module lslib
 
 !> \brief Calculates the AO-Overlap matrix
 !> \author T. Kjaergaard

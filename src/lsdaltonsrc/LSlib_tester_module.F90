@@ -12,6 +12,7 @@ MODULE LSlib_tester_mod
   use integralinterfaceMod
   use memory_handling
 #endif
+  use lslib
   use lslib_state, only: LSlibconfig
 
 CONTAINS
@@ -251,7 +252,7 @@ call daxpy(nbast*nbast,1.0_realk,h1,1,Fmat(1,1,2),1)
 
 ! Get the Fock matrix (not a valid AO density matrix so do not test # of electrons)
 !ToDo Make II_get_Fock work with ADMM
-CALL LSlib_get_Fock(Fmat,Dmat,nbast,2,.TRUE.,lupri,luerr,.FALSE.,h1)
+CALL LSlib_get_Fock(Fmat,Dmat,nbast,2,.TRUE.,lupri,luerr,.FALSE.)
 
 tmp1 = 0.0_realk
 tmp2 = 0.0_realk
@@ -401,7 +402,7 @@ write(lupri,'(A80,2F18.10)') 'Exchange AO-matrix matrix from eri (Dirac): RMS an
 
 
 call ls_dzero(TempGrad,natoms*3)
-CALL LSlib_get_nn_gradient(TempGrad(1,1,1),natoms,lupri,luerr)
+CALL LSlib_get_nn_gradient(TempGrad(:,:,:),natoms,lupri,luerr)
 
 tmp1 = 0.0_realk
 tmp2 = 0.0_realk

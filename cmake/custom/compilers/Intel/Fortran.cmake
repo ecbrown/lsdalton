@@ -1,6 +1,5 @@
 list(APPEND LSDALTON_Fortran_FLAGS
   "-fpp"
-  "-std03"
   )
 
 if(DEFINED MKL_FLAG)

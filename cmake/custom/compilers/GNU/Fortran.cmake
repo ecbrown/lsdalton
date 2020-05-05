@@ -3,7 +3,6 @@ list(APPEND LSDALTON_Fortran_FLAGS
   "-fcray-pointer"
   "-fautomatic"
   "-fmax-errors=5"
-  "-std=f2003"
   )
 
 if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "i386")

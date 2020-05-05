@@ -3,6 +3,7 @@ module pylsdalton
    use, intrinsic :: iso_c_binding
 
    use lslib_state
+   use lslib
    use precision
    use ls_string
 
