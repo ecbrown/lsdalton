@@ -1,19 +1,17 @@
 module logging
-  use, intrinsic :: iso_c_binding, only: c_funptr, c_char, c_int, c_f_procpointer
-
   implicit none
 
   private
 
-  abstract interface
-     subroutine writer_template(message, level)
-       import
-       character(kind=c_char, len=1), intent(in) :: message(*)
-       integer(c_int), intent(in), value :: level
+  interface
+     subroutine logger_t(message, level)
+       implicit none
+       character(len=*), intent(in) :: message
+       integer, intent(in) :: level
      end subroutine
   end interface
 
-  procedure(writer_template), pointer, save :: writer
+  procedure(logger_t), pointer, save :: pLogger => null()
   logical, save :: is_initialized = .false.
 
   public logger_init
@@ -21,23 +19,20 @@ module logging
 
 contains
 
-  subroutine logger_init(w)
-    type(c_funptr), intent(in), value :: w
+  subroutine logger_init(l)
+    procedure(logger_t) :: l
 
-    call c_f_procpointer(w, writer)
+    pLogger => l
     is_initialized = .true.
   end subroutine
 
   subroutine logger_write(message, level)
-    use ls_string, only: fstring_to_carray
-
     character(len=*), intent(in) :: message
     integer, intent(in) :: level
 
+    ! Do nothing is the logger was not initialized
     if (is_initialized) then
-       call writer(fstring_to_carray(message), int(level, kind=c_int))
-    else
-       call lsquit('Logging functionality not initialized!', -1)
+       call pLogger(message, level)
     end if
   end subroutine
 
@@ -72,7 +67,6 @@ subroutine log_error(message)
   implicit none
   character(len=*), intent(in) :: message
 
-  print *, "message is ", message
   call logger_write(message, 40)
 end subroutine
 

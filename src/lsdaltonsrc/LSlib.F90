@@ -6,29 +6,6 @@ contains
 !> @file
 !> Contains general library routines for integral evaluation
 
-!> \brief Used to initialize LSlib functionality- must be called prior to other LSlib calls
-!> \author S. Reine
-!> \date 2020-01-17
-!> \param lupri The print unit
-!> \param luerr The error unit
-SUBROUTINE LSlib_init_and_log(OnMaster,lupri,luerr,dalfile,molfile,logs)
-use precision
-use lslib_state
-use logging, only: logger_init
-use, intrinsic :: iso_c_binding, only: c_funptr
-implicit none
-logical,intent(OUT)       :: OnMaster
-integer,intent(INOUT)     :: lupri,luerr
-character(len=*),intent(in) :: dalfile, molfile
-type(c_funptr), intent(in), value :: logs
-!
-
-call logger_init(logs)
-
-call LSlib_init(OnMaster,lupri,luerr,dalfile,molfile)
-
-END SUBROUTINE LSlib_init_and_log
-
 !> @file
 !> Contains general library routines for integral evaluation
 

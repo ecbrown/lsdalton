@@ -421,8 +421,8 @@ If (.NOT. config%optinfo%simple_scan) then
        !     from LINSRC to FNSTIN below.
        !
        IF (config%optinfo%LnSearch .AND. config%optinfo%RatFun .AND. (config%optinfo%ItrNmr .GT. 0)) &
-            &        call ls_LINSRC(config%optinfo%NIntCoord,config%optinfo%NIntCoord,config%optinfo%GRDINT,GRDARR(1,:), &
-            &        KTEMP7,STPARR(1,:),KTEMP3,KTEMP4, &
+            &        call ls_LINSRC(config%optinfo%NIntCoord,config%optinfo%NIntCoord,config%optinfo%GRDINT,GRDARR(1,1), &
+            &        KTEMP7,STPARR(1,1),KTEMP3,KTEMP4, &
             &        ACTIVE,EMOD,lupri,config%optinfo)
        IF (config%optinfo%RatFun .AND. config%optinfo%Saddle) NCRDHS = NCRDHS - 1
        call ls_DIAINT(config%optinfo%NIntCoord,MXCOOR,NCRDHS,KEVEC,KTEMP1, &
@@ -437,8 +437,8 @@ If (.NOT. config%optinfo%simple_scan) then
             &   KTEMP2,KTEMP3,KTEMP4,config%optinfo%NCoordTot, &
             &   config%optinfo%NTempMat,lupri,config%optinfo)
        IF (config%optinfo%LnSearch .AND. config%optinfo%RatFun .AND. (config%optinfo%ItrNmr .GT. 0)) &
-            &      call ls_LINSRC(config%optinfo%ICartCoord,MXCOOR,EGRAD,GRDARR(1,:),CSTEP, &
-            &        STPARR(1,:),KTEMP3,KTEMP4,ACTIVE,EMOD,lupri,config%optinfo)
+            &      call ls_LINSRC(config%optinfo%ICartCoord,MXCOOR,EGRAD,GRDARR(1,1),CSTEP, &
+            &        STPARR(1,1),KTEMP3,KTEMP4,ACTIVE,EMOD,lupri,config%optinfo)
        call ls_DIAHES(config%optinfo%NIntCoord,MXCOOR,NCRDHS,EGRAD,KEHESS,KALHES, &
             & KTEMP1,THRIND, &
             & KEVEC,KTEMP2,KTEMP3,KTEMP4,config%optinfo%NCoordTot,config%optinfo%NTempMat, &
@@ -697,8 +697,8 @@ If (.NOT. config%optinfo%simple_scan) then
           call ls_PRJINT(config%optinfo%NIntCoord,config%optinfo%NIntCoord,KPJINM,KCONMT, &
                &           HESINT,KTEMP1,KTEMP2,KTEMP3,KTEMP4,lupri,config%optinfo)
           IF (config%optinfo%LnSearch .AND. config%optinfo%RatFun .AND. (config%optinfo%ItrNmr .GT. 0)) &
-               &           call ls_LINSRC(config%optinfo%NIntCoord,config%optinfo%NIntCoord,config%optinfo%GRDINT,GRDARR(1,:), &
-               &           KTEMP7,STPARR(1,:),KTEMP3,KTEMP4, &
+               &           call ls_LINSRC(config%optinfo%NIntCoord,config%optinfo%NIntCoord,config%optinfo%GRDINT,GRDARR(1,1), &
+               &           KTEMP7,STPARR(1,1),KTEMP3,KTEMP4, &
                &           ACTIVE,EMOD,lupri,config%optinfo)
           IF (config%optinfo%RatFun .AND. config%optinfo%Saddle) NCRDHS = NCRDHS - 1
           call ls_DIAINT(config%optinfo%NIntCoord,MXCOOR,NCRDHS,KEVEC,KTEMP1, &
@@ -710,8 +710,8 @@ If (.NOT. config%optinfo%simple_scan) then
                &      KTEMP2,KTEMP3,KTEMP4,config%optinfo%NCoordTot, &
                &      config%optinfo%NTempMat,lupri,config%optinfo)
           IF (config%optinfo%LnSearch .AND. config%optinfo%RatFun .AND. (config%optinfo%ItrNmr .GT. 0)) &
-               &           call ls_LINSRC(config%optinfo%ICartCoord,MXCOOR,EGRAD,GRDARR(1,:),CSTEP, &
-               &           STPARR(1,:),KTEMP3,KTEMP4,ACTIVE,EMOD,lupri,config%optinfo)
+               &           call ls_LINSRC(config%optinfo%ICartCoord,MXCOOR,EGRAD,GRDARR(1,1),CSTEP, &
+               &           STPARR(1,1),KTEMP3,KTEMP4,ACTIVE,EMOD,lupri,config%optinfo)
           call ls_DIAHES(config%optinfo%NIntCoord,MXCOOR,NCRDHS,EGRAD,KEHESS, &
                &           KALHES,KTEMP1,THRIND,KEVEC,KTEMP2,KTEMP3,KTEMP4, &
                &           config%optinfo%NCoordTot,config%optinfo%NTempMat,lupri,config%optinfo)

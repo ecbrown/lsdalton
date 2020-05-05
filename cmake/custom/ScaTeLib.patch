@@ -360,3 +360,25 @@ index ac8652f..3c409f4 100644
  #build an executable for testing the framework
  if(NOT BUILT_AS_SUBMODULE)
     add_executable( ScaTeLib.x ${EXE_SOURCES} )
+diff --git a/src/tensor_pdm_operations_cc.F90 b/src/tensor_pdm_operations_cc.F90
+index 3613887..9878f80 100644
+--- a/src/tensor_pdm_operations_cc.F90
++++ b/src/tensor_pdm_operations_cc.F90
+@@ -943,7 +943,7 @@ module tensor_pdm_operations_cc_module
+ #ifdef VAR_PTR_RESHAPE
+         tile(1:da,1:di,1:db,1:dj) => tp
+ #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
+-        all c_f_pointer(c_loc(tp(1)),tile,[da,di,db,dj])
++        call c_f_pointer(c_loc(tp(1)),tile,[da,di,db,dj])
+ #else
+         call tensor_status_quit("ERROR, YOUR COMPILER IS NOT F2003 COMPATIBLE",-1)
+ #endif
+@@ -1090,7 +1090,7 @@ module tensor_pdm_operations_cc_module
+ #ifdef VAR_PTR_RESHAPE
+         tile(1:da,1:di,1:db,1:dj) => tp
+ #elif defined(COMPILER_UNDERSTANDS_FORTRAN_2003)
+-        all c_f_pointer(c_loc(tp(1)),tile,[da,di,db,dj])
++        call c_f_pointer(c_loc(tp(1)),tile,[da,di,db,dj])
+ #else
+         call tensor_status_quit("ERROR, YOUR COMPILER IS NOT F2003 COMPATIBLE",-1)
+ #endif
