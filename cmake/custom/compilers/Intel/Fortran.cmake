@@ -17,7 +17,7 @@ if(ENABLE_STATIC_LINKING)
 endif()
 
 list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
-  "-warn"
+  "-W1"
   "-O0"
   "-g"
   "-traceback"
