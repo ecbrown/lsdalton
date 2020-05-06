@@ -5,7 +5,7 @@ variables:
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
 
 mpi-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa
+  image: registry.gitlab.com/robertodr/lsdalton-ci:c5add1b9
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -45,7 +45,7 @@ mpi-gcc-int64:
     - >
       env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
       OMP_NUM_THREADS=1
-      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so:/lib/x86_64-linux-gnu/libgomp.so.1"
       ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
@@ -53,7 +53,7 @@ mpi-gcc-int64:
       - build/full_ctest_output.log
 
 openmp-gcc:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa
+  image: registry.gitlab.com/robertodr/lsdalton-ci:c5add1b9
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -91,7 +91,7 @@ openmp-gcc:
       ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
     - >
       env OMP_NUM_THREADS=6
-      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so:/lib/x86_64-linux-gnu/libgomp.so.1"
       ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
@@ -99,7 +99,7 @@ openmp-gcc:
       - build/full_ctest_output.log
 
 hybrid-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa
+  image: registry.gitlab.com/robertodr/lsdalton-ci:c5add1b9
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -139,7 +139,7 @@ hybrid-gcc-int64:
     - >
       env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
       OMP_NUM_THREADS=2
-      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so:/lib/x86_64-linux-gnu/libgomp.so.1"
       ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
@@ -148,10 +148,11 @@ hybrid-gcc-int64:
 
 mpi-intel:
   image:
-    name: "registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa"
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:c5add1b9"
     entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-mpi-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+  allow_failure: true
   before_script:
     - uname -a
     - free -m
@@ -168,7 +169,7 @@ mpi-intel:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --type=debug --check
+        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --type=debug
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -198,10 +199,11 @@ mpi-intel:
 
 openmp-intel:
   image:
-    name: "registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa"
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:c5add1b9"
     entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-openmp-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+  allow_failure: true
   before_script:
     - uname -a
     - free -m
@@ -218,7 +220,7 @@ openmp-intel:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python3 setup --fc=ifort --cc=icc --cxx=icpc --omp --type=debug --check
+        python3 setup --fc=ifort --cc=icc --cxx=icpc --omp --type=debug
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
@@ -245,10 +247,11 @@ openmp-intel:
 
 hybrid-intel:
   image:
-    name: "registry.gitlab.com/robertodr/lsdalton-ci:09cba4fa"
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:c5add1b9"
     entrypoint: ["/opt/intel-entrypoint.sh"]
   variables:
     BUILD_NAME: "build-hybrid-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+  allow_failure: true
   before_script:
     - uname -a
     - free -m
@@ -265,7 +268,7 @@ hybrid-intel:
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --omp --type=debug --check
+        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --omp --type=debug
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
