@@ -23,12 +23,6 @@ list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
 list(APPEND LSDALTON_Fortran_FLAGS_RELEASE
   )
 
-set_property(
-  GLOBAL
-  PROPERTY
-    COMPILE_DEFINITIONS "VAR_CRAY"
-  )
-
 if(ENABLE_TITANBUILD)
   set_property(
     GLOBAL

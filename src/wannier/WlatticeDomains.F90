@@ -97,7 +97,7 @@ subroutine ltdom_init(dom, dims, max_layer)
 	nullify(dom%indcs)
 	allocate(dom%indcs(dom%max_indx), stat=ierr)
 	if (ierr /= 0) then
-		call lsquit('Mem. alloc in sr: ltdom_init, mod: wlattice_domain')
+		call lsquit('Mem. alloc in sr: ltdom_init, mod: wlattice_domain', -1)
 	endif
 	dom%dims = dims           
 end subroutine

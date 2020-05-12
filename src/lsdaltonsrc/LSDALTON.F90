@@ -42,6 +42,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use precision
   use configurationType, only: configitem, LowAccuracyStartType, &
        & set_Low_accuracy_start_settings,revert_Low_accuracy_start_settings
+  use lslib, only: lslib_debug
   use TYPEDEFTYPE, only: lsitem
   use matrix_module
   use memory_handling, only: mem_alloc,mem_dealloc, stats_mem, print_memory_info

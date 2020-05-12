@@ -949,7 +949,7 @@ ENDDO
 !IF(.NOT.config%integral%LINSCA)THEN
 !   WRITE (LUPRI,'(/,3A,/)') ' The Keyword .LINSCA was not used in&
 !   & **INTEGRAL section.'
-!   CALL lsQUIT('.LINSCA WAS NOT USED.')
+!   CALL lsQUIT('.LINSCA WAS NOT USED.', lupri)
 !ENDIF
 CALL lsCLOSE(LUCMD,'KEEP')
 
@@ -2877,7 +2877,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
                        !if( (cfg_rsp_minfreq/=cfg_rsp_maxfreq) .and.&
                        !& (cfg_rsp_nfreq==1)) then
                        !   WRITE (LUPRI,'(/,3A,/)') ' Error. Wrong number of frequencies. '
-                       !   CALL lsQUIT('Error in damp_freq')
+                       !   CALL lsQUIT('Error in damp_freq',-1)
                        !else
                        !   cfg_rsp_freq(1)=cfg_rsp_minfreq
                        !   cfg_rsp_freq(cfg_rsp_nfreq)=cfg_rsp_maxfreq
@@ -3041,7 +3041,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        CASE('.NODRESTART')
                       ! if (.not.cfg_rsp_run_grad) then
                       !    write(lupri,*)'.NODRESTART option requested, but *MOLGRA not turned on!'
-                      !    call lsquit('.NODRESTART option requested, but *MOLGRA not turned on!')
+                      !    call lsquit('.NODRESTART option requested, but *MOLGRA not turned on!',-1)
                       ! endif
                       ! cfg_rsp_grad_drestart = .false.
        !FILIP:If requested, turn off McWeeny purification of the density matrix for the molecular
@@ -3049,7 +3049,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        CASE('.NOPURIFY')
                       ! if (.not.cfg_rsp_run_grad) then
                       !    write(lupri,*)'.NOPURIFY option requested, but *MOLGRA not turned on!'
-                      !    call lsquit('.NOPURIFY option requested, but *MOLGRA not turned on!')
+                      !    call lsquit('.NOPURIFY option requested, but *MOLGRA not turned on!',-1)
                       ! endif
                       ! cfg_rsp_grad_purify = .false.
        !FILIP:Change the threshold for the difference abs(2.0*trace-Nelectrons), below which
@@ -3057,7 +3057,7 @@ SUBROUTINE config_rsp_input(config,lucmd,readword,WORD)
        CASE('.THRNEL')
                       ! if (.not.cfg_rsp_run_grad) then
                       !    write(lupri,*)'.THRNEL option requested, but *MOLGRA not turned on!'
-                      !    call lsquit('THRNEL option requested, but *MOLGRA not turned on!')
+                      !    call lsquit('THRNEL option requested, but *MOLGRA not turned on!',-1)
                       ! endif
                       ! READ (LUCMD,*) THRNEL
        CASE('.POLARIZ')
@@ -3852,7 +3852,7 @@ config%av%ediis_history_size = config%av%diis_history_size
          !      write(config%lupri,*) 'Spin:', config%decomp%spin
          !      write(config%lupri,*) 'Nelectrons:', config%integral%nelectrons
          !      write(config%lupri,*) 'MOD(Nelectrons,2):', MOD(config%integral%nelectrons, 2)
-         !      call lsquit('Spin and number of electrons do not conform!')
+         !      call lsquit('Spin and number of electrons do not conform!', -1)
          !   endif
          !   config%decomp%NOCCA = config%integral%nelectrons/2
          !   config%decomp%NOCCB = config%integral%nelectrons/2
@@ -3861,7 +3861,7 @@ config%av%ediis_history_size = config%av%diis_history_size
          !      write(config%lupri,*) 'Spin:', config%decomp%spin
          !      write(config%lupri,*) 'Nelectrons:', config%integral%nelectrons
          !      write(config%lupri,*) 'MOD(Nelectrons,2):', MOD(config%integral%nelectrons, 2)
-         !      call lsquit('Spin and number of electrons do not conform!')
+         !      call lsquit('Spin and number of electrons do not conform!',-1)
          !   endif
          !   config%decomp%NOCCA = config%integral%nelectrons/2
          !   config%decomp%NOCCB = config%integral%nelectrons - config%decomp%NOCCA
@@ -3870,12 +3870,12 @@ config%av%ediis_history_size = config%av%diis_history_size
          !      write(config%lupri,*) 'Spin:', config%decomp%spin
          !      write(config%lupri,*) 'Nelectrons:', config%integral%nelectrons
          !      write(config%lupri,*) 'MOD(Nelectrons,2):', MOD(config%integral%nelectrons, 2)
-         !      call lsquit('Spin and number of electrons do not conform!')
+         !      call lsquit('Spin and number of electrons do not conform!', -1)
          !   endif
          !   config%decomp%NOCCA = config%integral%nelectrons/2 - 1
          !   config%decomp%NOCCB = config%integral%nelectrons - config%decomp%NOCCA
          !else
-         !   call lsquit('Only spin = 0, 1, and 2 implemented!')
+         !   call lsquit('Only spin = 0, 1, and 2 implemented!', -1)
          !endif
       else
          config%decomp%NOCCA = config%integral%nelectrons/2
@@ -4687,14 +4687,15 @@ call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
 call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
 END SUBROUTINE mpi_dftSetCamParam_master
 
-SUBROUTINE mpi_dftSetCamParam_slave()
+SUBROUTINE mpi_dftSetCamParam_slave(comm)
 use infpar_module
 use lsmpi_mod
 use lsmpi_bcast
+integer(kind=ls_mpik) :: comm
 real(realk) :: CAMalpha,CAMbeta,CAMmu
-call ls_mpibcast(CAMalpha,infpar%master,MPI_COMM_LSDALTON)
-call ls_mpibcast(CAMbeta,infpar%master,MPI_COMM_LSDALTON)
-call ls_mpibcast(CAMmu,infpar%master,MPI_COMM_LSDALTON)
+call ls_mpibcast(CAMalpha,infpar%master,comm)
+call ls_mpibcast(CAMbeta,infpar%master,comm)
+call ls_mpibcast(CAMmu,infpar%master,comm)
 call dftSetCamParam(CAMalpha,CAMbeta,CAMmu)
 END SUBROUTINE mpi_dftSetCamParam_slave
 

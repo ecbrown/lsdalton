@@ -1331,15 +1331,15 @@ SUBROUTINE lstensor_collect_allocinfo(TENSOR1,&
   INTEGER   :: IATOM1,IATOM2,JATOM1,JATOM2
   INTEGER   :: KATOM1,KATOM2,LATOM1,LATOM2
   IF(TENSOR1%maggradienttensor)THEN
-     call lsquit('Unknown option in lstensor_collect_allocinfo')
+     call lsquit('Unknown option in lstensor_collect_allocinfo', -1)
   ELSEIF(TENSOR1%gradienttensor)THEN
-     call lsquit('Unknown option in lstensor_collect_allocinfo')
+     call lsquit('Unknown option in lstensor_collect_allocinfo', -1)
   ELSEIF(TENSOR1%pChargetensor)THEN
-     call lsquit('Unknown option in lstensor_collect_allocinfo')
+     call lsquit('Unknown option in lstensor_collect_allocinfo', -1)
   ELSEIF(TENSOR1%Screentensor)THEN
-     call lsquit('Unknown option in lstensor_collect_allocinfo')
+     call lsquit('Unknown option in lstensor_collect_allocinfo', -1)
   ELSEIF(TENSOR1%Econtrib)THEN
-     call lsquit('Unknown option in lstensor_collect_allocinfo')
+     call lsquit('Unknown option in lstensor_collect_allocinfo', -1)
   ELSE
      Lbatch = 0
      DO Latom2 = 1,natoms4

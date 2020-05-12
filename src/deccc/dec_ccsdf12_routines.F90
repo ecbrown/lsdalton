@@ -215,7 +215,7 @@ subroutine get_f12A_fragment_energy(MyFragment, t2p, t1p, case, Fragment1, Fragm
    
     if((present(Fragment1) .AND. (.NOT. present(Fragment2))) .OR. &
         & (present(Fragment2) .AND. (.NOT. present(Fragment1)))) then
-        call lsquit("get_f12_fragment_energy: Missing optional arguments Fragment1 and Fragment2")
+        call lsquit("get_f12_fragment_energy: Missing optional arguments Fragment1 and Fragment2", -1)
     endif
 
     dopair = .FALSE.

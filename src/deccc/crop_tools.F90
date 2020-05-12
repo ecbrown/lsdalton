@@ -954,7 +954,7 @@ subroutine ccsolver_trafo_basis(Uo,Uv,T,loc_to_diag)
       call tensor_transform_basis([Uo,Uv],2, [T], [[2,1,2,1,2,1]], &
          &[[int_dir,int_dir,int_dir,int_dir,int_dir,int_dir]], 6, 1, bg=bg)
    case default
-      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented")
+      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented", -1)
    end select
 end subroutine ccsolver_trafo_basis
 
@@ -999,7 +999,7 @@ subroutine ccsolver_trafo_basis2(Uo,Uv,T,loc_to_diag)
       call tensor_transform_basis([Uo,Uv],2, [T], [[2,2,2,1,1,1]], &
          &[[int_dir,int_dir,int_dir,int_dir,int_dir,int_dir]], 6, 1, bg=bg)
    case default
-      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented")
+      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented", -1)
    end select
 end subroutine ccsolver_trafo_basis2
 
@@ -1043,7 +1043,7 @@ subroutine ccsolver_trafo_basis3(Uo,Uv,T,loc_to_diag)
       call tensor_transform_basis([Uo,Uv],2, [T], [[1,2,1,2,1,2]], &
          &[[int_dir,int_dir,int_dir,int_dir,int_dir,int_dir]], 6, 1, bg=bg)
    case default
-      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented")
+      call lsquit("ERROR(ccsolver_trafo_basis): tensor transformation not implemented", -1)
    end select
 end subroutine ccsolver_trafo_basis3
 
