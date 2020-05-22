@@ -13,7 +13,7 @@ list(APPEND _definitions
   $<$<Fortran_COMPILER_ID:Cray>:VAR_CRAY>
   $<$<Fortran_COMPILER_ID:GNU>:VAR_GFORTRAN>
   $<$<Fortran_COMPILER_ID:Intel>:VAR_IFORT>
-  $<$<Fortran_COMPILER_ID:PGI>:"VAR_PGI;VAR_PGF90">
+  $<$<Fortran_COMPILER_ID:PGI>:VAR_PGI;VAR_PGF90>
   $<$<Fortran_COMPILER_ID:XL>:VAR_XLF>
   )
 
