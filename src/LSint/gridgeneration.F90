@@ -177,19 +177,10 @@ CALL SET_ANGULAR(gridang,radint,angint,CHARGE,natoms,NRADPT,nRadialPoints,RADIAL
 ! Dec. 2016 Magnus Ringholm: Write formatted grid to a single file for potential
 ! use in connected integrator modules (e.g. XCint)
 
-! Clear formatted grid file if it was there from before
-call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'unknown', 'formatted')
-call lsclose(luformgrid, 'DELETE')
-
 ! Build Atomic and Molecular grids + partitioning
 CALL ComputeCoords(totalpoints,nRadialPoints,natoms,RADIALPOINTS,RADIALWEIGHT,NRADPT,GRIDANG,&
      & X,Y,Z,ihardness,MAXNSHELL,RSHEL,SHELL2ATOM,NBAST,maxNBUFLEN,ITERATIONS,&
      & PARTITIONING,Charge,nstart,MaxNactBast,iprint,lupri,USE_MPI,numnodes,node,GridId)
-
-! Write '-1' end of data marker to formatted grid file
-call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'old', 'formatted', 'append')
-write(luformgrid,*) -1
-call lsclose(luformgrid, 'KEEP')
 
 call mem_grid_dealloc(RADIALPOINTS)
 call mem_grid_dealloc(RADIALWEIGHT)
@@ -678,43 +669,6 @@ CALL LSCLOSE(LUGRID,'KEEP')
 
 END SUBROUTINE Computecoords
 
-! Magnus Ringholm: General routine for writing grid to file 'XC_GRID_FORMATTED'
-! for potential use by other modules
-SUBROUTINE WRITE_GRID_TO_FILE(npoints, coords, weights)
-
-  implicit none
-  
-  ! File existence indicator
-  logical :: r_exist 
-  ! File unit number
-  integer :: luformgrid
-  integer :: k
-  ! Number of grid points
-  integer, intent(in) :: npoints
-  ! Grid coordinates
-  real(realk), intent(in) :: coords(3, npoints)
-  ! Grid weights
-  real(realk), intent(in) :: weights(npoints)
-  
-  inquire(file='XC_GRID_FORMATTED', exist=r_exist)
-     
-  if (r_exist) then
-     call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'unknown', 'formatted', 'append')
-  else
-     call lsopen(luformgrid, 'XC_GRID_FORMATTED', 'replace', 'formatted')
-  end if
-  
-  WRITE(luformgrid,*) npoints
-  
-  do k = 1, npoints
-     WRITE(luformgrid,*) coords(1:3,k), weights(k)
-  end do
-  
-  call lsclose(luformgrid, 'KEEP')
-  
-  
-END SUBROUTINE
-
 
 SUBROUTINE WRITE_COORD1(npoints2,ITERATIONS,points,COOR2,WG2,&
      & GlobalmaxGridpoints,NSHELLBLOCKS,SHELLBLOCKS,maxNBUFLEN,&
@@ -738,10 +692,6 @@ SUBROUTINE WRITE_COORD1(npoints2,ITERATIONS,points,COOR2,WG2,&
      WG3(Ipoint)=WG2(I)
   ENDDO
 !$OMP CRITICAL
-
-  ! Magnus Ringholm: Write formatted grid to a single file for potential
-  ! use in connected integrator modules (e.g. XCint)
-  call WRITE_GRID_TO_FILE(npoints2, COOR3(1:3,1:npoints2), WG3(1:npoints2))
 
   ITERATIONS=ITERATIONS+1
   WRITE(LUGRID) npoints2
@@ -777,11 +727,6 @@ SUBROUTINE WRITE_COORD2(npoints2,ITERATIONS,points,COOR2,WG2,&
         WG3(IT+1)=WG2(I)
      ENDDO
 !$OMP CRITICAL
-
-     ! Magnus Ringholm: Write formatted grid to a single file for potential
-     ! use in connected integrator modules (e.g. XCint)
-     call WRITE_GRID_TO_FILE(ngridpointinbatch, &
-          COOR3(1:3,1:ngridpointinbatch), WG3(1:ngridpointinbatch))
 
      ITERATIONS=ITERATIONS+1
      WRITE(LUGRID) NGRIDPOINTINBATCH
@@ -822,12 +767,6 @@ SUBROUTINE WRITE_COORD3(npoints,ITERATIONS,points,COOR2,WG2,MU,TMP2,NATOMS,&
   ENDDO
   IF(I.GT. 0)THEN
 !$OMP CRITICAL
-
-     ! Magnus Ringholm: Write formatted grid to a single file for potential
-     ! use in connected integrator modules (e.g. XCint)
-     call WRITE_GRID_TO_FILE(I, &
-          COOR3(1:3,1:I), WG3(1:I))
-
 
      ITERATIONS=ITERATIONS+1
      WRITE(LUGRID) I
@@ -879,10 +818,6 @@ SUBROUTINE WRITE_COORD4(npoints,ITERATIONS,points,COOR2,WG2,MU,TMP2,NATOMS,&
      ENDDO
      IF(I.GT. 0)THEN
 !$OMP CRITICAL
-
-        ! Magnus Ringholm: Write formatted grid to a single file for potential
-        ! use in connected integrator modules (e.g. XCint)
-        call WRITE_GRID_TO_FILE(I, COOR3(1:3,1:I), WG3(1:I))
 
         ITERATIONS=ITERATIONS+1
         WRITE(LUGRID) I
@@ -940,11 +875,6 @@ SUBROUTINE WRITE_COORD5(npoints,ITERATIONS,points,COOR2,WG2,MU,TMP2,NATOMS,&
   IF(I.GT. 0)THEN
 !$OMP CRITICAL
 
-     ! Magnus Ringholm: Write formatted grid to a single file for potential
-     ! use in connected integrator modules (e.g. XCint)
-     call WRITE_GRID_TO_FILE(I, COOR3(1:3,1:I), WG3(1:I))
-
-
      ITERATIONS=ITERATIONS+1
      WRITE(LUGRID) I
      WRITE(LUGRID) COOR3(1:3,1:I)
@@ -992,14 +922,6 @@ SUBROUTINE WRITE_COORD6(npoints,ITERATIONS,points,COOR2,WG2,MU,TMP2,NATOMS,&
      IF(I.GT. 0)THEN
 !$OMP CRITICAL
 
-        ! Magnus Ringholm: Write formatted grid to a single file for potential
-        ! use in connected integrator modules (e.g. XCint)
-        ! Not sure why two main loops in this routine - I assume that
-        ! there are two (disjoint?) criteria for a grid point to qualify
-        ! and so grid points should be written in both loops, but if criteria
-        ! are not disjoint there may be grid point duplication in the final file
-        call WRITE_GRID_TO_FILE(I, COOR3(1:3,1:I), WG3(1:I))
-
         ITERATIONS=ITERATIONS+1
         WRITE(LUGRID) I
         WRITE(LUGRID) COOR3(1:3,1:I)
@@ -1024,14 +946,6 @@ SUBROUTINE WRITE_COORD6(npoints,ITERATIONS,points,COOR2,WG2,MU,TMP2,NATOMS,&
      ENDDO
      IF(I.GT. 0)THEN
 !$OMP CRITICAL
-
-        ! Magnus Ringholm: Write formatted grid to a single file for potential
-        ! use in connected integrator modules (e.g. XCint)
-        ! Not sure why two main loops in this routine - I assume that
-        ! there are two (disjoint?) criteria for a grid point to qualify
-        ! and so grid points should be written in both loops, but if criteria
-        ! are not disjoint there may be grid point duplication in the final file
-        call WRITE_GRID_TO_FILE(I, COOR3(1:3,1:I), WG3(1:I))
 
         ITERATIONS=ITERATIONS+1
         WRITE(LUGRID) I

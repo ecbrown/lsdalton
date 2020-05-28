@@ -911,6 +911,17 @@ DO
    ! OpenRSP library
    if (WORD=='**OPENRSP') then
 #if defined(ENABLE_LS_OPENRSP)
+
+#ifdef VAR_MPI
+       ! block for MPI and more than 1 task
+       ! since OpenRSP currently computes only on 1 task and other tasks
+       ! then do nothing and at least the XC contributions then only integrate
+       ! on a subset of points
+       if (infpar%nodtot > 1) then
+         call lsquit('OpenRSP not enabled for MPI runs with more than 1 task', lupri)
+       end if
+#endif
+
        config%do_openrsp = .true.
        ! initializes the OpenRSP interface
        call ls_openrsp_init(config%ls_openrsp_input, &

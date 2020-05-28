@@ -171,25 +171,80 @@ contains
    end subroutine
 
 
-   subroutine xcint_set_grid()
+   subroutine xcint_set_grid(nbast,setting,lupri)
+
+      use typedeftype, only: lssetting
+      use gridgenerationmodule, only: get_quadfilename
+      use basis_typetype, only: basinf
+      use buildaobatch, only: build_basinf, free_basinf
+
+      integer, intent(in) :: nbast,lupri
+      type(lssetting), intent(in) :: setting
+
       integer :: i, k, io_unit, num_points_batch
       real(8) :: x, y, z, w
+      character(len=22) :: filename
+      logical :: grid_exists
+      integer :: rank, gridid, igrid, griddone
+      integer :: nbuflen, maxnshell, nshellblocks, ierr
+      integer, allocatable :: shellblocks(:, :)
+      real(8), allocatable :: coor(:, :)
+      real(8), allocatable :: weight(:)
+      type(basinf) :: BAS
 
-      call lsopen(io_unit, 'XC_GRID_FORMATTED', 'unknown', 'formatted')
+      ! Get gridID (Default, ADMM, ABSVAL, etc.)
+      igrid = setting%scheme%dft%igrid
+      gridid = setting%scheme%dft%GridObject(igrid)%Id
+
+      ! extract MPI rank (0 for serial/master)
+      rank = setting%node
+      call get_quadfilename(filename, nbast, rank, gridid)
+
+      ! hardcoded but code crashes if we go beyond
+      ! it was too much ceremony to set these correctly
+      ! or channel them from the builtin XC code
+      nbuflen = SETTING%scheme%DFT%GridObject(igrid)%nbuflen
+
+      griddone = SETTING%scheme%DFT%GridObject(igrid)%griddone
+      call build_basinf(lupri,0,BAS,setting,griddone,.false.)
+      maxnshell = BAS%maxnshell
+      call free_basinf(BAS)
+
+      inquire(file=filename, exist=grid_exists)
+      if (grid_exists) then
+         call lsopen(io_unit, filename, 'old', 'unformatted')
+         rewind(io_unit)
+      else
+         print *, 'file with filename: ', filename, ' does not exist'
+         print *, 'but it should exist'
+         call lsquit('missing file in xcint_set_grid', -1)
+      end if
+
+      allocate(shellblocks(2, maxnshell))
+      allocate(coor(3, nbuflen))
+      allocate(weight(nbuflen))
 
       ! first we scan through the entire file to figure out how many grid points
       ! there are
       rewind(io_unit)
       num_points = 0
       num_points_batch = 0
-      do while (num_points_batch > -1)
-         read(io_unit, *) num_points_batch
-         if (num_points_batch > -1) then
-            num_points = num_points + num_points_batch
-            do i = 1, num_points_batch
-               read(io_unit, *) x, y, z, w
-            end do
-         end if
+      do while (.true.)
+         read(io_unit, iostat=ierr) num_points_batch
+
+         ! check whether we have reached end of file
+         if (ierr < 0) exit
+
+         num_points = num_points + num_points_batch
+
+         if (num_points_batch > nbuflen) call lsquit('increase nbuflen in xcint_set_grid', -1)
+         read(io_unit) coor(1:3, 1:num_points_batch)
+         read(io_unit) weight(1:num_points_batch)
+
+         read(io_unit) nshellblocks
+
+         if (nshellblocks > maxnshell) call lsquit('increase maxnshell in xcint_set_grid', -1)
+         read(io_unit) shellblocks(1:2, 1:nshellblocks)
       end do
 
       ! safeguard for multiple calls
@@ -207,18 +262,30 @@ contains
       rewind(io_unit)
       k = 1
       num_points_batch = 0
-      do while (num_points_batch > -1)
-         read(io_unit, *) num_points_batch
-         if (num_points_batch > -1) then
-            do i = 1, num_points_batch
-               read(io_unit, *) grid_x_bohr(k), &
-                                grid_y_bohr(k), &
-                                grid_z_bohr(k), &
-                                grid_w(k)
-               k = k + 1
-            end do
-         end if
+      do while (.true.)
+         read(io_unit, iostat=ierr) num_points_batch
+
+         ! check whether we have reached end of file
+         if (ierr < 0) exit
+
+         read(io_unit) coor(1:3, 1:num_points_batch)
+         read(io_unit) weight(1:num_points_batch)
+         read(io_unit) nshellblocks
+         read(io_unit) shellblocks(1:2, 1:nshellblocks)
+
+         do i = 1, num_points_batch
+            grid_x_bohr(k) = coor(1, i)
+            grid_y_bohr(k) = coor(2, i)
+            grid_z_bohr(k) = coor(3, i)
+            grid_w(k) = weight(i)
+
+            k = k + 1
+         end do
       end do
+
+      deallocate(shellblocks)
+      deallocate(coor)
+      deallocate(weight)
 
       call lsclose(io_unit, 'KEEP')
 
