@@ -19,9 +19,6 @@ option(ENABLE_OPENRSP        "Enable OpenRSP library (need QcMatrix library)"   
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
-if(ENABLE_OPENRSP)
-  message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
-endif()
 # OpenRSP and FraME need QcMatrix library
 if(ENABLE_OPENRSP OR ENABLE_FRAME)
   set(ENABLE_QCMATRIX ON CACHE BOOL "Enable QcMatrix library" FORCE)
