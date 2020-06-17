@@ -1887,25 +1887,19 @@ calculations involving \textsc{OpenRSP}. The version of \textsc{OpenRSP}
 included in this release of \textsc{LSDalton} and the modules to which it is
 connected together have the following limitations:
 
-(FIXME TO BE SETTLED: STOPS FOR UNSUPPORTED DFT PROPERTIES)
-
 \begin{itemize}
   \item While several properties can be calculated at both the Hartree--Fock and DFT
       levels of theory and all properties that can currently be calculated at the
       DFT level can also be calculated at the HF level, not all
       properties that can be calculated at the HF level can be calculated at
-      the DFT level.
-  \item Only one excitation tuple~(see definition in
-      Section~\ref{subsec:openrsp-residue}) is supported in residue calculations.
+      the DFT level. 
+  \item Some property calculations at the DFT level are known to not work
+      and are stopped when this is discovered, while other DFT-level calculations for which
+      tests have not been made will not be stopped.
+  \item There are several restrictions for residue calculations and they are described
+      in further detail in Section \ref{subsec:openrsp-residue}).
   \item Calculations cannot make full use of MPI parallelism although
-      single-node parallelism for perturbed integral contributions is
-      available. Calculations of exchange--correlation contributions are
-      currently only sequential and do not presently make use of parallelism.
-      The calculation of exchange--correlation contributions, which is
-      undertaken if a DFT-level calculation is requested, should thus be
-      expected to take up a dominating share of the wall time used and will
-      not make use of more than one processor even if \textsc{LSDalton} is
-      run in a parallel computing enviroment.
+      single-node parallelism is available.
   \item The current release has been found not to run properly when built with
       Intel 2019 compilers and use with such compilers should be regarded as
       unsupported.
@@ -1917,7 +1911,7 @@ connected together have the following limitations:
       setup using such integers.
 \end{itemize}
 
-In addition to this, the following general warning applies: \textsc{OpenRSP}'s
+In addition to this, the following general warnings apply: \textsc{OpenRSP}'s
 functionality is designed to be open-ended and within the bounds of the
 currently supported perturbing operators and the limitations of the modules to
 which it connects, the number of properties that may potentially be calculated
@@ -1928,18 +1922,24 @@ correct results based only on the occurrence of passing tests for a calculation
 of this property at the HF level. The occurrence of passing tests for a given
 property is not a guarantee that the calculation of the same property will
 produce correct results for other setups such as a specific other choice of
-system, DFT functional or basis set.
+system, DFT functional or basis set. Furthermore, users are advised to be
+particularly careful for a) calculations involving response function
+residues, b) calculations involving properties at the DFT level when no DFT-level test
+has been implemented for that property, and c) calculations employing calculation
+rules that depart from the ``simplified guidelines'' (see Section 
+\label{subsec:openrsp-rspfun} for a description).
 
-In light of this warning and the limitations in functionality and performance,
-the present version of \textsc{OpenRSP} should be regarded as a tool for the analytic
+In light of these warnings and the stated limitations in functionality and performance,
+the present version of \textsc{OpenRSP} should, in summary, be regarded as a tool for the analytic
 calculation of response properties in situations where speed of calculation is
 not the main concern, and the results obtained should be treated with caution.
 We strongly encourage users to verify their results e.g. through the use of
 finite difference methods. Basic functionality to carry out such analysis
-will soon be obtainable from the \textsc{OpenRSP} homepage. Forthcoming development
-will concentrate on optimization of and expanding the parallelism of modules
-connected to \textsc{OpenRSP} and this is expected to lead to substantial
-increases in performance.
+will soon be obtainable from the \textsc{OpenRSP} homepage. Furthermore, if the 
+desired property can be calculated with different calculation rules
+(described in Section \label{subsec:openrsp-rspfun}), and such calculations (with differing
+rule choices) yield the same result, then that is a further (but not conclusive) indication
+that both such calculations were correct.
 
 \subsection{Citation guide}\label{sec:openrsp-citation}
 
@@ -2265,7 +2265,10 @@ corresponding elements of $\frac{\partial\alpha_{\alpha
 \subsection{*RESIDUE}\label{subsec:openrsp-residue}
 
 \textbf{IMPORTANT:} Please make note of the limitations in residue functionality in this
-release as described in this section and in Section \ref{sec:openrsp-warning}.
+release as described in this section (and summarized at its end) 
+and in Section \ref{sec:openrsp-warning}. The residue functionality does not currently 
+appear to work at the DFT level, and while the input in this section is described in
+general terms, the functionality does not currently offer the same level of generality.
 
 The $m$-order residues of response functions can be expressed as
 \begin{align}
@@ -2290,7 +2293,7 @@ indices $\{1,\cdots,n\}$, and
   \end{cases}
 \end{equation}
 and $\omega_{q_{j}}$~($1\le j\le m$) in the
-residues~(\ref{eq-openrsp-residues}) is the frequency where excitation happens
+residues~(\ref{eq-openrsp-residues}) is a frequency where excitation happens
 from the ground state to an excited state $\left|q_{j}\right\rangle$.
 
 $\hat{B}_{\pi_{1}}$, $\cdots$, $\hat{B}_{\pi_{m}}$ and $\hat{B}_{\pi_{m+1}}$
@@ -2307,11 +2310,12 @@ must contain
   \item[\Keyinfo{.NEXCIT}]
   \item[\Keyinfo{<Number of excited states to be solved>}]
 \end{description}
-where the \Keyinfo{<Number of excited states to be solved>} should be adequate
-for all $\left|q_{j}\right\rangle$~($1\le j\le m$) involved in the residues.
+where the \Keyinfo{<Number of excited states to be solved>} must at least be
+as high as the highest excited state $\left|q_{j}\right\rangle$~($1\le j\le m$) involved in the residues.
 
-We now turn to the \verb|**OPENRSP| and \verb|*RESIDUE| section and subsection of the input.  We name the chosen $q_{1}$, $\cdots$, $q_{m}$ as
-excitation tuple. The order of residues $m$ and $q_{j}$~($1\le j\le m$) are
+We now turn to the \verb|**OPENRSP| and \verb|*RESIDUE| section and subsection of the input.  
+We use the name excitation tuple to denote $q_{1}$, $\cdots$, $q_{m}$.
+The order of residues $m$ and $q_{j}$~($1\le j\le m$) are
 respectively chosen by the following two keywords:
 \begin{description}
   \item[\Key{ORDER}]~\newline
@@ -2324,15 +2328,17 @@ respectively chosen by the following two keywords:
     \verb|<q_{1} q_{2} ... q_{m} of excitation tuple 2>|\newline
     \verb|<...>|\newline
     Specifies excitation tuples $q_{j}$~($1\le j\le m$) in
-    Eq.~(\ref{eq-openrsp-residues}). For the time being, \textsc{OpenRSP} only
+    Eq.~(\ref{eq-openrsp-residues}). \textsc{OpenRSP} currently only
     supports one excitation tuple.
 \end{description}
 These two keywords, taken together, constitute the ``General information for
 residues'' as this term is used in the general \Key{OPENRSP} input section
 overview in Section \ref{sec:openrsp-introduction}.
 
-Similar to the case of response functions, each property for residues is also
-grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
+Similar to the case of response functions, the property for which a residue
+is to be taken is specified in a \Keyinfo{\$PROPERTY} section. Currently only
+one such section may be given in a residue calculation. For residues, this
+section contains the following keywords:
 \begin{description}
   \item[\Key{PERTURBATION}]~\newline
     \verb|<Number of perturbations>|\newline
@@ -2341,14 +2347,15 @@ grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
     \verb|<...>|\newline
     Specifies the number of perturbations $n$ and their labels in
     Eq.~(\ref{eq-openrsp-residues}). Currently the only supported labels
-    for single residues are \verb|EL|.
+    for single residues are \verb|EL| (but as described below, perturbations designated as ``excitation''
+    perturbations will be ``rebranded'' in the \verb|rsp_tensor| file).
 
     Please note also that the specification above tells all perturbations of
-    Eq.~(\ref{eq-openrsp-residues}), but any of the above
-    perturbations may be selected by the user to play the role of ``excitation'' perturbations 
-    and the perturbation label specified above could in this case be regarded as a
+    Eq.~(\ref{eq-openrsp-residues}), but one of the above
+    perturbations must be selected by the user to play the role of ``excitation'' perturbation 
+    and the perturbation label specified above may in this case be regarded as a
     ``placeholder'' label. Such designation as ``excitation'' perturbation is
-    specified by the keyword \verb|.RESIDUE|.
+    specified by the keyword \verb|.RESIDUE|. 
   \item[\Key{RESIDUE}]~\newline
     \verb|<Number of perturbation indices of subset 1>|\newline
     \verb|<Perturbation indices of subset 1>|\newline
@@ -2356,16 +2363,15 @@ grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
     \verb|<Number of perturbation indices of subset m>|\newline
     \verb|<Perturbation indices of subset m>|\newline
     Specifies subsets $\pi_{1},\cdots,\pi_{m}$ in
-    Eq.~(\ref{eq-openrsp-residues}). For any subset $\pi_{j}$~($1\le j\le m$),
-    if a negative number is given in
-    \verb|<Number of perturbation indices of subset j>|,
-    \textsc{OpenRSP} will take the limit as
-    $\lim_{\omega_{B_{\pi_{j}}}\rightarrow-\omega_{q_{j}}}$ in
-    Eq.~(\ref{eq-openrsp-residues}).
+    Eq.~(\ref{eq-openrsp-residues}). Currently only one perturbation may be designated
+    in this way. In the output data written to the \verb|rsp_tensor| file (to be described in
+    Section \ref{subsec:openrsp-return-data}, perturbations that were designated as
+    ``excitation'' perturbation will be printed as having the operator label \verb|EX1| (or \verb|EX2| 
+    for calculations involving the as of yet unavailable double residues).
   \item[\Key{FREQUENCY}]~\newline
     \verb|<Number of frequency configurations>|\newline
-    \verb|<1st frequency to be specified for configuration 1 and excitation tuple 1>|\newline
-    \verb|<2nd frequency to be specified for configuration 1 and excitation tuple 1>|\newline
+    \verb|<1st frequency (pert. 2) to be specified for configuration 1 and excitation tuple 1>|\newline
+    \verb|<2nd frequency (pert. 3) to be specified for configuration 1 and excitation tuple 1>|\newline
     \verb|<...>|\newline
     \verb|<Last frequency to be specified for configuration 1 and excitation tuple 1>|\newline
     \verb|<1st frequency to be specified for configuration 2 and excitation tuple 1>|\newline
@@ -2378,15 +2384,40 @@ grouped into \Keyinfo{\$PROPERTY}, which contains the following keywords:
     \verb|<...>|\newline
     Specifies frequencies of perturbations as described in
     Section~\ref{subsec:openrsp-rspfun} for all excitation tuples. Please
-    note that these frequencies must satisfy
-    $\omega_{B_{\pi_{j}}}=\omega_{q_{j}}$~($1\le j\le m$).
+    note the following: 
+   \begin{itemize}
+    \item No more than one frequency configuration may currently be given for residue calculation.
+    \item These frequencies must satisfy
+    $\omega_{B_{\pi_{j}}}=\omega_{q_{j}}$~($1\le j\le m$). With the current functionality,
+    this means that the frequency of the designated ``excitation'' perturbation must match the
+    excitation frequency of the chosen excited state (by a sufficient number of digits to not
+    deviate by more than 1e-6 a.u.).
+    \item The frequencies given here specify perturbation frequencies starting with the second perturbation of the 
+    tuple (which, as mentioned above, must consist of only EL perturbation labels),
+    and OpenRSP will determine the frequency of the first perturbation
+    as the negative sum of all of the other perturbation frequencies. This means, for instance, that if the last
+    perturbation was designated as an ``excitation'' perturbation in the \verb|.RESIDUE| input section, then it is the
+    last frequency which must match the chosen excited state.
+    \item The frequencies of the other ``non-excitation'' perturbations should all be equal and be the appropriate fraction of
+    the chosen excited state's frequency. See the example in \ref{subsec:openrsp-residue-example} for more about this. Choosing
+    otherwise for these frequencies is possible but can be regarded as not tested and not supported.
+   \end{itemize} 
   \item[\Key{KN-RULE}]~\newline
     \verb|<Number k of (k,n) rule>|\newline
     Specifies the choice of calculation rule as described in the *RESPONSE
     FUNCTION section.
 \end{description}
 
-(FIXME: See the next section and test data for format of returned residue data - is there redundant data?)
+For convenience, the following section summarizes the main limitations of the present residue functionality with OpenRSP:
+
+\begin{itemize}
+\item Only single residues,
+\item Only one excited state to be specified for the limit $\lim_{\omega_{B_{\pi_{m}}}\rightarrow\omega_{q_{m}}}$ (the limit $\lim_{\omega_{B_{\pi_{m}}}\rightarrow - \omega_{q_{m}}}$ is not supported),
+\item Only one \verb|$PROPERTY| section with only one frequency configuration,
+\item ``Non-excitation'' perturbations should have equal frequencies and be appropriate fraction of the chosen excited state's frequency,
+\item Only one perturbation frequency to match the excitation energy (not a sum of perturbation frequencies),
+\item Has been found not to work at the DFT level.
+\end{itemize}
 
 \subsection{*RESIDUE example}\label{subsec:openrsp-residue-example}
 
@@ -2394,7 +2425,7 @@ This section shows \textsc{OpenRSP} input section example for the calculation
 of a response tensor residue which may be used to calculate three-photon absorption~(3PA)
 strength using keywords described in Section~\ref{subsec:openrsp-residue}.
 
-The full example can be found in \verb|test/openrsp/3pa|. The first input section to note
+The full example can be found in \verb|test/openrsp/3pa| as \verb|hf_1.dal|. The first input section to note
 deals with the computation of excited state(s):
 
 \begin{verbatim}
@@ -2403,23 +2434,28 @@ deals with the computation of excited state(s):
  1
 *SOLVER
 .CONVTHR
-0.0000000001
+1.0e-7
 \end{verbatim}
 
-This example asks for the first excited state of the system, and it also sets
-the convergence threshold of the response equation solver as
-\verb|0.0000000001|~(default value is set to $10^{-4}$).
+This requests (only) the first excited state of the system to be solved for, and it also sets
+the convergence threshold of the response equation solver for this part of the calculation as
+\verb|1.0e-7|~(the default threshold is $10^{-4}$).
 
-The section of \textsc{OpenRSP} begins with the keyword \verb|**OPENRSP|:
+The section of \textsc{OpenRSP} input begins with the keyword \verb|**OPENRSP|:
 
 \begin{verbatim}
 **OPENRSP
+*SOLVER
+.CONVTHR
+1.0e-7
 *RESIDUE
 .ORDER
  1
 .EXCITATION
  1
  1
+$WRITE_THRES
+1.0e-10
 $PROPERTY
 .PERTURBATION
 4
@@ -2432,14 +2468,17 @@ EL
 4
 .FREQUENCY
 1
--0.10682539533519
--0.10682539533519
-0.32047618600555677
+-0.16510186
+-0.16510186
+0.49530558
 .KN-RULE
 1
 \end{verbatim}
 
-Here \verb|*RESIDUE| informs that \textsc{OpenRSP} is to be used for a residue calculation.
+Here, the \verb|*SOLVER| section again sets a response equation convergence threshold, but now for
+the solutions of response equations encountered during the execution of \textsc{OpenRSP}.
+
+The \verb|*RESIDUE| section informs that \textsc{OpenRSP} is to be used for a residue calculation.
 The \verb|.ORDER| keyword specifies the order of residues $m$ which is \verb|1| in this
 example, (i.e. a single residue, which is also the only valid choice in this release).
 
@@ -2451,47 +2490,42 @@ tuple. The number \verb|j| input here means that the
 \verb|j|-th excited state will be chosen as the excitation tuple, and
 consequently, at least \verb|j| excited states should be calculated as specified
 by the keyword \verb|.NEXCIT| described above. In the present case, only the first
-excited state was chosen to be calculated, so the only sensible choice for the excitation
+excited state was chosen to be calculated, so the only resulting available choice for the excitation
 tuple is the number \verb|1|.
+
+Next, the \verb|$WRITE_THRES| keyword is used to suppress output of elements smaller than a threshold (here 1.0e-10). This keyword is further described in Section \ref{subsec:openrsp-optional-input}.
 
 Thirdly, we specify the perturbations to \textsc{OpenRSP} as
 
 \begin{itemize}
   \item Labels of perturbations---4 electric dipole perturbations as specified under
-    the keyword \verb|.PERTURBATION|;
-  \item For each excitation from the ground state to an excited state
-    $\left|q_{j}\right\rangle$~($1\le j\le m$), which perturbation or
-    perturbations---its frequency or sum of their frequencies---equal(s) the
-    frequency of the excitation.
-
-    This example is a setup for a single residue calculation, not a double residue, 
-    so we only need to
-    specify the above information for one excitation. The number \verb|1| on the line
-    after the keyword \verb|.RESIDUE| means there is one perturbation which will be designated 
-    as an ``excitation perturbation'' and whose frequency
-    is equal to the frequency of the excitation. The number \verb|4| afterwards tells
-    \textsc{OpenRSP} that it is the \verb|4|th perturbation which in this calculation is
-    chosen to play that role. (FIXME: OpenRSP sorts perturbations as described in the ``Format of returned data'' section. Will the designation as ``excitation perturbation'' be robust with respect to this resorting? I.e., if the perturbations were resorted, will OpenRSP still identify the correct perturbation as the excitation perturbation? Test this.) 
-
+    the keyword \verb|.PERTURBATION| (of which one will later be designated as ``excitation'' perturbation)
+  \item Designation as ``excitation'' perturbation under the keyword \verb|.RESIDUE|. In this
+        case, we have a single residue calculation and we plan for (only) the last perturbation to
+        be designated as ``excitation'' perturbation. We therefore put the number \verb|1|
+        on the next line to tell that one perturbation will be designated in this way, and we
+        then put the number \verb|4| on the line after that to tell that it is the 4th (and last) perturbation
+        which we choose for this. (Had this been a double residue calculation, there would also be a second
+        sequence of two lines of integers for the second residue.)
   \item Frequencies of all perturbations for each configuration and each
-    excitation tuple as given after the keyword \verb|.FREQUENCY|.
-
-    In the current example, we are interested in one frequency
-    configuration so that only 3 frequencies need to be
-    given, which is $\omega_{1}=-0.10682539533519$,
-    $\omega_{2}=-0.10682539533519$ and $\omega_{3}=0.32047618600555677$. The
-    frequency of perturbation $\hat{A}$ is equal to
-    $-(\omega_{1}+\omega_{2}+\omega_{3})$. (FIXME: It could be confusing that the frequency corresponding to the excitation energy is the third frequency which is specified in this input file, but the excitation perturbation was specified as perturbation number 4. Consider describing this in more detail after investigating the reordering FIXME above.))
-
-    One should also note that $\omega_{3}=0.32047618600555677$ is here equal to the
-    excitation energy from the ground state to the first excited state. In general, the
-    user much make sure that the frequency of the perturbation to be designated as 
-    ``excitation'' perturbation matches the transition frequency to be investigated. 
-    The other frequencies need not in general be equal as in this example.
+        excitation tuple as given after the keyword \verb|.FREQUENCY|.
+        In this example, since we have only one frequency configuration and only one excitation tuple,
+        only 3 frequencies need to be given, and they are $\omega_{1}=-0.16510186$,
+        $\omega_{2}=-0.16510186$ and $\omega_{3}=0.49530558$. The
+        frequency of perturbation $\hat{A}$ will be set by the program as equal to
+        $\omega_{\sigma} = -(\omega_{1}+\omega_{2}+\omega_{3}) = -0.16510186$. Please note that all of
+        the ``non-excitation'' perturbation frequencies are equal and each is $1/3$ of the desired excitation energy, which is
+        the ``appropriate fraction'' (as that term was used in Section \ref{subsec:openrsp-residue}) for this calculation which 
+        relates to three-photon absorption. (For context, the analogous ``appropriate'' situation for a calculation related to four-photon absorption
+        would be to have the ``non-excitation'' perturbation frequencies all be $1/4$ of the desired excitation energy.)
+        Please also note the possible confusion
+        resulting the from established nomenclature for these frequencies: The symbol $\omega_{\sigma}$ is used to denote the
+        frequency of the first perturbation, $\omega_{1}$ to denote the frequency of the second perturbation, and so on, so that
+        it is in this example $\omega_{3}$ (the frequency of the fourth and last perturbation) which by the previously specified
+        input must have a value that matches the desired excitation energy.
+  \item Lastly, the keyword \verb|.KN-RULE| specifies that in this calculation, 
+        the choice $k=1$ is made for the $(k,n)$ calculation rule.
 \end{itemize}
-
-Last, the keyword \verb|.KN-RULE| specifies that in this calculation, 
-the rule choice $k=1$ is made for the $(k,n)$ rule.
 
 \subsection{Format of returned data from \textsc{OpenRSP}}\label{subsec:openrsp-return-data}
 
@@ -2587,6 +2621,9 @@ Please note the following about the information in the \verb|rsp_tensor| file:
         \verb|CONFIGURATION| subsection of the \verb|FREQUENCIES| section.
     \end{itemize}
   \end{itemize}
+  \item For residue calculations, perturbations designated as ``excitation'' perturbations
+  in the \verb|.RESIDUE| section will be printed as having the operator label \verb|EX1| (or \verb|EX2| 
+  for calculations involving the as of yet unavailable double residues).
 \end{itemize}
 
 \subsection{Other optional \textsc{OpenRSP} input}\label{subsec:openrsp-optional-input}
@@ -2684,7 +2721,7 @@ The file \verb|rsp_tensor| containing the final results from \textsc{OpenRSP}
 was described in Section \ref{subsec:openrsp-return-data}. If desired, the
 printing of elements of the resulting response tensor or tensors may be
 suppressed if the value of such elements is lower than a threshold as specified
-with the \Keyinfo{\$WRITE\_THRES} keyword. Any elements whose value is greater
+with the \Keyinfo{\$WRITE\_THRES} keyword. Any elements whose absolute value is greater
 than or equal to this threshold will still be printed. If the
 \Keyinfo{\$WRITE\_THRES} keyword is not used, then the default option of no
 threshold will be applied and there will therefore be no suppression of
