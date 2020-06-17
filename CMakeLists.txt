@@ -6,6 +6,8 @@ project(LSDALTON LANGUAGES Fortran C CXX)
 # set CMake policies
 cmake_policy(SET CMP0074 NEW)  # CMake will use <PackageName>_ROOT to find packages
 
+include(CMakeDependentOption)
+
 option(ENABLE_CODE_COVERAGE  "Enable code coverage"                            OFF)
 option(ENABLE_64BIT_INTEGERS "Enable 64-bit integers"                          OFF)
 option(ENABLE_FRAME          "Enable FraME library"                             OFF)
@@ -14,14 +16,12 @@ option(ENABLE_XCFUN          "Enable XCFUN"                                     
 option(ENABLE_LSEEK          "Enable lseek"                                     OFF)
 option(ENABLE_DEBUGPBC       "Enable DEBUG_PBC"                                 OFF)
 option(ENABLE_RSP            "Enable Response code in LSDALTON"                 ON)
-option(ENABLE_QCMATRIX       "Enable QcMatrix library"                          OFF)
-option(ENABLE_OPENRSP        "Enable OpenRSP library (need QcMatrix library)"   OFF)
+option(ENABLE_QCMATRIX       "Enable QcMatrix library"                          ON)
+cmake_dependent_option(ENABLE_OPENRSP "Enable OpenRSP library (needs QcMatrix, incompatible with 64-bit integers" ON
+                       "ENABLE_QCMATRIX;NOT ENABLE_64BIT_INTEGERS" OFF)
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 
-if(ENABLE_OPENRSP)
-  message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
-endif()
 # OpenRSP and FraME need QcMatrix library
 if(ENABLE_OPENRSP OR ENABLE_FRAME)
   set(ENABLE_QCMATRIX ON CACHE BOOL "Enable QcMatrix library" FORCE)
