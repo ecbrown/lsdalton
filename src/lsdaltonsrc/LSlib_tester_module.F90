@@ -31,14 +31,16 @@ SUBROUTINE LSlib_test_driver(OnMaster,lupri,luerr,meminfo_slaves)
 #else
   Integer,parameter   :: realk = 8
 #endif
-  Real(realk),pointer :: Smat(:,:),Dmat(:,:,:),TempMat(:,:,:),TempGrad(:,:,:),DFD(:,:,:),h1(:,:),Fmat(:,:,:)
+  integer, parameter :: ndmat = 2
+  Real(realk),pointer :: Smat(:,:),Dmat(:,:,:),TempMat(:,:,:),TempGrad(:,:,:),DFD(:,:,:),h1(:,:),Fmat(:,:,:), derivMat(:,:,:)
   Real(realk),pointer :: TempElGrad(:,:,:)
   Real(realk),pointer :: TempHess(:,:,:,:,:)
   Real(realk),pointer :: TempCubic(:,:,:,:)
-  Real(realk)         :: tmp1,tmp2,EXC(2),constant
+  Real(realk)         :: tmp1,tmp2,EXC(ndmat),constant
   Real(realk),pointer :: eri(:,:,:,:,:)
   Integer,external    :: LSlib_get_nbasis
   logical :: diff,i1,j1,k1,l1
+  integer :: nDeriv, geoOrder, magOrder, ideriv, imat, iderivmat
 
 CALL LSlib_get_dimensions(nbast,natoms,nelectrons,lupri,luerr)
 write(lupri,'(A,I8,A,I8,A,I8)') 'Starting lslib_test with nbast =',nbast,', natoms =', natoms,&
@@ -54,14 +56,15 @@ nullify(TempGrad)
 nullify(TempElGrad)
 nullify(DFD)
 nullify(eri)
+nullify(derivMat)
 allocate(h1(nbast,nbast))
-allocate(TempMat(nbast,nbast,2))
+allocate(TempMat(nbast,nbast,ndmat))
 allocate(Smat(nbast,nbast))
-allocate(Dmat(nbast,nbast,2))
-allocate(Fmat(nbast,nbast,2))
-allocate(DFD(nbast,nbast,2))
-allocate(TempGrad(3,nAtoms,2))
-allocate(TempElGrad(3,3*nAtoms,2))
+allocate(Dmat(nbast,nbast,ndmat))
+allocate(Fmat(nbast,nbast,ndmat))
+allocate(DFD(nbast,nbast,ndmat))
+allocate(TempGrad(3,nAtoms,ndmat))
+allocate(TempElGrad(3,3*nAtoms,ndmat))
 allocate(eri(nbast,nbast,nbast,nbast,1))
 
 #ifdef LSLIB_RESTART
@@ -98,11 +101,16 @@ allocate(eri(nbast,nbast,nbast,nbast,1))
       call lsquit('Calculation using LSlib_tester requires a dens.restart!',lupri)
    endif
 #endif
+!* Undifferentiated case
+nDeriv   = 1
+geoOrder = 0
+magOrder = 0
+
 !*****************************************************************************
 !******                             OVERLAP MATRIX
 !*****************************************************************************
 
-CALL LSlib_get_overlap(Smat,nbast,lupri,luerr)
+CALL LSlib_get_overlap(Smat,nbast,nDeriv,geoOrder,magOrder,lupri,luerr)
 
 tmp1 = 0.0_realk
 tmp2 = 0.0_realk
@@ -149,7 +157,7 @@ write(lupri,'(A80,2F18.10)') 'One-electron AO-matrix matrix: RMS and index-weigh
 !*****************************************************************************
 
 ! Get the Coulomb matrix
-CALL LSlib_get_Coulomb(Fmat,Dmat,nbast,2,lupri,luerr)
+CALL LSlib_get_Coulomb(Fmat,Dmat,nbast,ndmat,nDeriv,geoOrder,magOrder,lupri,luerr)
 
 tmp1 = 0.0_realk
 tmp2 = 0.0_realk
@@ -181,7 +189,7 @@ write(lupri,'(A80,2F18.10)') 'Coulomb AO-matrix matrix number 2: RMS and index-w
 !*****************************************************************************
 
 ! Get the Exchange matrix
-CALL LSlib_get_Exchange(TempMat,Dmat,nbast,2,.TRUE.,lupri,luerr,.FALSE.)
+CALL LSlib_get_Exchange(TempMat,Dmat,nbast,ndmat,.TRUE.,1,0,0,lupri,luerr,.FALSE.)
 
 tmp1 = 0.0_realk
 tmp2 = 0.0_realk
@@ -215,7 +223,7 @@ call daxpy(2*nbast*nbast,1.0_realk,TempMat,1,Fmat,1)
 !*****************************************************************************
 
 ! Get the XC matrix (not a valid AO density matrix so do not test #of electrons)
-CALL LSlib_get_XC(TempMat,Dmat,EXC,nbast,2,lupri,luerr,.FALSE.)
+CALL LSlib_get_XC(TempMat,Dmat,EXC,nbast,ndmat,1,0,0,lupri,luerr,.FALSE.)
 
 tmp1 = 0.0_realk
 tmp2 = 0.0_realk
@@ -252,7 +260,7 @@ call daxpy(nbast*nbast,1.0_realk,h1,1,Fmat(1,1,2),1)
 
 ! Get the Fock matrix (not a valid AO density matrix so do not test # of electrons)
 !ToDo Make II_get_Fock work with ADMM
-CALL LSlib_get_Fock(Fmat,Dmat,nbast,2,.TRUE.,lupri,luerr,.FALSE.)
+CALL LSlib_get_Fock(Fmat,Dmat,nbast,ndmat,1,0,0,.TRUE.,lupri,luerr,.FALSE.)
 
 tmp1 = 0.0_realk
 tmp2 = 0.0_realk
@@ -489,7 +497,7 @@ write(lupri,'(A80,2F18.10)') '1-electron gradient: RMS and index-weighted sum',&
 !*****************************************************************************
 
 call ls_dzero(TempGrad,natoms*3)
-CALL LSlib_get_J_gradient(TempGrad,Dmat,Dmat,nbast,2,2,natoms,lupri,luerr)
+CALL LSlib_get_J_gradient(TempGrad,Dmat,Dmat,nbast,ndmat,ndmat,natoms,lupri,luerr)
 CALL DSCAL(natoms*3,4.0_realk,TempGrad,1)
 
 tmp1 = 0.0_realk
@@ -512,7 +520,7 @@ write(lupri,'(A80,2F18.10)') 'Coulomb gradient: RMS and index-weighted sum',&
 !*****************************************************************************
 
 call ls_dzero(TempGrad,natoms*3)
-CALL LSlib_get_K_gradient(TempGrad,Dmat,Dmat,nbast,2,2,natoms,lupri,luerr)
+CALL LSlib_get_K_gradient(TempGrad,Dmat,Dmat,nbast,ndmat,ndmat,natoms,lupri,luerr)
 CALL DSCAL(natoms*3,4.0_realk,TempGrad,1)
 
 tmp1 = 0.0_realk
@@ -535,7 +543,7 @@ write(lupri,'(A80,2F18.10)') 'Exchange gradient: RMS and index-weighted sum',&
 !*****************************************************************************
 
 call ls_dzero(TempGrad,natoms*3)
-CALL LSlib_get_twoElectron_gradient(TempGrad,Dmat,Dmat,nbast,2,2,natoms,lupri,luerr,.FALSE.)
+CALL LSlib_get_twoElectron_gradient(TempGrad,Dmat,Dmat,nbast,ndmat,ndmat,natoms,lupri,luerr,.FALSE.)
 CALL DSCAL(natoms*3,4.0_realk,TempGrad,1)
 
 tmp1 = 0.0_realk
@@ -550,7 +558,6 @@ DO j=1,natoms
 ENDDO
 write(lupri,'(A80,2F18.10)') '2-electron gradient: RMS and index-weighted sum',&
      &                     sqrt(tmp1/natoms/3),tmp2/natoms/3
-
 
 !For all gradient contributions except the XC gradient we need to include the factor two 
 !in the density matrix for closed shell systems - rescale to get factor 1
@@ -575,7 +582,6 @@ DO j=1,natoms
 ENDDO
 write(lupri,'(A80,2F18.10)') 'XC gradient: RMS and index-weighted sum',&
      &                     sqrt(tmp1/natoms/3),tmp2/natoms/3
-
 
 
 !*****************************************************************************
@@ -1413,6 +1419,178 @@ deallocate(TempCubic)
 !******                             First derivative kinetic energy integrals
 !*****************************************************************************
 
+
+
+
+
+!*****************************************************************************
+!******                             1st order geometrical derivatives
+!*****************************************************************************
+nDeriv   = 3*nAtoms
+geoOrder = 1
+magOrder = 0
+
+allocate(derivMat(nbast,nbast,nDeriv*ndmat))
+
+!*****************************************************************************
+!******                             OVERLAP MATRIX
+!*****************************************************************************
+
+CALL LSlib_get_overlap(DerivMat,nbast,nDeriv,geoOrder,magOrder,lupri,luerr)
+
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+DO k=1,nderiv
+ DO j=1,nbast
+  DO i=1,nbast
+    ij=ij+1
+    tmp1=tmp1+derivMat(i,j,k)*derivMat(i,j,k)
+    tmp2=tmp2+derivMat(i,j,k)*ij
+  ENDDO
+ ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') '1st order geo-diff AO overlap matrix: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/nbast/nbast/nderiv),tmp2/nbast/nbast/nderiv
+
+!*****************************************************************************
+!******                             Coulomb MATRIX
+!*****************************************************************************
+
+! Get the Coulomb matrix
+CALL LSlib_get_Coulomb(derivMat,Dmat,nbast,ndmat,nDeriv,geoOrder,magOrder,lupri,luerr)
+
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+iderivmat = 0
+DO imat=1,ndmat
+ DO ideriv=1,nderiv
+  iderivmat = iderivmat+1
+  DO j=1,nbast
+    DO i=1,nbast
+      ij=ij+1
+      tmp1=tmp1+derivMat(i,j,iderivmat)*derivMat(i,j,iderivmat)
+      tmp2=tmp2+derivMat(i,j,iderivmat)*ij
+    ENDDO
+  ENDDO
+ ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') '1st order geo-diff Coulomb AO-matrix: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/nbast/nbast/ndmat/nderiv),tmp2/nbast/nbast/ndmat/nderiv
+
+!*****************************************************************************
+!******                             1st order magnetic derivatives
+!*****************************************************************************
+nDeriv   = 3
+geoOrder = 0
+magOrder = 1
+
+deallocate(derivMat)
+allocate(derivMat(nbast,nbast,nDeriv*ndmat))
+
+!*****************************************************************************
+!******                             OVERLAP MATRIX
+!*****************************************************************************
+
+CALL LSlib_get_overlap(DerivMat,nbast,nDeriv,geoOrder,magOrder,lupri,luerr)
+
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+DO k=1,nderiv
+ DO j=1,nbast
+  DO i=1,nbast
+    ij=ij+1
+    tmp1=tmp1+derivMat(i,j,k)*derivMat(i,j,k)
+    tmp2=tmp2+derivMat(i,j,k)*ij
+  ENDDO
+ ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') '1st order mag-diff AO overlap matrix: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/nbast/nbast/nderiv),tmp2/nbast/nbast/nderiv
+
+!*****************************************************************************
+!******                             Coulomb MATRIX
+!*****************************************************************************
+
+! Get the Coulomb matrix
+CALL LSlib_get_Coulomb(derivMat,Dmat,nbast,ndmat,nDeriv,geoOrder,magOrder,lupri,luerr)
+
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+iderivmat = 0
+DO imat=1,ndmat
+ DO ideriv=1,nderiv
+  iderivmat = iderivmat+1
+  DO j=1,nbast
+    DO i=1,nbast
+      ij=ij+1
+      tmp1=tmp1+derivMat(i,j,iderivmat)*derivMat(i,j,iderivmat)
+      tmp2=tmp2+derivMat(i,j,iderivmat)*ij
+    ENDDO
+  ENDDO
+ ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') '1st order mag-diff Coulomb AO-matrix: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/nbast/nbast/ndmat/nderiv),tmp2/nbast/nbast/ndmat/nderiv
+!*****************************************************************************
+!******                             3rd order geometrical derivatives
+!*****************************************************************************
+nDeriv   = 3*nAtoms*(3*nAtoms+1)*(3*nAtoms+2)/6
+geoOrder = 3
+magOrder = 0
+
+deallocate(derivMat)
+allocate(derivMat(nbast,nbast,nDeriv*ndmat))
+
+!*****************************************************************************
+!******                             OVERLAP MATRIX
+!*****************************************************************************
+
+CALL LSlib_get_overlap(DerivMat,nbast,nDeriv,geoOrder,magOrder,lupri,luerr)
+
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+DO k=1,nderiv
+ DO j=1,nbast
+  DO i=1,nbast
+    ij=ij+1
+    tmp1=tmp1+derivMat(i,j,k)*derivMat(i,j,k)
+    tmp2=tmp2+derivMat(i,j,k)*ij
+  ENDDO
+ ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') '3rd order geo-diff AO overlap matrix: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/nbast/nbast/nderiv),tmp2/nbast/nbast/nderiv
+!*****************************************************************************
+!******                             Coulomb MATRIX
+!*****************************************************************************
+
+! Get the Coulomb matrix
+CALL LSlib_get_Coulomb(derivMat,Dmat,nbast,ndmat,nDeriv,geoOrder,magOrder,lupri,luerr)
+
+tmp1 = 0.0_realk
+tmp2 = 0.0_realk
+ij=0
+iderivmat = 0
+DO imat=1,ndmat
+ DO ideriv=1,nderiv
+  iderivmat = iderivmat+1
+  DO j=1,nbast
+    DO i=1,nbast
+      ij=ij+1
+      tmp1=tmp1+derivMat(i,j,iderivmat)*derivMat(i,j,iderivmat)
+      tmp2=tmp2+derivMat(i,j,iderivmat)*ij
+    ENDDO
+  ENDDO
+ ENDDO
+ENDDO
+write(lupri,'(A80,2F18.10)') '3rd order geo-diff Coulomb AO-matrix: RMS and index-weighted sum',&
+     &                     sqrt(tmp1/nbast/nbast/ndmat/nderiv),tmp2/nbast/nbast/ndmat/nderiv
+deallocate(derivMat)
 deallocate(eri)
 deallocate(TempHess)
 deallocate(TempGrad)

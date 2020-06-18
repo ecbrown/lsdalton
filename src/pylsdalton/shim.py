@@ -1,7 +1,9 @@
 import logging
 from pathlib import Path
+from typing import Tuple
 
 import numpy as np
+import sys
 
 from ._pylsdalton import ffi, lib
 from .numpy_utils import *
@@ -51,6 +53,8 @@ def sample_dal(where=Path.cwd()):
     dal = """**GENERAL
 .TIME
 .PSFUN
+**INTEGRALS
+.NOFAMILY
 **WAVE FUNCTIONS
 .DFT
 B3LYP
@@ -127,154 +131,221 @@ def destroy():
     lib.pylsd_destroy()
 
 
-def number_atoms():
+def number_atoms() -> int:
     """Number of atoms."""
     return lib.pylsd_natoms()
 
 
-def number_basis():
+def number_basis() -> int:
     """Number of regular basis functions."""
     return lib.pylsd_nbasis()
 
 
-def number_aux():
+def number_aux() -> int:
     """Number of auxiliary basis functions."""
     return lib.pylsd_nauxbasis()
 
 
-def number_electrons():
+def number_electrons() -> int:
     """Number of electrons."""
     return lib.pylsd_nelectrons()
 
 
-def overlap_matrix():
+def overlap_matrix(geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
     """Calculates the overlap matrix.
 
-    Returns
-    -------
-    S : np.array
-      The overlap matrix.
+    Args: 
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
+
+    Returns:
+        The overlap matrix.
     """
-    return numpy_mat1_routine(lib.pylsd_overlap_matrix)
+    lspy_test_derivative_order("overlap_matrix", geoOrder, magOrder, geoMax = 4, magMax = 1)
+    return numpy_mat1_routine(lib.pylsd_overlap_matrix, geoOrder, magOrder)
 
 
-def kinetic_energy_matrix():
+def kinetic_energy_matrix(geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
     """Calculates the kinetic energy matrix.
 
-    Returns
-    -------
-    T : np.array
-      The kinetic energy matrix.
+    Args: 
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
+
+    Returns:
+        The kinetic energy matrix.
     """
-    return numpy_mat1_routine(lib.pylsd_kinetic_energy_matrix)
+    lspy_test_derivative_order("kinetic_energy_matrix", geoOrder, magOrder, geoMax = 4, magMax = 1)
+    return numpy_mat1_routine(lib.pylsd_kinetic_energy_matrix, geoOrder, magOrder)
 
 
-def nuclear_electron_attraction_matrix():
+def nuclear_electron_attraction_matrix(geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
     """Calculates the nuclear-electron attraction matrix.
 
-    Returns
-    -------
-    V : np.array
-      The nuclear-electron attraction matrix.
+    Args: 
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
+
+    Returns:
+        The nuclear-electron attraction matrix.
     """
-    return numpy_mat1_routine(lib.pylsd_nuclear_electron_attraction_matrix)
+    lspy_test_derivative_order("nuclear_electron_attraction_matrix", geoOrder, magOrder, geoMax = 4, magMax = 1)
+    return numpy_mat1_routine(lib.pylsd_nuclear_electron_attraction_matrix, geoOrder, magOrder)
 
 
-def coulomb_matrix(Dmat):
+def coulomb_matrix(Dmat: np.ndarray, geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
     """Calculates the Coulomb matrix.
 
-    Parameters
-    ----------
-    Dmat : np.array
-      The AO density matrices.
+    Args: 
+        Dmat: The AO density matrices.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
 
-    Returns
-    -------
-    J : np.array
-      The Coulomb matrices.
+    Returns:
+        The Coulomb matrices.
     """
-    return numpy_matn_routine(lib.pylsd_coulomb_matrix, Dmat)
+    lspy_test_derivative_order("coulomb_matrix", geoOrder, magOrder, geoMax = 4, magMax = 1)
+    return numpy_matn_routine(lib.pylsd_coulomb_matrix, Dmat, geoOrder, magOrder)
 
 
-def exchange_matrix(Dmat, dsym=True, testElectrons=True):
+def exchange_matrix(Dmat: np.ndarray, dsym: bool = True, testElectrons: bool = True, geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
     """Calculates the exchange matrix.
 
-    Parameters
-    ----------
-    Dmat : np.array
-      The AO density matrices.
-    dsym : bool
-      Whether all density matrices are symmetric. Default: True.
-    testElectrons : bool
-      Whether to test that the electron density integrates to the number of
-      electrons or not. Default: True.
+    Args: 
+        Dmat: The AO density matrices.
+        dsym: Whether all density matrices are symmetric. Default: True.
+        testElectrons: Whether to test that the electron density integrates to the number of
+                       electrons or not. Default: True.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
 
-    Returns
-    -------
-    K : np.array
-      The exchange matrices.
+
+    Returns:
+        The exchange matrices.
     """
-    return numpy_matn_routine(lib.pylsd_exchange_matrix, Dmat, dsym, testElectrons)
+    lspy_test_derivative_order("exchange_matrix", geoOrder, magOrder, geoMax = 4, magMax = 1)
+    return numpy_matn_routine(lib.pylsd_exchange_matrix, Dmat, geoOrder, magOrder, dsym, testElectrons)
 
 
-def exchange_correlation_matrix(Dmat, testElectrons=True):
+def exchange_correlation_matrix(Dmat: np.ndarray, testElectrons: bool=False, geoOrder: int = 0, magOrder: int = 0) -> Tuple[np.ndarray, np.ndarray]:
     """Calculates the exchange-correlation matrix and energy.
 
-    Parameters
-    ----------
-    Dmat : np.array
-      The AO density matrices.
-    testElectrons : bool
-      Whether to test that the electron density integrates to the number of
-      electrons or not. Default: True.
+    Args: 
+        Dmat: The AO density matrices.
+        testElectrons: Whether to test that the electron density integrates to the number of
+                       electrons or not. Default: True.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
 
-    Returns
-    -------
-    K : np.array
-      The exchange-correlation matrices.
-    E_XC : np.array
-      A vector of exchange-correlation energies.
+    Returns:
+        A vector of exchange-correlation energies.
+        The exchange-correlation matrices.
     """
-    return numpy_XC_matrix(lib.pylsd_exchange_correlation_matrix, Dmat, testElectrons)
+    lspy_test_derivative_order("exchange_correlation_matrix", geoOrder, magOrder, geoMax = 0, magMax = 0)
+    return numpy_XC_matrix(lib.pylsd_exchange_correlation_matrix, Dmat, geoOrder, magOrder, testElectrons)
 
 
-def fock_matrix(Dmat, testElectrons=True):
+def fock_matrix(Dmat: np.ndarray, testElectrons: bool=False, geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
     """Calculates the Fock/Kohn-Sham matrix.
 
-    Parameters
-    ----------
-    Dmat : np.array
-      The AO density matrices.
-    testElectrons : bool
-      Whether to test that the electron density integrates to the number of
-      electrons or not. Default: True.
+    Args: 
+        Dmat: The AO density matrices.
+        testElectrons: Whether to test that the electron density integrates to the number of
+                       electrons or not. Default: True.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
 
-    Returns
-    -------
-    F : np.array
-      The Fock matrices.
+    Returns:
+        The Fock matrices.
     """
-    return numpy_matn_routine(lib.pylsd_fock_matrix, Dmat, testElectrons)
+    lspy_test_derivative_order("fock_matrix", geoOrder, magOrder, geoMax = 0, magMax = 0)
+    return numpy_matn_routine(lib.pylsd_fock_matrix, Dmat, geoOrder, magOrder, testElectrons)
+
+def electrostatic_potential_vector(Dmat: np.ndarray, points: np.ndarray, epOrder: Tuple[int, int] = (0, 0), geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
+    """Calculates the electrostatic-potential from an electron density
+
+    Args: 
+        Dmat: The AO density matrices.
+        points: points where the electrostatic potential is to be evaluated
+        epOrder: multipole-moment order range - 0 charge, 1 dipole, 2 quadropoles, etc.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
+
+    Returns:
+        Point-wise electronic multipol-moment potential
+
+    Notes:
+        Returns the electrostatic potential (order 0), dipoles (order 1), quadropoles (order 2), etc. In 
+        order to calculate only the dipole potentials, choose ep_order = (1,1), to calculate both point 
+        and dipole potentials choose ep_order = (0,1)
+    """
+    lspy_test_derivative_order("electrostatic_potential_vector", geoOrder, magOrder, geoMax = 4, magMax = 0)
+    return numpy_ep_vector(Dmat, points, epOrder, geoOrder, magOrder)
+
+def electrostatic_potential_matrix(moments: np.ndarray, points: np.ndarray, epOrder: Tuple[int, int] = (0, 0), geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
+    """Calculates the one-electron AO interaction with a point-wise electrostatic potential
+
+    Args: 
+        moments: mulitpole moments
+        points: points where the potential is to be evaluated
+        epOrder: multipole-moment order range - 0 charge, 1 dipole, 2 quadropoles, etc.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
+
+    Returns:
+        one-electron AO interaction matrix
+
+    Notes:
+        Returns AO interaction with the electrostatic potential (order 0), dipoles (order 1), 
+        quadropoles (order 2), etc. In order to calculate only the dipole potentials, choose 
+        ep_order = (1,1), to calculate both point and dipole potentials choose ep_order = (0,1)
+
+    """
+    lspy_test_derivative_order("electrostatic_potential_matrix", geoOrder, magOrder, geoMax = 4, magMax = 0)
+    return numpy_ep_matrix(moments, points, epOrder, geoOrder, magOrder)
+
+def electrostatic_potential_integrals(points: np.ndarray, epOrder: Tuple[int, int] = (0, 0), geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
+    r"""Calculates the electrostatic-potential integrals
+
+    Args: 
+        points: points where the electrostatic potential is to be evaluated
+        epOrder: multipole-moment order range - 0 charge, 1 dipole, 2 quadropoles, etc.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
+
+    Returns:
+        electrostatic-potential interaction AO integrals
+
+    Notes:
+        Returns the electrostatic potential interaction AO integrals: (order 0), dipoles 
+        (order 1), quadropoles (order 2), etc. In order to calculate only the dipole 
+        potentials, choose ep_order = (1,1), to calculate both point and dipole potentials 
+        choose ep_order = (0,1)
 
 
-def diagonalize(Hmat, Smat):
+        Let a and b be AO basis functions, C a point, and :math:`\xi` and :math:`\zeta` Cartesian components, then
+        order 0: :math:`(ab|C) = \int a(r) b(r) V(r,C) dr`, 
+                 with the point-charge potential: :math:`V(r,C) = 1/|r-C|`
+        order 1: :math:`\int a(r) b(r) V_\xi(r,C) dr`, 
+                 with point-dipole potential:  :math:`V_\xi(r,C) = \partial{V(r,C)}{\partial{C_\xi}}= C_\xi/|r-C|^3`
+        order 2: :math:`\int a(r) b(r) V_{\xi,\zeta}(r,C) dr`,
+                 with :math:`V_{\xi,\zeta}(r,C) = \partial^2{V(r,C)}{\partial{C_\xi}\partial{C_\zeta}}`
+    """
+    lspy_test_derivative_order("electrostatic_potential_integrals", geoOrder, magOrder, geoMax = 4, magMax = 0)
+    return numpy_ep_integrals(points, epOrder, geoOrder, magOrder)
+
+def diagonalize(Hmat: np.ndarray, Smat: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     r"""Solves the secular equations
     .. math::
        \mathbf{H}\mathbf{C} = \mathbf{S}\mathbf{C}\epsilon
 
-    Parameters
-    ----------
-    Hmat : np.array
-      The AO-basis Hamiltonian matrix.
-    Smat : np.array
-      The AO-basis metric matrix, e.g. AO overlap matrix.
+    Args:
+        Hmat: The AO-basis Hamiltonian matrix.
+        Smat: The AO-basis metric matrix, e.g. AO overlap matrix.
 
-    Returns
-    -------
-    E : np.array
-      The orbital energies :math:`\epsilon`.
-    CMO : np.array
-      The molecular orbital coefficients :math:`\mathbf{C}`.
+    Returns:
+        The orbital energies :math:`\epsilon`.
+        The molecular orbital coefficients :math:`\mathbf{C}`.
 
     Notes
     -----
@@ -288,8 +359,7 @@ def diagonalize(Hmat, Smat):
     """
     return numpy_diagonalize(lib.pylsd_diagonalize, Hmat, Smat)
 
-
-def diagonal_density(Hmat, Smat):
+def diagonal_density(Hmat: np.ndarray, Smat: np.ndarray) -> np.ndarray:
     r"""Solves the secular equations
     .. math::
        \mathbf{H}\mathbf{C} = \mathbf{S}\mathbf{C}\epsilon
@@ -298,18 +368,13 @@ def diagonal_density(Hmat, Smat):
     .. math::
        \mathbf{D} = \mathbf{C}\mathbf{C}^T
 
+    Args:
+        Hmat: The AO-basis Hamiltonian matrix.
+        Smat: The AO-basis metric matrix, e.g. AO overlap matrix.
 
-    Parameters
-    ----------
-    Hmat : np.array
-      The AO-basis Hamiltonian matrix.
-    Smat : np.array
-      The AO-basis metric matrix, e.g. AO overlap matrix.
 
-    Returns
-    -------
-    Dmat : np.array
-      The AO density matrix
+    Returns:
+        The AO density matrix
 
     Notes
     -----
@@ -324,8 +389,7 @@ def diagonal_density(Hmat, Smat):
     """
     return numpy_diagonal_density(lib.pylsd_diagonal_density, Hmat, Smat)
 
-
-def eri(specs):
+def eri(specs: str, geoOrder: int = 0, magOrder: int = 0) -> np.ndarray:
     r"""Calculates electron-repulsion integrals.
     .. math::
        g_{ijkl} = \int\mathrm{d}\mathbf{r}\int\mathrm{d}\mathbf{r}^{\prime}
@@ -333,15 +397,13 @@ def eri(specs):
                   g(\mathbf{r},\mathbf{r}^\prime)
                   \chi_{k}(\mathbf{r})\chi_{l}(\mathbf{r}^\prime)
 
-    Parameters
-    ----------
-    specs : str
-      A 5-character string with the specification for AO basis and operator to use.
+    Args: 
+        specs: A 5-character string with the specification for AO basis and operator to use.
+        geoOrder: Geometrical-derivative order
+        magOrder: Magnetic-derivative order
 
-    Returns
-    -------
-    eris : np.array
-      The electron-repulsion integral tensor.
+    Returns:
+        The AO electron-repulsion integral tensor.
 
     Notes
     -----
@@ -373,13 +435,19 @@ def eri(specs):
             dims[i] = lib.pylsd_natom()
         else:
             raise TypeError("Unknown AO specifier ", specs[i])
-
     if specs[4] not in "CGFD2":
         raise TypeError("Unknown operator specifier ", specs[4])
 
-    eris = np.zeros(shape=tuple(dims), dtype=np.float64)
+    nDeriv = numpy_nderiv(geoOrder, magOrder)
+    dims[4] = nDeriv
+
+    eris = np.zeros(shape=tuple(dims[::-1]), dtype=np.float64)
     dim = ffi.new("int[5]", dims)
     spec = ffi.new("char[5]", specs.encode("ascii"))
     eri_ptr = ffi.from_buffer("double*", eris, require_writable=True)
-    lib.pylsd_eri(eri_ptr, dim, spec)
-    return eris
+    lspy_test_derivative_order("eri", geoOrder, magOrder, geoMax = 4, magMax = 0)
+    lib.pylsd_eri(eri_ptr, dim, spec, geoOrder, magOrder)
+    if nDeriv == 1:
+        return np.reshape(eris, (dims[3], dims[2], dims[1], dims[0]))
+    else:
+        return eris

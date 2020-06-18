@@ -37,29 +37,29 @@ PYLSDALTON_API
 int pylsd_nauxbasis();
 
 PYLSDALTON_API
-void pylsd_overlap_matrix(double *S, int nbasis);
+void pylsd_overlap_matrix(double *S, int nbasis, int nDeriv, int geoOrder, int magOrder);
 
 PYLSDALTON_API
-void pylsd_kinetic_energy_matrix(double *k, int nbasis);
+void pylsd_kinetic_energy_matrix(double *k, int nbasis, int nDeriv, int geoOrder, int magOrder);
 
 PYLSDALTON_API
-void pylsd_nuclear_electron_attraction_matrix(double *h, int nbasis);
+void pylsd_nuclear_electron_attraction_matrix(double *h, int nbasis, int nDeriv, int geoOrder, int magOrder);
 
 PYLSDALTON_API
-void pylsd_coulomb_matrix(double *J, const double *D, int nbasis, int ndmat);
+void pylsd_coulomb_matrix(double *J, const double *D, int nbasis, int ndmat, int nDeriv, int geoOrder, int magOrder);
 
 PYLSDALTON_API
 void pylsd_exchange_matrix(double *K, const double *D, int nbasis, int ndmat,
-                          bool dsym, bool testElectrons);
+                           int nDeriv, int geoOrder, int magOrder, bool dsym, bool testElectrons);
 
 PYLSDALTON_API
 void pylsd_exchange_correlation_matrix(double *X, const double *D, int nbasis,
-                                      int ndmat, double *EXC,
-                                      bool testElectrons);
+                                      int ndmat, int nDeriv, int geoOrder, int magOrder, 
+                                      double *EXC, bool testElectrons);
 
 PYLSDALTON_API
 void pylsd_fock_matrix(double *F, const double *D, int nbasis, int ndmat,
-                      bool testElectrons);
+                       int nDeriv, int geoOrder, int magOrder, bool testElectrons);
 
 PYLSDALTON_API
 void pylsd_diagonalize(double *C, double *E, const double *H, const double *S,
@@ -70,7 +70,22 @@ void pylsd_diagonal_density(double *D, const double *H, const double *S,
                       int nbasis);
 
 PYLSDALTON_API
-void pylsd_eri(double *eri, const int *dims, const char spec[5]);
+void pylsd_eri(double *eri, const int *dims, const char spec[5], int geoOrder, int magOrder);
+
+PYLSDALTON_API
+void pylsd_electrostatic_potential_matrix(double *ep_mat, const double *moments, int nbasis, 
+                                          double *points, int nPoints, int nEPcomp, int startEP,
+                                          int endEP, int nDeriv, int geoOrder, int magOrder);
+
+PYLSDALTON_API
+void pylsd_electrostatic_potential_vector(double *ep_vec, const double *D, int nbasis, int ndmat,
+                                          double *points, int nPoints, int nEPcomp, int startEP,
+                                          int endEP, int nDeriv, int geoOrder, int magOrder);
+
+PYLSDALTON_API
+void pylsd_electrostatic_potential_integrals(double *ep_int, int nbasis, 
+                                             double *points, int nPoints, int nEPcomp, int startEP,
+                                             int endEP, int nDeriv, int geoOrder, int magOrder);
 
 #ifdef __cplusplus
 }

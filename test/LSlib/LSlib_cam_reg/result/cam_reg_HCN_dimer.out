@@ -45,6 +45,7 @@ WARNING: Number of short HX and YX bond lengths:    2    2
 WARNING: If not intentional, maybe your coordinates were in Angstrom,
 WARNING: but "Angstrom" was not specified in .mol file
  
+Using basis set library located: /Users/simensr/Dalton/2020/check-lspython/share/lsdalton/basis
                       
     Atoms and basis sets
       Total number of atoms        :      6
@@ -77,9 +78,10 @@ Starting lslib_test with nbast =      22, natoms =       6 and nelectrons =     
                    Coulomb AO-matrix matrix number 2: RMS and index-weighted sum      6.4096104748    402.8850988897
                   Exchange AO-matrix matrix number 1: RMS and index-weighted sum      0.3939263575    -22.6107390803
                   Exchange AO-matrix matrix number 2: RMS and index-weighted sum      0.7878527150    -45.2214781606
+    This is an OpenMP Gridgeneration calculation using  8 threads.
     Total Number of grid points:       36688
 
-    Max allocated memory, Grid                    1.737 MB
+    Max allocated memory, Grid                    2.966 MB
 
                         XC AO-matrix matrix number 1: RMS and index-weighted sum      0.2596687572    -14.4738275335
                         XC AO-matrix matrix number 2: RMS and index-weighted sum      0.3249352199    -18.2279254819
@@ -130,20 +132,25 @@ Starting lslib_test with nbast =      22, natoms =       6 and nelectrons =     
                                      Overlap Hessian: RMS and index-weighted sum      1.0304902278    -14.0330090978
                      Kinetic gradient using 1el_diff: RMS and index-weighted sum      2.2544804833      1.0142932727
                       Kinetic Hessian using 1el_diff: RMS and index-weighted sum      1.4917801128      6.1741776215
+                1st order geo-diff AO overlap matrix: RMS and index-weighted sum      0.0516428199     -0.5054727045
+                1st order geo-diff Coulomb AO-matrix: RMS and index-weighted sum      0.5540683005      2.0340779388
+                1st order mag-diff AO overlap matrix: RMS and index-weighted sum      0.9046682701     -4.4175544427
+                1st order mag-diff Coulomb AO-matrix: RMS and index-weighted sum     16.8374432524    -70.4345488941
+                3rd order geo-diff AO overlap matrix: RMS and index-weighted sum      0.0203581374      4.2859997373
+                3rd order geo-diff Coulomb AO-matrix: RMS and index-weighted sum      0.3008501035     70.8732190453
 
 *** LSlib tester completed ***
 
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
                       Memory statistics          
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-      Allocated memory (TOTAL):      3872 byte Should be zero, otherwise a leakage is present
-      Allocated memory (type(matrix)):           3872 byte  - Should be zero - otherwise a leakage is present
+      Allocated memory (TOTAL):         0 byte Should be zero, otherwise a leakage is present
  
-      Max allocated memory, TOTAL                         35.028 MB
-      Max allocated memory, type(matrix)                  44.032 kB
-      Max allocated memory, real(realk)                   33.863 MB
-      Max allocated memory, integer                      271.547 kB
-      Max allocated memory, logical                        1.072 kB
+      Max allocated memory, TOTAL                          1.784 GB
+      Max allocated memory, type(matrix)                   8.836 MB
+      Max allocated memory, real(realk)                    1.783 GB
+      Max allocated memory, integer                      307.136 kB
+      Max allocated memory, logical                        7.168 kB
       Max allocated memory, character                      3.168 kB
       Max allocated memory, AOBATCH                       45.240 kB
       Max allocated memory, ODBATCH                        9.856 kB
@@ -152,19 +159,19 @@ Starting lslib_test with nbast =      22, natoms =       6 and nelectrons =     
       Max allocated memory, ATOMTYPEITEM                 150.792 kB
       Max allocated memory, ATOMITEM                       3.552 kB
       Max allocated memory, LSMATRIX                       6.192 kB
-      Max allocated memory, OverlapT                     196.416 kB
+      Max allocated memory, OverlapT                       1.333 MB
       Max allocated memory, linkshell                      2.392 kB
-      Max allocated memory, integrand                     28.672 kB
-      Max allocated memory, integralitem                   1.290 MB
-      Max allocated memory, IntWork                        2.511 MB
-      Max allocated memory, Overlap                      488.004 kB
+      Max allocated memory, integrand                    229.376 kB
+      Max allocated memory, integralitem                   1.761 GB
+      Max allocated memory, IntWork                       10.527 MB
+      Max allocated memory, Overlap                        3.904 MB
       Max allocated memory, ODitem                         7.168 kB
       Max allocated memory, LStensor                      33.992 MB
     *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
 
     Allocated MPI memory a cross all slaves:          0 byte  - Should be zero - otherwise a leakage is present
     This is a non MPI calculation so naturally no memory is allocated on slaves!
-    >>>  CPU Time used in LSDALTON is   3.71 seconds
-    >>> wall Time used in LSDALTON is   3.72 seconds
+    >>>  CPU Time used in LSDALTON is  18.57 seconds
+    >>> wall Time used in LSDALTON is  12.57 seconds
 
     End simulation

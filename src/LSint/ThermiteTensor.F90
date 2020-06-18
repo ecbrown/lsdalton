@@ -2355,7 +2355,7 @@ CONTAINS
     DO j=i+1,tt%ndim
      IF (ind(i).EQ.ind(j)) THEN
       write(*,*) 'Error in tt_contract_subblock: index should have different contraction indeces, ind=',ind
-      call lsquit('Error in tt_contract_subblock: index1 ndexshould have different contraction indeces',-1)
+      call lsquit('Error in tt_contract_subblock: index should have different contraction indeces',-1)
      ENDIF
     ENDDO
   ENDDO
@@ -2688,7 +2688,7 @@ IF (.NOT.specific) THEN
   write(c3,'(9I1,X)') (order(i,3),i=1,nContract)
   write(nn,'(I3,2I8,6I3,X)') (n(i),i=1,nContract)
   
-  write(*,*) 'WARNING: slow tt_contract_full_loop ',nn,c1,c2,c3
+!  write(*,*) 'WARNING: slow tt_contract_full_loop ',nn,c1,c2,c3
 
   call tt_contract_full_loop(o%elms,o%nelms,o%ndim,t1%elms,t1%nelms,t1%ndim,t2%elms,t2%nelms,t2%ndim,&
        &                     fac,order,n,ind,1,nContract)
