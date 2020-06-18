@@ -306,7 +306,7 @@ CONTAINS
         tmp = zero
         DO i2=1,n(5)
          DO i1=1,n(6)
-           tmp = tmp + t1(i1,i6,i2,i3,i4,i5)*t2(i1,i2)
+           tmp = tmp + t1(i1,i3,i4,i5,i6,i2)*t2(i1,i2)
          ENDDO
         ENDDO
         o(i3,i4,i5,i6) = o(i3,i4,i5,i6) + fac * tmp

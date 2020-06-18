@@ -109,7 +109,7 @@ MODULE IntegralInterfaceMOD
        & ii_get_2int_batchscreenmat, II_get_nst_spec_expval,&
        & II_get_magderivKcont, II_get_2center_erifull,&
        & II_get_exchangeEcontF12,II_get_CoulombEcontF12, II_get_QQRinfo, &
-       & II_get_prop_full
+       & II_get_prop_full, ii_get_ep_integrals_ab
   private
 
 INTERFACE II_get_coulomb_mat
@@ -806,7 +806,7 @@ END SUBROUTINE II_get_ep_mat
 !> \param nGeoDerivComp The number of gemoetrical derivative components
 SUBROUTINE II_get_ep_integrals_ab(ep_elements,setting,AO1,AO2,n1,n2,npoints,EPpar,lupri,luerr,geoderiv,nGeoDerivComp)
 implicit none
-Real(realk),pointer           :: ep_elements(:) !n1*n2*npoints*EPpar(3)
+Real(realk),pointer           :: ep_elements(:) !n1*n2*npoints*EPpar(3)*nDeriv
 Integer,intent(IN)            :: AO1,AO2,n1,n2,npoints,EPpar(3),lupri,luerr !EPpar = (/startEP,endEP,nEPcomp/)
 TYPE(LSSETTING),intent(INOUT) :: setting
 Integer,optional              :: geoderiv,nGeoDerivComp
@@ -1170,14 +1170,13 @@ TYPE(matrix)               :: calpha
 type(MOLECULEINFO),pointer :: molecule
 type(MOLECULEINFO)         :: Point
 Integer                    :: nbasis,nComp,i,j,k,l
-real(realk)                :: TS,TE,tmp
-real(realk),pointer        :: Dab(:,:),c(:)
-real(realk),pointer        :: ep_elements(:)
-real(realk),pointer        :: ep_integrals(:,:,:,:)
+real(realk)                :: TS,TE,tmp, fac
+real(realk),pointer        :: c(:)
 logical                    :: do_nuc, dogeoderiv, nofamily
 integer                    :: geoOrder, intSpec, nGeoDeriv, naux, AO1, AO2, n1, n2
 Character(80)              :: fitname
 logical                    :: do_frame_df_potential
+type(tt_type)              :: dens
 
 CALL LSTIMER('START ',TS,TE,LUPRI)
 !set threshold
@@ -1265,50 +1264,50 @@ ELSE
   call typedef_setMolecules(setting,molecule,1,2,point,3)
   CALL ls_setDefaultFragments(setting)
 
-  call mem_alloc(ep_elements,n1*n2*npoints*nEPcomp*nGeoDeriv)
-  call ls_dzero(ep_elements,n1*n2*npoints*nEPcomp*nGeoDeriv)
+  
+  !Init the contraction rules
+  call tt_init_contraction(setting%output%tt_contract,1,.FALSE.,&
+       &                   AO1,AO2,AOpCharge,AOempty,nGeoDeriv,nEPcomp,&
+       &                   ContractedInttype,Setting,lupri,1)
 
-  call II_get_ep_integrals_ab(ep_elements,setting,AO1,AO2,n1,n2,npoints,(/startOrder,endOrder,nEPcomp/),&
-    &                         lupri,luerr,geoderiv,nGeoDeriv)
+  setting%output%do_tt_cont = .TRUE. !Turn on internal tt-contraction in the integral code
 
-  ep_integrals(1:n1,1:n2,1:npoints,1:nEPcomp*nGeoDeriv) => ep_elements(:)
+  call tt_init(dens,(/AO1, AO2/),(/1,2/),2,(/0/),0,ContractedInttype,Setting,lupri,luerr)
 
   IF (do_frame_df_potential) THEN
-    call mat_init(calpha,naux,1)
     write(fitname,'(A6,I3)') 'CALPHA',1
     IF (.not.io_file_exist(fitname,SETTING%IO)) call lsquit('Error in II_get_ep_potential. CALPHA does not exsit!',-1)
     call io_read_mat(calpha,fitname,Setting%IO,lupri,luerr)
     call mem_alloc(c,naux)
     call mat_to_full(calpha,1E0_realk,c)
-    DO l=1,nEPcomp*nGeoDeriv
-      DO k=1,npoints
-        tmp = 0E0_realk
-        DO i=1,naux
-          tmp = tmp + ep_integrals(i,1,k,l)*c(i)
-        ENDDO
-        output(k+(l-1)*npoints) = tmp
-      ENDDO
-    ENDDO
-    call mem_dealloc(c)
     call mat_free(calpha)
+    call tt_assign(dens,c)
+    fac = 1d0
   ELSE
-    call mem_alloc(Dab,nbasis,nbasis)
-    call mat_to_full(D_GC,1E0_realk,Dab)
-    DO l=1,nEPcomp*nGeoDeriv
-      DO k=1,npoints
-        tmp = 0E0_realk
-        DO j=1,nbasis
-          DO i=1,nbasis
-            tmp = tmp + ep_integrals(i,j,k,l)*Dab(i,j)
-          ENDDO
-        ENDDO
-        output(k+(l-1)*npoints) = tmp*2E0_realk
-      ENDDO
-    ENDDO
-    call mem_dealloc(Dab)
+    call mem_alloc(c,nbasis*nbasis)
+    call mat_to_full(D_GC,1E0_realk,c)
+    call tt_assign(dens,c)
+    fac = 2d0
   ENDIF
+    
+  call tt_add_cont_single(setting%output%tt_contract,1,AO1,AO2,AOpCharge,AOempty,&
+     &                    ContractedInttype,Setting,lupri,luerr, &
+     &                    dens,(/1,2/),fac,'EP potential')
 
-  call mem_dealloc(ep_elements)
+  call initIntegralOutputDims(setting%output,n1,n2,npoints,1,nGeoDeriv,nOper=nEPcomp)
+
+  CALL tt_getIntegrals(AO1,AO2,AOpCharge,AOempty,epOperator,intSpec,ContractedInttype, &
+       &               setting,lupri,luerr,geoDerivOrder=geoOrder,EPparam=(/startOrder,endOrder,nEPcomp/))
+    
+  call dcopy(npoints*nGeoDeriv*nEPcomp,setting%output%tt_contract%output(1)%p%elms,1,output,1)
+  call freeIntegralOutputDims(setting%output)
+  call tt_free(dens)
+  call tt_free_contraction(setting%output%tt_contract)
+
+  setting%output%do_tt_cont = .FALSE. !Turn back from Thermite tensor (tt) to the standard lstensor contraction
+
+  call mem_dealloc(c)
+
   setting%scheme%nofamily = nofamily
 ENDIF
 IF(setting%IntegralTransformGC) CALL mat_free(D_AO)
