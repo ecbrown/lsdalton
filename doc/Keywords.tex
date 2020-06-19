@@ -1943,7 +1943,8 @@ calculation of response properties in situations where speed of calculation is
 not the main concern, and the results obtained should be treated with caution.
 We strongly encourage users to verify their results e.g. through the use of
 finite difference methods. Basic functionality to carry out such analysis
-will soon be obtainable from the \textsc{OpenRSP} homepage. Furthermore, if the 
+is obtainable from the \textsc{openrsp-numdiff-scripts} script package 
+(github.com/ringholm/openrsp-numdiff-scripts). Furthermore, if the 
 desired property can be calculated with different calculation rules
 (described in Section \label{subsec:openrsp-rspfun}), and such calculations (with differing
 rule choices) yield the same result, then that is a further (but not conclusive) indication
@@ -2402,7 +2403,7 @@ section contains the following keywords:
     deviate by more than 1e-6 a.u.).
     \item The frequencies given here specify perturbation frequencies starting with the second perturbation of the 
     tuple (which, as mentioned above, must consist of only EL perturbation labels),
-    and OpenRSP will determine the frequency of the first perturbation
+    and \textsc{OpenRSP} will determine the frequency of the first perturbation
     as the negative sum of all of the other perturbation frequencies. This means, for instance, that if the last
     perturbation was designated as an ``excitation'' perturbation in the \verb|.RESIDUE| input section, then it is the
     last frequency which must match the chosen excited state.
