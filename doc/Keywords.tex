@@ -1917,6 +1917,12 @@ connected together have the following limitations:
   \item \textsc{OpenRSP} does not currently support the use of 64-bit integers
       and cannot be expected to build or work if compilation is attempted in a
       setup using such integers.
+  \item The HODI engine, used for the calculation of differentiated one- and 
+      two-electron integrals, currently employs too conservative internal memory 
+      estimates. This in turn restricts calculation of higher-order properties 
+      in combination with high-level basis sets. If you push in this direction 
+      please pay attention to memory usage, and be aware of the potential danger 
+      of using swap memory (which \emph{severly} slows down calculations).
 \end{itemize}
 
 In addition to this, the following general warnings apply: \textsc{OpenRSP}'s
