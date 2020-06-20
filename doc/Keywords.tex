@@ -1896,14 +1896,15 @@ included in this release of \textsc{LSDalton} and the modules to which it is
 connected together have the following limitations:
 
 \begin{itemize}
-  \item While several properties can be calculated at both the Hartree--Fock and DFT
-      levels of theory and all properties that can currently be calculated at the
-      DFT level can also be calculated at the HF level, not all
-      properties that can be calculated at the HF level can be calculated at
-      the DFT level. 
-  \item Some property calculations at the DFT level are known to not work
-      and are stopped when this is discovered, while other DFT-level calculations for which
-      tests have not been made will not be stopped.
+  \item While the Hartree--Fock implementation is open-ended, the DFT functionality
+      is currently limited to fourth order geometric derivatives of the exchange-correlation
+      energy. For derivatives with respect to the electric field we can differentiate up
+      to order six.
+  \item The OpenRSP module allows many operator combinations, but we recommend to very carefully verify
+      results for properties for which we have no automated tests
+      (see the test/openrsp folder). Only the combinations which are explictly
+      listed as part of the test set we have verified the results comparing
+      with finite-difference tests.
   \item There are several restrictions for residue calculations and they are described
       in further detail in Section \ref{subsec:openrsp-residue}).
   \item Calculations cannot make full use of MPI parallelism although
