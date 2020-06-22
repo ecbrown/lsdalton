@@ -8,16 +8,15 @@ Nightly runs on full testset: https://testboard.org/cdash/index.php?project=LSDa
 
 Clone the repository:
 ```
-$ git clone --recursive https://gitlab.com/dalton/lsdalton.git
+$ git clone https://gitlab.com/dalton/lsdalton.git
 ```
 
 This will fetch the entire repository in a directory called *lsdalton*. By default
 it checks out the master branch which is the main development branch. To
-checkout a specific release version, run the following commands from inside the
+checkout a specific release version, run the following command from inside the
 *lsdalton* directory:
 ```
 $ git checkout v2018.0
-$ git submodule update
 ```
 replacing *v2018.0* by the release version that you are interesed in. Note
 that it is currently not possible to fetch all past releases.
@@ -66,30 +65,6 @@ Run the test set:
 ```
 $ ctest [-j4]
 ```
-
-### Switching brnaches
-
-To switch branch, run the following two commands from the *lsdalton* directory:
-```
-$ git checkout feature-branch
-$ git submodule update
-```
-This can also be achieved in one step when you clone the repository:
-```
-$ git clone --recursive -b feature-branch https://gitlab.com/dalton/lsdalton.git
-```
-
-In case you did not include the `--recursive` argument when you cloned the
-repository, it is necessary to run the following command from the *lsdalton*
-directory before entering the *build* directory and running `make`:
-```
-$ git submodule update --init --recursive
-```
-
-Note that it is currently not practical to download the source using the
-download button on GitLab, because it will not include the submodules that are
-required to build LSDalton. Instead you should clone the repository as described
-above.
 
 ## How to contribute
 

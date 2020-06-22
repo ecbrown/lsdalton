@@ -1,12 +1,11 @@
 variables:
   GIT_SSL_NO_VERIFY: "true"
   GIT_STRATEGY: "clone"
-  GIT_SUBMODULE_STRATEGY: "recursive"
   LSDALTON_DEVELOPER: "1"
   DALTON_TMPDIR: "/tmp/${GITLAB_USER_ID}_${CI_COMMIT_SHA}"
 
 mpi-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
+  image: registry.gitlab.com/robertodr/lsdalton-ci:b1d36238
   variables:
     BUILD_NAME: "build-mpi-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -17,18 +16,15 @@ mpi-gcc-int64:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
-    - mpif90 --version
+    - python3 -V
+    - mpifort --version
     - mpicc --version
     - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - git submodule sync --recursive
-    - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
+        python3 setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -42,14 +38,22 @@ mpi-gcc-int64:
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
-    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=1 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=1
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=1
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so:/lib/x86_64-linux-gnu/libgomp.so.1"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
       - build/build.log
       - build/full_ctest_output.log
 
 openmp-gcc:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
+  image: registry.gitlab.com/robertodr/lsdalton-ci:b1d36238
   variables:
     BUILD_NAME: "build-openmp-gcc-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -60,18 +64,15 @@ openmp-gcc:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
+    - python3 -V
     - gfortran --version
     - gcc --version
     - g++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - git submodule sync --recursive
-    - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
+        python3 setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DENABLE_RSP=ON
@@ -85,14 +86,20 @@ openmp-gcc:
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
-    - env OMP_NUM_THREADS=6 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - >
+      env OMP_NUM_THREADS=6
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env OMP_NUM_THREADS=6
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so:/lib/x86_64-linux-gnu/libgomp.so.1"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
       - build/build.log
       - build/full_ctest_output.log
 
 hybrid-gcc-int64:
-  image: registry.gitlab.com/robertodr/lsdalton-ci:6274e6f4
+  image: registry.gitlab.com/robertodr/lsdalton-ci:b1d36238
   variables:
     BUILD_NAME: "build-hybrid-gcc-int64-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
   before_script:
@@ -103,18 +110,15 @@ hybrid-gcc-int64:
     - ulimit -s unlimited
     - lscpu | egrep 'Thread|Core|Socket|^CPU\('
     - cmake --version
-    - type -P python
-    - python -V
-    - mpif90 --version
+    - python3 -V
+    - mpifort --version
     - mpicc --version
     - mpic++ --version
     - echo BUILD_NAME=${BUILD_NAME}
-    - git submodule sync --recursive
-    - git submodule update --init --recursive
   script:
     - mkdir -p ${DALTON_TMPDIR}
     - >
-        python setup --fc=mpif90 --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
+        python3 setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
         -DENABLE_DEC=ON
         -DENABLE_TENSORS=ON
         -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
@@ -128,7 +132,165 @@ hybrid-gcc-int64:
     - echo Build step executing
     - cmake --build . --target install -- | tee build.log
     - echo Test step executing
-    - env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe" OMP_NUM_THREADS=2 ctest --output-on-failure -L ContinuousIntegration | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=2
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 -oversubscribe --allow-run-as-root"
+      OMP_NUM_THREADS=2
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so:/lib/x86_64-linux-gnu/libgomp.so.1"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
+  artifacts:
+    paths:
+      - build/build.log
+      - build/full_ctest_output.log
+
+mpi-intel:
+  image:
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:b1d36238"
+    entrypoint: ["/opt/intel-entrypoint.sh"]
+  variables:
+    BUILD_NAME: "build-mpi-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+  allow_failure: true
+  before_script:
+    - uname -a
+    - free -m
+    - df -h
+    - ulimit -a
+    - ulimit -s unlimited
+    - lscpu | egrep 'Thread|Core|Socket|^CPU\('
+    - cmake --version
+    - python3 -V
+    - mpiifort --version
+    - mpiicc --version
+    - mpiicpc --version
+    - echo BUILD_NAME=${BUILD_NAME}
+  script:
+    - mkdir -p ${DALTON_TMPDIR}
+    - >
+        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --type=debug
+        -DENABLE_DEC=ON
+        -DENABLE_TENSORS=ON
+        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
+        -DENABLE_RSP=ON
+        -DENABLE_XCFUN=ON
+        -DENABLE_OPENRSP=ON
+        -DENABLE_PYTHON_INTERFACE=ON
+        -DCMAKE_INSTALL_PREFIX=/Software/lsdalton
+        -DBUILDNAME="${BUILD_NAME}"
+    - cd build
+    - echo Build step executing
+    - cmake --build . --target install -- | tee build.log
+    - echo Test step executing
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 --allow-run-as-root"
+      OMP_NUM_THREADS=1
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 --allow-run-as-root"
+      OMP_NUM_THREADS=1
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
+  artifacts:
+    paths:
+      - build/build.log
+      - build/full_ctest_output.log
+
+openmp-intel:
+  image:
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:b1d36238"
+    entrypoint: ["/opt/intel-entrypoint.sh"]
+  variables:
+    BUILD_NAME: "build-openmp-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+  allow_failure: true
+  before_script:
+    - uname -a
+    - free -m
+    - df -h
+    - ulimit -a
+    - ulimit -s unlimited
+    - lscpu | egrep 'Thread|Core|Socket|^CPU\('
+    - cmake --version
+    - python3 -V
+    - ifort --version
+    - icc --version
+    - icpc --version
+    - echo BUILD_NAME=${BUILD_NAME}
+  script:
+    - mkdir -p ${DALTON_TMPDIR}
+    - >
+        python3 setup --fc=ifort --cc=icc --cxx=icpc --omp --type=debug
+        -DENABLE_DEC=ON
+        -DENABLE_TENSORS=ON
+        -DENABLE_RSP=ON
+        -DENABLE_XCFUN=ON
+        -DENABLE_OPENRSP=ON
+        -DENABLE_PYTHON_INTERFACE=ON
+        -DCMAKE_INSTALL_PREFIX=/Software/lsdalton
+        -DBUILDNAME="${BUILD_NAME}"
+    - cd build
+    - echo Build step executing
+    - cmake --build . --target install -- | tee build.log
+    - echo Test step executing
+    - >
+      env OMP_NUM_THREADS=6
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env OMP_NUM_THREADS=6
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
+  artifacts:
+    paths:
+      - build/build.log
+      - build/full_ctest_output.log
+
+hybrid-intel:
+  image:
+    name: "registry.gitlab.com/robertodr/lsdalton-ci:b1d36238"
+    entrypoint: ["/opt/intel-entrypoint.sh"]
+  variables:
+    BUILD_NAME: "build-hybrid-intel-mkl_user=${GITLAB_USER_ID}_branch=${CI_COMMIT_REF_NAME}"
+  allow_failure: true
+  before_script:
+    - uname -a
+    - free -m
+    - df -h
+    - ulimit -a
+    - ulimit -s unlimited
+    - lscpu | egrep 'Thread|Core|Socket|^CPU\('
+    - cmake --version
+    - python3 -V
+    - mpiifort --version
+    - mpiicc --version
+    - mpiicpc --version
+    - echo BUILD_NAME=${BUILD_NAME}
+  script:
+    - mkdir -p ${DALTON_TMPDIR}
+    - >
+        python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --omp --type=debug
+        -DENABLE_DEC=ON
+        -DENABLE_TENSORS=ON
+        -DTENSORS_ENABLE_BRUTE_FORCE_FLUSH=ON
+        -DENABLE_RSP=ON
+        -DENABLE_XCFUN=ON
+        -DENABLE_OPENRSP=ON
+        -DENABLE_PYTHON_INTERFACE=ON
+        -DCMAKE_INSTALL_PREFIX=/Software/lsdalton
+        -DBUILDNAME="${BUILD_NAME}"
+    - cd build
+    - echo Build step executing
+    - cmake --build . --target install -- | tee build.log
+    - echo Test step executing
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 --allow-run-as-root"
+      OMP_NUM_THREADS=2
+      ctest --output-on-failure -L ContinuousIntegration -LE pylsdalton | tee full_ctest_output.log
+    - >
+      env LSDALTON_LAUNCHER="mpirun -np 3 --allow-run-as-root"
+      OMP_NUM_THREADS=2
+      LD_PRELOAD="$MATH_ROOT/lib/intel64/libmkl_rt.so"
+      ctest --output-on-failure -L pylsdalton | tee -a full_ctest_output.log
   artifacts:
     paths:
       - build/build.log

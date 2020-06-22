@@ -298,7 +298,7 @@ CONTAINS
     !AMT  Check not Becke-Johnson damping / 3-body terms when running with DFT-D2
     IF ((SETTING%SCHEME%DFT%DO_DFTD2 .AND. SETTING%SCHEME%DFT%DO_BJDAMP)&
          &     .OR.(SETTING%SCHEME%DFT%DO_DFTD2 .AND.SETTING%SCHEME%DFT%DO_3BODY)) THEN
-       CALL LSQUIT('ERROR: INPUT PROBLEM IN DFT_D')
+       CALL LSQUIT('ERROR: INPUT PROBLEM IN DFT_D', -1)
     ENDIF
 
     !AMT  Determine what functional PARAMETERs are relevant and their values
@@ -359,10 +359,10 @@ CONTAINS
     ELSE IF (NDERIV.EQ.1) THEN
        L_GRAD=.TRUE.
        IF (L_GRAD.AND.SETTING%SCHEME%DFT%DO_3BODY) THEN
-          CALL LSQUIT('ERROR: Grad. for 3-body Corrections NYI, E Only')
+          CALL LSQUIT('ERROR: Grad. for 3-body Corrections NYI, E Only', -1)
        ENDIF
     ELSE
-       CALL LSQUIT('ERROR: DFT_D - E and G only, use 1st Ord. Opts.')
+       CALL LSQUIT('ERROR: DFT_D - E and G only, use 1st Ord. Opts.', -1)
     ENDIF
 
     !AMT  Calculate the Energy Correction

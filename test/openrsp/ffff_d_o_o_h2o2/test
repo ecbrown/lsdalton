@@ -26,6 +26,7 @@ for inp in ['hf_0.dal', 'hf_1.dal', 'hf_2.dal']:
         ierr += run(options,
                     configure,
                     input_files=[inp, mol],
-                    filters={'rsp_tensor': f, 'out': f_mem})
+                    filters={'rsp_tensor': f, 'out': f_mem},
+                    accepted_errors=['OpenRSP not enabled for MPI runs with more than 1 task'])
 
 sys.exit(ierr)

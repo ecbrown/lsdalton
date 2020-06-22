@@ -54,7 +54,7 @@ C     END DO
       CALL LS_COPDIA(SCR,VEC,NDIM,1)
       IF( NTEST .GE. 1 ) THEN
         WRITE(6,*) ' Eigenvalues of scaled matrix : '
-        CALL LS_WRTMAT(VEC,NDIM,1,NDIM,1)
+        CALL LS_WRTMAT(VEC,NDIM,1,NDIM,1,0)
       END IF
 *. Invert diagonal elements 
       DO I = 1, NDIM
@@ -71,7 +71,7 @@ C     LS_XDIAXT(XDX,X,DIA,NDIM,SCR)
 *
       IF(NTEST.GE.100) THEN
         WRITE(6,*) ' Inverse matrix from INVERSE_BY_DIAG'
-        CALL LS_WRTMAT(A,NDIM,NDIM,NDIM,NDIM)
+        CALL LS_WRTMAT(A,NDIM,NDIM,NDIM,NDIM,0)
       END IF
 *
       RETURN

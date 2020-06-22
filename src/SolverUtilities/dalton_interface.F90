@@ -1051,6 +1051,7 @@ CONTAINS
       type(matrix)                   :: D
       !
       type(matrix)                   :: EPint
+      type(matrix)                   :: EP(3)
       integer                        :: I,N
       real(realk)                    :: R(3),output(1),t1,t2,output1
       logical                        :: TEST1,TEST2,TEST3
@@ -1096,6 +1097,32 @@ CONTAINS
       call mem_dealloc(R2)
       call mat_free(EPint)
 
+#if 0
+      DO i=1,3
+        call mat_init(EP(i),D%nrow,D%ncol)
+        call mat_zero(EP(i))
+      ENDDO
+      R(1)=0.1233546d0
+      R(2)=0.3465768d0
+      R(3)=0.6768797d0
+      call LSTIMER('START',t1,t2,LUPRI)
+      call II_get_ep_mat(LUPRI,LUERR,SETTING,EP,1,R,(/0.2D0,0.3D0,0.4D0/),1,1,3,0,1)
+      call LSTIMER('EP   ',t1,t2,LUPRI)
+      DO i=1,3
+        output1 = D2*mat_trab(EP(i),D)
+        write(*,*)'EP ',i, output1
+        call mat_free(EP(i))
+      ENDDO
+
+      call mem_alloc(R2,3,N)
+      call mem_alloc(output2,N*3)
+      R2(1,1)=0.1233546d0
+      R2(2,1)=0.3465768d0
+      R2(3,1)=0.6768797d0
+      call II_get_ep_potential(LUPRI,LUERR,SETTING,R2,N,D,output2,1,1,3)
+      write(*,*)'II_get_ep_potential',output2(1)
+      call mem_dealloc(output2)
+#endif
     end subroutine di_ep_test
 
     subroutine di_screen_test(setting,nbast,lupri,luerr)

@@ -6,21 +6,22 @@ project(LSDALTON LANGUAGES Fortran C CXX)
 # set CMake policies
 cmake_policy(SET CMP0074 NEW)  # CMake will use <PackageName>_ROOT to find packages
 
-option(ENABLE_CODE_COVERAGE "Enable code coverage"                             OFF)
-option(ENABLE_FRAME         "Enable FraME library"                             OFF)
-option(ENABLE_TIMINGS       "Enable TIMINGS"                                   OFF)
-option(ENABLE_XCFUN         "Enable XCFUN"                                     ON)
-option(ENABLE_LSEEK         "Enable lseek"                                     OFF)
-option(ENABLE_DEBUGPBC      "Enable DEBUG_PBC"                                 OFF)
-option(ENABLE_RSP           "Enable Response code in LSDALTON"                 ON)
-option(ENABLE_QCMATRIX      "Enable QcMatrix library"                          OFF)
-option(ENABLE_OPENRSP       "Enable OpenRSP library (need QcMatrix library)"   OFF)
-option(ENABLE_LARGE_TEST    "Enable Large-scale (long) test cases"             OFF)
-option(ENABLE_DEVELOPER     "Enable Developer test cases and features"         OFF)
+include(CMakeDependentOption)
 
-if(ENABLE_OPENRSP)
-  message(WARNING "The version of OpenRSP included in this release of LSDalton is a limited version - please consult the manual section about OpenRSP for more details.")
-endif()
+option(ENABLE_CODE_COVERAGE  "Enable code coverage"                            OFF)
+option(ENABLE_64BIT_INTEGERS "Enable 64-bit integers"                          OFF)
+option(ENABLE_FRAME          "Enable FraME library"                             OFF)
+option(ENABLE_TIMINGS        "Enable TIMINGS"                                   OFF)
+option(ENABLE_XCFUN          "Enable XCFUN"                                     ON)
+option(ENABLE_LSEEK          "Enable lseek"                                     OFF)
+option(ENABLE_DEBUGPBC       "Enable DEBUG_PBC"                                 OFF)
+option(ENABLE_RSP            "Enable Response code in LSDALTON"                 ON)
+option(ENABLE_QCMATRIX       "Enable QcMatrix library"                          ON)
+cmake_dependent_option(ENABLE_OPENRSP "Enable OpenRSP library (needs QcMatrix, incompatible with 64-bit integers" ON
+                       "ENABLE_QCMATRIX;NOT ENABLE_64BIT_INTEGERS" OFF)
+option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
+option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
+
 # OpenRSP and FraME need QcMatrix library
 if(ENABLE_OPENRSP OR ENABLE_FRAME)
   set(ENABLE_QCMATRIX ON CACHE BOOL "Enable QcMatrix library" FORCE)
@@ -29,19 +30,18 @@ endif()
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_safeguards.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_default_build_paths.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/version.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/mpi.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/omp.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/compiler_flags.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/scalasca.cmake)  # FIXME What's this?
 set(EXTERNAL_LIBS) # Needed here because we shove math libraries in it...
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/math.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/gpu.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/explicit_libs.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/add_external.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/python_interface.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/mpi.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/omp.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/dec.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/pcmsolver.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/chemshell.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/custom/explicit_libs.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/downloaded/autocmake_src.cmake)
 
 # configuration of dalton.in done in 2 steps to be able to set permissions
@@ -92,19 +92,6 @@ install(
     ${PROJECT_SOURCE_DIR}/tools
   DESTINATION
     ${CMAKE_INSTALL_DATADIR}/lsdalton
-  )
-
-# Create external folder.
-# Avoids the install rule from panicking when no external projects are built
-file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/external)
-install(
-  DIRECTORY
-    ${PROJECT_BINARY_DIR}/external/
-  DESTINATION
-    external
-  PATTERN "*-build" EXCLUDE
-  PATTERN "*-stamp" EXCLUDE
-  PATTERN "*-tmp" EXCLUDE
   )
 
 # check the LSDALTON source with a python script

@@ -461,6 +461,14 @@ integer(kind=INTK) :: max_mat = 0
                                                          ls_openrsp_input%ls_residue_input%residue_idx_pert, &
                                                          ls_openrsp_input%ls_residue_input%order_residue,    &
                                                          ls_openrsp_input%ls_residue_input%num_excit)
+                           if (ls_openrsp_input%ls_residue_input%num_props > 1) then
+                                call lsquit('Only one $PROPERTY section currently supported with OpenRSP residues', &
+                                            lupri)
+                           end if
+                           if (ls_openrsp_input%ls_residue_input%order_residue > 1) then
+                                call lsquit('Only single (.ORDER = 1) residues currently supported with OpenRSP', &
+                                            lupri)
+                           end if 
                         end if
                     else
                         write(lupri,200) 'ls_openrsp_read>> .EXCITATION not read in *RESIDUE'
@@ -876,23 +884,32 @@ integer(kind=INTK) :: max_mat = 0
         logical frequency_got                   !if .FREQUENCY read
         logical kn_rule_got                     !if .KN-RULE read
         logical first_non_static_got            !first possibly non-static perturbation determined
+        logical is_this_residue                 !Flag: Is this input for a residue calculation?
         integer(kind=INTK) loc_num_excit        !number of excitation tuples
         integer(kind=INTK) iorder               !incremental recorder over order of residue
         integer(kind=INTK) iprop
         integer(kind=INTK) ipert, jpert
         integer(kind=INTK) ifreq, jfreq, afreq
         integer(kind=INTK) iexcit
-        integer(kind=INTK) ires, jres, kres, first_non_static
+        integer(kind=INTK) ires, jres, kres, first_non_static, irfreq
         integer(kind=4) ierr
         real(kind=realk) :: freq_sum_this_cfg ! To hold perturbation frequency sums
         
         character(18) job_name                  !name of the job
+        
+        is_this_residue = .FALSE.
+        
         if (present(residue_num_pert) .and. present(residue_idx_pert)) then
             if (present(order_residue) .and. present(num_excit)) then
+                if (num_excit > 1) then
+                    call lsquit('Only one excitation tuple currently supported with OpenRSP residues', &
+                    lupri)
+                end if 
                 loc_num_excit = num_excit
                 ires = 0
                 jres = 1
                 job_name = '*RESIDUE'
+                is_this_residue = .TRUE.
             else
                 call lsquit('ls_openrsp_read_general>> LSDALTON developers forgot to give the order of residue', &
                             lupri)
@@ -977,6 +994,13 @@ integer(kind=INTK) :: max_mat = 0
                             
                             ! Read number of frequency configurations for the current property
                             read(lucmd,*,err=902,end=902) num_freq_configs(iprop)
+                            
+                            if (is_this_residue) then
+                               if (num_freq_configs(iprop) > 1) then
+                                  call lsquit('Only one freq. config. supported with OpenRSP residues', &
+                    lupri)                             
+                               end if
+                            end if
                             
                             ! Loop over number of excited states and number of frequency configs.
                             do iexcit = 1, loc_num_excit
@@ -1065,8 +1089,19 @@ integer(kind=INTK) :: max_mat = 0
                                 do iorder = 1, order_residue
                                     ires = ires+1
                                     read(lucmd,*,err=906,end=906) residue_num_pert(ires)
+                                    if (residue_num_pert(ires) > 1) then
+                                       call lsquit('ls_openrsp_read_general>> > 1 residue pert. not yet supported ', &
+                                            lupri)
+                                    end if
                                     kres = jres+abs(residue_num_pert(ires))-1
                                     read(lucmd,*,err=907,end=907) residue_idx_pert(jres:kres)
+                                    do irfreq = jres, kres
+                                       if (residue_idx_pert(irfreq) <= 0) then
+                        call lsquit('ls_openrsp_read_general>> Residue pert. labels must currently be > 0', &
+                                            lupri)
+                                       end if
+                                    end do
+                                    
                                     jres = kres+1
                                 end do
                             else
@@ -1564,41 +1599,6 @@ integer(kind=INTK) :: max_mat = 0
                             lupri)
             end if
             
-            ! FIXME MaR: Extra handling to stop the calculation if more than 3 GEO orders
-            ! are requested for any property
-            ! This restriction to be lifted pending resolution of memory issues inside HODI
-            ! 
-
-            kprp = 0
-            
-            do iprp = 1, ls_openrsp_input%ls_rspfun_input%num_props
-            
-               gctr = 0
-               
-               do jprt = 1, ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
-               
-                  if (ls_openrsp_input%ls_rspfun_input%pert_tuple(kprp + jprt) == 1) then
-                  
-                     gctr = gctr + 1
-                  
-                  end if
-                  
-                  if (gctr >= 5) then
-                  
-    call lsquit('ls_openrsp_run>> OpenRSP with > 4 order of geometric pert. temp. disabled  ', &
-                         lupri)
-                  
-                  end if
-               
-               end do
-               
-               kprp = kprp + ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
-            
-            end do
-
-            ! END FIXME
-            
-            
             ! run the calculations using OpenRSP library
             ierr = OpenRSPGetRSPFun_f(open_rsp,                                          &
                                       F_unpert,                                          &
@@ -1630,6 +1630,11 @@ integer(kind=INTK) :: max_mat = 0
 
         ! general residues
         if (associated(ls_openrsp_input%ls_residue_input)) then
+            ! MaR: Halt execution if residue calculation with DFT is requested
+            if (ls_setting%do_dft) then
+                call lsquit('Residues with OpenRSP currently not supported at the DFT level', &
+                            lupri)
+            end if
             ! checks the validity of excitations
             num_excit_read = maxval(ls_openrsp_input%ls_residue_input%idx_excit)
             if (ls_openrsp_input%ls_decomp%cfg_rsp_nexcit<num_excit_read) then

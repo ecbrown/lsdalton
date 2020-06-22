@@ -1,9 +1,11 @@
 #define LSLIB_RESTART
 PROGRAM lslib_test
+use lslib
 use lslib_tester_mod
 implicit none
 logical :: OnMaster,meminfo_slaves
 Integer :: lupri,luerr
+
 luerr          = 0
 lupri          = 0
 ! setup the calculation 

@@ -17,19 +17,14 @@ if(ENABLE_STATIC_LINKING)
 endif()
 
 list(APPEND LSDALTON_Fortran_FLAGS_DEBUG
-  "-Wall"
+  "-W1"
   "-O0"
   "-g"
   "-traceback"
+  "-debug"
   )
 
 list(APPEND LSDALTON_Fortran_FLAGS_RELEASE
   "-O3"
   "-ip"
-  )
-
-set_property(
-  GLOBAL
-  PROPERTY
-    COMPILE_DEFINITIONS VAR_IFORT
   )

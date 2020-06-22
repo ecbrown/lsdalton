@@ -318,7 +318,7 @@ CONTAINS
       TYPE(grid_type),    POINTER       :: new_grid
 
       IF (over%bra == grid%bra) THEN
-!         IF (over%level /= grid%level) CALL LSQUIT('can only do one level!')
+!         IF (over%level /= grid%level) CALL LSQUIT('can only do one level!', -1)
          ! grid located, so now add to correct box occupancy list
          CALL add_to_box(indx,over%box,grid)
       ELSE

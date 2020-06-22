@@ -316,8 +316,7 @@ SUBROUTINE solve_kfcsc_mat(ndim,fock_old,C_tmp,Uk,eigv,nsingular,lupri)
 		write(*,*) 'ERROR: zheev problems, info=', info,kp
 		!call write_zmatrix(uk,nonsingdim,nonsingdim)
 		write(lupri,*) 'ERROR: zheev problems, info=', info,kp
-		call LSQUIT('pbc_solve_kfcsc_mat: INFO not zero,', &
-			& ' while solving eigenvalue',lupri)
+		call LSQUIT('pbc_solve_kfcsc_mat: INFO not zero while solving eigenvalue',lupri)
 	endif
 	!Transform back to C=Uc
 	call zgemm('N','N',ndim,nonsingdim,nonsingdim,alpha,Uk,ndim,&

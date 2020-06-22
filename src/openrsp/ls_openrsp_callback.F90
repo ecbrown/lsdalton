@@ -2637,12 +2637,14 @@ module ls_openrsp_callback
 
 !         return
         
-#if defined(ENABLE_XCINT)
-        call xcint_set_grid()
-#endif
+        nbast = ls_integral_cfg%nbast
 
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
+
+#if defined(ENABLE_XCINT)
+        call xcint_set_grid(nbast, ls_integral_cfg%ls_setting, ls_integral_cfg%lupri)
+#endif
 
         ! Special handling for null perturbation case:
         
@@ -2653,7 +2655,6 @@ module ls_openrsp_callback
               allocate(geo_components(0))
            
               ! allocates memory for density matrices used by XCint
-              nbast = ls_integral_cfg%nbast
               allocate(dmat(2*nbast*nbast))
               dmat = 0.0d0
               
@@ -3220,12 +3221,11 @@ module ls_openrsp_callback
         ! gets configuration of integrals
         call c_f_pointer(user_ctx, ls_integral_cfg)
 
-!         return
+        nbast = ls_integral_cfg%nbast
         
-        call xcint_set_grid()
-        
-        ! gets configuration of integrals
-        call c_f_pointer(user_ctx, ls_integral_cfg)
+#if defined(ENABLE_XCINT)
+        call xcint_set_grid(nbast, ls_integral_cfg%ls_setting, ls_integral_cfg%lupri)
+#endif
 
         xc_num_pert = xc_len_tuple
         

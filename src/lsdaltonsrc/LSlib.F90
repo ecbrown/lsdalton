@@ -1,28 +1,11 @@
+module lslib
+
+implicit none
+PUBLIC
+
+contains
 !> @file
 !> Contains general library routines for integral evaluation
-
-!> \brief Used to initialize LSlib functionality- must be called prior to other LSlib calls
-!> \author S. Reine
-!> \date 2020-01-17
-!> \param lupri The print unit
-!> \param luerr The error unit
-SUBROUTINE LSlib_init_and_log(OnMaster,lupri,luerr,dalfile,molfile,logs)
-use precision
-use lslib_state
-use logging, only: logger_init
-use, intrinsic :: iso_c_binding, only: c_funptr
-implicit none
-logical,intent(OUT)       :: OnMaster
-integer,intent(IN)        :: lupri,luerr
-character(len=*),intent(in) :: dalfile, molfile
-type(c_funptr), intent(in), value :: logs
-!
-
-call logger_init(logs)
-
-call LSlib_init(OnMaster,lupri,luerr,dalfile,molfile)
-
-END SUBROUTINE LSlib_init_and_log
 
 !> @file
 !> Contains general library routines for integral evaluation
@@ -39,7 +22,7 @@ use configuration, only: config_set_default_config, config_read_input
 use daltoninfo, only: ls_init
 implicit none
 logical,intent(OUT)       :: OnMaster
-integer,intent(IN)        :: lupri,luerr
+integer,intent(INOUT)     :: lupri,luerr
 character(len=*),intent(in) :: dalfile, molfile
 !
 logical :: dodft
@@ -63,9 +46,9 @@ use lslib_state
 use configuration, only: config_shutdown, config_free
 use daltoninfo, only: ls_free
 implicit none
-logical,intent(IN) :: OnMaster
-integer,intent(IN) :: lupri,luerr
-Logical,optional   :: meminfo_slaves
+logical,intent(IN)    :: OnMaster
+integer,intent(INOUT) :: lupri,luerr
+Logical,optional      :: meminfo_slaves
 logical :: memslave
 
 IF (OnMaster) THEN
@@ -165,12 +148,15 @@ END FUNCTION LSlib_get_nAux
 !> \date 2013-01-20
 !> \param S The overlap AO-matrix
 !> \param nbast The number of oribtals
+!> \param nderiv The total number of derivative components (geometric and magnetic)
+!> \param geoOrder The geometrical derivative order
+!> \param magOrder The magnetic derivative order
 !> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
 !> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
 !> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
 !> unit-numbers are provided, the code will crash (when attemting to reopen
 !> a file that is already open).
-SUBROUTINE LSlib_get_overlap(S,nbast,lupri,luerr)
+SUBROUTINE LSlib_get_overlap(S,nbast,nderiv,geoOrder,magOrder,lupri,luerr)
   use precision
   use Matrix_module
   use Matrix_Operations
@@ -178,26 +164,50 @@ SUBROUTINE LSlib_get_overlap(S,nbast,lupri,luerr)
   use memory_handling
   use lslib_state
 IMPLICIT NONE
-Integer,intent(in)      :: nbast,lupri,luerr
-Real(realk),intent(out) :: S(nbast,nbast)
+Integer,intent(in)      :: nbast,lupri,luerr,geoOrder,magOrder,nderiv
+Real(realk),intent(out) :: S(nbast,nbast,nderiv)
 !
-TYPE(MATRIX),target :: h
-Integer             :: mtype_save, mynum, nodtot, ierr
+TYPE(MATRIX),pointer :: h(:)
+Integer              :: mtype_save, mynum, nodtot, ierr, ideriv, nAtoms
+logical :: dogeo, domag
+integer, external :: num_geo_packed
 
 IF (.NOT.state_set) CALL LSQUIT('LSlib_get_overlap error: LSlib not initialized',lupri)
 IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_overlap. Basis-function mismatch',lupri)
 
+
+dogeo = geoOrder.GE.1
+domag = magOrder.GE.1
+
+IF (dogeo.AND.domag) CALL LSQUIT('LSlib_get_overlap error: Mixed geometrical and magnetic derivatives not implemented',lupri)
+IF (magOrder.GT.1) CALL LSQUIT('LSlib_get_overlap error: Magnetic derivative order higher than 1 not implemented',lupri)
+
 !this will most likely fail for MPI ask Thomas (or call call mat_select_type)
 mtype_save = matrix_type
 matrix_type = mtype_dense
-CALL mat_init(h,nbast,nbast)
-CALL mat_zero(h)
+allocate(h(nderiv))
+DO ideriv=1,nderiv
+  CALL mat_init(h(ideriv),nbast,nbast)
+  CALL mat_zero(h(ideriv))
+ENDDO
 
-CALL II_get_overlap(lupri,luerr,ls%setting,h)
+IF (domag) THEN !Magnetic deriavtive
+  if (nderiv.NE.3) CALL LSQUIT('LSlib_get_overlap error: magnetic nderiv mismatch',lupri)
+  call II_get_magderivOverlap(h,ls%setting,lupri,luerr)
+ELSE IF (dogeo) THEN !Geometric deriavtive
+  if (num_geo_packed(ls%input%MOLECULE%nAtoms,geoOrder).NE.nderiv) &
+     & CALL LSQUIT('LSlib_get_overlap error: geometric nderiv mismatch',lupri)
+  call II_get_hodi_1el_mat(lupri,luerr,ls%setting,h,'overlap',nbast,nbast,nderiv,1,geoOrder)
+ELSE !Default, not derivative order
+  if (nderiv.NE.1) CALL LSQUIT('LSlib_get_overlap error: nderiv not 1 for undifferentiated case',lupri)
+  call II_get_overlap(lupri,luerr,ls%setting,h(1))
+ENDIF
 
-call dcopy(nbast*nbast,h%elms,1,S,1)
-
-CALL mat_free(h)
+DO ideriv=1,nderiv
+  call dcopy(nbast*nbast,h(ideriv)%elms,1,S(1,1,ideriv),1)
+  CALL mat_free(h(ideriv))
+ENDDO
+deallocate(h)
 matrix_type = mtype_save
 
 END SUBROUTINE LSlib_get_overlap
@@ -216,7 +226,7 @@ END SUBROUTINE LSlib_get_overlap
 !> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
 !> unit-numbers are provided, the code will crash (when attemting to reopen
 !> a file that is already open).
-SUBROUTINE LSlib_get_Fock(F,D,nbast,ndmat,dsym,lupri,luerr,testElectrons)
+SUBROUTINE LSlib_get_Fock(F,D,nbast,ndmat,nderiv,geoOrder,magOrder,dsym,lupri,luerr,testElectrons)
   use precision
   use Matrix_module
   use Matrix_Operations
@@ -225,7 +235,7 @@ SUBROUTINE LSlib_get_Fock(F,D,nbast,ndmat,dsym,lupri,luerr,testElectrons)
   use lslib_state
   use dal_interface, only: di_get_fock_lsdalton
 IMPLICIT NONE
-Integer,intent(in)      :: nbast,ndmat,lupri,luerr
+Integer,intent(in)      :: nbast,ndmat,nderiv,geoOrder,magOrder,lupri,luerr
 Real(realk),intent(inout) :: F(nbast,nbast,ndmat)
 Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
 Logical,intent(IN)      :: Dsym
@@ -235,9 +245,17 @@ TYPE(MATRIX),target  :: Fmat(ndmat),Dmat(ndmat)
 Integer              :: mtype_save, idmat
 Real(realk)          :: Etotal(ndmat)
 Type(matrix)         :: h1mat
+logical              :: dogeo, domag
 
 IF (.NOT.state_set) CALL LSQUIT('LSlib_get_Fock error: LSlib not initialized',lupri)
 IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_Fock. Basis-function mismatch',lupri)
+
+dogeo = geoOrder.GE.1
+domag = magOrder.GE.1
+
+IF (dogeo.AND.domag) CALL LSQUIT('LSlib_get_Fock error: Mixed geometrical and magnetic derivatives not implemented',lupri)
+IF (magOrder.GT.0) CALL LSQUIT('LSlib_get_Fock error: Magnetic derivative order higher than 0 not implemented',lupri)
+IF (geoOrder.GT.0) CALL LSQUIT('LSlib_get_Fock error: Geometric derivative order higher than 0 not implemented',lupri)
 
 !this will most likely fail for ScaLapack
 mtype_save = matrix_type
@@ -279,7 +297,7 @@ END SUBROUTINE LSlib_get_Fock
 !> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
 !> unit-numbers are provided, the code will crash (when attemting to reopen
 !> a file that is already open).
-SUBROUTINE LSlib_get_Coulomb(J,D,nbast,ndmat,lupri,luerr)
+SUBROUTINE LSlib_get_Coulomb(J,D,nbast,ndmat,nderiv,geoOrder,magOrder,lupri,luerr)
   use precision
   use Matrix_module
   use Matrix_Operations
@@ -287,39 +305,762 @@ SUBROUTINE LSlib_get_Coulomb(J,D,nbast,ndmat,lupri,luerr)
   use memory_handling
   use lslib_state
 IMPLICIT NONE
-Integer,intent(in)      :: nbast,ndmat,lupri,luerr
-Real(realk),intent(out) :: J(nbast,nbast,ndmat)
+Integer,intent(in)      :: nbast,ndmat,nderiv,geoOrder,magOrder,lupri,luerr
+Real(realk),intent(out) :: J(nbast,nbast,nderiv*ndmat)
 Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
 !
-TYPE(MATRIX),target   :: Jmat(ndmat),Dmat(ndmat)
-Integer               :: mtype_save, idmat
+TYPE(MATRIX),pointer  :: Jmat(:)
+TYPE(MATRIX),target   :: Dmat(ndmat)
+TYPE(MATRIX),pointer  :: Jp(:),Dp(:)
+Integer               :: mtype_save, idmat, ideriv, iderivmat
+logical               :: dogeo, domag
+integer, external     :: num_geo_packed
 real(realk),parameter :: D05 = 0.5_realk
 
 IF (.NOT.state_set) CALL LSQUIT('LSlib_get_Coulomb error: LSlib not initialized',lupri)
 IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_Coulomb. Basis-function mismatch',lupri)
 
+dogeo = geoOrder.GE.1
+domag = magOrder.GE.1
+
+IF (dogeo.AND.domag) CALL LSQUIT('LSlib_get_Coulomb error: Mixed geometrical and magnetic derivatives not implemented',lupri)
+IF (magOrder.GT.1) CALL LSQUIT('LSlib_get_Coulomb error: Magnetic derivative order higher than 1 not implemented',lupri)
+
 !this will most likely fail for ScaLapack
 mtype_save = matrix_type
 matrix_type = mtype_dense
+
+allocate(Jmat(nderiv*ndmat))
+iderivmat = 0
 DO idmat=1,ndmat
-  CALL mat_init(Jmat(idmat),nbast,nbast)
   CALL mat_init(Dmat(idmat),nbast,nbast)
   call dcopy(nbast*nbast,D(1,1,idmat),1,Dmat(idmat)%elms,1)
+  DO ideriv=1,nderiv
+    iderivmat = iderivmat + 1
+    CALL mat_init(Jmat(iderivmat),nbast,nbast)
+  ENDDO
 ENDDO
 
-CALL II_get_coulomb_mat(lupri,luerr,ls%setting,Dmat,Jmat,ndmat)
+IF (domag) THEN !Magnetic deriavtive
+  if (nderiv.NE.3) CALL LSQUIT('LSlib_get_Coulomb error: magnetic nderiv mismatch',lupri)
+  DO idmat=1,ndmat
+    Jp => Jmat(1+(idmat-1)*nderiv:idmat*nderiv)
+    Dp => Dmat(idmat:idmat)
+    call II_get_magderivJ(lupri,luerr,ls%setting,nbast,Dp,Jp)
+  ENDDO
+ELSE IF (dogeo) THEN !Geometric deriavtive
+  if (num_geo_packed(ls%input%MOLECULE%nAtoms,geoOrder).NE.nderiv) &
+     & CALL LSQUIT('LSlib_get_Coulomb error: geometric nderiv mismatch',lupri)
+  call II_get_hodi_eri_contract1(lupri,luerr,ls%setting,Jmat,Dmat,ndmat,3,4,&
+     &                           nbast,nbast,nbast,nbast,nderiv,geoOrder,.FALSE.)
+ELSE !Default, not derivative order
+  if (nderiv.NE.1) CALL LSQUIT('LSlib_get_Coulomb error: nderiv not 1 for undifferentiated case',lupri)
+  CALL II_get_coulomb_mat(lupri,luerr,ls%setting,Dmat,Jmat,ndmat)
+ENDIF
 
+
+
+iderivmat = 0
 DO idmat=1,ndmat
-  call dcopy(nbast*nbast,Jmat(idmat)%elms,1,J(1,1,idmat),1)
-  CALL mat_free(Jmat(idmat))
+  DO ideriv=1,nderiv
+    iderivmat = iderivmat + 1
+    call dcopy(nbast*nbast,Jmat(iderivmat)%elms,1,J(1,1,iderivmat),1)
+    CALL mat_free(Jmat(iderivmat))
+  ENDDO
   CALL mat_free(Dmat(idmat))
 ENDDO
+deallocate(Jmat)
+
 !Scale to remove the factor two assumed for closed-shelled system (internally in II_get_coulomb_mat)
-call dscal(nbast*nbast*ndmat,D05,J,1)
+call dscal(nbast*nbast*nderiv*ndmat,D05,J,1)
 
 matrix_type = mtype_save
 
 END SUBROUTINE LSlib_get_Coulomb
+
+!> \brief Calculates the Exchange AO-matrix
+!> \author S. Reine
+!> \date 2013-01-22
+!> \param K The Exchange AO-matrix
+!> \param D The AO density-matrix
+!> \param nbast The number of oribtals
+!> \param ndmat The number of density matrices
+!> \param dsym True if all density matrices are symmetric
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_Exchange(K,D,nbast,ndmat,dsym,nderiv,geoOrder,magOrder,lupri,luerr,testElectrons)
+  use precision
+!  use TYPEDEF  
+!  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+!  use ls_Integral_Interface
+!  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,ndmat,nderiv,geoOrder,magOrder,lupri,luerr
+Real(realk),intent(out) :: K(nbast,nbast,nderiv*ndmat)
+Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
+Logical,intent(IN)      :: Dsym
+Logical,optional        :: testElectrons
+!
+TYPE(MATRIX),pointer :: Kmat(:)
+TYPE(MATRIX),target  :: Dmat(ndmat),dXCmat
+Integer              :: mtype_save, idmat, iderivmat, ideriv
+real(realk)          :: EdXC,Econt(5)
+logical              :: dogeo, domag
+TYPE(MATRIX),pointer :: Kp(:),Dp(:)
+integer, external    :: num_geo_packed
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_Exchange error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_Exchange. Basis-function mismatch',lupri)
+
+dogeo = geoOrder.GE.1
+domag = magOrder.GE.1
+
+IF (dogeo.AND.domag) CALL LSQUIT('LSlib_get_exchange error: Mixed geometrical and magnetic derivatives not implemented',lupri)
+IF (magOrder.GT.1) CALL LSQUIT('LSlib_get_exchange error: Magnetic derivative order higher than 1 not implemented',lupri)
+
+!this will most likely fail for ScaLapack
+mtype_save = matrix_type
+matrix_type = mtype_dense
+allocate(Kmat(nderiv*ndmat))
+iderivmat = 0
+DO idmat=1,ndmat
+  CALL mat_init(Dmat(idmat),nbast,nbast)
+  call dcopy(nbast*nbast,D(1,1,idmat),1,Dmat(idmat)%elms,1)
+  DO ideriv=1,nderiv
+    iderivmat = iderivmat + 1
+    CALL mat_init(Kmat(iderivmat),nbast,nbast)
+    call mat_zero(Kmat(iderivmat))
+  ENDDO
+ENDDO
+
+IF (domag) THEN !Magnetic deriavtive
+  IF (ls%input%dalton%ADMM_EXCHANGE) &
+     & CALL LSQUIT('LSlib_get_exchange error: ADMM not available for magnetic derivative case',lupri)
+  if (nderiv.NE.3) CALL LSQUIT('LSlib_get_exchange error: magnetic nderiv mismatch',lupri)
+  DO idmat=1,ndmat
+    Kp => Kmat(1+(idmat-1)*nderiv:idmat*nderiv)
+    Dp => Dmat(idmat:idmat)
+    call II_get_magderivK(lupri,luerr,ls%setting,nbast,Dp,Kp)
+  ENDDO
+ELSE IF (dogeo) THEN !Geometric deriavtive
+  IF (ls%input%dalton%ADMM_EXCHANGE) &
+     & CALL LSQUIT('LSlib_get_exchange error: ADMM not available for geometric derivative case',lupri)
+  if (num_geo_packed(ls%input%MOLECULE%nAtoms,geoOrder).NE.nderiv) &
+     & CALL LSQUIT('LSlib_get_exchange error: geometric nderiv mismatch',lupri)
+  call II_get_hodi_eri_contract1(lupri,luerr,ls%setting,Kmat,Dmat,ndmat,2,4,&
+     &                           nbast,nbast,nbast,nbast,nderiv,geoOrder,.FALSE.)
+ELSE !Default, not derivative order
+  if (nderiv.NE.1) CALL LSQUIT('LSlib_get_exchange error: nderiv not 1 for undifferentiated case',lupri)
+  IF (ls%input%dalton%ADMM_EXCHANGE) THEN
+    IF (present(testElectrons)) ls%setting%scheme%dft%testNelectrons = testElectrons
+    call mat_init(dXCmat,nbast,nbast)
+    DO idmat=1,ndmat
+      CALL II_get_admm_exchange_mat(LUPRI,LUERR,ls%SETTING,ls%optlevel,Dmat(idmat),Kmat(idmat),dXCmat,1,EdXC,Dsym,Econt,.FALSE.)
+      call mat_daxpy(1.E0_realk,dXCmat,Kmat(idmat))
+    ENDDO
+    CALL mat_free(dXCmat)
+  ELSE
+    CALL II_get_exchange_mat(lupri,luerr,ls%setting,Dmat,ndmat,Dsym,Kmat)
+  ENDIF
+ENDIF
+
+iderivmat = 0
+DO idmat=1,ndmat
+  DO ideriv=1,nderiv
+    iderivmat = iderivmat + 1
+    call dcopy(nbast*nbast,Kmat(iderivmat)%elms,1,K(1,1,iderivmat),1)
+    CALL mat_free(Kmat(iderivmat))
+  ENDDO
+  CALL mat_free(Dmat(idmat))
+ENDDO
+deallocate(Kmat)
+
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_get_Exchange
+
+!> \brief Calculates the exchange-correlation AO-matrix
+!> \author S. Reine
+!> \date 2013-01-23
+!> \param XC The AO XC-matrix
+!> \param D The AO density-matrix
+!> \param EXC The XC energy
+!> \param testElectrons The number of oribtals
+!> \param nbast The number of oribtals
+!> \param ndmat The number of density matrices
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_XC(XC,D,EXC,nbast,ndmat,nderiv,geoOrder,magOrder,lupri,luerr,testElectrons)
+  use precision
+  use Matrix_module
+  use Matrix_Operations
+  use memory_handling
+  use II_XC_interfaceModule
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,ndmat,nderiv,geoOrder,magOrder,lupri,luerr
+Real(realk),intent(out) :: XC(nbast,nbast,ndmat),EXC(ndmat)
+Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
+logical,intent(in)      :: testElectrons
+!
+TYPE(MATRIX),target  :: XCmat(ndmat),Dmat(ndmat)
+Integer              :: mtype_save, idmat
+logical              :: dogeo, domag
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_XC error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_XC. Basis-function mismatch',lupri)
+
+dogeo = geoOrder.GE.1
+domag = magOrder.GE.1
+
+IF (dogeo.AND.domag) CALL LSQUIT('LSlib_get_XC error: Mixed geometrical and magnetic derivatives not implemented',lupri)
+IF (magOrder.GT.0) CALL LSQUIT('LSlib_get_XC error: Magnetic derivative order higher than 0 not implemented',lupri)
+IF (geoOrder.GT.0) CALL LSQUIT('LSlib_get_XC error: Geometric derivative order higher than 0 not implemented',lupri)
+
+!this will most likely fail for ScaLapack
+mtype_save = matrix_type
+matrix_type = mtype_dense
+DO idmat=1,ndmat
+  CALL mat_init(XCmat(idmat),nbast,nbast)
+  call mat_zero(XCmat(idmat))
+  CALL mat_init(Dmat(idmat),nbast,nbast)
+  call dcopy(nbast*nbast,D(1,1,idmat),1,Dmat(idmat)%elms,1)
+ENDDO
+
+ls%setting%scheme%dft%testNelectrons = testElectrons
+IF (ls%setting%do_dft) THEN
+  CALL II_get_xc_Fock_mat(lupri,luerr,ls%setting,nbast,Dmat,XCmat,EXC,ndmat)
+ENDIF
+
+DO idmat=1,ndmat
+  call dcopy(nbast*nbast,XCmat(idmat)%elms,1,XC(1,1,idmat),1)
+  CALL mat_free(XCmat(idmat))
+  CALL mat_free(Dmat(idmat))
+ENDDO
+
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_get_XC
+
+
+!> \brief Calculates the one-electron AO-matrix
+!> \author S. Reine
+!> \date 2010-02-26
+!> \param h1 The one-electron AO-matrix
+!> \param nbast The number of oribtals
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_h1(h1,nbast,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,lupri,luerr
+Real(realk),intent(out) :: h1(nbast,nbast)
+!
+TYPE(MATRIX),target :: h
+Integer             :: mtype_save
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_h1 error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_h1. Basis-function mismatch',lupri)
+
+!this will most likely fail for MPI ask Thomas (or call call mat_select_type)
+mtype_save = matrix_type
+matrix_type = mtype_dense
+CALL mat_init(h,nbast,nbast)
+
+CALL II_get_h1(lupri,luerr,ls%setting,h)
+
+call dcopy(nbast*nbast,h%elms,1,h1,1)
+
+CALL mat_free(h)
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_get_h1
+
+!> \brief Calculates the kinetic-energy AO-matrix
+!> \author S. Reine
+!> \date 2019-11-14
+!> \param h1 The kinetic-energy AO-matrix
+!> \param nbast The number of oribtals
+!> \param nDeriv The number of derivative components
+!> \param geoOrder The geometrical-derivative order
+!> \param magOrder The magnetical-derivative order
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_kinetic_mat(h1,nbast,nDeriv,geoOrder,magOrder,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,nDeriv,geoOrder,magOrder,lupri,luerr
+Real(realk),intent(out) :: h1(nbast,nbast,nDeriv)
+!
+TYPE(MATRIX)      :: h(nDeriv)
+Integer           :: mtype_save, ideriv
+logical           :: dogeo,domag
+integer, external :: num_geo_packed
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_kinetic_mat error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_kinetic_mat. Basis-function mismatch',lupri)
+
+dogeo = geoOrder.GE.1
+domag = magOrder.GE.1
+
+IF (dogeo.AND.domag) CALL LSQUIT('LSlib_get_kinetic_mat error: Mixed geometrical and magnetic derivatives not implemented',lupri)
+IF (magOrder.GT.1) CALL LSQUIT('LSlib_get_kinetic_mat error: Magnetic derivative order higher than 1 not implemented',lupri)
+
+mtype_save = matrix_type
+matrix_type = mtype_dense
+DO ideriv=1,nderiv
+  CALL mat_init(h(ideriv),nbast,nbast)
+  CALL mat_zero(h(ideriv))
+ENDDO
+
+IF (domag) THEN !Magnetic deriavtive
+  if (nderiv.NE.3) CALL LSQUIT('LSlib_get_kinetic_mat error: magnetic nderiv mismatch',lupri)
+  call LSQUIT('LSlib_get_kinetic_mat, magnetic derivatives not available',lupri)
+  !Simen: Some combination of ANGMOM and LONMOM
+ELSE IF (dogeo) THEN !Geometric deriavtive
+  if (num_geo_packed(ls%input%MOLECULE%nAtoms,geoOrder).NE.nderiv) &
+     & CALL LSQUIT('LSlib_get_kinetic_mat error: geometric nderiv mismatch',lupri)
+  call II_get_hodi_1el_mat(lupri,luerr,ls%setting,h,'kinetic',nbast,nbast,nderiv,1,geoOrder)
+ELSE !Default, not derivative order
+  if (nderiv.NE.1) CALL LSQUIT('LSlib_get_kinetic_mat error: nderiv not 1 for undifferentiated case',lupri)
+  CALL II_get_kinetic(lupri,luerr,ls%setting,h(1))
+ENDIF
+
+DO ideriv=1,nderiv
+  call dcopy(nbast*nbast,h(ideriv)%elms,1,h1(1,1,ideriv),1)
+  CALL mat_free(h(ideriv))
+ENDDO
+
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_get_kinetic_mat
+
+!> \brief Calculates the nuclear-electron-attraction AO-matrix
+!> \author S. Reine
+!> \date 2019-11-14
+!> \param h1 The nuclear-electron-attraction AO-matrix
+!> \param nbast The number of oribtals
+!> \param nDeriv The number of derivative components
+!> \param geoOrder The geometrical-derivative order
+!> \param magOrder The magnetical-derivative order
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_nucel_mat(h1,nbast,nDeriv,geoOrder,magOrder,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,nDeriv,geoOrder,magOrder,lupri,luerr
+Real(realk),intent(out) :: h1(nbast,nbast,nDeriv)
+!
+TYPE(MATRIX)      :: h(nDeriv)
+Integer           :: mtype_save, ideriv
+logical           :: dogeo,domag
+integer, external :: num_geo_packed
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_nucel_mat error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_nucel_mat. Basis-function mismatch',lupri)
+
+dogeo = geoOrder.GE.1
+domag = magOrder.GE.1
+
+IF (dogeo.AND.domag) CALL LSQUIT('LSlib_get_nucel_mat error: Mixed geometrical and magnetic derivatives not implemented',lupri)
+IF (magOrder.GT.1) CALL LSQUIT('LSlib_get_nucel_mat error: Magnetic derivative order higher than 1 not implemented',lupri)
+
+!this will most likely fail for MPI ask Thomas (or call call mat_select_type)
+mtype_save = matrix_type
+matrix_type = mtype_dense
+DO ideriv=1,nderiv
+  CALL mat_init(h(ideriv),nbast,nbast)
+  CALL mat_zero(h(ideriv))
+ENDDO
+
+IF (domag) THEN !Magnetic deriavtive
+  if (nderiv.NE.3) CALL LSQUIT('LSlib_get_nucel_mat error: magnetic nderiv mismatch',lupri)
+  call LSQUIT('LSlib_get_nucel_mat, magnetic derivatives not available',lupri)
+  !Simen: Some combination of ANGMOM and LONMOM
+ELSE IF (dogeo) THEN !Geometric deriavtive
+  if (num_geo_packed(ls%input%MOLECULE%nAtoms,geoOrder).NE.nderiv) &
+     & CALL LSQUIT('LSlib_get_nucel_mat error: geometric nderiv mismatch',lupri)
+  call II_get_hodi_1el_mat(lupri,luerr,ls%setting,h,'nucel',nbast,nbast,nderiv,1,geoOrder)
+ELSE !Default, not derivative order
+  if (nderiv.NE.1) CALL LSQUIT('LSlib_get_nucel_mat error: nderiv not 1 for undifferentiated case',lupri)
+  call II_get_nucel_mat(lupri,luerr,ls%setting,h(1))
+ENDIF
+
+DO ideriv=1,nderiv
+  call dcopy(nbast*nbast,h(ideriv)%elms,1,h1(1,1,ideriv),1)
+  CALL mat_free(h(ideriv))
+ENDDO
+
+matrix_type = mtype_save
+
+END SUBROUTINE LSlib_get_nucel_mat
+!> \brief Calculates the 4-center 2-electron AO electron-repulsion integrals (ERI)
+!> \author S. Reine
+!> \date 2013-01-20
+!> \param eri The 4-center 2-electron AO integrals
+!> \param nbast The number of oribtals
+!> \param dirac Specifies Dirac or Mulliken notation
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_eri(eri,dims,intspec,dirac,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: lupri,luerr
+integer, intent(in)     :: dims(5)
+character,intent(in)    :: intspec(5)
+Real(realk),intent(out) :: eri(dims(1),dims(2),dims(3),dims(4),dims(5))
+Logical,intent(IN)      :: dirac
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_4center_eri error: LSlib not initialized',lupri)
+
+CALL II_get_4center_eri(lupri,luerr,ls%setting,eri,&
+     & dims(1),dims(2),dims(3),dims(4),intspec,dirac)
+
+END SUBROUTINE LSlib_get_eri
+
+!> \brief Calculates the differentiated 4-center 2-electron AO electron-repulsion integrals (ERI)
+!> \author S. Reine
+!> \date 2013-01-20
+!> \param eri The 4-center 2-electron AO integrals
+!> \param nbast The number of oribtals
+!> \param geoOrder The the geometry differential order (0 regular integrals, 1 first order integral derivatives, etc.)
+!> \param nGeoComp The number of derivative components (1 for 0th order, 3*nAtoms for 1st order, (3*nAtoms)**2 for 2nd, etc.)
+!> \param dirac Specifies Dirac or Mulliken notation
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_4center_eri_geoderiv(eri,nbast,geoOrder,nGeoComp,dirac,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,lupri,luerr
+Real(realk),intent(out) :: eri(nbast,nbast,nbast,nbast,nGeoComp)
+Integer,intent(IN)      :: geoOrder,nGeoComp
+Logical,intent(IN)      :: dirac
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_4center_eri_geoderiv error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_4center_eri_geoderiv. Basis-function mismatch',lupri)
+
+CALL II_get_hodi_eri_4center(lupri,luerr,ls%setting,eri,nbast,nbast,nbast,nbast,nGeoComp,dirac=dirac,geoderiv=geoOrder)
+
+END SUBROUTINE LSlib_get_4center_eri_geoderiv
+
+!> \brief Calculates the differentiated 1-electron AO integrals
+!> \author S. Reine
+!> \date 2013-01-20
+!> \param 1el The 2-center 1-electron AO integrals (for nucel the nucei are implictly summed)
+!> \param nbast The number of oribtals
+!> \param geoOrder The the geometry differential order (0 regular integrals, 1 first order integral derivatives, etc.)
+!> \param nDeriv The number of derivative components (1 for 0th order, 3*nAtoms for 1st order, (3*nAtoms)**2 for 2nd, etc.)
+!> \param nComp The number of operator components
+!> \param dirac Specifies Dirac or Mulliken notation
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_get_1el_geoderiv(oneEl,oneElType,nbast,nAtoms,geoOrder,nDeriv,nComp,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+IMPLICIT NONE
+Integer,intent(in)      :: nbast,nAtoms,lupri,luerr
+Integer,intent(IN)      :: geoOrder,nDeriv,nComp
+Real(realk),intent(out) :: oneEl(nbast,nbast,1,1,nDeriv,nComp)
+Character(*),intent(IN) :: oneElType
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_1el_geoderiv error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_1el_geoderiv. Basis-function mismatch',lupri)
+
+CALL II_get_hodi_1el(lupri,luerr,ls%setting,oneEl,oneElType,nbast,nbast,nDeriv,nComp,geoderiv=geoOrder)
+
+END SUBROUTINE LSlib_get_1el_geoderiv
+
+!> \brief Calculates the AO electrostatic potential matrix
+!> \author S. Reine
+!> \date 2020-05-20
+!> \param ep_mat Electrostatic-potential matrix
+!> \param moments Multipole moments
+!> \param nbasis The number of AO basis functions
+!> \param points Multipole expansion points
+!> \param nPoints The number of points
+!> \param nEPcomp The number of electrostatic-potential components
+!> \param startEP The start order of the EP moments - 0 charge, 1 dipole, etc
+!> \param endEP The end order of the EP moments - 0 charge, 1 dipole, etc
+!> \param nderiv The total number of derivative components (geometric and magnetic)
+!> \param geoOrder The geometrical derivative order
+!> \param magOrder The magnetic derivative order
+!> \param lupri The default output unit
+!> \param luerr The error output unit
+!> Calculates the Coulomb interaction between AO products and an expansion of point 
+!> multipole moments, where (startEP, endEP) sets the range of multipole-moment 
+!> orders --- endEP must be greater than or equal to startEP
+!> Matrix elements: ep_ab = \sum_C (ab|C) q_C
+subroutine LSlib_get_ep_matrix(ep_mat, moments, nbast, points, nPoints, nEPcomp, startEP, endEP, &
+     &                         nDeriv, geoOrder, magOrder, lupri, luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_operations
+  use integralinterfaceMod
+  use lslib_state
+  implicit none
+integer, intent(in)        :: nbast, nPoints, nEPcomp, startEP, endEP, nDeriv, geoOrder, magOrder, lupri, luerr
+real(realk), intent(inout) :: ep_mat(nbast,nbast,nDeriv)
+real(realk), intent(in)    :: moments(nPoints, nEPcomp) 
+real(realk), intent(in)    :: points(3, nPoints)
+!
+Integer      :: mtype_save,iDeriv
+type(matrix) :: ep(nDeriv)
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_ep_matrix error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_ep_matrix. Basis-function mismatch',lupri)
+
+!this will most likely fail for ScaLapack
+mtype_save = matrix_type
+matrix_type = mtype_dense
+
+IF (magOrder .GE. 1) THEN
+  call LSQUIT('Error in LSlib_get_ep_matrix. magOrder > 0 not implemented',lupri)
+ELSE
+  DO iDeriv=1,nDeriv
+    call mat_init(ep(iDeriv),nbast,nbast)
+    call mat_zero(ep(iDeriv))
+  ENDDO
+
+  call II_get_ep_mat(lupri,luerr,ls%setting,ep,npoints,points,moments,startEP,endEP,nEPcomp,geoOrder,nDeriv)
+
+  DO iDeriv=1,nDeriv
+    call mat_to_full(ep(iDeriv),1E0_realk,ep_mat(:,:,iDeriv))
+    call mat_free(ep(iDeriv))
+  ENDDO
+ENDIF
+
+matrix_type = mtype_save
+
+end subroutine LSlib_get_ep_matrix
+
+!> \brief Calculates the electronic electrostatic-potential vector
+!> \author S. Reine
+!> \date 2020-05-20
+!> \param ep_vec Electrostatic-potential vector
+!> \param Dmat AO density matrix
+!> \param nbast The number of AO basis functions
+!> \param ndmat The number AO density matrices
+!> \param points Multipole expansion points
+!> \param nPoints The number of points
+!> \param nEPcomp The number of electrostatic-potential components
+!> \param startEP The start order of the EP moments - 0 charge, 1 dipole, etc
+!> \param endEP The end order of the EP moments - 0 charge, 1 dipole, etc
+!> \param nderiv The total number of derivative components (geometric and magnetic)
+!> \param geoOrder The geometrical derivative order
+!> \param magOrder The magnetic derivative order
+!> \param lupri The default output unit
+!> \param luerr The error output unit
+!> Calculates the Coulomb interaction between the electron density and point 
+!> multipole moments, where (startEP, endEP) sets the range of multipole-moment 
+!> orders --- endEP must be greater than or equal to startEP
+!> Vector elements: ep_C = \sum_ab D_ab (ab|C)
+subroutine LSlib_get_ep_vector(ep_vec, Dmat, nbast, ndmat, points, nPoints, nEPcomp, startEP, endEP, &
+ &                         nDeriv, geoOrder, magOrder, lupri, luerr) 
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_operations
+  use integralinterfaceMod
+  use lslib_state
+  implicit none
+integer, intent(in)        :: nbast, ndmat, nPoints, nEPcomp, startEP, endEP, nDeriv
+integer, intent(in)        :: geoOrder, magOrder, lupri, luerr
+real(realk), intent(inout), target :: ep_vec(nPoints, nDeriv, nEPcomp, ndmat)
+real(realk), intent(in)    :: Dmat(nbast, nbast, ndmat)
+real(realk), intent(in)    :: points(3, nPoints)
+!
+Integer      :: mtype_save, idmat
+type(matrix) :: D(ndmat)
+real(realk),pointer :: ep_elements(:)
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_ep_vector error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_ep_vector. Basis-function mismatch',lupri)
+
+!this will most likely fail for ScaLapack
+mtype_save = matrix_type
+matrix_type = mtype_dense
+
+DO idmat=1,ndmat
+  call mat_init(D(idmat),nbast,nbast)
+  call mat_set_from_full(Dmat(:,:,idmat),1E0_realk,D(idmat))
+ENDDO
+
+IF (magOrder .GE. 1) THEN
+  call LSQUIT('Error in LSlib_get_ep_vector. magOrder > 0 not implemented',lupri)
+ELSE
+  DO idmat=1,ndmat
+    !ep_elements(1:nPoints*nDeriv*nEPcomp) =>  ep_vec(1:nPoints, 1:nDeriv, 1:nEPcomp, idmat)
+    ep_elements(1:nPoints*nDeriv*nEPcomp) =>  ep_vec(:, :, :, idmat)
+    call II_get_ep_potential(lupri,luerr,ls%setting,points,npoints,D(idmat),&
+       &                     ep_elements,startEP,endEP,nEPcomp,geoOrder,nDeriv)
+  ENDDO
+ENDIF
+
+DO idmat=1,ndmat
+  call mat_free(D(idmat))
+ENDDO
+
+matrix_type = mtype_save
+
+end subroutine LSlib_get_ep_vector
+
+!> \brief Calculates the AO electrostatic potential integrals
+!> \author S. Reine
+!> \date 2020-05-20
+!> \param ep_int Electrostatic-potential integrals
+!> \param nbast The number of AO basis functions
+!> \param points Multipole expansion points
+!> \param nPoints The number of points
+!> \param nEPcomp The number of electrostatic-potential components
+!> \param startEP The start order of the EP moments - 0 charge, 1 dipole, etc
+!> \param endEP The end order of the EP moments - 0 charge, 1 dipole, etc
+!> \param nderiv The total number of derivative components (geometric and magnetic)
+!> \param geoOrder The geometrical derivative order
+!> \param magOrder The magnetic derivative order
+!> Calculates Coulomb interaction between AO products and point multipole moments, 
+!> where (startEP, endEP) sets the range of multipole-moment orders --- endEP must 
+!> be greater than or equal to startEP
+!> Integral elements: (C|ab)
+!> i.e. the Coulomb interaction between a point multipole C, and the product between 
+!> the two AO basis functions a and b
+subroutine LSlib_get_ep_integrals(ep_int, nbast, points, nPoints, nEPcomp, startEP, endEP, &
+ &                                nDeriv, geoOrder, magOrder, lupri, luerr)
+  use precision
+  use molecule_typetype, only: moleculeinfo
+  use molecule_type, only: build_pointMolecule, free_moleculeinfo
+  use typedef, only: typedef_setMolecules
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_operations
+  use integralinterfaceMod
+  use ls_Integral_Interface, only: ls_setDefaultFragments
+  use lsparameters
+  use lslib_state
+  implicit none
+integer, intent(in)        :: nbast, nPoints, nEPcomp, startEP, endEP, nDeriv, geoOrder, magOrder, lupri, luerr
+real(realk), intent(inout),target :: ep_int(nbast,nbast,nPoints,nDeriv,nEPcomp)
+real(realk), intent(in)    :: points(3, nPoints)
+!
+Integer                    :: mtype_save
+type(moleculeinfo)         :: R
+type(moleculeinfo),pointer :: molecule
+real(realk), pointer       :: ep_elements(:)
+
+IF (.NOT.state_set) CALL LSQUIT('LSlib_get_ep_integrals error: LSlib not initialized',lupri)
+IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_ep_integrals. Basis-function mismatch',lupri)
+
+!this will most likely fail for ScaLapack
+mtype_save = matrix_type
+matrix_type = mtype_dense
+
+IF (magOrder .GE. 1) THEN
+  call LSQUIT('Error in LSlib_get_ep_integrals. magOrder > 0 not implemented',lupri)
+ELSE
+  molecule => ls%setting%molecule(1)%p
+
+  call build_pointMolecule(R,points,npoints,lupri)
+  call typedef_setMolecules(ls%setting,molecule,1,2,R,3)
+  CALL ls_setDefaultFragments(ls%setting)
+
+  ep_elements(1:nbast*nbast*nPoints*nDeriv*nEPcomp) => ep_int(:,:,:,:,:)
+  call II_get_ep_integrals_ab(ep_elements,ls%setting,AORdefault,AORdefault,nbasis,nbasis,npoints,&
+    &                         (/startEP,endEP,nEPcomp/),lupri,luerr,geoOrder,nDeriv)
+
+  call free_Moleculeinfo(R)
+  call typedef_setMolecules(ls%setting,molecule,1,2,3,4)
+ENDIF
+
+matrix_type = mtype_save
+
+end subroutine LSlib_get_ep_integrals
+
 
 !> \brief Calculates the MOs by diagonalization
 !> \author S. Reine
@@ -447,380 +1188,6 @@ call mem_dealloc(E)
 matrix_type = mtype_save
 
 END SUBROUTINE LSlib_diagonal_density
-
-!> \brief Calculates the Exchange AO-matrix
-!> \author S. Reine
-!> \date 2013-01-22
-!> \param K The Exchange AO-matrix
-!> \param D The AO density-matrix
-!> \param nbast The number of oribtals
-!> \param ndmat The number of density matrices
-!> \param dsym True if all density matrices are symmetric
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_Exchange(K,D,nbast,ndmat,dsym,lupri,luerr,testElectrons)
-  use precision
-!  use TYPEDEF  
-!  use TYPEDEFTYPE  
-  use Matrix_module
-  use Matrix_Operations
-!  use ls_Integral_Interface
-!  use daltonInfo
-  use integralinterfaceMod
-  use memory_handling
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: nbast,ndmat,lupri,luerr
-Real(realk),intent(out) :: K(nbast,nbast,ndmat)
-Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
-Logical,intent(IN)      :: Dsym
-Logical,optional        :: testElectrons
-!
-TYPE(MATRIX),target  :: Kmat(ndmat),Dmat(ndmat),dXCmat
-Integer              :: mtype_save, idmat
-real(realk)          :: EdXC,Econt(5)
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_Exchange error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_Exchange. Basis-function mismatch',lupri)
-
-!this will most likely fail for ScaLapack
-mtype_save = matrix_type
-matrix_type = mtype_dense
-DO idmat=1,ndmat
-  CALL mat_init(Kmat(idmat),nbast,nbast)
-  call mat_zero(Kmat(idmat))
-  CALL mat_init(Dmat(idmat),nbast,nbast)
-  call dcopy(nbast*nbast,D(1,1,idmat),1,Dmat(idmat)%elms,1)
-ENDDO
-
-IF (ls%input%dalton%ADMM_EXCHANGE) THEN
-  IF (present(testElectrons)) ls%setting%scheme%dft%testNelectrons = testElectrons
-  call mat_init(dXCmat,nbast,nbast)
-  DO idmat=1,ndmat
-    CALL II_get_admm_exchange_mat(LUPRI,LUERR,ls%SETTING,ls%optlevel,Dmat(idmat),Kmat(idmat),dXCmat,1,EdXC,Dsym,Econt,.FALSE.)
-    call mat_daxpy(1.E0_realk,dXCmat,Kmat(idmat))
-  ENDDO
-  CALL mat_free(dXCmat)
-ELSE
-  CALL II_get_exchange_mat(lupri,luerr,ls%setting,Dmat,ndmat,Dsym,Kmat)
-ENDIF
-
-DO idmat=1,ndmat
-  call dcopy(nbast*nbast,Kmat(idmat)%elms,1,K(1,1,idmat),1)
-  CALL mat_free(Kmat(idmat))
-  CALL mat_free(Dmat(idmat))
-ENDDO
-
-matrix_type = mtype_save
-
-END SUBROUTINE LSlib_get_Exchange
-
-!> \brief Calculates the exchange-correlation AO-matrix
-!> \author S. Reine
-!> \date 2013-01-23
-!> \param XC The AO XC-matrix
-!> \param D The AO density-matrix
-!> \param EXC The XC energy
-!> \param testElectrons The number of oribtals
-!> \param nbast The number of oribtals
-!> \param ndmat The number of density matrices
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_XC(XC,D,EXC,nbast,ndmat,lupri,luerr,testElectrons)
-  use precision
-  use Matrix_module
-  use Matrix_Operations
-  use memory_handling
-  use II_XC_interfaceModule
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: nbast,ndmat,lupri,luerr
-Real(realk),intent(out) :: XC(nbast,nbast,ndmat),EXC(ndmat)
-Real(realk),intent(in)  :: D(nbast,nbast,ndmat)
-logical,intent(in)      :: testElectrons
-!
-TYPE(MATRIX),target  :: XCmat(ndmat),Dmat(ndmat)
-Integer              :: mtype_save, idmat
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_XC error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_XC. Basis-function mismatch',lupri)
-
-!this will most likely fail for ScaLapack
-mtype_save = matrix_type
-matrix_type = mtype_dense
-DO idmat=1,ndmat
-  CALL mat_init(XCmat(idmat),nbast,nbast)
-  call mat_zero(XCmat(idmat))
-  CALL mat_init(Dmat(idmat),nbast,nbast)
-  call dcopy(nbast*nbast,D(1,1,idmat),1,Dmat(idmat)%elms,1)
-ENDDO
-
-ls%setting%scheme%dft%testNelectrons = testElectrons
-IF (ls%setting%do_dft) THEN
-  CALL II_get_xc_Fock_mat(lupri,luerr,ls%setting,nbast,Dmat,XCmat,EXC,ndmat)
-ENDIF
-
-DO idmat=1,ndmat
-  call dcopy(nbast*nbast,XCmat(idmat)%elms,1,XC(1,1,idmat),1)
-  CALL mat_free(XCmat(idmat))
-  CALL mat_free(Dmat(idmat))
-ENDDO
-
-matrix_type = mtype_save
-
-END SUBROUTINE LSlib_get_XC
-
-
-!> \brief Calculates the one-electron AO-matrix
-!> \author S. Reine
-!> \date 2010-02-26
-!> \param h1 The one-electron AO-matrix
-!> \param nbast The number of oribtals
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_h1(h1,nbast,lupri,luerr)
-  use precision
-  use TYPEDEF  
-  use TYPEDEFTYPE  
-  use Matrix_module
-  use Matrix_Operations
-  use ls_Integral_Interface
-  use daltonInfo
-  use integralinterfaceMod
-  use memory_handling
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: nbast,lupri,luerr
-Real(realk),intent(out) :: h1(nbast,nbast)
-!
-TYPE(MATRIX),target :: h
-Integer             :: mtype_save
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_h1 error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_h1. Basis-function mismatch',lupri)
-
-!this will most likely fail for MPI ask Thomas (or call call mat_select_type)
-mtype_save = matrix_type
-matrix_type = mtype_dense
-CALL mat_init(h,nbast,nbast)
-
-CALL II_get_h1(lupri,luerr,ls%setting,h)
-
-call dcopy(nbast*nbast,h%elms,1,h1,1)
-
-CALL mat_free(h)
-matrix_type = mtype_save
-
-END SUBROUTINE LSlib_get_h1
-
-!> \brief Calculates the kinetic-energy AO-matrix
-!> \author S. Reine
-!> \date 2019-11-14
-!> \param h1 The kinetic-energy AO-matrix
-!> \param nbast The number of oribtals
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_kinetic_mat(h1,nbast,lupri,luerr)
-  use precision
-  use TYPEDEF  
-  use TYPEDEFTYPE  
-  use Matrix_module
-  use Matrix_Operations
-  use ls_Integral_Interface
-  use daltonInfo
-  use integralinterfaceMod
-  use memory_handling
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: nbast,lupri,luerr
-Real(realk),intent(out) :: h1(nbast,nbast)
-!
-TYPE(MATRIX),target :: h
-Integer             :: mtype_save
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_kinetic_mat error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_kinetic_mat. Basis-function mismatch',lupri)
-
-mtype_save = matrix_type
-matrix_type = mtype_dense
-CALL mat_init(h,nbast,nbast)
-
-CALL II_get_kinetic(lupri,luerr,ls%setting,h)
-
-call dcopy(nbast*nbast,h%elms,1,h1,1)
-
-CALL mat_free(h)
-matrix_type = mtype_save
-
-END SUBROUTINE LSlib_get_kinetic_mat
-
-!> \brief Calculates the nuclear-electron-attraction AO-matrix
-!> \author S. Reine
-!> \date 2019-11-14
-!> \param h1 The nuclear-electron-attraction AO-matrix
-!> \param nbast The number of oribtals
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_nucel_mat(h1,nbast,lupri,luerr)
-  use precision
-  use TYPEDEF  
-  use TYPEDEFTYPE  
-  use Matrix_module
-  use Matrix_Operations
-  use ls_Integral_Interface
-  use daltonInfo
-  use integralinterfaceMod
-  use memory_handling
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: nbast,lupri,luerr
-Real(realk),intent(out) :: h1(nbast,nbast)
-!
-TYPE(MATRIX),target :: h
-Integer             :: mtype_save
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_nucel_mat error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_nucel_mat. Basis-function mismatch',lupri)
-
-mtype_save = matrix_type
-matrix_type = mtype_dense
-CALL mat_init(h,nbast,nbast)
-
-CALL II_get_nucel_mat(lupri,luerr,ls%setting,h)
-
-call dcopy(nbast*nbast,h%elms,1,h1,1)
-
-CALL mat_free(h)
-matrix_type = mtype_save
-
-END SUBROUTINE LSlib_get_nucel_mat
-!> \brief Calculates the 4-center 2-electron AO electron-repulsion integrals (ERI)
-!> \author S. Reine
-!> \date 2013-01-20
-!> \param eri The 4-center 2-electron AO integrals
-!> \param nbast The number of oribtals
-!> \param dirac Specifies Dirac or Mulliken notation
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_eri(eri,dims,intspec,dirac,lupri,luerr)
-  use precision
-  use TYPEDEF  
-  use TYPEDEFTYPE  
-  use Matrix_module
-  use Matrix_Operations
-  use ls_Integral_Interface
-  use daltonInfo
-  use integralinterfaceMod
-  use memory_handling
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: lupri,luerr
-integer, intent(in)     :: dims(5)
-character,intent(in)    :: intspec(5)
-Real(realk),intent(out) :: eri(dims(1),dims(2),dims(3),dims(4),dims(5))
-Logical,intent(IN)      :: dirac
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_4center_eri error: LSlib not initialized',lupri)
-
-CALL II_get_4center_eri(lupri,luerr,ls%setting,eri,&
-     & dims(1),dims(2),dims(3),dims(4),intspec,dirac)
-
-END SUBROUTINE LSlib_get_eri
-
-!> \brief Calculates the differentiated 4-center 2-electron AO electron-repulsion integrals (ERI)
-!> \author S. Reine
-!> \date 2013-01-20
-!> \param eri The 4-center 2-electron AO integrals
-!> \param nbast The number of oribtals
-!> \param geoOrder The the geometry differential order (0 regular integrals, 1 first order integral derivatives, etc.)
-!> \param nGeoComp The number of derivative components (1 for 0th order, 3*nAtoms for 1st order, (3*nAtoms)**2 for 2nd, etc.)
-!> \param dirac Specifies Dirac or Mulliken notation
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_4center_eri_geoderiv(eri,nbast,geoOrder,nGeoComp,dirac,lupri,luerr)
-  use precision
-  use TYPEDEF  
-  use TYPEDEFTYPE  
-  use Matrix_module
-  use Matrix_Operations
-  use ls_Integral_Interface
-  use daltonInfo
-  use integralinterfaceMod
-  use memory_handling
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: nbast,lupri,luerr
-Real(realk),intent(out) :: eri(nbast,nbast,nbast,nbast,nGeoComp)
-Integer,intent(IN)      :: geoOrder,nGeoComp
-Logical,intent(IN)      :: dirac
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_4center_eri_geoderiv error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_4center_eri_geoderiv. Basis-function mismatch',lupri)
-
-CALL II_get_hodi_eri_4center(lupri,luerr,ls%setting,eri,nbast,nbast,nbast,nbast,nGeoComp,dirac=dirac,geoderiv=geoOrder)
-
-END SUBROUTINE LSlib_get_4center_eri_geoderiv
-
-!> \brief Calculates the differentiated 1-electron AO integrals
-!> \author S. Reine
-!> \date 2013-01-20
-!> \param 1el The 2-center 1-electron AO integrals (for nucel the nucei are implictly summed)
-!> \param nbast The number of oribtals
-!> \param geoOrder The the geometry differential order (0 regular integrals, 1 first order integral derivatives, etc.)
-!> \param nDeriv The number of derivative components (1 for 0th order, 3*nAtoms for 1st order, (3*nAtoms)**2 for 2nd, etc.)
-!> \param nComp The number of operator components
-!> \param dirac Specifies Dirac or Mulliken notation
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
-!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
-!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
-!> unit-numbers are provided, the code will crash (when attemting to reopen
-!> a file that is already open).
-SUBROUTINE LSlib_get_1el_geoderiv(oneEl,oneElType,nbast,nAtoms,geoOrder,nDeriv,nComp,lupri,luerr)
-  use precision
-  use TYPEDEF  
-  use TYPEDEFTYPE  
-  use Matrix_module
-  use Matrix_Operations
-  use ls_Integral_Interface
-  use daltonInfo
-  use integralinterfaceMod
-  use memory_handling
-  use lslib_state
-IMPLICIT NONE
-Integer,intent(in)      :: nbast,nAtoms,lupri,luerr
-Integer,intent(IN)      :: geoOrder,nDeriv,nComp
-Real(realk),intent(out) :: oneEl(nbast,nbast,1,1,nDeriv,nComp)
-Character(*),intent(IN) :: oneElType
-
-IF (.NOT.state_set) CALL LSQUIT('LSlib_get_1el_geoderiv error: LSlib not initialized',lupri)
-IF (nbasis.NE.nbast) CALL lsQUIT('Error in LSlib_get_1el_geoderiv. Basis-function mismatch',lupri)
-
-CALL II_get_hodi_1el(lupri,luerr,ls%setting,oneEl,oneElType,nbast,nbast,nDeriv,nComp,geoderiv=geoOrder)
-
-END SUBROUTINE LSlib_get_1el_geoderiv
 
 !> \brief Calculates the gradient of the nuclear potential
 !> \author S. Reine
@@ -1077,6 +1444,8 @@ doDFT = LSlibconfig%opt%calctype.EQ.LSlibconfig%opt%dftcalc
 IF (doDFT) THEN
   CALL II_get_xc_geoderiv_molgrad(lupri,luerr,ls%setting,nbast,D,exGrad,natoms)
 ENDIF
+
+call mat_free(D)
 
 IF (present(testElectrons)) THEN
   ls%setting%scheme%dft%testNelectrons = testNel_save
@@ -1484,6 +1853,7 @@ WRITE(lupri,'(A)')'LSlib Test Successful'
 
 END SUBROUTINE LSlib_debug
 
+end module lslib
 
 !> \brief Calculates the AO-Overlap matrix
 !> \author T. Kjaergaard
@@ -1800,3 +2170,36 @@ subroutine build_setting_from_scratch(input,setting,nbast,nAtoms,Coord,Charge,&
 #endif
 
 end subroutine build_setting_from_scratch
+
+!> \brief The number of unique geometrical derivative components for a given order
+!> \author Simen Reine
+!> \date 26/2-2017
+!> \param N  The number of atoms
+!> \param order Geometrical deriavative order
+INTEGER FUNCTION num_geo_packed(N,order)
+implicit none
+integer, intent(IN) :: N, order
+!
+integer :: i, num, den, nn
+integer :: nGeo
+
+IF (order.EQ.0) THEN
+  nGeo = 1
+ELSE
+  ! The number of derivative components are given as 3N*(3N+1)*...(3N+k)/(k+1)!
+  ! with k is the geometrical derivative order
+  nn = 3*N
+
+  !Collect numerator and denumerator separatly, to avoid round-off errors
+  num = 1
+  den = 1
+  DO i=1,order
+    num = num*nn
+    den = den*i
+    nn = nn + 1
+  ENDDO
+  !At this stage the division returns a pure integer
+  nGeo = num/den
+ENDIF
+num_geo_packed = nGeo
+END FUNCTION num_geo_packed

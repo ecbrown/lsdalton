@@ -22,7 +22,7 @@ if(ENABLE_XCINT)
   include(FetchContent)
 
   set(_xcint_sha256
-    "42ba8e4074614fde2da2f5af6928fbed57478989"
+    "5aade22cab60ceda2de8f6f02d0857c26cf034fd"
     )
   FetchContent_Declare(xcint_sources
     QUIET
@@ -34,6 +34,7 @@ if(ENABLE_XCINT)
 
   set(ENABLE_XCINT_UNIT_TESTS FALSE CACHE BOOL "")
   set(ENABLE_FC_SUPPORT FALSE CACHE BOOL "")
+  set(ENABLE_OPENMP ${ENABLE_OMP} CACHE BOOL "")
 
   if(NOT xcint_sources_POPULATED)
     FetchContent_Populate(xcint_sources)
@@ -66,7 +67,7 @@ if(ENABLE_XCINT)
 endif()
 
 message(STATUS "Fetching and building OpenRSP")
-set(_openrsp_sha256 "8d079322ce41bbcfcfdf77324700517ee3691d71")
+set(_openrsp_sha256 "e34d84acf73f9979053ed4f92846f71d09f97870")
 include(FetchContent)
 FetchContent_Declare(openrsp_sources
   QUIET

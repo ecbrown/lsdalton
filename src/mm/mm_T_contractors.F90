@@ -450,7 +450,7 @@ CONTAINS
 !      ! FIRST DO MULTIPLE T contracted with SAME RHS
 !      !---------------------------------------------
 !
-!      IF (BTEST(T_pairs%ndim,0)) CALL LSQUIT('ndim not EVEN!')
+!      IF (BTEST(T_pairs%ndim,0)) CALL LSQUIT('ndim not EVEN!', -1)
 !      nT = T_pairs%ndim/2
 !
 !      LMAX = 0
@@ -461,7 +461,7 @@ CONTAINS
 !         iRHS = T_pairs%items(j)%paras%RHS_id
 !         ! get *distinct* T-vectors as every second item in batch
 !         T_vectors(i,:) = T_pairs%items(j)%r_ab(:)
-!         IF (iRHS /= iRHS_last) CALL LSQUIT('must have same qlm on RHS') 
+!         IF (iRHS /= iRHS_last) CALL LSQUIT('must have same qlm on RHS', -1) 
 !         iRHS_last = iRHS
 !      END DO
 !

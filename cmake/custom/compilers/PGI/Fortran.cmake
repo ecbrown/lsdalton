@@ -22,9 +22,3 @@ list(APPEND LSDALTON_Fortran_FLAGS_RELEASE
   "-O3"
   "-Mipa=fast"
   )
-
-set_property(
-  GLOBAL
-  PROPERTY
-    COMPILE_DEFINITIONS "VAR_PGI;VAR_PGF90"
-  )

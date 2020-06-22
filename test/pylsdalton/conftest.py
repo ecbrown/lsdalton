@@ -12,6 +12,7 @@ def pylsd_instance(tmp_path_factory):
     yield dal, mol
     destroy()
 
+
 @pytest.fixture(scope="session")
 def dal(tmp_path_factory):
     tmp = tmp_path_factory.mktemp(basename="tmp_pylsd")

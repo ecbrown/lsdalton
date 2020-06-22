@@ -3,22 +3,16 @@ if(ENABLE_BOUNDS_CHECK)
   if(DEFINED CMAKE_Fortran_COMPILER_ID)
     if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
       list(APPEND LSDALTON_Fortran_FLAGS
-        "-fbounds-check"
-        "-Waliasing"
-        "-Wampersand"
-        "-Wcharacter-truncation"
-        "-Wline-truncation"
-        "-Wsurprising"
-        "-Wunderflow"
+        "-fcheck=all"
         )
     endif()
     if(CMAKE_Fortran_COMPILER_ID MATCHES Intel)
       list(APPEND LSDALTON_Fortran_FLAGS
-        "-check all"
-        "-traceback"
-        "-debug all"
-        "-fpstkchk"
+        "-check"
         "-ftrapuv"
+        "-traceback"
+        "-debug"
+        "-fp-stack-check"
         )
     endif()
     if(CMAKE_Fortran_COMPILER_ID MATCHES PGI)

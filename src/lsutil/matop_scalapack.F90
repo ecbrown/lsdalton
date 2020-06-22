@@ -2568,7 +2568,7 @@ module matrix_operations_scalapack
      check =  (((A%nrow/=B%nrow).or.(A%ncol/=B%ncol)).or.((B%nrow/=C%nrow).or.(B%ncol/=C%ncol)))
      if (check) then
        print *,"salapack hadamard prodcut (hmul), matrix sizes are not matching to each other"
-       call lsquit("salapack hadamard prodcut (hmul), matrix sizes are not matching to each other")
+       call lsquit("salapack hadamard prodcut (hmul), matrix sizes are not matching to each other", -1)
      endif
      CALL PDM_SYNC(Job_hmul,A,B,C) 
      AB(1)=alpha
@@ -2621,7 +2621,7 @@ module matrix_operations_scalapack
      check = check.or.(((tb=='t').or.(tb=='T')).and.((B%ncol/=C%nrow).or.(B%nrow/=C%ncol)))
      if (check) then
        print *,"salapack dmul, matrix sizes are not matching to each other with current transp"
-       call lsquit("salapack dmul, matrix sizes are not matching to each other with current transp")
+       call lsquit("salapack dmul, matrix sizes are not matching to each other with current transp", -1)
      endif
 
      ! create storing matrix for transposition and dummy if not transposed
@@ -2703,7 +2703,7 @@ module matrix_operations_scalapack
      check = check.or.(((tb=='t').or.(tb=='T')).and.((B%ncol/=C%nrow).or.(B%nrow/=C%ncol)))
      if (check) then
        print *,"salapack dmul, matrix sizes are not matching to each other with current transp"
-       call lsquit("salapack dmul, matrix sizes are not matching to each other with current transp")
+       call lsquit("salapack dmul, matrix sizes are not matching to each other with current transp", -1)
      endif
 
      ! create storing matrix for transposition and dummy if not transposed

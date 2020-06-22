@@ -1,4 +1,4 @@
-cffi
+cffi>=1.12
 runtest
 pre-commit
 pytest==5.3.1

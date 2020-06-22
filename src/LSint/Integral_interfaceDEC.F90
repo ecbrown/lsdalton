@@ -312,7 +312,7 @@ subroutine II_getBatchOrbitalScreen2(DECscreen,setting,AOfull1,AOfull2,&
         AObasis3 => setting%basis(L2)%p%BINFO(CABBasParam)
      CASE (AOEmpty) !empty
         EmptyA0 = .TRUE.
-        IF(nBatches2.NE.1)call lsquit('Programming error: EmptyAO II_getBatchOrbitalScreen2C')
+        IF(nBatches2.NE.1)call lsquit('Programming error: EmptyAO II_getBatchOrbitalScreen2C', -1)
      CASE DEFAULT
         print*,'case: ',AO(L2)
         WRITE(luerr,*) 'case: ',AO(L2)
@@ -1401,10 +1401,10 @@ SUBROUTINE II_GET_ERI_INTEGRALBLOCK(LUPRI,LUERR,SETTING,&
        & ndimA,ndimB,ndimC,ndimD,batchsizeA,batchsizeB,batchsizeC,batchsizeD,&
        & batchindexA,batchindexB,batchindexC,batchindexD,&
        & offsetA,offsetB,offsetC,offsetD,ndimAs2,ndimBs2,ndimCs2,ndimDs2,'R')
-  IF(ndimAs2.NE.ndimAs)call lsquit('dim1 mismatch in II_GET_ERI_INTEGRALBLOCK')
-  IF(ndimBs2.NE.ndimBs)call lsquit('dim2 mismatch in II_GET_ERI_INTEGRALBLOCK')
-  IF(ndimCs2.NE.ndimCs)call lsquit('dim3 mismatch in II_GET_ERI_INTEGRALBLOCK')
-  IF(ndimDs2.NE.ndimDs)call lsquit('dim4 mismatch in II_GET_ERI_INTEGRALBLOCK')
+  IF(ndimAs2.NE.ndimAs)call lsquit('dim1 mismatch in II_GET_ERI_INTEGRALBLOCK', -1)
+  IF(ndimBs2.NE.ndimBs)call lsquit('dim2 mismatch in II_GET_ERI_INTEGRALBLOCK', -1)
+  IF(ndimCs2.NE.ndimCs)call lsquit('dim3 mismatch in II_GET_ERI_INTEGRALBLOCK', -1)
+  IF(ndimDs2.NE.ndimDs)call lsquit('dim4 mismatch in II_GET_ERI_INTEGRALBLOCK', -1)
 
   DO i=1,4
      IF (intSpec(i).NE.'R')call lsquit('AO Error in II_GET_ERI_INTEGRALBLOCK',-1)
