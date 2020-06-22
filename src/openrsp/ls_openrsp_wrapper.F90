@@ -1599,41 +1599,6 @@ integer(kind=INTK) :: max_mat = 0
                             lupri)
             end if
             
-            ! FIXME MaR: Extra handling to stop the calculation if more than 3 GEO orders
-            ! are requested for any property
-            ! This restriction to be lifted pending resolution of memory issues inside HODI
-            ! 
-
-            kprp = 0
-            
-            do iprp = 1, ls_openrsp_input%ls_rspfun_input%num_props
-            
-               gctr = 0
-               
-               do jprt = 1, ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
-               
-                  if (ls_openrsp_input%ls_rspfun_input%pert_tuple(kprp + jprt) == 1) then
-                  
-                     gctr = gctr + 1
-                  
-                  end if
-                  
-                  if (gctr >= 5) then
-                  
-    call lsquit('ls_openrsp_run>> OpenRSP with > 4 order of geometric pert. temp. disabled  ', &
-                         lupri)
-                  
-                  end if
-               
-               end do
-               
-               kprp = kprp + ls_openrsp_input%ls_rspfun_input%len_tuple(iprp)
-            
-            end do
-
-            ! END FIXME
-            
-            
             ! run the calculations using OpenRSP library
             ierr = OpenRSPGetRSPFun_f(open_rsp,                                          &
                                       F_unpert,                                          &
@@ -1665,6 +1630,11 @@ integer(kind=INTK) :: max_mat = 0
 
         ! general residues
         if (associated(ls_openrsp_input%ls_residue_input)) then
+            ! MaR: Halt execution if residue calculation with DFT is requested
+            if (ls_setting%do_dft) then
+                call lsquit('Residues with OpenRSP currently not supported at the DFT level', &
+                            lupri)
+            end if
             ! checks the validity of excitations
             num_excit_read = maxval(ls_openrsp_input%ls_residue_input%idx_excit)
             if (ls_openrsp_input%ls_decomp%cfg_rsp_nexcit<num_excit_read) then
