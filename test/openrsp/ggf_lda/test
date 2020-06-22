@@ -10,7 +10,7 @@ from runtest_config import configure
 assert version_info.major == 2
 
 f = [
-    get_filter(rel_tolerance=1.0e-5),
+    get_filter(abs_tolerance=2.0e-7),
 ]
 
 f_mem = [
