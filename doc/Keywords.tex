@@ -1896,15 +1896,20 @@ included in this release of \textsc{LSDalton} and the modules to which it is
 connected together have the following limitations:
 
 \begin{itemize}
-  \item While the Hartree--Fock implementation is open-ended, the DFT functionality
-      is currently limited to fourth order geometric derivatives of the exchange-correlation
-      energy. For derivatives with respect to the electric field we can differentiate up
-      to order six.
-  \item The OpenRSP module allows many operator combinations, but we recommend to very carefully verify
-      results for properties for which we have no automated tests
-      (see the test/openrsp folder). Only the combinations which are explictly
-      listed as part of the test set we have verified the results comparing
-      with finite-difference tests.
+  \item While the Hartree--Fock implementation features quite a high level of generality
+      with respect to which properties can be calculated, the DFT functionality
+      is currently more limited in this regard. For instance, while third-order geometric
+      derivatives of the exchange-correlation energy and up to sixth-order electric field
+      derivatives may be calculated with DFT, not all properties containing combinations
+      of such perturbations are available, and the unavailability of certain perturbed
+      Fock-matrix exchange--correlation contributions may further preclude calculation.
+  \item The OpenRSP module allows many operator combinations, but its formalism is recursive
+      and not \textit{ad hoc} for each property,
+      and we recommend to carefully verify results for properties, particularly those 
+      for which we have no automated tests (see Section \ref{subsec:openrsp-tests}).
+  \item In at least one instance, small (sub-1\%) discrepancies were found for properties
+      calculated at the DFT level when compared to numerical differentiation results, and
+      the cause of this has not yet been fully ascertained.
   \item There are several restrictions for residue calculations and they are described
       in further detail in Section \ref{subsec:openrsp-residue}).
   \item Calculations cannot make full use of MPI parallelism although
@@ -1919,10 +1924,12 @@ connected together have the following limitations:
       If both OpenRSP and 64-bit integers are selected, the configuration aborts.
   \item The HODI engine, used for the calculation of differentiated one- and 
       two-electron integrals, currently employs too conservative internal memory 
-      estimates. This in turn restricts calculation of higher-order properties 
-      in combination with high-level basis sets. If you push in this direction 
+      estimates. Attempting to calculate higher-order properties and using large
+      basis sets may both result in inordinately high amounts of memory being allocated.
+      If you attempt such calculations,
       please pay attention to memory usage, and be aware of the potential danger 
-      of using swap memory (which \emph{severly} slows down calculations).
+      of the system resorting to usage of swap memory 
+      (which \emph{severely} slows down calculations).
 \end{itemize}
 
 In addition to this, the following general warnings apply: \textsc{OpenRSP}'s
@@ -1941,7 +1948,7 @@ particularly careful for a) calculations involving response function
 residues, b) calculations involving properties at the DFT level when no DFT-level test
 has been implemented for that property, and c) calculations employing calculation
 rules that depart from the ``simplified guidelines'' (see Section 
-\label{subsec:openrsp-rspfun} for a description).
+\ref{subsec:openrsp-rspfun} for a description).
 
 In light of these warnings and the stated limitations in functionality and performance,
 the present version of \textsc{OpenRSP} should, in summary, be regarded as a tool for the analytic
@@ -1952,7 +1959,7 @@ finite difference methods. Basic functionality to carry out such analysis
 is obtainable from the \textsc{openrsp-numdiff-scripts} script package 
 (github.com/ringholm/openrsp-numdiff-scripts). Furthermore, if the 
 desired property can be calculated with different calculation rules
-(described in Section \label{subsec:openrsp-rspfun}), and such calculations (with differing
+(described in Section \ref{subsec:openrsp-rspfun}), and such calculations (with differing
 rule choices) yield the same result, then that is a further (but not conclusive) indication
 that both such calculations were correct.
 
@@ -2298,7 +2305,8 @@ The $m$-order residues of response functions can be expressed as
     \omega_{B_{\pi_{m}}},\omega_{B_{\pi_{m+1}}}}\biggr]\cdots\biggr],
 \end{align}
 where $\pi_{1},\cdots,\pi_{m},\pi_{m+1}$ are subsets of the set of perturbation
-indices $\{1,\cdots,n\}$, and
+indices $\{1,\cdots,n\}$, and where other perturbing operators in the response function not involved
+in a particular residue (and their associated frequencies) are omitted in this notation, and where
 \begin{equation}
   %\label{eq-openrsp-residues-indices}
   \begin{cases}
@@ -2307,7 +2315,7 @@ indices $\{1,\cdots,n\}$, and
     \cup_{i=1}^{m+1}\pi_{i}=\{1,\cdots,n\},
   \end{cases}
 \end{equation}
-and $\omega_{q_{j}}$~($1\le j\le m$) in the
+and where $\omega_{q_{j}}$~($1\le j\le m$) in the
 residues~(\ref{eq-openrsp-residues}) is a frequency where excitation happens
 from the ground state to an excited state $\left|q_{j}\right\rangle$.
 
@@ -2427,7 +2435,7 @@ For convenience, the following section summarizes the main limitations of the pr
 
 \begin{itemize}
 \item Only single residues,
-\item Only one excited state to be specified for the limit $\lim_{\omega_{B_{\pi_{m}}}\rightarrow\omega_{q_{m}}}$ (the limit $\lim_{\omega_{B_{\pi_{m}}}\rightarrow - \omega_{q_{m}}}$ is not supported),
+\item Only one excited state to be specified for the limit and factor $\lim_{\omega_{B_{\pi_{1}}}\rightarrow\omega_{q_{1}}}(\omega_{B_{\pi_{1}}}-\omega_{q_{1}})$ (other limits with e.g. sign changes for $\omega_{B_{\pi_{1}}}$ or $\omega_{q_{1}}$ are not supported),
 \item Only one \verb|$PROPERTY| section with only one frequency configuration,
 \item ``Non-excitation'' perturbations should have equal frequencies and be appropriate fraction of the chosen excited state's frequency,
 \item Only one perturbation frequency to match the excitation energy (not a sum of perturbation frequencies),
@@ -2437,10 +2445,21 @@ For convenience, the following section summarizes the main limitations of the pr
 \subsection{*RESIDUE example}\label{subsec:openrsp-residue-example}
 
 This section shows \textsc{OpenRSP} input section example for the calculation
-of a response tensor residue which may be used to calculate three-photon absorption~(3PA)
-strength using keywords described in Section~\ref{subsec:openrsp-residue}.
+of a response tensor residue (here involving the first excited state)
+which may be used to calculate three-photon absorption~(3PA)
+strength, where we use the keywords described in Section~\ref{subsec:openrsp-residue}. 
+The full example can be found in \verb|test/openrsp/3pa| as \verb|hf_1.dal|. 
+Expressed on the form of Eq.~\eqref{eq-openrsp-residues} but including also 
+``non-excitation'' perturbations in the expression, this residue is
 
-The full example can be found in \verb|test/openrsp/3pa| as \verb|hf_1.dal|. The first input section to note
+\begin{align}
+  &\lim_{\omega_{B_{\pi_{1}}}\rightarrow\omega_{q_{1}}} %
+    (\omega_{B_{\pi_{1}}}-\omega_{q_{1}}) %
+  \biggl[ \langle\langle\hat{\mu_{\alpha}};\hat{\mu_{\beta}},\hat{\mu_{\gamma}},\hat{\mu_{\delta}}\rangle\rangle_{
+    \omega_{1},\omega_{2},\omega_{3}}\biggr],
+\end{align}
+where $B_{\pi_{1}} = \{ \hat{\mu_{\delta}} \}$, so that
+$\lim_{\omega_{B_{\pi_{1}}}\rightarrow\omega_{q_{1}}} = \lim_{\omega_{3}\rightarrow\omega_{q_{1}}}$. The first input section to note
 deals with the computation of excited state(s):
 
 \begin{verbatim}
