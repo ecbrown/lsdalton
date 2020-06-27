@@ -2288,7 +2288,8 @@ corresponding elements of $\frac{\partial\alpha_{\alpha
 
 \textbf{IMPORTANT:} Please make note of the limitations in residue functionality in this
 release as described in this section (and summarized at its end) 
-and in Section \ref{sec:openrsp-warning}. The residue functionality does not currently 
+and in Section \ref{sec:openrsp-warning}, and concerning the format of the returned data in
+Section \ref{subsec:openrsp-return-data}. The residue functionality does not currently 
 appear to work at the DFT level, and while the input in this section is described in
 general terms, the functionality does not currently offer the same level of generality.
 
@@ -2658,6 +2659,13 @@ Please note the following about the information in the \verb|rsp_tensor| file:
   \item For residue calculations, perturbations designated as ``excitation'' perturbations
   in the \verb|.RESIDUE| section will be printed as having the operator label \verb|EX1| (or \verb|EX2| 
   for calculations involving the as of yet unavailable double residues).
+  \item Again for residue calculations, due to the way in which \textsc{OpenRSP} currently handles
+  perturbations designated as ``excitation'' perturbation and due to other aspects of the present implementation,
+  the output data for such calculations will be triplicated in the \verb|rsp_tensor| file because the
+  ``excitation'' perturbation is treated as having three components when in fact it has got only one.
+  This means that in the output data, for values associated with the three components of the perturbation
+  labelled \verb|EX1|, two out of these three identical values may be discarded. 
+  No such consideration applies for the other ``non-excitation'' perturbations in the perturbation tuple.
 \end{itemize}
 
 \subsection{Other optional \textsc{OpenRSP} input}\label{subsec:openrsp-optional-input}
