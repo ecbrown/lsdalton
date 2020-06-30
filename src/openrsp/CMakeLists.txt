@@ -67,12 +67,11 @@ if(ENABLE_XCINT)
 endif()
 
 message(STATUS "Fetching and building OpenRSP")
-set(_openrsp_sha256 "8d7b3d25dfa61b68134bce4a868f3ec38720d279")
 include(FetchContent)
 FetchContent_Declare(openrsp_sources
   QUIET
   URL
-    https://github.com/openrsp/openrsp/archive/${_openrsp_sha256}.tar.gz
+    https://github.com/openrsp/openrsp/archive/v1.0.0.tar.gz
   )
 
 FetchContent_GetProperties(openrsp_sources)
