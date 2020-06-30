@@ -1932,18 +1932,19 @@ connected together have the following limitations:
       (which \emph{severely} slows down calculations).
 \end{itemize}
 
-% Radovan: For you to look at
 Furthermore, for DFT-level calculations, the following should be noted:
 
 \begin{itemize}
 \item There is a general risk with DFT-level calculations that for higher-order properties,
-      there is a risk of instability in the results which increases if the XC property
-      density is diffuse in space or a diffuse basis set is used. %also/instead something about stability w.r.t grid parameters?
+      numerical integration exchange-correlation contributions can be
+      numerically unstable with respect to the choice of grid, in
+      particular for diffuse properties with diffuse basis sets.
 \item At higher orders, the effects of derivatives of the XC integration grid weights may play
       an increasing role, but such effects are not taken into consideration
       in the current implementation.
+\item We recommend to always check and study the convergence of the computed
+      values with respect to improving the radial and angular grid paramters.
 \end{itemize}
-% end
 
 In addition to this, the following general warnings apply: \textsc{OpenRSP}'s
 functionality is designed to be open-ended and within the bounds of the
