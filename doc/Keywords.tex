@@ -1932,6 +1932,13 @@ connected together have the following limitations:
       (which \emph{severely} slows down calculations).
 \end{itemize}
 
+Additionally, we warn that if \textsc{LSDalton} is built with the ``debug'' build type and \textsc{OpenRSP}
+calculations are run with such a build, routines related to OpenRSP will generate a substantial number of files containing data 
+generated in callback routines. Apart from the number of files itself, we warn that this 
+can cause considerable disk I/O and extra amounts of data stored on disk, which can have consequences
+for the computing system where this is run. This may be particularly relevant to consider in the
+context of use on shared computing resources.
+
 Furthermore, for DFT-level calculations, the following should be noted:
 
 \begin{itemize}
