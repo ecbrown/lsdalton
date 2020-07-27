@@ -1,7 +1,6 @@
 module pylsdalton
    use, intrinsic :: iso_c_binding
    use lslib_state
-   use lslib
    use precision
    use ls_string
 
@@ -104,6 +103,7 @@ contains
    function pylsd_nauxbasis() result(nbast) bind(c)
    integer(c_int) :: nbast
    integer :: natoms,nelectrons
+   integer, external :: LSlib_get_nAux
 
    nbast = int(LSlib_get_nAux(LSlibconfig%lupri,LSlibconfig%luerr), kind=c_int)
 
