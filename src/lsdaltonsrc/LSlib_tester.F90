@@ -1,6 +1,5 @@
 #define LSLIB_RESTART
 PROGRAM lslib_test
-use lslib
 use lslib_tester_mod
 implicit none
 logical :: OnMaster,meminfo_slaves
