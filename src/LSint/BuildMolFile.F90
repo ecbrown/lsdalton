@@ -67,7 +67,7 @@ INTEGER,intent(in)            :: LUPRI
 TYPE(MOLECULEINFO),intent(in) :: MOLECULE
 TYPE(BASISINFO),intent(in)    :: BASIS
 !
-integer :: LUMOL,R,A,IATOMTYPE,natomsOfAtomtype,I,J,type,natomtypes,icharge
+integer :: LUMOL,R,A,IATOMTYPE,natomsOfAtomtype,I,J,type,natomtypes,icharge,jcharge
 logical :: moleculefile_exist,AUXBASIS,ADMMBASIS
 real(realk) :: CHARGE
 character(len=5)  :: natomsstring
@@ -147,10 +147,10 @@ DO I=1,MOLECULE%natoms
      natomsOfAtomtype = 1
      DO J=I+1,MOLECULE%natoms
        IF(R.EQ. 0)THEN
-         ICHARGE = INT(MOLECULE%ATOM(I)%CHARGE)
-         type = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(ICHARGE)
+         JCHARGE = INT(MOLECULE%ATOM(J)%CHARGE)
+         type = BASIS%BINFO(REGBASPARAM)%CHARGEINDEX(JCHARGE)
        ELSE
-         type = MOLECULE%ATOM(I)%IDtype(R)
+         type = MOLECULE%ATOM(J)%IDtype(R)
        ENDIF
        IF(type.EQ.IATOMTYPE)THEN
          natomsOfAtomtype = natomsOfAtomtype + 1
