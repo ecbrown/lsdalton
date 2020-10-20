@@ -5,7 +5,7 @@ C           Main modifications:
 C           Added possibility to delete file when closing file using wclose.
 C           Added routine filecopy_c to copy file 1 to file 2.
 !  LSDalton, a molecular electronic structure program
-!  Copyright (C) 2018 by the authors of LSDalton.
+!  Copyright (C) by the authors of LSDalton.
 !
 !  This program is free software; you can redistribute it and/or
 !  modify it under the terms of the GNU Lesser General Public

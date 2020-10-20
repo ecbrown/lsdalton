@@ -16,9 +16,9 @@ it checks out the master branch which is the main development branch. To
 checkout a specific release version, run the following command from inside the
 *lsdalton* directory:
 ```
-$ git checkout v2018.0
+$ git checkout v2020.0
 ```
-replacing *v2018.0* by the release version that you are interesed in. Note
+replacing *v2020.0* by the release version that you are interesed in. Note
 that it is currently not possible to fetch all past releases.
 
 ### Satisfying build dependencies

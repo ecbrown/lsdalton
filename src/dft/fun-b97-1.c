@@ -1,7 +1,7 @@
 /*-*-mode: C; c-indentation-style: "bsd"; c-basic-offset: 4; -*-*/
 /*
 !  LSDalton, a molecular electronic structure program
-!  Copyright (C) 2018 by the authors of LSDalton.
+!  Copyright (C) by the authors of LSDalton.
 !
 !  This program is free software; you can redistribute it and/or
 !  modify it under the terms of the GNU Lesser General Public
