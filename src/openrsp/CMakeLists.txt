@@ -21,13 +21,10 @@ option(ENABLE_XCINT "Enable XCint interface and library" ON)
 if(ENABLE_XCINT)
   include(FetchContent)
 
-  set(_xcint_sha256
-    "5aade22cab60ceda2de8f6f02d0857c26cf034fd"
-    )
   FetchContent_Declare(xcint_sources
     QUIET
     URL
-      https://github.com/dftlibs/xcint/archive/${_xcint_sha256}.tar.gz
+      https://github.com/dftlibs/xcint/archive/v0.2.1.tar.gz
     )
 
   FetchContent_GetProperties(xcint_sources)
@@ -67,12 +64,11 @@ if(ENABLE_XCINT)
 endif()
 
 message(STATUS "Fetching and building OpenRSP")
-set(_openrsp_sha256 "e34d84acf73f9979053ed4f92846f71d09f97870")
 include(FetchContent)
 FetchContent_Declare(openrsp_sources
   QUIET
   URL
-    https://github.com/openrsp/openrsp/archive/${_openrsp_sha256}.tar.gz
+    https://github.com/openrsp/openrsp/archive/v1.0.0.tar.gz
   )
 
 FetchContent_GetProperties(openrsp_sources)

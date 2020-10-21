@@ -1,12 +1,3 @@
-module lslib
-
-implicit none
-PUBLIC
-
-contains
-!> @file
-!> Contains general library routines for integral evaluation
-
 !> @file
 !> Contains general library routines for integral evaluation
 
@@ -21,15 +12,21 @@ use lslib_state
 use configuration, only: config_set_default_config, config_read_input
 use daltoninfo, only: ls_init
 implicit none
-logical,intent(OUT)       :: OnMaster
+logical,intent(OUT),optional   :: OnMaster
 integer,intent(INOUT)     :: lupri,luerr
 character(len=*),intent(in) :: dalfile, molfile
 !
-logical :: dodft
+logical :: dodft, main_process
 
-call lsinit_all(OnMaster,lupri,luerr,tstart,tend)
+! For the origin of this contraption: http://www.cs.rpi.edu/~szymansk/OOF90/bugs.html#1
+main_process = .false.
+if (present(onmaster)) then
+   if (onmaster) main_process = .true.
+endif
 
-IF (OnMaster) THEN
+call lsinit_all(main_process,lupri,luerr,tstart,tend)
+
+IF (main_process) THEN
   call config_set_default_config(LSlibconfig)
   call config_read_input(LSlibconfig,lupri,luerr,dalfile,molfile)
   doDFT = LSlibconfig%opt%calctype.EQ.LSlibconfig%opt%dftcalc
@@ -46,20 +43,30 @@ use lslib_state
 use configuration, only: config_shutdown, config_free
 use daltoninfo, only: ls_free
 implicit none
-logical,intent(IN)    :: OnMaster
-integer,intent(INOUT) :: lupri,luerr
-Logical,optional      :: meminfo_slaves
-logical :: memslave
+logical,intent(IN),optional :: OnMaster
+integer,intent(INOUT)       :: lupri,luerr
+Logical,optional            :: meminfo_slaves
+!
+logical :: memslave, main_process
 
-IF (OnMaster) THEN
+main_process = .false.
+if (present(onmaster)) then
+   if (onmaster) main_process = .true.
+endif
+
+IF (main_process) THEN
   call ls_free(ls)
   call config_shutdown(LSlibconfig)
   call config_free(LSlibconfig)
   state_set = .FALSE.
 ENDIF
+
 memslave = .FALSE.
-IF (present(meminfo_slaves)) memslave = meminfo_slaves
-call lsfree_all(OnMaster,lupri,luerr,tstart,tend,memslave)
+IF (present(meminfo_slaves)) then
+   if (meminfo_slaves) memslave = meminfo_slaves
+endif
+
+call lsfree_all(main_process,lupri,luerr,tstart,tend,memslave)
 
 END SUBROUTINE LSlib_free
 
@@ -1852,8 +1859,6 @@ call mem_dealloc(Charge)
 WRITE(lupri,'(A)')'LSlib Test Successful'
 
 END SUBROUTINE LSlib_debug
-
-end module lslib
 
 !> \brief Calculates the AO-Overlap matrix
 !> \author T. Kjaergaard

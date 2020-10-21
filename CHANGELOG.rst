@@ -2,13 +2,18 @@
 ChangeLog
 =========
 
-Unreleased
+LSDalton release v2020.0 (2018-10-20)
 ----------
 
 Added
 +++++
 
 - Python bindings generated using `CFFI <https://cffi.readthedocs.io>`_ in API-mode
+- Derivatives with the `OpenRSP library v1.0.0 <https://www.openrsp.org/>`_
+- - open-ended electric dipole and geometrical derivatives at the Hartree-Fock level
+- - selected derivatives also at the DFT level with the `XCFun/XCint libraries <https://github.com/dftlibs>`_
+- - some functionality for single residues of electric dipole properties at the Hartree-Fock level
+- - mediation of matrix operations with the `QcMatrix library <https://gitlab.com/bingao/qcmatrix>`_
 
 Breaking
 ++++++++
@@ -27,7 +32,7 @@ Changed
 - Tests are declared to CTest per directory. The macros for declaring tests have
   changed. They are still variadic, but they now accept named parameters
 - Added ``environment.yml`` file to manage development environment with Conda
-- ``lsdaltonpy`` tests now have reference files in ``.npy`` format. Closes #63
+- ``pylsdalton`` tests now have reference files in ``.npy`` format. Closes #63
 - Update XCFun to its 2.0.0a1 version. Note that XCFun is not cloned anymore as
   a submodule of LSDALTON, but rather downloaded at configuration if need be.
   This change allows you to use pre-installed versions of the library: if XCFun

@@ -12,7 +12,6 @@ MODULE LSlib_tester_mod
   use integralinterfaceMod
   use memory_handling
 #endif
-  use lslib
   use lslib_state, only: LSlibconfig
 
 CONTAINS

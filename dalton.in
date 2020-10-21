@@ -110,6 +110,7 @@ usage (){
         echo " -t dir           : set scratch directory DALTON_TMPDIR; this script will append"
         echo "                    '/DALTON_scratch_$USER' to the path unless the path"
         echo "                    contains 'DALTON_scratch' or you explicitly set -noappend"
+        echo ' -v, --version    : print version and exit'
         echo ' -d               : delete job scratch directory before calculation starts'
         echo ' -D               : do not delete job scratch directory after calculation stops'
         echo ' -noappend        : do not append anything to the scratch directory; be careful'
@@ -219,6 +220,7 @@ while [ -n "`echo $1 | grep '^-'`" ]; do
       -M|-mb ) WRKMEM=`expr $2 "*" 128000`; export WRKMEM; if [ $opt_lsdalton -eq 1 ]; then error_M=1; fi; shift;;
          -nw ) NODE_WRKMEM=$2; export NODE_WRKMEM; if [ $opt_lsdalton -eq 1 ]; then error_nw=1; fi; shift;;
          -nb ) NODE_WRKMEM=`expr $2 "*" 128000`; export NODE_WRKMEM; if [ $opt_lsdalton -eq 1 ]; then error_nb=1; fi; shift;;
+       -v|--version ) echo "version: @DALTON_VERSION@"; exit 0;;
       -x ) optx=1; gs=$2; ch=$3; shift;shift;;
       * ) usage; exit 1;;
    esac
@@ -740,7 +742,7 @@ fi
 # list of files which will be saved in $outnam.tar.gz
 # for subsequent calculations
 if [ $opt_lsdalton -eq 1 ]; then
-  filelist="LSDALTON.ERR SIRIUS.RST RESULTS.RSP RSPVEC SIRIFC DALTON.NCA UNIT1 UNIT2 DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.PHS DALTON.PHS DALTON.WLK molden.inp dens.restart fock.restart lcm_orbitals.u runopt.history MOLECULE.OUT wannier.mos molecule_*.xyz"
+  filelist="LSDALTON.ERR SIRIUS.RST RESULTS.RSP RSPVEC SIRIFC DALTON.NCA UNIT1 UNIT2 DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.PHS DALTON.PHS DALTON.WLK molden.inp lcm_orbitals.u runopt.history MOLECULE.OUT wannier.mos molecule_*.xyz *.restart"
 else
   filelist="DALTON.STAT SIRIUS.RST RESULTS.RSP RESPONSE.C8 RSPVEC ABSVECS SIRIFC* DALTON.NCA DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.WLK molden.inp DALTON.PROP LUCITA_CVECS.a LUCITA_CVECS.b LUCITA_CVECS.c LUCITA_CVECS.d LUCITA_CVECS.e LUCITA_CVECS.f LUCITA_CVECS.g LUCITA_CVECS.h gv.off FCIDUMP pe_*.bin UNIT1 UNIT2 rsp_tensor_human final_geometry.xyz *.cube"
 fi

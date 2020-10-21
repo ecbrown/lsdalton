@@ -112,7 +112,15 @@ def numpy_XC_matrix(routine, Dmat, geoOrder, magOrder, testElectrons):
 
     nDeriv = numpy_nderiv(geoOrder, magOrder)
 
-    mat = np.zeros(shape=(nmat * nDeriv, N, N), dtype=np.float64)
+    if nDeriv == 1 and nmat == 1:
+        mat = np.zeros(shape=(N, N), dtype=np.float64)
+    elif nDeriv == 1:
+        mat = np.zeros(shape=(nmat, N, N), dtype=np.float64)
+    elif nmat == 1:
+        mat = np.zeros(shape=(nDeriv, N, N), dtype=np.float64)
+    else:
+        mat = np.zeros(shape=(nmat, nDeriv, N, N), dtype=np.float64)
+
     pmat = ffi.from_buffer("double*", mat, require_writable=True)
     XC_energy = np.zeros(shape=nmat, dtype=np.float64)
     pXC = ffi.from_buffer("double*", XC_energy, require_writable=True)
