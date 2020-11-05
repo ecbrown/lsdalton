@@ -126,6 +126,114 @@ nelectrons = ls%input%MOLECULE%nelectrons
 
 END SUBROUTINE LSlib_get_dimensions
 
+!> \brief Read and return an LSDalton matrix from file
+!> \author S. Reine
+!> \date 2020-11-03
+!> \param full_mat return matrix
+!> \param filename name of the matrix file
+!> \param N matrix dimension
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_read_matrix(full_mat,filename,N,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+  use files, only:lsopen,lsclose
+IMPLICIT NONE
+Integer,intent(IN)          :: N,lupri,luerr
+real(realk), intent(INOUT)  :: full_mat(N,N)
+character(len=*),intent(in) :: filename
+!
+type(matrix) :: mat
+integer      :: nbast, iunit
+logical      :: mat_exsist, OnMaster
+
+INQUIRE(file=filename,EXIST=mat_exsist)
+!
+IF (.NOT.state_set) CALL LSQUIT('LSlib_read_matrix error: LSlib not initialized',lupri)
+IF (N.NE.nbasis) CALL LSQUIT('LSlib_read_matrix error: mismatching dimensions',lupri)
+If (.NOT. mat_exsist) CALL LSQUIT('LSlib_read_matrix error: file does not exsist',lupri)
+
+call mat_init(mat,N,N)
+
+iunit = -1
+call lsopen(iunit,filename,'OLD','UNFORMATTED')
+rewind iunit
+OnMaster = .TRUE.
+call mat_read_from_disk(iunit,mat,OnMaster)
+call lsclose(iunit,'KEEP')
+
+call mat_to_full(mat,1E0_realk,full_mat)
+
+call mat_free(mat)
+
+END SUBROUTINE LSlib_read_matrix
+
+!> \brief Write matrix as LSDalton matrix file
+!> \author S. Reine
+!> \date 2020-11-03
+!> \param full_mat matrix to be written to file
+!> \param filename name of the matrix file
+!> \param N matrix dimension
+!> \param lupri The default print-unit. If -1 on input it opens default LSDALTON.OUT
+!> \param luerr The dafault error-unit. If -1 on input it opens default LSDALTON.ERR
+!> Note that if both LSDALTON.OUT and LSDALTON.ERR are already open, and the -1 
+!> unit-numbers are provided, the code will crash (when attemting to reopen
+!> a file that is already open).
+SUBROUTINE LSlib_write_matrix(full_mat,filename,overwrite,N,lupri,luerr)
+  use precision
+  use TYPEDEF  
+  use TYPEDEFTYPE  
+  use Matrix_module
+  use Matrix_Operations
+  use ls_Integral_Interface
+  use daltonInfo
+  use integralinterfaceMod
+  use memory_handling
+  use lslib_state
+  use files, only:lsopen,lsclose
+IMPLICIT NONE
+Integer,intent(IN)           :: N,lupri,luerr
+Logical,intent(IN)           :: overwrite
+real(realk), intent(IN)      :: full_mat(N,N)
+character(len=*),intent(in) :: filename
+!
+type(matrix) :: mat
+integer      :: nbast, iunit
+logical      :: mat_exsist, OnMaster
+
+INQUIRE(file=filename,EXIST=mat_exsist)
+!
+IF (.NOT.state_set) CALL LSQUIT('LSlib_write_matrix error: LSlib not initialized',lupri)
+IF (N.NE.nbasis) CALL LSQUIT('LSlib_write_matrix error: mismatching dimensions',lupri)
+If (mat_exsist.AND..NOT.overwrite) CALL LSQUIT('LSlib_write_matrix error: file already exsist',lupri)
+
+call mat_init(mat,N,N)
+
+call mat_set_from_full(full_mat,1E0_realk,mat)
+
+iunit = -1
+call lsopen(iunit,filename,'NEW','UNFORMATTED')
+rewind iunit
+OnMaster = .TRUE.
+call mat_write_to_disk(iunit,mat,OnMaster)
+call lsclose(iunit,'KEEP')
+
+call mat_free(mat)
+
+END SUBROUTINE LSlib_write_matrix
+
+
 !> \brief Returns the number of auxiliary-basis functions (used for density fitting; Aux= in molecule input)
 !> \author S. Reine
 !> \date 2019-11-25
@@ -2208,3 +2316,4 @@ ELSE
 ENDIF
 num_geo_packed = nGeo
 END FUNCTION num_geo_packed
+

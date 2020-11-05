@@ -135,7 +135,7 @@ usage (){
         echo " -exe exec        : change the executable from default ($DALTON_EXECUTABLE) to exec"
         echo ' -pg              : do profiling with gprof'
         if [ $opt_lsdalton -eq 1 ] ; then #LSDALTON only
-          echo ' -dens            : copy dens.restart and maybe fock.restart lcm_orbitals.u to dal_mol[_frame|pcm].tar.gz'
+          echo ' -dens            : copy dens.restart and maybe fock.restart lcm_orbitals.u cmo_orbitals.u to dal_mol[_frame|pcm].tar.gz'
           echo ' -restart         : run the calc twice to test restart option'
           echo ' -lslib_test      : run lslib test'
         else #DALTON only
@@ -515,6 +515,7 @@ if [ $optdens -eq 1 ] ; then
    [ -f $WRKDIR/$molfil.dens.restart ] && cp -f $WRKDIR/$molfil.dens.restart dens.restart
    [ -f $WRKDIR/$molfil.fock.restart ] && cp -f $WRKDIR/$molfil.fock.restart fock.restart
    [ -f $WRKDIR/$molfil.lcm_orbitals.u ] && cp -f $WRKDIR/$molfil.lcm_orbitals.u lcm_orbitals.u
+   [ -f $WRKDIR/$molfil.cmo_orbitals.u ] && cp -f $WRKDIR/$molfil.cmo_orbitals.u cmo_orbitals.u
 fi
 
 if [ "$optf" != "0" ] ; then
@@ -728,6 +729,7 @@ else # non-MPI case
         [ -f dens.restart ] && cp -f dens.restart $WRKDIR/$molfil.dens.restart
         [ -f fock.restart ] && cp -f fock.restart $WRKDIR/$molfil.fock.restart
         [ -f lcm_orbitals.u ] && cp -f lcm_orbitals.u $WRKDIR/$molfil.lcm_orbitals.u
+        [ -f cmo_orbitals.u ] && cp -f cmo_orbitals.u $WRKDIR/$molfil.cmo_orbitals.u
     fi
 fi
 
@@ -742,7 +744,7 @@ fi
 # list of files which will be saved in $outnam.tar.gz
 # for subsequent calculations
 if [ $opt_lsdalton -eq 1 ]; then
-  filelist="LSDALTON.ERR SIRIUS.RST RESULTS.RSP RSPVEC SIRIFC DALTON.NCA UNIT1 UNIT2 DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.PHS DALTON.PHS DALTON.WLK molden.inp lcm_orbitals.u runopt.history MOLECULE.OUT wannier.mos molecule_*.xyz *.restart"
+  filelist="LSDALTON.ERR SIRIUS.RST RESULTS.RSP RSPVEC SIRIFC DALTON.NCA UNIT1 UNIT2 DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.PHS DALTON.PHS DALTON.WLK molden.inp lcm_orbitals.u cmo_orbitals.u runopt.history MOLECULE.OUT wannier.mos molecule_*.xyz *.restart"
 else
   filelist="DALTON.STAT SIRIUS.RST RESULTS.RSP RESPONSE.C8 RSPVEC ABSVECS SIRIFC* DALTON.NCA DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.WLK molden.inp DALTON.PROP LUCITA_CVECS.a LUCITA_CVECS.b LUCITA_CVECS.c LUCITA_CVECS.d LUCITA_CVECS.e LUCITA_CVECS.f LUCITA_CVECS.g LUCITA_CVECS.h gv.off FCIDUMP pe_*.bin UNIT1 UNIT2 rsp_tensor_human final_geometry.xyz *.cube"
 fi

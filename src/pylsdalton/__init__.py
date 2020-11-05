@@ -19,6 +19,8 @@ __all__ = [
     "fock_matrix"
     "eri",
     "diagonal_density",
+    "write_matrix",
+    "read_matrix",
     "electrostatic_potential_vector",
     "electrostatic_potential_matrix",
     "electrostatic_potential_integrals",

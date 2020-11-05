@@ -20,7 +20,9 @@ def test_overlap(shared_datadir, pylsd_instance):
     # Undifferentiated
     overlap = pylsd.overlap_matrix()
 
-    ref_S = np.load(Path(shared_datadir / "overlap.npy").resolve(),)
+    ref_S = np.load(
+        Path(shared_datadir / "overlap.npy").resolve(),
+    )
 
     assert overlap == pytest.approx(ref_S)
 
@@ -35,6 +37,7 @@ def test_overlap(shared_datadir, pylsd_instance):
     ref_S_mag = np.load(Path(shared_datadir / "overlap_mag.npy").resolve())
     assert overlap_mag == pytest.approx(ref_S_mag)
 
+
 def test_kinetic(shared_datadir, pylsd_instance):
     kinetic = pylsd.kinetic_energy_matrix()
 
@@ -48,12 +51,15 @@ def test_kinetic(shared_datadir, pylsd_instance):
 
     assert kinetic_geo == pytest.approx(ref_T_geo)
 
+
 def test_nucel(shared_datadir, pylsd_instance):
 
     # Undifferentiated
     nucel = pylsd.nuclear_electron_attraction_matrix()
 
-    ref_VNe = np.load(Path(shared_datadir / "nucel.npy").resolve(),)
+    ref_VNe = np.load(
+        Path(shared_datadir / "nucel.npy").resolve(),
+    )
     assert nucel == pytest.approx(ref_VNe)
 
     # Geometrical derivative
@@ -64,12 +70,16 @@ def test_nucel(shared_datadir, pylsd_instance):
 
 
 def test_coulomb(shared_datadir, pylsd_instance):
-    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
+    density = np.load(
+        Path(shared_datadir / "density.npy").resolve(),
+    )
 
     # Undifferentiated
     coulomb = pylsd.coulomb_matrix(density)
 
-    ref_J = np.load(Path(shared_datadir / "coulomb.npy").resolve(),)
+    ref_J = np.load(
+        Path(shared_datadir / "coulomb.npy").resolve(),
+    )
     assert coulomb == pytest.approx(ref_J)
 
     # Geometrical derivative
@@ -86,12 +96,16 @@ def test_coulomb(shared_datadir, pylsd_instance):
 
 
 def test_exchange(shared_datadir, pylsd_instance):
-    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
+    density = np.load(
+        Path(shared_datadir / "density.npy").resolve(),
+    )
 
     # Undifferentiated
     exchange = pylsd.exchange_matrix(density)
 
-    ref_K = np.load(Path(shared_datadir / "exchange.npy").resolve(),)
+    ref_K = np.load(
+        Path(shared_datadir / "exchange.npy").resolve(),
+    )
     assert exchange == pytest.approx(ref_K)
 
     # Geometrical derivative
@@ -108,23 +122,34 @@ def test_exchange(shared_datadir, pylsd_instance):
 
 
 def test_XC(shared_datadir, pylsd_instance):
-    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
+    density = np.load(
+        Path(shared_datadir / "density.npy").resolve(),
+    )
 
     EXC, XC = pylsd.exchange_correlation_matrix(density, testElectrons=False)
 
-    ref_XC = np.load(Path(shared_datadir / "XC.npy").resolve(),)
-    ref_E = np.load(Path(shared_datadir / "EXC.npy").resolve(),)
+    ref_XC = np.load(
+        Path(shared_datadir / "XC.npy").resolve(),
+    )
+    ref_E = np.load(
+        Path(shared_datadir / "EXC.npy").resolve(),
+    )
     assert XC == pytest.approx(ref_XC)
     assert EXC == pytest.approx(ref_E)
 
 
 def test_Fock(shared_datadir, pylsd_instance):
-    density = np.load(Path(shared_datadir / "density.npy").resolve(),)
+    density = np.load(
+        Path(shared_datadir / "density.npy").resolve(),
+    )
 
     fock = pylsd.fock_matrix(density, testElectrons=False)
 
-    ref_F = np.load(Path(shared_datadir / "Fock.npy").resolve(),)
+    ref_F = np.load(
+        Path(shared_datadir / "Fock.npy").resolve(),
+    )
     assert fock == pytest.approx(ref_F)
+
 
 def test_ep_matrix(shared_datadir, pylsd_instance):
     points = np.load(Path(shared_datadir / "ep_points.npy").resolve())
@@ -135,6 +160,7 @@ def test_ep_matrix(shared_datadir, pylsd_instance):
 
     assert ep_mat == pytest.approx(ref_ep_mat)
 
+
 def test_ep_vector(shared_datadir, pylsd_instance):
     density = np.load(Path(shared_datadir / "density.npy").resolve())
     points = np.load(Path(shared_datadir / "ep_points.npy").resolve())
@@ -142,8 +168,9 @@ def test_ep_vector(shared_datadir, pylsd_instance):
 
     ep_vec = pylsd.electrostatic_potential_vector(density, points)
 
-#   np.save("/Users/simensr/Dalton/2020/test/pylsdalton/data/ep_vector.npy", ep_vec)
+    #   np.save("/Users/simensr/Dalton/2020/test/pylsdalton/data/ep_vector.npy", ep_vec)
     assert ep_vec == pytest.approx(ref_ep_vec)
+
 
 def test_ep_integrals(shared_datadir, pylsd_instance):
     points = np.load(Path(shared_datadir / "ep_points.npy").resolve())
@@ -165,9 +192,10 @@ def test_eri(shared_datadir, pylsd_instance, specs, ref):
     reference = np.load(Path(shared_datadir / ref).resolve())
     assert eri == pytest.approx(reference)
 
+
 def test_eri4_geo(shared_datadir, pylsd_instance):
     # Geometrical derivative
-    eri_geo = pylsd.eri('RRRRC', geoOrder=2)
+    eri_geo = pylsd.eri("RRRRC", geoOrder=2)
 
     ref_eri_geo = np.load(Path(shared_datadir / "ERI_4_geo.npy").resolve())
     assert eri_geo == pytest.approx(ref_eri_geo)

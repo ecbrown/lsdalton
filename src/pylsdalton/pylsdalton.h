@@ -87,6 +87,12 @@ void pylsd_electrostatic_potential_integrals(double *ep_int, int nbasis,
                                              double *points, int nPoints, int nEPcomp, int startEP,
                                              int endEP, int nDeriv, int geoOrder, int magOrder);
 
+PYLSDALTON_API
+void pylsd_read_matrix(double *mat, const int nbasis, const char *filename, const int len_filename);
+
+PYLSDALTON_API
+void pylsd_write_matrix(double *mat, const int nbasis, const char *filename, const int len_filename);
+
 #ifdef __cplusplus
 }
 #endif

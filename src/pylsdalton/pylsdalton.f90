@@ -23,7 +23,7 @@ module pylsdalton
      &    pylsd_exchange_matrix, pylsd_exchange_correlation_matrix, &
      &    pylsd_fock_matrix, pylsd_diagonalize, pylsd_diagonal_density, pylsd_eri, &
      &    pylsd_electrostatic_potential_matrix, pylsd_electrostatic_potential_vector, &
-     &    pylsd_electrostatic_potential_integrals
+     &    pylsd_electrostatic_potential_integrals, pylsd_read_matrix, pylsd_write_matrix
 
 contains
 
@@ -519,5 +519,50 @@ contains
    ENDIF
 
    end subroutine pylsd_eri
+
+   !> \brief Read LSDalton matrix from file
+   !> \author S. Reine
+   !> \date 2020-10-30
+   !> \param mat matrix elements
+   !> \param N dimension of the matrix
+   !> \param filename name of the matrix file
+   !> \param len_filename length of the filename
+   subroutine pylsd_read_matrix(mat, N, filename, len_filename) bind(c)
+   integer(c_int), value, intent(in)         :: N, len_filename
+   real(c_double)                            :: mat(N, N)
+   character(kind=c_char, len=1), intent(in) :: filename(len_filename)
+   !
+   integer   :: lupri, luerr, N_
+
+   luerr = LSlibconfig%luerr
+   lupri = LSlibconfig%lupri
+   N_ = int(N, kind=intk)
+   call LSlib_read_matrix(mat,carray_to_fstring(filename, len_filename),N_,lupri,luerr)
+
+   end subroutine pylsd_read_matrix
+
+   !> \brief Write LSDalton matrix to file
+   !> \author S. Reine
+   !> \date 2020-10-30
+   !> \param mat matrix elements
+   !> \param N dimension of the matrix
+   !> \param filename name of the matrix file
+   !> \param len_filename length of the filename
+   subroutine pylsd_write_matrix(mat, N, filename, len_filename) bind(c)
+   integer(c_int), value, intent(in)         :: N, len_filename
+   real(c_double)                            :: mat(N, N)
+   character(kind=c_char, len=1), intent(in) :: filename(len_filename)
+   !
+   integer :: lupri, luerr, N_
+   logical :: overwrite
+
+   overwrite = .TRUE.
+
+   luerr = LSlibconfig%luerr
+   lupri = LSlibconfig%lupri
+   N_ = int(N, kind=intk)
+   call LSlib_write_matrix(mat,carray_to_fstring(filename, len_filename),overwrite,N_,lupri,luerr)
+
+   end subroutine pylsd_write_matrix
 
  end module pylsdalton
