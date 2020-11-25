@@ -11,64 +11,67 @@
 # If the REQUIRED key is given and no flag is found, a FATAL_ERROR is raised.
 #
 # Call is:
-# set_compile_flag(result (Fortran|C|CXX) <REQUIRED> flag1 flag2 ...)
+# set_compiler_flag(result LANG (Fortran|C|CXX) <REQUIRED> FLAGS flag1 flag2 ...)
 #
 # Example:
-# set_compiler_flag(working_compile_flag C REQUIRED "-Wall" "-warn all")
+# set_compiler_flag(working_compile_flag LANG C REQUIRED FLAGS "-Wall" "-warn all")
 
-get_property(_enabled_langs GLOBAL PROPERTY ENABLED_LANGUAGES)
 include(CheckCCompilerFlag)
 include(CheckCXXCompilerFlag)
 include(CheckFortranCompilerFlag)
 
-function(set_compiler_flag _result _lang)
-  # check whether language is among the enabled ones
-  if(NOT _lang IN LIST _enabled_langs)
-    message(FATAL_ERROR "Language ${_lang} has not been enabled for this project!")
-  endif()
+function(set_compiler_flag _result)
+  set(options REQUIRED)
+  set(oneValueArgs LANG)
+  set(multiValueArgs FLAGS)
+  cmake_parse_arguments(_flagger
+    "${options}"
+    "${oneValueArgs}"
+    "${multiValueArgs}"
+    ${ARGN}
+    )
 
-  # build a list of flags from the arguments
-  set(_list_of_flags)
-  # also figure out whether the function
-  # is required to find a flag
-  set(_flag_is_required FALSE)
-  foreach(_arg IN ITEMS ${ARGN})
-    string(TOUPPER "${_arg}" _arg_uppercase)
-    if(_arg_uppercase STREQUAL "REQUIRED")
-      set(_flag_is_required TRUE)
-    else()
-      list(APPEND _list_of_flags "${_arg}")
-    endif()
-  endforeach()
+  # Silently check compiler flags
+  set(restore_CMAKE_REQUIRED_QUIET ${CMAKE_REQUIRED_QUIET})
+  set(CMAKE_REQUIRED_QUIET TRUE)
+
+  get_property(_enabled_langs GLOBAL PROPERTY ENABLED_LANGUAGES)
+  # check whether language is among the enabled ones
+  if(NOT _flagger_LANG IN_LIST _enabled_langs)
+    message(FATAL_ERROR "Language ${_flagger_LANG} has not been enabled for this project!")
+  endif()
 
   set(_flag_found FALSE)
   # loop over all flags, try to find the first which works
-  foreach(flag IN ITEMS ${_list_of_flags})
-
+  foreach(flag IN ITEMS ${_flagger_FLAGS})
     unset(_flag_works CACHE)
-    if(_lang STREQUAL "C")
-      check_c_compiler_flag("${flag}" _flag_works)
-    elseif(_lang STREQUAL "CXX")
-      check_cxx_compiler_flag("${flag}" _flag_works)
-    elseif(_lang STREQUAL "Fortran")
-      check_Fortran_compiler_flag("${flag}" _flag_works)
+    if(_flagger_LANG STREQUAL "C")
+      check_c_compiler_flag("${flag}" _${flag}_works)
+    elseif(_flagger_LANG STREQUAL "CXX")
+      check_cxx_compiler_flag("${flag}" _${flag}_works)
+    elseif(_flagger_LANG STREQUAL "Fortran")
+      check_Fortran_compiler_flag("${flag}" _${flag}_works)
     else()
       message(FATAL_ERROR "Unknown language in set_compiler_flag: ${_lang}")
     endif()
 
     # if the flag works, use it, and exit
     # otherwise try next flag
-    if(_flag_works)
+    if(_${flag}_works)
       set(${_result} "${flag}" PARENT_SCOPE)
       set(_flag_found TRUE)
       break()
     endif()
+    unset(_${flag}_works)
   endforeach()
 
   # raise an error if no flag was found
-  if(_flag_is_required AND NOT _flag_found)
+  if(_flagger_REQUIRED AND NOT _flag_found)
     message(FATAL_ERROR "None of the required flags were supported")
   endif()
-endfunction()
 
-unset(_enabled_langs)
+  # Restore CMAKE_REQUIRED_QUIET
+  set(CMAKE_REQUIRED_QUIET ${restore_CMAKE_REQUIRED_QUIET})
+
+  unset(_enabled_langs)
+endfunction()
