@@ -24,7 +24,7 @@ if(ENABLE_XCINT)
   FetchContent_Declare(xcint_sources
     QUIET
     URL
-      https://github.com/dftlibs/xcint/archive/fde3e75.tar.gz
+      https://github.com/dftlibs/xcint/archive/a961a998a7e6059139dfad98d86203553b054b95.tar.gz
     )
 
   FetchContent_GetProperties(xcint_sources)
