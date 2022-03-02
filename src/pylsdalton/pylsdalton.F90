@@ -23,7 +23,8 @@ module pylsdalton
      &    pylsd_exchange_matrix, pylsd_exchange_correlation_matrix, &
      &    pylsd_fock_matrix, pylsd_diagonalize, pylsd_diagonal_density, pylsd_eri, &
      &    pylsd_electrostatic_potential_matrix, pylsd_electrostatic_potential_vector, &
-     &    pylsd_electrostatic_potential_integrals, pylsd_read_matrix, pylsd_write_matrix
+     &    pylsd_electrostatic_potential_integrals, pylsd_read_matrix, pylsd_write_matrix, &
+     &    pylsd_set_mpicomm, pylsd_mpi_supported
 
 contains
 
@@ -40,12 +41,19 @@ contains
   !> \brief Creates an lsdalton instance by reading the LSDALTON.INP and MOLECULE.INP
   !> \author S. Reine
   !> \date 2019-11-13
-  subroutine pylsd_create(dalfile, len_dalfile, molfile, len_molfile) bind(c)
+  subroutine pylsd_create(dalfile, len_dalfile, molfile, len_molfile, use_mpicomm, lsmpicomm) bind(c)
   use logging, only: logger_init
-  integer(c_int), value, intent(in) :: len_dalfile, len_molfile
+  use precision, only: ls_mpik
+#ifdef VAR_MPI
+  use lsmpi_param,only: MPI_COMM_LSDALTON
+#endif
+  integer(c_int), value, intent(in) :: len_dalfile, len_molfile, lsmpicomm
+  logical(c_bool), intent(in), value :: use_mpicomm
   character(kind=c_char, len=1), intent(in) :: dalfile(len_dalfile), molfile(len_molfile)
   integer :: lupri, luerr
-  logical :: OnMaster
+  integer(kind=ls_mpik) :: comm
+  logical(c_bool) :: OnMaster
+  logical :: usempi
 
   OnMaster       = .TRUE.
   luerr = LSlibconfig%luerr
@@ -53,9 +61,29 @@ contains
 
   call logger_init(pylsd_logger)
 
-  call LSlib_init(OnMaster,lupri,luerr, &
+  
+  usempi = .FALSE.
+  comm   = -99
+#ifdef VAR_MPI
+  IF (.NOT. logical(use_mpicomm)) THEN
+      IF (.NOT.mpicomm_is_set) THEN
+          call lsquit('PyLSDalton interface error: pylsd_create requires MPICOMM specification',lupri)
+      ENDIF
+      comm = MPI_COMM_LSDALTON
+  ELSE
+      comm = int(lsmpicomm, kind=ls_mpik)
+  ENDIF
+  usempi = .TRUE.
+#endif
+
+
+  call LSlib_init(OnMaster, &
+       & int(lupri, kind=intk), &
+       & int(luerr, kind=intk), &
        & carray_to_fstring(dalfile, len_dalfile), &
-       & carray_to_fstring(molfile, len_molfile))
+       & carray_to_fstring(molfile, len_molfile), &
+       & usempi, &
+       & comm)
 
   end subroutine pylsd_create
 
@@ -72,6 +100,38 @@ contains
    call LSlib_free(OnMaster,lupri,luerr, .FALSE.)
 
    end subroutine pylsd_destroy
+
+   !> \brief Specify MPICOMM to use for lsdalton instance
+   !> \author S. Reine
+   !> \date 2022-02-18
+   subroutine pylsd_set_mpicomm(lsmpicomm) bind(c)
+   use precision, only: ls_mpik
+#ifdef VAR_MPI
+  use lsmpi_param,only: MPI_COMM_LSDALTON
+#endif
+   integer(c_int), value, intent(in) :: lsmpicomm
+
+#ifdef VAR_MPI
+   MPI_COMM_LSDALTON = int(lsmpicomm, kind=ls_mpik)
+   mpicomm_is_set = .TRUE.
+#else
+   call LSQUIT('PyLSDalton error: pylsd_set_mpicomm called for non-MPI PyLSDalton build',-1)
+#endif
+
+   end subroutine pylsd_set_mpicomm
+
+   !> \brief Determine if PyLSDalton build support MPI or not
+   !> \author S. Reine
+   !> \date 2019-11-13
+   function pylsd_mpi_supported() result(mpi_build) bind(c)
+   logical(c_bool) :: mpi_build
+#ifdef VAR_MPI
+   mpi_build = logical(.TRUE., kind=c_bool)
+#else
+   mpi_build = logical(.FALSE., kind=c_bool)
+#endif
+
+   end function pylsd_mpi_supported
 
    !> \brief Return the number of atoms (from the lsdalton instance)
    !> \author S. Reine

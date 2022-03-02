@@ -7,3 +7,4 @@ scipy
 pytest-datadir
 pytest-timeout
 pytest-xdist
+mpi4py

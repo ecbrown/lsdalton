@@ -19,10 +19,16 @@ const char *dalton_version();
 
 PYLSDALTON_API
 void pylsd_create(const char *dalfile, int len_dalfile, const char *molfile,
-                 int len_molfile);
+                  int len_molfile, bool use_mpicomm, int lsmpicomm);
 
 PYLSDALTON_API
 void pylsd_destroy();
+
+PYLSDALTON_API
+void pylsd_set_mpicomm(int lsmpicomm);
+
+PYLSDALTON_API
+bool pylsd_mpi_supported();
 
 PYLSDALTON_API
 int pylsd_natoms();

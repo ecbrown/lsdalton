@@ -7,7 +7,7 @@ add_custom_command(
   MAIN_DEPENDENCY
     ${CMAKE_CURRENT_LIST_DIR}/cffi_pylsdalton_builder.py
   DEPENDS
-    ${CMAKE_CURRENT_LIST_DIR}/pylsdalton.f90
+    ${CMAKE_CURRENT_LIST_DIR}/pylsdalton.F90
     ${CMAKE_CURRENT_LIST_DIR}/pylsdalton.h
   WORKING_DIRECTORY
     ${PROJECT_BINARY_DIR}/generated
@@ -22,7 +22,7 @@ add_custom_target(
 
 Python_add_library(_pylsdalton
   MODULE
-    pylsdalton.f90
+    pylsdalton.F90
     ${PROJECT_BINARY_DIR}/generated/_pylsdalton.c
   )
 
@@ -36,7 +36,7 @@ generate_export_header(_pylsdalton
 
 set_property(
   SOURCE
-    ${CMAKE_CURRENT_LIST_DIR}/pylsdalton.f90
+    ${CMAKE_CURRENT_LIST_DIR}/pylsdalton.F90
   APPEND_STRING
   PROPERTY
     COMPILE_FLAGS
