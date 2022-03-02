@@ -23,6 +23,7 @@ mpi-gcc-int64:
     - echo BUILD_NAME=${BUILD_NAME}
   script:
     - mkdir -p ${DALTON_TMPDIR}
+    - python3 -m pip install mpi4py
     - >
         python3 setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --type=debug --check --int64
         -DENABLE_DEC=ON
@@ -71,6 +72,7 @@ openmp-gcc:
     - echo BUILD_NAME=${BUILD_NAME}
   script:
     - mkdir -p ${DALTON_TMPDIR}
+    - python3 -m pip install mpi4py
     - >
         python3 setup --fc=gfortran --cc=gcc --cxx=g++ --omp --type=debug --check
         -DENABLE_DEC=ON
@@ -117,6 +119,7 @@ hybrid-gcc-int64:
     - echo BUILD_NAME=${BUILD_NAME}
   script:
     - mkdir -p ${DALTON_TMPDIR}
+    - python3 -m pip install mpi4py
     - >
         python3 setup --fc=mpifort --cc=mpicc --cxx=mpic++ --mpi --omp --type=debug --check --int64
         -DENABLE_DEC=ON
@@ -168,6 +171,7 @@ mpi-intel:
     - echo BUILD_NAME=${BUILD_NAME}
   script:
     - mkdir -p ${DALTON_TMPDIR}
+    - python3 -m pip install mpi4py
     - >
         python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --type=debug
         -DENABLE_DEC=ON
@@ -219,6 +223,7 @@ openmp-intel:
     - echo BUILD_NAME=${BUILD_NAME}
   script:
     - mkdir -p ${DALTON_TMPDIR}
+    - python3 -m pip install mpi4py
     - >
         python3 setup --fc=ifort --cc=icc --cxx=icpc --omp --type=debug
         -DENABLE_DEC=ON
@@ -267,6 +272,7 @@ hybrid-intel:
     - echo BUILD_NAME=${BUILD_NAME}
   script:
     - mkdir -p ${DALTON_TMPDIR}
+    - python3 -m pip install mpi4py
     - >
         python3 setup --fc=mpiifort --cc=mpiicc --cxx=mpiicpc --mpi --omp --type=debug
         -DENABLE_DEC=ON

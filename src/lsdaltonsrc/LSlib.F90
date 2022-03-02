@@ -6,13 +6,15 @@
 !> \date 2014-01-22
 !> \param lupri The print unit
 !> \param luerr The error unit
-SUBROUTINE LSlib_init(OnMaster,lupri,luerr,dalfile,molfile)
+SUBROUTINE LSlib_init(OnMaster,lupri,luerr,dalfile,molfile,use_mpicomm, lsmpicomm)
 use precision
 use lslib_state
 use configuration, only: config_set_default_config, config_read_input
 use daltoninfo, only: ls_init
 implicit none
-logical,intent(OUT),optional   :: OnMaster
+logical,intent(IN),optional :: OnMaster
+logical,intent(IN) :: use_mpicomm
+integer,intent(IN) :: lsmpicomm
 integer,intent(INOUT)     :: lupri,luerr
 character(len=*),intent(in) :: dalfile, molfile
 !
@@ -22,6 +24,14 @@ logical :: dodft, main_process
 main_process = .false.
 if (present(onmaster)) then
    if (onmaster) main_process = .true.
+endif
+
+if (use_mpicomm) then
+#ifndef VAR_MPI
+  call lsquit('Error in LSlib_init. Use of MPICOMM only premitted for MPI builds', lupri)
+#else
+  call LSlib_set_external_comm(lsmpicomm)
+#endif
 endif
 
 call lsinit_all(main_process,lupri,luerr,tstart,tend)

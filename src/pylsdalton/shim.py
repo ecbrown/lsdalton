@@ -8,7 +8,10 @@ import sys
 from ._pylsdalton import ffi, lib
 from .numpy_utils import *
 from typing import Tuple, Union
+from mpi4py import MPI
 
+global pylsdalton_mpi_init
+pylsdalton_mpi_init = False
 
 def version():
     return ffi.string(lib.dalton_version()).decode("ascii")
@@ -98,7 +101,7 @@ H     0.7756707    0.0000000    0.4871008
     return p
 
 
-def create(dalfile="LSDALTON.INP", molfile="MOLECULE.INP"):
+def create(dalfile="LSDALTON.INP", molfile="MOLECULE.INP", mpicomm=None):
     """Create an LSDALTON instance.
 
     Parameters
@@ -107,6 +110,8 @@ def create(dalfile="LSDALTON.INP", molfile="MOLECULE.INP"):
       Full path to the LSDALTON.INP file, default to the current directory.
     molfile : str or Path
       Full path to the MOLECULE.INP file, default to the current directory.
+    mpicomm : int
+      MPI communicator for PyLSDalton instance
     """
 
     logging_format = "[%(asctime)s %(levelname)s process %(process)d] %(message)s"
@@ -124,12 +129,41 @@ def create(dalfile="LSDALTON.INP", molfile="MOLECULE.INP"):
 
     dal = ffi.new("char[]", str(dalfile).encode("ascii"))
     mol = ffi.new("char[]", str(molfile).encode("ascii"))
-    lib.pylsd_create(dal, len(dal), mol, len(mol))
+    use_mpicomm = mpicomm is not None
+    comm = 0
+    if not use_mpicomm:
+        if mpi_supported():
+            if not MPI.Is_initialized():
+                print("PyLSDalton: no mpicomm provided, initializing MPI")
+                MPI.Init()
+                pylsdalton_mpi_init = True
+                _set_mpicom(MPI.COMM_WORLD.py2f())
+            else:
+                _set_mpicom(MPI.COMM_WORLD.py2f())
+    elif isinstance(mpicomm, int):
+        if not mpi_supported():
+            raise Exception("PyLSDalton mpicomm specified, for serial PyLSDalton build.")
+        comm = mpicomm
+    else:
+        raise Exception("PyLSDalton create called with non-integer mpicomm.")
+    
+    lib.pylsd_create(dal, len(dal), mol, len(mol), use_mpicomm, comm)
 
 
 def destroy():
     """Destroy the LSDALTON instance."""
+    if pylsdalton_mpi_init:
+        MPI.Finalize()
     lib.pylsd_destroy()
+
+def _set_mpicom(lsmpicomm: int):
+    """Specify mpicomm for PyLSDalton instance."""
+    lib.pylsd_set_mpicomm(lsmpicomm)
+
+def mpi_supported() -> bool:
+    """Determine if PyLSDalton is built with MPI support or not"""
+    return lib.pylsd_mpi_supported()
+
 
 
 def number_atoms() -> int:

@@ -8,6 +8,7 @@ type(lsitem),save     :: ls
 Integer,save          :: nbasis
 type(configItem),save :: LSlibconfig
 logical,save          :: state_set = .FALSE.
+logical,save          :: mpicomm_is_set = .FALSE.
 real(realk),save      :: tstart,tend
 END MODULE lslib_state
 
