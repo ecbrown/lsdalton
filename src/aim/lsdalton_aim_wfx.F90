@@ -19,6 +19,9 @@ module lsdalton_aim_wfx
   use files, only: lsopen, lsclose
   use lstiming, only: lstimer
   use dft_typetype, only: dftfunc_Default
+#ifdef VAR_AIM_DIRECT
+  use aim_lsdalton_bridge, only: aim_direct_integrate
+#endif
   implicit none
 
   private
@@ -1223,16 +1226,19 @@ contains
 
     type(aim_wfn_snapshot) :: snap
     character(len=AIM_MAX_PATH) :: env_dir, env_stem, out_dir, stem, wfx_path, h5_path
-    logical :: has_env_dir, has_env_stem, want_wfx, want_h5, env_wfx, env_h5
+    logical :: has_env_dir, has_env_stem, want_wfx, want_h5, want_direct
+    logical :: env_wfx, env_h5, env_direct
 
     call aim_env_value('LSDALTON_AIM_EXPORT_DIR', env_dir, has_env_dir)
     call aim_env_value('LSDALTON_AIM_EXPORT_STEM', env_stem, has_env_stem)
     env_wfx = aim_env_truthy('LSDALTON_EXPORT_WFX')
     env_h5 = aim_env_truthy('LSDALTON_EXPORT_AIMH5')
+    env_direct = aim_env_truthy('LSDALTON_AIM_DIRECT')
 
     want_wfx = (aim_job_opts%enabled .and. aim_job_opts%write_wfx) .or. has_env_dir .or. env_wfx
     want_h5 = (aim_job_opts%enabled .and. aim_job_opts%write_h5) .or. has_env_dir .or. env_h5
-    if (.not. want_wfx .and. .not. want_h5) return
+    want_direct = (aim_job_opts%enabled .and. aim_job_opts%run_direct) .or. env_direct
+    if (.not. want_wfx .and. .not. want_h5 .and. .not. want_direct) return
 
     out_dir = trim(aim_job_opts%output_dir)
     if (len_trim(out_dir) == 0 .and. has_env_dir) out_dir = trim(env_dir)
@@ -1256,6 +1262,16 @@ contains
     end if
     if (want_h5) then
        call aim_write_h5_file(snap, trim(h5_path), merge(trim(wfx_path), '                ', want_wfx), ls%lupri)
+    end if
+    if (want_direct) then
+#ifdef VAR_AIM_DIRECT
+       call aim_direct_integrate( &
+            snap%n_atoms, snap%atom_names, snap%atomic_z, snap%nuclear_charges, snap%atom_xyz, &
+            snap%n_prims, snap%prim_centers, snap%prim_types, snap%prim_lxyz, snap%prim_exps, &
+            snap%n_mo, snap%mo_occ, snap%mo_prim, merge(trim(h5_path), '                ', want_h5), ls%lupri)
+#else
+       write(ls%lupri, '(4X,A)') 'WARNING: .DIRECT requested, but LSDalton was built with AIM_DIRECT=OFF.'
+#endif
     end if
     call aim_free_snapshot(snap)
   end subroutine aim_post_run_hook

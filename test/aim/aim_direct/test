@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+
+import os
+import re
+import subprocess
+import sys
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    work_dir = os.getcwd()
+    env = os.environ.copy()
+    env['LSDALTON_AIM_EXPORT_DIR'] = work_dir
+    env['LSDALTON_AIM_EXPORT_STEM'] = 'h2o_direct'
+    env['LSDALTON_AIM_DIRECT'] = '1'
+
+    ls_exe = os.environ.get('LSDALTON_EXE', '')
+    if not ls_exe:
+        ls_script = os.path.abspath(os.path.join(here, '..', '..', '..', 'build', 'bin', 'lsdalton'))
+    else:
+        ls_script = ls_exe
+
+    cmd = [ls_script, '-wfx', '-aimh5', '-noarch', os.path.join(here, 'aim_direct.dal'), os.path.join(here, 'h2o.mol')]
+    proc = subprocess.run(cmd, cwd=work_dir, env=env, text=True, capture_output=True)
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+        return proc.returncode
+
+    out_path = os.path.join(work_dir, 'aim_direct_h2o.out')
+    if os.path.isfile(out_path):
+        with open(out_path, 'r', encoding='utf-8', errors='replace') as f:
+            txt = f.read()
+        if 'AIM_DIRECT sum_N =' not in txt:
+            sys.stderr.write('Missing AIM_DIRECT basin summary in %s\n' % out_path)
+            return 1
+        m = re.search(r'AIM_DIRECT sum_N =\s*([0-9.+-]+)', txt)
+        if m and abs(float(m.group(1)) - 10.0) > 1.0e-2:
+            sys.stderr.write('Unexpected water sum_N: %s\n' % m.group(1))
+            return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

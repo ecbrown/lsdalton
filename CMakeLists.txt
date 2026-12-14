@@ -23,6 +23,7 @@ option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 option(ENABLE_AIM_WFX        "Enable AIM-WFX-3.0 / PGA-WFX-2.0 exporter"         ON)
 option(ENABLE_AIM_H5         "Enable canonical 14-group AIM HDF5 (.h5) exporter" ON)
+option(AIM_DIRECT            "Enable optional direct libaim 0.0.1 C17 bridge"     OFF)
 
 if(ENABLE_AIM_WFX AND ENABLE_AIM_H5)
   find_package(HDF5 COMPONENTS C)
