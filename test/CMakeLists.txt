@@ -44,3 +44,7 @@ endif()
 if(ENABLE_PYTHON_INTERFACE)
   add_subdirectory(pylsdalton)
 endif()
+
+if(ENABLE_AIM_WFX)
+  add_subdirectory(aim)
+endif()

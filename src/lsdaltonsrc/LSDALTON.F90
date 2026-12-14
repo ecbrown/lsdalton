@@ -122,6 +122,9 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
   use ls_frame, only: ls_frame_initialize, ls_frame_define_core, &
                       ls_frame_terminate
 #endif
+#ifdef VAR_AIM_WFX
+  use lsdalton_aim_wfx, only: aim_post_run_hook
+#endif
   implicit none
   logical, intent(in) :: OnMaster
   logical, intent(inout):: meminfo_slaves
@@ -687,6 +690,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
            call ADMMbasisOptSub(E,config,H1,F,D,S,CMO,ls)
         endif
 
+#ifdef VAR_AIM_WFX
+        if (HFdone) then
+           call aim_post_run_hook(E,config,F,D,S,ls)
+        endif
+#endif
 
         call config_shutdown(config)
 

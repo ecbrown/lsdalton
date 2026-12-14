@@ -1,0 +1,1102 @@
+!> @file
+!> Standalone AIM-WFX-3.0 / PGA-WFX-2.0 wavefunction and field exporter for LSDalton.
+module lsdalton_aim_wfx
+  use precision
+  use configurationType, only: ConfigItem
+  use TYPEDEFTYPE, only: lsitem, lssetting
+  use matrix_module, only: matrix
+  use matrix_operations, only: mat_init, mat_free, mat_zero, mat_diag_f, &
+       & mat_to_full, matrix_type, mtype_unres_dense
+  use matrix_operations_aux, only: mat_to_full2
+  use basis_typetype, only: RegBasParam, BASINF => BASISSETINFO
+  use molecule_typetype, only: MOLECULEINFO
+  use GCtransMod, only: GCAO2AO_half_transform_matrixFull, &
+       & GCAO2AO_transform_matrixD2
+  use SphCart_Matrices, only: Sph_to_Cart_matrix
+  use math_fun, only: NCRT
+  use integralinterfaceMod, only: II_get_overlap, II_get_kinetic
+  use files, only: lsopen, lsclose
+  use lstiming, only: lstimer
+  use dft_typetype, only: dftfunc_Default
+  implicit none
+
+  private
+
+  public :: aim_export_options, aim_wfn_snapshot
+  public :: aim_reset_job, aim_read_input, aim_post_run_hook
+  public :: aim_extract_wfn_data, aim_free_snapshot, aim_write_wfx_file
+  public :: aim_job_opts
+
+  integer, parameter :: AIM_MAX_PATH = 512
+
+  type :: aim_export_options
+     logical :: enabled = .false.
+     logical :: write_wfx = .false.
+     logical :: write_h5 = .false.
+     logical :: run_direct = .false.
+     logical :: run_iqa3d = .false.
+     character(len=AIM_MAX_PATH) :: output_stem = ''
+     character(len=AIM_MAX_PATH) :: output_dir = ''
+  end type aim_export_options
+
+  type :: aim_wfn_snapshot
+     integer :: n_atoms = 0
+     integer :: n_ao = 0
+     integer :: n_prims = 0
+     integer :: n_mo = 0
+     integer :: n_elec = 0
+     integer :: n_alpha = 0
+     integer :: n_beta = 0
+     integer :: spin_mult = 1
+     integer :: max_l = 0
+     logical :: is_unrestricted = .false.
+     real(realk) :: net_charge = 0.0_realk
+     real(realk) :: e_total = 0.0_realk
+     real(realk) :: e_nuc = 0.0_realk
+     real(realk) :: e_kin = 0.0_realk
+     real(realk) :: virial = 0.0_realk
+     character(len=128) :: title = ''
+     character(len=128) :: model = ''
+     character(len=4), allocatable :: atom_names(:)
+     integer, allocatable :: atomic_z(:)
+     real(realk), allocatable :: nuclear_charges(:)
+     real(realk), allocatable :: atom_xyz(:,:)
+     integer, allocatable :: prim_centers(:)
+     integer, allocatable :: prim_types(:)
+     integer, allocatable :: prim_lxyz(:,:)
+     real(realk), allocatable :: prim_exps(:)
+     real(realk), allocatable :: mo_occ(:)
+     real(realk), allocatable :: mo_energy(:)
+     integer, allocatable :: mo_spin(:)   ! 0=alpha+beta, 1=alpha, 2=beta
+     real(realk), allocatable :: mo_prim(:,:) ! (n_prims, n_mo)
+     real(realk), allocatable :: s_ao(:,:)    ! (n_ao, n_ao)
+     real(realk), allocatable :: t_prim_ao(:,:) ! (n_prims, n_ao)
+     real(realk), allocatable :: dm1_ao(:,:)    ! (n_ao, n_ao) total spin-summed
+     real(realk), allocatable :: dm1_spin_ao(:,:) ! (n_ao, n_ao) alpha - beta
+  end type aim_wfn_snapshot
+
+  type(aim_export_options), save :: aim_job_opts
+
+contains
+
+  subroutine aim_reset_job()
+    aim_job_opts%enabled = .false.
+    aim_job_opts%write_wfx = .false.
+    aim_job_opts%write_h5 = .false.
+    aim_job_opts%run_direct = .false.
+    aim_job_opts%run_iqa3d = .false.
+    aim_job_opts%output_stem = ''
+    aim_job_opts%output_dir = ''
+  end subroutine aim_reset_job
+
+  subroutine aim_read_input(lucmd, lupri, readword, word)
+    integer, intent(in) :: lucmd, lupri
+    logical, intent(inout) :: readword
+    character(len=80), intent(inout) :: word
+    character(len=80) :: rawline
+    character(len=12) :: key
+
+    aim_job_opts%enabled = .true.
+    aim_job_opts%write_wfx = .true.
+
+    do
+       if (readword) then
+          read(lucmd, '(A80)', end=900) rawline
+          word = rawline
+          call aim_upper(word)
+          readword = .true.
+       else
+          rawline = word
+          call aim_upper(word)
+          readword = .true.
+       end if
+
+       if (word(1:1) == '!' .or. word(1:1) == '#') cycle
+       if (word(1:2) == '**' .or. word(1:3) == '*EN') then
+          readword = .false.
+          exit
+       end if
+
+       key = adjustl(word(1:12))
+       select case (trim(key))
+       case ('.WFX', '.AIMWFX')
+          aim_job_opts%write_wfx = .true.
+       case ('.NOWFX')
+          aim_job_opts%write_wfx = .false.
+       case ('.H5', '.AIMH5')
+          aim_job_opts%write_h5 = .true.
+       case ('.DIRECT')
+          aim_job_opts%run_direct = .true.
+       case ('.IQA3D')
+          aim_job_opts%run_direct = .true.
+          aim_job_opts%run_iqa3d = .true.
+       case ('.STEM')
+          read(lucmd, '(A80)', end=900) rawline
+          aim_job_opts%output_stem = adjustl(rawline)
+       case ('.DIR')
+          read(lucmd, '(A80)', end=900) rawline
+          aim_job_opts%output_dir = adjustl(rawline)
+       case default
+          write(lupri, '(A,A)') 'WARNING: Unknown keyword in **AIM ignored: ', trim(word)
+       end select
+    end do
+    return
+900 continue
+    readword = .true.
+  end subroutine aim_read_input
+
+  logical function aim_env_truthy(varname)
+    character(len=*), intent(in) :: varname
+    character(len=64) :: val
+    integer :: stat, L
+    aim_env_truthy = .false.
+    call get_environment_variable(varname, value=val, length=L, status=stat)
+    if (stat /= 0 .or. L <= 0) return
+    val = adjustl(val)
+    call aim_upper(val)
+    select case (trim(val))
+    case ('1', 'TRUE', 'YES', 'ON', 'T', 'Y')
+       aim_env_truthy = .true.
+    end select
+  end function aim_env_truthy
+
+  subroutine aim_upper(str)
+    character(len=*), intent(inout) :: str
+    integer :: i, ic
+    do i = 1, len(str)
+       ic = iachar(str(i:i))
+       if (ic >= iachar('a') .and. ic <= iachar('z')) then
+          str(i:i) = achar(ic - 32)
+       end if
+    end do
+  end subroutine aim_upper
+
+  subroutine aim_env_value(varname, outval, present_flag)
+    character(len=*), intent(in) :: varname
+    character(len=*), intent(out) :: outval
+    logical, intent(out) :: present_flag
+    integer :: stat, L
+    outval = ''
+    present_flag = .false.
+    call get_environment_variable(varname, value=outval, length=L, status=stat)
+    if (stat == 0 .and. L > 0) then
+       outval = adjustl(outval)
+       present_flag = .true.
+    end if
+  end subroutine aim_env_value
+
+  pure function aim_element_symbol(z) result(sym)
+    integer, intent(in) :: z
+    character(len=2) :: sym
+    character(len=2), parameter :: tab(118) = (/ &
+         'H ', 'He', 'Li', 'Be', 'B ', 'C ', 'N ', 'O ', 'F ', 'Ne', &
+         'Na', 'Mg', 'Al', 'Si', 'P ', 'S ', 'Cl', 'Ar', 'K ', 'Ca', &
+         'Sc', 'Ti', 'V ', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', &
+         'Ga', 'Ge', 'As', 'Se', 'Br', 'Kr', 'Rb', 'Sr', 'Y ', 'Zr', &
+         'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd', 'In', 'Sn', &
+         'Sb', 'Te', 'I ', 'Xe', 'Cs', 'Ba', 'La', 'Ce', 'Pr', 'Nd', &
+         'Pm', 'Sm', 'Eu', 'Gd', 'Tb', 'Dy', 'Ho', 'Er', 'Tm', 'Yb', &
+         'Lu', 'Hf', 'Ta', 'W ', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', &
+         'Tl', 'Pb', 'Bi', 'Po', 'At', 'Rn', 'Fr', 'Ra', 'Ac', 'Th', &
+         'Pa', 'U ', 'Np', 'Pu', 'Am', 'Cm', 'Bk', 'Cf', 'Es', 'Fm', &
+         'Md', 'No', 'Lr', 'Rf', 'Db', 'Sg', 'Bh', 'Hs', 'Mt', 'Ds', &
+         'Rg', 'Cn', 'Nh', 'Fl', 'Mc', 'Lv', 'Ts', 'Og' /)
+    if (z >= 1 .and. z <= 118) then
+       sym = tab(z)
+    else
+       sym = 'Bq'
+    end if
+  end function aim_element_symbol
+
+  pure integer function aim_lxyz_to_keith_type(lx, ly, lz) result(ptype)
+    integer, intent(in) :: lx, ly, lz
+    integer :: ltot
+    integer, parameter :: t5(3, 5:10) = reshape((/ &
+         2,0,0, 0,2,0, 0,0,2, 1,1,0, 1,0,1, 0,1,1 /), (/3, 6/))
+    integer, parameter :: t11(3, 11:20) = reshape((/ &
+         3,0,0, 0,3,0, 0,0,3, 2,1,0, 2,0,1, 0,2,1, &
+         1,2,0, 1,0,2, 0,1,2, 1,1,1 /), (/3, 10/))
+    integer, parameter :: t21(3, 21:35) = reshape((/ &
+         4,0,0, 0,4,0, 0,0,4, 3,1,0, 3,0,1, 1,3,0, 0,3,1, 1,0,3, 0,1,3, &
+         2,2,0, 2,0,2, 0,2,2, 2,1,1, 1,2,1, 1,1,2 /), (/3, 15/))
+    integer :: k
+
+    ltot = lx + ly + lz
+    ptype = 0
+    if (ltot == 0) then
+       ptype = 1
+    else if (ltot == 1) then
+       if (lx == 1) ptype = 2
+       if (ly == 1) ptype = 3
+       if (lz == 1) ptype = 4
+    else if (ltot == 2) then
+       do k = 5, 10
+          if (t5(1,k) == lx .and. t5(2,k) == ly .and. t5(3,k) == lz) then
+             ptype = k
+             return
+          end if
+       end do
+    else if (ltot == 3) then
+       do k = 11, 20
+          if (t11(1,k) == lx .and. t11(2,k) == ly .and. t11(3,k) == lz) then
+             ptype = k
+             return
+          end if
+       end do
+    else if (ltot == 4) then
+       do k = 21, 35
+          if (t21(1,k) == lx .and. t21(2,k) == ly .and. t21(3,k) == lz) then
+             ptype = k
+             return
+          end if
+       end do
+    else if (ltot == 5) then
+       ptype = 36 + (lx * (13 - lx)) / 2 + ly
+    else if (ltot == 6) then
+       ptype = 57 + (lx * (15 - lx)) / 2 + ly
+    else
+       ptype = 1 + (ltot * (ltot + 1) * (ltot + 2)) / 6 + (lx * (2 * ltot + 3 - lx)) / 2 + ly
+    end if
+  end function aim_lxyz_to_keith_type
+
+  pure real(realk) function aim_double_fact(m) result(res)
+    integer, intent(in) :: m
+    integer :: k
+    res = 1.0_realk
+    if (m <= 1) return
+    do k = m, 2, -2
+       res = res * real(k, realk)
+    end do
+  end function aim_double_fact
+
+  real(realk) function aim_prim_pair_overlap(c1, l1, a1, c2, l2, a2) result(ov)
+    real(realk), intent(in) :: c1(3), a1, c2(3), a2
+    integer, intent(in) :: l1(3), l2(3)
+    real(realk), parameter :: pi = 3.1415926535897932384626433832795_realk
+    real(realk) :: p, mu, dx, rab2, pre, pcoord(3), pax, pbx
+    real(realk) :: acc, ax_term, bin1, bin2, eprod
+    integer :: dir, ia, ib, i2
+
+    p = a1 + a2
+    mu = a1 * a2 / p
+    dx = c1(1) - c2(1)
+    rab2 = dx*dx + (c1(2)-c2(2))**2 + (c1(3)-c2(3))**2
+    pre = exp(-mu * rab2) * (pi / p)**1.5_realk
+    pcoord = (a1 * c1 + a2 * c2) / p
+    ov = pre
+
+    do dir = 1, 3
+       pax = pcoord(dir) - c1(dir)
+       pbx = pcoord(dir) - c2(dir)
+       acc = 0.0_realk
+       do ia = 0, l1(dir)
+          bin1 = aim_binom(l1(dir), ia)
+          do ib = 0, l2(dir)
+             if (mod(ia + ib, 2) /= 0) cycle
+             i2 = ia + ib
+             bin2 = aim_binom(l2(dir), ib)
+             ax_term = 1.0_realk
+             if (l1(dir) - ia > 0) ax_term = ax_term * pax**(l1(dir) - ia)
+             if (l2(dir) - ib > 0) ax_term = ax_term * pbx**(l2(dir) - ib)
+             eprod = aim_double_fact(i2 - 1) / ((2.0_realk * p)**(i2 / 2))
+             acc = acc + bin1 * bin2 * ax_term * eprod
+          end do
+       end do
+       ov = ov * acc
+    end do
+  end function aim_prim_pair_overlap
+
+  pure real(realk) function aim_binom(n, k) result(val)
+    integer, intent(in) :: n, k
+    integer :: i
+    val = 1.0_realk
+    if (k < 0 .or. k > n) then
+       val = 0.0_realk
+       return
+    end if
+    do i = 1, min(k, n - k)
+       val = val * real(n - i + 1, realk) / real(i, realk)
+    end do
+  end function aim_binom
+
+  subroutine aim_matrix_to_blocks(mat, ndim, is_unres, block_a, block_b)
+    type(Matrix), intent(in) :: mat
+    integer, intent(in) :: ndim
+    logical, intent(in) :: is_unres
+    real(realk), intent(out) :: block_a(ndim, ndim)
+    real(realk), intent(out), optional :: block_b(ndim, ndim)
+    real(realk), allocatable :: buf(:)
+    integer :: n2
+
+    n2 = ndim * ndim
+    if (is_unres .and. matrix_type == mtype_unres_dense) then
+       allocate(buf(2 * n2))
+       call mat_to_full2(mat, 1.0_realk, buf)
+       block_a = reshape(buf(1:n2), (/ndim, ndim/))
+       if (present(block_b)) block_b = reshape(buf(n2+1:2*n2), (/ndim, ndim/))
+       deallocate(buf)
+    else
+       call mat_to_full(mat, 1.0_realk, block_a)
+       if (present(block_b)) block_b = block_a
+    end if
+  end subroutine aim_matrix_to_blocks
+
+  subroutine aim_dsyev_wrapper(n, A, eig, vecs, lupri)
+    integer, intent(in) :: n, lupri
+    real(realk), intent(in) :: A(n, n)
+    real(realk), intent(out) :: eig(n), vecs(n, n)
+    real(realk), allocatable :: work(:)
+    real(realk) :: work_q(1)
+    integer :: lwork, info
+
+    vecs = A
+    lwork = -1
+    call dsyev('V', 'U', n, vecs, n, eig, work_q, lwork, info)
+    lwork = max(1, int(work_q(1)) + 16)
+    allocate(work(lwork))
+    call dsyev('V', 'U', n, vecs, n, eig, work, lwork, info)
+    deallocate(work)
+    if (info /= 0) then
+       call lsquit('aim_dsyev_wrapper: DSYEV failed in AIM exporter', lupri)
+    end if
+  end subroutine aim_dsyev_wrapper
+
+  subroutine aim_build_natural_orbitals(n_ao, S_ao, D_spin, F_spin, occ_scale, &
+       & n_keep, C_out, occ_out, eps_out, lupri)
+    integer, intent(in) :: n_ao, lupri
+    real(realk), intent(in) :: S_ao(n_ao, n_ao), D_spin(n_ao, n_ao), F_spin(n_ao, n_ao)
+    real(realk), intent(in) :: occ_scale
+    integer, intent(out) :: n_keep
+    real(realk), intent(out) :: C_out(n_ao, n_ao), occ_out(n_ao), eps_out(n_ao)
+    real(realk), allocatable :: seig(:), svec(:,:), shalf(:,:), shalf_inv(:,:)
+    real(realk), allocatable :: W1(:,:), D_orth(:,:), neig(:), nvec(:,:), FC(:,:)
+    real(realk) :: invs, sh
+    integer :: i, j, k
+
+    allocate(seig(n_ao), svec(n_ao, n_ao), shalf(n_ao, n_ao), shalf_inv(n_ao, n_ao))
+    allocate(W1(n_ao, n_ao), D_orth(n_ao, n_ao), neig(n_ao), nvec(n_ao, n_ao), FC(n_ao, n_ao))
+
+    call aim_dsyev_wrapper(n_ao, S_ao, seig, svec, lupri)
+    shalf = 0.0_realk
+    shalf_inv = 0.0_realk
+    do i = 1, n_ao
+       if (seig(i) > 1.0e-12_realk) then
+          sh = sqrt(seig(i))
+          invs = 1.0_realk / sh
+       else
+          sh = 0.0_realk
+          invs = 0.0_realk
+       end if
+       do j = 1, n_ao
+          W1(j, i) = svec(j, i) * sh
+          FC(j, i) = svec(j, i) * invs
+       end do
+    end do
+    call dgemm('N', 'T', n_ao, n_ao, n_ao, 1.0_realk, W1, n_ao, svec, n_ao, 0.0_realk, shalf, n_ao)
+    call dgemm('N', 'T', n_ao, n_ao, n_ao, 1.0_realk, FC, n_ao, svec, n_ao, 0.0_realk, shalf_inv, n_ao)
+
+    call dgemm('N', 'N', n_ao, n_ao, n_ao, 1.0_realk, shalf, n_ao, D_spin, n_ao, 0.0_realk, W1, n_ao)
+    call dgemm('N', 'N', n_ao, n_ao, n_ao, 1.0_realk, W1, n_ao, shalf, n_ao, 0.0_realk, D_orth, n_ao)
+    D_orth = 0.5_realk * (D_orth + transpose(D_orth))
+
+    call aim_dsyev_wrapper(n_ao, D_orth, neig, nvec, lupri)
+    call dgemm('N', 'N', n_ao, n_ao, n_ao, 1.0_realk, shalf_inv, n_ao, nvec, n_ao, 0.0_realk, W1, n_ao)
+    call dgemm('N', 'N', n_ao, n_ao, n_ao, 1.0_realk, F_spin, n_ao, W1, n_ao, 0.0_realk, FC, n_ao)
+
+    n_keep = 0
+    C_out = 0.0_realk
+    occ_out = 0.0_realk
+    eps_out = 0.0_realk
+    do k = n_ao, 1, -1
+       if (abs(neig(k)) * occ_scale <= 1.0e-12_realk) cycle
+       n_keep = n_keep + 1
+       occ_out(n_keep) = occ_scale * neig(k)
+       C_out(:, n_keep) = W1(:, k)
+       eps_out(n_keep) = dot_product(W1(:, k), FC(:, k))
+    end do
+
+    deallocate(seig, svec, shalf, shalf_inv, W1, D_orth, neig, nvec, FC)
+  end subroutine aim_build_natural_orbitals
+
+  subroutine aim_build_ao_basis(ls, contang, snap, lupri)
+    type(lsitem), intent(in) :: ls
+    logical, intent(in) :: contang
+    type(aim_wfn_snapshot), intent(inout) :: snap
+    integer, intent(in) :: lupri
+
+    type(MOLECULEINFO), pointer :: mol
+    type(BASINF), pointer :: basis
+    integer, allocatable :: atom_map(:), lx_tab(:), ly_tab(:), lz_tab(:), kxyz_map(:)
+    real(realk), allocatable :: scmat(:,:), u_cart(:,:)
+    integer :: iat, nat_q, itype, iang, L, nXYZ, nLM, ncomp, iseg, nprim, ncont
+    integer :: ip, ic, icomp, kxyz, iao_off, iprim_off, p_idx, a_idx, zval
+    integer :: lx, ly, lz, maxL, n_ao, n_prims, ixyz, j
+    character(len=2) :: sym
+
+    mol => ls%input%molecule
+    basis => ls%input%basis%BINFO(RegBasParam)
+
+    allocate(atom_map(mol%nAtoms))
+    atom_map = 0
+    nat_q = 0
+    do iat = 1, mol%nAtoms
+       if (mol%ATOM(iat)%Pointcharge) cycle
+       nat_q = nat_q + 1
+       atom_map(iat) = nat_q
+    end do
+
+    snap%n_atoms = nat_q
+    allocate(snap%atom_names(nat_q), snap%atomic_z(nat_q), snap%nuclear_charges(nat_q))
+    allocate(snap%atom_xyz(3, nat_q))
+
+    do iat = 1, mol%nAtoms
+       if (atom_map(iat) == 0) cycle
+       a_idx = atom_map(iat)
+       zval = mol%ATOM(iat)%Atomic_number
+       if (mol%ATOM(iat)%Phantom .or. zval <= 0) then
+          zval = 0
+          snap%nuclear_charges(a_idx) = 0.0_realk
+          sym = 'Bq'
+       else
+          snap%nuclear_charges(a_idx) = mol%ATOM(iat)%Charge
+          sym = aim_element_symbol(zval)
+       end if
+       snap%atomic_z(a_idx) = zval
+       write(snap%atom_names(a_idx), '(A,I0)') trim(sym), a_idx
+       snap%atom_xyz(:, a_idx) = mol%ATOM(iat)%CENTER(1:3)
+    end do
+
+    ! First pass: count primitives, AOs, and max L
+    n_ao = 0
+    n_prims = 0
+    maxL = 0
+    do iat = 1, mol%nAtoms
+       if (atom_map(iat) == 0) cycle
+       itype = mol%ATOM(iat)%IDtype(RegBasParam)
+       do iang = 1, basis%ATOMTYPE(itype)%nAngmom
+          L = iang - 1
+          if (basis%ATOMTYPE(itype)%SHELL(iang)%nsegments == 0) cycle
+          maxL = max(maxL, L)
+          nXYZ = (L + 1) * (L + 2) / 2
+          nLM = 2 * L + 1
+          ncomp = merge(nLM, nXYZ, basis%SPHERICAL)
+          do iseg = 1, basis%ATOMTYPE(itype)%SHELL(iang)%nsegments
+             nprim = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%nrow
+             ncont = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%ncol
+             n_prims = n_prims + nprim * nXYZ
+             n_ao = n_ao + ncont * ncomp
+          end do
+       end do
+    end do
+
+    snap%n_ao = n_ao
+    snap%n_prims = n_prims
+    snap%max_l = maxL
+    allocate(snap%prim_centers(n_prims), snap%prim_types(n_prims))
+    allocate(snap%prim_lxyz(3, n_prims), snap%prim_exps(n_prims))
+    allocate(snap%t_prim_ao(n_prims, n_ao))
+    snap%t_prim_ao = 0.0_realk
+
+    ! Second pass: populate primitives and contraction/spherical transformation T(n_prims, n_ao)
+    iao_off = 0
+    iprim_off = 0
+    do iat = 1, mol%nAtoms
+       if (atom_map(iat) == 0) cycle
+       a_idx = atom_map(iat)
+       itype = mol%ATOM(iat)%IDtype(RegBasParam)
+       do iang = 1, basis%ATOMTYPE(itype)%nAngmom
+          L = iang - 1
+          if (basis%ATOMTYPE(itype)%SHELL(iang)%nsegments == 0) cycle
+          nXYZ = (L + 1) * (L + 2) / 2
+          nLM = 2 * L + 1
+          ncomp = merge(nLM, nXYZ, basis%SPHERICAL)
+
+          allocate(lx_tab(nXYZ), ly_tab(nXYZ), lz_tab(nXYZ), kxyz_map(nXYZ))
+          allocate(u_cart(nXYZ, ncomp))
+          u_cart = 0.0_realk
+
+          do lx = L, 0, -1
+             do ly = L - lx, 0, -1
+                lz = L - lx - ly
+                ixyz = NCRT(lx, ly, lz)
+                lx_tab(ixyz) = lx
+                ly_tab(ixyz) = ly
+                lz_tab(ixyz) = lz
+             end do
+          end do
+
+          if (basis%SPHERICAL) then
+             allocate(scmat(nLM, nXYZ))
+             scmat = 0.0_realk
+             call Sph_to_Cart_matrix(L, scmat, nLM, nXYZ, lupri, 0)
+             do icomp = 1, nLM
+                do ixyz = 1, nXYZ
+                   u_cart(ixyz, icomp) = scmat(icomp, ixyz)
+                end do
+             end do
+             deallocate(scmat)
+          else
+             do ixyz = 1, nXYZ
+                u_cart(ixyz, ixyz) = 1.0_realk
+             end do
+          end if
+
+          do iseg = 1, basis%ATOMTYPE(itype)%SHELL(iang)%nsegments
+             nprim = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%nrow
+             ncont = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%ncol
+             do ip = 1, nprim
+                do ixyz = 1, nXYZ
+                   p_idx = iprim_off + (ip - 1) * nXYZ + ixyz
+                   snap%prim_centers(p_idx) = a_idx
+                   snap%prim_lxyz(1, p_idx) = lx_tab(ixyz)
+                   snap%prim_lxyz(2, p_idx) = ly_tab(ixyz)
+                   snap%prim_lxyz(3, p_idx) = lz_tab(ixyz)
+                   snap%prim_types(p_idx) = aim_lxyz_to_keith_type( &
+                        & lx_tab(ixyz), ly_tab(ixyz), lz_tab(ixyz))
+                   snap%prim_exps(p_idx) = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%Exponents(ip)
+                end do
+             end do
+
+             if (.not. contang) then
+                do ic = 1, ncont
+                   do icomp = 1, ncomp
+                      iao_off = iao_off + 1
+                      do ip = 1, nprim
+                         do ixyz = 1, nXYZ
+                            p_idx = iprim_off + (ip - 1) * nXYZ + ixyz
+                            snap%t_prim_ao(p_idx, iao_off) = &
+                                 & basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%elms(ip + (ic - 1) * nprim) * &
+                                 & u_cart(ixyz, icomp)
+                         end do
+                      end do
+                   end do
+                end do
+             else
+                do icomp = 1, ncomp
+                   do ic = 1, ncont
+                      iao_off = iao_off + 1
+                      do ip = 1, nprim
+                         do ixyz = 1, nXYZ
+                            p_idx = iprim_off + (ip - 1) * nXYZ + ixyz
+                            snap%t_prim_ao(p_idx, iao_off) = &
+                                 & basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%elms(ip + (ic - 1) * nprim) * &
+                                 & u_cart(ixyz, icomp)
+                         end do
+                      end do
+                   end do
+                end do
+             end if
+
+             iprim_off = iprim_off + nprim * nXYZ
+          end do
+
+          deallocate(lx_tab, ly_tab, lz_tab, kxyz_map, u_cart)
+       end do
+    end do
+
+    deallocate(atom_map)
+  end subroutine aim_build_ao_basis
+
+  subroutine aim_extract_wfn_data(E, config, F, D, S, ls, snap)
+    real(realk), intent(in) :: E(1)
+    type(ConfigItem), intent(in) :: config
+    type(Matrix), intent(in) :: F(1), D(1), S
+    type(lsitem), intent(inout) :: ls
+    type(aim_wfn_snapshot), intent(out) :: snap
+
+    type(Matrix) :: Cmo, S_ao_m, T_ao_m, D_ao_m
+    real(realk), allocatable :: eival(:), S_prim(:,:), W_pa(:,:), S_ao_calc(:,:)
+    real(realk), allocatable :: C_gcao_a(:,:), C_gcao_b(:,:), C_ao_a(:,:), C_ao_b(:,:)
+    real(realk), allocatable :: F_gcao_a(:,:), F_gcao_b(:,:), F_ao_a(:,:), F_ao_b(:,:)
+    real(realk), allocatable :: D_ao_a(:,:), D_ao_b(:,:), T_ao(:,:), D_canon(:,:)
+    real(realk), allocatable :: C_keep_a(:,:), C_keep_b(:,:), occ_a(:), occ_b(:), eps_a(:), eps_b(:)
+    real(realk), allocatable :: C_ao_final(:,:)
+    integer :: ndim, nao, nprim, i, j, nocc_a, nocc_b, nkeep_a, nkeep_b, nmo_tot
+    logical :: unres, gc_save, use_canon_a, use_canon_b
+    real(realk) :: ov_err, ortho_err, d_err_a, d_err_b, tmp_v
+    character(len=128) :: func_str
+
+    unres = config%decomp%cfg_unres
+    snap%is_unrestricted = unres
+    call aim_build_ao_basis(ls, config%integral%CONTANG, snap, ls%lupri)
+
+    nao = snap%n_ao
+    nprim = snap%n_prims
+    ndim = S%nrow
+
+    allocate(snap%s_ao(nao, nao), snap%dm1_ao(nao, nao), snap%dm1_spin_ao(nao, nao))
+    allocate(T_ao(nao, nao), D_ao_a(nao, nao), D_ao_b(nao, nao))
+    allocate(F_ao_a(nao, nao), F_ao_b(nao, nao), C_ao_a(nao, ndim), C_ao_b(nao, ndim))
+    allocate(C_gcao_a(ndim, ndim), C_gcao_b(ndim, ndim))
+    allocate(F_gcao_a(ndim, ndim), F_gcao_b(ndim, ndim))
+    allocate(eival(2 * ndim))
+
+    ! Obtain MO coefficients in solver basis (AO or GCAO)
+    call mat_init(Cmo, ndim, ndim)
+    call mat_zero(Cmo)
+    call mat_diag_f(F(1), S, eival, Cmo)
+
+    call aim_matrix_to_blocks(Cmo, ndim, unres, C_gcao_a, C_gcao_b)
+    call aim_matrix_to_blocks(F(1), ndim, unres, F_gcao_a, F_gcao_b)
+    call mat_free(Cmo)
+
+    ! Transform density & MOs & integrals into regular AO basis if GCAO is active
+    gc_save = ls%setting%integraltransformGC
+    if (gc_save) then
+       call GCAO2AO_half_transform_matrixFull(C_gcao_a, ndim, ndim, ls%setting, ls%lupri, 1, C_ao_a, nao, ndim)
+       if (unres) then
+          call GCAO2AO_half_transform_matrixFull(C_gcao_b, ndim, ndim, ls%setting, ls%lupri, 1, C_ao_b, nao, ndim)
+       end if
+       call mat_init(D_ao_m, nao, nao)
+       call GCAO2AO_transform_matrixD2(D(1), D_ao_m, ls%setting, ls%lupri)
+       call aim_matrix_to_blocks(D_ao_m, nao, unres, D_ao_a, D_ao_b)
+       call mat_free(D_ao_m)
+
+       ls%setting%integraltransformGC = .false.
+       call mat_init(S_ao_m, nao, nao)
+       call II_get_overlap(ls%lupri, ls%luerr, ls%setting, S_ao_m)
+       call aim_matrix_to_blocks(S_ao_m, nao, unres, snap%s_ao)
+       call mat_free(S_ao_m)
+
+       call mat_init(T_ao_m, nao, nao)
+       call II_get_kinetic(ls%lupri, ls%luerr, ls%setting, T_ao_m)
+       call aim_matrix_to_blocks(T_ao_m, nao, unres, T_ao)
+       call mat_free(T_ao_m)
+       ls%setting%integraltransformGC = gc_save
+
+       ! Reconstruct F_ao = S_ao * C_ao * eps * C_ao^T * S_ao only when needed for Rayleigh-Ritz
+       F_ao_a = 0.0_realk
+       F_ao_b = 0.0_realk
+       call aim_project_fock_from_mo(nao, ndim, snap%s_ao, C_ao_a, eival(1:ndim), F_ao_a)
+       if (unres) then
+          call aim_project_fock_from_mo(nao, ndim, snap%s_ao, C_ao_b, eival(ndim+1:2*ndim), F_ao_b)
+       end if
+    else
+       if (ndim /= nao) then
+          call lsquit('AIM exporter: AO dimension mismatch against basis', ls%lupri)
+       end if
+       C_ao_a = C_gcao_a
+       if (unres) C_ao_b = C_gcao_b
+       F_ao_a = F_gcao_a
+       if (unres) F_ao_b = F_gcao_b
+       call aim_matrix_to_blocks(D(1), nao, unres, D_ao_a, D_ao_b)
+       call aim_matrix_to_blocks(S, nao, unres, snap%s_ao)
+       call mat_init(T_ao_m, nao, nao)
+       call II_get_kinetic(ls%lupri, ls%luerr, ls%setting, T_ao_m)
+       call aim_matrix_to_blocks(T_ao_m, nao, unres, T_ao)
+       call mat_free(T_ao_m)
+    end if
+
+    ! Spin-summed and spin-difference AO 1-RDMs
+    if (unres) then
+       snap%dm1_ao = D_ao_a + D_ao_b
+       snap%dm1_spin_ao = D_ao_a - D_ao_b
+    else
+       snap%dm1_ao = 2.0_realk * D_ao_a
+       snap%dm1_spin_ao = 0.0_realk
+    end if
+
+    ! Energies
+    snap%e_total = E(1)
+    snap%e_nuc = ls%input%potnuc
+    snap%e_kin = sum(snap%dm1_ao * T_ao)
+    if (abs(snap%e_kin) > 1.0e-12_realk) then
+       snap%virial = 1.0_realk - snap%e_total / snap%e_kin
+    else
+       snap%virial = 0.0_realk
+    end if
+
+    ! Electron counts and spin
+    if (unres) then
+       nocc_a = config%decomp%nocca
+       nocc_b = config%decomp%noccb
+    else
+       nocc_a = config%decomp%nocc
+       nocc_b = nocc_a
+    end if
+    snap%n_alpha = nocc_a
+    snap%n_beta = nocc_b
+    snap%n_elec = nocc_a + nocc_b
+    snap%spin_mult = abs(nocc_a - nocc_b) + 1
+    snap%net_charge = sum(snap%nuclear_charges) - real(snap%n_elec, realk)
+
+    ! Verify canonical C_occ * C_occ^T vs D_ao; fall back to natural orbitals if non-canonical
+    allocate(D_canon(nao, nao))
+    allocate(C_keep_a(nao, nao), C_keep_b(nao, nao), occ_a(nao), occ_b(nao), eps_a(nao), eps_b(nao))
+
+    use_canon_a = .false.
+    if (nocc_a > 0 .and. nocc_a <= ndim) then
+       call dgemm('N', 'T', nao, nao, nocc_a, 1.0_realk, C_ao_a(:,1:nocc_a), nao, &
+            & C_ao_a(:,1:nocc_a), nao, 0.0_realk, D_canon, nao)
+       d_err_a = maxval(abs(D_ao_a - D_canon))
+       if (d_err_a < 1.0e-6_realk) use_canon_a = .true.
+    else if (nocc_a == 0 .and. maxval(abs(D_ao_a)) < 1.0e-10_realk) then
+       use_canon_a = .true.
+    end if
+
+    if (use_canon_a) then
+       nkeep_a = nocc_a
+       if (nkeep_a > 0) then
+          C_keep_a(:, 1:nkeep_a) = C_ao_a(:, 1:nkeep_a)
+          occ_a(1:nkeep_a) = merge(1.0_realk, 2.0_realk, unres)
+          eps_a(1:nkeep_a) = eival(1:nkeep_a)
+       end if
+    else
+       call aim_build_natural_orbitals(nao, snap%s_ao, D_ao_a, F_ao_a, &
+            & merge(1.0_realk, 2.0_realk, unres), nkeep_a, C_keep_a, occ_a, eps_a, ls%lupri)
+    end if
+
+    nkeep_b = 0
+    if (unres) then
+       use_canon_b = .false.
+       if (nocc_b > 0 .and. nocc_b <= ndim) then
+          call dgemm('N', 'T', nao, nao, nocc_b, 1.0_realk, C_ao_b(:,1:nocc_b), nao, &
+               & C_ao_b(:,1:nocc_b), nao, 0.0_realk, D_canon, nao)
+          d_err_b = maxval(abs(D_ao_b - D_canon))
+          if (d_err_b < 1.0e-6_realk) use_canon_b = .true.
+       else if (nocc_b == 0 .and. maxval(abs(D_ao_b)) < 1.0e-10_realk) then
+          use_canon_b = .true.
+       end if
+
+       if (use_canon_b) then
+          nkeep_b = nocc_b
+          if (nkeep_b > 0) then
+             C_keep_b(:, 1:nkeep_b) = C_ao_b(:, 1:nkeep_b)
+             occ_b(1:nkeep_b) = 1.0_realk
+             eps_b(1:nkeep_b) = eival(ndim+1:ndim+nkeep_b)
+          end if
+       else
+          call aim_build_natural_orbitals(nao, snap%s_ao, D_ao_b, F_ao_b, &
+               & 1.0_realk, nkeep_b, C_keep_b, occ_b, eps_b, ls%lupri)
+       end if
+    end if
+
+    nmo_tot = nkeep_a + nkeep_b
+    snap%n_mo = nmo_tot
+    allocate(snap%mo_occ(nmo_tot), snap%mo_energy(nmo_tot), snap%mo_spin(nmo_tot))
+    allocate(snap%mo_prim(nprim, nmo_tot), C_ao_final(nao, nmo_tot))
+
+    if (nkeep_a > 0) then
+       snap%mo_occ(1:nkeep_a) = occ_a(1:nkeep_a)
+       snap%mo_energy(1:nkeep_a) = eps_a(1:nkeep_a)
+       snap%mo_spin(1:nkeep_a) = merge(1, 0, unres)
+       C_ao_final(:, 1:nkeep_a) = C_keep_a(:, 1:nkeep_a)
+    end if
+    if (unres .and. nkeep_b > 0) then
+       snap%mo_occ(nkeep_a+1:nmo_tot) = occ_b(1:nkeep_b)
+       snap%mo_energy(nkeep_a+1:nmo_tot) = eps_b(1:nkeep_b)
+       snap%mo_spin(nkeep_a+1:nmo_tot) = 2
+       C_ao_final(:, nkeep_a+1:nmo_tot) = C_keep_b(:, 1:nkeep_b)
+    end if
+
+    ! Contract into primitive Cartesian MO coefficients: C_prim = T_prim_ao * C_ao
+    if (nmo_tot > 0) then
+       call dgemm('N', 'N', nprim, nmo_tot, nao, 1.0_realk, snap%t_prim_ao, nprim, &
+            & C_ao_final, nao, 0.0_realk, snap%mo_prim, nprim)
+    end if
+
+    ! Exact analytic overlap check: T^T S_prim T vs II_get_overlap, plus MO orthonormality
+    allocate(S_prim(nprim, nprim), W_pa(nprim, nao), S_ao_calc(nao, nao))
+    do i = 1, nprim
+       do j = i, nprim
+          tmp_v = aim_prim_pair_overlap( &
+               & snap%atom_xyz(:, snap%prim_centers(i)), snap%prim_lxyz(:, i), snap%prim_exps(i), &
+               & snap%atom_xyz(:, snap%prim_centers(j)), snap%prim_lxyz(:, j), snap%prim_exps(j))
+          S_prim(i, j) = tmp_v
+          S_prim(j, i) = tmp_v
+       end do
+    end do
+
+    call dgemm('N', 'N', nprim, nao, nprim, 1.0_realk, S_prim, nprim, snap%t_prim_ao, nprim, 0.0_realk, W_pa, nprim)
+    call dgemm('T', 'N', nao, nao, nprim, 1.0_realk, snap%t_prim_ao, nprim, W_pa, nprim, 0.0_realk, S_ao_calc, nao)
+    ov_err = maxval(abs(S_ao_calc - snap%s_ao))
+    write(ls%lupri, '(4X,A,ES12.4)') 'AIM Exporter: max|T^T S_prim T - S_ao| = ', ov_err
+    if (ov_err > 1.0e-7_realk) then
+       write(ls%lupri, '(4X,A)') 'ERROR: Primitive AO overlap mismatch exceeded 1e-7 in AIM exporter!'
+       call lsquit('AIM primitive overlap mismatch against II_get_overlap', ls%lupri)
+    end if
+
+    if (nmo_tot > 0) then
+       ortho_err = aim_check_mo_ortho(nprim, nkeep_a, S_prim, snap%mo_prim(:,1:max(1,nkeep_a)))
+       if (unres .and. nkeep_b > 0) then
+          ortho_err = max(ortho_err, aim_check_mo_ortho(nprim, nkeep_b, S_prim, snap%mo_prim(:,nkeep_a+1:nmo_tot)))
+       end if
+       write(ls%lupri, '(4X,A,ES12.4)') 'AIM Exporter: max|C_prim^T S_prim C_prim - I| = ', ortho_err
+    end if
+
+    snap%title = 'LSDalton AIM Wavefunction Export'
+    if (config%solver%do_dft) then
+       func_str = adjustl(ls%input%dalton%DFT%DFTfuncObject(dftfunc_Default))
+       if (len_trim(func_str) == 0) func_str = 'DFT'
+       write(snap%model, '(A,1X,A)') merge('UKS', 'RKS', unres), trim(func_str(1:80))
+    else
+       snap%model = merge('UHF', 'RHF', unres)
+    end if
+
+    deallocate(S_prim, W_pa, S_ao_calc, C_ao_final, D_canon)
+    deallocate(C_keep_a, C_keep_b, occ_a, occ_b, eps_a, eps_b)
+    deallocate(T_ao, D_ao_a, D_ao_b, F_ao_a, F_ao_b, C_ao_a, C_ao_b)
+    deallocate(C_gcao_a, C_gcao_b, F_gcao_a, F_gcao_b, eival)
+  end subroutine aim_extract_wfn_data
+
+  subroutine aim_project_fock_from_mo(nao, nmo, S_ao, C_ao, eps, F_ao)
+    integer, intent(in) :: nao, nmo
+    real(realk), intent(in) :: S_ao(nao, nao), C_ao(nao, nmo), eps(nmo)
+    real(realk), intent(out) :: F_ao(nao, nao)
+    real(realk), allocatable :: SC(:,:), SCe(:,:)
+    integer :: i, k
+    allocate(SC(nao, nmo), SCe(nao, nmo))
+    call dgemm('N', 'N', nao, nmo, nao, 1.0_realk, S_ao, nao, C_ao, nao, 0.0_realk, SC, nao)
+    do k = 1, nmo
+       do i = 1, nao
+          SCe(i, k) = SC(i, k) * eps(k)
+       end do
+    end do
+    call dgemm('N', 'T', nao, nao, nmo, 1.0_realk, SCe, nao, SC, nao, 0.0_realk, F_ao, nao)
+    deallocate(SC, SCe)
+  end subroutine aim_project_fock_from_mo
+
+  real(realk) function aim_check_mo_ortho(nprim, nmo, S_prim, C_prim) result(err)
+    integer, intent(in) :: nprim, nmo
+    real(realk), intent(in) :: S_prim(nprim, nprim), C_prim(nprim, nmo)
+    real(realk), allocatable :: W(:,:), M(:,:)
+    integer :: i
+    err = 0.0_realk
+    if (nmo <= 0) return
+    allocate(W(nprim, nmo), M(nmo, nmo))
+    call dgemm('N', 'N', nprim, nmo, nprim, 1.0_realk, S_prim, nprim, C_prim, nprim, 0.0_realk, W, nprim)
+    call dgemm('T', 'N', nmo, nmo, nprim, 1.0_realk, C_prim, nprim, W, nprim, 0.0_realk, M, nmo)
+    do i = 1, nmo
+       M(i, i) = M(i, i) - 1.0_realk
+    end do
+    err = maxval(abs(M))
+    deallocate(W, M)
+  end function aim_check_mo_ortho
+
+  subroutine aim_free_snapshot(snap)
+    type(aim_wfn_snapshot), intent(inout) :: snap
+    if (allocated(snap%atom_names)) deallocate(snap%atom_names)
+    if (allocated(snap%atomic_z)) deallocate(snap%atomic_z)
+    if (allocated(snap%nuclear_charges)) deallocate(snap%nuclear_charges)
+    if (allocated(snap%atom_xyz)) deallocate(snap%atom_xyz)
+    if (allocated(snap%prim_centers)) deallocate(snap%prim_centers)
+    if (allocated(snap%prim_types)) deallocate(snap%prim_types)
+    if (allocated(snap%prim_lxyz)) deallocate(snap%prim_lxyz)
+    if (allocated(snap%prim_exps)) deallocate(snap%prim_exps)
+    if (allocated(snap%mo_occ)) deallocate(snap%mo_occ)
+    if (allocated(snap%mo_energy)) deallocate(snap%mo_energy)
+    if (allocated(snap%mo_spin)) deallocate(snap%mo_spin)
+    if (allocated(snap%mo_prim)) deallocate(snap%mo_prim)
+    if (allocated(snap%s_ao)) deallocate(snap%s_ao)
+    if (allocated(snap%t_prim_ao)) deallocate(snap%t_prim_ao)
+    if (allocated(snap%dm1_ao)) deallocate(snap%dm1_ao)
+    if (allocated(snap%dm1_spin_ao)) deallocate(snap%dm1_spin_ao)
+    snap%n_atoms = 0
+    snap%n_ao = 0
+    snap%n_prims = 0
+    snap%n_mo = 0
+  end subroutine aim_free_snapshot
+
+  subroutine aim_write_wfx_file(snap, filepath, lupri)
+    type(aim_wfn_snapshot), intent(in) :: snap
+    character(len=*), intent(in) :: filepath
+    integer, intent(in) :: lupri
+    integer :: iu, i, j, col, idx
+    character(len=24) :: spin_lbl
+
+    iu = -1
+    call lsopen(iu, trim(filepath), 'UNKNOWN', 'FORMATTED')
+
+    write(iu, '(A)') '<Title>'
+    write(iu, '(A)') ' ' // trim(snap%title)
+    write(iu, '(A)') '</Title>'
+
+    write(iu, '(A)') '<Keywords>'
+    write(iu, '(A)') ' GTO'
+    write(iu, '(A)') '</Keywords>'
+
+    write(iu, '(A)') '<AIM Extended WFX Version>'
+    write(iu, '(A)') ' 3.0'
+    write(iu, '(A)') '</AIM Extended WFX Version>'
+
+    write(iu, '(A)') '<Number of Nuclei>'
+    write(iu, '(1X,I0)') snap%n_atoms
+    write(iu, '(A)') '</Number of Nuclei>'
+
+    write(iu, '(A)') '<Number of Occupied Molecular Orbitals>'
+    write(iu, '(1X,I0)') snap%n_mo
+    write(iu, '(A)') '</Number of Occupied Molecular Orbitals>'
+
+    write(iu, '(A)') '<Number of Perturbations>'
+    write(iu, '(1X,I0)') 0
+    write(iu, '(A)') '</Number of Perturbations>'
+
+    write(iu, '(A)') '<Net Charge>'
+    write(iu, '(1X,ES23.15E3)') snap%net_charge
+    write(iu, '(A)') '</Net Charge>'
+
+    write(iu, '(A)') '<Number of Electrons>'
+    write(iu, '(1X,I0)') snap%n_elec
+    write(iu, '(A)') '</Number of Electrons>'
+
+    write(iu, '(A)') '<Number of Alpha Electrons>'
+    write(iu, '(1X,I0)') snap%n_alpha
+    write(iu, '(A)') '</Number of Alpha Electrons>'
+
+    write(iu, '(A)') '<Number of Beta Electrons>'
+    write(iu, '(1X,I0)') snap%n_beta
+    write(iu, '(A)') '</Number of Beta Electrons>'
+
+    write(iu, '(A)') '<Electronic Spin Multiplicity>'
+    write(iu, '(1X,I0)') snap%spin_mult
+    write(iu, '(A)') '</Electronic Spin Multiplicity>'
+
+    write(iu, '(A)') '<Number of Core Electrons>'
+    write(iu, '(1X,I0)') 0
+    write(iu, '(A)') '</Number of Core Electrons>'
+
+    write(iu, '(A)') '<Number of Primitives>'
+    write(iu, '(1X,I0)') snap%n_prims
+    write(iu, '(A)') '</Number of Primitives>'
+
+    write(iu, '(A)') '<Nuclear Names>'
+    do i = 1, snap%n_atoms
+       write(iu, '(1X,A)') trim(snap%atom_names(i))
+    end do
+    write(iu, '(A)') '</Nuclear Names>'
+
+    write(iu, '(A)') '<Atomic Numbers>'
+    do i = 1, snap%n_atoms
+       write(iu, '(1X,I0)') snap%atomic_z(i)
+    end do
+    write(iu, '(A)') '</Atomic Numbers>'
+
+    write(iu, '(A)') '<Nuclear Charges>'
+    do i = 1, snap%n_atoms
+       write(iu, '(1X,ES23.15E3)') snap%nuclear_charges(i)
+    end do
+    write(iu, '(A)') '</Nuclear Charges>'
+
+    write(iu, '(A)') '<Nuclear Cartesian Coordinates>'
+    do i = 1, snap%n_atoms
+       write(iu, '(3(1X,ES23.15E3))') snap%atom_xyz(1, i), snap%atom_xyz(2, i), snap%atom_xyz(3, i)
+    end do
+    write(iu, '(A)') '</Nuclear Cartesian Coordinates>'
+
+    write(iu, '(A)') '<Primitive Centers>'
+    do i = 1, snap%n_prims, 10
+       write(iu, '(10(1X,I0))') (snap%prim_centers(j), j = i, min(i + 9, snap%n_prims))
+    end do
+    write(iu, '(A)') '</Primitive Centers>'
+
+    write(iu, '(A)') '<Primitive Types>'
+    do i = 1, snap%n_prims, 10
+       write(iu, '(10(1X,I0))') (snap%prim_types(j), j = i, min(i + 9, snap%n_prims))
+    end do
+    write(iu, '(A)') '</Primitive Types>'
+
+    if (snap%max_l >= 5) then
+       write(iu, '(A)') '<Primitive Exponents Lx Ly Lz>'
+       do i = 1, snap%n_prims
+          write(iu, '(3(1X,I0))') snap%prim_lxyz(1, i), snap%prim_lxyz(2, i), snap%prim_lxyz(3, i)
+       end do
+       write(iu, '(A)') '</Primitive Exponents Lx Ly Lz>'
+    end if
+
+    write(iu, '(A)') '<Primitive Exponents>'
+    do i = 1, snap%n_prims, 5
+       write(iu, '(5(1X,ES23.15E3))') (snap%prim_exps(j), j = i, min(i + 4, snap%n_prims))
+    end do
+    write(iu, '(A)') '</Primitive Exponents>'
+
+    write(iu, '(A)') '<Molecular Orbital Occupation Numbers>'
+    do i = 1, snap%n_mo
+       write(iu, '(1X,ES23.15E3)') snap%mo_occ(i)
+    end do
+    write(iu, '(A)') '</Molecular Orbital Occupation Numbers>'
+
+    write(iu, '(A)') '<Molecular Orbital Energies>'
+    do i = 1, snap%n_mo
+       write(iu, '(1X,ES23.15E3)') snap%mo_energy(i)
+    end do
+    write(iu, '(A)') '</Molecular Orbital Energies>'
+
+    write(iu, '(A)') '<Molecular Orbital Spin Types>'
+    do i = 1, snap%n_mo
+       if (snap%mo_spin(i) == 1) then
+          spin_lbl = 'Alpha'
+       else if (snap%mo_spin(i) == 2) then
+          spin_lbl = 'Beta'
+       else
+          spin_lbl = 'Alpha and Beta'
+       end if
+       write(iu, '(1X,A)') trim(spin_lbl)
+    end do
+    write(iu, '(A)') '</Molecular Orbital Spin Types>'
+
+    write(iu, '(A)') '<Molecular Orbital Primitive Coefficients>'
+    do idx = 1, snap%n_mo
+       write(iu, '(A)') '<MO Number>'
+       write(iu, '(1X,I0)') idx
+       write(iu, '(A)') '</MO Number>'
+       do i = 1, snap%n_prims, 5
+          write(iu, '(5(1X,ES23.15E3))') (snap%mo_prim(col, idx), col = i, min(i + 4, snap%n_prims))
+       end do
+    end do
+    write(iu, '(A)') '</Molecular Orbital Primitive Coefficients>'
+
+    write(iu, '(A)') '<Energy = T + Vne + Vee + Vnn>'
+    write(iu, '(1X,ES23.15E3)') snap%e_total
+    write(iu, '(A)') '</Energy = T + Vne + Vee + Vnn>'
+
+    write(iu, '(A)') '<Virial Ratio (-V/T)>'
+    write(iu, '(1X,ES23.15E3)') snap%virial
+    write(iu, '(A)') '</Virial Ratio (-V/T)>'
+
+    write(iu, '(A)') '<Model>'
+    write(iu, '(1X,A)') trim(snap%model)
+    write(iu, '(A)') '</Model>'
+
+    write(iu, '(A)') '<End of WFX File>'
+
+    call lsclose(iu, 'KEEP')
+    write(lupri, '(4X,A,A)') 'AIM Exporter: Wrote WFX file -> ', trim(filepath)
+  end subroutine aim_write_wfx_file
+
+  subroutine aim_post_run_hook(E, config, F, D, S, ls)
+    real(realk), intent(in) :: E(1)
+    type(ConfigItem), intent(in) :: config
+    type(Matrix), intent(in) :: F(1), D(1), S
+    type(lsitem), intent(inout) :: ls
+
+    type(aim_wfn_snapshot) :: snap
+    character(len=AIM_MAX_PATH) :: env_dir, env_stem, out_dir, stem, wfx_path
+    logical :: has_env_dir, has_env_stem, want_wfx, env_wfx
+
+    call aim_env_value('LSDALTON_AIM_EXPORT_DIR', env_dir, has_env_dir)
+    call aim_env_value('LSDALTON_AIM_EXPORT_STEM', env_stem, has_env_stem)
+    env_wfx = aim_env_truthy('LSDALTON_EXPORT_WFX')
+
+    want_wfx = (aim_job_opts%enabled .and. aim_job_opts%write_wfx) .or. has_env_dir .or. env_wfx
+    if (.not. want_wfx) return
+
+    out_dir = trim(aim_job_opts%output_dir)
+    if (len_trim(out_dir) == 0 .and. has_env_dir) out_dir = trim(env_dir)
+
+    stem = trim(aim_job_opts%output_stem)
+    if (len_trim(stem) == 0 .and. has_env_stem) stem = trim(env_stem)
+    if (len_trim(stem) == 0) stem = 'LSDALTON'
+
+    call aim_extract_wfn_data(E, config, F, D, S, ls, snap)
+
+    if (len_trim(out_dir) > 0) then
+       wfx_path = trim(out_dir) // '/' // trim(stem) // '.wfx'
+    else
+       wfx_path = trim(stem) // '.wfx'
+    end if
+
+    call aim_write_wfx_file(snap, trim(wfx_path), ls%lupri)
+    call aim_free_snapshot(snap)
+  end subroutine aim_post_run_hook
+
+end module lsdalton_aim_wfx

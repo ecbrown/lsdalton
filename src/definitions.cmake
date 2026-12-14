@@ -148,6 +148,12 @@ if(ENABLE_PYTHON_INTERFACE)
     )
 endif()
 
+if(ENABLE_AIM_WFX)
+  list(APPEND _definitions
+    VAR_AIM_WFX
+    )
+endif()
+
 set_directory_properties(
   PROPERTY
     COMPILE_DEFINITIONS

@@ -92,6 +92,10 @@ foreach(_dir
   add_subdirectory(${_dir})
 endforeach()
 
+if(ENABLE_AIM_WFX)
+  add_subdirectory(aim)
+endif()
+
 if(ENABLE_DEC)
   add_subdirectory(deccc)
 endif()

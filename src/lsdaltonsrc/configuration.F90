@@ -289,6 +289,9 @@ use ls_openrsp_wrapper, only: ls_openrsp_init, &
 use ls_frame, only: use_frame
 use ls_frame_input_module, only: ls_frame_read
 #endif
+#ifdef VAR_AIM_WFX
+use lsdalton_aim_wfx, only: aim_reset_job, aim_read_input
+#endif
 use IIDFTINT, only: II_DFTsetFunc,II_DFTaddFunc
 
 implicit none
@@ -310,6 +313,9 @@ Real(realk)        :: hfweight
 
 WAVE = .FALSE.
 exchangescale = .FALSE.
+#ifdef VAR_AIM_WFX
+call aim_reset_job()
+#endif
 
 STARTGUESS = .FALSE.
 Config%integral%cfg_lsdalton = .TRUE.
@@ -744,6 +750,13 @@ DO
       READWORD=.TRUE.
       call config_pltgrid_input(lucmd,config%lupri,readword,word,config%plt)
    END IF PLTGRIDinput
+
+#ifdef VAR_AIM_WFX
+   AIMinput: IF (WORD(1:5) == '**AIM') THEN
+      READWORD=.TRUE.
+      call aim_read_input(lucmd,config%lupri,readword,word)
+   END IF AIMinput
+#endif
 
 
 !

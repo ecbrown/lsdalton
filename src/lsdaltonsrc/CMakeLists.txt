@@ -31,6 +31,7 @@ target_link_libraries(lsdaltonsrc
     pbc2
     wannier
     "$<$<BOOL:${ENABLE_DEC}>:deccc>"
+    "$<$<BOOL:${ENABLE_AIM_WFX}>:lsdalton_aim>"
   )
 
 target_link_libraries(lsdalton

@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+
+import os
+import re
+import subprocess
+import sys
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    work_dir = os.getcwd()
+    env = os.environ.copy()
+    env['LSDALTON_AIM_EXPORT_DIR'] = work_dir
+    env['LSDALTON_AIM_EXPORT_STEM'] = 'h2o_hf'
+
+    ls_exe = os.environ.get('LSDALTON_EXE', '')
+    if not ls_exe:
+        ls_script = os.path.abspath(os.path.join(here, '..', '..', '..', 'build', 'bin', 'lsdalton'))
+    else:
+        ls_script = ls_exe
+
+    cmd = [ls_script, '-wfx', '-noarch', os.path.join(here, 'aim_wfx.dal'), os.path.join(here, 'h2o.mol')]
+    proc = subprocess.run(cmd, cwd=work_dir, env=env, text=True, capture_output=True)
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+        return proc.returncode
+
+    wfx_path = os.path.join(work_dir, 'h2o_hf.wfx')
+    if not os.path.isfile(wfx_path):
+        sys.stderr.write('Missing exported WFX file: %s\n' % wfx_path)
+        return 1
+
+    with open(wfx_path, 'r', encoding='utf-8') as f:
+        text = f.read()
+
+    for tag in (
+        '<Title>',
+        '<Number of Nuclei>',
+        '<Number of Occupied Molecular Orbitals>',
+        '<Number of Primitives>',
+        '<Nuclear Cartesian Coordinates>',
+        '<Primitive Centers>',
+        '<Primitive Types>',
+        '<Primitive Exponents>',
+        '<Molecular Orbital Occupation Numbers>',
+        '<Molecular Orbital Primitive Coefficients>',
+        '<Energy = T + Vne + Vee + Vnn>',
+        '<Virial Ratio (-V/T)>',
+        '<End of WFX File>',
+    ):
+        if tag not in text:
+            sys.stderr.write('Missing required WFX tag %s in %s\n' % (tag, wfx_path))
+            return 1
+
+    out_path = os.path.join(work_dir, 'aim_wfx_h2o.out')
+    if os.path.isfile(out_path):
+        with open(out_path, 'r', encoding='utf-8', errors='replace') as f:
+            out_txt = f.read()
+        m = re.search(r'max\|T\^T S_prim T - S_ao\|\s*=\s*([0-9.DdEe+-]+)', out_txt)
+        if m:
+            err = float(m.group(1).replace('D', 'E').replace('d', 'e'))
+            if err > 1.0e-7:
+                sys.stderr.write('Analytic AO overlap mismatch too large: %g\n' % err)
+                return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
