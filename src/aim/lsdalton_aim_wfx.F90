@@ -1,3 +1,4 @@
+! Copyright (C) 2026 Eric Brown
 !> @file
 !> Standalone AIM-WFX-3.0 / PGA-WFX-2.0 wavefunction and field exporter for LSDalton.
 module lsdalton_aim_wfx

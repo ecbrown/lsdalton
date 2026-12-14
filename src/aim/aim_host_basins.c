@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 Eric Brown */
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif

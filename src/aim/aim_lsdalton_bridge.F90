@@ -1,3 +1,4 @@
+! Copyright (C) 2026 Eric Brown
 !> @file
 !> Optional direct libaim 0.0.1 C17 Fortran bridge (AIM_DIRECT=ON).
 module aim_lsdalton_bridge
