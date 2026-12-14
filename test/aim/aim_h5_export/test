@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+
+import os
+import subprocess
+import sys
+
+import h5py
+
+CANONICAL_14 = (
+    'geometry',
+    'system',
+    'basis',
+    'orbitals',
+    'rdm',
+    'fields',
+    'multicomponent',
+    'integrals',
+    'approx_density',
+    'aim',
+    'metadata',
+    'trajectory',
+    'response',
+    'wfx_passthrough',
+)
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    work_dir = os.getcwd()
+    env = os.environ.copy()
+    env['LSDALTON_AIM_EXPORT_DIR'] = work_dir
+    env['LSDALTON_AIM_EXPORT_STEM'] = 'h2o_h5'
+
+    ls_exe = os.environ.get('LSDALTON_EXE', '')
+    if not ls_exe:
+        ls_script = os.path.abspath(os.path.join(here, '..', '..', '..', 'build', 'bin', 'lsdalton'))
+    else:
+        ls_script = ls_exe
+
+    cmd = [ls_script, '-wfx', '-aimh5', '-noarch', os.path.join(here, 'aim_h5.dal'), os.path.join(here, 'h2o.mol')]
+    proc = subprocess.run(cmd, cwd=work_dir, env=env, text=True, capture_output=True)
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+        return proc.returncode
+
+    h5_path = os.path.join(work_dir, 'h2o_h5.aimh5')
+    if not os.path.isfile(h5_path):
+        sys.stderr.write('Missing exported AIM HDF5 file: %s\n' % h5_path)
+        return 1
+
+    with h5py.File(h5_path, 'r') as h5f:
+        if h5f.attrs.get('format') != 'aimh5' or h5f.attrs.get('format_version') != '1.0.0':
+            sys.stderr.write('Invalid root aimh5 format attributes\n')
+            return 1
+        for grp in CANONICAL_14:
+            if grp not in h5f:
+                sys.stderr.write('Missing canonical group: %s\n' % grp)
+                return 1
+        if 'electronic_scalar/unrolled_primitives' not in h5f['basis']:
+            sys.stderr.write('Missing basis/electronic_scalar/unrolled_primitives\n')
+            return 1
+        if 'overlap' not in h5f['integrals']:
+            sys.stderr.write('Missing integrals/overlap\n')
+            return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

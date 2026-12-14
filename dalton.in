@@ -84,6 +84,7 @@ opt_restart=0
 optdens=0
 optx=0
 opt_wfx=0
+opt_aimh5=0
 #
 # Define usage message
 #
@@ -140,6 +141,7 @@ usage (){
           echo ' -restart         : run the calc twice to test restart option'
           echo ' -lslib_test      : run lslib test'
           echo ' -wfx             : export AIM-WFX-3.0 wavefunction file (.wfx)'
+          echo ' -aimh5           : export canonical 14-group AIM HDF5 file (.aimh5)'
         else #DALTON only
           echo ' -mb mem          : set dalton max usable work memory to mem Megabytes'
           echo ' -mw mem          : set dalton max usable work memory to mem double precision words'
@@ -219,6 +221,7 @@ while [ -n "`echo $1 | grep '^-'`" ]; do
       -restart ) opt_restart=1; if [ $opt_lsdalton -eq 0 ]; then error_restart=1; fi;;
       -dens ) optdens=1; if [ $opt_lsdalton -eq 0 ]; then error_dens=1; fi;;
       -wfx ) opt_wfx=1; export LSDALTON_EXPORT_WFX=1;;
+      -aimh5|-h5 ) opt_aimh5=1; export LSDALTON_EXPORT_AIMH5=1;;
       -m|-mw ) WRKMEM=$2; export WRKMEM; if [ $opt_lsdalton -eq 1 ]; then error_m=1; fi; shift;;
       -M|-mb ) WRKMEM=`expr $2 "*" 128000`; export WRKMEM; if [ $opt_lsdalton -eq 1 ]; then error_M=1; fi; shift;;
          -nw ) NODE_WRKMEM=$2; export NODE_WRKMEM; if [ $opt_lsdalton -eq 1 ]; then error_nw=1; fi; shift;;
@@ -747,7 +750,7 @@ fi
 # list of files which will be saved in $outnam.tar.gz
 # for subsequent calculations
 if [ $opt_lsdalton -eq 1 ]; then
-  filelist="LSDALTON.ERR SIRIUS.RST RESULTS.RSP RSPVEC SIRIFC DALTON.NCA UNIT1 UNIT2 DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.PHS DALTON.PHS DALTON.WLK molden.inp lcm_orbitals.u cmo_orbitals.u runopt.history MOLECULE.OUT wannier.mos molecule_*.xyz *.restart *.wfx"
+  filelist="LSDALTON.ERR SIRIUS.RST RESULTS.RSP RSPVEC SIRIFC DALTON.NCA UNIT1 UNIT2 DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.PHS DALTON.PHS DALTON.WLK molden.inp lcm_orbitals.u cmo_orbitals.u runopt.history MOLECULE.OUT wannier.mos molecule_*.xyz *.restart *.wfx *.aimh5 *.h5"
 else
   filelist="DALTON.STAT SIRIUS.RST RESULTS.RSP RESPONSE.C8 RSPVEC ABSVECS SIRIFC* DALTON.NCA DALTON.MOL DALTON.ORB DALTON.IRC DALTON.BAS DALTON.TRJ DALTON.CM DALTON.HES DALTON.MOPUN DALTON.WLK molden.inp DALTON.PROP LUCITA_CVECS.a LUCITA_CVECS.b LUCITA_CVECS.c LUCITA_CVECS.d LUCITA_CVECS.e LUCITA_CVECS.f LUCITA_CVECS.g LUCITA_CVECS.h gv.off FCIDUMP pe_*.bin UNIT1 UNIT2 rsp_tensor_human final_geometry.xyz *.cube"
 fi
@@ -821,6 +824,12 @@ else
    for wfxfile in *.wfx; do
       if [ -s "$wfxfile" ]; then
          cp -f "$wfxfile" "$WRKDIR/$outnam.wfx"
+         break
+      fi
+   done
+   for h5file in *.aimh5 *.h5; do
+      if [ -s "$h5file" ]; then
+         cp -f "$h5file" "$WRKDIR/$outnam.aimh5"
          break
       fi
    done

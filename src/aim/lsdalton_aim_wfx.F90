@@ -1,6 +1,7 @@
 !> @file
 !> Standalone AIM-WFX-3.0 / PGA-WFX-2.0 wavefunction and field exporter for LSDalton.
 module lsdalton_aim_wfx
+  use, intrinsic :: iso_c_binding, only: c_char, c_double, c_int32_t, c_int64_t, c_null_char
   use precision
   use configurationType, only: ConfigItem
   use TYPEDEFTYPE, only: lsitem, lssetting
@@ -24,7 +25,7 @@ module lsdalton_aim_wfx
 
   public :: aim_export_options, aim_wfn_snapshot
   public :: aim_reset_job, aim_read_input, aim_post_run_hook
-  public :: aim_extract_wfn_data, aim_free_snapshot, aim_write_wfx_file
+  public :: aim_extract_wfn_data, aim_free_snapshot, aim_write_wfx_file, aim_write_h5_file
   public :: aim_job_opts
 
   integer, parameter :: AIM_MAX_PATH = 512
@@ -76,6 +77,32 @@ module lsdalton_aim_wfx
   end type aim_wfn_snapshot
 
   type(aim_export_options), save :: aim_job_opts
+
+#ifdef VAR_AIM_H5
+  interface
+     integer(c_int32_t) function lsdalton_aim_write_h5_c( &
+          path, title, model, n_atoms, n_ao, n_prims, n_mo, n_elec, n_alpha, n_beta, &
+          spin_mult, is_unrestricted, net_charge, e_total, e_nuc, e_kin, virial, &
+          atomic_z_f64, nuclear_charges, atom_xyz, atom_names_fixed, &
+          prim_centers_1based, prim_types, prim_lxyz, prim_exps, &
+          mo_occ, mo_energy, mo_spin, mo_prim, t_prim_ao_colmajor, s_ao, dm1_ao, &
+          dm1_spin_ao, raw_wfx_text, raw_wfx_len) bind(C, name='lsdalton_aim_write_h5')
+       import :: c_char, c_double, c_int32_t, c_int64_t
+       character(kind=c_char), intent(in) :: path(*), title(*), model(*)
+       integer(c_int32_t), value :: n_atoms, n_ao, n_prims, n_mo
+       integer(c_int32_t), value :: n_elec, n_alpha, n_beta, spin_mult, is_unrestricted
+       real(c_double), value :: net_charge, e_total, e_nuc, e_kin, virial
+       real(c_double), intent(in) :: atomic_z_f64(*), nuclear_charges(*), atom_xyz(*)
+       character(kind=c_char), intent(in) :: atom_names_fixed(*)
+       integer(c_int32_t), intent(in) :: prim_centers_1based(*), prim_types(*), prim_lxyz(*)
+       real(c_double), intent(in) :: prim_exps(*), mo_occ(*), mo_energy(*)
+       integer(c_int32_t), intent(in) :: mo_spin(*)
+       real(c_double), intent(in) :: mo_prim(*), t_prim_ao_colmajor(*), s_ao(*), dm1_ao(*), dm1_spin_ao(*)
+       character(kind=c_char), intent(in) :: raw_wfx_text(*)
+       integer(c_int64_t), value :: raw_wfx_len
+     end function lsdalton_aim_write_h5_c
+  end interface
+#endif
 
 contains
 
@@ -1063,6 +1090,131 @@ contains
     write(lupri, '(4X,A,A)') 'AIM Exporter: Wrote WFX file -> ', trim(filepath)
   end subroutine aim_write_wfx_file
 
+  subroutine aim_str_to_c(fstr, cbuf)
+    character(len=*), intent(in) :: fstr
+    character(kind=c_char), allocatable, intent(out) :: cbuf(:)
+    integer :: i, L
+    L = len_trim(fstr)
+    allocate(cbuf(L + 1))
+    do i = 1, L
+       cbuf(i) = fstr(i:i)
+    end do
+    cbuf(L + 1) = c_null_char
+  end subroutine aim_str_to_c
+
+  subroutine aim_write_h5_file(snap, filepath, wfx_path_opt, lupri)
+    type(aim_wfn_snapshot), intent(in) :: snap
+    character(len=*), intent(in) :: filepath, wfx_path_opt
+    integer, intent(in) :: lupri
+#ifdef VAR_AIM_H5
+    character(kind=c_char), allocatable :: c_path(:), c_title(:), c_model(:)
+    character(kind=c_char), allocatable :: names_fixed(:), raw_wfx(:)
+    real(c_double), allocatable :: z_f64(:), q_f64(:), xyz_f64(:,:), pexp_f64(:)
+    real(c_double), allocatable :: occ_f64(:), ene_f64(:), mop_f64(:,:), tpa_f64(:,:)
+    real(c_double), allocatable :: s_f64(:,:), d1_f64(:,:), d1s_f64(:,:)
+    integer(c_int32_t), allocatable :: pct_32(:), ptyp_32(:), lxyz_32(:,:), mspin_32(:)
+    integer(c_int32_t) :: rc
+    integer(c_int64_t) :: raw_len
+    logical :: wfx_exists
+    integer :: i, j, k, L, iu, fsize, ios
+
+    call aim_str_to_c(filepath, c_path)
+    call aim_str_to_c(snap%title, c_title)
+    call aim_str_to_c(snap%model, c_model)
+
+    allocate(names_fixed(8 * snap%n_atoms))
+    names_fixed = c_null_char
+    do i = 1, snap%n_atoms
+       L = min(7, len_trim(snap%atom_names(i)))
+       do j = 1, L
+          names_fixed((i - 1) * 8 + j) = snap%atom_names(i)(j:j)
+       end do
+    end do
+
+    allocate(z_f64(snap%n_atoms), q_f64(snap%n_atoms), xyz_f64(3, snap%n_atoms))
+    do i = 1, snap%n_atoms
+       z_f64(i) = real(snap%atomic_z(i), c_double)
+       q_f64(i) = real(snap%nuclear_charges(i), c_double)
+       xyz_f64(1:3, i) = real(snap%atom_xyz(1:3, i), c_double)
+    end do
+
+    allocate(pct_32(snap%n_prims), ptyp_32(snap%n_prims), lxyz_32(3, snap%n_prims), pexp_f64(snap%n_prims))
+    do i = 1, snap%n_prims
+       pct_32(i) = int(snap%prim_centers(i), c_int32_t)
+       ptyp_32(i) = int(snap%prim_types(i), c_int32_t)
+       lxyz_32(1:3, i) = int(snap%prim_lxyz(1:3, i), c_int32_t)
+       pexp_f64(i) = real(snap%prim_exps(i), c_double)
+    end do
+
+    allocate(occ_f64(snap%n_mo), ene_f64(snap%n_mo), mspin_32(snap%n_mo))
+    allocate(mop_f64(snap%n_prims, snap%n_mo))
+    do i = 1, snap%n_mo
+       occ_f64(i) = real(snap%mo_occ(i), c_double)
+       ene_f64(i) = real(snap%mo_energy(i), c_double)
+       mspin_32(i) = int(snap%mo_spin(i), c_int32_t)
+       mop_f64(:, i) = real(snap%mo_prim(:, i), c_double)
+    end do
+
+    allocate(tpa_f64(snap%n_prims, snap%n_ao))
+    allocate(s_f64(snap%n_ao, snap%n_ao), d1_f64(snap%n_ao, snap%n_ao), d1s_f64(snap%n_ao, snap%n_ao))
+    do j = 1, snap%n_ao
+       do k = 1, snap%n_prims
+          tpa_f64(k, j) = real(snap%t_prim_ao(k, j), c_double)
+       end do
+       do k = 1, snap%n_ao
+          s_f64(k, j) = real(snap%s_ao(k, j), c_double)
+          d1_f64(k, j) = real(snap%dm1_ao(k, j), c_double)
+          d1s_f64(k, j) = real(snap%dm1_spin_ao(k, j), c_double)
+       end do
+    end do
+
+    raw_len = 0_c_int64_t
+    if (len_trim(wfx_path_opt) > 0) then
+       inquire(file=trim(wfx_path_opt), exist=wfx_exists, size=fsize)
+       if (wfx_exists .and. fsize > 0) then
+          allocate(raw_wfx(fsize))
+          open(newunit=iu, file=trim(wfx_path_opt), access='stream', form='unformatted', &
+               & status='old', action='read', iostat=ios)
+          if (ios == 0) then
+             read(iu, iostat=ios) raw_wfx
+             close(iu)
+             if (ios == 0) raw_len = int(fsize, c_int64_t)
+          end if
+       end if
+    end if
+    if (.not. allocated(raw_wfx)) then
+       allocate(raw_wfx(1))
+       raw_wfx(1) = c_null_char
+    end if
+
+    rc = lsdalton_aim_write_h5_c( &
+         c_path, c_title, c_model, &
+         int(snap%n_atoms, c_int32_t), int(snap%n_ao, c_int32_t), &
+         int(snap%n_prims, c_int32_t), int(snap%n_mo, c_int32_t), &
+         int(snap%n_elec, c_int32_t), int(snap%n_alpha, c_int32_t), &
+         int(snap%n_beta, c_int32_t), int(snap%spin_mult, c_int32_t), &
+         int(merge(1, 0, snap%is_unrestricted), c_int32_t), &
+         real(snap%net_charge, c_double), real(snap%e_total, c_double), &
+         real(snap%e_nuc, c_double), real(snap%e_kin, c_double), real(snap%virial, c_double), &
+         z_f64, q_f64, xyz_f64, names_fixed, &
+         pct_32, ptyp_32, lxyz_32, pexp_f64, &
+         occ_f64, ene_f64, mspin_32, mop_f64, tpa_f64, s_f64, d1_f64, d1s_f64, &
+         raw_wfx, raw_len)
+
+    if (rc /= 0_c_int32_t) then
+       write(lupri, '(4X,A,I0)') 'WARNING: AIM HDF5 export failed with code ', int(rc)
+    else
+       write(lupri, '(4X,A,A)') 'AIM Exporter: Wrote AIM HDF5 file -> ', trim(filepath)
+    end if
+
+    deallocate(c_path, c_title, c_model, names_fixed, raw_wfx)
+    deallocate(z_f64, q_f64, xyz_f64, pexp_f64, occ_f64, ene_f64, mop_f64, tpa_f64)
+    deallocate(s_f64, d1_f64, d1s_f64, pct_32, ptyp_32, lxyz_32, mspin_32)
+#else
+    write(lupri, '(4X,A,A)') 'WARNING: AIM HDF5 disabled at configure time, skipping ', trim(filepath)
+#endif
+  end subroutine aim_write_h5_file
+
   subroutine aim_post_run_hook(E, config, F, D, S, ls)
     real(realk), intent(in) :: E(1)
     type(ConfigItem), intent(in) :: config
@@ -1070,15 +1222,17 @@ contains
     type(lsitem), intent(inout) :: ls
 
     type(aim_wfn_snapshot) :: snap
-    character(len=AIM_MAX_PATH) :: env_dir, env_stem, out_dir, stem, wfx_path
-    logical :: has_env_dir, has_env_stem, want_wfx, env_wfx
+    character(len=AIM_MAX_PATH) :: env_dir, env_stem, out_dir, stem, wfx_path, h5_path
+    logical :: has_env_dir, has_env_stem, want_wfx, want_h5, env_wfx, env_h5
 
     call aim_env_value('LSDALTON_AIM_EXPORT_DIR', env_dir, has_env_dir)
     call aim_env_value('LSDALTON_AIM_EXPORT_STEM', env_stem, has_env_stem)
     env_wfx = aim_env_truthy('LSDALTON_EXPORT_WFX')
+    env_h5 = aim_env_truthy('LSDALTON_EXPORT_AIMH5')
 
     want_wfx = (aim_job_opts%enabled .and. aim_job_opts%write_wfx) .or. has_env_dir .or. env_wfx
-    if (.not. want_wfx) return
+    want_h5 = (aim_job_opts%enabled .and. aim_job_opts%write_h5) .or. has_env_dir .or. env_h5
+    if (.not. want_wfx .and. .not. want_h5) return
 
     out_dir = trim(aim_job_opts%output_dir)
     if (len_trim(out_dir) == 0 .and. has_env_dir) out_dir = trim(env_dir)
@@ -1091,11 +1245,18 @@ contains
 
     if (len_trim(out_dir) > 0) then
        wfx_path = trim(out_dir) // '/' // trim(stem) // '.wfx'
+       h5_path = trim(out_dir) // '/' // trim(stem) // '.aimh5'
     else
        wfx_path = trim(stem) // '.wfx'
+       h5_path = trim(stem) // '.aimh5'
     end if
 
-    call aim_write_wfx_file(snap, trim(wfx_path), ls%lupri)
+    if (want_wfx) then
+       call aim_write_wfx_file(snap, trim(wfx_path), ls%lupri)
+    end if
+    if (want_h5) then
+       call aim_write_h5_file(snap, trim(h5_path), merge(trim(wfx_path), '                ', want_wfx), ls%lupri)
+    end if
     call aim_free_snapshot(snap)
   end subroutine aim_post_run_hook
 

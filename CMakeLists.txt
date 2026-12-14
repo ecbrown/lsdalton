@@ -22,6 +22,12 @@ cmake_dependent_option(ENABLE_OPENRSP "Enable OpenRSP library (needs QcMatrix, i
 option(ENABLE_LARGE_TEST     "Enable Large-scale (long) test cases"             OFF)
 option(ENABLE_DEVELOPER      "Enable Developer test cases and features"         OFF)
 option(ENABLE_AIM_WFX        "Enable AIM-WFX-3.0 / PGA-WFX-2.0 exporter"         ON)
+option(ENABLE_AIM_H5         "Enable canonical 14-group AIM HDF5 (.h5) exporter" ON)
+
+if(ENABLE_AIM_WFX AND ENABLE_AIM_H5)
+  find_package(HDF5 COMPONENTS C)
+  find_package(Threads REQUIRED)
+endif()
 
 # OpenRSP and FraME need QcMatrix library
 if(ENABLE_OPENRSP OR ENABLE_FRAME)

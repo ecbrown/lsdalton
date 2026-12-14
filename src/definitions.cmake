@@ -152,6 +152,11 @@ if(ENABLE_AIM_WFX)
   list(APPEND _definitions
     VAR_AIM_WFX
     )
+  if(ENABLE_AIM_H5 AND HDF5_FOUND)
+    list(APPEND _definitions
+      VAR_AIM_H5
+      )
+  endif()
 endif()
 
 set_directory_properties(
