@@ -47,6 +47,7 @@ list(APPEND _f_srcs
   ${CMAKE_CURRENT_LIST_DIR}/ks-settings.F90
   ${CMAKE_CURRENT_LIST_DIR}/lapack_interface.F90
   ${CMAKE_CURRENT_LIST_DIR}/lowdin.F90
+  ${CMAKE_CURRENT_LIST_DIR}/ls_energy_terms.F90
   ${CMAKE_CURRENT_LIST_DIR}/ls_IO.F90
   ${CMAKE_CURRENT_LIST_DIR}/ls_IOType.F90
   ${CMAKE_CURRENT_LIST_DIR}/ls_math.F90

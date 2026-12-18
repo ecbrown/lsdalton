@@ -32,6 +32,7 @@ MODULE dal_interface
    use memory_handling,only: mem_alloc, mem_dealloc
    use ks_settings, only: incremental_scheme, SaveF0andD0
    use lsdalton_fock_module, only: lsint_fock_data
+   use ls_energy_terms, only: et_record
    use screen_mod, only: DECscreenITEM, free_decscreen,screen_init, screen_free
    use IntegralInterfaceMOD
    use II_XC_interfaceModule
@@ -1677,6 +1678,8 @@ CONTAINS
       real(realk),optional :: EcontADMMout(5)
       !local variables
       real(realk)   :: edfty(ndmat),fac,hfweight,EdXC(ndmat),EADMM,Etmp,EK3,EK2
+      !> terms of the energy of the first density, kept for the AIM energy manifest (module ls_energy_terms)
+      real(realk)   :: et_one,et_two,et_xc,et_disp,et_admm,et_pcm,et_frame,et_fac
       integer nbast,idmat,LUADMM
       logical :: Dsym,ADMMexchange
       TYPE(Matrix) :: K(ndmat),dXC(ndmat),Ksave
@@ -1697,6 +1700,10 @@ CONTAINS
       IF(matrix_type .EQ. mtype_unres_dense)fac = 1E0_realk
       Dsym = .TRUE. !symmetric Density matrix
       ls%input%nfock = ls%input%nfock + 1
+      et_one = 0.0_realk; et_two = 0.0_realk; et_xc = 0.0_realk; et_disp = 0.0_realk
+      et_admm = 0.0_realk; et_pcm = 0.0_realk; et_frame = 0.0_realk
+      et_fac = 2.0_realk
+      if (ls%input%dalton%unres) et_fac = 1.0_realk
 
       ADMMexchange = ls%setting%scheme%ADMM_EXCHANGE.AND.(.NOT.ls%optlevel.EQ.1)
 
@@ -1776,6 +1783,11 @@ CONTAINS
                  & ls%input%dalton%unres,ls%input%potnuc,lupri)
             call mat_free(Ksave)
             Etotal(idmat) = fockenergy_f(F(idmat),D(idmat),H1,ls%input%dalton%unres,ls%input%potnuc,lupri)
+            if (idmat == 1) then
+               et_one = et_fac*mat_dotproduct(D(1),H1)
+               et_two = et_fac*0.5E0_realk*mat_dotproduct(D(1),F(1))
+               et_admm = EdXC(1)
+            endif
             Etotal(idmat) = Etotal(idmat)+EdXC(idmat)
             EADMM = Etotal(idmat) - Etmp ! DEBUG ADMM
             write(lupri,*) "ADMM EdXC: ",EdXC(idmat)
@@ -1794,6 +1806,10 @@ CONTAINS
          call II_get_Fock_mat(lupri,luerr,ls%setting,D,Dsym,F,ndmat,ls%setting%scheme%incremental)
          do idmat=1,ndmat
             Etotal(idmat) = fockenergy_f(F(idmat),D(idmat),H1,ls%input%dalton%unres,ls%input%potnuc,lupri)
+            if (idmat == 1) then
+               et_one = et_fac*mat_dotproduct(D(1),H1)
+               et_two = et_fac*0.5E0_realk*mat_dotproduct(D(1),F(1))
+            endif
          enddo
 
 
@@ -1804,6 +1820,9 @@ CONTAINS
          do idmat=1,ndmat
             Etotal(idmat) = Etotal(idmat) + Edfty(idmat)
          enddo
+         ! The empirical dispersion energy is part of Edfty (II_XC_interface); keep it as its own term.
+         if (ls%setting%scheme%DFT%DODISP) et_disp = ls%setting%EDISP
+         et_xc = Edfty(1) - et_disp
       ENDIF
 #ifdef HAS_PCMSOLVER
       if (pcm_cfg%do_pcm) then
@@ -1815,6 +1834,7 @@ CONTAINS
             call pcm_scf_driver(D(idmat), fockPCM, Epol)
             ! Update energy
             Etotal(idmat) = Etotal(idmat) + Epol
+            if (idmat == 1) et_pcm = Epol
             ! Update Fock matrix
             call mat_daxpy(-1.e0_realk, fockPCM(1), F(idmat))
          enddo
@@ -1830,6 +1850,7 @@ CONTAINS
             call ls_frame_scf_driver(D(idmat), frame_fock, frame_energy)
             call mat_daxpy(1.0_realk, frame_fock, F(idmat))
             Etotal(idmat) = Etotal(idmat) + frame_energy
+            if (idmat == 1) et_frame = frame_energy
          end do
          call mat_free(frame_fock)
       end if
@@ -1839,6 +1860,8 @@ CONTAINS
          call mat_daxpy(1E0_realk,H1,F(idmat))
       enddo
       IF(present(EcontADMMout))EcontADMMout = EcontADMM
+      ! Terms of this energy for the AIM export. Only a single-density evaluation is the SCF energy.
+      if (ndmat == 1) call et_record(Etotal(1),ls%input%potnuc,et_one,et_two,et_xc,et_disp,et_admm,et_pcm,et_frame)
    END SUBROUTINE di_get_fock_LSDALTON
 
    real(realk) function fockenergy_F(F,D,H1,unres,pot_nuc,lupri)

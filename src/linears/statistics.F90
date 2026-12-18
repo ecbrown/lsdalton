@@ -7,12 +7,13 @@
 MODULE scf_stats
    !FIXME:       Without the stat_tab information, the computation crashes
    use opttype
+   use ls_energy_terms, only: et_freeze
 #ifdef HAS_PCMSOLVER
    use pcm_scf, only: get_pcm_energy
    use pcm_config
 #endif
    public
-   private :: scf_stats_print_table_header,stat_ao_grad,stat_oao_grad!,scf_stats_print_table !Stinne comment
+   private :: scf_stats_print_table_header,stat_ao_grad,stat_oao_grad,et_freeze!,scf_stats_print_table !Stinne comment
    ! we do not try to collect data from more than 100 iterations.
    !INTEGER, PARAMETER :: max_iterations = 100
    INTEGER,parameter :: trilevel_max_linscf_iterations=100
@@ -317,6 +318,9 @@ MODULE scf_stats
       WRITE(opt%LUPRI,'(4X,A,f24.12)')"      Nuclear repulsion:             ",opt%potnuc                                          
       WRITE(opt%LUPRI,'(4X,A,f24.12)')"      Electronic energy:             ",stat_energy(stat_current_iteration)-opt%potnuc-Epcm
       WRITE(opt%LUPRI,*)
+
+      ! Keep the terms of this final energy for the AIM export (ls_energy_terms).
+      call et_freeze(stat_energy(stat_current_iteration), stat_current_iteration < opt%cfg_max_linscf_iterations)
 
    end subroutine scf_stats_end_print
 
