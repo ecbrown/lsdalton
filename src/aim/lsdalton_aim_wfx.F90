@@ -498,8 +498,45 @@ contains
        eps_out(n_keep) = dot_product(W1(:, k), FC(:, k))
     end do
 
+    ! Orbitals of one occupation span a subspace in which any basis gives the same density. Take the eigenvectors of
+    ! the Fock matrix there, so that the orbital energies are eigenvalues and not expectation values.
+    call aim_semicanonicalize(n_ao, F_spin, n_keep, C_out, occ_out, eps_out, lupri)
+
     deallocate(seig, svec, shalf, shalf_inv, W1, D_orth, neig, nvec, FC)
   end subroutine aim_build_natural_orbitals
+
+  !> Rotate each group of orbitals of equal occupation to the eigenvectors of the AO Fock matrix F_ao in the subspace of
+  !> the group (ascending eigenvalues). The density sum_i n_i |C_i><C_i| does not change.
+  subroutine aim_semicanonicalize(n_ao, F_ao, n_keep, C, occ, eps, lupri)
+    integer, intent(in) :: n_ao, n_keep, lupri
+    real(realk), intent(in) :: F_ao(n_ao, n_ao)
+    real(realk), intent(inout) :: C(n_ao, n_ao), occ(n_ao), eps(n_ao)
+    real(realk), allocatable :: Cg(:,:), FC(:,:), Fg(:,:), U(:,:), e(:), Cnew(:,:)
+    integer :: i0, i1, m
+
+    i0 = 1
+    do while (i0 <= n_keep)
+       i1 = i0
+       do while (i1 < n_keep)
+          if (abs(occ(i1 + 1) - occ(i0)) > 1.0e-8_realk * max(1.0_realk, abs(occ(i0)))) exit
+          i1 = i1 + 1
+       end do
+       m = i1 - i0 + 1
+       if (m > 1) then
+          allocate(Cg(n_ao, m), FC(n_ao, m), Fg(m, m), U(m, m), e(m), Cnew(n_ao, m))
+          Cg = C(:, i0:i1)
+          call dgemm('N', 'N', n_ao, m, n_ao, 1.0_realk, F_ao, n_ao, Cg, n_ao, 0.0_realk, FC, n_ao)
+          call dgemm('T', 'N', m, m, n_ao, 1.0_realk, Cg, n_ao, FC, n_ao, 0.0_realk, Fg, m)
+          Fg = 0.5_realk * (Fg + transpose(Fg))
+          call aim_dsyev_wrapper(m, Fg, e, U, lupri)
+          call dgemm('N', 'N', n_ao, m, m, 1.0_realk, Cg, n_ao, U, m, 0.0_realk, Cnew, n_ao)
+          C(:, i0:i1) = Cnew
+          eps(i0:i1) = e
+          deallocate(Cg, FC, Fg, U, e, Cnew)
+       end if
+       i0 = i1 + 1
+    end do
+  end subroutine aim_semicanonicalize
 
   subroutine aim_build_ao_basis(ls, contang, snap, lupri)
     type(lsitem), intent(in) :: ls
@@ -1091,6 +1128,8 @@ contains
     allocate(D_canon(nao, nao))
     allocate(C_keep_a(nao, nao), C_keep_b(nao, nao), occ_a(nao), occ_b(nao), eps_a(nao), eps_b(nao))
 
+    d_err_a = 0.0_realk
+    d_err_b = 0.0_realk
     use_canon_a = .false.
     if (nocc_a > 0 .and. nocc_a <= ndim) then
        call dgemm('N', 'T', nao, nao, nocc_a, 1.0_realk, C_ao_a(:,1:nocc_a), nao, &
@@ -1102,6 +1141,8 @@ contains
     end if
 
     if (use_canon_a) then
+       write(ls%lupri, '(4X,A,A,ES10.3)') 'AIM Exporter: ', merge('alpha orbitals', 'orbitals      ', unres) // &
+            & ' are the canonical ones (eigenvectors of the final Fock matrix); max|D_canonical - D_SCF| = ', d_err_a
        nkeep_a = nocc_a
        if (nkeep_a > 0) then
           C_keep_a(:, 1:nkeep_a) = C_ao_a(:, 1:nkeep_a)
@@ -1109,6 +1150,9 @@ contains
           eps_a(1:nkeep_a) = eival(1:nkeep_a)
        end if
     else
+       write(ls%lupri, '(4X,A,A,ES10.3,A)') 'AIM Exporter: ', merge('alpha orbitals', 'orbitals      ', unres) // &
+            & ' are the natural orbitals of the SCF density, rotated to semicanonical ones; the canonical density'// &
+            & ' differs from it by ', d_err_a, ' (limit 5e-8).'
        call aim_build_natural_orbitals(nao, snap%s_ao, D_ao_a, F_ao_a, &
             & merge(1.0_realk, 2.0_realk, unres), nkeep_a, C_keep_a, occ_a, eps_a, ls%lupri)
     end if
@@ -1126,6 +1170,7 @@ contains
        end if
 
        if (use_canon_b) then
+          write(ls%lupri, '(4X,A,ES10.3)') 'AIM Exporter: beta orbitals are the canonical ones; max|D_canonical - D_SCF| = ', d_err_b
           nkeep_b = nocc_b
           if (nkeep_b > 0) then
              C_keep_b(:, 1:nkeep_b) = C_ao_b(:, 1:nkeep_b)
@@ -1133,6 +1178,8 @@ contains
              eps_b(1:nkeep_b) = eival(ndim+1:ndim+nkeep_b)
           end if
        else
+          write(ls%lupri, '(4X,A,ES10.3,A)') 'AIM Exporter: beta orbitals are the natural orbitals of the SCF density, '// &
+               & 'rotated to semicanonical ones; the canonical density differs from it by ', d_err_b, ' (limit 5e-8).'
           call aim_build_natural_orbitals(nao, snap%s_ao, D_ao_b, F_ao_b, &
                & 1.0_realk, nkeep_b, C_keep_b, occ_b, eps_b, ls%lupri)
        end if

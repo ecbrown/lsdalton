@@ -40,6 +40,16 @@ def main():
     if values and abs(values['total'] - float(excited[-1])) < 0.1:
         fail('the exported energy is the excited-state energy, not the SCF energy')
 
+    # The ARH solver leaves a Fock matrix that is one step behind the density, so the eigenvectors of the Fock matrix
+    # are not the orbitals of the density and the export takes the natural orbitals of the density, rotated to
+    # semicanonical ones: five doubly occupied orbitals with ascending orbital energies.
+    occupations = [float(x) for x in common.wfx_block(text, 'Molecular Orbital Occupation Numbers')]
+    energies = [float(x) for x in common.wfx_block(text, 'Molecular Orbital Energies')]
+    if len(occupations) != 5 or any(abs(n - 2.0) > 1.0e-9 for n in occupations):
+        fail('five doubly occupied orbitals are expected, found %r' % (occupations,))
+    if energies != sorted(energies):
+        fail('the orbital energies must be ascending, found %r' % (energies,))
+
     for message in problems:
         sys.stderr.write(message + '\n')
     return 1 if problems else 0
