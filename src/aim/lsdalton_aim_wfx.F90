@@ -39,7 +39,6 @@ module lsdalton_aim_wfx
      logical :: write_wfx = .false.
      logical :: write_h5 = .false.
      logical :: run_direct = .false.
-     logical :: run_iqa3d = .false.
      character(len=AIM_MAX_PATH) :: output_stem = ''
      character(len=AIM_MAX_PATH) :: output_dir = ''
   end type aim_export_options
@@ -133,7 +132,6 @@ contains
     aim_job_opts%write_wfx = .false.
     aim_job_opts%write_h5 = .false.
     aim_job_opts%run_direct = .false.
-    aim_job_opts%run_iqa3d = .false.
     aim_job_opts%output_stem = ''
     aim_job_opts%output_dir = ''
   end subroutine aim_reset_job
@@ -176,9 +174,13 @@ contains
           aim_job_opts%write_h5 = .true.
        case ('.DIRECT')
           aim_job_opts%run_direct = .true.
-       case ('.IQA3D')
+       case ('.BIE3D', '.IQA3D')
+          ! The in-process bridge integrates the zero-flux basins and prints populations and kinetic energies.
+          ! It does not compute basin interaction energies, so this keyword is only an alias of .DIRECT.
+          ! .IQA3D is the former spelling, kept so that old input decks still run.
           aim_job_opts%run_direct = .true.
-          aim_job_opts%run_iqa3d = .true.
+          write(lupri, '(A)') 'NOTE: **AIM .BIE3D / .IQA3D only runs the direct basin bridge (.DIRECT); '// &
+               & 'no basin interaction energies are computed in process.'
        case ('.STEM')
           read(lucmd, '(A80)', end=900) rawline
           aim_job_opts%output_stem = adjustl(rawline)
@@ -1426,7 +1428,12 @@ contains
        call aim_direct_integrate( &
             snap%n_atoms, snap%atom_names, snap%atomic_z, snap%nuclear_charges, snap%atom_xyz, &
             snap%n_prims, snap%prim_centers, snap%prim_types, snap%prim_lxyz, snap%prim_exps, &
-            snap%n_mo, snap%mo_occ, snap%mo_prim, merge(trim(h5_path), '                ', want_h5), ls%lupri)
+            snap%n_mo, snap%mo_occ, snap%mo_prim, &
+            snap%n_basis_shell_records, snap%n_basis_shell_primitives, &
+            snap%basis_shell_centers_1based, snap%basis_shell_l, snap%basis_shell_cart, &
+            snap%basis_shell_group, snap%basis_shell_coeffs_normalized, snap%basis_shell_prim_off, &
+            snap%basis_shell_exps, snap%basis_shell_coeffs, &
+            merge(trim(h5_path), '                ', want_h5), ls%lupri)
 #else
        write(ls%lupri, '(4X,A)') 'WARNING: .DIRECT requested, but LSDalton was built with AIM_DIRECT=OFF.'
 #endif
