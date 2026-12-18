@@ -12,7 +12,7 @@ module lsdalton_aim_wfx
   use matrix_operations_aux, only: mat_to_full2
   use basis_typetype, only: RegBasParam, BASINF => BASISSETINFO
   use molecule_typetype, only: MOLECULEINFO
-  use GCtransMod, only: GCAO2AO_half_transform_matrixFull, &
+  use GCtransMod, only: GCAO2AO_half_transform_matrixFull, GCAO2AO_half_transform_matrix, &
        & GCAO2AO_transform_matrixD2
   use SphCart_Matrices, only: Sph_to_Cart_matrix
   use math_fun, only: NCRT
@@ -693,6 +693,29 @@ contains
     deallocate(atom_map)
   end subroutine aim_build_ao_basis
 
+  !> Occupied and virtual orbitals of both spins in the AO basis, from the orbitals Cmo in the grand-canonical
+  !> (GCAO) basis, through the matrix interface of the GC transformation.
+  subroutine aim_gc_orbitals_unrestricted(Cmo, ls, nao, ndim, C_ao_a, C_ao_b)
+    type(Matrix), intent(inout) :: Cmo
+    type(lsitem), intent(inout) :: ls
+    integer, intent(in) :: nao, ndim
+    real(realk), intent(out) :: C_ao_a(nao, ndim), C_ao_b(nao, ndim)
+    type(Matrix) :: Cmo_ao
+    real(realk), allocatable :: buf(:)
+    integer :: n
+
+    n = nao * ndim
+    call mat_init(Cmo_ao, nao, ndim)
+    call mat_zero(Cmo_ao)
+    call GCAO2AO_half_transform_matrix(Cmo, ls%setting, ls%lupri, 1, Cmo_ao)
+    allocate(buf(2 * n))
+    call mat_to_full2(Cmo_ao, 1.0_realk, buf)
+    C_ao_a = reshape(buf(1:n), (/nao, ndim/))
+    C_ao_b = reshape(buf(n + 1:2 * n), (/nao, ndim/))
+    deallocate(buf)
+    call mat_free(Cmo_ao)
+  end subroutine aim_gc_orbitals_unrestricted
+
   subroutine aim_extract_wfn_data(E, config, F, D, S, ls, snap)
     real(realk), intent(in) :: E(1)
     type(ConfigItem), intent(in) :: config
@@ -734,14 +757,17 @@ contains
 
     call aim_matrix_to_blocks(Cmo, ndim, unres, C_gcao_a, C_gcao_b)
     call aim_matrix_to_blocks(F(1), ndim, unres, F_gcao_a, F_gcao_b)
-    call mat_free(Cmo)
 
     ! Transform density & MOs & integrals into regular AO basis if GCAO is active
     gc_save = ls%setting%integraltransformGC
     if (gc_save) then
-       call GCAO2AO_half_transform_matrixFull(C_gcao_a, ndim, ndim, ls%setting, ls%lupri, 1, C_ao_a, nao, ndim)
        if (unres) then
-          call GCAO2AO_half_transform_matrixFull(C_gcao_b, ndim, ndim, ls%setting, ls%lupri, 1, C_ao_b, nao, ndim)
+          ! The full-array transform below extracts the transformation matrix with mat_to_full, which for an
+          ! unrestricted matrix fills a block-diagonal array twice as large in each dimension and overruns the
+          ! work array. The unrestricted orbitals therefore go through the matrix interface, which has both spins.
+          call aim_gc_orbitals_unrestricted(Cmo, ls, nao, ndim, C_ao_a, C_ao_b)
+       else
+          call GCAO2AO_half_transform_matrixFull(C_gcao_a, ndim, ndim, ls%setting, ls%lupri, 1, C_ao_a, nao, ndim)
        end if
        call mat_init(D_ao_m, nao, nao)
        call GCAO2AO_transform_matrixD2(D(1), D_ao_m, ls%setting, ls%lupri)
@@ -782,6 +808,7 @@ contains
        call aim_matrix_to_blocks(T_ao_m, nao, unres, T_ao)
        call mat_free(T_ao_m)
     end if
+    call mat_free(Cmo)
 
     ! Spin-summed and spin-difference AO 1-RDMs
     if (unres) then
