@@ -10,16 +10,18 @@ module lsdalton_aim_wfx
   use matrix_operations, only: mat_init, mat_free, mat_zero, mat_diag_f, &
        & mat_to_full, matrix_type, mtype_unres_dense
   use matrix_operations_aux, only: mat_to_full2
-  use basis_typetype, only: RegBasParam, BASINF => BASISSETINFO
+  use basis_typetype, only: RegBasParam, AUXBasParam, JKBasParam, NRPARIBasParam, ADMBasParam, &
+       & BASINF => BASISSETINFO
   use molecule_typetype, only: MOLECULEINFO
   use GCtransMod, only: GCAO2AO_half_transform_matrixFull, GCAO2AO_half_transform_matrix, &
        & GCAO2AO_transform_matrixD2
   use SphCart_Matrices, only: Sph_to_Cart_matrix
   use math_fun, only: NCRT
-  use integralinterfaceMod, only: II_get_overlap, II_get_kinetic
+  use integralinterfaceMod, only: II_get_overlap, II_get_kinetic, II_get_nucel_mat
   use files, only: lsopen, lsclose
   use lstiming, only: lstimer
   use dft_typetype, only: dftfunc_Default
+  use ls_energy_terms, only: ET_NTERMS, ET_NAMES, ET_IDENTITY, ET_ONE_ELECTRON, ET_TOLERANCE, et_get_frozen
 #ifdef VAR_AIM_DIRECT
   use aim_lsdalton_bridge, only: aim_direct_integrate
 #endif
@@ -28,11 +30,18 @@ module lsdalton_aim_wfx
   private
 
   public :: aim_export_options, aim_wfn_snapshot
-  public :: aim_reset_job, aim_read_input, aim_post_run_hook
+  public :: aim_reset_job, aim_read_input, aim_post_run_hook, aim_precheck
   public :: aim_extract_wfn_data, aim_free_snapshot, aim_write_wfx_file, aim_write_h5_file
   public :: aim_job_opts
 
   integer, parameter :: AIM_MAX_PATH = 512
+  !> Longest list of declared two-electron approximations (Coulomb and exchange, each with a few variants).
+  integer, parameter :: AIM_MAX_APPROX = 6
+  !> Relative agreement required between the manifest total and the energy exported (the DIRAC rule).
+  real(realk), parameter :: AIM_MANIFEST_TOLERANCE = 1.0E-8_realk
+  !> The one-electron energy of the exported density may differ from the SCF record by this much (hartree) before
+  !> the record is judged to belong to another density. A state that was merely converged loosely stays far below.
+  real(realk), parameter :: AIM_RECORD_TOLERANCE = 1.0E-3_realk
   !> Canonical orbitals (eigenvectors of the final Fock matrix) are exported only when their density agrees with the
   !> SCF density to this element-wise tolerance per spin block, so the total density rebuilt from them stays within the
   !> 1e-7 check of aim_extract_wfn_data. A looser SCF falls back to the natural orbitals of the SCF density, which
@@ -92,6 +101,17 @@ module lsdalton_aim_wfx
      real(realk), allocatable :: t_prim_ao(:,:) ! (n_prims, n_ao)
      real(realk), allocatable :: dm1_ao(:,:)    ! (n_ao, n_ao) total spin-summed
      real(realk), allocatable :: dm1_spin_ao(:,:) ! (n_ao, n_ao) alpha - beta
+     ! Records that keep the exported state honestly labelled.
+     logical :: is_ks = .false.               ! Kohn-Sham orbitals: the determinant pair density is not the pair density
+     character(len=128) :: xc_functional = ''
+     logical :: scf_converged = .true.
+     logical :: has_manifest = .false.        ! the native energy terms of the exported SCF energy are known
+     real(realk) :: manifest_values(ET_NTERMS) = 0.0_realk
+     integer :: n_approx = 0                  ! declared approximations of the two-electron operator
+     character(len=12) :: approx_component(AIM_MAX_APPROX) = ''
+     character(len=24) :: approx_method(AIM_MAX_APPROX) = ''
+     character(len=160) :: approx_aux(AIM_MAX_APPROX) = ''
+     integer :: approx_robust(AIM_MAX_APPROX) = 0
   end type aim_wfn_snapshot
 
   type(aim_export_options), save :: aim_job_opts
@@ -107,7 +127,9 @@ module lsdalton_aim_wfx
           dm1_spin_ao, n_basis_shell_records, n_basis_shell_primitives, &
           basis_shell_centers_1based, basis_shell_l, basis_shell_cart, basis_shell_group, &
           basis_shell_coeffs_normalized, basis_shell_prim_off, basis_shell_exps, basis_shell_coeffs, &
-          raw_wfx_text, raw_wfx_len) bind(C, name='lsdalton_aim_write_h5')
+          raw_wfx_text, raw_wfx_len, is_ks, xc_functional, n_terms, term_state, term_identity, term_names, &
+          term_values, n_approx, approx_component, approx_method, approx_aux, approx_robust) &
+          bind(C, name='lsdalton_aim_write_h5')
        import :: c_char, c_double, c_int32_t, c_int64_t
        character(kind=c_char), intent(in) :: path(*), title(*), model(*)
        integer(c_int32_t), value :: n_atoms, n_ao, n_prims, n_mo
@@ -126,6 +148,11 @@ module lsdalton_aim_wfx
        real(c_double), intent(in) :: basis_shell_exps(*), basis_shell_coeffs(*)
        character(kind=c_char), intent(in) :: raw_wfx_text(*)
        integer(c_int64_t), value :: raw_wfx_len
+       integer(c_int32_t), value :: is_ks, n_terms, n_approx
+       character(kind=c_char), intent(in) :: xc_functional(*), term_state(*), term_identity(*), term_names(*)
+       real(c_double), intent(in) :: term_values(*)
+       character(kind=c_char), intent(in) :: approx_component(*), approx_method(*), approx_aux(*)
+       integer(c_int32_t), intent(in) :: approx_robust(*)
      end function lsdalton_aim_write_h5_c
   end interface
 #endif
@@ -693,6 +720,213 @@ contains
     deallocate(atom_map)
   end subroutine aim_build_ao_basis
 
+  !> Replace characters that would break a tag or a dataset (controls, angle brackets) by underscores.
+  subroutine aim_sanitize_text(str)
+    character(len=*), intent(inout) :: str
+    integer :: i, ic
+    do i = 1, len(str)
+       ic = iachar(str(i:i))
+       if (ic < 32 .or. ic > 126 .or. str(i:i) == '<' .or. str(i:i) == '>') str(i:i) = '_'
+    end do
+  end subroutine aim_sanitize_text
+
+  !> Refuse an export that would describe another system than the one LSDalton solved. The refusal stops the run
+  !> with a machine-readable reason, never a file that carries an RHF or KS label of a different state.
+  subroutine aim_refuse_unsupported(ls)
+    type(lsitem), intent(in) :: ls
+    integer :: iat, n_pc
+    character(len=512) :: msg
+
+    n_pc = 0
+    do iat = 1, ls%input%molecule%nAtoms
+       if (ls%input%molecule%ATOM(iat)%Pointcharge) n_pc = n_pc + 1
+    end do
+    if (n_pc == 0) return
+    write(msg, '(A,I0,A)') 'AIM EXPORT REFUSED (reason=point_charges): the molecule has ', n_pc, &
+         & ' point-charge center(s). They polarize the density and enter the nuclear repulsion and the' // &
+         & ' one-electron energy, and AIM has no external-charge record, so the export would describe another' // &
+         & ' system. Remove the point charges or the **AIM section.'
+    call lsquit(trim(msg), ls%lupri)
+  end subroutine aim_refuse_unsupported
+
+  !> Energy of the exported SCF state and the manifest of its native energy terms.
+  !>
+  !> The exported density and orbitals are those of the SCF. A post-SCF method (excited-state gradient, DEC, an
+  !> interaction-energy job) may have changed the energy the hook is handed; the energy exported is the energy
+  !> frozen at the end of the SCF, never that changed value. The manifest is written only when its total is the
+  !> energy exported, so it can never describe a different state.
+  subroutine aim_collect_scf_record(e_hook, ls, snap)
+    real(realk), intent(in) :: e_hook
+    type(lsitem), intent(in) :: ls
+    type(aim_wfn_snapshot), intent(inout) :: snap
+    real(realk) :: terms(ET_NTERMS), e_scf, potnuc_scf
+    logical :: terms_ok, scf_known, scf_conv
+
+    snap%e_total = e_hook
+    snap%has_manifest = .false.
+    snap%scf_converged = .true.
+    terms_ok = et_get_frozen(terms, e_scf, scf_known, scf_conv, potnuc_scf)
+
+    if (.not. scf_known) then
+       write(ls%lupri, '(4X,A)') 'WARNING: AIM Exporter: no SCF finished in this run, so the energy handed to the'// &
+            & ' export is used as it is and no native energy-term manifest is written.'
+       return
+    end if
+
+    if (abs(potnuc_scf - ls%input%potnuc) > 1.0E-9_realk * max(1.0_realk, abs(ls%input%potnuc))) then
+       call lsquit('AIM EXPORT REFUSED (reason=scf_record_other_geometry): the last SCF of this run was' // &
+            & ' evaluated for another nuclear repulsion than the molecule now held (a later job changed the' // &
+            & ' geometry or ran another system), so the density, energy and energy terms do not describe the' // &
+            & ' exported system.', ls%lupri)
+    end if
+
+    snap%scf_converged = scf_conv
+    if (.not. scf_conv) then
+       write(ls%lupri, '(4X,A)') 'WARNING: AIM Exporter: the SCF did not converge; the exported state is not' // &
+            & ' stationary and the title of the export says so.'
+    end if
+
+    if (abs(e_hook - e_scf) > ET_TOLERANCE * max(1.0_realk, abs(e_scf))) then
+       snap%e_total = e_scf
+       write(ls%lupri, '(4X,A,F24.12)') 'WARNING: AIM Exporter: the energy handed to the export is ', e_hook
+       write(ls%lupri, '(4X,A,F24.12,A)') '         but the final SCF energy is ', e_scf, '. A post-SCF method'// &
+            & ' (excited-state gradient, DEC, interaction energy) changed it.'
+       write(ls%lupri, '(4X,A)') '         The export is the SCF reference state (density, orbitals and <Energy>);'// &
+            & ' the post-SCF energy is not exported.'
+    end if
+
+    if (.not. terms_ok) then
+       write(ls%lupri, '(4X,A)') 'WARNING: AIM Exporter: the energy terms of the final SCF were not recorded in a'// &
+            & ' form that adds up to its energy; no energy-term manifest is written.'
+    else if (abs(terms(1) - snap%e_total) > AIM_MANIFEST_TOLERANCE * max(1.0_realk, abs(snap%e_total))) then
+       write(ls%lupri, '(4X,A)') 'WARNING: AIM Exporter: the manifest total is not the exported energy; no'// &
+            & ' energy-term manifest is written.'
+    else
+       snap%has_manifest = .true.
+       snap%manifest_values = terms
+    end if
+  end subroutine aim_collect_scf_record
+
+  !> Keep the manifest only if its one-electron energy is that of the exported density, and report the difference.
+  !> d_ao is the total AO density rebuilt from the exported orbitals; the difference reported is the first-order
+  !> one-electron residual that AIM sees against the manifest (it cancels in the total at convergence).
+  subroutine aim_check_manifest_density(snap, d_ao, h_ao, lupri)
+    type(aim_wfn_snapshot), intent(inout) :: snap
+    real(realk), intent(in) :: d_ao(:,:), h_ao(:,:)
+    integer, intent(in) :: lupri
+    real(realk) :: e1_export, delta
+
+    if (.not. snap%has_manifest) return
+    e1_export = sum(d_ao * h_ao)
+    delta = e1_export - snap%manifest_values(ET_ONE_ELECTRON)
+    write(lupri, '(4X,A,ES12.4)') 'AIM Exporter: Tr(D_orbitals h) - one_electron of the SCF record = ', delta
+    if (abs(delta) > AIM_RECORD_TOLERANCE) then
+       call lsquit('AIM EXPORT REFUSED (reason=scf_record_other_density): the one-electron energy of the' // &
+            & ' exported density differs from the one recorded at the end of the SCF by more than 1e-3 hartree,' // &
+            & ' so the record belongs to another density.', lupri)
+    end if
+  end subroutine aim_check_manifest_density
+
+  !> Comma-separated distinct names of the basis sets ibas(1:n) that are in use.
+  subroutine aim_basis_names(ls, n, ibas, names)
+    type(lsitem), intent(in) :: ls
+    integer, intent(in) :: n, ibas(n)
+    character(len=*), intent(out) :: names
+    character(len=80) :: nm
+    integer :: ib, i, k
+
+    names = ''
+    do ib = 1, n
+       if (.not. ls%input%basis%WBASIS(ibas(ib))) cycle
+       if (.not. associated(ls%input%basis%BINFO(ibas(ib))%ATOMTYPE)) cycle
+       do i = 1, ls%input%basis%BINFO(ibas(ib))%natomtypes
+          nm = adjustl(ls%input%basis%BINFO(ibas(ib))%ATOMTYPE(i)%NAME)
+          call aim_sanitize_text(nm)
+          do k = 1, len_trim(nm)
+             if (nm(k:k) == ' ' .or. nm(k:k) == ',') nm(k:k) = '_'
+          end do
+          if (len_trim(nm) == 0) cycle
+          if (index(',' // trim(names) // ',', ',' // trim(nm) // ',') > 0) cycle
+          if (len_trim(names) + len_trim(nm) + 1 > len(names)) cycle
+          if (len_trim(names) == 0) then
+             names = trim(nm)
+          else
+             names = trim(names) // ',' // trim(nm)
+          end if
+       end do
+    end do
+  end subroutine aim_basis_names
+
+  subroutine aim_add_approximation(snap, component, method, aux, robust)
+    type(aim_wfn_snapshot), intent(inout) :: snap
+    character(len=*), intent(in) :: component, method, aux
+    logical, intent(in) :: robust
+
+    if (snap%n_approx >= AIM_MAX_APPROX) return
+    snap%n_approx = snap%n_approx + 1
+    snap%approx_component(snap%n_approx) = component
+    snap%approx_method(snap%n_approx) = method
+    snap%approx_aux(snap%n_approx) = aux
+    snap%approx_robust(snap%n_approx) = merge(1, 0, robust)
+  end subroutine aim_add_approximation
+
+  !> Declare every approximation of the two-electron operator that was active: density fitting (DF), the pair-atomic
+  !> resolution of the identity (PARI), the auxiliary density matrix method (ADMM) and the fast multipole method (FMM).
+  !> Each record gives the operator component, the method, the identity of the auxiliary basis set(s) and whether the
+  !> fit is robust (an error that is second order in the fitting error). An exact treatment has no record.
+  subroutine aim_collect_approximations(ls, snap)
+    type(lsitem), intent(in) :: ls
+    type(aim_wfn_snapshot), intent(inout) :: snap
+    character(len=160) :: aux_fit, aux_admm
+
+    snap%n_approx = 0
+    call aim_basis_names(ls, 3, (/ AUXBasParam, JKBasParam, NRPARIBasParam /), aux_fit)
+    call aim_basis_names(ls, 1, (/ ADMBasParam /), aux_admm)
+    if (len_trim(aux_fit) == 0) aux_fit = 'UNSPECIFIED'
+    if (len_trim(aux_admm) == 0) aux_admm = 'UNSPECIFIED'
+
+    if (ls%setting%scheme%PARI_J) then
+       call aim_add_approximation(snap, 'COULOMB', 'PARI', aux_fit, .not. (ls%setting%scheme%NON_ROBUST_PARI .or. &
+            & ls%setting%scheme%NON_ROBUST2_PARI .or. ls%setting%scheme%NON_ROBUST2_PARI_J))
+    else if (ls%setting%scheme%DENSFIT) then
+       call aim_add_approximation(snap, 'COULOMB', 'DF', aux_fit, .true.)
+    end if
+    if (ls%setting%scheme%FMM) call aim_add_approximation(snap, 'COULOMB', 'FMM', 'NONE', .false.)
+
+    if (ls%setting%scheme%MOPARI_K) then
+       call aim_add_approximation(snap, 'EXCHANGE', 'MOPARI', aux_fit, .not. (ls%setting%scheme%NON_ROBUST_PARI .or. &
+            & ls%setting%scheme%NON_ROBUST2_MOPARI_K))
+    else if (ls%setting%scheme%PARI_K) then
+       call aim_add_approximation(snap, 'EXCHANGE', 'PARI', aux_fit, .not. (ls%setting%scheme%NON_ROBUST_PARI .or. &
+            & ls%setting%scheme%NON_ROBUST2_PARI .or. ls%setting%scheme%NON_ROBUST2_PARI_K))
+    else if (ls%setting%scheme%DF_K) then
+       call aim_add_approximation(snap, 'EXCHANGE', 'DF', aux_fit, .true.)
+    end if
+    if (ls%setting%scheme%LR_EXCHANGE_DF) call aim_add_approximation(snap, 'EXCHANGE', 'DF-LONG-RANGE', aux_fit, .true.)
+    if (ls%setting%scheme%LR_EXCHANGE_PARI) call aim_add_approximation(snap, 'EXCHANGE', 'PARI-LONG-RANGE', aux_fit, .false.)
+    if (ls%setting%scheme%ADMM_EXCHANGE .or. ls%input%dalton%ADMM_EXCHANGE) then
+       call aim_add_approximation(snap, 'EXCHANGE', 'ADMM', aux_admm, .false.)
+    end if
+
+    if (snap%n_approx == 0) then
+       write(ls%lupri, '(4X,A)') 'AIM Exporter: two-electron operator treated exactly (no approximation declared).'
+    else
+       call aim_print_approximations(snap, ls%lupri)
+    end if
+  end subroutine aim_collect_approximations
+
+  subroutine aim_print_approximations(snap, lupri)
+    type(aim_wfn_snapshot), intent(in) :: snap
+    integer, intent(in) :: lupri
+    integer :: i
+    do i = 1, snap%n_approx
+       write(lupri, '(4X,A,A,A,A,A,A,A,I0)') 'AIM Exporter: declared approximation ', trim(snap%approx_component(i)), &
+            & ': ', trim(snap%approx_method(i)), ', auxiliary basis ', trim(snap%approx_aux(i)), ', robust ', &
+            & snap%approx_robust(i)
+    end do
+  end subroutine aim_print_approximations
+
+
   !> Occupied and virtual orbitals of both spins in the AO basis, from the orbitals Cmo in the grand-canonical
   !> (GCAO) basis, through the matrix interface of the GC transformation.
   subroutine aim_gc_orbitals_unrestricted(Cmo, ls, nao, ndim, C_ao_a, C_ao_b)
@@ -716,6 +950,7 @@ contains
     call mat_free(Cmo_ao)
   end subroutine aim_gc_orbitals_unrestricted
 
+
   subroutine aim_extract_wfn_data(E, config, F, D, S, ls, snap)
     real(realk), intent(in) :: E(1)
     type(ConfigItem), intent(in) :: config
@@ -723,11 +958,11 @@ contains
     type(lsitem), intent(inout) :: ls
     type(aim_wfn_snapshot), intent(out) :: snap
 
-    type(Matrix) :: Cmo, S_ao_m, T_ao_m, D_ao_m
+    type(Matrix) :: Cmo, S_ao_m, T_ao_m, D_ao_m, V_ao_m
     real(realk), allocatable :: eival(:), S_prim(:,:), W_pa(:,:), S_ao_calc(:,:)
     real(realk), allocatable :: C_gcao_a(:,:), C_gcao_b(:,:), C_ao_a(:,:), C_ao_b(:,:)
     real(realk), allocatable :: F_gcao_a(:,:), F_gcao_b(:,:), F_ao_a(:,:), F_ao_b(:,:)
-    real(realk), allocatable :: D_ao_a(:,:), D_ao_b(:,:), T_ao(:,:), D_canon(:,:)
+    real(realk), allocatable :: D_ao_a(:,:), D_ao_b(:,:), T_ao(:,:), V_ao(:,:), D_canon(:,:)
     real(realk), allocatable :: C_keep_a(:,:), C_keep_b(:,:), occ_a(:), occ_b(:), eps_a(:), eps_b(:)
     real(realk), allocatable :: C_ao_final(:,:), C_occ_ao(:,:), D_recon_ao(:,:)
     integer :: ndim, nao, nprim, i, j, nocc_a, nocc_b, nkeep_a, nkeep_b, nmo_tot
@@ -744,7 +979,7 @@ contains
     ndim = S%nrow
 
     allocate(snap%s_ao(nao, nao), snap%dm1_ao(nao, nao), snap%dm1_spin_ao(nao, nao))
-    allocate(T_ao(nao, nao), D_ao_a(nao, nao), D_ao_b(nao, nao))
+    allocate(T_ao(nao, nao), V_ao(nao, nao), D_ao_a(nao, nao), D_ao_b(nao, nao))
     allocate(F_ao_a(nao, nao), F_ao_b(nao, nao), C_ao_a(nao, ndim), C_ao_b(nao, ndim))
     allocate(C_gcao_a(ndim, ndim), C_gcao_b(ndim, ndim))
     allocate(F_gcao_a(ndim, ndim), F_gcao_b(ndim, ndim))
@@ -784,6 +1019,10 @@ contains
        call II_get_kinetic(ls%lupri, ls%luerr, ls%setting, T_ao_m)
        call aim_matrix_to_blocks(T_ao_m, nao, unres, T_ao)
        call mat_free(T_ao_m)
+       call mat_init(V_ao_m, nao, nao)
+       call II_get_nucel_mat(ls%lupri, ls%luerr, ls%setting, V_ao_m)
+       call aim_matrix_to_blocks(V_ao_m, nao, unres, V_ao)
+       call mat_free(V_ao_m)
        ls%setting%integraltransformGC = gc_save
 
        ! Reconstruct F_ao = S_ao * C_ao * eps * C_ao^T * S_ao only when needed for Rayleigh-Ritz
@@ -807,6 +1046,10 @@ contains
        call II_get_kinetic(ls%lupri, ls%luerr, ls%setting, T_ao_m)
        call aim_matrix_to_blocks(T_ao_m, nao, unres, T_ao)
        call mat_free(T_ao_m)
+       call mat_init(V_ao_m, nao, nao)
+       call II_get_nucel_mat(ls%lupri, ls%luerr, ls%setting, V_ao_m)
+       call aim_matrix_to_blocks(V_ao_m, nao, unres, V_ao)
+       call mat_free(V_ao_m)
     end if
     call mat_free(Cmo)
 
@@ -819,8 +1062,9 @@ contains
        snap%dm1_spin_ao = 0.0_realk
     end if
 
-    ! Energies
-    snap%e_total = E(1)
+    ! Energies. The exported state is the SCF state; its energy and energy terms come from the record frozen
+    ! at the end of the SCF (see aim_collect_scf_record), not from whatever E has become since.
+    call aim_collect_scf_record(E(1), ls, snap)
     snap%e_nuc = ls%input%potnuc
     snap%e_kin = sum(snap%dm1_ao * T_ao)
     if (abs(snap%e_kin) > 1.0e-12_realk) then
@@ -932,6 +1176,7 @@ contains
        write(ls%lupri, '(4X,A)') 'ERROR: Exported AO density mismatch exceeded 1e-7!'
        call lsquit('AIM exported density mismatch against native solver density', ls%lupri)
     end if
+    call aim_check_manifest_density(snap, D_recon_ao, T_ao + V_ao, ls%lupri)
     deallocate(C_occ_ao, D_recon_ao)
 
     ! Exact analytic overlap check: T^T S_prim T vs II_get_overlap, plus MO orthonormality
@@ -964,17 +1209,26 @@ contains
     end if
 
     snap%title = 'LSDalton AIM Wavefunction Export'
-    if (config%solver%do_dft) then
+    if (.not. snap%scf_converged) snap%title = trim(snap%title) // ' (SCF NOT CONVERGED)'
+    ! Kohn-Sham orbitals give a determinant whose exchange is not the exchange of the functional: AIM must not
+    ! build a pair density from them, so the export carries the KS tags and the functional name.
+    snap%is_ks = config%solver%do_dft .or. ls%setting%do_dft
+    if (snap%is_ks) then
        func_str = adjustl(ls%input%dalton%DFT%DFTfuncObject(dftfunc_Default))
        if (len_trim(func_str) == 0) func_str = 'DFT'
        write(snap%model, '(A,1X,A)') merge('UKS', 'RKS', unres), trim(func_str(1:80))
+       call aim_sanitize_text(func_str)
+       snap%xc_functional = trim(func_str)
+       write(ls%lupri, '(4X,A,A,A)') 'AIM Exporter: Kohn-Sham state (functional ', trim(snap%xc_functional), &
+            & '): the export is tagged pair-density-unavailable; no basin interaction energies can be formed.'
     else
        snap%model = merge('UHF', 'RHF', unres)
     end if
+    call aim_collect_approximations(ls, snap)
 
     deallocate(S_prim, W_pa, S_ao_calc, C_ao_final, D_canon)
     deallocate(C_keep_a, C_keep_b, occ_a, occ_b, eps_a, eps_b)
-    deallocate(T_ao, D_ao_a, D_ao_b, F_ao_a, F_ao_b, C_ao_a, C_ao_b)
+    deallocate(T_ao, V_ao, D_ao_a, D_ao_b, F_ao_a, F_ao_b, C_ao_a, C_ao_b)
     deallocate(C_gcao_a, C_gcao_b, F_gcao_a, F_gcao_b, eival)
   end subroutine aim_extract_wfn_data
 
@@ -1242,6 +1496,37 @@ contains
     write(iu, '(1X,A)') trim(snap%model)
     write(iu, '(A)') '</Model>'
 
+    ! Kohn-Sham orbitals: AIM must not form a pair density from them (see aim_extract_wfn_data).
+    if (snap%is_ks) then
+       write(iu, '(A)') '<AIM Exchange-Correlation Functional>'
+       write(iu, '(1X,A)') trim(snap%xc_functional)
+       write(iu, '(A)') '</AIM Exchange-Correlation Functional>'
+       write(iu, '(A)') '<AIM Pair Density Unavailable>'
+       write(iu, '(A)') ' 1'
+       write(iu, '(A)') '</AIM Pair Density Unavailable>'
+    end if
+
+    ! Approximations of the two-electron operator, one block each (absent: exact).
+    do i = 1, snap%n_approx
+       write(iu, '(A)') '<AIM Two-Electron Approximation>'
+       write(iu, '(1X,A,1X,A)') 'COMPONENT', trim(snap%approx_component(i))
+       write(iu, '(1X,A,1X,A)') 'METHOD', trim(snap%approx_method(i))
+       write(iu, '(1X,A,1X,A)') 'AUXILIARY_BASIS', trim(snap%approx_aux(i))
+       write(iu, '(1X,A,1X,I0)') 'ROBUST', snap%approx_robust(i)
+       write(iu, '(A)') '</AIM Two-Electron Approximation>'
+    end do
+
+    ! Native energy terms of the exported SCF energy, written only when they add up to it.
+    if (snap%has_manifest) then
+       write(iu, '(A)') '<AIM Native Energy Terms>'
+       write(iu, '(A)') ' STATE SCF'
+       write(iu, '(A)') ' IDENTITY ' // ET_IDENTITY
+       do i = 1, ET_NTERMS
+          write(iu, '(1X,A,1X,ES24.16)') trim(ET_NAMES(i)), snap%manifest_values(i)
+       end do
+       write(iu, '(A)') '</AIM Native Energy Terms>'
+    end if
+
     write(iu, '(A)') '<End of WFX File>'
 
     call lsclose(iu, 'KEEP')
@@ -1260,6 +1545,19 @@ contains
     cbuf(L + 1) = c_null_char
   end subroutine aim_str_to_c
 
+  !> Copy fstr into slot idx (1-based) of a C buffer of fixed-width, NUL-terminated fields.
+  subroutine aim_put_fixed(buf, stride, idx, fstr)
+    character(kind=c_char), intent(inout) :: buf(*)
+    integer, intent(in) :: stride, idx
+    character(len=*), intent(in) :: fstr
+    integer :: j, L
+    L = min(stride - 1, len_trim(fstr))
+    do j = 1, L
+       buf((idx - 1) * stride + j) = fstr(j:j)
+    end do
+    buf((idx - 1) * stride + L + 1) = c_null_char
+  end subroutine aim_put_fixed
+
   subroutine aim_write_h5_file(snap, filepath, wfx_path_opt, lupri)
     type(aim_wfn_snapshot), intent(in) :: snap
     character(len=*), intent(in) :: filepath, wfx_path_opt
@@ -1274,6 +1572,10 @@ contains
     integer(c_int32_t), allocatable :: pct_32(:), ptyp_32(:), lxyz_32(:,:), mspin_32(:)
     integer(c_int32_t), allocatable :: shell_ctr_32(:), shell_l_32(:), shell_cart_32(:), shell_group_32(:)
     integer(c_int32_t), allocatable :: shell_norm_32(:), shell_off_32(:)
+    character(kind=c_char), allocatable :: c_xc(:), c_state(:), c_identity(:), term_names_c(:)
+    character(kind=c_char), allocatable :: app_comp_c(:), app_meth_c(:), app_aux_c(:)
+    real(c_double) :: term_vals_c(ET_NTERMS)
+    integer(c_int32_t) :: app_rob_c(AIM_MAX_APPROX), n_terms_c
     integer(c_int32_t) :: rc
     integer(c_int64_t) :: raw_len
     logical :: wfx_exists
@@ -1282,6 +1584,39 @@ contains
     call aim_str_to_c(filepath, c_path)
     call aim_str_to_c(snap%title, c_title)
     call aim_str_to_c(snap%model, c_model)
+    if (snap%is_ks) then
+       call aim_str_to_c(snap%xc_functional, c_xc)
+    else
+       call aim_str_to_c('', c_xc)
+    end if
+    call aim_str_to_c('SCF', c_state)
+    call aim_str_to_c(ET_IDENTITY, c_identity)
+
+    ! Energy-term manifest: names in 32-byte fixed fields, as the AIM-H5 reader expects.
+    allocate(term_names_c(32 * ET_NTERMS))
+    term_names_c = c_null_char
+    term_vals_c = 0.0_c_double
+    n_terms_c = 0_c_int32_t
+    if (snap%has_manifest) then
+       n_terms_c = int(ET_NTERMS, c_int32_t)
+       do i = 1, ET_NTERMS
+          call aim_put_fixed(term_names_c, 32, i, trim(ET_NAMES(i)))
+          term_vals_c(i) = real(snap%manifest_values(i), c_double)
+       end do
+    end if
+
+    ! Declared approximations of the two-electron operator (component 12, method 24, auxiliary basis 160 characters).
+    allocate(app_comp_c(16 * AIM_MAX_APPROX), app_meth_c(32 * AIM_MAX_APPROX), app_aux_c(192 * AIM_MAX_APPROX))
+    app_comp_c = c_null_char
+    app_meth_c = c_null_char
+    app_aux_c = c_null_char
+    app_rob_c = 0_c_int32_t
+    do i = 1, snap%n_approx
+       call aim_put_fixed(app_comp_c, 16, i, trim(snap%approx_component(i)))
+       call aim_put_fixed(app_meth_c, 32, i, trim(snap%approx_method(i)))
+       call aim_put_fixed(app_aux_c, 192, i, trim(snap%approx_aux(i)))
+       app_rob_c(i) = int(snap%approx_robust(i), c_int32_t)
+    end do
 
     allocate(names_fixed(8 * snap%n_atoms))
     names_fixed = c_null_char
@@ -1392,7 +1727,9 @@ contains
          int(snap%n_basis_shell_records, c_int32_t), int(snap%n_basis_shell_primitives, c_int32_t), &
          shell_ctr_32, shell_l_32, shell_cart_32, shell_group_32, shell_norm_32, shell_off_32, &
          shell_exps_f64, shell_coeffs_f64, &
-         raw_wfx, raw_len)
+         raw_wfx, raw_len, &
+         int(merge(1, 0, snap%is_ks), c_int32_t), c_xc, n_terms_c, c_state, c_identity, term_names_c, &
+         term_vals_c, int(snap%n_approx, c_int32_t), app_comp_c, app_meth_c, app_aux_c, app_rob_c)
 
     if (rc /= 0_c_int32_t) then
        write(lupri, '(4X,A,I0)') 'WARNING: AIM HDF5 export failed with code ', int(rc)
@@ -1401,6 +1738,7 @@ contains
     end if
 
     deallocate(c_path, c_title, c_model, names_fixed, raw_wfx)
+    deallocate(c_xc, c_state, c_identity, term_names_c, app_comp_c, app_meth_c, app_aux_c)
     deallocate(z_f64, q_f64, xyz_f64, pexp_f64, occ_f64, ene_f64, mop_f64, tpa_f64)
     deallocate(s_f64, d1_f64, d1s_f64, pct_32, ptyp_32, lxyz_32, mspin_32)
     deallocate(shell_ctr_32, shell_l_32, shell_cart_32, shell_group_32, shell_norm_32, shell_off_32)
@@ -1410,15 +1748,10 @@ contains
 #endif
   end subroutine aim_write_h5_file
 
-  subroutine aim_post_run_hook(E, config, F, D, S, ls)
-    real(realk), intent(in) :: E(1)
-    type(ConfigItem), intent(in) :: config
-    type(Matrix), intent(in) :: F(1), D(1), S
-    type(lsitem), intent(inout) :: ls
-
-    type(aim_wfn_snapshot) :: snap
-    character(len=AIM_MAX_PATH) :: env_dir, env_stem, out_dir, stem, wfx_path, h5_path
-    logical :: has_env_dir, has_env_stem, want_wfx, want_h5, want_direct
+  !> What the job asks of the AIM export: the **AIM section of the input and the LSDALTON_* environment variables.
+  subroutine aim_requests(env_dir, has_env_dir, env_stem, has_env_stem, want_wfx, want_h5, want_direct)
+    character(len=*), intent(out) :: env_dir, env_stem
+    logical, intent(out) :: has_env_dir, has_env_stem, want_wfx, want_h5, want_direct
     logical :: env_wfx, env_h5, env_direct
 
     call aim_env_value('LSDALTON_AIM_EXPORT_DIR', env_dir, has_env_dir)
@@ -1430,6 +1763,30 @@ contains
     want_wfx = (aim_job_opts%enabled .and. aim_job_opts%write_wfx) .or. has_env_dir .or. env_wfx
     want_h5 = (aim_job_opts%enabled .and. aim_job_opts%write_h5) .or. has_env_dir .or. env_h5
     want_direct = (aim_job_opts%enabled .and. aim_job_opts%run_direct) .or. env_direct
+  end subroutine aim_requests
+
+  !> Called before the SCF. An export that would be refused afterwards is refused now, before the SCF is spent on it.
+  subroutine aim_precheck(ls)
+    type(lsitem), intent(in) :: ls
+    character(len=AIM_MAX_PATH) :: env_dir, env_stem
+    logical :: has_env_dir, has_env_stem, want_wfx, want_h5, want_direct
+
+    call aim_requests(env_dir, has_env_dir, env_stem, has_env_stem, want_wfx, want_h5, want_direct)
+    if (.not. want_wfx .and. .not. want_h5 .and. .not. want_direct) return
+    call aim_refuse_unsupported(ls)
+  end subroutine aim_precheck
+
+  subroutine aim_post_run_hook(E, config, F, D, S, ls)
+    real(realk), intent(in) :: E(1)
+    type(ConfigItem), intent(in) :: config
+    type(Matrix), intent(in) :: F(1), D(1), S
+    type(lsitem), intent(inout) :: ls
+
+    type(aim_wfn_snapshot) :: snap
+    character(len=AIM_MAX_PATH) :: env_dir, env_stem, out_dir, stem, wfx_path, h5_path
+    logical :: has_env_dir, has_env_stem, want_wfx, want_h5, want_direct
+
+    call aim_requests(env_dir, has_env_dir, env_stem, has_env_stem, want_wfx, want_h5, want_direct)
     if (.not. want_wfx .and. .not. want_h5 .and. .not. want_direct) return
 
     out_dir = trim(aim_job_opts%output_dir)
@@ -1439,6 +1796,7 @@ contains
     if (len_trim(stem) == 0 .and. has_env_stem) stem = trim(env_stem)
     if (len_trim(stem) == 0) stem = 'LSDALTON'
 
+    call aim_refuse_unsupported(ls)
     call aim_extract_wfn_data(E, config, F, D, S, ls, snap)
 
     if (len_trim(out_dir) > 0) then

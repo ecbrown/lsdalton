@@ -123,7 +123,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
                       ls_frame_terminate
 #endif
 #ifdef VAR_AIM_WFX
-  use lsdalton_aim_wfx, only: aim_post_run_hook
+  use lsdalton_aim_wfx, only: aim_post_run_hook, aim_precheck
 #endif
   implicit none
   logical, intent(in) :: OnMaster
@@ -242,6 +242,11 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
   else
      HFdone=.true.
+
+#ifdef VAR_AIM_WFX
+     ! An AIM export that would be refused after the SCF is refused before the SCF is spent on it.
+     call aim_precheck(ls)
+#endif
 
 #ifndef VAR_MPI
      IF(config%doTestMPIcopy)THEN

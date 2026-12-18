@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 Eric C. Brown */
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -200,7 +201,19 @@ int32_t lsdalton_aim_write_h5(
     const double *basis_shell_exps,
     const double *basis_shell_coeffs,
     const char *raw_wfx_text,    /* nullable */
-    int64_t raw_wfx_len)
+    int64_t raw_wfx_len,
+    int32_t is_ks,               /* Kohn-Sham orbitals: no pair density; xc_functional is then required */
+    const char *xc_functional,   /* nullable unless is_ks */
+    int32_t n_terms,             /* energy-term manifest of the exported SCF energy; 0 for none */
+    const char *term_state,
+    const char *term_identity,
+    const char *term_names,      /* [n_terms] fields of 32 bytes */
+    const double *term_values,   /* [n_terms], hartree */
+    int32_t n_approx,            /* declared two-electron approximations; 0 for an exact treatment */
+    const char *approx_component, /* [n_approx] fields of 16 bytes */
+    const char *approx_method,    /* [n_approx] fields of 32 bytes */
+    const char *approx_aux,       /* [n_approx] fields of 192 bytes */
+    const int32_t *approx_robust) /* [n_approx], 0 or 1 */
 {
     if (!path || !path[0] || n_atoms <= 0 || n_ao <= 0 || n_prims <= 0 || n_mo <= 0 ||
         !atomic_z_f64 || !nuclear_charges || !atom_xyz || !atom_names_fixed ||
@@ -214,6 +227,19 @@ int32_t lsdalton_aim_write_h5(
          (!basis_shell_centers_1based || !basis_shell_l || !basis_shell_cart || !basis_shell_group ||
           !basis_shell_coeffs_normalized || !basis_shell_prim_off || !basis_shell_exps || !basis_shell_coeffs))) {
         return -1;
+    }
+
+    if ((is_ks != 0 && is_ks != 1) || (is_ks && (!xc_functional || !xc_functional[0])) ||
+        n_terms < 0 || n_terms > 32 || (n_terms > 0 && (!term_names || !term_values || !term_state || !term_identity)) ||
+        n_approx < 0 || n_approx > 64 ||
+        (n_approx > 0 && (!approx_component || !approx_method || !approx_aux || !approx_robust))) {
+        return -1;
+    }
+    for (int32_t i = 0; i < n_terms; ++i) {
+        if (!isfinite(term_values[i]) || term_names[(size_t)i * 32u] == '\0' ||
+            memchr(term_names + (size_t)i * 32u, '\0', 32u) == NULL) {
+            return -1;
+        }
     }
 
     int32_t *ctr0 = (int32_t *)calloc((size_t)n_prims, sizeof(int32_t));
@@ -365,9 +391,40 @@ int32_t lsdalton_aim_write_h5(
                  put_scalar(g_sys, "n_beta_electrons", H5T_NATIVE_INT32, H5T_NATIVE_INT32, &n_beta) &&
                  put_scalar(g_sys, "multiplicity", H5T_NATIVE_INT32, H5T_NATIVE_INT32, &spin_mult) &&
                  put_scalar(g_sys, "n_perturbations", H5T_NATIVE_INT32, H5T_NATIVE_INT32, &zero) &&
-                 put_scalar(g_sys, "pair_density_unavailable", H5T_NATIVE_INT32, H5T_NATIVE_INT32, &zero) &&
+                 put_scalar(g_sys, "pair_density_unavailable", H5T_NATIVE_INT32, H5T_NATIVE_INT32, &is_ks) &&
                  put_scalar(g_sys, "no_exchange", H5T_NATIVE_INT32, H5T_NATIVE_INT32, &zero) &&
                  put_str_scalar(g_sys, "aim_extended_wfx_version", "3.0");
+        }
+
+        /* Kohn-Sham orbitals: the functional that the KS determinant belongs to (the flag is above). */
+        if (ok && is_ks) {
+            ok = put_str_scalar(g_sys, "xc_functional", xc_functional);
+        }
+
+        /* Native energy terms of the exported SCF energy: /system/native_energy_terms/{state,identity,names,
+           values_hartree}, the layout the AIM reader takes from the WFX block of the same name. */
+        if (ok && n_terms > 0) {
+            hid_t g_nt = make_group(g_sys, "native_energy_terms");
+            hsize_t d_nt[1] = {(hsize_t)n_terms};
+            ok = g_nt >= 0 &&
+                 put_str_scalar(g_nt, "state", term_state) &&
+                 put_str_scalar(g_nt, "identity", term_identity) &&
+                 put_str_array(g_nt, "names", (hsize_t)n_terms, 32u, term_names) &&
+                 put_array(g_nt, "values_hartree", 1, d_nt, H5T_NATIVE_DOUBLE, H5T_NATIVE_DOUBLE, term_values);
+            if (g_nt >= 0) H5Gclose(g_nt);
+        }
+
+        /* Declared approximations of the two-electron operator (group absent: the operator is exact). */
+        if (ok && n_approx > 0) {
+            hid_t g_ap = make_group(g_sys, "two_electron_approximation");
+            hsize_t d_ap[1] = {(hsize_t)n_approx};
+            ok = g_ap >= 0 &&
+                 put_scalar(g_ap, "n_records", H5T_NATIVE_INT32, H5T_NATIVE_INT32, &n_approx) &&
+                 put_str_array(g_ap, "component", (hsize_t)n_approx, 16u, approx_component) &&
+                 put_str_array(g_ap, "method", (hsize_t)n_approx, 32u, approx_method) &&
+                 put_str_array(g_ap, "auxiliary_basis", (hsize_t)n_approx, 192u, approx_aux) &&
+                 put_array(g_ap, "robust", 1, d_ap, H5T_NATIVE_INT32, H5T_NATIVE_INT32, approx_robust);
+            if (g_ap >= 0) H5Gclose(g_ap);
         }
 
         if (ok) {
