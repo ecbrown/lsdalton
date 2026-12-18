@@ -1,5 +1,6 @@
 add_lsdalton_runtest(NAME aim_wfx_export LABELS "aim")
 add_lsdalton_runtest(NAME aim_pointcharge_refusal LABELS "aim")
+add_lsdalton_runtest(NAME aim_interaction_refusal LABELS "aim")
 add_lsdalton_runtest(NAME aim_energy_guard LABELS "aim")
 if(ENABLE_AIM_H5 AND HDF5_FOUND)
   add_lsdalton_runtest(NAME aim_h5_export LABELS "aim")

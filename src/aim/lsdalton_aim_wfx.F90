@@ -769,10 +769,25 @@ contains
 
   !> Refuse an export that would describe another system than the one LSDalton solved. The refusal stops the run
   !> with a machine-readable reason, never a file that carries an RHF or KS label of a different state.
-  subroutine aim_refuse_unsupported(ls)
+  subroutine aim_refuse_unsupported(ls, config)
     type(lsitem), intent(in) :: ls
+    type(ConfigItem), intent(in) :: config
     integer :: iat, n_pc
     character(len=512) :: msg
+
+    ! A counterpoise job runs the SCF of each subsystem with the Fock matrix of the run, and the ADMM basis
+    ! optimization repeats the SCF without ADMM into the density and Fock matrix of the run: in both the matrices
+    ! the hook is handed are no longer those of the system and the approximation that the job reports.
+    if (config%InteractionEnergy) then
+       call lsquit('AIM EXPORT REFUSED (reason=interaction_energy): the counterpoise job overwrites the Fock matrix' // &
+            & ' of the run with those of its subsystems, so no consistent state of the full system is left to' // &
+            & ' export. Run the full system without .INTERACTIONENERGY.', ls%lupri)
+    end if
+    if (ls%input%dalton%ADMMBASISFILE) then
+       call lsquit('AIM EXPORT REFUSED (reason=admm_basis_optimization): the ADMM basis optimization repeats the SCF' // &
+            & ' with another exchange treatment and leaves its density and Fock matrix in place, so the exported' // &
+            & ' state would not be the one whose energy and approximation the job reports.', ls%lupri)
+    end if
 
     n_pc = 0
     do iat = 1, ls%input%molecule%nAtoms
@@ -788,10 +803,11 @@ contains
 
   !> Energy of the exported SCF state and the manifest of its native energy terms.
   !>
-  !> The exported density and orbitals are those of the SCF. A post-SCF method (excited-state gradient, DEC, an
-  !> interaction-energy job) may have changed the energy the hook is handed; the energy exported is the energy
-  !> frozen at the end of the SCF, never that changed value. The manifest is written only when its total is the
-  !> energy exported, so it can never describe a different state.
+  !> The exported density and orbitals are those of the SCF. A method that runs after the SCF may have changed the
+  !> energy the hook is handed (an excited-state gradient optimization adds the excitation energy, DEC replaces it by
+  !> EHF + Ecorr); the energy exported is the energy frozen at the end of the SCF, never that changed value. Jobs that
+  !> also change the density or the Fock matrix of the run are refused (aim_refuse_unsupported). The manifest is
+  !> written only when its total is the energy exported, so it can never describe a different state.
   subroutine aim_collect_scf_record(e_hook, ls, snap)
     real(realk), intent(in) :: e_hook
     type(lsitem), intent(in) :: ls
@@ -826,8 +842,8 @@ contains
     if (abs(e_hook - e_scf) > ET_TOLERANCE * max(1.0_realk, abs(e_scf))) then
        snap%e_total = e_scf
        write(ls%lupri, '(4X,A,F24.12)') 'WARNING: AIM Exporter: the energy handed to the export is ', e_hook
-       write(ls%lupri, '(4X,A,F24.12,A)') '         but the final SCF energy is ', e_scf, '. A post-SCF method'// &
-            & ' (excited-state gradient, DEC, interaction energy) changed it.'
+       write(ls%lupri, '(4X,A,F24.12,A)') '         but the final SCF energy is ', e_scf, '. A method after the SCF'// &
+            & ' has changed it (an excited-state gradient adds the excitation energy, DEC the correlation energy).'
        write(ls%lupri, '(4X,A)') '         The export is the SCF reference state (density, orbitals and <Energy>);'// &
             & ' the post-SCF energy is not exported.'
     end if
@@ -1813,14 +1829,15 @@ contains
   end subroutine aim_requests
 
   !> Called before the SCF. An export that would be refused afterwards is refused now, before the SCF is spent on it.
-  subroutine aim_precheck(ls)
+  subroutine aim_precheck(ls, config)
     type(lsitem), intent(in) :: ls
+    type(ConfigItem), intent(in) :: config
     character(len=AIM_MAX_PATH) :: env_dir, env_stem
     logical :: has_env_dir, has_env_stem, want_wfx, want_h5, want_direct
 
     call aim_requests(env_dir, has_env_dir, env_stem, has_env_stem, want_wfx, want_h5, want_direct)
     if (.not. want_wfx .and. .not. want_h5 .and. .not. want_direct) return
-    call aim_refuse_unsupported(ls)
+    call aim_refuse_unsupported(ls, config)
   end subroutine aim_precheck
 
   subroutine aim_post_run_hook(E, config, F, D, S, ls)
@@ -1843,7 +1860,7 @@ contains
     if (len_trim(stem) == 0 .and. has_env_stem) stem = trim(env_stem)
     if (len_trim(stem) == 0) stem = 'LSDALTON'
 
-    call aim_refuse_unsupported(ls)
+    call aim_refuse_unsupported(ls, config)
     call aim_extract_wfn_data(E, config, F, D, S, ls, snap)
 
     if (len_trim(out_dir) > 0) then

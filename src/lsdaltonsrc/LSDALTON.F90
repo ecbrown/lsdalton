@@ -245,7 +245,7 @@ SUBROUTINE LSDALTON_DRIVER(OnMaster,lupri,luerr,meminfo_slaves)
 
 #ifdef VAR_AIM_WFX
      ! An AIM export that would be refused after the SCF is refused before the SCF is spent on it.
-     call aim_precheck(ls)
+     call aim_precheck(ls, config)
 #endif
 
 #ifndef VAR_MPI
