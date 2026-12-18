@@ -3,6 +3,7 @@
 !> Optional direct libaim 0.0.2 C17 Fortran bridge (AIM_DIRECT=ON).
 module aim_lsdalton_bridge
   use, intrinsic :: iso_c_binding, only: c_char, c_double, c_int32_t, c_null_char
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
   use precision
   implicit none
 
@@ -166,8 +167,14 @@ contains
             'AIM_DIRECT sum_N = ', sum_N, ' closure_res = ', closure_res, ' max|L| = ', max_abs_L
        write(lupri, '(4X,A)') '  Atom    Z      N(Omega)      q(Omega)      G(Omega)      L(Omega)        Volume'
        do i = 1, n_atoms
-          write(lupri, '(4X,A6,1X,I3,5(1X,F13.6))') &
-               trim(atom_names(i)), atomic_z(i), out_N(i), out_q(i), out_G(i), out_L(i), out_vol(i)
+          if (ieee_is_nan(out_vol(i))) then
+             ! The flow integrator does not compute the basin volume (the library leaves the field NaN).
+             write(lupri, '(4X,A6,1X,I3,4(1X,F13.6),1X,A13)') &
+                  trim(atom_names(i)), atomic_z(i), out_N(i), out_q(i), out_G(i), out_L(i), 'n/a'
+          else
+             write(lupri, '(4X,A6,1X,I3,5(1X,F13.6))') &
+                  trim(atom_names(i)), atomic_z(i), out_N(i), out_q(i), out_G(i), out_L(i), out_vol(i)
+          end if
        end do
     end if
 
