@@ -33,6 +33,11 @@ module lsdalton_aim_wfx
   public :: aim_job_opts
 
   integer, parameter :: AIM_MAX_PATH = 512
+  !> Canonical orbitals (eigenvectors of the final Fock matrix) are exported only when their density agrees with the
+  !> SCF density to this element-wise tolerance per spin block, so the total density rebuilt from them stays within the
+  !> 1e-7 check of aim_extract_wfn_data. A looser SCF falls back to the natural orbitals of the SCF density, which
+  !> reproduce it to rounding.
+  real(realk), parameter :: AIM_CANONICAL_TOLERANCE = 5.0E-8_realk
 
   type :: aim_export_options
      logical :: enabled = .false.
@@ -820,7 +825,7 @@ contains
        call dgemm('N', 'T', nao, nao, nocc_a, 1.0_realk, C_ao_a(:,1:nocc_a), nao, &
             & C_ao_a(:,1:nocc_a), nao, 0.0_realk, D_canon, nao)
        d_err_a = maxval(abs(D_ao_a - D_canon))
-       if (d_err_a < 1.0e-6_realk) use_canon_a = .true.
+       if (d_err_a < AIM_CANONICAL_TOLERANCE) use_canon_a = .true.
     else if (nocc_a == 0 .and. maxval(abs(D_ao_a)) < 1.0e-10_realk) then
        use_canon_a = .true.
     end if
@@ -844,7 +849,7 @@ contains
           call dgemm('N', 'T', nao, nao, nocc_b, 1.0_realk, C_ao_b(:,1:nocc_b), nao, &
                & C_ao_b(:,1:nocc_b), nao, 0.0_realk, D_canon, nao)
           d_err_b = maxval(abs(D_ao_b - D_canon))
-          if (d_err_b < 1.0e-6_realk) use_canon_b = .true.
+          if (d_err_b < AIM_CANONICAL_TOLERANCE) use_canon_b = .true.
        else if (nocc_b == 0 .and. maxval(abs(D_ao_b)) < 1.0e-10_realk) then
           use_canon_b = .true.
        end if
