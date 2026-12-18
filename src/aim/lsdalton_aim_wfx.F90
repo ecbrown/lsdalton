@@ -641,10 +641,10 @@ contains
     real(realk), allocatable :: F_gcao_a(:,:), F_gcao_b(:,:), F_ao_a(:,:), F_ao_b(:,:)
     real(realk), allocatable :: D_ao_a(:,:), D_ao_b(:,:), T_ao(:,:), D_canon(:,:)
     real(realk), allocatable :: C_keep_a(:,:), C_keep_b(:,:), occ_a(:), occ_b(:), eps_a(:), eps_b(:)
-    real(realk), allocatable :: C_ao_final(:,:)
+    real(realk), allocatable :: C_ao_final(:,:), C_occ_ao(:,:), D_recon_ao(:,:)
     integer :: ndim, nao, nprim, i, j, nocc_a, nocc_b, nkeep_a, nkeep_b, nmo_tot
     logical :: unres, gc_save, use_canon_a, use_canon_b
-    real(realk) :: ov_err, ortho_err, d_err_a, d_err_b, tmp_v
+    real(realk) :: ov_err, ortho_err, d_err_a, d_err_b, density_err, tmp_v
     character(len=128) :: func_str
 
     unres = config%decomp%cfg_unres
@@ -825,6 +825,22 @@ contains
        call dgemm('N', 'N', nprim, nmo_tot, nao, 1.0_realk, snap%t_prim_ao, nprim, &
             & C_ao_final, nao, 0.0_realk, snap%mo_prim, nprim)
     end if
+
+    ! Verify that the exported orbital occupations and AO expansion reproduce
+    ! the native solver's spin-summed AO 1-RDM before flattening it to primitives.
+    allocate(C_occ_ao(nao, nmo_tot), D_recon_ao(nao, nao))
+    do i = 1, nmo_tot
+       C_occ_ao(:, i) = snap%mo_occ(i) * C_ao_final(:, i)
+    end do
+    call dgemm('N', 'T', nao, nao, nmo_tot, 1.0_realk, C_occ_ao, nao, &
+         & C_ao_final, nao, 0.0_realk, D_recon_ao, nao)
+    density_err = maxval(abs(D_recon_ao - snap%dm1_ao))
+    write(ls%lupri, '(4X,A,ES12.4)') 'AIM Exporter: max|C_AO n C_AO^T - D_native| = ', density_err
+    if (density_err > 1.0e-7_realk) then
+       write(ls%lupri, '(4X,A)') 'ERROR: Exported AO density mismatch exceeded 1e-7!'
+       call lsquit('AIM exported density mismatch against native solver density', ls%lupri)
+    end if
+    deallocate(C_occ_ao, D_recon_ao)
 
     ! Exact analytic overlap check: T^T S_prim T vs II_get_overlap, plus MO orthonormality
     allocate(S_prim(nprim, nprim), W_pa(nprim, nao), S_ao_calc(nao, nao))
