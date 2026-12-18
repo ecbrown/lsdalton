@@ -1,26 +1,19 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Eric C. Brown
 
 import os
 import re
-import subprocess
 import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import aim_test_common as common  # noqa: E402
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    work_dir = os.getcwd()
-    env = os.environ.copy()
-    env['LSDALTON_AIM_EXPORT_DIR'] = work_dir
-    env['LSDALTON_AIM_EXPORT_STEM'] = 'h2o_hf'
-
-    ls_exe = os.environ.get('LSDALTON_EXE', '')
-    if not ls_exe:
-        ls_script = os.path.abspath(os.path.join(here, '..', '..', '..', 'build', 'bin', 'lsdalton'))
-    else:
-        ls_script = ls_exe
-
-    cmd = [ls_script, '-wfx', '-noarch', os.path.join(here, 'aim_wfx.dal'), os.path.join(here, 'h2o.mol')]
-    proc = subprocess.run(cmd, cwd=work_dir, env=env, text=True, capture_output=True)
+    opts = common.parse_options(sys.argv)
+    proc, out_txt, work_dir = common.run_lsdalton(here, opts, 'aim_wfx.dal', 'h2o.mol', 'h2o_hf', flags=('-wfx',))
     if proc.returncode != 0:
         sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
         return proc.returncode
@@ -52,16 +45,14 @@ def main():
             sys.stderr.write('Missing required WFX tag %s in %s\n' % (tag, wfx_path))
             return 1
 
-    out_path = os.path.join(work_dir, 'aim_wfx_h2o.out')
-    if os.path.isfile(out_path):
-        with open(out_path, 'r', encoding='utf-8', errors='replace') as f:
-            out_txt = f.read()
-        m = re.search(r'max\|T\^T S_prim T - S_ao\|\s*=\s*([0-9.DdEe+-]+)', out_txt)
-        if m:
-            err = float(m.group(1).replace('D', 'E').replace('d', 'e'))
-            if err > 1.0e-7:
-                sys.stderr.write('Analytic AO overlap mismatch too large: %g\n' % err)
-                return 1
+    m = re.search(r'max\|T\^T S_prim T - S_ao\|\s*=\s*([0-9.DdEe+-]+)', out_txt)
+    if not m:
+        sys.stderr.write('The output has no analytic AO overlap check line\n')
+        return 1
+    err = float(m.group(1).replace('D', 'E').replace('d', 'e'))
+    if err > 1.0e-7:
+        sys.stderr.write('Analytic AO overlap mismatch too large: %g\n' % err)
+        return 1
     return 0
 
 

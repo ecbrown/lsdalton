@@ -1,0 +1,16 @@
+ATOMBASIS
+water with point charges
+Point charges must come last in the molecule input
+Atomtypes=6 Charge=0 Spherical Nosymmetry
+Charge=8 Atoms=1 Basis=3-21G
+o1 0.0000000000 0.0000000000 0.0000000000
+Charge=1 Atoms=1 Basis=3-21G
+h2 0.0000000000 -1.4207748912 1.0737442022
+Charge=1 Atoms=1 Basis=3-21G
+h3 -0.0000000000 1.4207748912 1.0737442022
+Charge=-0.7960000000 Atoms=1 pointcharge
+bq1 -4.7459987607 0.0000000000 -2.7401036621
+Charge=0.3980000000 Atoms=1 pointcharge
+bq2 -3.1217528345 0.0000000000 -2.0097934033
+Charge=0.3980000000 Atoms=1 pointcharge
+bq3 -4.4867611522 0.0000000000 -4.5020127872

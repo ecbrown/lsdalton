@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Eric C. Brown
+
+"""A Kohn-Sham export is tagged: AIM must not build a pair density from the KS determinant."""
+
+import os
+import re
+import sys
+
+import h5py
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import aim_test_common as common  # noqa: E402
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    opts = common.parse_options(sys.argv)
+    proc, out_txt, work_dir = common.run_lsdalton(here, opts, 'aim_ks.dal', 'h2o.mol', 'h2o_ks')
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+        return proc.returncode
+
+    problems = []
+    fail = problems.append
+
+    with open(os.path.join(work_dir, 'h2o_ks.wfx'), 'r', encoding='utf-8') as f:
+        text = f.read()
+    if not re.search(r'<Model>\n RKS B3LYP\n</Model>', text):
+        fail('<Model> is not RKS B3LYP')
+    if common.wfx_block(text, 'AIM Pair Density Unavailable') != ['1']:
+        fail('<AIM Pair Density Unavailable> must be present with the value 1')
+    if common.wfx_block(text, 'AIM Exchange-Correlation Functional') != ['B3LYP']:
+        fail('<AIM Exchange-Correlation Functional> must name B3LYP')
+    if common.wfx_block(text, 'AIM Two-Electron Approximation') is not None:
+        fail('an exact-integral B3LYP export must not declare an approximation')
+
+    scf = common.printed_energy(out_txt, 'DFT')
+    if scf is None:
+        fail('the output has no final DFT energy')
+        scf = 0.0
+    values = common.check_manifest(fail, text, scf, 'WFX')
+    if values:
+        if abs(values['exchange_correlation']) < 1.0:
+            fail('a B3LYP manifest must carry a nonzero exchange_correlation, found %r' % values['exchange_correlation'])
+        for name in ('dispersion', 'admm_exchange_correction', 'pcm_polarization', 'frame_embedding'):
+            if values[name] != 0.0:
+                fail('this B3LYP job has no %s, found %r' % (name, values[name]))
+
+    with h5py.File(os.path.join(work_dir, 'h2o_ks.aimh5'), 'r') as h5f:
+        system = h5f['system']
+        if int(system['pair_density_unavailable'][()]) != 1:
+            fail('H5 pair_density_unavailable must be 1 for a Kohn-Sham export')
+        if 'xc_functional' not in system or system['xc_functional'][()].decode() != 'B3LYP':
+            fail('H5 xc_functional must be B3LYP')
+        if 'native_energy_terms' not in system:
+            fail('H5 /system/native_energy_terms is missing')
+        elif values:
+            group = system['native_energy_terms']
+            for name, value in zip((n.decode() for n in group['names'][()]), group['values_hartree'][()]):
+                if abs(value - values[name]) > 1.0e-12 * max(1.0, abs(value)):
+                    fail('H5 manifest %s differs from the WFX manifest' % name)
+
+    for message in problems:
+        sys.stderr.write(message + '\n')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

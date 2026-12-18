@@ -1,0 +1,10 @@
+BASIS
+6-31G*
+water cation, doublet
+Charge=1: nine electrons, so the SCF is unrestricted
+Atomtypes=2 Nosymmetry Angstrom Charge=1
+Charge=8.0 Atoms=1
+O      0.00000   0.00000   0.00000
+Charge=1.0 Atoms=2
+H      0.55168   0.77340   0.00000
+H      0.55168  -0.77340   0.00000

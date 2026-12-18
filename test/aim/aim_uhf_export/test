@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Eric C. Brown
+
+"""An unrestricted export through the default grand-canonical basis: it completes, both spins are exported, and the
+manifest of its SCF energy is the one LSDalton printed. (The full-array GC transform used to overrun its work array
+for unrestricted matrices.)"""
+
+import os
+import re
+import sys
+
+import h5py
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import aim_test_common as common  # noqa: E402
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    opts = common.parse_options(sys.argv)
+    proc, out_txt, work_dir = common.run_lsdalton(here, opts, 'aim_uhf.dal', 'h2o.mol', 'h2o_uhf')
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+        return proc.returncode
+
+    problems = []
+    fail = problems.append
+
+    with open(os.path.join(work_dir, 'h2o_uhf.wfx'), 'r', encoding='utf-8') as f:
+        text = f.read()
+    if not re.search(r'<Model>\n UHF\n</Model>', text):
+        fail('<Model> is not UHF')
+    if common.wfx_block(text, 'Electronic Spin Multiplicity') != ['2']:
+        fail('<Electronic Spin Multiplicity> must be 2')
+    n_alpha = int(common.wfx_block(text, 'Number of Alpha Electrons')[0])
+    n_beta = int(common.wfx_block(text, 'Number of Beta Electrons')[0])
+    if n_alpha + n_beta != 9 or abs(n_alpha - n_beta) != 1:
+        fail('a doublet of nine electrons is expected, found %d alpha and %d beta' % (n_alpha, n_beta))
+    spins = common.wfx_block(text, 'Molecular Orbital Spin Types')
+    if spins is None or spins.count('Alpha') != n_alpha or spins.count('Beta') != n_beta:
+        fail('the orbitals must be %d alpha and %d beta, found %r' % (n_alpha, n_beta, spins))
+
+    scf = common.printed_energy(out_txt, 'HF')
+    if scf is None:
+        fail('the output has no final HF energy')
+        scf = 0.0
+    values = common.check_manifest(fail, text, scf, 'WFX')
+    if values and values['exchange_correlation'] != 0.0:
+        fail('Hartree-Fock must carry exchange_correlation = 0')
+
+    m = re.search(r'max\|C_AO n C_AO\^T - D_native\|\s*=\s*([0-9.DdEe+-]+)', out_txt)
+    if not m or float(m.group(1).replace('D', 'E')) > 1.0e-7:
+        fail('the exported orbitals must reproduce the native density')
+
+    with h5py.File(os.path.join(work_dir, 'h2o_uhf.aimh5'), 'r') as h5f:
+        if int(h5f['system/pair_density_unavailable'][()]) != 0:
+            fail('unrestricted Hartree-Fock has a pair density')
+        if h5f['orbitals/occupations'].shape != (9,):
+            fail('9 spin orbitals are expected')
+        if 'dm1_spin_ao' not in h5f['rdm']:
+            fail('the spin density matrix is missing')
+
+    for message in problems:
+        sys.stderr.write(message + '\n')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

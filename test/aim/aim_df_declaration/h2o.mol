@@ -1,0 +1,10 @@
+BASIS
+6-31G* Aux=df-def2
+water R(OH) = 0.95Aa , <HOH = 109 deg.
+
+Atomtypes=2 Nosymmetry Angstrom
+Charge=8.0 Atoms=1
+O      0.00000   0.00000   0.00000
+Charge=1.0 Atoms=2
+H      0.55168   0.77340   0.00000
+H      0.55168  -0.77340   0.00000

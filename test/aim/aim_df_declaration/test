@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Eric C. Brown
+
+"""Density fitting of the Coulomb operator is declared in the export, with its auxiliary basis and robust flag."""
+
+import os
+import sys
+
+import h5py
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import aim_test_common as common  # noqa: E402
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    opts = common.parse_options(sys.argv)
+    proc, out_txt, work_dir = common.run_lsdalton(here, opts, 'aim_df.dal', 'h2o.mol', 'h2o_df')
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+        return proc.returncode
+
+    problems = []
+    fail = problems.append
+
+    with open(os.path.join(work_dir, 'h2o_df.wfx'), 'r', encoding='utf-8') as f:
+        text = f.read()
+    block = common.wfx_block(text, 'AIM Two-Electron Approximation')
+    expected = ['COMPONENT COULOMB', 'METHOD DF', 'AUXILIARY_BASIS df-def2', 'ROBUST 1']
+    if block != expected:
+        fail('<AIM Two-Electron Approximation> is %r, expected %r' % (block, expected))
+    if text.count('<AIM Two-Electron Approximation>') != 1:
+        fail('exactly one approximation block is expected')
+
+    scf = common.printed_energy(out_txt, 'HF')
+    if scf is None:
+        fail('the output has no final HF energy')
+        scf = 0.0
+    common.check_manifest(fail, text, scf, 'WFX')
+
+    with h5py.File(os.path.join(work_dir, 'h2o_df.aimh5'), 'r') as h5f:
+        system = h5f['system']
+        if 'two_electron_approximation' not in system:
+            fail('H5 /system/two_electron_approximation is missing')
+        else:
+            group = system['two_electron_approximation']
+            if int(group['n_records'][()]) != 1:
+                fail('H5 n_records must be 1')
+            if [x.decode() for x in group['component'][()]] != ['COULOMB']:
+                fail('H5 component must be COULOMB')
+            if [x.decode() for x in group['method'][()]] != ['DF']:
+                fail('H5 method must be DF')
+            if [x.decode() for x in group['auxiliary_basis'][()]] != ['df-def2']:
+                fail('H5 auxiliary_basis must be df-def2')
+            if [int(x) for x in group['robust'][()]] != [1]:
+                fail('H5 robust must be 1')
+
+    for message in problems:
+        sys.stderr.write(message + '\n')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

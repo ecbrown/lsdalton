@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Eric C. Brown
+
+"""An exact Hartree-Fock export carries the energy-term manifest of its SCF energy and nothing that claims more."""
+
+import os
+import re
+import sys
+
+import h5py
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import aim_test_common as common  # noqa: E402
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    opts = common.parse_options(sys.argv)
+    proc, out_txt, work_dir = common.run_lsdalton(here, opts, 'aim_manifest.dal', 'h2o.mol', 'h2o_manifest')
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+        return proc.returncode
+
+    problems = []
+    fail = problems.append
+
+    with open(os.path.join(work_dir, 'h2o_manifest.wfx'), 'r', encoding='utf-8') as f:
+        text = f.read()
+    scf = common.printed_energy(out_txt, 'HF')
+    if scf is None:
+        fail('the output has no final HF energy')
+        scf = 0.0
+    values = common.check_manifest(fail, text, scf, 'WFX')
+
+    if values:
+        for name in ('exchange_correlation', 'dispersion', 'admm_exchange_correction', 'pcm_polarization',
+                     'frame_embedding'):
+            if values[name] != 0.0:
+                fail('exact Hartree-Fock must carry %s = 0, found %r' % (name, values[name]))
+        printed_nuc = re.search(r'Nuclear repulsion:\s+(-?\d+\.\d+)', out_txt)
+        printed_el = re.search(r'Electronic energy:\s+(-?\d+\.\d+)', out_txt)
+        if not printed_nuc or not printed_el:
+            fail('the output has no printed nuclear repulsion or electronic energy')
+        else:
+            if abs(values['nuclear_repulsion'] - float(printed_nuc.group(1))) > 1.0e-9:
+                fail('nuclear_repulsion differs from the printed value')
+            electronic = values['one_electron'] + values['two_electron']
+            if abs(electronic - float(printed_el.group(1))) > 1.0e-9:
+                fail('one_electron + two_electron differs from the printed electronic energy')
+
+    for tag in ('AIM Pair Density Unavailable', 'AIM Exchange-Correlation Functional', 'AIM Two-Electron Approximation'):
+        if '<%s>' % tag in text:
+            fail('an exact Hartree-Fock export must not carry <%s>' % tag)
+    if not re.search(r'<Model>\n RHF\n</Model>', text):
+        fail('<Model> is not RHF')
+
+    h5_path = os.path.join(work_dir, 'h2o_manifest.aimh5')
+    with h5py.File(h5_path, 'r') as h5f:
+        system = h5f['system']
+        if int(system['pair_density_unavailable'][()]) != 0:
+            fail('H5 pair_density_unavailable must be 0 for exact Hartree-Fock')
+        for name in ('xc_functional', 'two_electron_approximation'):
+            if name in system:
+                fail('H5 /system/%s must be absent for exact Hartree-Fock' % name)
+        if 'native_energy_terms' not in system:
+            fail('H5 /system/native_energy_terms is missing')
+        else:
+            group = system['native_energy_terms']
+            if group['state'][()].decode() != 'SCF':
+                fail('H5 manifest state is not SCF')
+            if group['identity'][()].decode() != common.MANIFEST_IDENTITY:
+                fail('H5 manifest identity differs from the documented identity')
+            names = tuple(n.decode() for n in group['names'][()])
+            if names != common.MANIFEST_NAMES:
+                fail('H5 manifest names %r' % (names,))
+            h5_values = group['values_hartree'][()]
+            if values:
+                for name, value in zip(names, h5_values):
+                    if abs(value - values[name]) > 1.0e-12 * max(1.0, abs(value)):
+                        fail('H5 manifest %s differs from the WFX manifest' % name)
+        if abs(float(system['energy_hartree'][()]) - scf) > 1.0e-9:
+            fail('H5 energy_hartree differs from the SCF energy')
+
+    for message in problems:
+        sys.stderr.write(message + '\n')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
