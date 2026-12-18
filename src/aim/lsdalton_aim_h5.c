@@ -3,6 +3,7 @@
 #endif
 
 #include <hdf5.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -188,6 +189,16 @@ int32_t lsdalton_aim_write_h5(
     const double *s_ao,          /* [n_ao][n_ao] */
     const double *dm1_ao,        /* [n_ao][n_ao] */
     const double *dm1_spin_ao,   /* [n_ao][n_ao], nullable when restricted */
+    int32_t n_basis_shell_records,
+    int32_t n_basis_shell_primitives,
+    const int32_t *basis_shell_centers_1based,
+    const int32_t *basis_shell_l,
+    const int32_t *basis_shell_cart,
+    const int32_t *basis_shell_group,
+    const int32_t *basis_shell_coeffs_normalized,
+    const int32_t *basis_shell_prim_off,
+    const double *basis_shell_exps,
+    const double *basis_shell_coeffs,
     const char *raw_wfx_text,    /* nullable */
     int64_t raw_wfx_len)
 {
@@ -197,18 +208,28 @@ int32_t lsdalton_aim_write_h5(
         !mo_occ || !mo_energy || !mo_spin || !mo_prim || !s_ao || !dm1_ao) {
         return -1;
     }
+    if (n_basis_shell_records < 0 || n_basis_shell_primitives < 0 ||
+        ((n_basis_shell_records == 0) != (n_basis_shell_primitives == 0)) ||
+        (n_basis_shell_records > 0 &&
+         (!basis_shell_centers_1based || !basis_shell_l || !basis_shell_cart || !basis_shell_group ||
+          !basis_shell_coeffs_normalized || !basis_shell_prim_off || !basis_shell_exps || !basis_shell_coeffs))) {
+        return -1;
+    }
 
     int32_t *ctr0 = (int32_t *)calloc((size_t)n_prims, sizeof(int32_t));
     int32_t *lx = (int32_t *)calloc((size_t)n_prims, sizeof(int32_t));
     int32_t *ly = (int32_t *)calloc((size_t)n_prims, sizeof(int32_t));
     int32_t *lz = (int32_t *)calloc((size_t)n_prims, sizeof(int32_t));
+    int32_t *shell_ctr0 = n_basis_shell_records > 0
+        ? (int32_t *)calloc((size_t)n_basis_shell_records, sizeof(int32_t)) : NULL;
     char *spin_strs = (char *)calloc((size_t)n_mo * 16u, 1u);
     double *t_prim_ao_row = t_prim_ao_colmajor
         ? (double *)calloc((size_t)n_prims * (size_t)n_ao, sizeof(double))
         : NULL;
 
-    if (!ctr0 || !lx || !ly || !lz || !spin_strs || (t_prim_ao_colmajor && !t_prim_ao_row)) {
-        free(ctr0); free(lx); free(ly); free(lz); free(spin_strs); free(t_prim_ao_row);
+    if (!ctr0 || !lx || !ly || !lz || !spin_strs || (n_basis_shell_records > 0 && !shell_ctr0) ||
+        (t_prim_ao_colmajor && !t_prim_ao_row)) {
+        free(ctr0); free(lx); free(ly); free(lz); free(shell_ctr0); free(spin_strs); free(t_prim_ao_row);
         return -2;
     }
 
@@ -217,6 +238,31 @@ int32_t lsdalton_aim_write_h5(
         lx[i] = prim_lxyz[3 * i + 0];
         ly[i] = prim_lxyz[3 * i + 1];
         lz[i] = prim_lxyz[3 * i + 2];
+    }
+    for (int32_t i = 0; i < n_basis_shell_records; ++i) {
+        int32_t p0 = basis_shell_prim_off[i];
+        int32_t p1 = basis_shell_prim_off[i + 1];
+        if (basis_shell_centers_1based[i] < 1 || basis_shell_centers_1based[i] > n_atoms ||
+            basis_shell_l[i] < 0 || basis_shell_l[i] > 8 ||
+            (basis_shell_cart[i] != 0 && basis_shell_cart[i] != 1) || basis_shell_group[i] < 0 ||
+            (basis_shell_coeffs_normalized[i] != 0 && basis_shell_coeffs_normalized[i] != 1) ||
+            p0 < 0 || p1 <= p0 || p1 > n_basis_shell_primitives) {
+            free(ctr0); free(lx); free(ly); free(lz); free(shell_ctr0); free(spin_strs); free(t_prim_ao_row);
+            return -1;
+        }
+        shell_ctr0[i] = basis_shell_centers_1based[i] - 1;
+    }
+    if (n_basis_shell_records > 0 &&
+        (basis_shell_prim_off[0] != 0 || basis_shell_prim_off[n_basis_shell_records] != n_basis_shell_primitives)) {
+        free(ctr0); free(lx); free(ly); free(lz); free(shell_ctr0); free(spin_strs); free(t_prim_ao_row);
+        return -1;
+    }
+    for (int32_t i = 0; i < n_basis_shell_primitives; ++i) {
+        if (!isfinite(basis_shell_exps[i]) || basis_shell_exps[i] <= 0.0 ||
+            !isfinite(basis_shell_coeffs[i])) {
+            free(ctr0); free(lx); free(ly); free(lz); free(shell_ctr0); free(spin_strs); free(t_prim_ao_row);
+            return -1;
+        }
     }
     for (int32_t m = 0; m < n_mo; ++m) {
         const char *lbl = (mo_spin[m] == 1) ? "Alpha" : ((mo_spin[m] == 2) ? "Beta" : "Alpha and Beta");
@@ -234,7 +280,7 @@ int32_t lsdalton_aim_write_h5(
     size_t plen = strlen(path);
     char *tmp_path = (char *)malloc(plen + 64u);
     if (!tmp_path) {
-        free(ctr0); free(lx); free(ly); free(lz); free(spin_strs); free(t_prim_ao_row);
+        free(ctr0); free(lx); free(ly); free(lz); free(shell_ctr0); free(spin_strs); free(t_prim_ao_row);
         return -2;
     }
     snprintf(tmp_path, plen + 64u, "%s.tmp.%ld", path, (long)getpid());
@@ -342,6 +388,34 @@ int32_t lsdalton_aim_write_h5(
             if (ok && t_prim_ao_row) {
                 ok = put_array(g_up, "t_prim_ao", 2, d_tpa, H5T_NATIVE_DOUBLE, H5T_NATIVE_DOUBLE, t_prim_ao_row);
             }
+            if (ok && n_basis_shell_records > 0) {
+                hid_t g_shell = make_group(g_es, "contracted_shells");
+                hsize_t d_shell[1] = {(hsize_t)n_basis_shell_records};
+                hsize_t d_offsets[1] = {(hsize_t)n_basis_shell_records + 1u};
+                hsize_t d_shell_prims[1] = {(hsize_t)n_basis_shell_primitives};
+                ok = g_shell >= 0 &&
+                     put_scalar(g_shell, "n_shell_records", H5T_NATIVE_INT32, H5T_NATIVE_INT32,
+                                &n_basis_shell_records) &&
+                     put_scalar(g_shell, "n_primitives", H5T_NATIVE_INT32, H5T_NATIVE_INT32,
+                                &n_basis_shell_primitives) &&
+                     put_array(g_shell, "center_index", 1, d_shell, H5T_NATIVE_INT32, H5T_NATIVE_INT32,
+                               shell_ctr0) &&
+                     put_array(g_shell, "angular_momentum", 1, d_shell, H5T_NATIVE_INT32, H5T_NATIVE_INT32,
+                               basis_shell_l) &&
+                     put_array(g_shell, "is_cartesian", 1, d_shell, H5T_NATIVE_INT32, H5T_NATIVE_INT32,
+                               basis_shell_cart) &&
+                     put_array(g_shell, "group_index", 1, d_shell, H5T_NATIVE_INT32, H5T_NATIVE_INT32,
+                               basis_shell_group) &&
+                     put_array(g_shell, "coefficients_are_normalized", 1, d_shell, H5T_NATIVE_INT32,
+                               H5T_NATIVE_INT32, basis_shell_coeffs_normalized) &&
+                     put_array(g_shell, "primitive_offsets", 1, d_offsets, H5T_NATIVE_INT32,
+                               H5T_NATIVE_INT32, basis_shell_prim_off) &&
+                     put_array(g_shell, "exponents", 1, d_shell_prims, H5T_NATIVE_DOUBLE,
+                               H5T_NATIVE_DOUBLE, basis_shell_exps) &&
+                     put_array(g_shell, "contraction_coefficients", 1, d_shell_prims, H5T_NATIVE_DOUBLE,
+                               H5T_NATIVE_DOUBLE, basis_shell_coeffs);
+                if (g_shell >= 0) H5Gclose(g_shell);
+            }
             if (g_up >= 0) H5Gclose(g_up);
             if (g_es >= 0) H5Gclose(g_es);
         }
@@ -413,6 +487,7 @@ int32_t lsdalton_aim_write_h5(
     free(lx);
     free(ly);
     free(lz);
+    free(shell_ctr0);
     free(spin_strs);
     free(t_prim_ao_row);
     return ok ? 0 : -3;

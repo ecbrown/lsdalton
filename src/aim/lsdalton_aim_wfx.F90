@@ -48,6 +48,8 @@ module lsdalton_aim_wfx
      integer :: n_atoms = 0
      integer :: n_ao = 0
      integer :: n_prims = 0
+     integer :: n_basis_shell_records = 0
+     integer :: n_basis_shell_primitives = 0
      integer :: n_mo = 0
      integer :: n_elec = 0
      integer :: n_alpha = 0
@@ -70,6 +72,14 @@ module lsdalton_aim_wfx
      integer, allocatable :: prim_types(:)
      integer, allocatable :: prim_lxyz(:,:)
      real(realk), allocatable :: prim_exps(:)
+     integer, allocatable :: basis_shell_centers_1based(:)
+     integer, allocatable :: basis_shell_l(:)
+     integer, allocatable :: basis_shell_cart(:)
+     integer, allocatable :: basis_shell_group(:)
+     integer, allocatable :: basis_shell_coeffs_normalized(:)
+     integer, allocatable :: basis_shell_prim_off(:)
+     real(realk), allocatable :: basis_shell_exps(:)
+     real(realk), allocatable :: basis_shell_coeffs(:)
      real(realk), allocatable :: mo_occ(:)
      real(realk), allocatable :: mo_energy(:)
      integer, allocatable :: mo_spin(:)   ! 0=alpha+beta, 1=alpha, 2=beta
@@ -90,18 +100,26 @@ module lsdalton_aim_wfx
           atomic_z_f64, nuclear_charges, atom_xyz, atom_names_fixed, &
           prim_centers_1based, prim_types, prim_lxyz, prim_exps, &
           mo_occ, mo_energy, mo_spin, mo_prim, t_prim_ao_colmajor, s_ao, dm1_ao, &
-          dm1_spin_ao, raw_wfx_text, raw_wfx_len) bind(C, name='lsdalton_aim_write_h5')
+          dm1_spin_ao, n_basis_shell_records, n_basis_shell_primitives, &
+          basis_shell_centers_1based, basis_shell_l, basis_shell_cart, basis_shell_group, &
+          basis_shell_coeffs_normalized, basis_shell_prim_off, basis_shell_exps, basis_shell_coeffs, &
+          raw_wfx_text, raw_wfx_len) bind(C, name='lsdalton_aim_write_h5')
        import :: c_char, c_double, c_int32_t, c_int64_t
        character(kind=c_char), intent(in) :: path(*), title(*), model(*)
        integer(c_int32_t), value :: n_atoms, n_ao, n_prims, n_mo
        integer(c_int32_t), value :: n_elec, n_alpha, n_beta, spin_mult, is_unrestricted
+       integer(c_int32_t), value :: n_basis_shell_records, n_basis_shell_primitives
        real(c_double), value :: net_charge, e_total, e_nuc, e_kin, virial
        real(c_double), intent(in) :: atomic_z_f64(*), nuclear_charges(*), atom_xyz(*)
        character(kind=c_char), intent(in) :: atom_names_fixed(*)
        integer(c_int32_t), intent(in) :: prim_centers_1based(*), prim_types(*), prim_lxyz(*)
        real(c_double), intent(in) :: prim_exps(*), mo_occ(*), mo_energy(*)
        integer(c_int32_t), intent(in) :: mo_spin(*)
+       integer(c_int32_t), intent(in) :: basis_shell_centers_1based(*), basis_shell_l(*)
+       integer(c_int32_t), intent(in) :: basis_shell_cart(*), basis_shell_group(*)
+       integer(c_int32_t), intent(in) :: basis_shell_coeffs_normalized(*), basis_shell_prim_off(*)
        real(c_double), intent(in) :: mo_prim(*), t_prim_ao_colmajor(*), s_ao(*), dm1_ao(*), dm1_spin_ao(*)
+       real(c_double), intent(in) :: basis_shell_exps(*), basis_shell_coeffs(*)
        character(kind=c_char), intent(in) :: raw_wfx_text(*)
        integer(c_int64_t), value :: raw_wfx_len
      end function lsdalton_aim_write_h5_c
@@ -461,7 +479,8 @@ contains
     real(realk), allocatable :: scmat(:,:), u_cart(:,:)
     integer :: iat, nat_q, itype, iang, L, nXYZ, nLM, ncomp, iseg, nprim, ncont
     integer :: ip, ic, icomp, kxyz, iao_off, iprim_off, p_idx, a_idx, zval
-    integer :: lx, ly, lz, maxL, n_ao, n_prims, ixyz, j
+    integer :: lx, ly, lz, maxL, n_ao, n_prims, n_shell_records, n_shell_primitives, ixyz, j
+    integer :: shell_record_off, shell_primitive_off, shell_group
     character(len=2) :: sym
 
     mol => ls%input%molecule
@@ -497,9 +516,11 @@ contains
        snap%atom_xyz(:, a_idx) = mol%ATOM(iat)%CENTER(1:3)
     end do
 
-    ! First pass: count primitives, AOs, and max L
+    ! First pass: count primitives, AOs, native shell contraction records, and max L.
     n_ao = 0
     n_prims = 0
+    n_shell_records = 0
+    n_shell_primitives = 0
     maxL = 0
     do iat = 1, mol%nAtoms
        if (atom_map(iat) == 0) cycle
@@ -516,21 +537,33 @@ contains
              ncont = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%ncol
              n_prims = n_prims + nprim * nXYZ
              n_ao = n_ao + ncont * ncomp
+             n_shell_records = n_shell_records + ncont
+             n_shell_primitives = n_shell_primitives + nprim * ncont
           end do
        end do
     end do
 
     snap%n_ao = n_ao
     snap%n_prims = n_prims
+    snap%n_basis_shell_records = n_shell_records
+    snap%n_basis_shell_primitives = n_shell_primitives
     snap%max_l = maxL
     allocate(snap%prim_centers(n_prims), snap%prim_types(n_prims))
     allocate(snap%prim_lxyz(3, n_prims), snap%prim_exps(n_prims))
+    allocate(snap%basis_shell_centers_1based(n_shell_records), snap%basis_shell_l(n_shell_records))
+    allocate(snap%basis_shell_cart(n_shell_records), snap%basis_shell_group(n_shell_records))
+    allocate(snap%basis_shell_coeffs_normalized(n_shell_records), snap%basis_shell_prim_off(n_shell_records + 1))
+    allocate(snap%basis_shell_exps(n_shell_primitives), snap%basis_shell_coeffs(n_shell_primitives))
+    snap%basis_shell_prim_off(1) = 0
     allocate(snap%t_prim_ao(n_prims, n_ao))
     snap%t_prim_ao = 0.0_realk
 
     ! Second pass: populate primitives and contraction/spherical transformation T(n_prims, n_ao)
     iao_off = 0
     iprim_off = 0
+    shell_record_off = 0
+    shell_primitive_off = 0
+    shell_group = 0
     do iat = 1, mol%nAtoms
        if (atom_map(iat) == 0) cycle
        a_idx = atom_map(iat)
@@ -575,6 +608,31 @@ contains
           do iseg = 1, basis%ATOMTYPE(itype)%SHELL(iang)%nsegments
              nprim = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%nrow
              ncont = basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%ncol
+
+             ! Preserve each native contraction vector separately. Columns from one
+             ! exponent segment share a group ID; the normalized/unrolled primitive
+             ! representation remains authoritative for the wavefunction itself.
+             do ic = 1, ncont
+                shell_record_off = shell_record_off + 1
+                snap%basis_shell_centers_1based(shell_record_off) = a_idx
+                snap%basis_shell_l(shell_record_off) = L
+                snap%basis_shell_cart(shell_record_off) = merge(0, 1, basis%SPHERICAL)
+                snap%basis_shell_group(shell_record_off) = shell_group
+                ! T_prim_ao uses these same coefficients against unnormalized Cartesian
+                ! primitives, so keep the archive normalization flag at zero.
+                snap%basis_shell_coeffs_normalized(shell_record_off) = 0
+                snap%basis_shell_prim_off(shell_record_off) = shell_primitive_off
+                do ip = 1, nprim
+                   shell_primitive_off = shell_primitive_off + 1
+                   snap%basis_shell_exps(shell_primitive_off) = &
+                        basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%Exponents(ip)
+                   snap%basis_shell_coeffs(shell_primitive_off) = &
+                        basis%ATOMTYPE(itype)%SHELL(iang)%segment(iseg)%elms(ip + (ic - 1) * nprim)
+                end do
+                snap%basis_shell_prim_off(shell_record_off + 1) = shell_primitive_off
+             end do
+             shell_group = shell_group + 1
+
              do ip = 1, nprim
                 do ixyz = 1, nXYZ
                    p_idx = iprim_off + (ip - 1) * nXYZ + ixyz
@@ -930,6 +988,14 @@ contains
     if (allocated(snap%prim_types)) deallocate(snap%prim_types)
     if (allocated(snap%prim_lxyz)) deallocate(snap%prim_lxyz)
     if (allocated(snap%prim_exps)) deallocate(snap%prim_exps)
+    if (allocated(snap%basis_shell_centers_1based)) deallocate(snap%basis_shell_centers_1based)
+    if (allocated(snap%basis_shell_l)) deallocate(snap%basis_shell_l)
+    if (allocated(snap%basis_shell_cart)) deallocate(snap%basis_shell_cart)
+    if (allocated(snap%basis_shell_group)) deallocate(snap%basis_shell_group)
+    if (allocated(snap%basis_shell_coeffs_normalized)) deallocate(snap%basis_shell_coeffs_normalized)
+    if (allocated(snap%basis_shell_prim_off)) deallocate(snap%basis_shell_prim_off)
+    if (allocated(snap%basis_shell_exps)) deallocate(snap%basis_shell_exps)
+    if (allocated(snap%basis_shell_coeffs)) deallocate(snap%basis_shell_coeffs)
     if (allocated(snap%mo_occ)) deallocate(snap%mo_occ)
     if (allocated(snap%mo_energy)) deallocate(snap%mo_energy)
     if (allocated(snap%mo_spin)) deallocate(snap%mo_spin)
@@ -941,6 +1007,8 @@ contains
     snap%n_atoms = 0
     snap%n_ao = 0
     snap%n_prims = 0
+    snap%n_basis_shell_records = 0
+    snap%n_basis_shell_primitives = 0
     snap%n_mo = 0
   end subroutine aim_free_snapshot
 
@@ -948,7 +1016,7 @@ contains
     type(aim_wfn_snapshot), intent(in) :: snap
     character(len=*), intent(in) :: filepath
     integer, intent(in) :: lupri
-    integer :: iu, i, j, col, idx
+    integer :: iu, i, j, col, idx, n_shell_prim
     character(len=24) :: spin_lbl
 
     iu = -1
@@ -1056,6 +1124,42 @@ contains
     end do
     write(iu, '(A)') '</Primitive Exponents>'
 
+    if (snap%n_basis_shell_records > 0) then
+       write(iu, '(A)') '<AIM Basis Shell Record Count>'
+       write(iu, '(1X,I0)') snap%n_basis_shell_records
+       write(iu, '(A)') '</AIM Basis Shell Record Count>'
+
+       write(iu, '(A)') '<AIM Basis Shell Records>'
+       do i = 1, snap%n_basis_shell_records
+          n_shell_prim = snap%basis_shell_prim_off(i + 1) - snap%basis_shell_prim_off(i)
+          write(iu, '(6(1X,I0))') snap%basis_shell_centers_1based(i), snap%basis_shell_l(i), &
+               snap%basis_shell_cart(i), snap%basis_shell_group(i), &
+               snap%basis_shell_coeffs_normalized(i), n_shell_prim
+       end do
+       write(iu, '(A)') '</AIM Basis Shell Records>'
+
+       write(iu, '(A)') '<AIM Basis Shell Primitive Offsets>'
+       do i = 1, snap%n_basis_shell_records + 1, 8
+          write(iu, '(8(1X,I0))') &
+               (snap%basis_shell_prim_off(j), j = i, min(i + 7, snap%n_basis_shell_records + 1))
+       end do
+       write(iu, '(A)') '</AIM Basis Shell Primitive Offsets>'
+
+       write(iu, '(A)') '<AIM Basis Shell Primitive Exponents>'
+       do i = 1, snap%n_basis_shell_primitives, 5
+          write(iu, '(5(1X,ES23.15E3))') &
+               (snap%basis_shell_exps(j), j = i, min(i + 4, snap%n_basis_shell_primitives))
+       end do
+       write(iu, '(A)') '</AIM Basis Shell Primitive Exponents>'
+
+       write(iu, '(A)') '<AIM Basis Shell Contraction Coefficients>'
+       do i = 1, snap%n_basis_shell_primitives, 5
+          write(iu, '(5(1X,ES23.15E3))') &
+               (snap%basis_shell_coeffs(j), j = i, min(i + 4, snap%n_basis_shell_primitives))
+       end do
+       write(iu, '(A)') '</AIM Basis Shell Contraction Coefficients>'
+    end if
+
     write(iu, '(A)') '<Molecular Orbital Occupation Numbers>'
     do i = 1, snap%n_mo
        write(iu, '(1X,ES23.15E3)') snap%mo_occ(i)
@@ -1131,8 +1235,11 @@ contains
     character(kind=c_char), allocatable :: names_fixed(:), raw_wfx(:)
     real(c_double), allocatable :: z_f64(:), q_f64(:), xyz_f64(:,:), pexp_f64(:)
     real(c_double), allocatable :: occ_f64(:), ene_f64(:), mop_f64(:,:), tpa_f64(:,:)
+    real(c_double), allocatable :: shell_exps_f64(:), shell_coeffs_f64(:)
     real(c_double), allocatable :: s_f64(:,:), d1_f64(:,:), d1s_f64(:,:)
     integer(c_int32_t), allocatable :: pct_32(:), ptyp_32(:), lxyz_32(:,:), mspin_32(:)
+    integer(c_int32_t), allocatable :: shell_ctr_32(:), shell_l_32(:), shell_cart_32(:), shell_group_32(:)
+    integer(c_int32_t), allocatable :: shell_norm_32(:), shell_off_32(:)
     integer(c_int32_t) :: rc
     integer(c_int64_t) :: raw_len
     logical :: wfx_exists
@@ -1188,6 +1295,35 @@ contains
        end do
     end do
 
+    allocate(shell_ctr_32(max(1, snap%n_basis_shell_records)), &
+         shell_l_32(max(1, snap%n_basis_shell_records)), shell_cart_32(max(1, snap%n_basis_shell_records)), &
+         shell_group_32(max(1, snap%n_basis_shell_records)), shell_norm_32(max(1, snap%n_basis_shell_records)), &
+         shell_off_32(max(1, snap%n_basis_shell_records + 1)))
+    allocate(shell_exps_f64(max(1, snap%n_basis_shell_primitives)), &
+         shell_coeffs_f64(max(1, snap%n_basis_shell_primitives)))
+    shell_ctr_32 = 0_c_int32_t
+    shell_l_32 = 0_c_int32_t
+    shell_cart_32 = 0_c_int32_t
+    shell_group_32 = 0_c_int32_t
+    shell_norm_32 = 0_c_int32_t
+    shell_off_32 = 0_c_int32_t
+    shell_exps_f64 = 0.0_c_double
+    shell_coeffs_f64 = 0.0_c_double
+    do i = 1, snap%n_basis_shell_records
+       shell_ctr_32(i) = int(snap%basis_shell_centers_1based(i), c_int32_t)
+       shell_l_32(i) = int(snap%basis_shell_l(i), c_int32_t)
+       shell_cart_32(i) = int(snap%basis_shell_cart(i), c_int32_t)
+       shell_group_32(i) = int(snap%basis_shell_group(i), c_int32_t)
+       shell_norm_32(i) = int(snap%basis_shell_coeffs_normalized(i), c_int32_t)
+    end do
+    do i = 1, snap%n_basis_shell_records + 1
+       shell_off_32(i) = int(snap%basis_shell_prim_off(i), c_int32_t)
+    end do
+    do i = 1, snap%n_basis_shell_primitives
+       shell_exps_f64(i) = real(snap%basis_shell_exps(i), c_double)
+       shell_coeffs_f64(i) = real(snap%basis_shell_coeffs(i), c_double)
+    end do
+
     raw_len = 0_c_int64_t
     if (len_trim(wfx_path_opt) > 0) then
        inquire(file=trim(wfx_path_opt), exist=wfx_exists, size=fsize)
@@ -1219,6 +1355,9 @@ contains
          z_f64, q_f64, xyz_f64, names_fixed, &
          pct_32, ptyp_32, lxyz_32, pexp_f64, &
          occ_f64, ene_f64, mspin_32, mop_f64, tpa_f64, s_f64, d1_f64, d1s_f64, &
+         int(snap%n_basis_shell_records, c_int32_t), int(snap%n_basis_shell_primitives, c_int32_t), &
+         shell_ctr_32, shell_l_32, shell_cart_32, shell_group_32, shell_norm_32, shell_off_32, &
+         shell_exps_f64, shell_coeffs_f64, &
          raw_wfx, raw_len)
 
     if (rc /= 0_c_int32_t) then
@@ -1230,6 +1369,8 @@ contains
     deallocate(c_path, c_title, c_model, names_fixed, raw_wfx)
     deallocate(z_f64, q_f64, xyz_f64, pexp_f64, occ_f64, ene_f64, mop_f64, tpa_f64)
     deallocate(s_f64, d1_f64, d1s_f64, pct_32, ptyp_32, lxyz_32, mspin_32)
+    deallocate(shell_ctr_32, shell_l_32, shell_cart_32, shell_group_32, shell_norm_32, shell_off_32)
+    deallocate(shell_exps_f64, shell_coeffs_f64)
 #else
     write(lupri, '(4X,A,A)') 'WARNING: AIM HDF5 disabled at configure time, skipping ', trim(filepath)
 #endif
