@@ -34,7 +34,7 @@ add_custom_target(
 # See here for the reason why: https://gitlab.kitware.com/cmake/cmake/issues/18399
 set_source_files_properties(${PROJECT_BINARY_DIR}/generated/print_info.c
   PROPERTIES
-    COMPILE_DEFINITIONS "_XOPEN_SOURCE=500"
+    COMPILE_DEFINITIONS "_XOPEN_SOURCE=600"
     GENERATED 1
   )
 
