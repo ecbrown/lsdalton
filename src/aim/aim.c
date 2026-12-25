@@ -618,6 +618,11 @@ AIM_INTERNAL int32_t aim_scf_uhf_hessian_apply(
  * a class are mixed among themselves. */
 AIM_INTERNAL int32_t aim_scf_rotation(int32_t m, int32_t n_closed, int32_t n_occ, const double *Feff, double *kappa_out);
 
+/* Complete the n_have orthonormal columns of U (m x m, row-major) to an orthonormal basis with projected unit vectors, to
+ * rounding however close to the span of the columns before it a unit vector lies. work holds m values. AIM_ERR_PRECISION when the
+ * columns cannot be completed. */
+AIM_INTERNAL int32_t aim_scf_complete_orthonormal(int32_t m, int32_t n_have, double *U, double *work);
+
 /* Exact HF energy change for the Cayley-chart delta rotation and base-frame Fock matrices.
  * The returned value is E(trial)-E(base), evaluated as a quadratic density increment. */
 AIM_INTERNAL int32_t aim_scf_hf_energy_change(
@@ -2965,12 +2970,20 @@ typedef struct aim_flow_sector {
     double  ops[9 * AIM_FLOW_WEDGE_MAX_OPS];      /* row-major matrices that fix `center` */
     double  frame[9];                             /* rows e1, e2, e3 */
     double  z_lo, z_hi, t_lo, t_hi, phi_lo, phi_hi;
+    int32_t n_lo, n_hi;                           /* the powers of the chart at z = -1 and z = +1: z = 2 I_t(n_lo, n_hi) - 1 */
+    double q_lo, q_hi;                            /* lambda_parallel / |lambda_perp| of an axial saddle straight along the pole, or 0 */
     double  center[3];
     double  proj[9], abs_proj[9];
     int32_t stab_pos[AIM_FLOW_WEDGE_MAX_OPS];     /* position of each operation in the stabilizer list the wedge was built from */
     char    label[16];
 } aim_flow_sector;
 AIM_INTERNAL void aim_flow_sector_full(const double center[3], const double prefer[3], aim_flow_sector *out);
+/* The polar map z(t) = 2 I_t(n_lo, n_hi) - 1 of the chart on [0, 1], with r = sqrt(1 - z^2) and dz/dt. */
+enum { AIM_FLOW_CHART_MAX_POWER = 32 };
+AIM_INTERNAL void aim_flow_chart_polar(int32_t n_lo, int32_t n_hi, double t, double *z, double *r, double *dz_dt);
+/* The power that a pole needs for a bond critical point whose Hessian has the ratio q = lambda_parallel / |lambda_perp|. */
+AIM_INTERNAL int32_t aim_flow_chart_power(double q);
+AIM_INTERNAL void aim_flow_sector_set_chart(aim_flow_sector *sec, int32_t n_lo, int32_t n_hi);
 AIM_INTERNAL void aim_flow_sector_cuts(const aim_flow_sector *sec, const double *dirs, int32_t n_dirs, double *t_cuts,
                                        int32_t *n_t, double *phi_cuts, int32_t *n_az, int32_t cap);
 /* The run-time proof of a wedge: streams launched along the images of eight directions of the wedge under every
@@ -3054,6 +3067,7 @@ typedef struct aim_flow_scalar_bie_result {
 
 typedef struct aim_flow_scalar_bie_control {
     int32_t enabled;                      /* in: add the scalar field volume to adaptive flow properties */
+    int32_t close_exterior;               /* in: 1 integrates the field energy outside the density cutoff on cones to infinity */
     double absolute_tolerance;            /* in: Hartree error allocation for one basin row */
     double tail_origin[3];                /* in: common origin associated with the supplied outer bound */
     double tail_radius;                   /* in: common origin-centered radius associated with the supplied bound */
@@ -37824,6 +37838,18 @@ enum { AIM_FLOW_BASE_PROPERTIES = 6, AIM_FLOW_DIM = 11, AIM_FLOW_PROPERTIES = 7,
        AIM_FLOW_ANGULAR_ORDER = 7, AIM_FLOW_REFINE_BATCH = 8, AIM_FLOW_DENSE_MAX_SEGMENTS = 128,
        AIM_FLOW_DENSE_MAX_SAMPLES = 3 * AIM_FLOW_DENSE_MAX_SEGMENTS + 1 };
 
+static const double aim_flow_axis_angle = 1e-10;       /* the smallest angle from a straight bond path at which a line is traced */
+
+/* The flow of a line beyond the density cutoff, down to densities that underflow: the direction of the gradient comes from
+ * ln(rho), the parameter of the line is the logarithm of the distance, and 1/r takes the place of the density that ends it. */
+typedef struct aim_flow_far {
+    const int32_t *group;     /* the distinct (centre, exponent) of each primitive */
+    const int32_t *lead;
+    int32_t n_group;
+    double origin[3];         /* the centre of the nuclear charge */
+    double *scratch;          /* [4 nao + n_group] */
+} aim_flow_far;
+
 typedef struct aim_flow_state {
     const aim_wfn *wfn;
     const aim_density_source *source;
@@ -37833,7 +37859,8 @@ typedef struct aim_flow_state {
     const double *origin;
     double *scratch;
     double *maxwell_scratch;
-    int32_t scalar_bie_enabled;
+    int32_t scalar_bie_enabled;      /* 0: no field energy; 1: up to the density cutoff; 2: with the exterior */
+    const aim_flow_far *far_field;   /* NULL inside the density cutoff */
 } aim_flow_state;
 
 typedef struct aim_flow_bounded_source {
@@ -37912,6 +37939,7 @@ typedef struct aim_flow_stream {
     int32_t status;
     int32_t steps;
     int32_t sink_status;
+    int32_t left_through_cutoff;   /* the line ended where the density fell to the cutoff, and not at a minimum or in a closed tube */
     aim_flow_sample_vec samples;
 } aim_flow_stream;
 
@@ -37937,6 +37965,8 @@ typedef struct aim_flow_site {
     int32_t n_stab;
     const double *sing;       /* unit directions from the attractor towards the other attractors that it can share a surface with */
     int32_t n_sing;
+    const aim_cp *cps;        /* the critical points of the search: the chart takes its powers from the saddles at its poles */
+    int32_t n_cps;
 } aim_flow_site;
 
 typedef struct aim_flow_patch_rank {
@@ -37969,6 +37999,8 @@ typedef struct aim_flow_eval_job {
     int32_t collect_samples;
     int32_t fold_samples;      /* 1: a sector sample is pushed once with the weight of its mirror images, which are not pushed */
     int32_t scalar_bie_enabled;
+    int64_t deadline_ns;             /* of the field energy (ctx->bie_deadline_ns), 0: none */
+    volatile int32_t *deadline_cut;  /* set when a line was not traced because of it */
     const aim_flow_patch *patches;
     const size_t *indices;
     size_t patch_count;
@@ -38042,8 +38074,14 @@ static void aim_flow_fields(const aim_flow_state *state, const double xyz[3], do
     }
 }
 
+static double aim_flow_far_distance(const aim_flow_far *far_field, const double xyz[3])
+{
+    return hypot(hypot(xyz[0] - far_field->origin[0], xyz[1] - far_field->origin[1]), xyz[2] - far_field->origin[2]);
+}
+
 static double aim_flow_density(const aim_flow_state *state, const double xyz[3])
 {
+    if (state->far_field) return 1.0 / aim_flow_far_distance(state->far_field, xyz);
     double rho = NAN;
     if (state->source) {
         if (state->source->eval(state->source->user, xyz, 0, state->scratch, &rho, NULL, NULL) != AIM_OK) {
@@ -38072,14 +38110,14 @@ int32_t aim_wfn_nearest_point_charge(const aim_wfn *wfn, const double xyz[3])
 }
 
 static void aim_flow_properties(const aim_flow_state *state, const double xyz[3],
-                                  double rho, double G, double K, double out[AIM_FLOW_PROPERTIES])
+                                  double rho, double G, double K, int32_t with_field, double out[AIM_FLOW_PROPERTIES])
 {
     out[0] = rho;
     for (int32_t axis = 0; axis < 3; ++axis) out[1 + axis] = -(xyz[axis] - state->origin[axis]) * rho;
     out[4] = G;
     out[5] = K;
     out[6] = 0.0;
-    if (state->scalar_bie_enabled) {
+    if (state->scalar_bie_enabled && with_field) {
         double value = NAN;
         const int32_t puncture = aim_wfn_nearest_point_charge(state->wfn, xyz);
         if (aim_eval_maxwell_bie_energy_point(
@@ -38091,6 +38129,65 @@ static void aim_flow_properties(const aim_flow_state *state, const double xyz[3]
     }
 }
 
+static int aim_flow_far_gradient(const aim_flow_state *state, const double xyz[3], double g[3])
+{
+    const aim_flow_far *f = state->far_field;
+    double ln_rho = NAN;
+    return aim_eval_logdensity(state->wfn, f->group, f->lead, f->n_group, NULL, NULL, xyz, f->scratch, &ln_rho, g) &&
+           aim_all_finite(g, 3);
+}
+
+/* grad and Hessian of ln(rho), the Hessian by central differences of the gradient */
+static int aim_flow_far_jet(const aim_flow_state *state, const double xyz[3], double g[3], double hessian[9])
+{
+    if (!aim_flow_far_gradient(state, xyz, g)) return 0;
+    const double step = 1e-5 * fmax(1.0, aim_flow_far_distance(state->far_field, xyz));
+    double column[3][3];
+    for (int32_t a = 0; a < 3; ++a) {
+        double x[3] = {xyz[0], xyz[1], xyz[2]}, plus[3], minus[3];
+        x[a] = xyz[a] + step;
+        if (!aim_flow_far_gradient(state, x, plus)) return 0;
+        x[a] = xyz[a] - step;
+        if (!aim_flow_far_gradient(state, x, minus)) return 0;
+        for (int32_t k = 0; k < 3; ++k) column[a][k] = (plus[k] - minus[k]) / (2.0 * step);
+    }
+    for (int32_t a = 0; a < 3; ++a) for (int32_t b = 0; b < 3; ++b) hessian[3 * a + b] = 0.5 * (column[a][b] + column[b][a]);
+    return 1;
+}
+
+/* The inner flow with its speed multiplied by the distance: v = -r g/(|g| + eps) for g = grad ln(rho), so that a line
+ * takes a step for a factor of the distance, and still settles at a minimum of the density where the tails of two
+ * centres cancel. Only the field energy is integrated: the density has fallen below the cutoff. */
+static int aim_flow_far_rhs(const aim_flow_state *state, const double y[AIM_FLOW_DIM],
+                            double derivative[AIM_FLOW_DIM], double *rho_out)
+{
+    const aim_flow_far *f = state->far_field;
+    const double epsilon = 1e-5;
+    const double r = aim_flow_far_distance(f, y);
+    double g[3], h[9];
+    if (!(r > 0.0) || !isfinite(r) || y[3] > 90.0 || !aim_flow_far_jet(state, y, g, h)) return 0;
+    const double norm = hypot(hypot(g[0], g[1]), g[2]);
+    if (!(norm > 0.0)) return 0;
+    const double scale = norm + epsilon;
+    double curvature = 0.0, radial = 0.0;
+    memset(derivative, 0, AIM_FLOW_DIM * sizeof(double));
+    for (int32_t a = 0; a < 3; ++a) {
+        derivative[a] = -r * g[a] / scale;
+        radial -= g[a] * (y[a] - f->origin[a]) / (r * scale);
+        for (int32_t b = 0; b < 3; ++b) curvature += g[a] * h[3 * a + b] * g[b] / (norm * norm);
+    }
+    /* div v = v.grad(r)/r - r [tr H/scale - |g| (n.H n)/scale^2] */
+    derivative[3] = radial - r * ((h[0] + h[4] + h[8]) - norm * curvature / scale) / scale;
+    if (y[3] > -70.0) {
+        double field = NAN;
+        if (aim_eval_maxwell_bie_energy_point(state->wfn, y, aim_wfn_nearest_point_charge(state->wfn, y),
+                                              state->maxwell_scratch, &field) != AIM_OK) return 0;
+        derivative[4 + 6] = exp(y[3]) * field;
+    }
+    if (rho_out) *rho_out = 1.0 / r;
+    return aim_all_finite(derivative, AIM_FLOW_DIM);
+}
+
 /* v = -grad(rho)/(|grad(rho)| + eps rho) follows the reverse gradient
  * trajectories while regularizing their speed. The fourth state is log J. */
 static int aim_flow_rhs_with_rho_jac(const void *data, const double y[AIM_FLOW_DIM],
@@ -38098,6 +38195,7 @@ static int aim_flow_rhs_with_rho_jac(const void *data, const double y[AIM_FLOW_D
                                      double jacobian[AIM_FLOW_DIM][AIM_FLOW_DIM])
 {
     const aim_flow_state *state = (const aim_flow_state *)data;
+    if (state->far_field) return jacobian ? 0 : aim_flow_far_rhs(state, y, derivative, rho_out);
     double rho = 0.0, gradient[3], hessian[9], laplacian = 0.0, G = 0.0, K = 0.0;
     aim_flow_fields(state, y, &rho, gradient, hessian, &laplacian, &G, &K);
     if (rho_out) *rho_out = rho;
@@ -38121,7 +38219,8 @@ static int aim_flow_rhs_with_rho_jac(const void *data, const double y[AIM_FLOW_D
     derivative[3] = ((norm / scale) * (normal_curvature + epsilon * norm) - laplacian) / scale;
     const double tube_jacobian = exp(y[3]);
     double local[AIM_FLOW_PROPERTIES];
-    aim_flow_properties(state, y, rho, G, K, local);
+    /* The tube of a line that settles at a minimum closes: below exp(-70) the field, most of the cost, adds nothing. */
+    aim_flow_properties(state, y, rho, G, K, y[3] > -70.0, local);
     const int32_t n_props = aim_flow_property_count(state);
     for (int32_t i = 0; i < n_props; ++i) derivative[4 + i] = tube_jacobian * local[i];
     if (jacobian) {
@@ -38234,7 +38333,7 @@ static void aim_flow_core_rule(const aim_flow_state *state, const double center[
             double xyz[3], rho = 0.0, G = 0.0, K = 0.0, value[AIM_FLOW_PROPERTIES];
             for (int32_t axis = 0; axis < 3; ++axis) xyz[axis] = center[axis] + r * normal[axis];
             aim_flow_fields(state, xyz, &rho, NULL, NULL, NULL, &G, &K);
-            aim_flow_properties(state, xyz, rho, G, K, value);
+            aim_flow_properties(state, xyz, rho, G, K, 1, value);
             if (!aim_all_finite(value, (size_t)aim_flow_property_count(state))) {
                 valid = 0;
                 break;
@@ -38395,7 +38494,7 @@ static void aim_flow_rodas_source_auxiliary_check(
                     break;
                 }
                 double property[AIM_FLOW_PROPERTIES];
-                aim_flow_properties(state, point_xyz[npoint], rho, G, K, property);
+                aim_flow_properties(state, point_xyz[npoint], rho, G, K, 1, property);
                 point_weight[npoint] = (h_step / (double)nseg) * gl3_w[k] * exp(log_jacobian);
                 if (!isfinite(point_weight[npoint])) {
                     valid = 0;
@@ -38679,6 +38778,7 @@ static int aim_flow_spatial_jacobian(const aim_flow_state *state, const double y
                                      const double derivative[AIM_FLOW_DIM],
                                      double jacobian[AIM_FLOW_DIM * AIM_FLOW_DIM], double *norm_out)
 {
+    if (state->far_field) return 0; /* the far lines spread and are not stiff */
     double rho = NAN, gradient[3], hessian[9];
     aim_flow_fields(state, y, &rho, gradient, hessian, NULL, NULL, NULL);
     const double norm = hypot(hypot(gradient[0], gradient[1]), gradient[2]);
@@ -38740,17 +38840,32 @@ static int aim_flow_rodas5p_step(const aim_flow_state *state, const double y[AIM
  * direction and a point whose tube is still open are not settled, and their lines stay unresolved. */
 static const double aim_flow_settled_log_j = -30.0;
 static const double aim_flow_minimum_pivot = 1e-3;
+static const double aim_flow_ring_zero = 1e-6;       /* of the trace: the eigenvalue along a ring of minima */
 
 static int aim_flow_settled_at_minimum(const aim_flow_state *state, const double y[AIM_FLOW_DIM], double tolerance)
 {
     double rho = NAN, gradient[3] = {NAN, NAN, NAN}, h[9];
-    aim_flow_fields(state, y, &rho, gradient, h, NULL, NULL, NULL);
+    if (state->far_field) {
+        /* in units of the density there; the field energy still open is bounded as the density is inside the cutoff */
+        if (!aim_flow_far_jet(state, y, gradient, h)) return 0;
+        rho = 1.0;
+    } else {
+        aim_flow_fields(state, y, &rho, gradient, h, NULL, NULL, NULL);
+    }
     if (!(rho > 0.0) || !isfinite(rho) || !aim_all_finite(h, 9)) return 0;
     const double trace = h[0] + h[4] + h[8];
     if (!(trace > 0.0)) return 0;
     /* The relative test below does not bound a shallow minimum: the part of the tube integral still open,
      * rho exp(log J) eps rho / tr(H) with the eps of the speed regularization, must itself be far below the tolerance. */
     if (!(rho * exp(y[3]) * 1e-5 * rho / trace <= 1e-3 * tolerance)) return 0;
+    /* A molecule with an axis has rings of minima: two eigenvalues of the Hessian are positive and the third, along the
+     * ring, is zero. The lines of a neighbourhood of the ring end on it, as those of a cage end at its point, and the
+     * bound above covers what is left of the tube. The zero is read on the invariants: det H / e2 is the small
+     * eigenvalue when the other two are not small. */
+    const double e2 = h[0] * h[4] - h[1] * h[3] + h[0] * h[8] - h[2] * h[6] + h[4] * h[8] - h[5] * h[7];
+    const double det = h[0] * (h[4] * h[8] - h[5] * h[7]) - h[1] * (h[3] * h[8] - h[5] * h[6]) +
+                       h[2] * (h[3] * h[7] - h[4] * h[6]);
+    if (e2 > aim_flow_minimum_pivot * trace * trace && fabs(det) <= aim_flow_ring_zero * trace * e2) return 1;
     const double pivot_floor = aim_flow_minimum_pivot * trace;
     const double d0 = h[0];
     if (!(d0 > pivot_floor)) return 0;
@@ -38845,7 +38960,7 @@ static int aim_flow_trace(const aim_flow_state *state, double y[AIM_FLOW_DIM], d
         }
 
         const double end = (error <= 1.0) ? end_rho : rho;
-        if (error <= 1.0 && end > rho * (1.0 + 1e-12)) {
+        if (error <= 1.0 && !state->far_field && end > rho * (1.0 + 1e-12)) {
             if (!aim_flow_halve_step(&h)) return 4;
             if (!used_rodas) explicit_rejections = 0;
             if (++stalls > 30) return 5;
@@ -38913,6 +39028,8 @@ static int aim_flow_trace(const aim_flow_state *state, double y[AIM_FLOW_DIM], d
                 }
                 stream->parameter += h_end;
                 ++stream->steps;
+                memcpy(y, fine, sizeof(fine));
+                stream->left_through_cutoff = 1;
                 return 0;
             }
             if (end <= cutoff) {
@@ -38956,6 +39073,8 @@ static int aim_flow_trace(const aim_flow_state *state, double y[AIM_FLOW_DIM], d
                 }
                 stream->parameter += h_end;
                 ++stream->steps;
+                memcpy(y, fine, sizeof(fine));
+                stream->left_through_cutoff = 1;
                 return 0;
             }
             if (used_rodas && state->source) {
@@ -38981,7 +39100,7 @@ static int aim_flow_trace(const aim_flow_state *state, double y[AIM_FLOW_DIM], d
                 }
                 if (push_rc != 0) return push_rc;
             }
-            if (end >= rho && ++stalls > 30) return 5;
+            if (!state->far_field && end >= rho && ++stalls > 30) return 5; /* a far line may turn inwards to a minimum */
             if (end < rho) stalls = 0;
             if (state->scalar_bie_enabled) {
                 for (int32_t i = 0; i < aim_flow_property_count(state); ++i) {
@@ -39007,6 +39126,109 @@ static int aim_flow_trace(const aim_flow_state *state, double y[AIM_FLOW_DIM], d
         if (!(h > 1e-9)) return 4;
     }
     return 7;
+}
+
+/* The distance where the traced exterior ends: the directions of the lines change by about d/r beyond r, d a bond length, so
+ * that what the closing cones misplace between two basins is of order sum Z^2 d/(2 r^2), 1e-4 hartree and less. */
+static const double aim_flow_far_end = 1000.0;
+
+/* The field energy of one line outside the density cutoff. Its density falls as r^-4, not as the electron density: outside
+ * the surface where the line left there is a part of order sum Z^2/(2 r), and the surfaces between the basins still turn
+ * there. The line is followed along the same flow with the direction taken from ln(rho) to aim_flow_far_end, and the rest
+ * is the integral over the cone from the centre of the nuclear charge through the end of its tube, with u = R/r:
+ *     J (v.e)/|v|^2 R int_0^1 f(R e/u) u^-4 du.
+ * On return y is the end of the line. Returns 0 or a stream status. */
+static int aim_flow_integrate_exterior(const aim_flow_state *inner, const aim_flow_far *far_field, double y[AIM_FLOW_DIM],
+                                       double step_tolerance, double tolerance, aim_flow_stream *stream)
+{
+    static const double gauss_weight[8] = {
+        0.0, 0.12948496616886969327, 0.0, 0.27970539148927666790,
+        0.0, 0.38183005050511894495, 0.0, 0.41795918367346938776
+    };
+    double derivative[AIM_FLOW_DIM];
+    if (!aim_flow_rhs_with_rho(inner, y, derivative, NULL)) return 10;
+    const double speed = hypot(hypot(derivative[0], derivative[1]), derivative[2]);
+    aim_flow_state state = *inner;
+    state.far_field = far_field;
+    double R = aim_flow_far_distance(far_field, y);
+    if (!(speed > 0.0) || !(R > 0.0)) return 10;
+    y[3] += log(R / speed); /* the same tube, traversed with the speed r */
+    for (int32_t k = 4; k < AIM_FLOW_DIM; ++k) y[k] = 0.0;
+    if (R < aim_flow_far_end) {
+        const double parameter = stream->parameter;
+        stream->parameter = 0.0;
+        stream->left_through_cutoff = 0;
+        const int status = aim_flow_trace(&state, y, 1.0 / aim_flow_far_end, step_tolerance, stream, NULL);
+        stream->parameter += parameter;
+        if (status) return status;
+        if (!stream->left_through_cutoff) return 0; /* the line ended at a minimum of the density */
+        R = aim_flow_far_distance(far_field, y);
+    }
+    if (!aim_flow_rhs_with_rho(&state, y, derivative, NULL)) return 10;
+    double e[3], outward = 0.0, speed_squared = 0.0;
+    for (int32_t k = 0; k < 3; ++k) {
+        e[k] = (y[k] - far_field->origin[k]) / R;
+        outward += derivative[k] * e[k];
+        speed_squared += derivative[k] * derivative[k];
+    }
+    if (!(outward > 0.0)) return 10;
+    outward /= speed_squared; /* J = A |v|: the area of the tube seen from the origin is A (v.e)/|v| = J (v.e)/|v|^2 */
+    double kronrod = 0.0, gauss = 0.0;
+    for (int32_t i = 0; i < 8; ++i) {
+        for (int32_t side = 0; side < (i == 7 ? 1 : 2); ++side) {
+            const double u = 0.5 + (side == 0 ? -0.5 : 0.5) * aim_flow_core_node[i];
+            double xyz[3], f = NAN;
+            for (int32_t k = 0; k < 3; ++k) xyz[k] = far_field->origin[k] + (R / u) * e[k];
+            if (aim_eval_maxwell_bie_energy_point(state.wfn, xyz, aim_wfn_nearest_point_charge(state.wfn, xyz),
+                                                  state.maxwell_scratch, &f) != AIM_OK || !isfinite(f)) return 9;
+            f *= 0.5 / (u * u * u * u);
+            kronrod += aim_flow_core_kweight[i] * f;
+            gauss += gauss_weight[i] * f;
+        }
+    }
+    const double scale = exp(y[3]) * outward * R;
+    const double error = fabs(kronrod - gauss) * scale;
+    /* relative for a large tube: near a bond path J is large and the angular weight small, and the basin's own estimate
+     * carries this error with that weight */
+    if (!isfinite(kronrod * scale) || !(error <= tolerance * fmax(1.0, fabs(kronrod * scale)))) return 9;
+    stream->value[6] += kronrod * scale;
+    stream->radial_error[6] += error;
+    return 0;
+}
+
+/* The groups of equal (centre, exponent) that aim_eval_logdensity scales the density by, with the origin of the far lines.
+ * The two arrays are one allocation, returned for the caller to free; NULL when it fails. */
+static int32_t *aim_flow_far_create(const aim_wfn *wfn, aim_flow_far *far_field)
+{
+    memset(far_field, 0, sizeof(*far_field));
+    const int32_t n_terms = wfn->ao_term_off[wfn->nao];
+    if (n_terms < 1) return NULL;
+    int32_t *map = (int32_t *)malloc(2u * (size_t)n_terms * sizeof(*map));
+    if (!map) return NULL;
+    int32_t *lead = map + n_terms, n_group = 0;
+    for (int32_t i = 0; i < n_terms; ++i) {
+        const aim_prim_term *t = &wfn->terms[i];
+        int32_t k = 0;
+        for (; k < n_group; ++k) {
+            const aim_prim_term *s = &wfn->terms[lead[k]];
+            if (s->alpha == t->alpha && s->center[0] == t->center[0] && s->center[1] == t->center[1] &&
+                s->center[2] == t->center[2]) break;
+        }
+        if (k == n_group) lead[n_group++] = i;
+        map[i] = k;
+    }
+    if (aim_logdensity_mark_active_groups(wfn, map, lead, n_group) != AIM_OK) { free(map); return NULL; }
+    double q = 0.0;
+    for (int32_t a = 0; a < wfn->n_atoms; ++a) {
+        const double w = fabs(wfn->atomic_Z[a]);
+        q += w;
+        for (int32_t k = 0; k < 3; ++k) far_field->origin[k] += w * wfn->atom_xyz[3u * (size_t)a + (size_t)k];
+    }
+    for (int32_t k = 0; k < 3; ++k) far_field->origin[k] = q > 0.0 ? far_field->origin[k] / q : 0.0;
+    far_field->group = map;
+    far_field->lead = lead;
+    far_field->n_group = n_group;
+    return map;
 }
 
 /* This deliberately recognizes only a one-centre spherical density. Every
@@ -39057,7 +39279,7 @@ static int aim_flow_integrate_spherical(const aim_wfn *wfn, const double center[
         return AIM_ERR_NOMEM;
     }
 
-    aim_flow_state state = {wfn, NULL, NULL, NULL, NULL, origin, scratch, NULL, 0};
+    aim_flow_state state = {wfn, NULL, NULL, NULL, NULL, origin, scratch, NULL, 0, NULL};
     aim_flow_stream stream = {0};
     const double normal[3] = {0.0, 0.0, 1.0};
     double y[AIM_FLOW_DIM] = {center[0], center[1], center[2] + beta};
@@ -39243,6 +39465,18 @@ static void aim_flow_eval_range(aim_int begin, aim_int end, int32_t tid, void *a
         .maxwell_scratch = maxwell_scratch,
         .scalar_bie_enabled = job->scalar_bie_enabled
     };
+    aim_flow_far far_field;
+    int32_t *far_map = NULL;
+    memset(&far_field, 0, sizeof(far_field));
+    if (state.scalar_bie_enabled == 2) {
+        far_map = aim_flow_far_create(job->wfn, &far_field);
+        if (far_map) far_field.scratch = (double *)malloc((4u * (size_t)job->wfn->nao + (size_t)far_field.n_group) * sizeof(double));
+        if (!far_field.scratch) {
+            free(far_map); free(radial_panels); free(maxwell_scratch); free(kinetic_scratch); free(scratch);
+            for (aim_int i = begin; i < end; ++i) job->streams[i].status = 1;
+            return;
+        }
+    }
     aim_flow_sample_vec ray_vec = {NULL, NULL, 0, 0};
     aim_flow_sample_vec sym_vec = {NULL, NULL, 0, 0};
     const aim_flow_sector *sector = job->sector;
@@ -39255,6 +39489,11 @@ static void aim_flow_eval_range(aim_int begin, aim_int end, int32_t tid, void *a
     const size_t rays_per_patch = AIM_FLOW_ANGULAR_ORDER * AIM_FLOW_ANGULAR_ORDER;
     for (aim_int index = begin; index < end; ++index) {
         aim_flow_stream *stream = &job->streams[index];
+        if (job->deadline_ns > 0 && aim_sym_now_ns() > job->deadline_ns) {
+            *job->deadline_cut = 1;
+            stream->status = 10;
+            continue;
+        }
         const aim_flow_patch *patch = &job->patches[job->indices[(size_t)index / rays_per_patch]];
         const size_t q = (size_t)index % rays_per_patch;
         const int32_t polar_node = (int32_t)(q / AIM_FLOW_ANGULAR_ORDER);
@@ -39262,9 +39501,16 @@ static void aim_flow_eval_range(aim_int begin, aim_int end, int32_t tid, void *a
         const double t = aim_flow_angular_coordinate(patch->lo[0], patch->hi[0], polar_node);
         const double phi = job->rotation +
             aim_flow_angular_coordinate(patch->lo[1], patch->hi[1], azimuth_node);
-        const double t2 = t * t, t4 = t2 * t2;
-        const double z = 2.0 * t4 - 1.0;
-        const double r = 2.0 * t2 * sqrt(fmax(0.0, 1.0 - t4));
+        double z, r, angular_jacobian;
+        aim_flow_chart_polar(sector->n_lo, sector->n_hi, t, &z, &r, &angular_jacobian);
+        /* Closer to a bond path than aim_flow_axis_angle the rounding of the gradient, not the angle, decides where a line
+         * leaves the saddle, and with q = 0.2 these lines still carry 5e-4 electrons. The integrals of a line go as
+         * theta^(q - 2) there: the line is traced at aim_flow_axis_angle and weighted by that power. */
+        const double q_axis = z < 0.0 ? sector->q_lo : sector->q_hi;
+        if (q_axis > 0.0 && r < aim_flow_axis_angle) {
+            angular_jacobian *= pow(r / aim_flow_axis_angle, q_axis - 2.0);
+            r = aim_flow_axis_angle;
+        }
         const double x = r * cos(phi), y = r * sin(phi);
         double normal[3];
         for (int32_t k = 0; k < 3; ++k) {
@@ -39289,7 +39535,10 @@ static void aim_flow_eval_range(aim_int begin, aim_int end, int32_t tid, void *a
                                                         radial_tolerance, job->max_radial_panels,
                                                         radial_panels, stream, active_vec);
             if (stream->status) continue;
-            const double angular_jacobian = 8.0 * t * t2;
+            if (state.scalar_bie_enabled == 2 && stream->left_through_cutoff) {
+                stream->status = aim_flow_integrate_exterior(&state, &far_field, flow_y, job->step_tolerance, radial_tolerance, stream);
+                if (stream->status) continue;
+            }
             for (int32_t m = 0; m < AIM_FLOW_PROPERTIES; ++m) {
                 stream->value[m] *= angular_jacobian;
                 stream->radial_error[m] *= angular_jacobian;
@@ -39333,6 +39582,8 @@ static void aim_flow_eval_range(aim_int begin, aim_int end, int32_t tid, void *a
             }
         }
     }
+    free(far_field.scratch);
+    free(far_map);
     free(sym_vec.xyz);
     free(sym_vec.wts);
     free(ray_vec.xyz);
@@ -39380,6 +39631,10 @@ static int aim_flow_evaluate_patches_ext(aim_ctx *ctx, const aim_wfn *wfn,
     job.collect_samples = collect_samples;
     job.fold_samples = fold_samples;
     job.scalar_bie_enabled = scalar_bie_enabled;
+    if (ctx && scalar_bie_enabled == 2 && ctx->bie_deadline_ns > 0) {
+        job.deadline_ns = ctx->bie_deadline_ns;
+        job.deadline_cut = &ctx->bie_budget_cut;
+    }
     job.max_radial_panels = max_radial_panels;
     job.patches = patches; job.indices = indices; job.patch_count = patch_count; job.streams = streams;
     /* the chart of the wedge: pole e3, azimuth from e1 towards e2 */
@@ -39950,6 +40205,69 @@ AIM_INTERNAL AIM_MAYBE_UNUSED int aim_flow_sector_spot_check(aim_ctx *ctx, const
         radial_tolerance, max_radial_panels, tolerance, sector, bad, worst_out, 0);
 }
 
+static double aim_flow_distance(const double a[3], const double b[3]);
+
+/* The powers of the chart at its two poles, from the bond critical points that lie there. The basic power of 4 is raised only
+ * where the bond path is the straight line from the attractor to the saddle (the transverse gradient vanishes along it), since
+ * a curved path leaves the attractor in another direction than the pole. */
+static void aim_flow_fit_chart(const aim_wfn *wfn, const aim_density_source *source, const double center[3],
+                               const aim_flow_site *site, aim_flow_sector *sec)
+{
+    if (!site->cps || site->n_cps < 1) return;
+    const size_t scratch_elems = source ? (source->n_scratch > 0 ? (size_t)source->n_scratch : 1u)
+                                        : (wfn && wfn->nao > 0 ? 10u * (size_t)wfn->nao : 0u);
+    double *scratch = scratch_elems ? (double *)malloc(scratch_elems * sizeof(double)) : NULL;
+    if (!scratch) return;
+    const aim_flow_state state = {.wfn = wfn, .source = source, .origin = center, .scratch = scratch};
+    int32_t power[2] = {4, 1};
+    double axis_q[2] = {0.0, 0.0};
+    for (int32_t end = 0; end < 2; ++end) {
+        if (end == 1 && sec->z_hi < 1.0) break;
+        const double sign = end == 0 ? -1.0 : 1.0;
+        double nearest = DBL_MAX;
+        const aim_cp *saddle = NULL;
+        for (int32_t i = 0; i < site->n_cps; ++i) {
+            const aim_cp *cp = &site->cps[i];
+            if (cp->type != AIM_CP_BOND) continue;
+            const double d = aim_flow_distance(cp->xyz, center);
+            if (!(d > 1e-9) || d >= nearest) continue;
+            double along = 0.0;
+            for (int32_t k = 0; k < 3; ++k) along += (cp->xyz[k] - center[k]) * sec->frame[6 + k] / d;
+            /* a wedge that is cut at the equator holds the images of both directions of its axis at z = -1 */
+            const double c = sec->z_hi < 1.0 ? fabs(along) : sign * along;
+            if (c > 0.0 && 1.0 - c * c < 1e-10) { nearest = d; saddle = cp; }
+        }
+        if (!saddle) continue;
+        power[end] = 4;
+        double bend = 0.0;
+        for (int32_t s = 1; s <= 3; ++s) {
+            double x[3], g[3], rho = NAN, dot = 0.0, norm2 = 0.0, off2 = 0.0;
+            for (int32_t k = 0; k < 3; ++k) x[k] = center[k] + 0.25 * (double)s * (saddle->xyz[k] - center[k]);
+            aim_flow_fields(&state, x, &rho, g, NULL, NULL, NULL, NULL);
+            for (int32_t k = 0; k < 3; ++k) {
+                dot += g[k] * (saddle->xyz[k] - center[k]) / nearest;
+                norm2 += g[k] * g[k];
+            }
+            for (int32_t k = 0; k < 3; ++k) {
+                const double off = g[k] - dot * (saddle->xyz[k] - center[k]) / nearest;
+                off2 += off * off;
+            }
+            bend = fmax(bend, norm2 > 0.0 ? sqrt(off2 / norm2) : 1.0);
+        }
+        if (bend <= 1e-6 && saddle->hess_eig[0] < 0.0) {
+            const double *eig = saddle->hess_eig;
+            const double q = eig[2] / -eig[0];
+            power[end] = aim_flow_chart_power(q);
+            /* one power of the angle for every azimuth: an axial saddle, on a path that is straight to the rounding */
+            if (bend <= 1e-12 && eig[1] - eig[0] <= 1e-6 * -eig[0]) axis_q[end] = q;
+        }
+    }
+    free(scratch);
+    if (power[0] != 4 || power[1] != 1) aim_flow_sector_set_chart(sec, power[0], power[1]);
+    sec->q_lo = axis_q[0];
+    sec->q_hi = axis_q[1];
+}
+
 static int aim_flow_integrate_one(aim_ctx *ctx, const aim_wfn *wfn,
                                     const aim_density_source *source,
                                     const double center[3], const double origin[3], double beta,
@@ -39962,7 +40280,7 @@ static int aim_flow_integrate_one(aim_ctx *ctx, const aim_wfn *wfn,
                                     const aim_flow_scalar_bie_control *scalar_bie,
                                     aim_flow_scalar_bie_result *bie_out)
 {
-    const int32_t scalar_bie_enabled = scalar_bie && scalar_bie->enabled;
+    const int32_t scalar_bie_enabled = scalar_bie && scalar_bie->enabled ? (scalar_bie->close_exterior ? 2 : 1) : 0;
     const double target_tolerance = scalar_bie_enabled
         ? fmin(population_tolerance, scalar_bie->absolute_tolerance) : population_tolerance;
     if (fold_used) *fold_used = 1;
@@ -40020,6 +40338,7 @@ static int aim_flow_integrate_one(aim_ctx *ctx, const aim_wfn *wfn,
             aim_sym_state_note_wedge(ctx, n_stab_start, n_stab, worst_rel);
         }
         if (!proved) aim_flow_sector_full(center, chart_direction, &sec);
+        if (site) aim_flow_fit_chart(wfn, source, center, site, &sec);
     }
     if (fold_used) *fold_used = sec.fold;
     const double span_fraction = (sec.phi_hi - sec.phi_lo) / (2.0 * AIM_PI);
@@ -40210,13 +40529,15 @@ static int aim_flow_integrate_one(aim_ctx *ctx, const aim_wfn *wfn,
         bie_out->tail_abs_bound = (scalar_bie && isfinite(scalar_bie->outer_field_abs_bound) &&
                                    scalar_bie->outer_field_abs_bound >= 0.0)
             ? scalar_bie->outer_field_abs_bound : INFINITY;
-        bie_out->total_error_estimate = INFINITY; /* no full-domain estimate without a covered tail */
         bie_out->finite_converged = scalar_bie_enabled && isfinite(value[6]) && isfinite(error[6]) &&
             error[6] <= scalar_bie->absolute_tolerance &&
             (status == AIM_OK || status == AIM_ERR_CONVERGE) && failed == 0;
-        bie_out->tail_covered = 0; /* the current flow stops at density_cutoff, not a certified common sphere */
-        bie_out->converged = 0;
-        bie_out->status = AIM_ERR_CONVERGE;
+        /* Without the exterior the lines stop at density_cutoff, not at a common sphere: no estimate of the full domain. */
+        bie_out->tail_covered = scalar_bie_enabled == 2 && failed == 0;
+        if (bie_out->tail_covered) bie_out->tail_abs_bound = 0.0;
+        bie_out->total_error_estimate = bie_out->tail_covered ? error[6] : INFINITY;
+        bie_out->converged = bie_out->tail_covered && bie_out->finite_converged;
+        bie_out->status = bie_out->converged ? AIM_OK : AIM_ERR_CONVERGE;
     }
     result->converged = (status == AIM_OK || status == AIM_ERR_CONVERGE) && failed == 0 &&
                         base_max_scaled_error <= population_tolerance;
@@ -40565,7 +40886,7 @@ static int aim_flow_check_launch_sphere(const aim_wfn *wfn, const aim_density_so
     if (scratch_elems == 0 || scratch_elems > SIZE_MAX / sizeof(double)) return 0;
     double *scratch = (double *)malloc(scratch_elems * sizeof(double));
     if (!scratch) return 0;
-    aim_flow_state state = {wfn, source, NULL, NULL, NULL, center, scratch, NULL, 0};
+    aim_flow_state state = {wfn, source, NULL, NULL, NULL, center, scratch, NULL, 0, NULL};
     const double golden_angle = AIM_PI * (3.0 - sqrt(5.0));
     const int spherical = source ? 0 : aim_flow_has_spherical_density(wfn, center);
     const int32_t n_sample = spherical ? 1 : N_SAMPLE;
@@ -41425,7 +41746,7 @@ static void aim_flow_becke_worker(aim_int begin, aim_int end, int32_t tid, void 
     }
     aim_flow_state state = {
         job->wfn, job->source, job->kinetic_eval, job->kinetic_user, kinetic_scratch,
-        NULL, scratch, NULL, 0
+        NULL, scratch, NULL, 0, NULL
     };
     const int32_t need_kin = (!job->source || job->kinetic_eval) ? 1 : 0;
     int64_t *pts_cnt = &job->thr_pts[(size_t)utid * (size_t)nb];
@@ -41859,7 +42180,7 @@ static void aim_flow_becke_ray_worker(aim_int begin, aim_int end, int32_t tid, v
     }
     aim_flow_state state = {
         job->wfn, job->source, job->kinetic_eval, job->kinetic_user, kinetic_scratch,
-        NULL, scratch, NULL, 0
+        NULL, scratch, NULL, 0, NULL
     };
     const int32_t need_kin = (!job->source || job->kinetic_eval) ? 1 : 0;
     int64_t *pts_cnt = &job->thr_pts[(size_t)utid * (size_t)nb];
@@ -43202,7 +43523,7 @@ static int32_t aim_integrate_density_basins_flow_mode(aim_ctx *ctx, const aim_wf
         !isfinite(use_becke_scale) || !(use_becke_scale > 0.0)) return AIM_ERR_ARG;
     const int32_t sym_mode_use = (aim_sym_mode(ctx) != AIM_SYM_MODE_AUTO) ? AIM_SYM_C1 : sym_mode;
     if ((!wfn && !source) || (wfn && source) || max_basins < 1 || !basins_out || !report) return AIM_ERR_ARG;
-    const int32_t scalar_bie_enabled = scalar_bie && scalar_bie->enabled;
+    const int32_t scalar_bie_enabled = scalar_bie && scalar_bie->enabled ? (scalar_bie->close_exterior ? 2 : 1) : 0;
     if (scalar_bie && (scalar_bie->enabled < 0 || scalar_bie->enabled > 1)) return AIM_ERR_ARG;
     if (scalar_bie_enabled && (!wfn || source || !scalar_bie->basins || scalar_bie->capacity < max_basins ||
         !(scalar_bie->absolute_tolerance > 0.0) || !isfinite(scalar_bie->absolute_tolerance) ||
@@ -43574,7 +43895,7 @@ static int32_t aim_integrate_density_basins_flow_mode(aim_ctx *ctx, const aim_wf
         if (n_unique_computed_out) *n_unique_computed_out = n_integrations_started;
         int32_t stab_buf[AIM_SYM_MAX_OPS];
         double sing_buf[3 * 64];
-        aim_flow_site site = {symmetry_enabled ? &sym_grp : NULL, stab_buf, 0, sing_buf, 0};
+        aim_flow_site site = {symmetry_enabled ? &sym_grp : NULL, stab_buf, 0, sing_buf, 0, cps, report->search.n_written};
         if (symmetry_enabled) site.n_stab = aim_flow_attractor_stabilizer(&sym_grp, cp->xyz, nucleus[a], stab_buf);
         site.n_sing = aim_flow_singular_directions(cps, order, n_attractors, a, sing_buf, 64);
         const int32_t rc = aim_flow_integrate_one(ctx, wfn, source, cp->xyz, result->moment_origin_xyz,
@@ -43704,7 +44025,7 @@ static int32_t aim_integrate_density_basins_flow_mode(aim_ctx *ctx, const aim_wf
                 basins_out[a].minimum_launch_outward = saved.minimum_launch_outward;
                 int32_t stab_buf[AIM_SYM_MAX_OPS];
                 double sing_buf[3 * 64];
-                aim_flow_site site = {symmetry_enabled ? &sym_grp : NULL, stab_buf, 0, sing_buf, 0};
+                aim_flow_site site = {symmetry_enabled ? &sym_grp : NULL, stab_buf, 0, sing_buf, 0, cps, report->search.n_written};
                 if (symmetry_enabled) site.n_stab = aim_flow_attractor_stabilizer(&sym_grp, cps[order[a]].xyz, nucleus[a], stab_buf);
                 site.n_sing = aim_flow_singular_directions(cps, order, n_attractors, a, sing_buf, 64);
                 const int32_t rc = aim_flow_integrate_one(
@@ -44746,10 +45067,88 @@ static int fw_wedge_tiles(const aim_flow_sector *sec)
     return used >= 24;
 }
 
+/* The polar map of the chart. A line launched at the angle theta from a bond path leaves the saddle at a distance
+ * theta^q from the interatomic surface, q = lambda_parallel / |lambda_perp| at the bond critical point, so the integrand
+ * diverges as theta^(q - 2) along every bond direction. The map z = 2 I_t(a, b) - 1, with the regularized incomplete beta
+ * function I_t, has theta ~ t^(a/2) at z = -1 and (1 - t)^(b/2) at z = +1 and leaves t^(a q / 2 - 1) and
+ * (1 - t)^(b q / 2 - 1) of the singularity: a pole with a bond takes the power that makes this exponent nonnegative. The
+ * basic map z = 2 t^4 - 1 is (4, 1): right for one bond with q >= 1/2, at z = -1. An atom with bonds in opposite directions
+ * needs both poles, and a flat bond critical point a higher power (acetylene in cc-pVDZ has q = 0.20 between the carbons). */
+static double fw_beta_i(int32_t a, int32_t b, double t, double s)
+{
+    /* sum over j = a .. a + b - 1 of C(n, j) t^j s^(n - j), n = a + b - 1, s = 1 - t: every term is positive */
+    const int32_t n = a + b - 1;
+    double c = 1.0;
+    for (int32_t j = 1; j <= b - 1; ++j) c *= (double)(n - b + 1 + j) / (double)j; /* C(n, a) = C(n, b - 1) */
+    double sum = 0.0, tj = pow(t, (double)a);
+    for (int32_t j = a; j <= n; ++j) {
+        sum += c * tj * pow(s, (double)(n - j));
+        tj *= t;
+        c *= (double)(n - j) / (double)(j + 1);
+    }
+    return sum;
+}
+
+AIM_INTERNAL void aim_flow_chart_polar(int32_t n_lo, int32_t n_hi, double t, double *z, double *r, double *dz_dt)
+{
+    if (n_lo == 4 && n_hi == 1) {
+        const double t2 = t * t, t4 = t2 * t2;
+        *z = 2.0 * t4 - 1.0;
+        *r = 2.0 * t2 * sqrt(fmax(0.0, 1.0 - t4));
+        *dz_dt = 8.0 * t * t2;
+        return;
+    }
+    if (!(t > 0.0) || !(t < 1.0)) { /* the poles exactly */
+        *z = t > 0.0 ? 1.0 : -1.0;
+        *r = 0.0;
+        *dz_dt = (t > 0.0 ? n_hi : n_lo) > 1 ? 0.0 : 2.0 * (double)(t > 0.0 ? n_lo : n_hi);
+        return;
+    }
+    const double s = 1.0 - t;
+    const double p = fw_beta_i(n_lo, n_hi, t, s), q = fw_beta_i(n_hi, n_lo, s, t);
+    double inv_beta = (double)n_lo; /* 1 / B(a, b) = a C(a + b - 1, b - 1) */
+    for (int32_t j = 1; j <= n_hi - 1; ++j) inv_beta *= (double)(n_lo + j) / (double)j;
+    *z = p - q;
+    *r = 2.0 * sqrt(fmax(0.0, p * q));
+    *dz_dt = 2.0 * inv_beta * pow(t, (double)(n_lo - 1)) * pow(s, (double)(n_hi - 1));
+}
+
+AIM_INTERNAL int32_t aim_flow_chart_power(double q)
+{
+    if (!(q > 0.0) || !isfinite(q)) return 4;
+    const double n = ceil(2.0 / q - 1e-6);
+    return n <= 4.0 ? 4 : (n >= (double)AIM_FLOW_CHART_MAX_POWER ? AIM_FLOW_CHART_MAX_POWER : (int32_t)n);
+}
+
+static double fw_chart_t(const aim_flow_sector *sec, double z)
+{
+    if (sec->n_lo == 4 && sec->n_hi == 1) return pow(0.5 * (1.0 + (z < -1.0 ? -1.0 : (z > 1.0 ? 1.0 : z))), 0.25);
+    if (!(z > -1.0)) return 0.0;
+    if (!(z < 1.0)) return 1.0;
+    double lo = 0.0, hi = 1.0;
+    for (int i = 0; i < 80; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        if (mid <= lo || mid >= hi) break;
+        double zm, r, d;
+        aim_flow_chart_polar(sec->n_lo, sec->n_hi, mid, &zm, &r, &d);
+        if (zm < z) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+}
+
 static void fw_chart_range(aim_flow_sector *sec)
 {
-    sec->t_lo = pow(0.5 * (sec->z_lo + 1.0), 0.25);
-    sec->t_hi = pow(0.5 * (sec->z_hi + 1.0), 0.25);
+    if (sec->n_lo < 1) { sec->n_lo = 4; sec->n_hi = 1; }
+    sec->t_lo = fw_chart_t(sec, sec->z_lo);
+    sec->t_hi = fw_chart_t(sec, sec->z_hi);
+}
+
+AIM_INTERNAL void aim_flow_sector_set_chart(aim_flow_sector *sec, int32_t n_lo, int32_t n_hi)
+{
+    if (!sec || n_lo < 1 || n_hi < 1 || n_lo > AIM_FLOW_CHART_MAX_POWER || n_hi > AIM_FLOW_CHART_MAX_POWER) return;
+    sec->n_lo = n_lo;
+    sec->n_hi = n_hi;
+    fw_chart_range(sec);
 }
 
 /* the projector onto the vectors that every operation of the stabilizer fixes, and the same with |.| for the errors */
@@ -45216,7 +45615,7 @@ AIM_INTERNAL void aim_flow_sector_cuts(const aim_flow_sector *sec, const double 
             while (ph > sec->phi_lo + twopi - eps) ph -= twopi;
             if (ph > sec->phi_hi + eps) continue;
             if (1.0 - zl * zl < 1e-10) continue;                            /* at a pole of the chart */
-            const double t = pow(0.5 * (1.0 + (zl < -1.0 ? -1.0 : (zl > 1.0 ? 1.0 : zl))), 0.25);
+            const double t = fw_chart_t(sec, zl);
             if (t > sec->t_lo + 1e-6 && t < sec->t_hi - 1e-6 && *n_t < cap) {
                 int dup = 0;
                 for (int32_t j = 0; j < *n_t; ++j) if (fabs(t_cuts[j] - t) < 1e-6) dup = 1;
@@ -45340,9 +45739,8 @@ AIM_INTERNAL void aim_flow_sector_project_error(const aim_flow_sector *sec, cons
 /* the direction of the chart point (t, phi) */
 AIM_INTERNAL void aim_flow_sector_direction(const aim_flow_sector *sec, double t, double phi, double out[3])
 {
-    const double t2 = t * t, t4 = t2 * t2;
-    const double z = 2.0 * t4 - 1.0;
-    const double r = 2.0 * t2 * sqrt(fmax(0.0, 1.0 - t4));
+    double z, r, dz_dt;
+    aim_flow_chart_polar(sec->n_lo, sec->n_hi, t, &z, &r, &dz_dt);
     const double x = r * cos(phi), y = r * sin(phi);
     for (int k = 0; k < 3; ++k) out[k] = z * sec->frame[6 + k] + x * sec->frame[k] + y * sec->frame[3 + k];
 }
@@ -67143,6 +67541,38 @@ static int32_t aim_scf_apply_cayley_step(
     return rc;
 }
 
+/* Complete the n_have orthonormal columns of U (m x m, row-major) with projected unit vectors. One pass of Gram-Schmidt leaves a
+ * column whose residual norm is r with an overlap of about eps / r on the others: up to 1e-6 at the residuals that are met, which
+ * the SCF gradient then reads as a rotation. The projection is repeated until it no longer shortens the column. work holds m. */
+AIM_INTERNAL int32_t aim_scf_complete_orthonormal(int32_t m, int32_t n_have, double *U, double *work)
+{
+    if (m < 1 || n_have < 0 || n_have > m || !U || !work) return AIM_ERR_ARG;
+    const size_t ld = (size_t)m;
+    int32_t next = n_have;
+    for (int32_t col = 0; col < m && next < m; ++col) {
+        for (int32_t r = 0; r < m; ++r) work[r] = (r == col) ? 1.0 : 0.0;
+        int accepted = 0;
+        for (int pass = 0; pass < 4 && !accepted; ++pass) {
+            for (int32_t k = 0; k < next; ++k) {
+                double dot = 0.0;
+                for (int32_t r = 0; r < m; ++r) dot += U[(size_t)r * ld + (size_t)k] * work[r];
+                for (int32_t r = 0; r < m; ++r) work[r] -= dot * U[(size_t)r * ld + (size_t)k];
+            }
+            double norm2 = 0.0;
+            for (int32_t r = 0; r < m; ++r) norm2 += work[r] * work[r];
+            if (!isfinite(norm2)) return AIM_ERR_PRECISION;
+            if (!(norm2 > 1e-16)) break; /* the unit vector lies in the span of the columns */
+            const double inv_norm = 1.0 / sqrt(norm2);
+            for (int32_t r = 0; r < m; ++r) work[r] *= inv_norm;
+            accepted = pass > 0 && norm2 > 0.5;
+        }
+        if (!accepted) continue;
+        for (int32_t r = 0; r < m; ++r) U[(size_t)r * ld + (size_t)next] = work[r];
+        ++next;
+    }
+    return (next == m) ? AIM_OK : AIM_ERR_PRECISION;
+}
+
 static void aim_scf_compensated_add(double value, double *sum, double *correction)
 {
     const double adjusted = value - *correction;
@@ -68971,23 +69401,7 @@ static int aim_geometry_scf_newton(
                 const double inv_norm = 1.0 / sqrt(norm2);
                 for (int32_t r = 0; r < m; ++r) col[(size_t)r * (size_t)m] *= inv_norm;
             }
-            int32_t next = n_initial;
-            for (int32_t basis_col = 0; rc == AIM_OK && basis_col < m && next < m; ++basis_col) {
-                for (int32_t r = 0; r < m; ++r) T1[r] = (r == basis_col) ? 1.0 : 0.0;
-                for (int32_t k = 0; k < next; ++k) {
-                    double dot = 0.0;
-                    for (int32_t r = 0; r < m; ++r) dot += U[(size_t)r * (size_t)m + (size_t)k] * T1[r];
-                    for (int32_t r = 0; r < m; ++r) T1[r] -= dot * U[(size_t)r * (size_t)m + (size_t)k];
-                }
-                double norm2 = 0.0;
-                for (int32_t r = 0; r < m; ++r) norm2 += T1[r] * T1[r];
-                if (norm2 > 1e-16) {
-                    const double inv_norm = 1.0 / sqrt(norm2);
-                    for (int32_t r = 0; r < m; ++r) U[(size_t)r * (size_t)m + (size_t)next] = T1[r] * inv_norm;
-                    ++next;
-                }
-            }
-            if (rc == AIM_OK && next != m) rc = AIM_ERR_PRECISION;
+            if (rc == AIM_OK) rc = aim_scf_complete_orthonormal(m, n_initial, U, T1);
         }
     }
     if (rc == AIM_OK && !C_initial && whole_levels == AIM_SCF_WHOLE_LEVELS_ROHF && n_open > 0) {
@@ -70465,8 +70879,7 @@ static int aim_geometry_scf_legacy(
             int ca = (a < n_closed) ? 0 : ((a < n_occ) ? 1 : 2);
             for (int b = 0; b < m; ++b) {
                 int cb = (b < n_closed) ? 0 : ((b < n_occ) ? 1 : 2);
-                double avg = 0.5 * (fa[a * m + b] + fb[a * m + b]);
-                double v = avg;
+                double v = 0.5 * (fa[a * m + b] + fb[a * m + b]);
                 if (ca + cb == 1) v = fb[a * m + b];        /* closed-open */
                 else if (ca + cb == 3) v = fa[a * m + b];   /* open-virtual */
                 Feff[a * m + b] = v;
@@ -74677,23 +75090,7 @@ static int32_t aim_scf_uhf_make_frame(
             for (int32_t r = 0; r < m; ++r) U[(size_t)r * (size_t)m + (size_t)j] = candidate[r] * scale;
         }
     }
-    int32_t next = nocc;
-    for (int32_t col = 0; rc == AIM_OK && col < m && next < m; ++col) {
-        for (int32_t r = 0; r < m; ++r) candidate[r] = (r == col) ? 1.0 : 0.0;
-        for (int32_t k = 0; k < next; ++k) {
-            double dot = 0.0;
-            for (int32_t r = 0; r < m; ++r) dot += U[(size_t)r * (size_t)m + (size_t)k] * candidate[r];
-            for (int32_t r = 0; r < m; ++r) candidate[r] -= dot * U[(size_t)r * (size_t)m + (size_t)k];
-        }
-        double norm2 = 0.0;
-        for (int32_t r = 0; r < m; ++r) norm2 += candidate[r] * candidate[r];
-        if (norm2 > 1e-16) {
-            const double scale = 1.0 / sqrt(norm2);
-            for (int32_t r = 0; r < m; ++r) U[(size_t)r * (size_t)m + (size_t)next] = candidate[r] * scale;
-            ++next;
-        }
-    }
-    if (rc == AIM_OK && next != m) rc = AIM_ERR_PRECISION;
+    if (rc == AIM_OK) rc = aim_scf_complete_orthonormal(m, nocc, U, candidate);
     free(work);
     return rc;
 }
@@ -96589,6 +96986,34 @@ static int aim_h5_wfn_is_hollow_ecp(const aim_wfn *wfn)
     return hollow;
 }
 
+/* 1 when every centre is a nucleus with a maximum of the density within the capture radius. The field energy density is
+ * singular (r^-2) at a nucleus: the lines of the flow start at the maximum and resolve that singularity there only, and a
+ * nucleus held by the basin of another maximum would be refined without end. */
+static int aim_h5_field_flow_supported(
+    const aim_wfn *wfn, const aim_cp_search_report *cp_rep, const aim_cp *cps, const aim_ctx *ctx)
+{
+    const double capture = aim_ctx_param_f64_or(ctx, "cp.atom_capture_bohr", 0.30);
+    /* The list of maxima must be complete: a remote one without electrons may own half a hartree of field energy, and no
+     * sum over the populations shows that it is missing. Rings of degenerate points, and regions that no bond point
+     * joins, say nothing against the maxima; every other flag of the search does. */
+    if (cp_rep->euler != 1 || cp_rep->n_written != cp_rep->n_found ||
+        (cp_rep->status_flags & (AIM_CPS_PH_MISMATCH | AIM_CPS_TRUNCATED | AIM_CPS_LOCAL_TEST_FAILED | AIM_CPS_STILL_FINDING |
+                                 AIM_CPS_DENSITY_AT_BOX | AIM_CPS_SOURCE_FAILED)) != 0) return 0;
+    for (int32_t j = 0; j < cp_rep->n_written; ++j)
+        if (cps[j].type == AIM_CP_ATTRACTOR && (!cps[j].local_test_passed || cps[j].rank != 3)) return 0;
+    for (int32_t a = 0; a < wfn->n_atoms; ++a) {
+        if (!(wfn->atomic_Z[a] > 0.0) || aim_wfn_center_role(wfn, a) != AIM_CENTER_NUCLEUS) return 0;
+        int owned = 0;
+        for (int32_t j = 0; j < cp_rep->n_written && !owned; ++j) {
+            if (cps[j].type != AIM_CP_ATTRACTOR) continue;
+            const double *x = cps[j].xyz, *r = &wfn->atom_xyz[3u * (size_t)a];
+            owned = hypot(hypot(x[0] - r[0], x[1] - r[1]), x[2] - r[2]) < capture;
+        }
+        if (!owned) return 0;
+    }
+    return 1;
+}
+
 static int32_t aim_h5_p2_legacy_map_is_one_to_one(
     const aim_wfn *wfn, const aim_cp_search_report *cp_rep, const aim_cp *cps,
     const aim_ctx *ctx, int32_t *one_to_one_out)
@@ -97644,14 +98069,24 @@ static int32_t aim_h5_project_wfn_source_eval(
     void *user, const double xyz[3], int32_t deriv_order, double *scratch,
     double *rho, double grad[3], double hess[9]);
 
+/* The partition that the field energy integrated on the natural flow is recorded as: the basins and the energy of a
+ * basin are those of the ray route, the cubature is not. */
+#define AIM_H5_FIELD_FLOW_PARTITION AIM_BIE_PARTITION_PUNCTURED_MAXWELL_RAY
+#define AIM_H5_FIELD_FLOW_TOL_E 1e-3 /* hartree for each basin, basin.energy_tol overrides it */
+
 static int32_t aim_h5_run_1c_topological_bk(
     aim_ctx *use_ctx, const aim_wfn *wfn, const aim_cp_search_options *cp_opt,
     int has_nna, double scale, double eff_density_cutoff, double eff_population_tolerance,
     int32_t try_bie, int32_t *got_bie_io,
     int32_t max_basins, aim_atom_result *atoms_out, aim_basin_error *errs_out,
     aim_h5_1c_bie_components *components_out, int32_t *n_out_basins,
-    int32_t force_c1_symmetry, const aim_gaussian_df *gdf_only_opt)
+    int32_t force_c1_symmetry, const aim_gaussian_df *gdf_only_opt,
+    double *field_radial_E_opt, double *field_angular_E_opt)
 {
+    /* With the two error arrays the energy is that of the field in the basin (its exterior included), an integral of the
+     * flow itself; try_bie is then 0, since the component sum on the samples of the flow is another partition. */
+    const int field_flow = field_radial_E_opt != NULL && field_angular_E_opt != NULL;
+    if (field_flow && (try_bie || gdf_only_opt)) return AIM_ERR_ARG;
     (void)force_c1_symmetry; /* the run's symmetry mode reaches the flow, whose map this stage uses */
     if (components_out) memset(components_out, 0, sizeof(*components_out));
     const int32_t nat = aim_wfn_natoms(wfn);
@@ -97719,7 +98154,24 @@ static int32_t aim_h5_run_1c_topological_bk(
         contract.operation_index = map_op;
         contract.fold = map_fold;
     }
-    int32_t rc_bas = do_bie
+    aim_flow_scalar_bie_result *field = NULL;
+    aim_flow_scalar_bie_control field_control;
+    memset(&field_control, 0, sizeof(field_control));
+    if (field_flow) {
+        field = (aim_flow_scalar_bie_result *)calloc((size_t)max_basins, sizeof(*field));
+        if (!field) { free(fb); return AIM_ERR_NOMEM; }
+        field_control.enabled = 1;
+        field_control.close_exterior = 1;
+        field_control.absolute_tolerance = aim_ctx_param_f64_or(use_ctx, "basin.energy_tol", AIM_H5_FIELD_FLOW_TOL_E);
+        field_control.tail_radius = 1.0; /* no common sphere: the exterior is integrated */
+        field_control.outer_field_abs_bound = NAN;
+        field_control.capacity = max_basins;
+        field_control.basins = field;
+    }
+    int32_t rc_bas = field_flow
+        ? aim_integrate_wfn_basins_flow_scalar_bie(
+              use_ctx, wfn, cp_opt, &fo1, max_basins, fb, &frep, &field_control)
+        : do_bie
         ? aim_integrate_wfn_basins_flow_sampled_contract(
               use_ctx, wfn, cp_opt, &fo1, max_basins, fb, &frep,
               aim_h5_1c_sample_sink, &col, flow_scale, &contract)
@@ -98164,10 +98616,11 @@ static int32_t aim_h5_run_1c_topological_bk(
             memcpy(atoms_out[a].center, &wfn->atom_xyz[3 * a], 3 * sizeof(double));
             atoms_out[a].q = wfn->atomic_Z[a];
             atoms_out[a].volume = NAN;
-            atoms_out[a].V_BIE = do_bie ? vnn_a : NAN;
+            atoms_out[a].V_BIE = do_bie ? vnn_a : (field_flow ? 0.0 : NAN);
             atoms_out[a].reserved_energy = NAN;
-            atoms_out[a].E_BIE = do_bie ? vnn_a : NAN;
+            atoms_out[a].E_BIE = do_bie ? vnn_a : (field_flow ? 0.0 : NAN);
             atoms_out[a].lambda_loc = NAN;
+            if (field_flow) field_radial_E_opt[a] = field_angular_E_opt[a] = 0.0;
             if (do_bie && components_out) {
                 components_out->v_nn_half[a] = vnn_a;
                 components_out->vee_converged[a] = 1;
@@ -98212,6 +98665,12 @@ static int32_t aim_h5_run_1c_topological_bk(
                     components_out->vee_converged[dst] = b_vee_converged[k];
                     components_out->method[dst] = b_method[k];
                 }
+            } else if (field_flow) {
+                /* the repulsion of the nuclei is in the field: no term is added for a nucleus */
+                atoms_out[dst].V_BIE = field[k].finite_volume;
+                atoms_out[dst].E_BIE = fb[k].G + field[k].finite_volume;
+                field_radial_E_opt[dst] = field[k].radial_error_estimate + field[k].trajectory_error_estimate;
+                field_angular_E_opt[dst] = field[k].angular_error_estimate;
             } else {
                 atoms_out[dst].V_BIE = NAN;
                 atoms_out[dst].E_BIE = NAN;
@@ -98228,7 +98687,7 @@ static int32_t aim_h5_run_1c_topological_bk(
             errs_out[dst].radial_error_N = error_n;
             errs_out[dst].radial_error_L = fb[k].estimated_error[4] + fb[k].estimated_error[5];
             errs_out[dst].n_points = (b_pts && b_pts[k] > 0) ? (int64_t)b_pts[k] : fb[k].n_streams;
-            errs_out[dst].n_unconverged_panels = fb[k].converged ? 0 : 1;
+            errs_out[dst].n_unconverged_panels = (fb[k].converged && (!field_flow || field[k].converged)) ? 0 : 1;
         }
         /* CONVENTIONS.md K3. A nucleus that owns no attractor lies inside the basin of the attractor that the
          * steepest ascent from it reaches: that basin is multi-nuclear, and the charge and the nuclear repulsion of
@@ -98283,7 +98742,9 @@ static int32_t aim_h5_run_1c_topological_bk(
                 /* A nucleus that a basin holds is a state to report, not a failure: the flow flags it, and the
                  * report names the basin. Anything else the flow flagged, and any nucleus left unassigned, still
                  * makes the run a warning. */
-                if (rc_bas == AIM_ERR_CONVERGE && flow_rc == AIM_ERR_CONVERGE && n_unassigned == 0 &&
+                int32_t field_unconverged = 0; /* not counted by the report of the flow */
+                for (int32_t k = 0; field_flow && k < nb; ++k) if (!field[k].converged) ++field_unconverged;
+                if (rc_bas == AIM_ERR_CONVERGE && flow_rc == AIM_ERR_CONVERGE && n_unassigned == 0 && field_unconverged == 0 &&
                     frep.n_unconverged_basins == 0 &&
                     (frep.status_flags & ~AIM_DBAS_NUCLEUS_WITHOUT_ATTRACTOR) == 0) {
                     rc_bas = AIM_OK;
@@ -98303,6 +98764,7 @@ cleanup_1c:
     free(b_vne); free(b_vh); free(b_vxc);
     free(b_err_vh); free(b_err_vxc); free(b_err_available);
     free(b_vee_converged); free(b_method); free(b_pts);
+    free(field);
     free(fb);
     return rc_bas;
 }
@@ -99175,7 +99637,7 @@ static int32_t aim_h5_run_project_4c(
     aim_h5_4c_field_references field_refs;
     memset(&field_refs, 0, sizeof(field_refs));
     int32_t gate_rc = AIM_ERR_UNSUPPORTED;
-    char field_reference_reason[512];
+    char field_reference_reason[768]; /* the sentence and an error detail of 511 characters */
     field_reference_reason[0] = '\0';
     if (field_partition_requested) {
         field_one_candidate = rc_cp == AIM_OK && nat == 1 && full_nat == 1 && d4->real_n_atoms == 1 &&
@@ -99363,7 +99825,7 @@ static int32_t aim_h5_run_project_4c(
                 const char *reason = result_rc == AIM_ERR_CONVERGE
                     ? "punctured_maxwell_field did not establish converged regional ownership, quadrature and independent molecular closure"
                     : "punctured_maxwell_field could not evaluate the selected operator and state with its supported field kernels";
-                char detailed_reason[640];
+                char detailed_reason[1024];
                 const char *detail = aim_last_error_detail();
                 if (result_rc == AIM_ERR_CONVERGE && detail && detail[0] != '\0') {
                     (void)snprintf(detailed_reason, sizeof(detailed_reason), "%s: %s", reason, detail);
@@ -100951,7 +101413,12 @@ static int32_t aim_h5_run_project_selected_core_impl(
         p2_ray_gate_status = AIM_ERR_UNSUPPORTED;
         (void)snprintf(bie_status_reason, sizeof(bie_status_reason), "ks_component_sum_partition_unsupported");
     }
-    if (p2_route_requested && opt.n_selected_basins <= 0 && !p2_ray_eligible &&
+    /* The rays need a complete list of isolated critical points; the flow needs the maxima only. A supported state whose
+     * graph the gate cannot accept (rings of minima in LiF) has its field energy integrated on the flow. */
+    const int field_flow_supported = aim_h5_field_flow_supported(eval_wfn, &cp_rep, cps, use_ctx);
+    int p2_field_flow = p2_route_requested && opt.n_selected_basins <= 0 && !p2_ray_eligible && try_bie &&
+        !ks_component_sum_refused && p2_ray_gate_status == AIM_ERR_CONVERGE && field_flow_supported;
+    if (p2_route_requested && opt.n_selected_basins <= 0 && !p2_ray_eligible && !p2_field_flow &&
         (p2_ray_gate_status == AIM_ERR_UNSUPPORTED || p2_ray_gate_status == AIM_ERR_CONVERGE)) {
         aim_h5_p2_ray_gate_reason(eval_wfn, h5_path, gdf_only != NULL, opt.density_cutoff,
                                         p2_ray_gate_status, bie_status_reason, sizeof(bie_status_reason));
@@ -100964,7 +101431,7 @@ static int32_t aim_h5_run_project_selected_core_impl(
         }
     }
     int strict_p2_gate_refusal = ks_component_sum_refused ||
-        (p2_route_requested && opt.n_selected_basins <= 0 && !p2_ray_eligible &&
+        (p2_route_requested && opt.n_selected_basins <= 0 && !p2_ray_eligible && !p2_field_flow &&
          (bie_partition_selection == AIM_H5_BIE_PARTITION_SELECT_PUNCTURED_MAXWELL_RAY ||
           compute_bie == AIM_H5_BIE_ON));
     int p2_general_regional = p2_ray_eligible && !p2_legacy_one_to_one && opt.n_selected_basins <= 0;
@@ -101106,6 +101573,15 @@ p2_route_retry:
         }
         free(host_nuc);
         free(row_atom);
+    } else if (p2_field_flow) {
+        bie_partition = AIM_H5_FIELD_FLOW_PARTITION;
+        int32_t no_component_sum = 0;
+        rc_bas = aim_h5_run_1c_topological_bk(
+            use_ctx, eval_wfn, &cp_opt, has_nna, opt.scale_factor, eff_density_cutoff,
+            eff_population_tolerance, 0, &no_component_sum, max_basins,
+            atoms, errs, NULL, &n_out_basins, opt.force_c1_symmetry, NULL,
+            radial_error_E_estimate, angular_error_E_estimate);
+        got_bie = 1;
     } else if (p2_general_regional) {
         /* The regional ray cubature counts traced rays, including angular refinement. */
         const int64_t mr = aim_ctx_param_i64_or(use_ctx, "basin.max_rays", 400000);
@@ -101156,7 +101632,7 @@ p2_route_retry:
         rc_bas = aim_h5_run_1c_topological_bk(
             use_ctx, eval_wfn, &cp_opt, has_nna, opt.scale_factor, eff_density_cutoff,
             eff_population_tolerance, try_bie, &mode_flag, max_basins,
-            atoms, errs, &bie_components, &n_out_basins, opt.force_c1_symmetry, gdf_only);
+            atoms, errs, &bie_components, &n_out_basins, opt.force_c1_symmetry, gdf_only, NULL, NULL);
         use_ctx->has_guide = saved_has_guide;
         use_ctx->guide = saved_guide;
         got_bie = mode_flag;
@@ -101210,7 +101686,7 @@ p2_route_retry:
             rc_bas = aim_h5_run_1c_topological_bk(
                 use_ctx, eval_wfn, &cp_opt, has_nna, opt.scale_factor, eff_density_cutoff,
                 eff_population_tolerance, try_bie, &mode_flag, max_basins,
-                atoms, errs, &bie_components, &n_out_basins, opt.force_c1_symmetry, NULL);
+                atoms, errs, &bie_components, &n_out_basins, opt.force_c1_symmetry, NULL, NULL, NULL);
             use_ctx->has_guide = saved_has_guide;
             use_ctx->guide = saved_guide;
             got_bie = mode_flag;
@@ -101222,14 +101698,34 @@ p2_route_retry:
      * whose held nuclei share one basin). Either way the run ends in a named outcome and not in a bare status: an
      * automatic request keeps the topology and the populations of the K3 route and records the BIE as unavailable with the
      * reason; an explicit request is refused by name. */
+    if (p2_general_regional && field_flow_supported && !p2_regional_retried && rc_bas == AIM_ERR_UNSUPPORTED && try_bie &&
+        !aim_h5_bie_budget_hit(use_ctx)) {
+        p2_general_regional = 0;
+        p2_field_flow = 1;
+        rc_bas = AIM_OK;
+        goto p2_route_retry;
+    }
+    if (p2_field_flow && rc_bas != AIM_OK && !aim_h5_bie_budget_hit(use_ctx) && compute_bie == AIM_H5_BIE_AUTO &&
+        bie_partition_selection == AIM_H5_BIE_PARTITION_SELECT_AUTO && (rc_bas == AIM_ERR_CONVERGE || rc_bas == AIM_ERR_UNSUPPORTED)) {
+        /* an automatic run keeps its populations, which the flow without the field energy gives */
+        (void)snprintf(bie_status_reason, sizeof(bie_status_reason), "field_flow_not_converged");
+        for (int32_t a = 0; a < max_basins; ++a) radial_error_E_estimate[a] = angular_error_E_estimate[a] = NAN;
+        bie_status_code = 2;
+        try_bie = got_bie = 0;
+        p2_field_flow = 0;
+        p2_ray_eligible = 0;
+        rc_bas = AIM_OK;
+        goto p2_route_retry;
+    }
     const int bie_budget_hit = !p2_regional_retried && rc_bas != AIM_ERR_NOMEM && aim_h5_bie_budget_hit(use_ctx);
     use_ctx->bie_deadline_ns = 0; /* the stage is over; later stages and a retry are not budgeted */
-    if (!p2_regional_retried && ((p2_general_regional && rc_bas == AIM_ERR_UNSUPPORTED) || bie_budget_hit)) {
+    if (!p2_regional_retried && (((p2_general_regional || p2_field_flow) && rc_bas == AIM_ERR_UNSUPPORTED) || bie_budget_hit)) {
         const char *detail = aim_last_error_detail();
         if (bie_budget_hit)
             aim_h5_bie_budget_reason(bie_status_reason, sizeof(bie_status_reason), bie_budget_s, bie_budget_default);
         else
-            (void)snprintf(bie_status_reason, sizeof(bie_status_reason), "regional_ray_route_refused%s%.96s",
+            (void)snprintf(bie_status_reason, sizeof(bie_status_reason), "%s%s%.96s",
+                           p2_field_flow ? "field_flow_refused" : "regional_ray_route_refused",
                            (detail && detail[0]) ? ": " : "", (detail && detail[0]) ? detail : "");
         p2_regional_retried = 1;
         if (compute_bie == AIM_H5_BIE_AUTO && bie_partition_selection == AIM_H5_BIE_PARTITION_SELECT_AUTO) {
@@ -101237,7 +101733,9 @@ p2_route_retry:
             try_bie = 0;
             got_bie = 0;
             p2_general_regional = 0;
+            p2_field_flow = 0;
             p2_ray_eligible = 0;
+            for (int32_t a = 0; a < max_basins; ++a) radial_error_E_estimate[a] = angular_error_E_estimate[a] = NAN;
             rc_bas = AIM_OK;
             goto p2_route_retry;
         }
@@ -173979,8 +174477,9 @@ AIM_INTERNAL AIM_MAYBE_UNUSED aim_dd aim_dd_exp(aim_dd x)
     for (int j = 0; j < 8; ++j) s = aim_dd_mul(s, aim_dd_add_d(s, 2.0));
     s = aim_dd_add_d(s, 1.0);
     const int k = (int)kd;
-    res.hi = ldexp(s.hi, k);
-    res.lo = ldexp(s.lo, k);
+    /* scalbn, not ldexp: the ldexp of NetBSD 10 returns 0 for a value that rounds up to the smallest subnormal */
+    res.hi = scalbn(s.hi, k);
+    res.lo = scalbn(s.lo, k);
     return res;
 }
 
@@ -176823,8 +177322,8 @@ static int32_t aim_4c_regional_integrate_one(
     field.channels = &channels;
     {
         /* per origin the channel budget is energy_tolerance / 5 shared by the origins of the region (below), the same for every origin */
-        const double far = aim_4c_regional_far_radius(plan->density, energy_tolerance / 5.0);
-        if (far > field.ray_far_min) field.ray_far_min = far;
+        const double far_radius = aim_4c_regional_far_radius(plan->density, energy_tolerance / 5.0);
+        if (far_radius > field.ray_far_min) field.ray_far_min = far_radius;
     }
 
     aim_ray_tol tolerance = {0};
@@ -177242,7 +177741,7 @@ AIM_INTERNAL AIM_MAYBE_UNUSED int32_t aim_wfx_4c_bie_regional_field(
     }
     if (plan.basis.fast && plan.basis.fast_primary) {
         /* The fast engine, when it is the primary one, is named in the run notes (CONVENTIONS.md) */
-        char note[320];
+        char note[640]; /* the longest text with the 255 characters of the double-double check */
         aim_4c_regional_field_engine_note(&plan, density, 0, 0, note, sizeof(note));
         aim_4c_regional_note(ctx, "4c field engine", note, 0);
     }
@@ -177517,7 +178016,7 @@ AIM_INTERNAL AIM_MAYBE_UNUSED int32_t aim_wfx_4c_bie_regional_field(
     }
     if (rc == AIM_OK && plan.basis.fast && (plan.basis.fast_primary || aim_4c_fast_retry_count(plan.basis.fast) > 0)) {
         /* the same stage name replaces the note of the start of the run, so the one note says both */
-        char note[320];
+        char note[640]; /* the longest text with the 255 characters of the double-double check */
         const int64_t fallback = aim_4c_fast_retry_count(plan.basis.fast);
         aim_4c_regional_field_engine_note(&plan, density, fallback, 1, note, sizeof(note));
         aim_4c_regional_note(ctx, "4c field engine", note, fallback > 0 || aim_4c_fast_dd_events(plan.basis.fast) > 0);
@@ -187979,7 +188478,7 @@ int32_t aim_mc_integrate_bie(aim_ctx *ctx, const aim_mc_state *mc, const aim_mc_
     const int prof = bie_profile_on();
     const int64_t t_begin = prof ? aim_sym_now_ns() : 0;
     bie_prep P;
-    bie_ref ref;
+    bie_ref ref = {0};
     aim_cp *cps = NULL;
     double *attr_xyz = NULL, *cap = NULL, *scratch = NULL;
     int32_t *origin_cl = NULL;
@@ -242598,7 +243097,7 @@ static int32_t aim_run_neo_fci_nq_internal(
                 double *qe = (double *)calloc((size_t)kq, sizeof(double)), *qU = (double *)calloc((size_t)kq * (size_t)kq, sizeof(double));
                 rc = (Cq_ao && oq && qe && qU) ? aim_dsyev(kq, gq[iq], qe, qU) : AIM_ERR_NOMEM;
                 if (rc == AIM_OK) rc = aim_fci_no_to_ao(kq, na, X_q[iq], qe, qU, oq, Cq_ao);
-                aim_fci_shell_list qsl;
+                aim_fci_shell_list qsl = {0};
                 const int have = rc == AIM_OK && aim_fci_sl_init(&qsl, 16, 32);
                 if (have) aim_fci_add_neo_shells(&qsl, 0, nb_name, m_arr[a_idx]);
                 double one_z = 1.0, dummy_o = 1.0;
