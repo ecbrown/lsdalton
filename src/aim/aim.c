@@ -10067,6 +10067,10 @@ typedef struct aim_gasscf_joint_callbacks {
     int32_t (*retract)(void *user, int32_t n, const double *step);
     int32_t (*commit)(void *user);
     void (*rollback)(void *user);
+    /* Optional. The sum of the magnitudes of the terms that were added to give the objective of the point evaluated last (hartree).
+     * The rounding of the objective follows the size of its terms, which can be many times the size of the total. Without it, the
+     * size of the objective itself is used. */
+    double (*objective_scale)(void *user);
     /* Optional second stationarity residual (for example, tracked CI-root
      * eigenpair residuals). When the projected gradient meets its tolerance
      * but this residual does not, the driver continues coupled Newton steps
@@ -10164,7 +10168,9 @@ AIM_INTERNAL AIM_MAYBE_UNUSED int32_t aim_gasscf_joint_optimize(
  * difference of two energies of nearby states carries a few units of that rounding: 3.4 times 2.2e-16 times 75 hartree (5.7e-14) was the
  * largest difference seen in the full-valence water, whose steps below the resolution (a predicted reduction of 2e-16 at a gradient
  * of 5e-8) were rejected for lack of an energy decrease until the trust radius had collapsed. Sixteen units is above that by a
- * factor of almost five. */
+ * factor of almost five. The size is that of the terms where the caller gives it (objective_scale): the total of a larger molecule is a
+ * smaller part of its terms, and in the [8]annulene of D4h (304 hartree) a difference of 2.8e-12 was above sixteen units of the
+ * total and stopped the solve at a gradient of 5e-7. */
 enum { AIM_GASSCF_JOINT_OBJECTIVE_NOISE_UNITS = 16 };
 
 static int32_t aim_gasscf_joint_finite_vector(int32_t n, const double *v)
@@ -10598,10 +10604,13 @@ int32_t aim_gasscf_joint_optimize(
              * judged by the gradient, the quantity that the solve has to make small: it is accepted if the objective is not
              * worse than its own resolution and the projected gradient has fallen by the acceptance ratio. A step that the
              * objective accepts is accepted as before, and a step that lowers neither is rejected as before. */
+            double objective_size = fmax(1.0, fmax(fabs(objective), fabs(trial_objective)));
+            if (callbacks->objective_scale) {
+                const double terms = callbacks->objective_scale(user);
+                if (isfinite(terms) && terms > objective_size) objective_size = terms;
+            }
             const double noise = options->mode == AIM_GASSCF_JOINT_MINIMIZE
-                ? (double)AIM_GASSCF_JOINT_OBJECTIVE_NOISE_UNITS * DBL_EPSILON *
-                  fmax(1.0, fmax(fabs(objective), fabs(trial_objective)))
-                : 0.0;
+                ? (double)AIM_GASSCF_JOINT_OBJECTIVE_NOISE_UNITS * DBL_EPSILON * objective_size : 0.0;
             const int noise_accept = !resolved_accept && noise > 0.0 && predicted <= noise && actual >= -noise &&
                 trial_norm < (1.0 - options->acceptance_ratio) * gradient_norm;
             if (resolved_accept || noise_accept) {
@@ -126158,6 +126167,10 @@ typedef struct aim_gasscf_joint_callbacks {
     int32_t (*retract)(void *user, int32_t n, const double *step);
     int32_t (*commit)(void *user);
     void (*rollback)(void *user);
+    /* Optional. The sum of the magnitudes of the terms that were added to give the objective of the point evaluated last (hartree).
+     * The rounding of the objective follows the size of its terms, which can be many times the size of the total. Without it, the
+     * size of the objective itself is used. */
+    double (*objective_scale)(void *user);
     /* Optional second stationarity residual (for example, tracked CI-root
      * eigenpair residuals). When the projected gradient meets its tolerance
      * but this residual does not, the driver continues coupled Newton steps
@@ -132399,6 +132412,7 @@ typedef struct aim_gas_ensemble_point {
     double *root_s2;
     double *root_residual;
     double e_inact_vnn;
+    double objective_terms; /* |nuclear repulsion| + |one-electron energy| + |two-electron energy|: the size that rounds the objective */
     double e_active_weighted;
     double objective;
     double orbital_symmetry_defect;
@@ -134621,6 +134635,25 @@ static int32_t aim_gas_ensemble_point_gradient(
     aim_gas_ensemble_point *point,
     double *gradient_out);
 
+/* The one-electron energy of the doubly occupied inactive rows and of the active density matrix over the active rows of C_mo. */
+static double aim_gas_one_electron_energy(
+    int32_t nao, int32_t n_inact, int32_t n_act, const double *C_mo, const double *h_ao, const double *gamma1)
+{
+    const size_t n = (size_t)nao, ni = (size_t)n_inact, na = (size_t)n_act;
+    double energy = 0.0;
+    for (size_t u = 0; u < ni + na; ++u) {
+        const double *cu = C_mo + u * n;
+        for (size_t mu = 0; mu < n; ++mu) {
+            double hc = 0.0, d = 0.0;
+            for (size_t nu = 0; nu < n; ++nu) hc += h_ao[mu * n + nu] * cu[nu];
+            if (u < ni) d = 2.0 * cu[mu];
+            else for (size_t t = 0; t < na; ++t) d += gamma1[t * na + (u - ni)] * C_mo[(ni + t) * n + mu];
+            energy += d * hc;
+        }
+    }
+    return energy;
+}
+
 static int32_t aim_gas_ensemble_point_evaluate(
     aim_gas_ensemble_joint_work *work,
     aim_gas_ensemble_point *point,
@@ -134692,6 +134725,8 @@ static int32_t aim_gas_ensemble_point_evaluate(
     point->e_active_weighted = weighted_active;
     point->objective = point->e_inact_vnn + weighted_active;
     if (!isfinite(point->objective)) return AIM_ERR_PRECISION;
+    const double e_one = aim_gas_one_electron_energy(nao, shared->n_inactive, n_act, point->C_mo, shared->h_ao, point->gamma1);
+    point->objective_terms = fabs(shared->v_nn) + fabs(e_one) + fabs(point->objective - shared->v_nn - e_one);
     rc = aim_gas_build_fock_gen(nao, n_mo, shared->n_inactive, n_act, point->C_mo,
         point->F_inact_ao, point->F_act_ao, point->gamma1, point->gamma2,
         point->J_active_pairs, point->F_total_mo, point->F_generalized_mo);
@@ -136758,6 +136793,12 @@ static int32_t aim_gas_ensemble_evaluate(void *user, double *objective_out, doub
     return rc;
 }
 
+static double aim_gas_ensemble_objective_scale(void *user)
+{
+    const aim_gas_ensemble_point *point = aim_gas_ensemble_current_point((aim_gas_ensemble_joint_work *)user);
+    return point ? point->objective_terms : 0.0;
+}
+
 static int32_t aim_gas_ensemble_commit(void *user)
 {
     aim_gas_ensemble_joint_work *work = (aim_gas_ensemble_joint_work *)user;
@@ -137907,6 +137948,7 @@ static aim_gasscf_ensemble_result *aim_gas_run_ensemble_post(
         failure_stage = "coupled Newton optimization";
         aim_gasscf_joint_callbacks callbacks;
         callbacks.evaluate = aim_gas_ensemble_reduced_evaluate;
+        callbacks.objective_scale = aim_gas_ensemble_objective_scale;
         callbacks.retract = aim_gas_ensemble_reduced_retract;
         callbacks.commit = aim_gas_ensemble_commit;
         callbacks.rollback = aim_gas_ensemble_rollback;
