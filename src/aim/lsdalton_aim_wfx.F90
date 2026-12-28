@@ -1884,6 +1884,7 @@ contains
     end if
     if (want_direct) then
 #ifdef VAR_AIM_DIRECT
+       if (.not. want_h5) h5_path = ''
        call aim_direct_integrate( &
             snap%n_atoms, snap%atom_names, snap%atomic_z, snap%nuclear_charges, snap%atom_xyz, &
             snap%n_prims, snap%prim_centers, snap%prim_types, snap%prim_lxyz, snap%prim_exps, &
@@ -1892,7 +1893,7 @@ contains
             snap%basis_shell_centers_1based, snap%basis_shell_l, snap%basis_shell_cart, &
             snap%basis_shell_group, snap%basis_shell_coeffs_normalized, snap%basis_shell_prim_off, &
             snap%basis_shell_exps, snap%basis_shell_coeffs, &
-            merge(trim(h5_path), '                ', want_h5), ls%lupri)
+            trim(h5_path), ls%lupri)
 #else
        write(ls%lupri, '(4X,A)') 'WARNING: .DIRECT requested, but LSDalton was built with AIM_DIRECT=OFF.'
 #endif
