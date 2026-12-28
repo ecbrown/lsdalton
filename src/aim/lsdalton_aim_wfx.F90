@@ -1186,7 +1186,8 @@ contains
        end if
 
        if (use_canon_b) then
-          write(ls%lupri, '(4X,A,ES10.3)') 'AIM Exporter: beta orbitals are the canonical ones; max|D_canonical - D_SCF| = ', d_err_b
+          write(ls%lupri, '(4X,A,ES10.3)') 'AIM Exporter: beta orbitals are the canonical ones;'// &
+            & ' max|D_canonical - D_SCF| = ', d_err_b
           nkeep_b = nocc_b
           if (nkeep_b > 0) then
              C_keep_b(:, 1:nkeep_b) = C_ao_b(:, 1:nkeep_b)

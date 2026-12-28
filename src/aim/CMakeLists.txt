@@ -63,11 +63,22 @@ add_library(lsdalton_aim
     ${_aim_sources}
   )
 
-set_target_properties(lsdalton_aim
-  PROPERTIES
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
+# CMake knows C17 from 3.21 on; for older versions the flag is given directly.
+if(CMAKE_VERSION VERSION_LESS 3.21)
+  target_compile_options(lsdalton_aim PRIVATE $<$<COMPILE_LANGUAGE:C>:-std=c17>)
+else()
+  set_target_properties(lsdalton_aim
+    PROPERTIES
+      C_STANDARD 17
+      C_STANDARD_REQUIRED ON
+      C_EXTENSIONS OFF
+    )
+endif()
+
+# The Fortran flags of LSDalton, among them the one for 64-bit integers, as in LSint.
+target_compile_options(lsdalton_aim
+  PRIVATE
+    "$<$<COMPILE_LANGUAGE:Fortran>:${LSDALTON_Fortran_FLAGS};${LSDALTON_Fortran_FLAGS_${CMAKE_BUILD_TYPE}}>"
   )
 
 target_link_libraries(lsdalton_aim
