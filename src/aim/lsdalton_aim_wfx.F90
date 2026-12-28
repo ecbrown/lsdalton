@@ -1876,7 +1876,11 @@ contains
        call aim_write_wfx_file(snap, trim(wfx_path), ls%lupri)
     end if
     if (want_h5) then
-       call aim_write_h5_file(snap, trim(h5_path), merge(trim(wfx_path), '                ', want_wfx), ls%lupri)
+       if (want_wfx) then
+          call aim_write_h5_file(snap, trim(h5_path), trim(wfx_path), ls%lupri)
+       else
+          call aim_write_h5_file(snap, trim(h5_path), '', ls%lupri)
+       end if
     end if
     if (want_direct) then
 #ifdef VAR_AIM_DIRECT
