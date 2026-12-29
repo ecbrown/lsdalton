@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Eric C. Brown
+
+"""The direct analysis gives no table for a wavefunction in which a nucleus has no density maximum of its own, and
+puts each row on its own atom otherwise. HeH+ at 1.5 bohr and HF/STO-3G are refused in both atom orders. HF/6-31G
+has both maxima, also with a ghost centre listed first. HCN listed H, N, C has the middle atom last. Li2 has a
+maximum at no nucleus, which is listed on its own and belongs to no atom."""
+
+import os
+import re
+import sys
+
+import h5py
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import aim_test_common as common  # noqa: E402
+
+REFUSED = 'WARNING: AIM_DIRECT REFUSED (status -101): no atomic basins for this wavefunction.'
+# The populations are those `aim run` gives for the exported WFX files; its integration error estimate is below 3e-5
+# electrons in each of these cases.
+
+
+def rows(out, name, z):
+    """(N, q) of the table rows of one atom."""
+    pattern = r'^\s*%s\s+%d\s+([-+]?\d+\.\d+)\s+([-+]?\d+\.\d+)' % (re.escape(name), z)
+    return [(float(a), float(b)) for a, b in re.findall(pattern, out, re.M)]
+
+
+def has_basin_table(h5_path):
+    found = []
+    with h5py.File(h5_path, 'r') as f:
+        f.visit(lambda n: found.append(n) if n.endswith('aim/basins') else None)
+    return bool(found)
+
+
+def run(fail, here, opts, mol, stem):
+    env = {'LSDALTON_AIM_DIRECT': '1', 'AIM_TEST_THREAD_COUNT': os.environ.get('AIM_TEST_THREAD_COUNT', '4')}
+    proc, out, work_dir = common.run_lsdalton(here, opts, 'held.dal', mol, stem, env_extra=env)
+    if proc.returncode != 0:
+        fail('%s: LSDalton stopped with %d' % (stem, proc.returncode))
+        sys.stderr.write(proc.stdout + '\n' + proc.stderr + '\n')
+    return out, os.path.join(work_dir, stem + '.aimh5')
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    opts = common.parse_options(sys.argv)
+    problems = []
+    fail = problems.append
+
+    # mol file, stem, the atom without a maximum of its own as the output names it
+    for mol, stem, atom in (('heh.mol', 'heh', 'H2'), ('hhe.mol', 'hhe', 'H1'),
+                            ('fh_sto.mol', 'fh_sto', 'H2'), ('hf_sto.mol', 'hf_sto', 'H1')):
+        out, h5 = run(fail, here, opts, mol, stem)
+        if REFUSED not in out:
+            fail('%s: not refused' % stem)
+        if not re.search(r'Atom %s at \([^)]*\) bohr has no density maximum of its own' % atom, out):
+            fail('%s: the refusal does not name atom %s' % (stem, atom))
+        if not re.search(r'The nearest listed maximum is at \([^)]*\) bohr, +\d+\.\d+ bohr away', out):
+            fail('%s: the nearest maximum and its distance are not given' % stem)
+        if 'No atomic table is given.' not in out or 'N(Omega)' in out:
+            fail('%s: an atomic table is printed' % stem)
+        if '`aim run`' not in out:
+            fail('%s: no pointer to `aim run`' % stem)
+        if os.path.isfile(h5) and has_basin_table(h5):
+            fail('%s: a basin table is written to the AIM-H5' % stem)
+
+    # every nucleus has a maximum: the table, each row on its atom
+    for mol, stem, names, populations in (
+            ('fh_631.mol', 'fh_631', (('F1', 9), ('H2', 1)), (9.636092, 0.363908)),
+            ('ghost_fh_631.mol', 'ghost_fh_631', (('F2', 9), ('H3', 1)), (9.636294, 0.363706)),
+            ('hnc_order.mol', 'hnc_order', (('H1', 1), ('N2', 7), ('C3', 6)), (0.772383, 8.060835, 5.166787)),
+            ('li2.mol', 'li2', (('Li1', 3), ('Li2', 3)), (2.366898, 2.366898))):
+        out, h5 = run(fail, here, opts, mol, stem)
+        if 'REFUSED' in out:
+            fail('%s: refused' % stem)
+        for (name, z), expected in zip(names, populations):
+            got = rows(out, name, z)
+            if len(got) != 1 or abs(got[0][0] - expected) > 1.0e-4 or abs(got[0][1] - (z - got[0][0])) > 2.0e-6:
+                fail('%s: atom %s has rows %r, expected N = %.6f' % (stem, name, got, expected))
+        if stem.startswith('ghost') and not re.search(r'^\s*Bq1\s+0\s+no basin \(ghost centre\)', out, re.M):
+            fail('%s: the ghost centre is not listed without a basin' % stem)
+        if stem == 'li2':
+            got = rows(out, 'NNA', 0)
+            if 'belong to no atom' not in out or len(got) != 1 or abs(got[0][0] - 1.266204) > 1.0e-4:
+                fail('%s: the maximum at no nucleus is not listed on its own: %r' % (stem, got))
+        elif 'NNA' in out:
+            fail('%s: a maximum at no nucleus is listed' % stem)
+        if not os.path.isfile(h5) or not has_basin_table(h5):
+            fail('%s: no basin table in the AIM-H5' % stem)
+
+    for message in problems:
+        sys.stderr.write(message + '\n')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

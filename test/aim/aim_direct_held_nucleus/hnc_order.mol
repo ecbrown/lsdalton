@@ -1,0 +1,10 @@
+ATOMBASIS
+HCN 6-31G, listed H, N, C
+the middle atom is listed last
+Atomtypes=3 Charge=0 Nosymmetry
+Charge=1.0 Atoms=1 Basis=6-31G
+H 0.000000000000 0.000000000000 -2.013000000000
+Charge=7.0 Atoms=1 Basis=6-31G
+N 0.000000000000 0.000000000000 2.180000000000
+Charge=6.0 Atoms=1 Basis=6-31G
+C 0.000000000000 0.000000000000 0.000000000000

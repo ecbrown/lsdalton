@@ -1,0 +1,10 @@
+ATOMBASIS
+HF 6-31G, 1.733 bohr, with a ghost hydrogen listed first
+a ghost centre has no basin and must not shift the rows of the atoms
+Atomtypes=3 Charge=0 Nosymmetry
+Charge=1.0 Atoms=1 Basis=6-31G phantom
+X  0.000000000000 0.000000000000 -5.000000000000
+Charge=9.0 Atoms=1 Basis=6-31G
+F  0.000000000000 0.000000000000 0.000000000000
+Charge=1.0 Atoms=1 Basis=6-31G
+H  0.000000000000 0.000000000000 1.733000000000

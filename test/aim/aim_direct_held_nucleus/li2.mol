@@ -1,0 +1,7 @@
+ATOMBASIS
+Li2, 5.05 bohr
+non-nuclear maximum expected
+Atomtypes=1 Charge=0 Nosymmetry
+Charge=3.0 Atoms=2 Basis=cc-pVTZ
+Li 0.000000000000 0.000000000000 0.000000000000
+Li 0.000000000000 0.000000000000 5.050000000000

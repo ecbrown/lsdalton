@@ -1,0 +1,8 @@
+ATOMBASIS
+HeH+ STO-3G, He-H 1.5 bohr
+helium and a proton that has a basis function
+Atomtypes=2 Charge=1 Nosymmetry
+Charge=2.0 Atoms=1 Basis=STO-3G
+He 0.000000000000 0.000000000000 0.000000000000
+Charge=1.0 Atoms=1 Basis=STO-3G
+H  0.000000000000 0.000000000000 1.500000000000

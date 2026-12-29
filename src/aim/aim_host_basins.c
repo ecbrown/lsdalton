@@ -6,6 +6,16 @@
  * the critical points and integrates the zero-flux basins with
  * aim_integrate_density_basins. Results are returned to the Fortran caller and,
  * when a project path is given, appended to the AIM-H5 export.
+ *
+ * The library gives one row per density maximum, not one per atom, and the
+ * atom_index of such a row is its row number. The rows are matched to the
+ * nuclei by their centres here, and every row that belongs to no nucleus is
+ * returned beside them.
+ *
+ * Every nucleus needs a density maximum of its own within 0.3 bohr (AIM
+ * CONVENTIONS.md, K3). A nucleus is a centre with atomic_number > 0 and a
+ * positive charge; ghost centres are none. A nucleus without one gets no
+ * basin, so the call returns AIM_HOST_REFUSED and gives no table.
  */
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
@@ -19,6 +29,101 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define HOST_NUCLEUS_RADIUS 0.3   /* bohr */
+#define AIM_HOST_REFUSED (-101)   /* outside the library's status codes */
+
+static double host_distance(const double *a, const double *b)
+{
+    return sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+
+/* The number of nuclei without a maximum of their own, or AIM_ERR_NOMEM. The maxima are the (3,-3) points of the
+ * critical-point search; nuclei and maxima are matched one to one, nearest pair first. gap_out[4a] is -1 for a centre
+ * that needs nothing, else the distance to the nearest listed maximum (-2 when none is listed), followed by its
+ * position. */
+static int32_t host_nuclei_without_maximum(
+    int32_t nat, const int32_t *atomic_number, const double *atomic_Z, const double *atom_xyz,
+    int32_t n_cps, const aim_cp *cps, double *gap_out)
+{
+    int32_t *owns = (int32_t *)calloc((size_t)nat, sizeof(*owns));
+    int32_t *taken = (int32_t *)calloc((size_t)n_cps + 1u, sizeof(*taken));
+    if (!owns || !taken) {
+        free(owns);
+        free(taken);
+        return AIM_ERR_NOMEM;
+    }
+    for (;;) {
+        double best = HOST_NUCLEUS_RADIUS;
+        int32_t best_a = -1, best_i = -1;
+        for (int32_t a = 0; a < nat; ++a) {
+            if (owns[a] || atomic_number[a] <= 0 || !(atomic_Z[a] > 0.0)) continue;
+            for (int32_t i = 0; i < n_cps; ++i) {
+                if (taken[i] || cps[i].type != AIM_CP_ATTRACTOR) continue;
+                double d = host_distance(cps[i].xyz, &atom_xyz[3 * a]);
+                if (d <= best) { best = d; best_a = a; best_i = i; }
+            }
+        }
+        if (best_a < 0) break;
+        owns[best_a] = 1;
+        taken[best_i] = 1;
+    }
+    int32_t missing = 0;
+    for (int32_t a = 0; a < nat; ++a) {
+        double *gap = &gap_out[4 * a];
+        gap[0] = -1.0;
+        gap[1] = gap[2] = gap[3] = 0.0;
+        if (owns[a] || atomic_number[a] <= 0 || !(atomic_Z[a] > 0.0)) continue;
+        ++missing;
+        gap[0] = -2.0;
+        for (int32_t i = 0; i < n_cps; ++i) {
+            if (cps[i].type != AIM_CP_ATTRACTOR) continue;
+            double d = host_distance(cps[i].xyz, &atom_xyz[3 * a]);
+            if (gap[0] < 0.0 || d < gap[0]) {
+                gap[0] = d;
+                memcpy(&gap[1], cps[i].xyz, 3u * sizeof(double));
+            }
+        }
+    }
+    free(owns);
+    free(taken);
+    return missing;
+}
+
+/* Which atom each row of the integration belongs to (-1: none). Only a row that carries a nuclear charge can be the
+ * basin of a nucleus; its centre is that nucleus, or the maximum beside it. Nuclei and rows are matched one to one,
+ * nearest pair first. Returns the number of nuclei left without a row, or AIM_ERR_NOMEM; those get gap_out[4a] = -3. */
+static int32_t host_match_rows(
+    int32_t nat, const int32_t *atomic_number, const double *atomic_Z, const double *atom_xyz,
+    int32_t n_rows, const aim_atom_result *rows, int32_t *row_atom_out, double *gap_out)
+{
+    int32_t *owns = (int32_t *)calloc((size_t)nat, sizeof(*owns));
+    if (!owns) return AIM_ERR_NOMEM;
+    for (int32_t b = 0; b < n_rows; ++b) row_atom_out[b] = -1;
+    for (;;) {
+        double best = HOST_NUCLEUS_RADIUS;
+        int32_t best_a = -1, best_b = -1;
+        for (int32_t a = 0; a < nat; ++a) {
+            if (owns[a] || atomic_number[a] <= 0 || !(atomic_Z[a] > 0.0)) continue;
+            for (int32_t b = 0; b < n_rows; ++b) {
+                if (row_atom_out[b] >= 0 || !(rows[b].nuclear_charge > 0.0)) continue;
+                double d = host_distance(rows[b].center, &atom_xyz[3 * a]);
+                if (d <= best) { best = d; best_a = a; best_b = b; }
+            }
+        }
+        if (best_a < 0) break;
+        owns[best_a] = 1;
+        row_atom_out[best_b] = best_a;
+    }
+    int32_t missing = 0;
+    for (int32_t a = 0; a < nat; ++a) {
+        if (owns[a] || atomic_number[a] <= 0 || !(atomic_Z[a] > 0.0)) continue;
+        ++missing;
+        gap_out[4 * a] = -3.0;
+    }
+    free(owns);
+    return missing;
+}
 
 /* Quadrature of the basin integration. The defaults are the library's own.
  * LSDALTON_AIM_TOL_N (electrons, positive) and LSDALTON_AIM_MAX_RAYS (flow-ray
@@ -72,8 +177,12 @@ static int32_t lsdalton_aim_resolve_threads(int32_t requested, int32_t *resolved
     return AIM_OK;
 }
 
+/* row_capacity >= n_atoms + 16 rows: the basins of the integration, row_atom_out[b] naming the atom of row b (0-based)
+ * or -1 for a maximum that belongs to no nucleus, row_center_out[3b] its centre. On AIM_HOST_REFUSED no rows are
+ * returned and nucleus_gap_out [4 * n_atoms] says which nuclei have no maximum of their own. */
 int32_t lsdalton_aim_run_direct(
     int32_t n_atoms,
+    const int32_t *atomic_number,   /* [n_atoms], 0 for a ghost centre */
     const double *nuclear_charges,
     const double *atom_xyz,
     int32_t n_prims,
@@ -102,17 +211,26 @@ int32_t lsdalton_aim_run_direct(
     double *closure_residual_out,
     double *max_abs_L_out,
     int32_t *n_unconverged_out,
+    int32_t row_capacity,
+    int32_t *n_rows_out,
+    int32_t *row_atom_out,
+    double *row_center_out,
     double *out_N,
     double *out_q,
     double *out_G,
     double *out_L,
-    double *out_vol)
+    double *out_vol,
+    double *nucleus_gap_out)
 {
     if (n_atoms <= 0 || n_prims <= 0 || n_mo <= 0 ||
-        !nuclear_charges || !atom_xyz || !prim_centers_1based ||
-        !prim_types || !prim_lxyz || !prim_exps || !mo_occ || !mo_prim) {
+        !atomic_number || !nuclear_charges || !atom_xyz || !prim_centers_1based ||
+        !prim_types || !prim_lxyz || !prim_exps || !mo_occ || !mo_prim ||
+        row_capacity < n_atoms + 16 || !n_rows_out || !row_atom_out || !row_center_out ||
+        !out_N || !out_q || !out_G || !out_L || !out_vol || !nucleus_gap_out) {
         return AIM_ERR_ARG;
     }
+    *n_rows_out = 0;
+    for (int32_t a = 0; a < n_atoms; ++a) nucleus_gap_out[4 * a] = -1.0;
     if (n_basis_shell_records < 0 || n_basis_shell_primitives < 0 ||
         ((n_basis_shell_records == 0) != (n_basis_shell_primitives == 0)) ||
         (n_basis_shell_records > 0 &&
@@ -218,6 +336,16 @@ int32_t lsdalton_aim_run_direct(
     }
     if (euler_out) *euler_out = euler;
 
+    int32_t missing = host_nuclei_without_maximum(n_atoms, atomic_number, nuclear_charges, atom_xyz, n_cps, cps,
+                                                  nucleus_gap_out);
+    if (missing != 0) {
+        free(cps);
+        free(basins);
+        aim_ctx_destroy(ctx);
+        aim_wfn_destroy(wfn);
+        return missing < 0 ? missing : AIM_HOST_REFUSED;
+    }
+
     aim_density_basins_report brep;
     memset(&brep, 0, sizeof(brep));
     int32_t rc = aim_integrate_density_basins(
@@ -230,22 +358,32 @@ int32_t lsdalton_aim_run_direct(
 
     /* AIM_ERR_CONVERGE still carries raw results: return them, but never persist them as a converged table. */
     if (rc == AIM_OK || rc == AIM_ERR_CONVERGE) {
-        int32_t count = (brep.n_basins < n_atoms) ? brep.n_basins : n_atoms;
-        for (int32_t a = 0; a < count; ++a) {
-            if (out_N) out_N[a] = basins[a].N;
-            if (out_q) out_q[a] = basins[a].q;
-            if (out_G) out_G[a] = basins[a].G;
-            if (out_L) out_L[a] = basins[a].L;
-            if (out_vol) out_vol[a] = basins[a].volume;
-        }
+        int32_t count = (brep.n_basins < max_basins) ? brep.n_basins : max_basins;
+        /* the integration searches and claims on its own: a nucleus it gave no basin is refused as well */
+        missing = host_match_rows(n_atoms, atomic_number, nuclear_charges, atom_xyz, count, basins, row_atom_out,
+                                  nucleus_gap_out);
+        if (missing != 0 || (brep.status_flags & AIM_DBAS_NUCLEUS_WITHOUT_ATTRACTOR)) {
+            rc = missing < 0 ? missing : AIM_HOST_REFUSED;
+        } else {
+            *n_rows_out = count;
+            for (int32_t b = 0; b < count; ++b) {
+                memcpy(&row_center_out[3 * b], basins[b].center, 3u * sizeof(double));
+                out_N[b] = basins[b].N;
+                out_q[b] = basins[b].q;
+                out_G[b] = basins[b].G;
+                out_L[b] = basins[b].L;
+                out_vol[b] = basins[b].volume;
+                basins[b].atom_index = row_atom_out[b];
+            }
 #ifdef AIM_HAVE_HDF5
-        if (h5_path_opt && h5_path_opt[0]) {
-            (void)aim_h5_write_topology(h5_path_opt, n_cps, cps, &brep.search);
-            if (rc == AIM_OK) (void)aim_h5_write_basins(h5_path_opt, count, basins, NULL, 0);
-        }
+            if (h5_path_opt && h5_path_opt[0]) {
+                (void)aim_h5_write_topology(h5_path_opt, n_cps, cps, &brep.search);
+                if (rc == AIM_OK) (void)aim_h5_write_basins(h5_path_opt, count, basins, NULL, 0);
+            }
 #else
-        (void)h5_path_opt;
+            (void)h5_path_opt;
 #endif
+        }
     }
 
     free(cps);

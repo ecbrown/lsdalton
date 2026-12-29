@@ -1,0 +1,8 @@
+ATOMBASIS
+HF STO-3G, 1.733 bohr
+the same molecule with the hydrogen listed first
+Atomtypes=2 Charge=0 Nosymmetry
+Charge=1.0 Atoms=1 Basis=STO-3G
+H  0.000000000000 0.000000000000 1.733000000000
+Charge=9.0 Atoms=1 Basis=STO-3G
+F  0.000000000000 0.000000000000 0.000000000000
